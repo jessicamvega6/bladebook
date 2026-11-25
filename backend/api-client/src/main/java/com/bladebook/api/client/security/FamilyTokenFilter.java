@@ -45,7 +45,7 @@ public final class FamilyTokenFilter extends OncePerRequestFilter {
         chain.doFilter(request, response);
     }
 
-    private static void write(HttpServletResponse response, int status, String error, String message) throws IOException {
+    static void write(HttpServletResponse response, int status, String error, String message) throws IOException {
         SecurityContextHolder.clearContext();
         response.setStatus(status);
         response.setContentType("application/json");

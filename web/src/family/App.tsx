@@ -65,7 +65,7 @@ export function App() {
   // Sign-up stays on screen while its new token arrives, so nothing typed is lost.
   const [signingUp, setSigningUp] = useState(false);
   const route = useHashRoute();
-  const api = useMemo(() => (token ? familyApi(auth.idToken) : null), [token]);
+  const api = useMemo(() => (token ? familyApi(auth.tokens) : null), [token]);
   const [lessons, setLessons] = useState<MyLesson[] | null>(null);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [homeReload, setHomeReload] = useState(0);

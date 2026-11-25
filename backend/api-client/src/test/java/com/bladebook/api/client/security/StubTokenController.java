@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
-/** <b>Test code only.</b> The seed generator's way to sign its people in (ruling I32): a client ID token for an email. */
+/** <b>Test code only.</b> The seed generator's way to sign its people in (ruling I32): a client ID token for an email, and its access token. */
 @RestController
 @Profile("stub-tokens")
 public class StubTokenController {
@@ -26,6 +26,7 @@ public class StubTokenController {
 
     @PostMapping(PATH)
     public Map<String, String> token(@RequestBody TokenRequest body) {
-        return Map.of("idToken", stub.familyToken(ProfileRules.email("loginEmail", body.loginEmail())));
+        String idToken = stub.familyToken(ProfileRules.email("loginEmail", body.loginEmail()));
+        return Map.of("idToken", idToken, "accessToken", stub.accessToken(idToken));
     }
 }

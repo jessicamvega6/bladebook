@@ -95,13 +95,13 @@ export function App() {
   const [saved, setSaved] = useState<Saved | null>(null);
   const afterSave = useCallback((s: Saved) => { setSaved(s); go('#/schedule/status'); window.scrollTo(0, 0); }, []);
   const route = useHashRoute();
-  const api = useMemo(() => (token ? coachApi(auth.idToken) : null), [token]);
-  const schedules = useMemo(() => (token ? scheduleApi(auth.idToken) : null), [token]);
-  const lessons = useMemo(() => (token ? lessonsApi(auth.idToken) : null), [token]);
-  const payments = useMemo(() => (token ? paymentsApi(auth.idToken) : null), [token]);
-  const finances = useMemo(() => (token ? financesApi(auth.idToken) : null), [token]);
-  const todays = useMemo(() => (token ? todayApi(auth.idToken) : null), [token]);
-  const studentsApi = useMemo(() => (token ? studentApi(auth.idToken) : null), [token]);
+  const api = useMemo(() => (token ? coachApi(auth.tokens) : null), [token]);
+  const schedules = useMemo(() => (token ? scheduleApi(auth.tokens) : null), [token]);
+  const lessons = useMemo(() => (token ? lessonsApi(auth.tokens) : null), [token]);
+  const payments = useMemo(() => (token ? paymentsApi(auth.tokens) : null), [token]);
+  const finances = useMemo(() => (token ? financesApi(auth.tokens) : null), [token]);
+  const todays = useMemo(() => (token ? todayApi(auth.tokens) : null), [token]);
+  const studentsApi = useMemo(() => (token ? studentApi(auth.tokens) : null), [token]);
   const [students, setStudents] = useState<StudentsDto | null>(null);
   const [studentsError, setStudentsError] = useState('');
   // Log in shows once the tab's sign-in is gone, so a page opened next can't find it. The last coach's profile and

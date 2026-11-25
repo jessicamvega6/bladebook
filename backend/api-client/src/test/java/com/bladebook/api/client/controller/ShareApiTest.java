@@ -2,6 +2,7 @@ package com.bladebook.api.client.controller;
 
 import com.bladebook.api.client.LocalDynamo;
 import com.bladebook.api.client.security.TestTokenStub;
+import com.bladebook.core.auth.SessionCheck;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.ScheduleRepository;
@@ -82,6 +83,10 @@ class ShareApiTest {
                 .header("Content-Type", "application/json");
         if (bearer != null) {
             b.header("Authorization", "Bearer " + bearer);
+            String access = stub.accessToken(bearer);
+            if (access != null) {
+                b.header(SessionCheck.HEADER, access);
+            }
         }
         HttpResponse<String> r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
         return new Res(r.statusCode(), r.body().isEmpty() ? JSON.createObjectNode() : JSON.readTree(r.body()), r.body());
