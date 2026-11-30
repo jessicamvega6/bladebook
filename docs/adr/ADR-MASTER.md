@@ -136,7 +136,7 @@ ADR-023 (d10), ADR-025, ADR-026, ADR-031, ADR-033.*
 | `sched-drift-check` | Scheduler, nightly | Checks for unfinished or missing schedule changes; hands a stuck batch to `consumer-schedule-change` to finish (2026-11-17). Writes nothing to the table itself. |
 | `sched-lesson-roller` | Scheduler, nightly; and January 1–7 (2026-11-16) | Keeps lesson times stored ~15 months ahead. Its second rule, `sched-year-close`, saves last year's figures for every coach (§12, §14). |
 | `sched-deadline-sweep` | Scheduler, hourly | Acts on shared-lesson deadlines (GSI4). |
-| `auth-post-confirmation` | Cognito post-confirmation, when a new account's email is verified | Adds `Coach` or `Client`, chosen by the app client the person signed up through (ADR-023 d10). |
+| `auth-post-confirmation` | Cognito post-confirmation, when a new account's email is verified; *and (owner, 2026-11-30, not built yet) Cognito post-authentication, on every sign-in* | Adds `Coach` or `Client`, chosen by the app client the person signed up through (ADR-023 d10). *On sign-in it does nothing unless the sign-in carries the "add the family side" note, came through the family app client, and the account has `Coach` and not `Client`; then it adds `Client` (a coach who is also a parent, `FeatureDecriptions/Coach Who Is Also a Parent.md`). A failure there fails the sign-in.* |
 
 **Outside the count**, not in the request path: the
 **dev scanner** (in dev's application stack); the **transform Lambda** (in the production
@@ -1697,7 +1697,7 @@ times and seats in that window.
 - **What pages:** SES bounce rate approaching 5% or complaint rate approaching 0.1%; *the first email SES refuses, or any email with no sending address (2026-11-21: either usually means every email is refused, and neither is a bounce)*; the
   notifier's and the schedule-change consumer's queue depth above 0; a batch the drift check
   couldn't finish (§19); a lesson that should have been cancelled and wasn't; the 7am reminder not firing; the
-  sweep or roller as above; **an `auth-post-confirmation` error** (an account left with no group, I27); **DynamoDB Streams iterator age climbing** on the archiver, and
+  sweep or roller as above; **an `auth-post-confirmation` error** (an account left with no group, I27); *(owner, 2026-11-30, not built yet) **a post-authentication error** in the same function, on an alarm of its own, since it means sign-ins are failing;* **DynamoDB Streams iterator age climbing** on the archiver, and
   on the Pipe its dead-letter queue and its failed runs (EventBridge Pipes publishes no iterator age; I28); the link-check alarms (§16); the up-check; a dev scanner finding.
 - **Pages go by SNS to the owner's phone**, never email. *Until the account can send US texts (owner,
   2026-11-18, I26):* US texts need a registered toll-free sender number, which the owner registers when

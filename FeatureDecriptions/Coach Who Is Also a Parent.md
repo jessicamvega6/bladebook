@@ -89,7 +89,8 @@ Adding the family side (decided by the owner, 2026-11-30):
     takes longer than Cognito's 5 seconds, that sign-in fails (AWS: "If your Lambda function ... returns an
     error, the authentication event doesn't succeed"). So:
       Without the note it hands the event straight back, doing nothing that can fail.
-      Its errors page the owner, like the post-confirmation trigger's (infra/lib/alarms.ts).
+      Its errors page the owner through an alarm of its own, separate from the post-confirmation alarm (owner,
+        2026-11-30): a sign-in outage and an account left with no group are different emergencies.
       **Test cold starts on dev before building on it (owner, 2026-11-30):** measure how much a cold start of the
         trigger adds to sign-in on both websites and the rinkside page, and how close it comes to the 5 seconds.
         The post-confirmation trigger is Java; if a cold start is too slow, the fix is chosen then.
@@ -98,8 +99,16 @@ Adding the family side (decided by the owner, 2026-11-30):
     the password step and confirmSignIn's on the MFA step. The docs don't say which answer step fires the trigger
     when there are two, so the note goes on both, and a test on dev confirms it. The trigger probably doesn't run
     on a token refresh (not stated outright). web/src/shared/auth/cognito.ts doesn't pass a note yet.
-  Still open here: whether the post-confirmation function also serves this trigger or a new function does (it
-    changes the function count, ADR-001); question 6, MFA on the family side, is in effect decided by Cognito
+  Which function (decided by the owner, 2026-11-30, option A): the existing auth-post-confirmation function
+    also takes the post-authentication slot, and tells the two jobs apart by Cognito's triggerSource. No new
+    function (the count stays at sixteen, ADR-001) and no second function holding AdminAddUserToGroup; one file
+    and one set of tests decide which app client means which group; every sign-in keeps it warm, so sign-up
+    confirmations rarely meet a cold start. Accepted cost: a bug in it can now block sign-in as well as strand a
+    new account, so tests cover both slots and each trigger has its own alarm (see above). Not chosen: a new
+    Java function (B), or a new function in a faster-starting language (C, which would break the all-Java
+    backend). If the dev cold-start test shows it too slow, the fix is chosen then; SnapStart on the same
+    function and option C are the candidates.
+  Still open here: question 6, MFA on the family side, is in effect decided by Cognito
     (MFA belongs to the account, so the family log-in needs Batch 28's code step too; to confirm).
   The other direction (a family account becoming a coach) is question 5 and is not covered by this.
 
