@@ -1504,6 +1504,9 @@ never sent.
     every key in the partition** (IAM can't hide `PK`/`SK`), so no listed attribute identifies a
     person on any item type, and **the family's own seat details are read from GSI1** (owner,
     2026-11-17).
+    *Note 2026-11-30 (owner): the booking, joined and ended markers' keys hold a family's `clientId` (their Cognito
+    user ID), so a family listing keys sees other families' IDs. Accepted: the ID is random and names no one, and
+    moving it out of the key would change how the markers are matched.*
     **It fails closed.**
   - **coach's partition, writes**: `PutItem`, `UpdateItem`, `DeleteItem`, `ConditionCheckItem`,
     `ReturnValues` held to `NONE` — applies to `PENDING` sessions too. The booking's
@@ -1801,6 +1804,7 @@ new images.
 | Change batch header | With its lines | **Never earlier than its latest line** (only ever raised) |
 | Closed year's figures (`CLOSEDYEAR#`) | Never | Account lifecycle (2026-11-16; Phase 2's past years read them) |
 | Payment correction (`PAYCORRECTION#`) | Written | Lesson-record window (16 months). Once its year is saved, nothing reads it |
+| Booking, joined and ended markers (`BOOKED#`, `JOINED#`, `ENDED#`) | Written | 30 days; **not archived** (owner, 2026-11-30): a marker only exists to send one email |
 | Recurrence header | Written, and when its end date moves | `endDate` + lesson-record window (16 months) |
 | Rejected `PENDING` skater | — | **Deleted immediately** |
 | Profiles, links, `SKATER#`, `CODE#`, default schedule | Never | Account lifecycle; erasure on request from Phase 2 |
@@ -1808,11 +1812,12 @@ new images.
 - **Every window holding lesson or payment records is the lesson-record window, 16 months** (owner,
   2026-11-17), and never less. It is not the three-month booking window (§7). **The date-override
   window is 30 days.** The other windows (`SEATEND#`, cancellation and re-price lines) have no value
-  until the legal review, so those items get no `expiresAt` and are kept.
+  until the legal review, so those items get no `expiresAt` and are kept. *Note 2026-11-30 (owner): the markers are
+  the exception, with a fixed 30-day window from when they are written (2026-11-25), and the archiver skips them.*
 - **History screens say** lessons settled more than *N* months ago are archived and can be
   requested, *N* read from the retention setting.
 - **`consumer-ttl-archiver`** reads the stream, matches **only TTL removals** (`REMOVE` by the
-  DynamoDB service), and writes each old image to:
+  DynamoDB service), *skips the booking, joined and ended markers (owner, 2026-11-30)*, and writes each old image to:
 
   ```
   s3://bladebook-archive/coach=<coachId>/student=<studentId|none>/type=<itemType>/<yyyy-mm-dd>/<itemKeyHash>.json

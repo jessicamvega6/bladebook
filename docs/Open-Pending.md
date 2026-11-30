@@ -531,6 +531,8 @@ delivery confirmation" is about email (SES), not SMS, so it stays open.
 
 ## 8. Data protection, privacy and retention
 
+- **To-do: make the TTL archiver skip the markers** (`BOOKED#`, `JOINED#`, `ENDED#`). Decided by the owner
+  2026-11-30 (ADR-MASTER §20, ADR-017); `TtlArchive.java` archives every TTL removal today.
 - **To-do: Schedule the pre-launch legal review.** Agenda: Children's Online Privacy
   Protection Act (COPPA) and state privacy laws, reportability of an exposure in the dev
   environment (ADR-011 decision 6c, ADR-027), every retention window below, and whether launching
