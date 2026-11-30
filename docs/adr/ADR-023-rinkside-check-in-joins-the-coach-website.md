@@ -425,7 +425,8 @@ tests are what catch a skipped check.
   script, so a missed step can't leave families able to sign in.
 - **A person in both groups** (a coach who is also a parent, see
   `FeatureDecriptions/Coach Who Is Also a Parent.md`) signs in on each website separately. Each
-  token works on its own website's API only.
+  token works on its own website's API only. *Owner, 2026-11-26:* neither website links to the
+  other; the website signed in on decides the side.
 
 **Tests** ([ADR-013](ADR-013-testing-requirement.md)): every `api-coach` route refuses a token
 from the family app client with 403, even when it carries the `Coach` group; every
@@ -455,6 +456,12 @@ Decision 7 refuses a token without a group, so the group must be on the account 
   pool. It brings BladeBook to seventeen functions. *Sixteen in MVP since 2026-11-11 (ADR-001).*
 - **A coach who is also a parent:** adding `Client` to an existing coach account is a separate
   step, after the person proves they own it (`FeatureDecriptions/Coach Who Is Also a Parent.md`).
+  *Decided by the owner, 2026-11-30:* a **post-authentication trigger** does it, not an API route,
+  so the group permission stays in a function only Cognito calls. It adds `Client` only when the
+  sign-in carries the "add the family side" note, came through the family app client, and the account
+  has `Coach` and not `Client`. It runs on every sign-in, and a failure or a run past 5 seconds fails
+  that sign-in, so it returns at once without the note, its errors page the owner, and its cold start
+  is measured on dev before it is built on. Whether it shares the post-confirmation function is open.
 
 **Tests** ([ADR-013](ADR-013-testing-requirement.md)): an account confirmed through the coach app
 client gets `Coach` only, and one confirmed through the family app client gets `Client` only; the

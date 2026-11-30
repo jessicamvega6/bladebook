@@ -1,5 +1,7 @@
 Coach Who Is Also a Parent
-(Started 2026-10-22. Requirements are still being gathered. Decided so far: one account, 2026-10-23.)
+(Started 2026-10-22. Requirements are still being gathered. Decided so far: one account, 2026-10-23; two separate
+sign-ins with no link between the sites, 2026-11-26; the family side is added by a post-authentication trigger,
+2026-11-30.)
 
 The case: a coach also has a skater of their own, or skates themselves, and books lessons through BladeBook as a
 family. Settled by the owner on 2026-10-22: this is a real case and it will be built. This page collects what is
@@ -27,9 +29,15 @@ Questions for the owner:
      with a different email acceptable?~~
      *Decided by the owner, 2026-10-23: one account, way B below.* Coaches and families are older, so the route
      with fewer barriers wins: one email, one password. A second email and a second password are barriers.
-  2. How does the coach move between the two sides? A "Switch to family" link, two separate
-     sign-ins, or a choice after signing in?
-  3. Which side is the default after sign-in?
+  2. ~~How does the coach move between the two sides? A "Switch to family" link, two separate
+     sign-ins, or a choice after signing in?~~
+     *Decided by the owner, 2026-11-26: two separate sign-ins, and no link to the other site on either website.*
+     The website decides the side: signing in on app.bladebook.org opens the coach app, and signing in on
+     family.bladebook.org opens the family app. Each website's token works only on its own API (ADR-023 d9), so
+     there is no switch to build.
+  3. ~~Which side is the default after sign-in?~~
+     *Answered by question 2, 2026-11-26:* there is no default. Each sign-in opens the side of the website it was
+     made on.
   4. Can a coach book lessons with themselves for their own skater, or only with other coaches?
      If with themselves: does their skater go through the usual approval (ADR-022 d6), or is it approved
      automatically? Is the lesson priced and reminded like any other?
@@ -53,14 +61,52 @@ Ways it could be built (B chosen 2026-10-23):
   B. **Chosen.** One account in both groups. Family sign-up with an existing coach email asks the person to prove they own
      the account (sign in with the coach password and MFA) before adding the Client group. The account then has
      both a coach record and a family record. Needs: the "email already exists" handling done without revealing
-     to strangers which emails have accounts; a way to switch sides; and a decision on question 6.
+     to strangers which emails have accounts; and a decision on question 6. (No way to switch sides is needed:
+     question 2, 2026-11-26.) *How the person proves ownership and how Client is added: decided 2026-11-30, see
+     "Adding the family side" below.*
   C. ~~One person, two linked accounts. Separate Cognito accounts behind the scenes, joined so one sign-in can
      reach both. Most work; listed for completeness.~~ *Not chosen.*
+
+Adding the family side (decided by the owner, 2026-11-30):
+  Where it starts. A coach signs in on family.bladebook.org with their coach email and password (and the MFA code
+    if they turned it on). Today the family API refuses that token with 403 and the website signs out. Instead,
+    the website keeps the sign-in and asks: "Are you a coach also signing up for BladeBook as a skater?"
+    No: it signs out with today's message. Yes: the steps below.
+  Proof of ownership is the sign-in itself. The question only appears after a correct password (and MFA code),
+    so no separate check is needed. A wrong password gets today's "That email and password don't match", the
+    question never shows, and a stranger learns nothing about which emails belong to coaches.
+  How Client is added: a Cognito post-authentication trigger, not an API route. On Yes, the website signs in
+    again (the coach types the password a second time) with a note attached (Cognito's ClientMetadata, sent on
+    every answer step of the sign-in: the password step and the MFA code step). The trigger adds the Client
+    group only when all of these hold: the note is there, the sign-in came through the family app client
+    (callerContext.clientId), and the account has Coach and not Client. The account comes from Cognito's event,
+    never from anything typed. The website then refreshes its token, the family API answers NO_ACCOUNT, and
+    today's family registration opens at the skaters step; the skater waits for approval like any other.
+  Why a trigger: it keeps the Cognito admin permission (cognito-idp:AdminAddUserToGroup) inside a function only
+    Cognito can call, as the post-confirmation trigger does (ADR-023 d10). An API route holding that permission
+    was the kind of route set aside on 2026-11-18 (the stuck-account repair).
+  The cost, accepted: the trigger runs on every sign-in, on both websites and the rinkside page. If it errors or
+    takes longer than Cognito's 5 seconds, that sign-in fails (AWS: "If your Lambda function ... returns an
+    error, the authentication event doesn't succeed"). So:
+      Without the note it hands the event straight back, doing nothing that can fail.
+      Its errors page the owner, like the post-confirmation trigger's (infra/lib/alarms.ts).
+      **Test cold starts on dev before building on it (owner, 2026-11-30):** measure how much a cold start of the
+        trigger adds to sign-in on both websites and the rinkside page, and how close it comes to the 5 seconds.
+        The post-confirmation trigger is Java; if a cold start is too slow, the fix is chosen then.
+  Checked against AWS docs and aws-amplify 6.22.2 (2026-11-27): ClientMetadata on InitiateAuth does not reach the
+    post-authentication trigger, but on RespondToAuthChallenge it does; Amplify sends signIn's clientMetadata on
+    the password step and confirmSignIn's on the MFA step. The docs don't say which answer step fires the trigger
+    when there are two, so the note goes on both, and a test on dev confirms it. The trigger probably doesn't run
+    on a token refresh (not stated outright). web/src/shared/auth/cognito.ts doesn't pass a note yet.
+  Still open here: whether the post-confirmation function also serves this trigger or a new function does (it
+    changes the function count, ADR-001); question 6, MFA on the family side, is in effect decided by Cognito
+    (MFA belongs to the account, so the family log-in needs Batch 28's code step too; to confirm).
+  The other direction (a family account becoming a coach) is question 5 and is not covered by this.
 
 What one account costs (to design before building):
   Proof of ownership at family sign-up: an existing coach email must sign in (password, and MFA if on) before
     the Client group is added. The code that adds a group is powerful and must be tested so it can never add a
-    group to an account the person doesn't own.
+    group to an account the person doesn't own. *Decided 2026-11-30: see "Adding the family side" above.*
   One password for both sides: a password stolen through family use also opens the coach side. MFA is the guard
     (question 6).
   Closing one side keeps the other: removing the coach side drops the Coach group and coach data but keeps the
@@ -68,10 +114,14 @@ What one account costs (to design before building):
   A new email or password changes both sides at once; the screens that change them should say so.
   Every check is tested with a token that has both groups.
   Two sign-ins: with two app clients (ADR-023 d9) the coach signs in on each website, with the same email and
-    password. That is still a barrier; see question 2.
+    password. Accepted by the owner, 2026-11-26 (question 2): no link between the sites.
 
 Things to check:
-  The "email already exists" message must not let someone test which emails belong to coaches.
+  The "email already exists" message must not let someone test which emails belong to coaches. (The family
+    sign-up banner "You already have an account with this email" already shows anyone that an email is in use.
+    That isn't new with this feature; a separate fix.)
+  The post-authentication trigger: tested so it adds Client only with the note, only through the family app
+    client, only to an account with Coach and not Client; never Coach; and returns at once without the note.
   Group checks (ADR-023 d7) stay the gate: a token reaches the family routes only with the Client group, and the
     coach routes only with the Coach group.
   A coach's own skater must not appear differently to the coach from any other family's skater, unless the
