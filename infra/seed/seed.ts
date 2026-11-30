@@ -113,11 +113,13 @@ async function waitFor(url: string): Promise<void> {
 }
 
 type Json = Record<string, any>;
+/** A sign-in's ID token and its access token: the APIs check the session with the second (ADR-023, amended 2026-11-25). */
+type Tokens = { id: string; access: string };
 
-async function call(base: string, token: string, method: string, path: string, body?: unknown): Promise<Json> {
+async function call(base: string, token: Tokens, method: string, path: string, body?: unknown): Promise<Json> {
   const res = await fetch(base + path, {
     method,
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    headers: { authorization: `Bearer ${token.id}`, 'x-bladebook-access': token.access, 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
@@ -125,17 +127,18 @@ async function call(base: string, token: string, method: string, path: string, b
   return text ? JSON.parse(text) : {};
 }
 
-async function token(base: string, path: string, email: string): Promise<string> {
+async function token(base: string, path: string, email: string): Promise<Tokens> {
   const res = await fetch(base + path, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ loginEmail: email }),
   });
   if (!res.ok) throw new Error(`token for ${email}: ${res.status}`);
-  return ((await res.json()) as Json).idToken;
+  const body = (await res.json()) as Json;
+  return { id: body.idToken, access: body.accessToken };
 }
 
 // ---------------------------------------------------------------------------------------------------------- the seed
 
-async function seedCoach(c: Coach, email: string): Promise<{ token: string; code: string }> {
+async function seedCoach(c: Coach, email: string): Promise<{ token: Tokens; code: string }> {
   const t = await token(COACH_API, '/api/coach/local/token', email);
   const profile = await call(COACH_API, t, 'POST', '/api/coach/signup', c.signup);
   const current = await call(COACH_API, t, 'GET', '/api/coach/schedule');
@@ -143,7 +146,7 @@ async function seedCoach(c: Coach, email: string): Promise<{ token: string; code
   return { token: t, code: profile.coachCode };
 }
 
-async function seedFamily(f: Family, email: string, codes: Map<string, string>): Promise<{ token: string; me: Json }> {
+async function seedFamily(f: Family, email: string, codes: Map<string, string>): Promise<{ token: Tokens; me: Json }> {
   const t = await token(FAMILY_API, '/api/client/local/token', email);
   const code = (name: string) => codes.get(name) ?? (() => { throw new Error(`no coach ${name}`); })();
   const me = await call(FAMILY_API, t, 'POST', '/api/client/registration', {
@@ -155,7 +158,7 @@ async function seedFamily(f: Family, email: string, codes: Map<string, string>):
 }
 
 /** Books `f.book` free times per skater and coach, the earliest first, skipping any that have started. */
-async function book(f: Family, fam: { token: string; me: Json }): Promise<number> {
+async function book(f: Family, fam: { token: Tokens; me: Json }): Promise<number> {
   const me = await call(FAMILY_API, fam.token, 'GET', '/api/client/me');
   let made = 0;
   for (const skater of me.skaters as Json[]) {
@@ -246,11 +249,11 @@ async function main(): Promise<void> {
     startApi('api-client', 18081, subsFile);
     await Promise.all([waitFor(`${COACH_API}/api/coach/health`), waitFor(`${FAMILY_API}/api/client/health`)]);
 
-    const coaches = new Map<string, { token: string; code: string }>();
+    const coaches = new Map<string, { token: Tokens; code: string }>();
     for (const c of COACHES) coaches.set(c.account, await seedCoach(c, accounts.get(c.account)!.email));
     const codes = new Map([...coaches].map(([k, v]) => [k, v.code]));
 
-    const families = new Map<string, { token: string; me: Json }>();
+    const families = new Map<string, { token: Tokens; me: Json }>();
     for (const f of FAMILIES) families.set(f.account, await seedFamily(f, accounts.get(f.account)!.email, codes));
 
     // Each coach approves every waiting skater except those the scenario leaves waiting.

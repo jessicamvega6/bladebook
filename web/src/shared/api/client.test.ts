@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { ApiError, apiFetch } from './client';
+import { ACCESS_HEADER, ApiError, apiFetch } from './client';
 
 function respond(status: number, body: unknown = {}) {
   return new Response(status === 204 ? null : JSON.stringify(body), {
@@ -20,6 +20,32 @@ describe('apiFetch', () => {
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe('/api/coach/profile');
     expect(new Headers(init.headers).get('Authorization')).toBe('Bearer abc');
+  });
+
+  test('sends the ID token and, beside it, the access token the API checks with Cognito (ADR-023, amended 2026-11-25)', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(respond(200, {}));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiFetch('/api/coach/profile', { token: async () => ({ id: 'id-tok', access: 'access-tok' }) });
+
+    const headers = new Headers(fetchMock.mock.calls[0][1].headers);
+    expect(headers.get('Authorization')).toBe('Bearer id-tok');
+    expect(headers.get(ACCESS_HEADER)).toBe('access-tok');
+    expect(ACCESS_HEADER).toBe('X-BladeBook-Access');
+  });
+
+  test('sends no access header with an ID token alone, and no token at all when signed out', async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => respond(200, {}));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await apiFetch('/api/coach/profile', { token: 'abc' });
+    await apiFetch('/api/coach/profile', { token: async () => null });
+
+    const first = new Headers(fetchMock.mock.calls[0][1].headers);
+    expect(first.get(ACCESS_HEADER)).toBeNull();
+    const second = new Headers(fetchMock.mock.calls[1][1].headers);
+    expect(second.get('Authorization')).toBeNull();
+    expect(second.get(ACCESS_HEADER)).toBeNull();
   });
 
   test('sends a body as JSON', async () => {

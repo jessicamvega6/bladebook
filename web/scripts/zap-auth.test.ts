@@ -73,9 +73,14 @@ describe('checkIdToken', () => {
 
 describe('zapEnvFile', () => {
   it('limits the header to the one host', () => {
-    const text = zapEnvFile(testAccount('dev-client-1'), 'family.dev.bladebook.org', 'tok', new Date(0));
+    const text = zapEnvFile(testAccount('dev-client-1'), 'family.dev.bladebook.org', 'tok', 'acc', new Date(0));
     expect(text).toContain('ZAP_AUTH_HEADER=Authorization\n');
     expect(text).toContain('ZAP_AUTH_HEADER_VALUE=Bearer tok\n');
     expect(text).toContain('ZAP_AUTH_HEADER_SITE=family.dev.bladebook.org\n');
+  });
+  it('carries the access token for the second header the APIs need (ADR-023, amended 2026-11-25)', () => {
+    const text = zapEnvFile(testAccount('dev-client-1'), 'family.dev.bladebook.org', 'tok', 'acc', new Date(0));
+    expect(text).toContain('BLADEBOOK_ACCESS_HEADER=X-BladeBook-Access\n');
+    expect(text).toContain('BLADEBOOK_ACCESS_HEADER_VALUE=acc\n');
   });
 });

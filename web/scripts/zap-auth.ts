@@ -75,15 +75,19 @@ export function checkIdToken(jwt: string, account: TestAccount, appClientId: str
 
 /**
  * ZAP's container reads these (`docker run --env-file …`) and adds the header to every request to that host only,
- * so the token never goes anywhere but dev.
+ * so the token never goes anywhere but dev. ZAP's own settings add one header; the APIs also need the access token
+ * (ADR-023, amended 2026-11-25), so it's written as `BLADEBOOK_ACCESS_*` for the scan runner (Batch 30c) to add, to
+ * the same host only.
  */
-export function zapEnvFile(account: TestAccount, host: string, idToken: string, expires: Date): string {
+export function zapEnvFile(account: TestAccount, host: string, idToken: string, accessToken: string, expires: Date): string {
   return [
     `# ${account.name} (${account.group}) on ${host}. Written by web/scripts/zap-sign-in.ts. Expires ${expires.toISOString()}.`,
-    '# A live sign-in token: never commit it or paste it into a public run log.',
+    '# Live sign-in tokens: never commit them or paste them into a public run log.',
     'ZAP_AUTH_HEADER=Authorization',
     `ZAP_AUTH_HEADER_VALUE=Bearer ${idToken}`,
     `ZAP_AUTH_HEADER_SITE=${host}`,
+    'BLADEBOOK_ACCESS_HEADER=X-BladeBook-Access',
+    `BLADEBOOK_ACCESS_HEADER_VALUE=${accessToken}`,
     '',
   ].join('\n');
 }

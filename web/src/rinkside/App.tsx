@@ -81,7 +81,7 @@ export function App() {
     auth.idToken().then((t) => { if (live) setToken(t); }).catch(() => { if (live) setToken(null); });
     return () => { live = false; };
   }, []);
-  const api = useMemo(() => (token ? rinkApi(auth.idToken) : null), [token]);
+  const api = useMemo(() => (token ? rinkApi(auth.tokens) : null), [token]);
   const signOut = useCallback((message = '') => {
     // The log-in shows once the tab's sign-in is gone (see shared/auth's signOut).
     void auth.signOut().then(() => { setToken(null); setNotice(message); });
