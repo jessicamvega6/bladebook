@@ -1704,7 +1704,7 @@ times and seats in that window.
   ready. Until it's approved, the paging topic **also emails** the owner; the email is removed once texts
   work. The phone number and the address are **deploy-time settings, never in the repo**, like the test
   mailbox.
-- Everything else is a morning dashboard read. *The dashboard also shows the API's 4xx, 5xx and latency, and `api-coach`'s and `api-client`'s errors and throttles (2026-11-30, Batch 32).*
+- Everything else is a morning dashboard read. *The dashboard also shows the API's 4xx, 5xx and latency, and `api-coach`'s and `api-client`'s errors and throttles (2026-11-30, Batch 32). No X-Ray tracing for now (owner, 2026-11-30; ADR-010).*
 - **Alarms live in production permanently.** In dev they are switched on only to prove they fire.
 
 *How they're built (Batch 17b, piece 7):* `infra/lib/alarms.ts`. Two differences from the first draft of

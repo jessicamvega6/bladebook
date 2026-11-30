@@ -98,6 +98,10 @@ no errors, so missing data counts as not breaching. 4xx doesn't page: it is most
 password, an expired sign-in) and the link-check alarms (ADR-024) already page on the 4xx that
 matters. 4xx, 5xx, latency and the two API functions' errors and throttles go on the morning
 dashboard.
+**No X-Ray tracing for now** (owner, the same day). A request is followed through the logs by a
+correlation ID instead (still being decided). X-Ray could be turned on later with a setting on the API
+stage and on each function, no code; it would add the timeline view of where a slow request spent
+its time.
 
 ---
 
