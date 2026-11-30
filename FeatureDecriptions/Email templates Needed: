@@ -58,6 +58,10 @@ Payment reminder — to the family, after a lesson is checked in. Includes the c
   lesson: a family with two children checked in on the same day gets two reminders, each with its own amount.
   *(from ADR-003 §7, moved 2026-11-08)* The Phase 2 text-message version only states the amount and points at
   this email (see SMS Messages.md).
+  *Wording (owner, 2026-11-30):* subject "<skater>'s lesson on <date>: <amount>"; opens "<skater> had a lesson
+  with Coach <first name> on <date> at <time>. Here's what's owed:", then the amount, then how to pay; ends "You pay
+  Coach <first name> directly. BladeBook doesn't handle payments." No "Thanks for <skater>'s lesson". The footer's
+  "Questions? Reply…" line covers replies, so the body doesn't repeat it.
 Schedule change — to the family, when a schedule save cancels or re-prices their lessons. Always sent.
 Daily report — to the coach, every evening at 9 PM. *Phase 2 (owner, 2026-11-11)*: not sent in MVP. The wording below
   stands for when it ships. Until then, an unrecorded lesson shows as *Not recorded* on Payments and the lesson
