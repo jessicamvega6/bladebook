@@ -151,7 +151,7 @@ tracked showing who cancelled."*
 
 The header gains `cancelledBy` (`CLIENT | COACH | SCHEDULE_CHANGE`) and the acting
 identity. Lines gain `cancelledAt` and `noticeHours` — the gap between cancellation and
-the lesson's start (decision 3). *Amended 2026-10-13 (ADR-031): `cancelledBy` gains `NO_ANSWER` (the sweep cancelling an unanswered keep-or-cancel; never chargeable; notified like `CLIENT` with enough notice) — ADR-031 d14.*
+the lesson's start (decision 3). *Amended 2026-10-13 (ADR-031): `cancelledBy` gains `NO_ANSWER` (the sweep cancelling an unanswered keep-or-cancel; never chargeable; notified like `CLIENT` with enough notice) — ADR-031 d14.* *Since I36 (2026-11-23) `NO_ANSWER` is no longer written; older records keep it.*
 
 ### 2. Client cancellation
 
@@ -447,7 +447,7 @@ the triggering event is one decision that happened to touch several lessons.
 | `SCHEDULE_CHANGE` | Each affected client, once per batch |
 | `CLIENT` | The **coach** — the client already knows. *Amended 2026-10-08: only inside `requiredNoticeHours`.* |
 
-*Amended 2026-10-13 (ADR-031): `cancelledBy` gains `NO_ANSWER` (the sweep cancelling an unanswered keep-or-cancel; never chargeable; notified like `CLIENT` with enough notice) — ADR-031 d14.*
+*Amended 2026-10-13 (ADR-031): `cancelledBy` gains `NO_ANSWER` (the sweep cancelling an unanswered keep-or-cancel; never chargeable; notified like `CLIENT` with enough notice) — ADR-031 d14.* *Since I36 (2026-11-23) `NO_ANSWER` is no longer written; older records keep it.*
 
 SMS form is constrained by ADR-007 — one 160-character GSM-7 segment, pointing at the email.
 *Message contents and the template list moved to `FeatureDecriptions/Email templates Needed:` on

@@ -51,7 +51,7 @@ BladeBook is a **modular monolith in code**, **deployed as serverless functions*
 
 ### Sixteen functions, split by who calls and what they may touch
 
-**What it is.** Two APIs (coach and client), seven event consumers, five scheduled jobs (a sixth, the end-of-day report, is Phase 2 since 2026-11-11), one archiver and one sign-up trigger that gives a new account its group (ADR-023 d10) — each with its own narrow Identity and Access Management (IAM) role. The two APIs hold no database permissions of their own: on each request they take on a role limited to the signed-in coach's or family's own records.
+**What it is.** Two APIs (coach and client), seven event consumers, five scheduled jobs (a sixth, the end-of-day report, is Phase 2 since 2026-11-11), one archiver and one Cognito trigger function that gives a new account its group (ADR-023 d10) and, once built, adds the other side for one account in both groups (2026-11-30) — each with its own narrow Identity and Access Management (IAM) role. The two APIs hold no database permissions of their own: on each request they take on a role limited to the signed-in coach's or family's own records.
 
 **Why.** One role per function is the security model's core: a defect in one function can only do what that function's role allows. The APIs split on trust boundaries — coach and family — not on routes. The per-request roles go further: DynamoDB itself refuses a read or write outside the caller's own records, so a bug in the application's own checks can't expose another coach's or family's data. The rinkside page runs in the coach API; a phone left signed in at the rink is guarded by requiring a recent sign-in before a schedule save, not by a function of its own.
 

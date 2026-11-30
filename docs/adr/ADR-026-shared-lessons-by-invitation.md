@@ -73,7 +73,7 @@ they need technically:
   answer by the start of the notice period cancels it, with no charge.**~~ *Replaced by ADR-031
   decision 8 (2026-10-13): no answer by the **answer-by** time — whichever comes first, the start
   of the notice period or 7 days after the leave — cancels it with no charge. The hourly sweep
-  does it.* *Revised 2026-10-13 (ADR-031 revision): the leave is recorded as a **pending leave**
+  does it.* *Replaced again 2026-11-23 (I36): no answer keeps the lesson at the full price.* *Revised 2026-10-13 (ADR-031 revision): the leave is recorded as a **pending leave**
   on the lesson time, with `answerBy`. The staying family's seat isn't touched. Keeping and
   cancelling are the staying family's own writes.*
 - **Leaving late** (inside the notice period, or a no-show): the leaver may be charged their
