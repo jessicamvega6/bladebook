@@ -245,11 +245,12 @@ class AttendanceApiTest {
         assertThat(row.get("viewOnly").isBoolean()).isTrue();
         assertThat(row.get("viewOnly").asBoolean()).isFalse();                // today's lesson: editable (Batch 27)
 
-        String lesson = "{\"date\":\"" + today + "\",\"startTime\":\"" + started + "\",\"studentId\":\"" + ava + "\",\"paidVia\":\"OTHER\"";
+        String lesson = "{\"date\":\"" + today + "\",\"startTime\":\"" + started + "\",\"studentId\":\"" + ava + "\",\"paidVia\":\"OTHER\",\"paidViaOther\":\"Zelle\"";
         String unpaid = lesson + ",\"seen\":{\"status\":\"UNPAID\",\"paidAt\":null,\"paidVia\":null}}";
         Res paid = call("POST", "/api/coach/payments/paid", token, unpaid);
         assertThat(paid.s("status")).isEqualTo("PAID");
         assertThat(paid.s("paidVia")).isEqualTo("OTHER");
+        assertThat(paid.s("paidViaOther")).isEqualTo("Zelle");
         assertThat(paid.body().path("closedYear").isNumber()).isFalse();     // paid this year
         String paidSeen = lesson + ",\"seen\":{\"status\":\"PAID\",\"paidAt\":\"" + paid.s("paidAt") + "\",\"paidVia\":\"OTHER\"}}";
         // A second window that still shows it unpaid: refused, so its page reloads (no silent overwrite).

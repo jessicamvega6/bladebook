@@ -48,7 +48,7 @@ public final class PaymentService {
      */
     public record Row(LocalDate date, LocalTime startTime, int durationMinutes, String studentId, String fullName, String familyName,
                       ClientRelationship relationship, Attendance.Shown attendance, int amountMinor, String currency,
-                      Payment.Status status, Payment.Via paidVia, List<String> sharedWith, Instant paidAt, Integer closedYear,
+                      Payment.Status status, Payment.Via paidVia, String paidViaOther, List<String> sharedWith, Instant paidAt, Integer closedYear,
                       boolean viewOnly) {
     }
 
@@ -138,25 +138,41 @@ public final class PaymentService {
         return new View(rows, totals(rows), Payment.choices(coach.payments()), coach.currency().name(), thisYear);
     }
 
-    /** Marks paid, or on a paid lesson changes how they paid. {@code paidVia} blank for none. */
-    public Row markPaid(AccessContext ctx, LocalDate date, LocalTime start, String studentId, String paidVia, Seen seen) {
-        Row out = markPaidRow(ctx, date, start, studentId, paidVia, seen);
+    /**
+     * Marks paid, or on a paid lesson changes how they paid. {@code paidVia} blank for none; {@code paidViaOther}, what
+     * "Other" was, is kept only with {@code OTHER} (owner, 2026-11-12).
+     */
+    public Row markPaid(AccessContext ctx, LocalDate date, LocalTime start, String studentId, String paidVia, String paidViaOther,
+                        Seen seen) {
+        Row out = markPaidRow(ctx, date, start, studentId, paidVia, paidViaOther, seen);
         log(ctx, "payments-markpaid", List.of(out));
         return out;
     }
 
-    /** For tests: as a page loaded just now would. */
-    Row markPaid(AccessContext ctx, LocalDate date, LocalTime start, String studentId, String paidVia) {
-        return markPaid(ctx, date, start, studentId, paidVia, shown(ctx, date, start, studentId));
+    /** For tests: with no note for Other. */
+    Row markPaid(AccessContext ctx, LocalDate date, LocalTime start, String studentId, String paidVia, Seen seen) {
+        return markPaid(ctx, date, start, studentId, paidVia, null, seen);
     }
 
-    private Row markPaidRow(AccessContext ctx, LocalDate date, LocalTime start, String studentId, String paidVia, Seen seen) {
+    /** For tests: as a page loaded just now would. */
+    Row markPaid(AccessContext ctx, LocalDate date, LocalTime start, String studentId, String paidVia, String paidViaOther) {
+        return markPaid(ctx, date, start, studentId, paidVia, paidViaOther, shown(ctx, date, start, studentId));
+    }
+
+    /** For tests: as a page loaded just now would, with no note for Other. */
+    Row markPaid(AccessContext ctx, LocalDate date, LocalTime start, String studentId, String paidVia) {
+        return markPaid(ctx, date, start, studentId, paidVia, (String) null);
+    }
+
+    private Row markPaidRow(AccessContext ctx, LocalDate date, LocalTime start, String studentId, String paidVia, String paidViaOther,
+                            Seen seen) {
         CoachProfile coach = coach(ctx);
         PaidSeat s = happened(ctx, date, start, studentId, seen);
         Payment.checkMarkPaid(s.status());
         Payment.checkChangeable(date, LocalDate.ofInstant(clock.instant(), ZoneId.of(coach.coachTimezone())));
         Payment.Via via = Payment.via(paidVia, coach.payments(), s.paidVia());
-        if (!payments.markPaid(ctx, s.seat().key(), s.status(), s.paidAt(), s.paidVia(), via, clock.instant())) {
+        String other = Payment.other(paidViaOther, via);
+        if (!payments.markPaid(ctx, s.seat().key(), s.status(), s.paidAt(), s.paidVia(), via, other, clock.instant())) {
             throw DomainException.conflict(CHANGED);
         }
         return reread(ctx, date, start, studentId);
@@ -288,7 +304,7 @@ public final class PaymentService {
                 r == null ? s.seat().studentName() : r.studentName(), r == null ? null : r.clientName(),
                 r == null ? null : r.relationship(),
                 Attendance.statusOf(s.seat().seatStatus(), s.seat().startsAtUtc(), s.seat().durationMinutes(), now),
-                amount, t == null ? coach.currency().name() : t.currency(), s.status(), s.paidVia(), others, s.paidAt(), closedYear, viewOnly);
+                amount, t == null ? coach.currency().name() : t.currency(), s.status(), s.paidVia(), s.paidViaOther(), others, s.paidAt(), closedYear, viewOnly);
     }
 
     private static Totals totals(List<Row> rows) {

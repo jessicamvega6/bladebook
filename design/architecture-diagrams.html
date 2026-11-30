@@ -556,7 +556,7 @@ erDiagram
         bool   smsCancellationAlerts &quot;coach opts in; ADR-009 d9&quot;
         string coachTimezone &quot;IANA, required&quot;
         string currency &quot;USD|CAD, default USD, set at signup&quot;
-        int    requiredNoticeHours &quot;notice threshold for the missed-lesson fee, default 24; editable Phase 2&quot;
+        int    requiredNoticeHours &quot;notice threshold for the missed-lesson fee, default and minimum 24; raisable Phase 2&quot;
         string coachCode &quot;system-generated, ADR-002 d2a&quot;
         string profilePhotoKey &quot;optional, S3, Phase 2&quot;
         string paymentInstructions &quot;always in the reminder email&quot;
@@ -618,7 +618,7 @@ erDiagram
         bool   smsCancellationAlerts &quot;coach opts in; ADR-009 d9&quot;
         string coachTimezone &quot;IANA, required&quot;
         string currency &quot;USD|CAD, default USD, set at signup&quot;
-        int    requiredNoticeHours &quot;notice threshold for the missed-lesson fee, default 24; editable Phase 2&quot;
+        int    requiredNoticeHours &quot;notice threshold for the missed-lesson fee, default and minimum 24; raisable Phase 2&quot;
         string coachCode &quot;system-generated, ADR-002 d2a&quot;
         string profilePhotoKey &quot;optional, S3, Phase 2&quot;
         string paymentInstructions &quot;always in the reminder email&quot;
@@ -845,6 +845,7 @@ erDiagram
         datetime paidAt
         string markedPaidBy
         enum   paidVia &quot;CASH|CASHAPP|VENMO|PAYPAL|OTHER, ADR-003 d4&quot;
+        string paidViaOther &quot;with OTHER only, max 40, ADR-003 2026-11-12&quot;
         datetime waivedAt
         string waivedBy
         bool   paymentReminderSent &quot;automatic-send idempotency guard&quot;
@@ -934,6 +935,7 @@ erDiagram
         datetime paidAt
         string markedPaidBy
         enum   paidVia &quot;CASH|CASHAPP|VENMO|PAYPAL|OTHER, ADR-003 d4&quot;
+        string paidViaOther &quot;with OTHER only, max 40, ADR-003 2026-11-12&quot;
         datetime waivedAt
         string waivedBy
         bool   paymentReminderSent &quot;automatic-send idempotency guard&quot;
@@ -980,7 +982,7 @@ erDiagram
 
     CHANGE_BATCH {
         string batchId
-        enum   cancelledBy &quot;CLIENT|COACH|SCHEDULE_CHANGE|NO_ANSWER; NO_ANSWER never chargeable&quot;
+        enum   cancelledBy &quot;CLIENT|COACH|SCHEDULE_CHANGE|NO_ANSWER; NO_ANSWER older records only&quot;
         string cancelledById &quot;the acting identity&quot;
         enum   batchSource &quot;DEFAULT|DATE_OVERRIDE|LESSON|DAY|WEEK|RECURRENCE|RECONCILE&quot;
         date   affectedFrom
@@ -1001,7 +1003,7 @@ erDiagram
         time   startTime
         int    durationMinutes
         int    priceMinor
-        enum   cancelledBy &quot;CLIENT|COACH|SCHEDULE_CHANGE|NO_ANSWER; ADR-031 d2, d14&quot;
+        enum   cancelledBy &quot;CLIENT|COACH|SCHEDULE_CHANGE|NO_ANSWER; ADR-031 d2, d14; NO_ANSWER older records only&quot;
         datetime cancelledAt
         int    noticeHours &quot;gap to the lesson start&quot;
         enum   executionStatus &quot;PLANNED|EXECUTED|SKIPPED, ADR-010 d5f&quot;
@@ -1046,7 +1048,7 @@ erDiagram
 
     CHANGE_BATCH {
         string batchId
-        enum   cancelledBy &quot;CLIENT|COACH|SCHEDULE_CHANGE|NO_ANSWER; NO_ANSWER never chargeable&quot;
+        enum   cancelledBy &quot;CLIENT|COACH|SCHEDULE_CHANGE|NO_ANSWER; NO_ANSWER older records only&quot;
         string cancelledById &quot;the acting identity&quot;
         enum   batchSource &quot;DEFAULT|DATE_OVERRIDE|LESSON|DAY|WEEK|RECURRENCE|RECONCILE&quot;
         date   affectedFrom
@@ -1067,7 +1069,7 @@ erDiagram
         time   startTime
         int    durationMinutes
         int    priceMinor
-        enum   cancelledBy &quot;CLIENT|COACH|SCHEDULE_CHANGE|NO_ANSWER; ADR-031 d2, d14&quot;
+        enum   cancelledBy &quot;CLIENT|COACH|SCHEDULE_CHANGE|NO_ANSWER; ADR-031 d2, d14; NO_ANSWER older records only&quot;
         datetime cancelledAt
         int    noticeHours &quot;gap to the lesson start&quot;
         enum   executionStatus &quot;PLANNED|EXECUTED|SKIPPED, ADR-010 d5f&quot;
@@ -1119,7 +1121,7 @@ stateDiagram-v2
     [*] --&gt; INVITED: share code at booking, or one-date invite on a freed place&lt;br/&gt;only a skater ACTIVE with the coach (ADR-033)
     INVITED --&gt; BOOKED: invited family accepts
     INVITED --&gt; SEATEND: declined, withdrawn, or lesson starts
-    BOOKED --&gt; CANCELLED: family or coach cancels, or the other left and no answer
+    BOOKED --&gt; CANCELLED: family or coach cancels
     BOOKED --&gt; CHECKED_IN: rinkside
     BOOKED --&gt; NO_SHOW: rinkside
     note left of BOOKED
@@ -1133,7 +1135,7 @@ stateDiagram-v2
     [*] --&gt; INVITED: share code at booking, or one-date invite on a freed place&lt;br/&gt;only a skater ACTIVE with the coach (ADR-033)
     INVITED --&gt; BOOKED: invited family accepts
     INVITED --&gt; SEATEND: declined, withdrawn, or lesson starts
-    BOOKED --&gt; CANCELLED: family or coach cancels, or the other left and no answer
+    BOOKED --&gt; CANCELLED: family or coach cancels
     BOOKED --&gt; CHECKED_IN: rinkside
     BOOKED --&gt; NO_SHOW: rinkside
     note left of BOOKED
@@ -1179,7 +1181,8 @@ sequenceDiagram
             API-&gt;&gt;DB: put the RECURRENCE#35; header in the client&#x27;s partition, last (ADR-006 d4a)
         end
         API--&gt;&gt;P: 201 Created — each date booked, already booked for this student, or unavailable
-        DB-&gt;&gt;Bus: (stream) LessonBooked — one per seat that becomes BOOKED
+        API-&gt;&gt;DB: put the BOOKED#35; marker listing the request&#x27;s seats, after the dates and header
+        DB-&gt;&gt;Bus: (stream) LessonBooked — one per booking request (the marker)
         Bus-&gt;&gt;Cf: route
         Cf-&gt;&gt;SES: confirmation email
     end</pre>
@@ -1215,7 +1218,8 @@ sequenceDiagram
             API-&gt;&gt;DB: put the RECURRENCE#35; header in the client&#x27;s partition, last (ADR-006 d4a)
         end
         API--&gt;&gt;P: 201 Created — each date booked, already booked for this student, or unavailable
-        DB-&gt;&gt;Bus: (stream) LessonBooked — one per seat that becomes BOOKED
+        API-&gt;&gt;DB: put the BOOKED#35; marker listing the request&#x27;s seats, after the dates and header
+        DB-&gt;&gt;Bus: (stream) LessonBooked — one per booking request (the marker)
         Bus-&gt;&gt;Cf: route
         Cf-&gt;&gt;SES: confirmation email
     end</code></pre>
@@ -1646,7 +1650,7 @@ sequenceDiagram
         Note over AC,DB: Phase 2 - a late line gains payment fields and GSI3 (ADR-015 d1a, d4)
     else coach cancels (ADR-009 d5, d5a)
         Note over C: rinkside with no signal - cancel is disabled,&lt;br/&gt;&quot;Cancelling needs a connection&quot; (d5a)
-        C-&gt;&gt;AK: cancel a lesson, a day, or the rest of the week —&lt;br/&gt;release or hold - asked per lesson for a lesson or a day,&lt;br/&gt;never for the week, which holds everything (d5, d5a)
+        C-&gt;&gt;AK: cancel one lesson - release or hold (d5)&lt;br/&gt;(a day or the rest of the week is time off instead, I24: see §6.5)
         opt more than one lesson, or any cancel from the check-in list
             AK--&gt;&gt;C: preview or confirmation - names the lessons,&lt;br/&gt;says families will be emailed (d5a, d8)
             C-&gt;&gt;AK: accept
@@ -1694,7 +1698,7 @@ sequenceDiagram
         Note over AC,DB: Phase 2 - a late line gains payment fields and GSI3 (ADR-015 d1a, d4)
     else coach cancels (ADR-009 d5, d5a)
         Note over C: rinkside with no signal - cancel is disabled,&lt;br/&gt;&quot;Cancelling needs a connection&quot; (d5a)
-        C-&gt;&gt;AK: cancel a lesson, a day, or the rest of the week —&lt;br/&gt;release or hold - asked per lesson for a lesson or a day,&lt;br/&gt;never for the week, which holds everything (d5, d5a)
+        C-&gt;&gt;AK: cancel one lesson - release or hold (d5)&lt;br/&gt;(a day or the rest of the week is time off instead, I24: see §6.5)
         opt more than one lesson, or any cancel from the check-in list
             AK--&gt;&gt;C: preview or confirmation - names the lessons,&lt;br/&gt;says families will be emailed (d5a, d8)
             C-&gt;&gt;AK: accept
@@ -1911,19 +1915,27 @@ sequenceDiagram
     loop each date - one transaction per date
         API-&gt;&gt;DB: lesson time OPEN → BOOKED, seatsTaken 2, shareCount 1 + Family A&#x27;s seat BOOKED&lt;br/&gt;+ Mia&#x27;s seat INVITED (inviteId, invitedByClientId = Family A,&lt;br/&gt;no clientId - Family A&#x27;s record until accepted)&lt;br/&gt;+ ConditionCheckItem on Mia&#x27;s STUDENT#35;, studentStatus = ACTIVE - the authority (ADR-033 d2)
     end
-    DB-&gt;&gt;Bus: (stream) a seat written INVITED (event name to be set)
+    API-&gt;&gt;DB: the BOOKED#35; marker, listing the request&#x27;s seats (after every date)
+    DB-&gt;&gt;Bus: (stream) each seat written INVITED (SharedLessonChanged)
     Bus-&gt;&gt;Inv: route
     Inv-&gt;&gt;DB: read-only copies (ADR-031 d6) - partnerName and partnerStatus on both seats,&lt;br/&gt;invitedClientId + Family B&#x27;s GSI1 keys on Mia&#x27;s seat (shows on their Home and My bookings)
-    Inv-&gt;&gt;SES: email Family B - the invitation (texts are Phase 2)
+    DB-&gt;&gt;Bus: (stream) the marker (SharedLessonChanged)
+    Bus-&gt;&gt;Inv: route
+    Inv-&gt;&gt;DB: the same copies for every date the marker lists
+    Inv-&gt;&gt;SES: email Family B - one invitation for every date, a series as one line (texts are Phase 2)
     B-&gt;&gt;API: open the link, Home or My bookings, signed in - confirm page shows Mia&#x27;s clashes (ADR-025 d5)
     B-&gt;&gt;API: Go ahead
     Note over API: ClientLinks.requireActive on Mia (ADR-024, ADR-033 d3) - accepting is Family B&#x27;s&lt;br/&gt;own write, conditioned on no clientId, INVITED, studentId = Mia.&lt;br/&gt;Mia no longer ACTIVE (the coach declined her since) - &quot;no longer available&quot;
     loop each date - lesson by lesson
         API-&gt;&gt;DB: Mia&#x27;s seat INVITED → BOOKED if the lesson hasn&#x27;t started,&lt;br/&gt;clientId = Family B, and the lesson time&#x27;s shareCount + 1, Mia added to joinOrder.&lt;br/&gt;Family A&#x27;s seat is not touched
     end
+    API-&gt;&gt;DB: the JOINED#35; marker, listing the dates joined (after every date)
     DB-&gt;&gt;Bus: (stream) the seat changes
     Bus-&gt;&gt;Inv: route
     Inv-&gt;&gt;DB: refresh partnerName and partnerStatus on both seats, about a second later
+    DB-&gt;&gt;Bus: (stream) the marker (SharedLessonChanged)
+    Bus-&gt;&gt;Inv: route
+    Inv-&gt;&gt;SES: email both families - &quot;joined&quot;, one each for every date, a series as one line
     opt Family A cancels their own seat while Mia&#x27;s is still INVITED
         API-&gt;&gt;DB: Family A&#x27;s own transaction also ends Mia&#x27;s seat - SEATEND#35; WITHDRAWN (ADR-031 d5)
         DB-&gt;&gt;Bus: (stream) Mia&#x27;s seat moved to SEATEND#35; WITHDRAWN
@@ -1959,19 +1971,27 @@ sequenceDiagram
     loop each date - one transaction per date
         API-&gt;&gt;DB: lesson time OPEN → BOOKED, seatsTaken 2, shareCount 1 + Family A&#x27;s seat BOOKED&lt;br/&gt;+ Mia&#x27;s seat INVITED (inviteId, invitedByClientId = Family A,&lt;br/&gt;no clientId - Family A&#x27;s record until accepted)&lt;br/&gt;+ ConditionCheckItem on Mia&#x27;s STUDENT#35;, studentStatus = ACTIVE - the authority (ADR-033 d2)
     end
-    DB-&gt;&gt;Bus: (stream) a seat written INVITED (event name to be set)
+    API-&gt;&gt;DB: the BOOKED#35; marker, listing the request&#x27;s seats (after every date)
+    DB-&gt;&gt;Bus: (stream) each seat written INVITED (SharedLessonChanged)
     Bus-&gt;&gt;Inv: route
     Inv-&gt;&gt;DB: read-only copies (ADR-031 d6) - partnerName and partnerStatus on both seats,&lt;br/&gt;invitedClientId + Family B&#x27;s GSI1 keys on Mia&#x27;s seat (shows on their Home and My bookings)
-    Inv-&gt;&gt;SES: email Family B - the invitation (texts are Phase 2)
+    DB-&gt;&gt;Bus: (stream) the marker (SharedLessonChanged)
+    Bus-&gt;&gt;Inv: route
+    Inv-&gt;&gt;DB: the same copies for every date the marker lists
+    Inv-&gt;&gt;SES: email Family B - one invitation for every date, a series as one line (texts are Phase 2)
     B-&gt;&gt;API: open the link, Home or My bookings, signed in - confirm page shows Mia&#x27;s clashes (ADR-025 d5)
     B-&gt;&gt;API: Go ahead
     Note over API: ClientLinks.requireActive on Mia (ADR-024, ADR-033 d3) - accepting is Family B&#x27;s&lt;br/&gt;own write, conditioned on no clientId, INVITED, studentId = Mia.&lt;br/&gt;Mia no longer ACTIVE (the coach declined her since) - &quot;no longer available&quot;
     loop each date - lesson by lesson
         API-&gt;&gt;DB: Mia&#x27;s seat INVITED → BOOKED if the lesson hasn&#x27;t started,&lt;br/&gt;clientId = Family B, and the lesson time&#x27;s shareCount + 1, Mia added to joinOrder.&lt;br/&gt;Family A&#x27;s seat is not touched
     end
+    API-&gt;&gt;DB: the JOINED#35; marker, listing the dates joined (after every date)
     DB-&gt;&gt;Bus: (stream) the seat changes
     Bus-&gt;&gt;Inv: route
     Inv-&gt;&gt;DB: refresh partnerName and partnerStatus on both seats, about a second later
+    DB-&gt;&gt;Bus: (stream) the marker (SharedLessonChanged)
+    Bus-&gt;&gt;Inv: route
+    Inv-&gt;&gt;SES: email both families - &quot;joined&quot;, one each for every date, a series as one line
     opt Family A cancels their own seat while Mia&#x27;s is still INVITED
         API-&gt;&gt;DB: Family A&#x27;s own transaction also ends Mia&#x27;s seat - SEATEND#35; WITHDRAWN (ADR-031 d5)
         DB-&gt;&gt;Bus: (stream) Mia&#x27;s seat moved to SEATEND#35; WITHDRAWN
@@ -2021,20 +2041,17 @@ sequenceDiagram
     API-&gt;&gt;DB: read the family&#x27;s own seats - each with choiceAnswerBy set is a date waiting,&lt;br/&gt;grouped by recurrenceId into one card per series. The pending leave is never read
     API--&gt;&gt;S: one date, or the series card with the remaining dates
     alt keep - one date, per date, or Keep all remaining dates
-        API-&gt;&gt;DB: per date - the staying family&#x27;s own write to the lesson time,&lt;br/&gt;only if the pending leave still names their skater as the one staying:&lt;br/&gt;pending leave and ANSWER deadline cleared, shareCount = 1,&lt;br/&gt;joinOrder = the remaining skaters - now a freed place
+        API-&gt;&gt;DB: per date - the staying family&#x27;s own write to the lesson time,&lt;br/&gt;only if the pending leave still names their skater as the one staying:&lt;br/&gt;pending leave cleared, joinOrder = the remaining skaters&lt;br/&gt;(already private at the full price since the leave, 2026-11-23)
     else cancel - one date, per date, or Cancel all after &quot;No charge. This can&#x27;t be undone.&quot;
-        API-&gt;&gt;DB: a CHANGEBATCH#35; - per date, re-checked first, their own seat → CANCELLED#35; line,&lt;br/&gt;no charge, pending leave and ANSWER deadline cleared,&lt;br/&gt;lesson time OPEN when its last seat goes, header EXECUTED last
+        API-&gt;&gt;DB: a CHANGEBATCH#35; - per date, re-checked first, their own seat → CANCELLED#35; line,&lt;br/&gt;no charge, pending leave cleared,&lt;br/&gt;lesson time OPEN when its last seat goes, header EXECUTED last
         DB-&gt;&gt;Bus: (stream) LessonsChanged
         Bus-&gt;&gt;N: route
         N-&gt;&gt;SES: cancel all - one email listing the dates, the coach isn&#x27;t emailed
     else no answer by answerBy
-        Sw-&gt;&gt;DB: the hourly sweep, a system function, cancels with no charge&lt;br/&gt;in its own change batch, cancelledBy = NO_ANSWER (§6.10)
-        DB-&gt;&gt;Bus: (stream) LessonsChanged
-        Bus-&gt;&gt;N: route
-        N-&gt;&gt;SES: &quot;cancelled, no answer&quot; email, once the batch is EXECUTED
+        Note over S,DB: nothing runs - the lesson stays booked at the full price,&lt;br/&gt;and the card stops showing (owner, 2026-11-23)
     end
     Note over API,DB: a date that has started, or was already answered or cancelled,&lt;br/&gt;is skipped and listed as no longer available
-    opt kept - Invite a skater on My bookings (a freed place, ADR-031 d10)
+    opt any time after the leave - Invite a skater on My bookings (a freed place, ADR-031 d10)
         S-&gt;&gt;API: share code, for that one lesson only - the share-check first (§6.9, ADR-033 d2a)
         API-&gt;&gt;DB: put a new INVITED seat (invitedByClientId = the staying family, no clientId),&lt;br/&gt;with a ConditionCheckItem on the new skater&#x27;s STUDENT#35;, studentStatus = ACTIVE (ADR-033 d2),&lt;br/&gt;seatsTaken 2 - the staying family pays the full price until the new skater joins,&lt;br/&gt;then shareCount goes up
     end</pre>
@@ -2069,20 +2086,17 @@ sequenceDiagram
     API-&gt;&gt;DB: read the family&#x27;s own seats - each with choiceAnswerBy set is a date waiting,&lt;br/&gt;grouped by recurrenceId into one card per series. The pending leave is never read
     API--&gt;&gt;S: one date, or the series card with the remaining dates
     alt keep - one date, per date, or Keep all remaining dates
-        API-&gt;&gt;DB: per date - the staying family&#x27;s own write to the lesson time,&lt;br/&gt;only if the pending leave still names their skater as the one staying:&lt;br/&gt;pending leave and ANSWER deadline cleared, shareCount = 1,&lt;br/&gt;joinOrder = the remaining skaters - now a freed place
+        API-&gt;&gt;DB: per date - the staying family&#x27;s own write to the lesson time,&lt;br/&gt;only if the pending leave still names their skater as the one staying:&lt;br/&gt;pending leave cleared, joinOrder = the remaining skaters&lt;br/&gt;(already private at the full price since the leave, 2026-11-23)
     else cancel - one date, per date, or Cancel all after &quot;No charge. This can&#x27;t be undone.&quot;
-        API-&gt;&gt;DB: a CHANGEBATCH#35; - per date, re-checked first, their own seat → CANCELLED#35; line,&lt;br/&gt;no charge, pending leave and ANSWER deadline cleared,&lt;br/&gt;lesson time OPEN when its last seat goes, header EXECUTED last
+        API-&gt;&gt;DB: a CHANGEBATCH#35; - per date, re-checked first, their own seat → CANCELLED#35; line,&lt;br/&gt;no charge, pending leave cleared,&lt;br/&gt;lesson time OPEN when its last seat goes, header EXECUTED last
         DB-&gt;&gt;Bus: (stream) LessonsChanged
         Bus-&gt;&gt;N: route
         N-&gt;&gt;SES: cancel all - one email listing the dates, the coach isn&#x27;t emailed
     else no answer by answerBy
-        Sw-&gt;&gt;DB: the hourly sweep, a system function, cancels with no charge&lt;br/&gt;in its own change batch, cancelledBy = NO_ANSWER (§6.10)
-        DB-&gt;&gt;Bus: (stream) LessonsChanged
-        Bus-&gt;&gt;N: route
-        N-&gt;&gt;SES: &quot;cancelled, no answer&quot; email, once the batch is EXECUTED
+        Note over S,DB: nothing runs - the lesson stays booked at the full price,&lt;br/&gt;and the card stops showing (owner, 2026-11-23)
     end
     Note over API,DB: a date that has started, or was already answered or cancelled,&lt;br/&gt;is skipped and listed as no longer available
-    opt kept - Invite a skater on My bookings (a freed place, ADR-031 d10)
+    opt any time after the leave - Invite a skater on My bookings (a freed place, ADR-031 d10)
         S-&gt;&gt;API: share code, for that one lesson only - the share-check first (§6.9, ADR-033 d2a)
         API-&gt;&gt;DB: put a new INVITED seat (invitedByClientId = the staying family, no clientId),&lt;br/&gt;with a ConditionCheckItem on the new skater&#x27;s STUDENT#35;, studentStatus = ACTIVE (ADR-033 d2),&lt;br/&gt;seatsTaken 2 - the staying family pays the full price until the new skater joins,&lt;br/&gt;then shareCount goes up
     end</code></pre>
@@ -2108,7 +2122,7 @@ sequenceDiagram
     participant CW as CloudWatch
     Sch-&gt;&gt;Sw: every hour (§8)
     Sw-&gt;&gt;DB: Query GSI4 - GSI4PK = DUE, everything due up to now
-    loop each due record - an invited seat (EXPIRE), or a lesson time (ANSWER) - ADR-033 d5
+    loop each due record - an invited seat (EXPIRE) - ADR-033 d5
         Sw-&gt;&gt;DB: re-read the record, and the lesson time and its seats
         alt the deadline no longer applies
             Note over Sw: skipped - answered, joined, cancelled or moved since
@@ -2117,11 +2131,6 @@ sequenceDiagram
             DB-&gt;&gt;Bus: (stream) the seat change
             Bus-&gt;&gt;Inv: route
             Inv-&gt;&gt;SES: the ordinary &quot;no longer available&quot; email to both families at once&lt;br/&gt;(Reply-To the coach&#x27;s businessEmail, ADR-033 d6)
-        else ANSWER - no answer by answerBy
-            Sw-&gt;&gt;DB: its own CHANGEBATCH#35; with cancelledBy = NO_ANSWER - the staying seat to a CANCELLED#35; line,&lt;br/&gt;no charge, pending leave cleared, lesson time OPEN when its last seat goes, header EXECUTED last
-            DB-&gt;&gt;Bus: (stream) LessonsChanged
-            Bus-&gt;&gt;N: route
-            N-&gt;&gt;SES: &quot;cancelled, no answer&quot; email at once
         end
         Sw-&gt;&gt;DB: set the record&#x27;s next deadline (dueAt, dueKind, GSI4 key), or remove it
     end
@@ -2141,7 +2150,7 @@ sequenceDiagram
     participant CW as CloudWatch
     Sch-&gt;&gt;Sw: every hour (§8)
     Sw-&gt;&gt;DB: Query GSI4 - GSI4PK = DUE, everything due up to now
-    loop each due record - an invited seat (EXPIRE), or a lesson time (ANSWER) - ADR-033 d5
+    loop each due record - an invited seat (EXPIRE) - ADR-033 d5
         Sw-&gt;&gt;DB: re-read the record, and the lesson time and its seats
         alt the deadline no longer applies
             Note over Sw: skipped - answered, joined, cancelled or moved since
@@ -2150,11 +2159,6 @@ sequenceDiagram
             DB-&gt;&gt;Bus: (stream) the seat change
             Bus-&gt;&gt;Inv: route
             Inv-&gt;&gt;SES: the ordinary &quot;no longer available&quot; email to both families at once&lt;br/&gt;(Reply-To the coach&#x27;s businessEmail, ADR-033 d6)
-        else ANSWER - no answer by answerBy
-            Sw-&gt;&gt;DB: its own CHANGEBATCH#35; with cancelledBy = NO_ANSWER - the staying seat to a CANCELLED#35; line,&lt;br/&gt;no charge, pending leave cleared, lesson time OPEN when its last seat goes, header EXECUTED last
-            DB-&gt;&gt;Bus: (stream) LessonsChanged
-            Bus-&gt;&gt;N: route
-            N-&gt;&gt;SES: &quot;cancelled, no answer&quot; email at once
         end
         Sw-&gt;&gt;DB: set the record&#x27;s next deadline (dueAt, dueKind, GSI4 key), or remove it
     end
