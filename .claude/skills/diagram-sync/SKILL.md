@@ -205,7 +205,9 @@ End with: *Look over the review page, then reply with the numbers to apply (e.g.
 - **Erasure SVGs**: edit the SVG and any matching caption text together.
 - **Rebuild D5** with `python3 design/render-diagrams.py` (only if approved), after the source
   edits. Never hand-edit D5. Note the changed, new and removed files it prints; those are all
-  the publish needs.
+  the publish needs. If the Mermaid version in `MERMAID_JS` changes, update `MERMAID_SRI` beside it
+  to that file's hash (cdnjs lists it at `https://api.cdnjs.com/libraries/mermaid/<version>?fields=sri`),
+  or the page's integrity check blocks Mermaid and no diagram draws.
 - **Publish** (only if approved): read the artifact first, then republish to its recorded URL
   with the Artifact tool's `url`. For a first publish of Architecture Diagrams, publish fresh and
   report the new URL so it can be recorded.
