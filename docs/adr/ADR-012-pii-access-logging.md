@@ -265,9 +265,11 @@ until the legal review sets a window it grows without bound.
 
 ## Open
 
-- **Correlation identifiers are not threaded** from API Gateway through the event bus to the
+- ~~**Correlation identifiers are not threaded** from API Gateway through the event bus to the
   consumers. Without one, tying a read to the request that caused it means matching
-  timestamps across log groups.
+  timestamps across log groups.~~ **Settled 2026-11-30 by ADR-010 decision 8:** API Gateway's
+  request ID is written as `requestId` on every item, so the stream carries it to the consumers,
+  which log it.
 - ~~Offline reveals are logged late, or not at all.~~ **Closed 2026-09-30 by ADR-014 decision
   9b:** guardian contact details are no longer cached on the phone; each reveal is fetched
   with signal and logged when it happens.

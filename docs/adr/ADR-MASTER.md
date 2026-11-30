@@ -203,6 +203,7 @@ ADR-016, ADR-017, ADR-020, ADR-022, ADR-025, ADR-026, ADR-029, ADR-031, ADR-033.
   (`LESSON#<date>`, `GSI2PK = DATE#<date>`) are the coach's **local** date.
 - **Attribute names avoid DynamoDB reserved words** (hence `coachTimezone`, not `timezone`).
 - **`expiresAt`** (seconds since 1970) is the table's TTL attribute (§20).
+- **`requestId`** on every item written: the correlation ID of the request, job or command that wrote it, carried across the stream to the consumers (§19; owner, 2026-11-30).
 - **The stream** carries old and new images. It has exactly two readers: the EventBridge Pipe and
   `consumer-ttl-archiver`. Further consumers go through the Pipe and bus.
 - **Point-in-time recovery on, deletion protection on, `RemovalPolicy.RETAIN`** on the production
@@ -1701,13 +1702,13 @@ times and seats in that window.
   notifier's and the schedule-change consumer's queue depth above 0; a batch the drift check
   couldn't finish (§19); a lesson that should have been cancelled and wasn't; the 7am reminder not firing; the
   sweep or roller as above; **an `auth-post-confirmation` error** (an account left with no group, I27); *(owner, 2026-11-30, not built yet) **a post-authentication error** in the same function, on an alarm of its own, since it means sign-ins are failing;* **DynamoDB Streams iterator age climbing** on the archiver, and
-  on the Pipe its dead-letter queue and its failed runs (EventBridge Pipes publishes no iterator age; I28); the link-check alarms (§16); the up-check; a dev scanner finding.
+  on the Pipe its dead-letter queue and its failed runs (EventBridge Pipes publishes no iterator age; I28); the link-check alarms (§16); the up-check; *the API answering with server errors: 5 or more 5xx in each of 2 running 5-minute periods, a starting value (owner, 2026-11-30; ADR-010, amended; one 5xx and any 4xx don't page)*; a dev scanner finding.
 - **Pages go by SNS to the owner's phone**, never email. *Until the account can send US texts (owner,
   2026-11-18, I26):* US texts need a registered toll-free sender number, which the owner registers when
   ready. Until it's approved, the paging topic **also emails** the owner; the email is removed once texts
   work. The phone number and the address are **deploy-time settings, never in the repo**, like the test
   mailbox.
-- Everything else is a morning dashboard read.
+- Everything else is a morning dashboard read. *The dashboard also shows the API's 4xx, 5xx and latency, and `api-coach`'s and `api-client`'s errors and throttles (2026-11-30, Batch 32). No X-Ray tracing for now (owner, 2026-11-30; ADR-010).*
 - **Alarms live in production permanently.** In dev they are switched on only to prove they fire.
 
 *How they're built (Batch 17b, piece 7):* `infra/lib/alarms.ts`. Two differences from the first draft of
@@ -1721,6 +1722,18 @@ drift check reporting a missing year close from January 7) was weighed and set a
 
 **The Pipe (Streams → bus) has its own failure destination**, ~~and its stream iterator age is
 alarmed~~ *alarmed, with its failed runs (I28)*: if it stalls, no consumer runs and no consumer alarm fires.
+
+### Following a request
+
+*Owner, 2026-11-30 (ADR-010 d8; Batch 32).* No X-Ray. A **correlation ID** follows each request instead:
+API Gateway's request ID, written as `requestId` on every item the API writes, so the stream's new image
+carries it to the consumer. A scheduled job or operator command uses its Lambda request ID with its name in
+front (`sched-drift-check:<id>`). A consumer writing items keeps the triggering record's ID. Every log line is
+JSON: time, level, function, `requestId`, event type, internal IDs only (coach, family, seat, batch) and the
+message, with the denylist kept. Every error body carries the `requestId`; on a server or unexpected error
+the coach website shows its first 8 characters as a reference; the family website doesn't. A repeated
+identical save now produces a stream record, so a rule meant for a real change compares that field's old and
+new images.
 
 ### Checks on production
 
@@ -2111,7 +2124,7 @@ technical.*
 **Operations**
 
 - The restore runbook (decided in outline, not written).
-- Correlation IDs from API Gateway through the bus.
+- ~~Correlation IDs from API Gateway through the bus.~~ *Decided 2026-11-30 (§19, ADR-010 d8).*
 - What CloudTrail records for reads of a CloudWatch Logs group.
 - Operator alert SMS on its own SNS topic and configuration set; whether it needs 10DLC
   registration.
