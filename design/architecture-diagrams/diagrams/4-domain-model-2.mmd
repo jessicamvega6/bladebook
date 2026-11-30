@@ -4,6 +4,7 @@ erDiagram
     SCHEDULE_TEMP ||--o{ DATE_OVERRIDE : "expands into"
     COACH ||--o{ DATE_OVERRIDE : "may override dates with"
     COACH ||--|| COACH_CODE : "is found by (ADR-022 d7)"
+    COACH ||--o| SCHEDULE_LEASE : "held while a schedule change runs (§9)"
 
     COACH {
         string coachId "Cognito sub"
@@ -49,6 +50,11 @@ erDiagram
         string tempId "which temp expanded into this date"
         list   blocks "empty = no lessons that day"
         number expiresAt "TTL, ADR-017"
+    }
+    SCHEDULE_LEASE {
+        string holder "the run that holds it"
+        datetime leasedAt
+        bool   rerun "another save arrived; run again when done"
     }
     COACH_CODE {
         string coachCode "the code a family types, item key"

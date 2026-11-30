@@ -1,0 +1,21 @@
+erDiagram
+    COACH ||--o{ CLOSED_YEAR : "saves each January (sched-year-close)"
+    COACH ||--o{ PAY_CORRECTION : "records"
+    SEAT ||--o{ PAY_CORRECTION : "an undone payment of (seatKey)"
+
+    CLOSED_YEAR {
+        int    year "item key, written once (§12, 2026-11-16)"
+        list   months "per month: lessons, paid lessons, gross, earlier and undone counts and gross, per currency"
+        datetime savedAt
+        enum   savedBy "JOB|READ|UNDO"
+    }
+    PAY_CORRECTION {
+        datetime undoneAt "part of the key, with seatKey"
+        date   lessonDate
+        time   startTime
+        string studentId
+        int    amountMinor
+        string currency
+        int    forYear "the closed year it corrects"
+        string undoneBy
+    }

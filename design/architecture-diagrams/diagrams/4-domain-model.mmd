@@ -24,3 +24,9 @@ erDiagram
     CHANGE_BATCH ||--o{ CANCELLED_LESSON : contains
     CHANGE_BATCH ||--o{ REPRICED_LESSON : contains
     CHANGE_BATCH }o--o{ LESSON_TIME : "cancels, re-prices"
+    COACH ||--o| SCHEDULE_LEASE : "held while a schedule change runs"
+    COACH ||--o{ CLOSED_YEAR : "saves each January"
+    SEAT ||--o{ PAY_CORRECTION : "records an undone payment of"
+    CLIENT ||--o{ BOOKING_MARKER : "one per booking request"
+    CLIENT ||--o{ JOINED_MARKER : "one per accepted invitation"
+    CLIENT ||--o{ ENDED_MARKER : "one per decline or withdrawal"

@@ -266,6 +266,12 @@ erDiagram
     CHANGE_BATCH ||--o{ CANCELLED_LESSON : contains
     CHANGE_BATCH ||--o{ REPRICED_LESSON : contains
     CHANGE_BATCH }o--o{ LESSON_TIME : "cancels, re-prices"
+    COACH ||--o| SCHEDULE_LEASE : "held while a schedule change runs"
+    COACH ||--o{ CLOSED_YEAR : "saves each January"
+    SEAT ||--o{ PAY_CORRECTION : "records an undone payment of"
+    CLIENT ||--o{ BOOKING_MARKER : "one per booking request"
+    CLIENT ||--o{ JOINED_MARKER : "one per accepted invitation"
+    CLIENT ||--o{ ENDED_MARKER : "one per decline or withdrawal"
 ```
 
 **Coach and schedule**
@@ -277,6 +283,7 @@ erDiagram
     SCHEDULE_TEMP ||--o{ DATE_OVERRIDE : "expands into"
     COACH ||--o{ DATE_OVERRIDE : "may override dates with"
     COACH ||--|| COACH_CODE : "is found by (ADR-022 d7)"
+    COACH ||--o| SCHEDULE_LEASE : "held while a schedule change runs (§9)"
 
     COACH {
         string coachId "Cognito sub"
@@ -322,6 +329,11 @@ erDiagram
         string tempId "which temp expanded into this date"
         list   blocks "empty = no lessons that day"
         number expiresAt "TTL, ADR-017"
+    }
+    SCHEDULE_LEASE {
+        string holder "the run that holds it"
+        datetime leasedAt
+        bool   rerun "another save arrived; run again when done"
     }
     COACH_CODE {
         string coachCode "the code a family types, item key"
@@ -481,6 +493,37 @@ erDiagram
     }
 ```
 
+**Booking, joined and ended markers** (ADR-MASTER §4, owner 2026-11-25): written by `api-client` after
+a request's seats, in the coach's partition; `LessonBooked` and `SharedLessonChanged` match on them, so each
+request, answer or withdrawal sends one email.
+
+```mermaid
+erDiagram
+    CLIENT ||--o{ BOOKING_MARKER : "one per booking request"
+    CLIENT ||--o{ JOINED_MARKER : "one per accepted invitation"
+    CLIENT ||--o{ ENDED_MARKER : "one per decline or withdrawal"
+    BOOKING_MARKER }o--o{ SEAT : "lists (seatKeys)"
+    JOINED_MARKER }o--o{ SEAT : "lists the dates joined (seatKeys)"
+
+    BOOKING_MARKER {
+        string clientId "key: BOOKED#clientId#idempotencyKey"
+        list   seatKeys "the seats the request booked"
+        datetime bookedAt
+        number expiresAt "TTL, 30 days"
+    }
+    JOINED_MARKER {
+        string clientId "key: JOINED#clientId#inviteId"
+        list   seatKeys "the dates the answer joined"
+        datetime bookedAt
+        number expiresAt "TTL, 30 days"
+    }
+    ENDED_MARKER {
+        string clientId "key: ENDED#clientId#inviteId#DECLINED or WITHDRAWN"
+        datetime bookedAt
+        number expiresAt "TTL, 30 days"
+    }
+```
+
 **Schedule changes and cancellations**
 
 ```mermaid
@@ -546,6 +589,34 @@ erDiagram
         list   channels
         string failureReason
         number expiresAt "TTL, ADR-017"
+    }
+```
+
+**Closed years and payment corrections** (ADR-MASTER §4, §12, 2026-11-16): the year close saves each
+coach's figures once each January; undoing a payment in a closed year writes a correction instead of
+changing the saved year.
+
+```mermaid
+erDiagram
+    COACH ||--o{ CLOSED_YEAR : "saves each January (sched-year-close)"
+    COACH ||--o{ PAY_CORRECTION : "records"
+    SEAT ||--o{ PAY_CORRECTION : "an undone payment of (seatKey)"
+
+    CLOSED_YEAR {
+        int    year "item key, written once (§12, 2026-11-16)"
+        list   months "per month: lessons, paid lessons, gross, earlier and undone counts and gross, per currency"
+        datetime savedAt
+        enum   savedBy "JOB|READ|UNDO"
+    }
+    PAY_CORRECTION {
+        datetime undoneAt "part of the key, with seatKey"
+        date   lessonDate
+        time   startTime
+        string studentId
+        int    amountMinor
+        string currency
+        int    forYear "the closed year it corrects"
+        string undoneBy
     }
 ```
 
