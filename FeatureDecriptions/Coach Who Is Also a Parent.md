@@ -98,8 +98,8 @@ Adding the family side (decided by the owner, 2026-11-30):
     the password step and confirmSignIn's on the MFA step. The docs don't say which answer step fires the trigger
     when there are two, so the note goes on both, and a test on dev confirms it. The trigger probably doesn't run
     on a token refresh (not stated outright). web/src/shared/auth/cognito.ts doesn't pass a note yet.
-  Still open here: whether the post-confirmation function also serves this trigger or a new function does (it
-    changes the function count, ADR-001); question 6, MFA on the family side, is in effect decided by Cognito
+  Still open here: ~~whether the post-confirmation function also serves this trigger or a new function does (it
+    changes the function count, ADR-001)~~ *Settled 2026-11-30 (owner): it does, told apart by `triggerSource`*; question 6, MFA on the family side, is in effect decided by Cognito
     (MFA belongs to the account, so the family log-in needs Batch 28's code step too; to confirm).
   The other direction (a family account becoming a coach) is question 5 and is not covered by this.
 

@@ -110,8 +110,8 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
   starts to be tested on dev first, since the trigger runs on every sign-in). Still open: whether a
   coach can book lessons with themselves, MFA on the family side, the shared inbox, and
   what closing one side does to the other, whether a family account can later become a coach (question 5),
-  whether others ever see that a family is also a coach (question 9), and whether the post-authentication
-  trigger shares the post-confirmation function or is a new one (it changes the function count, ADR-001). See `FeatureDecriptions/Coach Who Is Also a Parent.md`.
+  whether others ever see that a family is also a coach (question 9), ~~and whether the post-authentication
+  trigger shares the post-confirmation function or is a new one (it changes the function count, ADR-001)~~ *Settled 2026-11-30: the same function, told apart by `triggerSource`; still sixteen*. See `FeatureDecriptions/Coach Who Is Also a Parent.md`.
   (ADR-016, ADR-023 d7, d9, d10)
 
 ## 2a. Shared lessons (ADR-026)

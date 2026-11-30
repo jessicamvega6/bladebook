@@ -119,7 +119,7 @@ ADR-023 (d10), ADR-025, ADR-026, ADR-031, ADR-033.*
 
 **Sixteen functions.** The end-of-day report, `sched-daily-report`, is Phase 2 (owner, 2026-11-11; §24).
 *A coach who is also a parent (owner, 2026-11-30; ADR-023):* a Cognito post-authentication trigger adds
-`Client`; whether it shares `auth-post-confirmation` or is a seventeenth MVP function is open (§15).
+`Client`; `auth-post-confirmation` serves it too, telling the two apart by `triggerSource`, so still sixteen (owner, 2026-11-30; §15).
 
 | Function | Trigger | Job |
 |---|---|---|
@@ -138,7 +138,7 @@ ADR-023 (d10), ADR-025, ADR-026, ADR-031, ADR-033.*
 | `sched-drift-check` | Scheduler, nightly | Checks for unfinished or missing schedule changes; hands a stuck batch to `consumer-schedule-change` to finish (2026-11-17). Writes nothing to the table itself. |
 | `sched-lesson-roller` | Scheduler, nightly; and January 1–7 (2026-11-16) | Keeps lesson times stored ~15 months ahead. Its second rule, `sched-year-close`, saves last year's figures for every coach (§12, §14). |
 | `sched-deadline-sweep` | Scheduler, hourly | Acts on shared-lesson deadlines (GSI4). |
-| `auth-post-confirmation` | Cognito post-confirmation, when a new account's email is verified | Adds `Coach` or `Client`, chosen by the app client the person signed up through (ADR-023 d10). |
+| `auth-post-confirmation` | Cognito post-confirmation, when a new account's email is verified; Cognito post-authentication (not built), told apart by `triggerSource` | Adds `Coach` or `Client`, chosen by the app client the person signed up through (ADR-023 d10); on a family-website sign-in carrying the note, adds `Client` to a coach's account (2026-11-30). |
 
 **Outside the count**, not in the request path: the
 **dev scanner** (in dev's application stack); the **transform Lambda** (in the production
@@ -169,7 +169,7 @@ what its single-item actions allow.
 | `sched-drift-check` | `Query` on GSI2 and the table, `GetItem` — **read-only** | **GSI2** | `lambda:InvokeFunction` on `consumer-schedule-change` only (to finish a stuck batch, 2026-11-17). ~~`sns:Publish` to the operator alert topic only;~~ CloudWatch metrics, written as log lines (no permission needed): it pages through the alarms on them, like every other job (owner, 2026-11-18, I25) |
 | `sched-lesson-roller` (with `sched-year-close`, its second rule) | `Scan` of the table limited by `dynamodb:Attributes` to `PK` and `SK` (with `Select = SPECIFIC_ATTRIBUTES`), to list the coaches; `GetItem`, `Query` and `PutItem` on the table. **No `UpdateItem` or `DeleteItem`**: it only adds lesson times and saves `CLOSEDYEAR#` items, each under an `attribute_not_exists` condition. *Written 2026-11-17 (owner; Blocker 24).* | none | CloudWatch metrics (its completion metric) |
 | `sched-deadline-sweep` | `Query` on GSI4 only; `GetItem`, `PutItem`, `UpdateItem` and `DeleteItem` on the table. **No `Query` or `Scan` of the table itself.** It deletes an expired invited seat or the staying seat on a no-answer, writes `SEATEND#`, `CHANGEBATCH#` and `CANCELLED#` items, and updates the lesson time and the deadline. One of three functions whose execution role can delete in any coach's partition (with `consumer-schedule-change` and `consumer-student-link`). *Written 2026-11-17 (owner; Blocker 24).* | **GSI4** (only this function) | none: it sends no email; its emails come from `consumer-invite` and `consumer-change-notifier` (owner, 2026-10-20) |
-| `auth-post-confirmation` | **None** | none | `cognito-idp:AdminAddUserToGroup` on this user pool only. Cognito calls it synchronously, so it has no dead-letter queue. ~~If it fails, confirmation fails and the person tries again (ADR-023 d10).~~ *Cognito confirms the account first, so a failure leaves it confirmed with no group, and the person can't retry (found in dev, 2026-11-18). Its errors page the owner, who adds the group by hand (`docs/runbooks/stuck-account.md`; owner, 2026-11-18, I27).* |
+| `auth-post-confirmation` | **None** | none | `cognito-idp:AdminAddUserToGroup` on this user pool only. Cognito calls it synchronously, so it has no dead-letter queue. ~~If it fails, confirmation fails and the person tries again (ADR-023 d10).~~ *Cognito confirms the account first, so a failure leaves it confirmed with no group, and the person can't retry (found in dev, 2026-11-18). Its errors page the owner, who adds the group by hand (`docs/runbooks/stuck-account.md`; owner, 2026-11-18, I27).* *Serves both triggers since 2026-11-30.* |
 
 **Each role is held by `dynamodb:LeadingKeys` to the partitions it touches** (`COACH#`, `CLIENT#`,
 `SKATERCODE#`), and was written from what its code calls (Batch 17b; owner, 2026-11-18, I22 for the
@@ -1410,8 +1410,8 @@ never sent.
   Cognito **post-authentication trigger** adds `Client`, only when the sign-in carries that note, came
   through the family app client, and the account has `Coach` and not `Client`. It runs on every sign-in,
   so it returns at once without the note; its errors page the owner (§19), and its cold start is
-  measured on dev before it is built on. Whether it shares `auth-post-confirmation` is open
-  (`FeatureDecriptions/Coach Who Is Also a Parent.md`).
+  measured on dev before it is built on. `auth-post-confirmation` takes this slot too and tells the two jobs apart by `triggerSource`
+  (owner, 2026-11-30; `FeatureDecriptions/Coach Who Is Also a Parent.md`).
 - **One code email for everything Cognito sends** (ADR-016, amended 2026-11-06): sign-up, forgot
   password and a changed email all get Cognito's built-in verification message. There is **no
   custom message trigger**, so the email names no coach or family and states no expiry.
