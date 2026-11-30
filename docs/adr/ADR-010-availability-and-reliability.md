@@ -87,6 +87,18 @@ been cancelled and wasn't still pages, and re-prices still go to the dashboard; 
 stays the operator's command for those. This covers a coach's multi-lesson cancel too, which now
 writes its plan first (ADR-009, amended the same day).
 
+**Amended — 2026-11-30.** *Decided by the owner (Batch 32 in `AI/implementation-plan.md`).*
+**Decision 4 gains a page: the API answering with server errors.** The up-check already pages when
+the API stops answering; nothing paged when it answered with errors. The alarm watches the REST
+API's `5XXError` count, which takes in the functions' own 500s and 503s, a crashed function (502) and
+a timeout (504): it pages when there are **5 or more in each of 2 running 5-minute periods** (a
+starting value that can be changed once there is real traffic). One 5xx doesn't page: a SnapStart
+restore or a Cognito blip can give one, and the website retries a safe read once. No traffic means
+no errors, so missing data counts as not breaching. 4xx doesn't page: it is mostly people (a wrong
+password, an expired sign-in) and the link-check alarms (ADR-024) already page on the 4xx that
+matters. 4xx, 5xx, latency and the two API functions' errors and throttles go on the morning
+dashboard.
+
 ---
 
 ## Context
@@ -242,6 +254,8 @@ a second email channel adds a failure mode and buys nothing.
 - *Amended 2026-10-13 (ADR-031 d12):* `sched-lesson-roller` missed 3 nights (it shows on the
   dashboard after 1).
 - DynamoDB Streams iterator age climbing — see decision 6.
+- *Added 2026-11-30 (owner):* the API answering with server errors — 5 or more 5xx in each of
+  2 running 5-minute periods (a starting value).
 
 Everything else is a dashboard read in the morning.
 

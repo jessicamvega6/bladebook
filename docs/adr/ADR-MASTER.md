@@ -1698,13 +1698,13 @@ times and seats in that window.
   notifier's and the schedule-change consumer's queue depth above 0; a batch the drift check
   couldn't finish (§19); a lesson that should have been cancelled and wasn't; the 7am reminder not firing; the
   sweep or roller as above; **an `auth-post-confirmation` error** (an account left with no group, I27); **DynamoDB Streams iterator age climbing** on the archiver, and
-  on the Pipe its dead-letter queue and its failed runs (EventBridge Pipes publishes no iterator age; I28); the link-check alarms (§16); the up-check; a dev scanner finding.
+  on the Pipe its dead-letter queue and its failed runs (EventBridge Pipes publishes no iterator age; I28); the link-check alarms (§16); the up-check; *the API answering with server errors: 5 or more 5xx in each of 2 running 5-minute periods, a starting value (owner, 2026-11-30; ADR-010, amended; one 5xx and any 4xx don't page)*; a dev scanner finding.
 - **Pages go by SNS to the owner's phone**, never email. *Until the account can send US texts (owner,
   2026-11-18, I26):* US texts need a registered toll-free sender number, which the owner registers when
   ready. Until it's approved, the paging topic **also emails** the owner; the email is removed once texts
   work. The phone number and the address are **deploy-time settings, never in the repo**, like the test
   mailbox.
-- Everything else is a morning dashboard read.
+- Everything else is a morning dashboard read. *The dashboard also shows the API's 4xx, 5xx and latency, and `api-coach`'s and `api-client`'s errors and throttles (2026-11-30, Batch 32).*
 - **Alarms live in production permanently.** In dev they are switched on only to prove they fire.
 
 *How they're built (Batch 17b, piece 7):* `infra/lib/alarms.ts`. Two differences from the first draft of
