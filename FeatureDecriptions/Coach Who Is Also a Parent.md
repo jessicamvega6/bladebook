@@ -42,8 +42,13 @@ Questions for the owner:
      If with themselves: does their skater go through the usual approval (ADR-022 d6), or is it approved
      automatically? Is the lesson priced and reminded like any other?
   5. Can a family account later become a coach (a parent who starts coaching), as well as the other way round?
-  6. MFA: if the coach turned MFA on, does it also apply when they use the family side? (With one account, it
-     would.)
+  6. ~~MFA: if the coach turned MFA on, does it also apply when they use the family side? (With one account, it
+     would.)~~
+     *Decided by the owner, 2026-11-30: yes, and that's fine.* A coach who turned MFA on is asked for the code on
+     the family website too, including the sign-in that adds the family side. MFA belongs to the account in
+     Cognito, so this is also how it would behave anyway. The family log-in therefore needs the code step that
+     Batch 28 builds for the coach website, before this feature ships. Families without a coach account still
+     aren't offered MFA.
   7. Emails: the coach gets the morning email ~~and daily report~~ *and weekly unpaid reminder (the daily report is Phase 2, 2026-11-11)* at their login email; the family side sends
      confirmations and reminders to the same address. Is one inbox for both fine, or should the family emails
      go elsewhere?
@@ -61,7 +66,7 @@ Ways it could be built (B chosen 2026-10-23):
   B. **Chosen.** One account in both groups. Family sign-up with an existing coach email asks the person to prove they own
      the account (sign in with the coach password and MFA) before adding the Client group. The account then has
      both a coach record and a family record. Needs: the "email already exists" handling done without revealing
-     to strangers which emails have accounts; and a decision on question 6. (No way to switch sides is needed:
+     to strangers which emails have accounts. (Question 6 decided 2026-11-30.) (No way to switch sides is needed:
      question 2, 2026-11-26.) *How the person proves ownership and how Client is added: decided 2026-11-30, see
      "Adding the family side" below.*
   C. ~~One person, two linked accounts. Separate Cognito accounts behind the scenes, joined so one sign-in can
@@ -108,8 +113,8 @@ Adding the family side (decided by the owner, 2026-11-30):
     Java function (B), or a new function in a faster-starting language (C, which would break the all-Java
     backend). If the dev cold-start test shows it too slow, the fix is chosen then; SnapStart on the same
     function and option C are the candidates.
-  Still open here: question 6, MFA on the family side, is in effect decided by Cognito
-    (MFA belongs to the account, so the family log-in needs Batch 28's code step too; to confirm).
+  MFA on the family side: decided 2026-11-30 (question 6). A coach with MFA on enters the code on the family
+    website too, so the family log-in needs Batch 28's code step before this ships.
   The other direction (a family account becoming a coach) is question 5 and is not covered by this.
 
 What one account costs (to design before building):
@@ -117,7 +122,7 @@ What one account costs (to design before building):
     the Client group is added. The code that adds a group is powerful and must be tested so it can never add a
     group to an account the person doesn't own. *Decided 2026-11-30: see "Adding the family side" above.*
   One password for both sides: a password stolen through family use also opens the coach side. MFA is the guard
-    (question 6).
+    (question 6: it applies on both websites, 2026-11-30).
   Closing one side keeps the other: removing the coach side drops the Coach group and coach data but keeps the
     account and family data, and the reverse (question 8; docs/deletion needs these cases).
   A new email or password changes both sides at once; the screens that change them should say so.
