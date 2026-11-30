@@ -118,6 +118,8 @@ bladebook/
 ADR-023 (d10), ADR-025, ADR-026, ADR-031, ADR-033.*
 
 **Sixteen functions.** The end-of-day report, `sched-daily-report`, is Phase 2 (owner, 2026-11-11; §24).
+*A coach who is also a parent (owner, 2026-11-30; ADR-023):* a Cognito post-authentication trigger adds
+`Client`; whether it shares `auth-post-confirmation` or is a seventeenth MVP function is open (§15).
 
 | Function | Trigger | Job |
 |---|---|---|
@@ -1389,8 +1391,8 @@ never sent.
   token without `Coach` with 403. The `coach-tenant` role then confines the request to that
   coach's partition (§16).
 - **`api-client` requires the `Client` group** on every route, in the same kind of shared check,
-  and refuses a token without it with 403 (ADR-023 d7). A coach's token can't use the family
-  website's routes.
+  and refuses a token without it with 403 (ADR-023 d7). A token from the coach app client can't use
+  the family website's routes.
 - **A signed-out session stops working at once** (owner, 2026-11-25; ADR-023). The websites send the access token in
   `X-BladeBook-Access` beside the ID token. After the checks above, each API verifies it (signature, `token_use =
   access`, its own app client's `client_id`, the same `sub` as the ID token) and calls Cognito's `GetUser` with it: a
@@ -1402,6 +1404,14 @@ never sent.
 - **A new account gets its group when its email is confirmed** (ADR-023 d10): a Cognito
   post-confirmation trigger adds `Coach` for the coach app client and `Client` for the family
   app client, and the website refreshes its tokens before the first signed-in request.
+- **A coach who is also a parent** (owner, 2026-11-26 and 2026-11-30; ADR-023): one account in both
+  groups. Each website's sign-in opens its own side, and neither website links to the other. A coach
+  signing in on the family website is asked whether they are also signing up as a skater; on Yes, a
+  Cognito **post-authentication trigger** adds `Client`, only when the sign-in carries that note, came
+  through the family app client, and the account has `Coach` and not `Client`. It runs on every sign-in,
+  so it returns at once without the note; its errors page the owner (§19), and its cold start is
+  measured on dev before it is built on. Whether it shares `auth-post-confirmation` is open
+  (`FeatureDecriptions/Coach Who Is Also a Parent.md`).
 - **One code email for everything Cognito sends** (ADR-016, amended 2026-11-06): sign-up, forgot
   password and a changed email all get Cognito's built-in verification message. There is **no
   custom message trigger**, so the email names no coach or family and states no expiry.
@@ -1643,6 +1653,9 @@ same coach (held by `LinkedSkater` and the ownership condition).
 | Booking, schedule editing | Hours | No |
 | Check-in | A day | No |
 
+*Amended 2026-11-30:* one client's 500 still doesn't page, but sustained server errors across the API
+(5 or more 5xx in each of 2 running 5-minute periods) now do — see "What pages" below (ADR-010 d4).
+
 ### Every event consumer
 
 - **A dead-letter queue, a depth alarm and a redrive decision**, plus an **idempotency guard**:
@@ -1698,7 +1711,7 @@ times and seats in that window.
 - **What pages:** SES bounce rate approaching 5% or complaint rate approaching 0.1%; *the first email SES refuses, or any email with no sending address (2026-11-21: either usually means every email is refused, and neither is a bounce)*; the
   notifier's and the schedule-change consumer's queue depth above 0; a batch the drift check
   couldn't finish (§19); a lesson that should have been cancelled and wasn't; the 7am reminder not firing; the
-  sweep or roller as above; **an `auth-post-confirmation` error** (an account left with no group, I27); **DynamoDB Streams iterator age climbing** on the archiver, and
+  sweep or roller as above; **an `auth-post-confirmation` error** (an account left with no group, I27); *a post-authentication trigger error, once it is built (a coach who is also a parent; a failure blocks that sign-in; owner, 2026-11-30, ADR-023)*; **DynamoDB Streams iterator age climbing** on the archiver, and
   on the Pipe its dead-letter queue and its failed runs (EventBridge Pipes publishes no iterator age; I28); the link-check alarms (§16); the up-check; *the API answering with server errors: 5 or more 5xx in each of 2 running 5-minute periods, a starting value (owner, 2026-11-30; ADR-010, amended; one 5xx and any 4xx don't page)*; a dev scanner finding.
 - **Pages go by SNS to the owner's phone**, never email. *Until the account can send US texts (owner,
   2026-11-18, I26):* US texts need a registered toll-free sender number, which the owner registers when
@@ -1727,7 +1740,7 @@ API Gateway's request ID, written as `requestId` on every item the API writes, s
 carries it to the consumer. A scheduled job or operator command uses its Lambda request ID with its name in
 front (`sched-drift-check:<id>`). A consumer writing items keeps the triggering record's ID. Every log line is
 JSON: time, level, function, `requestId`, event type, internal IDs only (coach, family, seat, batch) and the
-message, with the denylist kept. Every error body carries the `requestId`; on a server or unexpected error
+message, with the denylist kept (*amended 2026-11-30:* payment handles are on the denylist too, Open-Pending §9). Every error body carries the `requestId`; on a server or unexpected error
 the coach website shows its first 8 characters as a reference; the family website doesn't. A repeated
 identical save now produces a stream record, so a rule meant for a real change compares that field's old and
 new images.

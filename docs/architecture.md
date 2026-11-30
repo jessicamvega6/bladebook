@@ -3,7 +3,7 @@
 > A scheduling, student-management, and payment-reminder platform for hockey / figure-skating coaches.
 
 **Status:** Design (pre-implementation)
-**Last updated:** 2026-11-12
+**Last updated:** 2026-11-30
 **Current through:** [ADR-033](adr/ADR-033-invite-only-accepted-skaters.md)
 
 > This document describes the design as it currently stands. The reasoning behind each
@@ -715,6 +715,8 @@ ADR-031 d1): the lesson time stays, with `lessonStatus = HELD` and **no seats**.
 sees it as *taken*, exactly like a booked one. Because the GSI keys live only on seats, a held
 lesson time is out of the client's views (GSI1), the 7am reminder (and the Phase 2 9pm report) (GSI2) and
 the unpaid list (GSI3) with no filtering logic anywhere.
+
+**requestId** on every item written: the correlation ID of the request, job or command that wrote it, carried across the stream to the consumers (ADR-010 d8).
 
 **Items expire through Time to Live (TTL)** (ADR-017). One attribute, `expiresAt` (seconds
 since 1970), set per item from a per-item-type window held in configuration; an item without
@@ -2346,7 +2348,8 @@ sequenceDiagram
   for the coach or client, so for them it now can), scheduled jobs emit one aggregate line per run, client reads are tagged by
   relationship, the share-code lookup and the share-check are logged reads (each returns a child's
   display name; ADR-012, ADR-033, 2026-10-20), and log lines carry identifiers but **never values**. Retention is deferred
-  to the legal review. Tenant-isolation proof and app-health monitoring remain open — see
+  to the legal review. What pages and what waits for the morning dashboard is ADR-010 decision 4
+  (amended 2026-11-30: the API answering with server errors pages). Tenant-isolation proof remains open — see
   [monitoring-questions.md](monitoring-questions.md). The one boundary in the system that
   only code enforces is the client-write link check in the Authorization section above;
   it is the thing most worth logging and testing.
@@ -2766,7 +2769,7 @@ amended.
 | [007](adr/ADR-007-sms-message-constraints.md) | SMS length, encoding, and content constraints | Accepted; amends 003; amended 2026-10-12 (client SMS is Phase 2; only the coach's late-cancellation text is MVP) |
 | [008](adr/ADR-008-schedule-editor.md) | The schedule editor; signup defaults removed; temp headers restored | Accepted; supersedes parts of 003, amends 004 and 006; amended 2026-09-29 (missed-lesson fee field, Phase 2); extended by 026 (`maxSkaters`); amended 2026-10-08 (booking counter checked at save, "just booked" email, no slot holds); amended 2026-10-09 ("just booked" email and its counter moved to Phase 2); amended by 031 (odd-cents warning) |
 | [009](adr/ADR-009-cancellation.md) | Client, coach and schedule-driven cancellation; coach-held slots; rinkside app as a second cancel surface | Accepted; extends 006; amended 2026-09-22 (d5a), 2026-10-01 (d4c header in the client's partition), 2026-10-08 (coach told of a client cancellation only inside `requiredNoticeHours`); **d2's "cancelling deletes the booking" and d5's `COACH_HELD` booking superseded by 031** (a held lesson time); d4 limited on a shared series |
-| [010](adr/ADR-010-availability-and-reliability.md) | Availability and reliability tiers, dead-letter queues, idempotency, alerting, Point-in-Time Recovery | Accepted; amends 006 d5; amended 2026-09-29 (d5f — the notifier fires when a batch finishes); amended 2026-09-30 (d5g–d5l — recovery: event-derived keys, plan-complete marker, re-check before acting, reconcile command, nightly drift check, status on the coach website; d2a — dead-letter policy per consumer); amended by 031 (nightly lesson roller; the hourly sweep's missed-run alarm); *amended by 033*; amended 2026-11-11 (end-of-day report to Phase 2) |
+| [010](adr/ADR-010-availability-and-reliability.md) | Availability and reliability tiers, dead-letter queues, idempotency, alerting, Point-in-Time Recovery | Accepted; amends 006 d5; amended 2026-09-29 (d5f — the notifier fires when a batch finishes); amended 2026-09-30 (d5g–d5l — recovery: event-derived keys, plan-complete marker, re-check before acting, reconcile command, nightly drift check, status on the coach website; d2a — dead-letter policy per consumer); amended by 024 (2026-10-05: two link-check pages); amended by 027 (2026-10-07: alarms proved in an on-demand dev stack, the canary runs against production; 2026-10-15: the canary runs after each production deploy, and an always-on up-check pages); amended 2026-10-09 (the invitation sweep's own completion metric; replaced by 031); amended by 031 (nightly lesson roller; the hourly sweep's missed-run alarm); *amended by 033*; amended 2026-10-20 (deleting a student's data on request is Phase 2); amended 2026-11-11 (end-of-day report to Phase 2); amended 2026-11-17 (the drift check finishes a stuck batch and pages only if that fails); amended 2026-11-30 (the API's 5xx pages; the API's errors, latency and throttles go on the morning dashboard); decision 8 (a correlation ID follows each request through the logs); no X-Ray for now |
 | [011](adr/ADR-011-staging-environment.md) | Staging environment; production data masked before it lands there | Accepted; supersedes 010's "no staging"; amended 2026-09-29 (masking list follows ADR-016; containment disables both app clients, *one since 023, two again since 023 d9 (2026-10-22)*; subset remapped onto test accounts, d8; photo placeholder, d9); **d1, d7a, d8a's default list and d8c superseded by 027** — masking carried over to dev |
 | [012](adr/ADR-012-pii-access-logging.md) | Who read what — application logging, CloudTrail data events, cron aggregation | Accepted; answers monitoring §2; *amended by 033*; amended 2026-10-20 (the share-code lookup is a logged read) |
 | [013](adr/ADR-013-testing-requirement.md) | Every feature requires automated tests, across all three packages | Accepted; **enforcement deferred to the first CI pipeline** (GitHub Actions, ADR-032); amended 2026-11-25 (each API's OpenAPI document generated from its code by a test, committed in `docs/api/`, and the build fails if it is out of date) |

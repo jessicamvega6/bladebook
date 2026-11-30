@@ -91,7 +91,7 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **S3** | Simple Storage Service | Object storage. Hosts the React build, the cancellation archive, the daily report archive (Phase 2), the TTL archive (ADR-017), and the dev load's export and masked buckets (ADR-027). |
 | **SES** | Simple Email Service | Email delivery. The primary notification channel. |
 | **SHA-256** | Secure Hash Algorithm, 256-bit | A one-way scramble of a value. The coach profile stores the business-email confirmation token only as its SHA-256 hash, so reading the table can't produce a working link (ADR-016, 2026-11-12). |
-| **SNS** | Simple Notification Service | Used here only for SMS, opted into per phone number (ADR-007 decision 8a). |
+| **SNS** | Simple Notification Service | Used for SMS to families, opted into per phone number (ADR-007 decision 8a), and for the owner's pages (ADR-010 decision 4). |
 | **KMS** | Key Management Service | Encryption key management. The table and every bucket use AWS-managed keys (`aws/dynamodb`, `aws/s3`). |
 | **CMK** | Customer Managed Key | A KMS key you create and control, versus an AWS-managed default. §7 allows either. |
 | **SSE-KMS** | Server-Side Encryption with KMS | Encryption-at-rest mode used for every S3 bucket, with the AWS-managed `aws/s3` key. |
@@ -165,7 +165,7 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **TLS** | Transport Layer Security | Encryption in transit; `aws:SecureTransport` is enforced on the reports bucket. |
 | **MFA** | Multi-Factor Authentication | Offered to coaches, who hold the most sensitive data. |
 | **RW** | Read/Write | Permission shorthand in the ADR's IAM table. |
-| **4xx / 5xx** | HTTP status classes | Client errors / server errors. The ADR requires the React client to retry once on 5xx for idempotent GETs, because a SnapStart snapshot in the wrong state returns an *error*, not a slow response. |
+| **4xx / 5xx** | HTTP status classes | Client errors / server errors. The ADR requires the React client to retry once on 5xx for idempotent GETs, because a SnapStart snapshot in the wrong state returns an *error*, not a slow response. In production, 5 or more 5xx in each of 2 running 5-minute periods pages the owner; 4xx never pages (ADR-010, amended 2026-11-30). |
 | **401 / 408 / 409 / 500** | Specific status codes | Unauthorized / Request Timeout / Conflict / Internal Server Error. Each maps to a named SnapStart failure mode in the ADR. |
 
 ---

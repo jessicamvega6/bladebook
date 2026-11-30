@@ -1,6 +1,6 @@
 # BladeBook — Open & Pending
 
-**As of:** ~~2026-10-24~~ ~~2026-11-12~~ 2026-11-13
+**As of:** ~~2026-10-24~~ ~~2026-11-12~~ ~~2026-11-13~~ 2026-11-30
 **Purpose:** Everything not yet decided or done, in one place. Questions for a coach are
 collected in `Items to ask Kim About.md`. Each bullet is a pointer, not the
 full argument; the source in parentheses has the detail. When an item is settled, record it in
@@ -109,7 +109,9 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
   a skater; on Yes, a Cognito post-authentication trigger adds `Client` to their own account (cold
   starts to be tested on dev first, since the trigger runs on every sign-in). Still open: whether a
   coach can book lessons with themselves, MFA on the family side, the shared inbox, and
-  what closing one side does to the other. See `FeatureDecriptions/Coach Who Is Also a Parent.md`.
+  what closing one side does to the other, whether a family account can later become a coach (question 5),
+  whether others ever see that a family is also a coach (question 9), and whether the post-authentication
+  trigger shares the post-confirmation function or is a new one (it changes the function count, ADR-001). See `FeatureDecriptions/Coach Who Is Also a Parent.md`.
   (ADR-016, ADR-023 d7, d9, d10)
 
 ## 2a. Shared lessons (ADR-026)
@@ -704,10 +706,13 @@ delivery confirmation" is about email (SES), not SMS, so it stays open.
   verified, so messages never go to a stale copy. (architecture §4, ADR-021 d6)
 - **To-do: Turn on Simple Notification Service (SNS) SMS delivery status logging.**
   (monitoring-questions §3)
-- **To-do: Thread correlation IDs** from API Gateway through the event bus to consumers.
-  (ADR-012, monitoring-questions §5)
+- ~~**To-do: Thread correlation IDs** from API Gateway through the event bus to consumers.
+  (ADR-012, monitoring-questions §5)~~ **Settled 2026-11-30 by ADR-010 decision 8:** API Gateway's
+  request ID, stored as `requestId` on every item so the stream carries it to the consumers, which
+  log it.
 - **To-do: Write the "never log" denylist** — contact details, `paymentInstructions`, student
-  names, coach codes, payment handles. (monitoring-questions §5)
+  names, coach codes, payment handles. (monitoring-questions §5) *Batch 32's JSON log lines keep it
+  (2026-11-30).*
 
 ## 10. Reliability and operations
 
