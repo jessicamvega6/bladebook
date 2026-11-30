@@ -123,20 +123,20 @@ ADR-023 (d10), ADR-025, ADR-026, ADR-031, ADR-033.*
 |---|---|---|
 | `api-coach` | API Gateway | Every coach-website and rinkside route. |
 | `api-client` | API Gateway | Every family-website route, plus the coach-code lookup before sign-in. |
-| `consumer-booking-confirmation` | `LessonBooked` | Confirmation email per seat. |
+| `consumer-booking-confirmation` | `LessonBooked` | One confirmation email per booking request, listing its lessons; a series is one line with its start, how often and its end date (owner, 2026-11-25). |
 | `consumer-payment-reminder` | `CheckInRecorded` | Payment-reminder email. |
 | `consumer-schedule-change` | `ScheduleChanged` (and direct invocation by `reconcile-schedule` and `sched-drift-check`) | Adds, removes, cancels and re-prices lesson times (§9); finishes a stuck change batch, including a coach's multi-lesson cancel (§10, §19). |
 | `consumer-change-notifier` | `LessonsChanged` | One message per family (or to the coach) per change batch; the coach's late-cancellation SMS. |
 | `consumer-student-link` | `StudentChanged` | Keeps the family's link item in step with the coach's `STUDENT#` item; sends the decline email. |
 | `consumer-family-sync` | `FamilyChanged` | Copies family and skater details to every coach's `STUDENT#` record and upcoming seats; issues share codes. |
-| `consumer-invite` | Seat changes and lesson-time `pendingLeave` changes | Writes read-only copies on seats; sends shared-lesson emails (§8). |
+| `consumer-invite` | Seat changes, lesson-time `pendingLeave` changes, and booking, joined and ended markers | Writes read-only copies on seats; sends shared-lesson emails (§8). A booking's invitation, an answer's "joined" emails, and "declined" and "withdrawn" are sent from their markers, once every date is written (owner, 2026-11-25). |
 | `consumer-ttl-archiver` | DynamoDB Stream, Time to Live (TTL) removals only | Copies expired items to the archive bucket. |
 | `sched-day-reminder` | Scheduler, ~7:00am | Day-of emails to families; the coach's morning email. |
 | `sched-unpaid-reminder` | Scheduler, weekly | Long-unpaid lessons, to the coach. |
 | `sched-drift-check` | Scheduler, nightly | Checks for unfinished or missing schedule changes; hands a stuck batch to `consumer-schedule-change` to finish (2026-11-17). Writes nothing to the table itself. |
 | `sched-lesson-roller` | Scheduler, nightly; and January 1–7 (2026-11-16) | Keeps lesson times stored ~15 months ahead. Its second rule, `sched-year-close`, saves last year's figures for every coach (§12, §14). |
 | `sched-deadline-sweep` | Scheduler, hourly | Acts on shared-lesson deadlines (GSI4). |
-| `auth-post-confirmation` | Cognito post-confirmation, when a new account's email is verified | Adds `Coach` or `Client`, chosen by the app client the person signed up through (ADR-023 d10). |
+| `auth-post-confirmation` | Cognito post-confirmation, when a new account's email is verified; *and (owner, 2026-11-30, not built yet) Cognito post-authentication, on every sign-in* | Adds `Coach` or `Client`, chosen by the app client the person signed up through (ADR-023 d10). *On sign-in it does nothing unless the sign-in carries the "add the other side" note and the account has the other group and not this app client's; then it adds this app client's group: `Client` through the family app client, `Coach` through the coach app client (a coach who is also a parent, and a family who starts coaching, `FeatureDecriptions/Coach Who Is Also a Parent.md`). A failure there fails the sign-in.* |
 
 **Outside the count**, not in the request path: the
 **dev scanner** (in dev's application stack); the **transform Lambda** (in the production
@@ -232,6 +232,9 @@ ADR-016, ADR-017, ADR-020, ADR-022, ADR-025, ADR-026, ADR-029, ADR-031, ADR-033.
 | Link (skater ↔ coach) | `CLIENT#<sub>` | `STUDENT#<coachId>#<studentId>` | `studentName`, status, the coach's name, `signedUpAt` (the coach's record's, so a decline deletes only the link it belonged to; 2026-11-21), `declineEmailAt` (the decline email's claim: the link goes only after the email, so a send SES doesn't accept is retried; 2026-11-23) |
 | Recurrence header | `CLIENT#<sub>` | `RECURRENCE#<coachId>#<recurrenceId>` | `studentId`, `clientId`, `weekday`, `startTime`, `intervalWeeks`, `endDate`, `startedOn`, `recurrenceStatus`, `changingId` and `changingSince` (a change in progress: claimed before any lesson is cancelled, so a second window's change is refused; counts as abandoned after 5 minutes; 2026-11-21) |
 | Share code | `SKATERCODE#<code>` | `CODE` | the skater's ID and display name |
+| Booking marker | `COACH#<coachId>` | `BOOKED#<clientId>#<idempotencyKey>` | `clientId`, `seatKeys` (the seats the request booked), `bookedAt`, `expiresAt` (30 days). Written by `api-client` after a booking request's seats and series headers; it is what `LessonBooked` matches, so a request gets one confirmation, and `SharedLessonChanged` too, so a booking that invites another skater sends one invitation (owner, 2026-11-25) |
+| Joined marker | `COACH#<coachId>` | `JOINED#<clientId>#<inviteId>` | As the booking marker: `clientId`, `seatKeys` (the dates the answer joined), `bookedAt`, `expiresAt` (30 days). Written by `api-client` after an accepted invitation's dates; `SharedLessonChanged` matches it, so each family gets one "joined" email per answer (owner, 2026-11-25) |
+| Ended marker | `COACH#<coachId>` | `ENDED#<clientId>#<inviteId>#<DECLINED\|WITHDRAWN>` | `clientId`, `bookedAt`, `expiresAt` (30 days). Written by `api-client` after one family's decline, withdrawal, or cancel or series change that withdrew an invitation; `SharedLessonChanged` matches it, so that email goes once for every date (owner, 2026-11-25) |
 
 The family profile is the **source of truth** for contact details, and the `SKATER#` item for who
 the skater is. The coach's `STUDENT#` record holds copies.
@@ -279,21 +282,21 @@ number had opted out, so no SMS was attempted.
 
 | Event | Source | Consumer |
 |---|---|---|
-| `LessonBooked` | A seat becoming `BOOKED` (one per seat) | `consumer-booking-confirmation` |
+| `LessonBooked` | A booking marker (`BOOKED#`) written: one per booking request, not per seat (owner, 2026-11-25; replaces ADR-031 d14's per-seat event) | `consumer-booking-confirmation` |
 | `ScheduleChanged` | A schedule or date-override write | `consumer-schedule-change` |
 | `LessonsChanged` | A `CHANGEBATCH#` header reaching `executionStatus = EXECUTED` (new image `EXECUTED`, old image absent or not `EXECUTED`) | `consumer-change-notifier` |
 | `CheckInRecorded` | Attendance write, `CHECKED_IN` | `consumer-payment-reminder` |
 | `NoShowRecorded` | Attendance write, `NO_SHOW` | Payment reminder — Phase 2 |
 | `StudentChanged` | `STUDENT#` modified (`studentStatus`, `studentName`) or removed | `consumer-student-link` |
 | `FamilyChanged` | `CLIENT#` `PROFILE` or `SKATER#` created or modified (a new skater needs its share code, §5) | `consumer-family-sync` |
-| `SharedLessonChanged` | A shared-lesson seat change, or a lesson time's `pendingLeave` written or cleared | `consumer-invite` |
+| `SharedLessonChanged` | A shared-lesson seat change, a lesson time's `pendingLeave` written or cleared, or a booking, joined or ended marker written (the booking's invitation, the answer's "joined" emails, "declined" or "withdrawn"; 2026-11-25) | `consumer-invite` |
 
 **How a change becomes a named event** (owner, 2026-11-17, I6). **One Pipe** reads the stream and puts each
 record on the bus **unchanged**: no enrichment function, no renaming. **Each event above is an EventBridge
 rule** of that name, whose pattern matches the raw record: the key's prefix (`prefix` on the `SK`), the new
 image's values and, for a transition, the old image's (`anything-but`, `exists: false`). For example,
-`LessonBooked` matches an `SK` starting `SEAT#`, a new `seatStatus` of `BOOKED` and an old one that is
-absent or not `BOOKED`. The event's name is the rule's name; the record on the bus is the stream record.
+`CheckInRecorded` matches an `SK` starting `SEAT#`, a new `seatStatus` of `CHECKED_IN` and an old one that is
+absent or not `CHECKED_IN`. The event's name is the rule's name; the record on the bus is the stream record.
 - **One Pipe, not one per event:** a stream should have at most two readers per shard, and the Pipe and
   `consumer-ttl-archiver` are those two.
 - **Each rule's pattern is tested** in Batch 17b: sample stream records (each event's match and its near
@@ -880,7 +883,13 @@ sweep. *(2026-11-23, I36: past `answerBy` the staying family's card just stops s
   date is never in two emails. "Joined" has one guard per family, `joinedEmailSent` for the family
   who joined and `joinedHostEmailSent` for the family whose lesson it is, so one that isn't
   accepted is retried without the other being sent again (2026-11-23); dates that reach the consumer later (the stream may split a
-  request) go in an email of their own.
+  request) go in an email of their own. *The invitation a booking request makes is no longer sent from its dates' own events:
+  the request's booking marker sends it once every date is written, after copying the invited family onto each date, and a
+  series is one line with its start, how often and its end date (owner, 2026-11-25). A freed place's one-date invitation is
+  still sent from its seat's event. Likewise "joined": accepting writes a `JOINED#` marker after its dates, and both
+  families' "joined" emails go from it, a series as one line (owner, 2026-11-25). "Declined" and "withdrawn" too: a decline, a
+  withdrawal, or a cancel or series change that withdraws an invitation writes an `ENDED#` marker after its dates, and the
+  email goes from it. "No longer available" (an expiry) still goes from each date, at that lesson's start (2026-11-25).*
 
 ### Coaches see every skater
 
@@ -1271,7 +1280,7 @@ ADR-018, ADR-021, ADR-023, ADR-026, ADR-031 d14, ADR-033.*
 
 | Message | To | When | Rule |
 |---|---|---|---|
-| Booking confirmation | Family | Each seat becoming `BOOKED` | Guard `confirmationSent` on the seat |
+| Booking confirmation | Family | A booking request's marker (one email for the request's seats; a series is one line: start, how often, end date; 2026-11-25) | Guard `confirmationSent` on each seat |
 | Day-of reminder | Family | ~7:00am | ~~**One per lesson per skater**, no digest.~~ **One per family per coach per day**, listing each of that family's lessons with that coach (owner, 2026-11-13, G-37; per coach because each family email carries its coach's `Reply-To`). Guard `remindedOn` on every seat in it, keyed on (seat, date): all are claimed before sending and given back if it isn't accepted |
 | Coach's morning email | Coach | ~7:00am, only if the coach has lessons that day | Lists the day's lessons and links to the rinkside page (a plain link, no sign-in token). Same job as the day-of reminder. Guard `morningEmailSentOn` keyed on (coach, date). No off switch in MVP |
 | Payment reminder | Family | `CheckInRecorded` | The seat's amount and the coach's `paymentInstructions`. One per lesson |
@@ -1355,7 +1364,7 @@ never sent.
 
 ## 15. Sign-in and sessions
 
-*Sources: ADR-016 d3–4 (amended 2026-11-06 and 2026-11-09), ADR-023 d2, d4–7, d9–11.*
+*Sources: ADR-016 d3–4 (amended 2026-11-06 and 2026-11-09), ADR-023 d2, d4–7, d9–11 (amended 2026-11-25: revocation).*
 
 - **BladeBook's own sign-in forms, talking to Cognito directly** (ADR-023 d11, 2026-11-09). Every
   page that asks for an email, password or code is BladeBook's own: creating the account,
@@ -1381,6 +1390,12 @@ never sent.
 - **`api-client` requires the `Client` group** on every route, in the same kind of shared check,
   and refuses a token without it with 403 (ADR-023 d7). A coach's token can't use the family
   website's routes.
+- **A signed-out session stops working at once** (owner, 2026-11-25; ADR-023). The websites send the access token in
+  `X-BladeBook-Access` beside the ID token. After the checks above, each API verifies it (signature, `token_use =
+  access`, its own app client's `client_id`, the same `sub` as the ID token) and calls Cognito's `GetUser` with it: a
+  revoked, missing or mismatched one gets **401**; Cognito unreachable or throttled gets **503**, never a pass. *Log
+  out*, the three-wrong-passwords sign-out (I33) and Cognito's own global sign-outs all count. A *Log out* with no
+  signal can't reach Cognito; that token lives until it expires.
 - **These checks cover every route that needs a sign-in.** `api-client`'s coach-code lookup
   before sign-up and `/health` take no token (ADR-023 d7, amended 2026-10-24).
 - **A new account gets its group when its email is confirmed** (ADR-023 d10): a Cognito
@@ -1682,7 +1697,7 @@ times and seats in that window.
 - **What pages:** SES bounce rate approaching 5% or complaint rate approaching 0.1%; *the first email SES refuses, or any email with no sending address (2026-11-21: either usually means every email is refused, and neither is a bounce)*; the
   notifier's and the schedule-change consumer's queue depth above 0; a batch the drift check
   couldn't finish (§19); a lesson that should have been cancelled and wasn't; the 7am reminder not firing; the
-  sweep or roller as above; **an `auth-post-confirmation` error** (an account left with no group, I27); **DynamoDB Streams iterator age climbing** on the archiver, and
+  sweep or roller as above; **an `auth-post-confirmation` error** (an account left with no group, I27); *(owner, 2026-11-30, not built yet) **a post-authentication error** in the same function, on an alarm of its own, since it means sign-ins are failing;* **DynamoDB Streams iterator age climbing** on the archiver, and
   on the Pipe its dead-letter queue and its failed runs (EventBridge Pipes publishes no iterator age; I28); the link-check alarms (§16); the up-check; a dev scanner finding.
 - **Pages go by SNS to the owner's phone**, never email. *Until the account can send US texts (owner,
   2026-11-18, I26):* US texts need a registered toll-free sender number, which the owner registers when
@@ -1900,6 +1915,10 @@ database-gate tests; reproducing an incident (masked build).
   written by hand**.
 - **Playwright, two flows only:** (1) book a lesson end to end; (2) save a schedule change that
   cancels bookings. Flow 2 is also the post-deploy check (§19).
+- **Each API's OpenAPI document is generated and checked** (owner, 2026-11-25; ADR-013): springdoc-openapi 3.1.1 as
+  a test dependency only (never in a Lambda package; CI checks), one committed file per API in `docs/api/`, keys
+  sorted and local-profile routes left out. A test per API generates it and **fails the build if it differs from the
+  committed file**; `-Dopenapi.update=true` rewrites it. Public, like the repository. ZAP reads it (§23).
 - **Database-gate tests run against real AWS (dev)**, never DynamoDB Local (which ignores IAM),
   from `docs/runbooks/database-gate-tests.md`, **against dev's real table and tenant roles**
   (read from the stack's outputs), with the test records in the seed file and, in dev only, a
@@ -1921,7 +1940,7 @@ database-gate tests; reproducing an incident (masked build).
   money arithmetic; `requireActive` outcomes, the ownership condition, the `LinkedSkater`
   ArchUnit rule, the security event's content; each session limit and that a refreshed token
   keeps `auth_time`; every `api-coach` route, rinkside included, refuses no token and a `Client`
-  token (403), and every `api-client` route refuses a `Coach` token (403); each API refuses a token from the other website's app client (403), even with the right group (ADR-023 d9); the rinkside queue (survives reload, duplicate dropped, failed stays
+  token (403), and every `api-client` route refuses a `Coach` token (403); each API refuses a token from the other website's app client (403), even with the right group (ADR-023 d9); a revoked access token gets 401 on every route, and Cognito unavailable gets 503, never a pass (ADR-023, 2026-11-25); the rinkside queue (survives reload, duplicate dropped, failed stays
   visible, future time rejected, both outcomes); no recorded outcome is never a no-show (Payments, the lesson list and the
   unpaid reminder); multi-coach (per-coach `linkStatus`, clash warning, one coach's failure, a
   contact change reaching every coach); shared lessons (a seat never in another family's
@@ -1972,6 +1991,16 @@ database-gate tests; reproducing an incident (masked build).
      (owner, 2026-11-17, I13; ADR-032).
 - **Building dev by hand** with `build-dev` and the owner's Identity Center sign-in is allowed
   before that setup exists.
+- **Security scanning** (owner, 2026-11-25; ADR-032; Batch 30):
+  1. **secret scanning with push protection** on the repository;
+  2. **Dependabot alerts and security updates** for Maven, both npm projects and the pinned actions; its pull
+     requests pass the usual checks and the owner merges them;
+  3. **CodeQL (SAST)** in its default setup on every pull request and merge into `main`; `main`'s ruleset blocks a
+     merge on a high or critical finding;
+  4. **ZAP (DAST) against dev only, never production**: seed data only, never a masked build; signed in as the test
+     coach and family and signed out; firewall off, then on once. Before launch and before any release that changes
+     sign-in, the database gate, the firewall or a route's access checks. Run from the owner's machine; reports
+     never committed or put in a public run log. High and critical findings are fixed before that release.
 
 ---
 
@@ -2032,6 +2061,9 @@ technical.*
 - Deleting a skater's data on request (erasure): choosing between the two drafts in `docs/deletion/`,
   reaching the table, the archive, the monthly backups and every coach the skater had, plus the
   erased-ID list a restore re-applies (owner, 2026-10-20).
+- **Closing an account** (owner, 2026-11-30): MVP has no way for a coach or a family to close
+  their account. Designed with it: what closing one side does to the other for an account that is
+  both a coach and a family (question 8 in `FeatureDecriptions/Coach Who Is Also a Parent.md`).
 - In-app payments; waitlists and packages; coach analytics; multi-timezone scheduling (one rule per
   timezone).
 

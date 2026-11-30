@@ -45,7 +45,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ region: 'us-east-1', userPoolId: 'us-east-1_X', appClientId: 'client123' }))));
   amplify.fetchAuthSession.mockImplementation(async () => {
     const t = await amplify.storage!.getItem(KEY);
-    return { tokens: t ? { idToken: { toString: () => t } } : undefined };
+    return { tokens: t ? { idToken: { toString: () => t }, accessToken: { toString: () => `access-${t}` } } : undefined };
   });
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
@@ -67,6 +67,25 @@ test('it configures the website\'s own app client and keeps the tokens in this t
   expect(sessionStorage.getItem(KEY)).toBe('tok-1');
   expect(localStorage.length).toBe(0);
   expect(await a.idToken()).toBe('tok-1');
+});
+
+test('the APIs get both tokens of one session: the ID token and its access token (ADR-023, amended 2026-11-25)', async () => {
+  signInWrites('tok-1');
+  const a = await auth();
+  expect(await a.tokens()).toBeNull();
+  await a.signIn('dana@example.com', 'Right-pw1');
+  expect(await a.tokens()).toEqual({ id: 'tok-1', access: 'access-tok-1' });
+  await a.signOut();
+  expect(await a.tokens()).toBeNull();
+});
+
+test('a session without an access token counts as signed out', async () => {
+  signInWrites('tok-1');
+  const a = await auth();
+  await a.signIn('dana@example.com', 'Right-pw1');
+  amplify.fetchAuthSession.mockImplementation(async () => ({ tokens: { idToken: { toString: () => 'tok-1' } } }));
+  expect(await a.tokens()).toBeNull();
+  expect(await a.idToken()).toBeNull();
 });
 
 test('every sign-in is Secure Remote Password, so the password never leaves the browser', async () => {

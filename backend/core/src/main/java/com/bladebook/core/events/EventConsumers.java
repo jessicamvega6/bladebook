@@ -2,6 +2,7 @@ package com.bladebook.core.events;
 
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.AccessLog;
+import com.bladebook.core.data.BookingRepository;
 import com.bladebook.core.data.CloudWatchAccessLog;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.NotifyRepository;
@@ -29,8 +30,10 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 /**
@@ -199,8 +202,9 @@ public final class EventConsumers {
     Outcome handle(Event event, TableRecord r) {
         String coachId = r.partitionId();
         return switch (event) {
-            case LessonBooked -> onCoachSeat(r, event, "confirmations sent",
-                    () -> notifications.confirmBookings(coachId, List.of(r.sk())));
+            case LessonBooked -> r.pk().startsWith("COACH#") && r.sk().startsWith(BookingRepository.BOOKED) && r.hasNewImage()
+                    ? new Outcome(event, "confirmations sent", notifications.confirmBooking(coachId, r.sk()))
+                    : skipped(event);
             case CheckInRecorded -> onCoachSeat(r, event, "reminders sent",
                     () -> notifications.paymentReminder(coachId, r.sk()) ? 1 : 0);
             case ScheduleChanged -> scheduleChanged(r);
@@ -271,6 +275,17 @@ public final class EventConsumers {
 
     /** A seat, an ended invitation or a lesson time's {@code pendingLeave}: that lesson's copies, then its emails. */
     private Outcome sharedLessonChanged(TableRecord r) {
+        if (r.pk().startsWith("COACH#") && r.sk().startsWith(BookingRepository.ENDED)) {
+            String[] m = r.sk().split("#");
+            return r.hasNewImage() && m.length == 4
+                    ? new Outcome(Event.SharedLessonChanged, "emails sent",
+                            notifications.endedFor(r.partitionId(), m[2], ShareRepository.Ended.valueOf(m[3])))
+                    : skipped(Event.SharedLessonChanged);
+        }
+        boolean booked = r.sk().startsWith(BookingRepository.BOOKED);
+        if (r.pk().startsWith("COACH#") && (booked || r.sk().startsWith(BookingRepository.JOINED))) {
+            return r.hasNewImage() ? marker(r.partitionId(), r.sk(), booked) : skipped(Event.SharedLessonChanged);
+        }
         String[] p = r.sk().split("#");
         boolean lessonKey = r.sk().startsWith("SEAT#") || r.sk().startsWith("SEATEND#") || r.sk().startsWith("LESSON#");
         if (!r.pk().startsWith("COACH#") || !lessonKey || p.length < 3) {
@@ -280,6 +295,23 @@ public final class EventConsumers {
         LocalTime start = LocalTime.parse(p[2]);
         inviteSync.seatsChanged(r.partitionId(), date, start);
         return new Outcome(Event.SharedLessonChanged, "emails sent", notifications.sharedLesson(r.partitionId(), date, start));
+    }
+
+    /**
+     * A booking request's or an accepted invitation's marker: its dates' copies first (each date's own event may not have run
+     * yet), then one email for every date: the booking's invitation, or "joined" to both families (owner, 2026-11-25).
+     */
+    private Outcome marker(String coachId, String markerKey, boolean booked) {
+        Set<String> lessons = new LinkedHashSet<>();
+        for (String seat : notifications.bookedSeatKeys(coachId, markerKey)) {
+            String[] p = seat.split("#");
+            if (p.length >= 4 && lessons.add(p[1] + "#" + p[2])) {
+                inviteSync.seatsChanged(coachId, LocalDate.parse(p[1]), LocalTime.parse(p[2]));
+            }
+        }
+        return booked
+                ? new Outcome(Event.SharedLessonChanged, "invitations sent", notifications.bookingInvitations(coachId, markerKey))
+                : new Outcome(Event.SharedLessonChanged, "joined emails sent", notifications.joinedFor(coachId, markerKey));
     }
 
     private static Outcome skipped(Event event) {

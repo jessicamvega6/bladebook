@@ -4,7 +4,7 @@
  * else uses the `Auth` interface in ./index.ts, and the tests mock that, not Amplify.
  *
  * Passwords and codes go from here to Cognito only, never to `api-coach` or `api-client` (ADR-023 d11); the APIs see
- * only the ID token Cognito returns.
+ * only the tokens Cognito returns: the ID token, and the access token they check with Cognito (amended 2026-11-25).
  */
 import { Amplify } from 'aws-amplify';
 import {
@@ -20,6 +20,7 @@ import {
   updatePassword,
 } from 'aws-amplify/auth';
 import { cognitoUserPoolsTokenProvider } from 'aws-amplify/auth/cognito';
+import type { Tokens } from '../api/client';
 import type { Auth, SignInResult } from './index';
 import { loadConfig, type Site } from './config';
 import { failure, toFailure } from './errors';
@@ -45,8 +46,8 @@ function step(next: { signInStep: string }): SignInResult {
 export function cognitoAuth(site: Site): Auth {
   const storage = new TabStorage();
   let configured: Promise<void> | null = null;
-  // The last ID token handed out: kept while a sign-in again is staged, so requests already in flight still carry one.
-  let last: string | null = null;
+  // The last tokens handed out: kept while a sign-in again is staged, so requests already in flight still carry them.
+  let last: Tokens | null = null;
   let staging = false;
 
   const ready = (): Promise<void> => {
@@ -72,21 +73,25 @@ export function cognitoAuth(site: Site): Auth {
     }
   };
 
-  const idToken = async (forceRefresh = false): Promise<string | null> => {
+  const tokens = async (forceRefresh = false): Promise<Tokens | null> => {
     if (staging) return last;
     await ready();
     try {
-      const session = await fetchAuthSession({ forceRefresh });
-      last = session.tokens?.idToken?.toString() ?? null;
+      const t = (await fetchAuthSession({ forceRefresh })).tokens;
+      const id = t?.idToken?.toString();
+      const access = t?.accessToken?.toString();
+      last = id && access ? { id, access } : null;
     } catch {
       last = null;
     }
     return last;
   };
+  const idToken = async (forceRefresh = false): Promise<string | null> => (await tokens(forceRefresh))?.id ?? null;
 
   return {
     ready,
     idToken: () => idToken(),
+    tokens: () => tokens(),
     refresh: () => idToken(true),
 
     async signIn(email, password) {

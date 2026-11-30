@@ -330,7 +330,7 @@ export function useGuardedSave(profile: Profile, onToken: (t: string) => void, o
     closeReauth();
     const token = await coachAuth().idToken();
     if (token) onToken(token);
-    await run(scheduleApi(() => coachAuth().idToken()), save);
+    await run(scheduleApi(() => coachAuth().tokens()), save);
   };
   const dialog = reauth && (
     <Dialog onClose={closeReauth} labelledBy="reauth-title">

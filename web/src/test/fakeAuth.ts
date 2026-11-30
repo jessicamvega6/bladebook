@@ -47,6 +47,8 @@ function fake(): FakeAuth {
     },
     async ready() { /* nothing to load */ },
     async idToken() { return a.token; },
+    // The access token is the ID token's stand-in with a marker, so a test can tell the two headers apart.
+    async tokens() { return a.token ? { id: a.token, access: `access.${a.token}` } : null; },
     async refresh() { return a.token; },
     async signIn(email, password) {
       a.calls.push(`signIn ${email}`);

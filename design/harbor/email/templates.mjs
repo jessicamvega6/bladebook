@@ -43,18 +43,17 @@ export const TEMPLATES = [
     blocks: [
       'Hi {{familyFirst}},',
       'Here’s what you booked with Coach {{coachFirst}}:',
-      { lessons: { each: 'lessons', primary: '{{date}} · {{time}}', secondary: '{{skater}} · {{length}} · {{rink}}{{#if sharedWith}} · shared with {{sharedWith}}{{/if}}', aside: '{{price}}' } },
-      { if: 'repeats', then: [{ notice: { tone: 'info', text: 'These lessons repeat every week until <b>{{repeatsUntil}}</b>. You can change or stop them on My bookings.' } }] },
+      { lessons: { each: 'lessons', primary: '{{#if series}}Starts {{/if}}{{date}} · {{time}}', secondary: '{{#if series}}{{frequency}} until {{until}} · {{/if}}{{skater}} · {{length}} · {{rink}}{{#if sharedWith}} · shared with {{sharedWith}}{{/if}}', aside: '{{price}}' } },
+      { if: 'repeats', then: [{ notice: { tone: 'info', text: 'Repeating lessons are booked on every date up to their end date. You can change or stop them on My bookings.' } }] },
       'Need to cancel? Use My bookings. Cancelling within {{noticeHours}} hours of a lesson may mean a fee.',
       { button: { label: 'See my bookings', href: '{{myBookingsUrl}}' } },
     ],
     sample: {
-      ...FAMILY, oneLesson: false, plural: false, skaterNames: 'Mia', lessonCount: '3', firstDate: 'Wed, Oct 21', firstTime: '6:30 AM', rink: 'Pelham Civic Center',
-      repeats: true, repeatsUntil: 'Wed, Nov 4',
+      ...FAMILY, oneLesson: false, plural: true, skaterNames: 'Mia and Noah', lessonCount: '4', firstDate: 'Wed, Oct 21', firstTime: '6:30 AM', rink: 'Pelham Civic Center',
+      repeats: true,
       lessons: [
-        { date: 'Wed, Oct 21', time: '6:30 AM', skater: 'Mia', length: '30 min', rink: 'Pelham Civic Center', price: '$50' },
-        { date: 'Wed, Oct 28', time: '6:30 AM', skater: 'Mia', length: '30 min', rink: 'Pelham Civic Center', price: '$50' },
-        { date: 'Wed, Nov 4', time: '6:30 AM', skater: 'Mia', length: '30 min', rink: 'Pelham Civic Center', price: '$50' },
+        { series: true, date: 'Wed, Oct 21', time: '6:30 AM', frequency: 'Every 2 weeks', until: 'Wed, Nov 18', skater: 'Mia', length: '30 min', rink: 'Pelham Civic Center', price: '$50 each' },
+        { series: false, date: 'Thu, Oct 22', time: '7:00 AM', skater: 'Noah', length: '30 min', rink: 'Pelham Civic Center', price: '$50' },
       ],
     },
   },
@@ -85,18 +84,20 @@ export const TEMPLATES = [
     name: 'payment-reminder', group: 'families', title: 'Payment reminder',
     when: 'After a lesson is checked in.', sender: 'λ Payment reminder', switchable: true,
     ...FROM_FAMILY, to: 'grace.chen@example.com',
-    subject: 'Payment for {{skater}}’s lesson on {{date}}',
-    preheader: '{{amount}} for the lesson on {{date}}.',
+    subject: '{{skater}}’s lesson on {{date}}: {{amount}}',
+    preheader: '{{amount}} for {{skater}}’s lesson with Coach {{coachFirst}}.',
     eyebrow: 'Payment',
-    headline: 'Thanks for {{skater}}’s lesson',
+    headline: '{{skater}}’s lesson on {{date}}',
     blocks: [
       'Hi {{familyFirst}},',
-      'Thanks for {{skater}}’s lesson with Coach {{coachFirst}} on <b>{{date}} at {{time}}</b>.',
+      '{{skater}} had a lesson with Coach {{coachFirst}} on <b>{{date}} at {{time}}</b>. Here’s what’s owed:',
       { amount: { label: '{{#if shared}}{{skater}}’s share of the shared lesson{{else}}Amount for this lesson{{/if}}', value: '{{amount}}' } },
       { h: 'How to pay Coach {{coachFirst}}' },
       { lines: 'instructionLines' },
       { if: 'methods', then: [{ lessons: { each: 'methods', primary: '{{label}}', aside: '{{handle}}' } }] },
-      { fine: 'Already paid? You don’t need to do anything. Questions about payment? Reply to this email and it goes to Coach {{coachFirst}}.' },
+      // "Questions? Reply…" is in every family email's footer, so the body doesn't repeat it.
+      { fine: 'Already paid? You don’t need to do anything.' },
+      { fine: 'You pay Coach {{coachFirst}} directly. BladeBook doesn’t handle payments.' },
     ],
     sample: {
       ...FAMILY, skater: 'Mia', date: 'Wed, Oct 14', time: '6:30 AM', amount: '$50', shared: false,
@@ -230,7 +231,7 @@ export const TEMPLATES = [
   /* ---------- Shared lessons (ADR-026, ADR-031, ADR-033) ---------- */
   {
     name: 'share-invitation', group: 'shared', title: 'Invitation to share a lesson',
-    when: 'To the invited family, when another family enters their skater’s share code, or invites a skater onto a freed place (ADR-031 d10). One email per invitation, listing every date it covers (G-38, owner 2026-11-13).', sender: 'λ Invite (consumer-invite)', always: true,
+    when: 'To the invited family, when another family enters their skater’s share code, or invites a skater onto a freed place (ADR-031 d10). One email per invitation, listing every date it covers (G-38, owner 2026-11-13); a series is one line with its start, how often and its end date (owner, 2026-11-25).', sender: 'λ Invite (consumer-invite)', always: true,
     ...FROM_FAMILY, to: 'tom.okafor@example.com',
     subject: '{{inviterName}} invited {{skater}} to share {{#if oneLesson}}a lesson{{else}}{{lessonCount}} lessons{{/if}}',
     preheader: '{{#if oneLesson}}{{date}} at {{time}}{{else}}Starting {{date}} at {{time}}{{/if}} with Coach {{coachFirst}}. {{skater}}’s share is {{share}}{{#if oneLesson}}{{else}} a lesson{{/if}}.',
@@ -242,7 +243,7 @@ export const TEMPLATES = [
       { if: 'oneLesson',
         then: [{ details: { rows: [['When', '{{date}} at {{time}}'], ['Where', '{{rink}}'], ['Length', '{{length}}'], ['{{skater}}’s share', '<b>{{share}}</b> (the lesson is {{fullPrice}})']] } }],
         else: [
-          { lessons: { each: 'lessons', primary: '{{date}} · {{time}}', aside: '{{share}}' } },
+          { lessons: { each: 'lessons', primary: '{{#if series}}Starts {{/if}}{{date}} · {{time}}{{#if series}} · {{frequency}} until {{until}}{{/if}}', aside: '{{share}}' } },
           { details: { rows: [['Where', '{{rink}}'], ['Length', '{{length}}'], ['Each lesson', '{{fullPrice}}, split between the skaters']] } },
         ] },
       '{{#if oneLesson}}If you accept, {{skater}} is booked straight away. If nobody answers before the lesson starts, the invitation expires and nothing is booked.{{else}}You can accept or decline each date. Each date you accept is booked straight away; a date nobody answers before it starts expires, and nothing is booked for it.{{/if}}',
@@ -253,9 +254,7 @@ export const TEMPLATES = [
       ...FAMILY, familyFirst: 'Tom', inviterName: 'Grace Chen', inviterSkater: 'Mia', skater: 'Zoe',
       oneLesson: false, lessonCount: '3', date: 'Fri, Oct 16', time: '8:30 AM', rink: 'Pelham Civic Center', length: '30 min', share: '$25', fullPrice: '$50',
       lessons: [
-        { date: 'Fri, Oct 16', time: '8:30 AM', share: '$25' },
-        { date: 'Fri, Oct 23', time: '8:30 AM', share: '$25' },
-        { date: 'Fri, Oct 30', time: '8:30 AM', share: '$25' },
+        { series: true, date: 'Fri, Oct 16', time: '8:30 AM', frequency: 'Every week', until: 'Fri, Oct 30', share: '$25 each' },
       ],
       invitationUrl: 'https://family.bladebook.org/#/invite/8f2c1a',
     },
@@ -326,7 +325,7 @@ export const TEMPLATES = [
   },
   {
     name: 'share-joined', group: 'shared', title: 'Shared lesson joined',
-    when: 'To both families, when the invited skater joins (ADR-031 d14). The same template, worded for each side by isInviter. One email to each family per answer, listing every date joined (G-38).', sender: 'λ Invite (consumer-invite)', always: true,
+    when: 'To both families, when the invited skater joins (ADR-031 d14). The same template, worded for each side by isInviter. One email to each family per answer, listing every date joined (G-38); a series is one line with its start, how often and its end date (owner, 2026-11-25).', sender: 'λ Invite (consumer-invite)', always: true,
     ...FROM_FAMILY, to: 'grace.chen@example.com and tom.okafor@example.com',
     subject: '{{#if isInviter}}{{otherSkater}} is sharing {{skater}}’s {{#if oneLesson}}lesson on {{date}}{{else}}{{lessonCount}} lessons from {{date}}{{/if}}{{else}}{{skater}} is booked to share {{#if oneLesson}}a lesson on {{date}}{{else}}{{lessonCount}} lessons from {{date}}{{/if}}{{/if}}',
     preheader: '{{skater}}’s share is {{share}}{{#if oneLesson}}{{else}} a lesson{{/if}}.',
@@ -338,7 +337,7 @@ export const TEMPLATES = [
       { if: 'oneLesson',
         then: [{ details: { rows: [['When', '{{date}} at {{time}}'], ['Where', '{{rink}}'], ['Skaters', '{{skater}} and {{otherSkater}}'], ['{{skater}}’s share', '<b>{{share}}</b> (the lesson is {{fullPrice}})']] } }],
         else: [
-          { lessons: { each: 'lessons', primary: '{{date}} · {{time}}', aside: '{{share}}' } },
+          { lessons: { each: 'lessons', primary: '{{#if series}}Starts {{/if}}{{date}} · {{time}}{{#if series}} · {{frequency}} until {{until}}{{/if}}', aside: '{{share}}' } },
           { details: { rows: [['Where', '{{rink}}'], ['Skaters', '{{skater}} and {{otherSkater}}'], ['Each lesson', '{{fullPrice}}, split between the skaters']] } },
         ] },
       'Need to cancel? Use My bookings. Cancelling within {{noticeHours}} hours of a lesson may mean a fee.',
@@ -348,9 +347,7 @@ export const TEMPLATES = [
       ...FAMILY, isInviter: true, otherFamily: 'Tom Okafor', skater: 'Mia', otherSkater: 'Zoe', oneLesson: false, lessonCount: '3', date: 'Fri, Oct 16', time: '8:30 AM',
       rink: 'Pelham Civic Center', share: '$25', fullPrice: '$50',
       lessons: [
-        { date: 'Fri, Oct 16', time: '8:30 AM', share: '$25' },
-        { date: 'Fri, Oct 23', time: '8:30 AM', share: '$25' },
-        { date: 'Fri, Oct 30', time: '8:30 AM', share: '$25' },
+        { series: true, date: 'Fri, Oct 16', time: '8:30 AM', frequency: 'Every week', until: 'Fri, Oct 30', share: '$25 each' },
       ],
     },
   },

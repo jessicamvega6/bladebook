@@ -41,10 +41,11 @@ const becomes = (attr: string, value: string): Pattern => ({
  * guard, so a pattern may match a little more than its event; it must never miss one.
  */
 export const EVENT_PATTERNS: Record<string, Pattern> = {
-  // A seat becoming BOOKED (one per seat).
+  // A booking request's marker written (one per request, listing the seats it booked; owner, 2026-11-25). A retry of the
+  // request writes it again: the consumer's guards send nothing twice.
   LessonBooked: {
     eventName: ['INSERT', 'MODIFY'],
-    dynamodb: { Keys: { ...key('PK', 'COACH#'), ...key('SK', 'SEAT#') }, ...becomes('seatStatus', 'BOOKED') },
+    dynamodb: { Keys: { ...key('PK', 'COACH#'), ...key('SK', 'BOOKED#') } },
   },
   // An attendance write of CHECKED_IN.
   CheckInRecorded: {
@@ -74,11 +75,14 @@ export const EVENT_PATTERNS: Record<string, Pattern> = {
     eventName: ['INSERT', 'MODIFY'],
     dynamodb: { Keys: { ...key('PK', 'CLIENT#'), SK: { S: ['PROFILE', { prefix: 'SKATER#' }] } } },
   },
-  // Any seat or ended invitation, or a lesson time whose pendingLeave is written or cleared (ADR-MASTER §8).
+  // Any seat or ended invitation, or a lesson time whose pendingLeave is written or cleared (ADR-MASTER §8). Also the
+  // markers a booking request, an accepted invitation and a decline or withdrawal write after their dates: the booking's
+  // invitation, the "joined" emails and "declined" or "withdrawn" are each sent once, from them (owner, 2026-11-25).
   SharedLessonChanged: {
     dynamodb: { Keys: key('PK', 'COACH#') },
     $or: [
       { dynamodb: { Keys: key('SK', 'SEAT#', 'SEATEND#') } },
+      { eventName: ['INSERT', 'MODIFY'], dynamodb: { Keys: key('SK', 'BOOKED#', 'JOINED#', 'ENDED#') } },
       { dynamodb: { Keys: key('SK', 'LESSON#'), NewImage: { pendingLeave: { M: { leaveId: { S: [{ exists: true }] } } } } } },
       { dynamodb: { Keys: key('SK', 'LESSON#'), OldImage: { pendingLeave: { M: { leaveId: { S: [{ exists: true }] } } } } } },
     ],

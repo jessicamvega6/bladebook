@@ -301,7 +301,8 @@ SCREENS['profile-account'] = () => {
     ${card(`
       <div class="fieldset"><div class="label">Login email</div><div class="input input--readonly"><span class="input__val">${esc(p.loginEmail)}</span>${badge('Verified', 'success', 'check')}</div>
         <div class="hint">You sign in with this and your morning email comes here. It can’t be changed from this page; families never see it unless it’s also your business email.</div></div>
-      ${row(`<span class="roundicon">${ic('lock', 16)}</span>${rowTitle('Password', 'Sign-in is handled by Amazon Cognito.')}`, B('Change password', 'secondary', 'mpPwOpen', { sm: true }), { cls: 'row--boxed' })}`,
+      ${row(`<span class="roundicon">${ic('lock', 16)}</span>${rowTitle('Password', 'Sign-in is handled by Amazon Cognito.')}`, B('Change password', 'secondary', 'mpPwOpen', { sm: true }), { cls: 'row--boxed' })}
+      ${mfaRow()}`,
       { title: 'Signing in' })}
     ${card(`
       ${row(`<span class="roundicon">${ic('phone', 16)}</span>${rowTitle('BladeBook rinkside page', 'Check skaters in from your phone. It uses the same email and password, and shows today’s lessons, attendance and cancelling.')}`, '')}`,
@@ -376,8 +377,8 @@ const MP_TEMPLATES = [
     body: p => `<p>Hi Grace,</p><p>Mia is booked with ${esc(p.first)} ${esc(p.last)}:</p><p><b>Wed, Oct 21 · 6:30 AM · 30 min · $50</b><br>Pelham Civic Center</p><p>Need to cancel? Use My bookings on BladeBook. Cancelling within ${p.notice} hours may incur a fee.</p>` },
   { key: 'reminder', who: 'families', name: 'Day-of reminder', when: 'Morning of each lesson', subject: 'Today: Mia’s lesson at 6:30 AM',
     body: p => `<p>Hi Grace,</p><p>A reminder that Mia has a lesson with ${esc(p.first)} today at <b>6:30 AM</b> (30 min).</p><p>See you at the rink.</p>` },
-  { key: 'payment', who: 'families', name: 'Payment reminder', when: 'After a lesson is checked in', subject: 'Payment for Mia’s lesson on Oct 14',
-    body: p => `<p>Hi Grace,</p><p>Thanks for Mia’s lesson on <b>Wed, Oct 14</b>. The amount is <b>$50</b>.</p><p>${esc(p.instructions)}</p>${payShown(p).length ? `<p>${payShown(p).map(([l, v]) => v ? `${l} ${esc(v)}` : l).join(' · ')}</p>` : ''}` },
+  { key: 'payment', who: 'families', name: 'Payment reminder', when: 'After a lesson is checked in', subject: 'Mia’s lesson on Wed, Oct 14: $50',
+    body: p => `<p>Hi Grace,</p><p>Mia had a lesson with Coach ${esc(p.first)} on <b>Wed, Oct 14 at 6:30 AM</b>. Here’s what’s owed:</p><p><b>$50</b></p><p>${esc(p.instructions)}</p>${payShown(p).length ? `<p>You can pay with: ${payShown(p).map(([l, v]) => v ? `${l} ${esc(v)}` : l).join(' · ')}</p>` : ''}<p>Already paid? You don’t need to do anything.</p><p>You pay Coach ${esc(p.first)} directly. BladeBook doesn’t handle payments.</p><p>Questions? Just reply. Your message goes straight to Coach ${esc(p.first)}.</p>` },
   { key: 'coachCancel', who: 'families', name: 'Lesson cancelled by you', when: 'When you cancel a lesson, day or week', required: true, subject: 'Cancelled: Mia’s lesson on Wed, Oct 21',
     body: p => `<p>Hi Grace,</p><p>${esc(p.first)} has cancelled Mia’s lesson on <b>Wed, Oct 21 at 6:30 AM</b>.</p><p>You won’t be charged. Book another time on BladeBook.</p>` },
   { key: 'schedule', who: 'families', name: 'Schedule change', when: 'When a schedule save cancels or re-prices lessons', required: true, subject: 'Changes to Mia’s upcoming lessons',
