@@ -51,7 +51,7 @@ Questions for the owner:
   5. ~~Can a family account later become a coach (a parent who starts coaching), as well as the other way round?~~
      *Decided by the owner, 2026-11-30: yes.* It mirrors the coach-to-family path (see "Adding the family side"):
      a family signing in on app.bladebook.org gets today's 403, and instead of signing out the coach website asks
-     "Are you a family also signing up as a coach?" On Yes it signs in again with the note, the same trigger
+     "Are you a skater or parent also signing up for BladeBook as a coach?" On Yes it signs in again with the note, the same trigger
      adds Coach, the website refreshes its token, the coach API answers NO_PROFILE, and today's coach business
      sign-up (SignupBusiness) opens with the login email already verified. Anyone can create a coach account
      (ADR-016, 2026-09-22), so no vetting step is skipped.
