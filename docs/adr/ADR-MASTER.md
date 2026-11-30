@@ -1505,8 +1505,10 @@ never sent.
     person on any item type, and **the family's own seat details are read from GSI1** (owner,
     2026-11-17).
     *Note 2026-11-30 (owner): the booking, joined and ended markers' keys hold a family's `clientId` (their Cognito
-    user ID), so a family listing keys sees other families' IDs. Accepted: the ID is random and names no one, and
-    moving it out of the key would change how the markers are matched.*
+    user ID), so the family role could list other families' IDs if `api-client`'s own checks failed. A family that
+    invited another could then match that family's ID through the `inviteId` and count its booking requests at the
+    coach over 30 days, never their dates or names. Accepted: no route returns other families' keys, and moving the
+    ID out of the key would change how the markers are matched.*
     **It fails closed.**
   - **coach's partition, writes**: `PutItem`, `UpdateItem`, `DeleteItem`, `ConditionCheckItem`,
     `ReturnValues` held to `NONE` — applies to `PENDING` sessions too. The booking's
