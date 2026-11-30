@@ -461,12 +461,16 @@ Decision 7 refuses a token without a group, so the group must be on the account 
   sign-in carries the "add the family side" note, came through the family app client, ~~and the account
   has `Coach` and not `Client`~~. It runs on every sign-in, and a failure or a run past 5 seconds fails
   that sign-in, so it returns at once without the note, its errors page the owner, and its cold start
-  is measured on dev before it is built on. ~~Whether it shares the post-confirmation function is open.~~ *Settled 2026-11-30 (owner): `auth-post-confirmation` also takes Cognito's post-authentication slot and tells the two jobs apart by `triggerSource`; still sixteen functions.*
-  *Amended 2026-11-30 (owner): both directions.* A family signing in on the coach website can add the coach side
-  the same way. On a sign-in carrying the note, the trigger adds the group for the app client signed in through
-  (coach → `Coach`, family → `Client`), the same rule as the sign-up job. It reads no groups, so the function
-  keeps its one permission. It runs on every sign-in, so a failure or a run past 5 seconds blocks that sign-in
-  (`FeatureDecriptions/Coach Who Is Also a Parent.md`).
+  is measured on dev before it is built on. *Owner, 2026-11-30:* the same `auth-post-confirmation`
+  function serves both triggers, told apart by Cognito's `triggerSource`, so the count stays at
+  sixteen and no second function holds `AdminAddUserToGroup`; each trigger has its own alarm.
+  *Owner, 2026-11-30:* it works the other way round too: through the coach app client, with the
+  note, it adds `Coach` to an account that has `Client` and not `Coach` (a family who starts
+  coaching). The rule is written once: the group of the app client the sign-in came through.
+  *Amended 2026-11-30 (owner): it reads no groups.* On a sign-in carrying the note it adds the group for the
+  app client signed in through (coach → `Coach`, family → `Client`), whatever groups the account has: adding a
+  group it already has changes nothing, so the function keeps its one permission. It runs on every sign-in, so a
+  failure or a run past 5 seconds blocks that sign-in (`FeatureDecriptions/Coach Who Is Also a Parent.md`).
 
 **Tests** ([ADR-013](ADR-013-testing-requirement.md)): an account confirmed through the coach app
 client gets `Coach` only, and one confirmed through the family app client gets `Client` only; the

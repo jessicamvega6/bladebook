@@ -140,9 +140,11 @@ interface FieldProps {
   noPaste?: boolean;
   /** A Show / Hide button inside the box, for password fields. */
   reveal?: boolean;
+  /** The most characters the box takes. */
+  maxLength?: number;
 }
 
-export function Field({ label, value, onChange, type = 'text', hint, error, optional, placeholder, autoComplete, prefix, mono, noPaste, reveal }: FieldProps) {
+export function Field({ label, value, onChange, type = 'text', hint, error, optional, placeholder, autoComplete, prefix, mono, noPaste, reveal, maxLength }: FieldProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const [shown, setShown] = useState(false);
@@ -151,7 +153,7 @@ export function Field({ label, value, onChange, type = 'text', hint, error, opti
       <label className="label" htmlFor={id}>{label}{optional && <> <span className="label__opt">Optional</span></>}</label>
       {(() => {
         const input = (
-          <input id={id} className={`ctl${error ? ' is-error' : ''}${mono ? ' mono' : ''}`} type={reveal && shown ? 'text' : type} value={value} placeholder={placeholder}
+          <input id={id} className={`ctl${error ? ' is-error' : ''}${mono ? ' mono' : ''}`} type={reveal && shown ? 'text' : type} value={value} placeholder={placeholder} maxLength={maxLength}
             autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} onPaste={noPaste ? (e) => e.preventDefault() : undefined}
             aria-invalid={error ? true : undefined} aria-describedby={hint || error ? hintId : undefined} />
         );

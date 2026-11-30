@@ -93,12 +93,14 @@ for (const account of accounts) {
     // A second factor (Batch 28) or a forced reset: a scan can't answer either.
     throw new Error(`${account.name}: sign-in stopped at ${result.nextStep.signInStep}`);
   }
-  const idToken = (await fetchAuthSession()).tokens?.idToken?.toString();
-  if (!idToken) throw new Error(`${account.name}: signed in but no ID token`);
+  const tokens = (await fetchAuthSession()).tokens;
+  const idToken = tokens?.idToken?.toString();
+  const accessToken = tokens?.accessToken?.toString();
+  if (!idToken || !accessToken) throw new Error(`${account.name}: signed in but missing a token`);
   const expires = checkIdToken(idToken, account, clientId[account.site]);
 
   const file = join(out, `${account.name}.env`);
-  writeFileSync(file, zapEnvFile(account, host[account.site], idToken, expires), { mode: 0o600 });
+  writeFileSync(file, zapEnvFile(account, host[account.site], idToken, accessToken, expires), { mode: 0o600 });
   chmodSync(file, 0o600);
   console.log(`zap-sign-in: ${account.name} → ${file} (${host[account.site]}, until ${expires.toLocaleTimeString()})`);
 }

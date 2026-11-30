@@ -109,11 +109,13 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
   family.bladebook.org the family app); neither website links to the other. *Decided by the owner
   2026-11-30:* a coach signing in on the family website is asked whether they are also signing up as
   a skater; on Yes, a Cognito post-authentication trigger adds `Client` to their own account (cold
-  starts to be tested on dev first, since the trigger runs on every sign-in). Still open: whether a
-  coach can book lessons with themselves, MFA on the family side, the shared inbox, and
-  what closing one side does to the other, ~~whether a family account can later become a coach (question 5)~~ *Settled 2026-11-30: yes, the mirror of the family side*,
-  whether others ever see that a family is also a coach (question 9), ~~and whether the post-authentication
-  trigger shares the post-confirmation function or is a new one (it changes the function count, ADR-001)~~ *Settled 2026-11-30: the same function, told apart by `triggerSource`; still sixteen*. See `FeatureDecriptions/Coach Who Is Also a Parent.md`.
+  starts to be tested on dev first, since the trigger runs on every sign-in). A coach who turned MFA
+  on enters the code on the family website too (owner, 2026-11-30). *Decided by the owner 2026-11-30:* a coach can
+  take their own skater as a student, with the usual approval; a family can later become a coach
+  the same way, through the coach website; and no one else sees that an account is both. Still
+  open: nothing. A coach's own lesson is priced and reminded as normal (the coach can waive it), and
+  both sides share one inbox (owner, 2026-11-30); what closing one side does to the other moved to
+  Phase 2 with account closing (ADR-MASTER §24). See `FeatureDecriptions/Coach Who Is Also a Parent.md`.
   (ADR-016, ADR-023 d7, d9, d10)
 
 ## 2a. Shared lessons (ADR-026)

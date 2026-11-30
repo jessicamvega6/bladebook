@@ -141,6 +141,15 @@ Cognito's hosted sign-in pages aren't used. Decision 3 still holds: Cognito owns
 and recovery, and BladeBook's servers never see a password. Its "no custom forgot-password form"
 is clarified below.
 
+**Amended — 2026-11-30.** *Decided by the owner.* **Coaches may share a business email** (a
+club's `lessons@club.com`, say). Nothing checks one coach's `businessEmail` against another's, or
+against anyone's login email. Only the login email is unique, and Cognito enforces that, since it
+is the sign-in name. The confirmation link (amendment of 2026-10-13) already proves the coach can
+read the mailbox they list. The draft ADR-034, *"Business emails are unique"* (branch
+`updated-plans`, 2026-11-08), is **not adopted**. The other points drafted with it stay open:
+saving emails in lowercase, deleting unconfirmed accounts by hand, and whether sign-up may reveal
+that an email already has an account.
+
 **Note — 2026-11-30.** *Decided by the owner.* A family account can also become a coach: a family signing in on
 the coach website can say they are also signing up as a coach, and a Cognito post-authentication trigger adds
 `Coach` to their account; the profile step then opens as for any new coach (ADR-023 d10, amended;

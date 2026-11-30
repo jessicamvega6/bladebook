@@ -270,8 +270,9 @@ a second email channel adds a failure mode and buys nothing.
 - *Added 2026-11-30 (owner; ADR-023):* an error in the post-authentication trigger that adds the
   family side for a coach who is also a parent, once it is built. It runs on every sign-in, and a
   failure blocks that sign-in.
-  *Amended 2026-11-30: the same function as `auth-post-confirmation`, so its existing error alarm covers it; no new
-  alarm. It adds either side: a family can add the coach side too.*
+  *Amended 2026-11-30 (owner): it adds either side (a family can add the coach side too), and it has an alarm of
+  its own, apart from the post-confirmation alarm: a sign-in outage and an account left with no group are
+  different emergencies.*
 
 Everything else is a dashboard read in the morning.
 
