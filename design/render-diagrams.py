@@ -29,6 +29,9 @@ SRC = os.path.join(ROOT, "docs", "architecture.md")
 OUT_DIR = os.path.join(ROOT, "design", "architecture-diagrams")
 DIAG_DIR = os.path.join(OUT_DIR, "diagrams")
 MERMAID_JS = "https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.9.0/mermaid.min.js"
+# Subresource Integrity: the browser refuses the file if cdnjs ever serves different bytes. Change it with the
+# version (cdnjs lists it: https://api.cdnjs.com/libraries/mermaid/<version>?fields=sri).
+MERMAID_SRI = "sha512-OAr6bl1pt/FD0oVcuPzJ9VIMso+HQhHoodVI7mnDst19p8rNkNiraPLsDCYVhit3Mjd6B7AUHFsoDhq3dDeI7g=="
 
 KIND = {
     "flowchart": "Flowchart",
@@ -162,6 +165,7 @@ def build(items):
     page = (PAGE.replace("<!--DATA-->", data)
                 .replace("<!--THEME-->", THEME_JSON)
                 .replace("<!--MERMAID-->", MERMAID_JS)
+                .replace("<!--MERMAID_SRI-->", MERMAID_SRI)
                 .replace("<!--COUNT-->", str(len(items))))
     return page, files
 
@@ -351,7 +355,7 @@ pre.src{
   </p>
 </div>
 
-<script src="<!--MERMAID-->"></script>
+<script src="<!--MERMAID-->" integrity="<!--MERMAID_SRI-->" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
 (function () {
   var ITEMS = <!--DATA-->;
