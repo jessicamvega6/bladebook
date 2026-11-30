@@ -203,6 +203,7 @@ ADR-016, ADR-017, ADR-020, ADR-022, ADR-025, ADR-026, ADR-029, ADR-031, ADR-033.
   (`LESSON#<date>`, `GSI2PK = DATE#<date>`) are the coach's **local** date.
 - **Attribute names avoid DynamoDB reserved words** (hence `coachTimezone`, not `timezone`).
 - **`expiresAt`** (seconds since 1970) is the table's TTL attribute (§20).
+- **`requestId`** on every item written: the correlation ID of the request, job or command that wrote it, carried across the stream to the consumers (§19; owner, 2026-11-30).
 - **The stream** carries old and new images. It has exactly two readers: the EventBridge Pipe and
   `consumer-ttl-archiver`. Further consumers go through the Pipe and bus.
 - **Point-in-time recovery on, deletion protection on, `RemovalPolicy.RETAIN`** on the production
@@ -1719,6 +1720,18 @@ drift check reporting a missing year close from January 7) was weighed and set a
 **The Pipe (Streams → bus) has its own failure destination**, ~~and its stream iterator age is
 alarmed~~ *alarmed, with its failed runs (I28)*: if it stalls, no consumer runs and no consumer alarm fires.
 
+### Following a request
+
+*Owner, 2026-11-30 (ADR-010 d8; Batch 32).* No X-Ray. A **correlation ID** follows each request instead:
+API Gateway's request ID, written as `requestId` on every item the API writes, so the stream's new image
+carries it to the consumer. A scheduled job or operator command uses its Lambda request ID with its name in
+front (`sched-drift-check:<id>`). A consumer writing items keeps the triggering record's ID. Every log line is
+JSON: time, level, function, `requestId`, event type, internal IDs only (coach, family, seat, batch) and the
+message, with the denylist kept. Every error body carries the `requestId`; on a server or unexpected error
+the coach website shows its first 8 characters as a reference; the family website doesn't. A repeated
+identical save now produces a stream record, so a rule meant for a real change compares that field's old and
+new images.
+
 ### Checks on production
 
 - **Up-check, always on** *(production; in dev only when switched on to prove it fires — owner, 2026-11-18,
@@ -2105,7 +2118,7 @@ technical.*
 **Operations**
 
 - The restore runbook (decided in outline, not written).
-- Correlation IDs from API Gateway through the bus.
+- ~~Correlation IDs from API Gateway through the bus.~~ *Decided 2026-11-30 (§19, ADR-010 d8).*
 - What CloudTrail records for reads of a CloudWatch Logs group.
 - Operator alert SMS on its own SNS topic and configuration set; whether it needs 10DLC
   registration.

@@ -155,7 +155,9 @@ Modest, and mostly the defaults. Named so nothing is forgotten:
 
 - **Do the Lambdas emit structured JSON** with a correlation id threaded from API Gateway
   through the event bus to the consumer? Without it, "why did this client not get their
-  email" means reading six log groups by timestamp.
+  email" means reading six log groups by timestamp. **Settled 2026-11-30** —
+  [ADR-010](adr/ADR-010-availability-and-reliability.md) decision 8: JSON log lines carrying
+  API Gateway's request ID, stored on each item so it crosses the stream.
 - **What must never be logged?** A denylist is worth writing down now: contact details,
   `paymentInstructions` (ADR-003 flags it PII-adjacent), student names, coach codes. The
   cheapest PII leak in any system is a debug log.

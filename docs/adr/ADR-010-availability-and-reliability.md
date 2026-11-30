@@ -99,9 +99,12 @@ password, an expired sign-in) and the link-check alarms (ADR-024) already page o
 matters. 4xx, 5xx, latency and the two API functions' errors and throttles go on the morning
 dashboard.
 **No X-Ray tracing for now** (owner, the same day). A request is followed through the logs by a
-correlation ID instead (still being decided). X-Ray could be turned on later with a setting on the API
+correlation ID instead (decision 8). X-Ray could be turned on later with a setting on the API
 stage and on each function, no code; it would add the timeline view of where a slow request spent
 its time.
+
+**Amended — 2026-11-30.** *Decided by the owner (Batch 32).* Decision **8**: a correlation ID follows
+each request through the logs, across the stream, and onto the coach website's error message.
 
 ---
 
@@ -575,6 +578,41 @@ flag is in the stack, continuous integration (CI) enforces it rather than anyone
 remember.
 
 ---
+
+### 8. A correlation ID follows each request through the logs
+
+*Decided by the owner, 2026-11-30 (Batch 32).* Without it, "why didn't this family get their email"
+means matching timestamps across log groups. Events aren't sent by the API: the API writes an item,
+and the stream and Pipe turn the write into an event, so nothing about the request travels unless
+the item carries it.
+
+- **The ID is API Gateway's request ID** (`$context.requestId`), the one its access log and the
+  personal-data access log already record. Locally, `local-<uuid>` as now.
+- **It crosses the stream on the item.** Every item the API writes carries a `requestId`
+  attribute. The stream's new image holds it, the Pipe passes the record on unchanged, and the
+  consumer reads it from there. The Pipe and bus don't change.
+- **With no API request, the job names itself.** A scheduled job or operator command
+  (`reconcile-schedule`, `redrive-dlq`) uses its Lambda request ID with its name in front:
+  `sched-drift-check:<id>`.
+- **A consumer keeps the original.** When a consumer writes (a schedule change cancelling 30
+  seats, say), each item it writes gets the ID of the record that triggered it, not its own, so one
+  search on a coach's save finds every cancellation and email it caused. The consumer logs its own
+  Lambda request ID beside it.
+- **Every log line is JSON with the same fields:** time, level, function, `requestId`, event
+  type, internal IDs only (coach, family, seat, batch), and the message. Never contact details,
+  `paymentInstructions`, skater names or coach codes.
+- **The coach website shows it when something fails.** Every error body from both APIs carries the
+  `requestId`; on a server error or an unexpected one, the coach website's message ends with a short
+  reference, its first 8 characters: *Something went wrong (ref 7f3a2c1d).* Logs Insights finds the
+  request by that prefix. The family website doesn't show it, and a message about something the
+  coach can fix (a validation error) doesn't need one.
+
+**One consequence to build around.** DynamoDB writes no stream record for a write that changes
+nothing. With `requestId` on every write, a repeated identical save now changes the item, so it
+does produce a record, and a rule that fires on "modified" (`FamilyChanged`, `StudentChanged`)
+fires again. Every consumer is already safe to run twice (decision 2), so this costs a repeated
+run, not a wrong result; a rule that should fire only when a real field changes compares that
+field's old and new images, not the record as a whole.
 
 ## Explicitly not doing
 
