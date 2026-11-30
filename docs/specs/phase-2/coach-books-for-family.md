@@ -113,5 +113,6 @@ decision 14, `LessonBooked` fires per seat)*
 9. **How the write is authorised.** A family's booking runs in the family's session with
    `requireActive`; a coach's would run in `api-coach` in the coach's partition. Which checks and
    gate-test rows it needs is not stated (ADR-021, ADR-022, ADR-024).
-10. **A coach who is also a parent booking their own skater** with themselves: open in
-    `FeatureDecriptions/Coach Who Is Also a Parent.md`, question 4.
+10. **A coach who is also a parent booking their own skater** with themselves: allowed, with the
+    usual approval (owner, 2026-11-30; `FeatureDecriptions/Coach Who Is Also a Parent.md`,
+    question 4). The lesson is priced and reminded like any other; the coach can waive it.
