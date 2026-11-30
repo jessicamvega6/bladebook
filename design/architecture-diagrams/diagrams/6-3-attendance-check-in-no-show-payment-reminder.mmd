@@ -1,0 +1,19 @@
+sequenceDiagram
+    participant C as Coach (rinkside page)
+    participant API as api-coach λ
+    participant DB as DynamoDB
+    participant Bus as EventBridge
+    participant Pay as Payment reminder λ
+    participant SES as SES
+    C->>API: POST /bookings/{id}/attendance {CHECKED_IN | NO_SHOW}
+    API->>DB: conditional update on the seat (seatStatus = BOOKED) → seatStatus,<br/>outcomeAt (device), recordedAt (server) - no amount is written (ADR-031 d7)
+    alt CHECKED_IN
+        DB->>Bus: (stream) CheckInRecorded
+        Bus->>Pay: route
+        Pay->>DB: read the student's client, the coach profile and the lesson time<br/>(priceMinor, shareCount, joinOrder - the share is worked out, ADR-031 d7)
+        Pay->>SES: payment reminder to the student's client (SMS is Phase 2)
+        Pay->>DB: set paymentReminderSent
+    else NO_SHOW
+        DB->>Bus: (stream) NoShowRecorded
+        Note over Bus,Pay: no consumer in MVP — the fee is 0 and no reminder is sent.<br/>The lesson stays UNPAID on the coach's dashboard (ADR-015 d4)
+    end

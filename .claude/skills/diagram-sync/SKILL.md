@@ -24,14 +24,19 @@ names. Never commit; the owner commits, or asks for a commit, themselves.
 | D2 | Data model (§4) | `docs/architecture.md` Mermaid `erDiagram` | hand-written | §4/§5 text, ADR item types and attributes |
 | D3 | Sequence diagrams | `docs/architecture.md` Mermaid `sequenceDiagram` blocks (§6.1–§6.11 plus two in §7, 14 today) | hand-written | the ADR that defines each flow, event catalog |
 | D4 | ADR diagrams | Mermaid blocks inside `docs/adr/*.md` (today: one in ADR-006, two in ADR-031) | hand-written | later ADRs that amend that ADR |
-| D5 | Rendered diagrams page | `design/architecture-diagrams.html` | **generated** by `python3 design/render-diagrams.py` from D1–D3 — never edit by hand | its source |
+| D5 | Rendered diagrams page | `design/architecture-diagrams/` — `index.html` plus one `diagrams/<slug>.mmd` per diagram | **generated** by `python3 design/render-diagrams.py` from D1–D3 — never edit by hand | its source |
 | D6 | C4 map | `design/c4-map.html` — data in the `Q`, `E`, `FOUNDATION`, `SETTLED`, `VIEWS` objects | hand-written; published | see *C4 map checks* below |
 | D7 | Student-erasure options | `docs/deletion/erasure-by-token.html`, `docs/deletion/erasure-by-constant.html` (inline SVG) | hand-written | `architecture.md` §7 and any ADR on student deletion |
 
 Published artifacts kept in sync:
 - **C4 Map** — https://claude.ai/artifact/NwTPtAWeFF63c4k4obdMhq (from D6)
-- **Architecture Diagrams** — https://claude.ai/artifact/JVjHRjxzQb7ZumNqbVLqR3 (from D5;
-  publish `design/architecture-diagrams.html` to this URL after every rebuild)
+- **Architecture Diagrams** — https://claude.ai/artifact/9s3V4gvWU9DSQ6cFMZUC6N (from D5, since
+  2026-11-30; it replaced the single-page one at JVjHRjxzQb7ZumNqbVLqR3, which was too large to
+  republish). After a rebuild, republish to this URL with `file_path`
+  `design/architecture-diagrams/index.html` and, in `files`, only the `.mmd` files the script
+  reports as changed or new (each as `{"from": …, "contentType": "text/plain"}`), with removed
+  ones mapped to `null`. Read only `index.html` and those changed files first, never the whole
+  artifact.
 - **Diagram Sync Review** — https://claude.ai/artifact/BkDrY7iXT3JkD4GnQWDX2A — the private
   review page this skill republishes each run (replace its contents; its images go up as
   supporting files under `img/`)
@@ -103,8 +108,8 @@ the stale element quoted, why it's stale, and the source that proves it (file:li
 ### 3. Render check (do this yourself)
 
 - Run `python3 design/render-diagrams.py` into the scratchpad, not over D5: copy the script to
-  the scratchpad and change `OUT` there, or otherwise send its output somewhere other than
-  `design/`. Note any block that fails to parse.
+  the scratchpad and change `OUT_DIR` and `DIAG_DIR` there, or otherwise send its output
+  somewhere other than `design/`. Note any block that fails to parse.
 - Check every Mermaid block (D1–D4 and any new finds) for syntax errors. Where Mermaid's command
   line tool (`npx -y @mermaid-js/mermaid-cli`) is available, render each block to SVG in the
   scratchpad. Otherwise, render them in a browser.
@@ -112,7 +117,8 @@ the stale element quoted, why it's stale, and the source that proves it (file:li
   clipped labels, arrows crossing into unreadable tangles, text too small to read, a diagram so
   wide it's unusable on a phone. For D6, also check that every `refs` id exists in `Q` (a missing
   one breaks the page).
-- Mark whether D5 is stale: it's stale if any D1–D3 block differs from what D5 contains.
+- Mark whether D5 is stale: it's stale if any D1–D3 block differs from its `.mmd` file, or a
+  block has no file (the scratchpad run lists the changed and new files).
 
 ### 4. Verify before reporting
 
@@ -162,9 +168,9 @@ Review page: <artifact link>
    page (§7). Options: (a) add to architecture.md §6 as drafted (b) skip. Recommend (a) because ...
 
 ### Rebuild and publish (happen only if you approve them)
-9. Rebuild `design/architecture-diagrams.html` (needed if any of D1–D3 is approved).
+9. Rebuild `design/architecture-diagrams/` (needed if any of D1–D3 is approved).
 10. Republish the C4 Map artifact.
-11. Publish / republish the Architecture Diagrams artifact.
+11. Republish the Architecture Diagrams artifact: `index.html` and the changed diagram files only.
 
 ### New diagrams found
 - `docs/...` — what it shows; check it and add it to the known set?
@@ -198,7 +204,8 @@ End with: *Look over the review page, then reply with the numbers to apply (e.g.
   `refs` id still exists in `Q`.
 - **Erasure SVGs**: edit the SVG and any matching caption text together.
 - **Rebuild D5** with `python3 design/render-diagrams.py` (only if approved), after the source
-  edits. Never hand-edit D5.
+  edits. Never hand-edit D5. Note the changed, new and removed files it prints; those are all
+  the publish needs.
 - **Publish** (only if approved): read the artifact first, then republish to its recorded URL
   with the Artifact tool's `url`. For a first publish of Architecture Diagrams, publish fresh and
   report the new URL so it can be recorded.

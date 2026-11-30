@@ -1,0 +1,63 @@
+erDiagram
+    CHANGE_BATCH ||--o{ CANCELLED_LESSON : contains
+    CHANGE_BATCH ||--o{ REPRICED_LESSON : contains
+
+    CHANGE_BATCH {
+        string batchId
+        enum   cancelledBy "CLIENT|COACH|SCHEDULE_CHANGE|NO_ANSWER; NO_ANSWER older records only"
+        string cancelledById "the acting identity"
+        enum   batchSource "DEFAULT|DATE_OVERRIDE|LESSON|DAY|WEEK|RECURRENCE|RECONCILE"
+        date   affectedFrom
+        date   affectedTo
+        int    lessonCount
+        int    clientCount
+        enum   executionStatus "PLANNED|EXECUTED; EXECUTED fires the notifier, ADR-010 d5f"
+        enum   planStatus "WRITING|COMPLETE; nothing carried out until COMPLETE, ADR-010 d5h"
+        number expiresAt "TTL, ADR-017"
+    }
+    CANCELLED_LESSON {
+        string seatKey "the seat it replaced; ADR-031 d2"
+        string studentId
+        string studentName "denormalized"
+        string clientId
+        string recurrenceId "optional"
+        date   lessonDate
+        time   startTime
+        int    durationMinutes
+        int    priceMinor
+        enum   cancelledBy "CLIENT|COACH|SCHEDULE_CHANGE|NO_ANSWER; ADR-031 d2, d14; NO_ANSWER older records only"
+        datetime cancelledAt
+        int    noticeHours "gap to the lesson start"
+        enum   executionStatus "PLANNED|EXECUTED|SKIPPED, ADR-010 d5f"
+        enum   skippedReason "BOOKING_GONE|NO_LONGER_NEEDED|LESSON_PASSED|CHECKED_IN, ADR-010 d5i"
+        enum   notificationStatus "PENDING|SENT|FAILED|SUPPRESSED"
+        datetime notifiedAt
+        list   channels
+        string failureReason
+        enum   paymentStatus "Phase 2, ADR-015"
+        datetime paidAt "Phase 2"
+        string markedPaidBy "Phase 2"
+        enum   paidVia "Phase 2"
+        datetime waivedAt "Phase 2"
+        string waivedBy "Phase 2"
+        number expiresAt "TTL, ADR-017"
+    }
+    REPRICED_LESSON {
+        string seatKey "one line per seat; ADR-031 d11"
+        string studentId
+        string clientId
+        date   lessonDate
+        time   startTime
+        int    oldPriceMinor
+        int    newPriceMinor
+        int    oldMissedLessonFeeMinor
+        int    newMissedLessonFeeMinor
+        enum   direction "INCREASE|DECREASE"
+        enum   executionStatus "PLANNED|EXECUTED|SKIPPED"
+        enum   skippedReason "BOOKING_GONE|NO_LONGER_NEEDED|LESSON_PASSED|CHECKED_IN"
+        enum   notificationStatus "PENDING|SENT|FAILED|SUPPRESSED"
+        datetime notifiedAt
+        list   channels
+        string failureReason
+        number expiresAt "TTL, ADR-017"
+    }

@@ -1,0 +1,59 @@
+erDiagram
+    COACH ||--|| SCHEDULE_DEFAULT : "publishes"
+    COACH ||--o{ SCHEDULE_TEMP : "may declare"
+    SCHEDULE_TEMP ||--o{ DATE_OVERRIDE : "expands into"
+    COACH ||--o{ DATE_OVERRIDE : "may override dates with"
+    COACH ||--|| COACH_CODE : "is found by (ADR-022 d7)"
+
+    COACH {
+        string coachId "Cognito sub"
+        string firstName
+        string lastName
+        string loginEmail "Cognito username"
+        string businessEmail "Reply-To; defaults to loginEmail; a different address only once confirmed, ADR-016"
+        map    pendingBusinessEmails "address to tokenHash (SHA-256) and expiresAt (3 days); ADR-016"
+        string phone
+        bool   displayPhoneToClients
+        bool   displayEmailToClients "off by default; ADR-016 d7a"
+        bool   smsCancellationAlerts "coach opts in; ADR-009 d9"
+        string coachTimezone "IANA, required"
+        string currency "USD|CAD, default USD, set at signup"
+        int    requiredNoticeHours "notice threshold for the missed-lesson fee, default and minimum 24; raisable Phase 2"
+        string coachCode "system-generated, ADR-002 d2a"
+        string profilePhotoKey "optional, S3, Phase 2"
+        string paymentInstructions "always in the reminder email"
+        bool   acceptsCashapp "ADR-016 d7"
+        bool   acceptsVenmo "ADR-016 d7"
+        bool   acceptsPaypal "ADR-016 d7"
+        string cashappHandle "optional"
+        string venmoHandle "optional"
+        string paypalHandle "optional"
+        bool   acceptsCash "default false; adds Cash to how-paid, ADR-016 d7"
+        string themeId "Phase 2; Harbor for MVP"
+        date   morningEmailSentOn "morning email idempotency guard, ADR-023"
+    }
+    SCHEDULE_DEFAULT {
+        string scheduleName "optional label"
+        map days "weekday -> ordered blocks"
+        int    scheduleVersion "goes up on every save, default or temporary; ADR-031 d14"
+    }
+    SCHEDULE_TEMP {
+        string tempId
+        string scheduleName "optional label"
+        date   startDate
+        date   endDate
+        number expiresAt "TTL, ADR-017"
+    }
+    DATE_OVERRIDE {
+        date   overrideDate
+        string tempId "which temp expanded into this date"
+        list   blocks "empty = no lessons that day"
+        number expiresAt "TTL, ADR-017"
+    }
+    COACH_CODE {
+        string coachCode "the code a family types, item key"
+        string coachId
+        string coachFirstName
+        string coachLastName
+        string profilePhotoKey
+    }

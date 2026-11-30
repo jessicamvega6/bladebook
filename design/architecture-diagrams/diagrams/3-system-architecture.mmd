@@ -1,0 +1,80 @@
+flowchart TB
+    subgraph Users
+        Coach["👤 Coach<br/>(web app)"]
+        Client["👤 Client<br/>(adult student, or guardian)<br/>(web app)"]
+        CheckIn["📲 Rinkside check-in<br/>(page in the coach website, ADR-023)"]
+    end
+
+    subgraph Edge["Edge / CDN"]
+        CF["CloudFront"]
+        S3["S3 (React static site)"]
+    end
+
+    subgraph Auth
+        Cognito["Cognito User Pool<br/>groups: Coach / Client<br/>two app clients: coach website, family website"]
+        L_Group["λ auth-post-confirmation<br/>adds Coach or Client when the email is confirmed (ADR-023 d10)<br/>also the post-authentication trigger (not built):<br/>adds Client for a coach who is also a parent"]
+    end
+
+    subgraph API["API Layer"]
+        WAF["🛡️ WAF web ACL<br/>(ADR-019)"]
+        APIGW["API Gateway (REST API)<br/>Cognito authorizer on every route but /health"]
+        L_Api["λ api-coach / λ api-client<br/>(students, schedules, bookings, check-in)<br/>each refuses the wrong app client or group (403)"]
+    end
+
+    subgraph Events["Event Backbone"]
+        Stream["DynamoDB Streams"]
+        Pipe["EventBridge Pipe"]
+        Bus["EventBridge custom bus"]
+        Sched["EventBridge Scheduler<br/>(day-of reminder, weekly unpaid,<br/>nightly drift check, nightly lesson roller<br/>and its January year close,<br/>hourly deadline sweep)"]
+        DLQ["☠️ Dead-letter queues<br/>one per consumer, and one for the Pipe,<br/>except the TTL archiver and the two ADR-031 jobs (ADR-010)"]
+        Alerts["🔔 Operator alert topic<br/>(SNS + CloudWatch metrics)"]
+    end
+
+    UpCheck["⏱️ Up-check<br/>(health checks, about once a minute)"]
+
+    Consumers["λ 13 event and scheduled consumers<br/>(each one drawn in §3.1 Event consumers)"]
+
+    subgraph Data
+        DDB[("DynamoDB<br/>single table")]
+        Reports["🪣 S3 reports bucket<br/>(private, SSE-KMS)<br/>cancellation archive; daily reports from Phase 2"]
+        Archive["🧊 S3 archive bucket<br/>(expired items → Deep Archive)"]
+    end
+
+    DataLoadRef["Data-loading stack<br/>(masked dev builds, on request — §7 Lower environments)"]
+
+    subgraph Notify["Delivery"]
+        SES["SES (email)"]
+        SNS["SNS (coach SMS, opt-in)"]
+    end
+
+    Coach --> CF
+    Client --> CF
+    CheckIn --> CF
+    CF --> S3
+    Coach & Client & CheckIn --> WAF
+    WAF --> Cognito
+    WAF --> APIGW
+    APIGW --> Cognito
+    Cognito -->|email confirmed| L_Group
+    APIGW --> L_Api
+    L_Api <--> DDB
+
+    DDB --> Stream --> Pipe --> Bus
+    Bus --> Consumers
+    Sched --> Consumers
+    Stream -->|TTL removals only| Consumers
+    Consumers <--> DDB
+    Consumers --> SES & SNS
+    Consumers --> Reports
+    Consumers --> Archive
+    Consumers --> Alerts
+    Consumers -.->|on repeated failure| DLQ
+    Pipe -.->|failed records, I28| DLQ
+
+    DDB -.->|export, on request| DataLoadRef
+
+    UpCheck -.->|home page| CF
+    UpCheck -.->|/health, rate-limited| WAF
+    UpCheck -.->|no answer: alarm| Alerts
+    APIGW -.->|server errors 5xx: alarm| Alerts
+    L_Group -.->|error: alarm, I27| Alerts

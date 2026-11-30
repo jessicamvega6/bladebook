@@ -1,0 +1,37 @@
+sequenceDiagram
+    participant C as Coach (website)
+    participant Cog as Cognito
+    participant PC as auth-post-confirmation λ
+    participant API as api-coach λ
+    participant DB as DynamoDB
+    participant SES as SES
+    C->>Cog: sign up - login email and password, on the BladeBook form (ADR-016 d3, ADR-023 d11)
+    Cog-->>C: one-time code to the email
+    C->>Cog: confirm the code - email verified (d4)
+    Cog->>PC: post-confirmation trigger - signed up through the coach app client
+    PC->>Cog: add to the Coach group (ADR-023 d10)
+    Note over C,Cog: step 1 done - the Cognito user is the source of truth,<br/>coachId is its sub (d9)
+    C->>Cog: sign in - Secure Remote Password (SRP), on the BladeBook form
+    Cog-->>C: tokens, with the Coach group
+    C->>API: GET profile
+    API->>DB: GetItem COACH#35;<coachId> / PROFILE - tenant role tagged coachId = the token sub (§7)
+    alt profile exists
+        API-->>C: coach website
+    else missing - a new signup, or one that failed after step 1
+        C->>API: profile - name, phone, coachTimezone and currency (required, d6),<br/>payment details and switches, and the business-email choice
+        API->>DB: PutItem COACH#35;<coachId> / PROFILE - coachCode, requiredNoticeHours 24,<br/>businessEmail defaults to loginEmail (d2)
+        Note over API,DB: idempotent by construction - a retry<br/>cannot create a second coach (d9)
+        alt "Use my login email"
+            loop until the code is free (ADR-002 d2a)
+                API->>API: generate a coachCode
+                API->>DB: PutItem CODE#35;<coachCode> / CODE - coachId, coachFirstName,<br/>coachLastName, attribute_not_exists(PK) (ADR-022 d7)
+            end
+            API-->>C: signup complete - the coach code is shown to hand out
+        else "Use a different email"
+            API->>DB: UpdateItem PROFILE - pendingBusinessEmails[address] =<br/>tokenHash, expiresAt now + 3 days (ADR-016)
+            API->>SES: confirmation link to the new address (§6.13)
+            API-->>C: signup complete - the code shows "Not working yet"
+            Note over API,DB: no CODE#35; item until the address is confirmed (ADR-016, 2026-11-06)
+        end
+    end
+    Note over C,DB: no rollback - a failure between Cognito and the profile is finished<br/>by the next sign-in taking the "missing" branch (d9, ADR-010 d5b)

@@ -1,0 +1,86 @@
+erDiagram
+    LESSON_TIME ||--o{ SEAT : "has one per skater; none when HELD"
+    RECURRENCE ||--o{ SEAT : "describes (via recurrenceId)"
+    SEAT ||--o| SEAT_END : "moves to when declined, withdrawn or expired"
+
+    LESSON_TIME {
+        date   lessonDate
+        time   startTime
+        enum   lessonStatus "OPEN|BOOKED|HELD"
+        datetime startsAtUtc
+        string coachTz
+        int    durationMinutes
+        int    priceMinor "the whole lesson's price, stored only here; ADR-031 d7"
+        string currency
+        int    missedLessonFeeMinor "0 = no charge"
+        int    requiredNoticeHours
+        int    maxSkaters "from the block; never lowered once BOOKED"
+        int    seatsTaken
+        int    shareCount "how many ways priceMinor is split; ADR-031 d7"
+        list   joinOrder "skater IDs sharing the price, earliest first; joiner appended; odd cents; ADR-031 d1, d7"
+        int    blockSeq
+        string iceType
+        int    scheduleVersion "the schedule save that made it; ADR-031 d11"
+        map    pendingLeave "leaveId, leftStudentId, leftAt, stayingStudentId, answerBy; ADR-031 d8"
+        datetime dueAt "answerBy; GSI4 while set"
+        enum   dueKind "ANSWER; ADR-033 d5"
+        number expiresAt "TTL, ADR-017"
+    }
+    SEAT {
+        string studentId
+        string clientId "GSI1 key, ADR-022; none on an invited seat until accepted"
+        string studentName "display form, Mia R."
+        enum   seatStatus "INVITED|BOOKED|CHECKED_IN|NO_SHOW; ADR-033 d1"
+        datetime startsAtUtc "copied from the lesson time"
+        string coachTz "copied from the lesson time"
+        int    durationMinutes "copied from the lesson time"
+        string idempotencyKey "the request that created it; ADR-031 d4"
+        datetime joinedAt
+        string recurrenceId "optional"
+        int    bookedIntervalWeeks "interval when booked; never updated, ADR-006 d4b"
+        string inviteId "shared lessons"
+        string invitedByClientId "shared lessons; owns the seat until accepted"
+        string invitedClientId "read-only copy by consumer-invite; GSI1 key before accepting"
+        string partnerName "the other skater's display name; written by consumer-invite"
+        enum   partnerStatus "the other skater's seatStatus, or LEFT; written by consumer-invite"
+        datetime choiceAnswerBy "copy of the pending leave's answerBy; written by consumer-invite"
+        datetime dueAt "next deadline; GSI4 while set"
+        enum   dueKind "EXPIRE; ADR-033 d5"
+        bool   confirmationSent "booking-confirmation idempotency guard, ADR-010 d2"
+        date   remindedOn "day-of reminder idempotency guard"
+        date   settleReminderSentOn "Monday last listed as unpaid; re-run guard, ADR-018"
+        datetime outcomeAt
+        datetime recordedAt
+        enum   paymentStatus "UNPAID|PAID|WAIVED"
+        datetime paidAt
+        string markedPaidBy
+        enum   paidVia "CASH|CASHAPP|VENMO|PAYPAL|OTHER, ADR-003 d4"
+        datetime waivedAt
+        string waivedBy
+        bool   paymentReminderSent "automatic-send idempotency guard"
+        int    paymentReminderCount "Phase 2; includes manual re-sends"
+        datetime lastPaymentReminderAt "Phase 2"
+        number expiresAt "TTL, ADR-017"
+    }
+    SEAT_END {
+        enum   seatOutcome "DECLINED|WITHDRAWN|EXPIRED"
+        datetime endedAt
+        string endedBy "the family or SWEEP; the coach from Phase 2 (ADR-033 d6)"
+        string studentId
+        string studentName
+        string clientId
+        string inviteId
+        number expiresAt "TTL, same window as cancellation lines"
+    }
+    RECURRENCE {
+        string recurrenceId
+        string studentId
+        string clientId
+        string weekday
+        time   startTime
+        int    intervalWeeks "1-4; may only increase, ADR-009 d4a"
+        date   endDate "may only move earlier"
+        date   startedOn
+        enum   recurrenceStatus "ACTIVE|ENDED; never deleted, ADR-006 d4b"
+        number expiresAt "TTL, ADR-017"
+    }

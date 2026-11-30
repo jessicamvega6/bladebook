@@ -1,0 +1,29 @@
+sequenceDiagram
+    participant C as Coach (any device)
+    participant Page as Confirm page (coach website)
+    participant Cog as Cognito
+    participant API as api-coach λ
+    participant DB as DynamoDB
+    Note over C,DB: the link email was sent at sign-up (§6.11) or from Profile → Business email
+    C->>Page: open the link - the token is in the address
+    opt not signed in on this device
+        Page->>Cog: sign in - Secure Remote Password (SRP), on the BladeBook form (ADR-023 d11)
+        Cog-->>Page: tokens, with the Coach group
+    end
+    Page-->>C: "Confirm this address?" - opening the link alone changes nothing,<br/>so a mail scanner can't confirm it
+    C->>Page: choose Confirm
+    Page->>API: confirm - token (Coach group and coach app client, ADR-023 d7)
+    API->>API: SHA-256 hash of the token
+    API->>DB: GetItem COACH#35;<coachId> / PROFILE - tenant role tagged coachId = the token sub (§7)
+    alt a pending address's tokenHash matches and expiresAt has not passed
+        API->>DB: UpdateItem PROFILE - businessEmail = the address,<br/>remove pendingBusinessEmails[address] (single use)
+        opt no CODE#35; item yet (a new coach)
+            loop until the code is free (ADR-002 d2a)
+                API->>DB: PutItem CODE#35;<coachCode> / CODE - attribute_not_exists(PK) (ADR-022 d7)
+            end
+        end
+        API-->>Page: confirmed - families' replies now go here
+    else no match, already used, or past 3 days
+        API-->>Page: "This link has expired" - Resend from Profile or sign-up
+    end
+    Note over C,DB: Resend writes a new tokenHash and expiresAt over the old entry, so the earlier link stops working.<br/>A link opened while signed in as another coach matches nothing in that coach's profile

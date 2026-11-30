@@ -1,0 +1,439 @@
+<title>BladeBook Architecture Diagrams</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Serif:wght@600;700&display=swap">
+
+<style>
+:root{
+  --ground:#EDF3F0; --ground-2:#E7EEEA; --panel:#FFFAFB; --sunk:#DBE3DE;
+  --line:#748181; --line-soft:#869292;
+  --ink:#2B2C28; --ink-2:#494F4A; --ink-3:#5B635D; --ink-4:#66706C;
+  --edit:#2F633E; --edit-ink:#19552D; --edit-line:#257E41;
+  --other-line:#339953; --other-ink:#345F40;
+  --shadow:0 1px 2px rgba(43,44,40,.06), 0 10px 30px -14px rgba(43,44,40,.22);
+}
+:root:not([data-theme="light"]){
+  @media (prefers-color-scheme: dark){
+    --ground:#171B19; --ground-2:#1E2321; --panel:#232927; --sunk:#161A18;
+    --line:#5D6867; --line-soft:#4C5654;
+    --ink:#E8EEEA; --ink-2:#B9C3BD; --ink-3:#9AA6A0; --ink-4:#828E88;
+    --edit:#8AE5A1; --edit-ink:#A8EFBB; --edit-line:#3E9159;
+    --other-line:#4AA167; --other-ink:#9EE3B2;
+    --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 30px -14px rgba(0,0,0,.7);
+  }
+}
+:root[data-theme="dark"]{
+  --ground:#171B19; --ground-2:#1E2321; --panel:#232927; --sunk:#161A18;
+  --line:#5D6867; --line-soft:#4C5654;
+  --ink:#E8EEEA; --ink-2:#B9C3BD; --ink-3:#9AA6A0; --ink-4:#828E88;
+  --edit:#8AE5A1; --edit-ink:#A8EFBB; --edit-line:#3E9159;
+  --other-line:#4AA167; --other-ink:#9EE3B2;
+  --shadow:0 1px 2px rgba(0,0,0,.4), 0 10px 30px -14px rgba(0,0,0,.7);
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--ground); color:var(--ink);
+  font-family:"IBM Plex Sans",ui-sans-serif,system-ui,sans-serif;
+  font-size:16px; line-height:1.6; -webkit-font-smoothing:antialiased;
+}
+.wrap{max-width:1180px; margin:0 auto; padding:56px 28px 110px}
+
+.eyebrow{
+  font-family:"IBM Plex Mono",ui-monospace,monospace;
+  font-size:.72rem; font-weight:500; letter-spacing:.14em; text-transform:uppercase;
+  color:var(--ink-3); margin:0 0 16px;
+}
+h1{
+  font-family:"IBM Plex Serif",Georgia,serif; font-weight:700;
+  font-size:clamp(2.1rem,4.4vw,3rem); line-height:1.08; letter-spacing:-.02em;
+  margin:0 0 14px; text-wrap:balance;
+}
+.lede{font-size:1.08rem; color:var(--ink-2); max-width:66ch; margin:0 0 34px}
+.lede strong{color:var(--ink); font-weight:600}
+.lede code{
+  font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:.86em;
+  background:var(--sunk); padding:1px 5px; border-radius:4px; color:var(--ink-2);
+}
+
+nav{
+  display:flex; flex-wrap:wrap; gap:8px; margin:0 0 52px;
+  padding:0 0 30px; border-bottom:1px solid var(--line-soft);
+}
+nav a{
+  display:inline-flex; align-items:baseline; gap:8px;
+  font-size:.82rem; color:var(--ink-2); text-decoration:none;
+  background:var(--panel); border:1px solid var(--line-soft);
+  border-radius:999px; padding:6px 15px 6px 11px;
+}
+nav a:hover{border-color:var(--edit); color:var(--edit-ink)}
+nav a:focus-visible{outline:2px solid var(--edit-line); outline-offset:2px}
+nav .i{
+  font-family:"IBM Plex Mono",ui-monospace,monospace;
+  font-size:.68rem; color:var(--ink-4); font-weight:600;
+}
+
+figure{margin:0 0 66px; scroll-margin-top:24px}
+figcaption{
+  display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin:0 0 8px;
+}
+figcaption .num{
+  font-family:"IBM Plex Mono",ui-monospace,monospace;
+  font-size:.75rem; font-weight:600; color:var(--edit-ink);
+}
+figcaption .ttl{font-size:1.22rem; font-weight:600; letter-spacing:-.01em}
+figcaption .kind{
+  font-family:"IBM Plex Mono",ui-monospace,monospace;
+  font-size:.62rem; font-weight:600; letter-spacing:.11em; text-transform:uppercase;
+  color:var(--ink-3); border:1px solid var(--line-soft);
+  border-radius:4px; padding:2px 7px;
+}
+.cap{
+  font-size:.9rem; color:var(--ink-3); max-width:74ch; margin:0 0 16px;
+}
+
+/* Diagrams sit on a fixed light plate in both themes — mermaid draws its own
+   palette and reads as a printed plate rather than inheriting the page ground. */
+.plate{
+  background:#FFFAFB; border:1px solid var(--line-soft); border-radius:12px;
+  box-shadow:var(--shadow); padding:26px 22px;
+  overflow-x:auto;
+}
+.plate .dia{margin:0; min-width:min-content; font-family:"IBM Plex Sans",sans-serif}
+.plate .err{font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:.8rem; color:#8A2A1B}
+/* Mermaid writes an inline max-width onto the SVG that pins it at its natural
+   size — often far smaller than the plate. Override it and drive width from the
+   zoom control instead; the viewBox keeps every diagram proportional. */
+.plate svg{
+  max-width:none !important;
+  width:calc(100% * var(--dscale,1)) !important;
+  height:auto !important;
+  display:block; margin:0 auto;
+}
+
+.zoom{
+  display:flex; align-items:center; gap:6px; margin:0 0 26px;
+  font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:.72rem;
+}
+.zoom .lbl{
+  letter-spacing:.11em; text-transform:uppercase; color:var(--ink-3);
+  margin-right:4px;
+}
+.zoom button{
+  font:inherit; cursor:pointer; color:var(--ink-2);
+  background:var(--panel); border:1px solid var(--line-soft);
+  border-radius:6px; padding:5px 13px;
+}
+.zoom button:hover{border-color:var(--edit); color:var(--edit-ink)}
+.zoom button:focus-visible{outline:2px solid var(--edit-line); outline-offset:2px}
+.zoom button[aria-pressed="true"]{
+  background:var(--edit); border-color:var(--edit); color:#FFFAFB; font-weight:600;
+}
+.zoom .hint{color:var(--ink-4); margin-left:8px; text-transform:none; letter-spacing:0}
+
+details{margin:12px 0 0}
+summary{
+  font-family:"IBM Plex Mono",ui-monospace,monospace;
+  font-size:.72rem; letter-spacing:.09em; text-transform:uppercase;
+  color:var(--ink-4); cursor:pointer; padding:5px 0; width:max-content;
+}
+summary:hover{color:var(--edit-ink)}
+summary:focus-visible{outline:2px solid var(--edit-line); outline-offset:3px}
+pre.src{
+  margin:8px 0 0; padding:15px 17px; overflow-x:auto;
+  background:var(--sunk); border:1px solid var(--line-soft); border-radius:8px;
+  font-family:"IBM Plex Mono",ui-monospace,monospace;
+  font-size:.74rem; line-height:1.65; color:var(--ink-2);
+}
+
+.foot{
+  margin-top:20px; padding-top:20px; border-top:1px solid var(--line-soft);
+  font-family:"IBM Plex Mono",ui-monospace,monospace;
+  font-size:.72rem; color:var(--ink-4);
+  display:flex; gap:20px; flex-wrap:wrap;
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div class="wrap">
+  <p class="eyebrow">BladeBook · generated from docs/architecture.md</p>
+  <h1>Architecture Diagrams</h1>
+  <p class="lede">All 31 mermaid diagrams from <code>architecture.md</code>, rendered.
+  <strong>Nothing here is hand-drawn</strong> — each one is lifted verbatim from the document,
+  so re-running <code>design/render-diagrams.py</code> after an edit regenerates this page
+  rather than letting it drift. Every diagram keeps its source one click away.</p>
+  <noscript><p class="lede">This page needs JavaScript to load and draw the diagrams.</p></noscript>
+
+  <nav id="nav"></nav>
+
+  <div class="zoom" role="group" aria-label="Diagram size">
+    <span class="lbl">Size</span>
+    <button type="button" data-s="1" aria-pressed="false">Fit</button>
+    <button type="button" data-s="1.5" aria-pressed="true">150%</button>
+    <button type="button" data-s="2" aria-pressed="false">200%</button>
+    <button type="button" data-s="3" aria-pressed="false">300%</button>
+    <span class="hint">above Fit, plates scroll sideways</span>
+  </div>
+
+<div id="figs"></div>
+
+  <p class="foot">
+    <span>regenerate: python3 design/render-diagrams.py</span>
+    <span>source of truth: docs/architecture.md</span>
+  </p>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.9.0/mermaid.min.js"></script>
+<script>
+(function () {
+  var ITEMS = [
+{
+"f": "3-system-architecture.mmd",
+"h": "3. System Architecture",
+"k": "Flowchart",
+"c": ""
+},
+{
+"f": "3-1-event-consumers.mmd",
+"h": "3.1 Event consumers",
+"k": "Flowchart",
+"c": ""
+},
+{
+"f": "4-domain-model.mmd",
+"h": "4. Domain Model",
+"k": "Entity relationships",
+"c": ""
+},
+{
+"f": "4-domain-model-2.mmd",
+"h": "4. Domain Model",
+"k": "Entity relationships",
+"c": ""
+},
+{
+"f": "4-domain-model-3.mmd",
+"h": "4. Domain Model",
+"k": "Entity relationships",
+"c": ""
+},
+{
+"f": "4-domain-model-4.mmd",
+"h": "4. Domain Model",
+"k": "Entity relationships",
+"c": ""
+},
+{
+"f": "4-domain-model-5.mmd",
+"h": "4. Domain Model",
+"k": "Entity relationships",
+"c": ""
+},
+{
+"f": "4-domain-model-6.mmd",
+"h": "4. Domain Model",
+"k": "Diagram",
+"c": ""
+},
+{
+"f": "6-1-booking-a-lesson.mmd",
+"h": "6.1 Booking a lesson",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "6-2-day-of-reminders.mmd",
+"h": "6.2 Day-of reminders",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "6-3-attendance-check-in-no-show-payment-reminder.mmd",
+"h": "6.3 Attendance (check-in / no-show) → payment reminder",
+"k": "Sequence",
+"c": "The email states the specific amount owed for that lesson — the full price for a private lesson, the skater's share of a shared one — plus the coach's paymentInstructions (HTML-escaped). No amount is ever copied onto the seat (ADR-031 d7): the share is worked…"
+},
+{
+"f": "6-3-attendance-check-in-no-show-payment-reminder-2.mmd",
+"h": "6.3 Attendance (check-in / no-show) → payment reminder",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "6-4-end-of-day-report-phase-2.mmd",
+"h": "6.4 End-of-day report (Phase 2)",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "6-5-schedule-change-lesson-times-added-removed-c.mmd",
+"h": "6.5 Schedule change → lesson times added, removed, cancelled and re-priced → notification",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "6-5-schedule-change-lesson-times-added-removed-c-2.mmd",
+"h": "6.5 Schedule change → lesson times added, removed, cancelled and re-priced → notification",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "6-6-direct-cancellation.mmd",
+"h": "6.6 Direct cancellation",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "6-7-client-registration-and-coach-approval.mmd",
+"h": "6.7 Client registration and coach approval",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "6-8-family-changes-reach-every-coach.mmd",
+"h": "6.8 Family changes reach every coach",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "6-9-shared-lesson-by-invitation.mmd",
+"h": "6.9 Shared lesson by invitation",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "6-9-shared-lesson-by-invitation-2.mmd",
+"h": "6.9 Shared lesson by invitation",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "6-10-hourly-deadline-sweep.mmd",
+"h": "6.10 Hourly deadline sweep",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "6-11-coach-sign-up.mmd",
+"h": "6.11 Coach sign-up",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "6-12-nightly-lesson-time-roller.mmd",
+"h": "6.12 Nightly lesson-time roller",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "6-13-business-email-confirmation.mmd",
+"h": "6.13 Business-email confirmation",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "6-14-weekly-unpaid-lesson-reminder.mmd",
+"h": "6.14 Weekly unpaid-lesson reminder",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "authorization-data-isolation.mmd",
+"h": "Authorization (data isolation)",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "client-writes-into-a-coach-s-partition.mmd",
+"h": "Client writes into a coach's partition",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "deploys.mmd",
+"h": "Deploys",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "data-protection.mmd",
+"h": "Data protection",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "lower-environments.mmd",
+"h": "Lower environments",
+"k": "Flowchart",
+"c": ""
+},
+{
+"f": "lower-environments-2.mmd",
+"h": "Lower environments",
+"k": "Sequence",
+"c": "Replacements are non-deliverable by construction: emails become @example.com (reserved by RFC 2606), phones become +1 555 01XX (reserved by the North American Numbering Plan). Dev additionally never leaves Simple Email Service (SES) sandbox mode and has no…"
+}
+];
+  var TV = {"fontFamily": "IBM Plex Sans, system-ui, sans-serif", "fontSize": "18px", "primaryColor": "#D6F7DD", "primaryTextColor": "#20241F", "primaryBorderColor": "#2F633E", "secondaryColor": "#E4EDE8", "secondaryTextColor": "#20241F", "secondaryBorderColor": "#4A5651", "tertiaryColor": "#FFFAFB", "tertiaryTextColor": "#20241F", "tertiaryBorderColor": "#4A5651", "lineColor": "#3D4643", "textColor": "#20241F", "mainBkg": "#D6F7DD", "nodeBorder": "#2F633E", "clusterBkg": "#F1F6F3", "clusterBorder": "#7E8A86", "titleColor": "#20241F", "edgeLabelBackground": "#FFFAFB", "actorBkg": "#D6F7DD", "actorBorder": "#2F633E", "actorTextColor": "#20241F", "actorLineColor": "#6E7A76", "signalColor": "#20241F", "signalTextColor": "#20241F", "labelBoxBkgColor": "#E4EDE8", "labelBoxBorderColor": "#2F633E", "labelTextColor": "#20241F", "loopTextColor": "#20241F", "noteBkgColor": "#FBF1D6", "noteBorderColor": "#B08900", "noteTextColor": "#20241F", "activationBkgColor": "#B6ECC3", "activationBorderColor": "#2F633E", "sequenceNumberColor": "#FFFAFB", "attributeBackgroundColorOdd": "#FFFAFB", "attributeBackgroundColorEven": "#EFF5F1"};
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+
+  var nav = document.getElementById('nav'), figs = document.getElementById('figs');
+  nav.innerHTML = ITEMS.map(function (it, i) {
+    return '<a href="#d' + (i + 1) + '"><span class="i">' + pad(i + 1) + '</span>' + esc(it.h) + '</a>';
+  }).join('');
+  figs.innerHTML = ITEMS.map(function (it, i) {
+    return '<figure id="d' + (i + 1) + '"><figcaption><span class="num">' + pad(i + 1) +
+      '</span><span class="ttl">' + esc(it.h) + '</span><span class="kind">' + esc(it.k) +
+      '</span></figcaption>' + (it.c ? '<p class="cap">' + esc(it.c) + '</p>' : '') +
+      '<div class="plate"><div class="dia">Loading…</div></div>' +
+      '<details><summary>Source</summary><pre class="src"><code></code></pre></details></figure>';
+  }).join('');
+
+  var nat = { useMaxWidth: false };
+  if (window.mermaid) {
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base',
+      themeVariables: TV, flowchart: nat, sequence: nat, er: nat, state: nat });
+  }
+  var figEls = figs.querySelectorAll('figure');
+  // One at a time, in order: mermaid's renderer isn't safe to run in parallel.
+  ITEMS.reduce(function (chain, it, i) {
+    return chain.then(function () {
+      var fig = figEls[i], dia = fig.querySelector('.dia');
+      return fetch('diagrams/' + encodeURIComponent(it.f))
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+        .then(function (src) {
+          fig.querySelector('code').textContent = src;
+          if (!window.mermaid) throw new Error('Mermaid did not load');
+          return mermaid.render('m' + (i + 1), src).then(function (out) { dia.innerHTML = out.svg; });
+        })
+        .catch(function (e) {
+          dia.innerHTML = '<p class="err">Could not draw ' + esc(it.f) + ': ' + esc(e.message || e) + '</p>';
+        });
+    });
+  }, Promise.resolve());
+
+  var root = document.documentElement;
+  var btns = Array.prototype.slice.call(document.querySelectorAll('.zoom button'));
+
+  function apply(scale, pressed) {
+    root.style.setProperty('--dscale', scale);
+    btns.forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b === pressed));
+    });
+    try { localStorage.setItem('bb-dscale', scale); } catch (e) {}
+  }
+
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () { apply(b.dataset.s, b); });
+  });
+
+  var saved = null;
+  try { saved = localStorage.getItem('bb-dscale'); } catch (e) {}
+  var start = btns.filter(function (b) { return b.dataset.s === saved; })[0]
+           || btns.filter(function (b) { return b.getAttribute('aria-pressed') === 'true'; })[0]
+           || btns[0];
+  apply(start.dataset.s, start);
+})();
+</script>

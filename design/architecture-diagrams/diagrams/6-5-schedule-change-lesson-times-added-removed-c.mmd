@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant C as Coach (website)
+    participant Cog as Cognito
+    participant API as api-coach λ
+    C->>API: preview a schedule change (ADR-008)
+    API-->>C: the impact preview - not guarded
+    C->>API: save the change
+    API->>API: check auth_time in the token -<br/>when the coach last typed their password, not reset by a token refresh
+    alt signed in within the last 15 minutes (configurable)
+        API->>API: carry on with the save
+    else older
+        API-->>C: refused - recent sign-in needed (ADR-023 d4)
+        C->>Cog: enter the password, plus the MFA (multi-factor authentication) code if it's on
+        Cog-->>C: fresh tokens - new auth_time
+        C->>API: the website retries the save
+        API->>API: carry on with the save
+    end

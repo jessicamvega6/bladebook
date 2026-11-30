@@ -1,0 +1,37 @@
+flowchart LR
+    Bus["EventBridge custom bus<br/>(domain events)"]
+    Sched["EventBridge Scheduler"]
+    Stream["DynamoDB Streams"]
+
+    subgraph OnEvent["Run on an event"]
+        L_Confirm["λ Booking confirmation<br/>table read/write · email"]
+        L_Pay["λ Payment reminder<br/>table read/write · email"]
+        L_Cancel["λ Schedule change (add, remove, cancel, re-price lesson times)<br/>table read/write"]
+        L_Notify["λ Change notifier<br/>table read/write · email · coach SMS"]
+        L_Link["λ Student link sync (ADR-021)<br/>table read/write · decline email"]
+        L_Family["λ Family sync (ADR-025)<br/>table read/write · seat names (ADR-031)"]
+        L_Invite["λ Invite (shared lessons)<br/>on seat and pending-leave changes,<br/>and booking, joined and ended markers · copies only, no Put or Delete · email"]
+    end
+
+    subgraph OnSchedule["Run on a schedule"]
+        L_Remind["λ Day-of reminder<br/>table read/write · email to families,<br/>and the coach's morning email"]
+        L_Unpaid["λ Unpaid-lesson reminder (weekly, to the coach)<br/>table read/write · email"]
+        L_Drift["λ Nightly drift check<br/>reads table · hands a stuck batch to Schedule change<br/>(metrics as log lines, alarms page)"]
+        L_Roller["λ Lesson-time roller (nightly, ADR-031)<br/>and its year close (January 1–7)<br/>table read/write · completion metric"]
+        L_Sweep["λ Deadline sweep (hourly, ADR-031)<br/>table read/write · DeadlineSweepCompleted<br/>(its expired email goes through consumer-invite)"]
+    end
+
+    subgraph OnStream["Run on an expired item"]
+        L_Archive["λ TTL archiver (ADR-017)<br/>S3 archive bucket"]
+    end
+
+    DLQ["☠️ Dead-letter queues (ADR-010)<br/>one per consumer, except the TTL archiver<br/>and the two ADR-031 jobs<br/>(a run that keeps failing lands here)"]
+
+    Bus --> L_Confirm & L_Pay & L_Cancel & L_Notify & L_Link & L_Family & L_Invite
+    Sched --> L_Remind & L_Unpaid & L_Drift
+    Sched -->|nightly, and January 1–7| L_Roller
+    L_Drift -.->|finish a stuck batch| L_Cancel
+    Sched -->|every hour| L_Sweep
+    Stream -->|TTL removals only| L_Archive
+    OnEvent -.-> DLQ
+    L_Remind & L_Unpaid & L_Drift -.-> DLQ

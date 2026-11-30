@@ -1,0 +1,26 @@
+flowchart LR
+    subgraph Prod["Production account"]
+        DDB[("DynamoDB<br/>production table")]
+        subgraph DataLoad["Data-loading stack (ADR-027 d9)"]
+            SFN["Step Functions workflow<br/>(build-dev --masked, on request)"]
+            ExportB["🪣 Export bucket<br/>(raw export, only the transform reads it,<br/>deleted after a day)"]
+            L_Transform["λ Transform<br/>(subset, mask, remap to test accounts,<br/>asserts on its own output)"]
+            MaskedB["🪣 Masked bucket<br/>(only dev's import reads it,<br/>deleted after 24 hours)"]
+            Logs["Load log and dev access logs"]
+        end
+    end
+    subgraph Dev["Dev account (built on demand, ADR-027 d8)"]
+        Seed["Seed data file<br/>(the default)"]
+        DevTable[("Dev table<br/>created from one import (ADR-028)")]
+        DevReports["🪣 Dev reports bucket"]
+        Scanner["λ Dev scanner<br/>(after every masked build,<br/>daily, and on demand -<br/>can read dev only)"]
+    end
+    SFN -->|starts export| DDB
+    DDB -->|export, optionally --as-of within PITR| ExportB --> L_Transform
+    SFN --> L_Transform
+    L_Transform -->|every check passes| MaskedB
+    L_Transform -.->|a check fails: stop, nothing written| SFN
+    MaskedB -->|imported when dev is built| DevTable
+    Seed -.->|or, by default| DevTable
+    Scanner -->|scans| DevTable
+    Scanner -->|scans| DevReports

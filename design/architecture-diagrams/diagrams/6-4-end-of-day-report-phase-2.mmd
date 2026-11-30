@@ -1,0 +1,11 @@
+sequenceDiagram
+    participant Sch as EventBridge Scheduler (9:00pm, Phase 2)
+    participant Rep as End-of-day report λ
+    participant DB as DynamoDB (GSI2)
+    participant S3 as S3 reports bucket
+    participant SES as SES
+    Sch->>Rep: cron trigger, carrying its target date (ADR-010)
+    Rep->>DB: Query GSI2PK = DATE#35;<target date> — BOOKED, CHECKED_IN and NO_SHOW seats
+    Rep->>Rep: partition CHECKED_IN / NO_SHOW / PENDING(still BOOKED)
+    Rep->>S3: PutObject report.json (archive)
+    Rep->>SES: email coach the daily summary

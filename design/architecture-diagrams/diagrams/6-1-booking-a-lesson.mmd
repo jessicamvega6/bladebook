@@ -1,0 +1,34 @@
+sequenceDiagram
+    participant P as Client (web)
+    participant API as api-client λ
+    participant DB as DynamoDB
+    participant Bus as EventBridge
+    participant Cf as Booking confirmation λ
+    participant SES as SES
+    P->>API: POST /bookings (idempotencyKey, studentId, picked times, recurring?,<br/>intervalWeeks?, endDate?, shareCode?)
+    Note over API: checked before anything is written (ADR-031 d3) -<br/>skater linked and ACTIVE (ADR-024), each picked time inside the booking window,<br/>end date no more than 12 months after the first pick.<br/>A series is checked on its first date only
+    alt a picked time is outside the window
+        API-->>P: whole request refused - "That date is further ahead than you can book."<br/>Nothing is booked
+    else checks pass
+        opt a share code was given (§6.9)
+            API->>DB: GetItem SKATERCODE#35;<code> - studentId and display name (ADR-026 d4)
+        end
+        Note over API: a recurrence expands every intervalWeeks (1–4) from the first date
+        loop each date - one transaction per date
+            API->>DB: TransactWriteItems - update LESSON#35;<date>#35;<startTime> if lessonStatus = OPEN<br/>and startsAtUtc is in the future → BOOKED, seatsTaken 1 (2 with an invitation or a sibling),<br/>shareCount = the number of BOOKED seats (1, or 2 with a booked sibling), joinOrder lists them<br/>+ put SEAT#35;<date>#35;<startTime>#35;<studentId> BOOKED, idempotencyKey, if it doesn't exist<br/>+ with a sibling, put the sibling's seat BOOKED (ADR-031 d5)<br/>+ with a share code, put the invited seat INVITED - no clientId (ADR-031 d5)<br/>+ with either, ConditionCheckItem COACH#35;<coachId> / STUDENT#35;<their studentId>,<br/>studentStatus = ACTIVE (ADR-033 d2)
+            alt transaction succeeds
+                DB-->>API: booked
+            else transaction cancelled
+                API->>DB: GetItem the family's own SEAT#35; key for this skater - strongly consistent
+                Note over API: this request's idempotencyKey → booked (a retry found its own write)<br/>another request's seat → already booked for this student<br/>no seat → unavailable (ADR-031 d4). A failed ACTIVE check lands here too,<br/>and says nothing about the skater (ADR-033 d2)
+            end
+        end
+        opt recurring, and at least one date booked
+            API->>DB: put the RECURRENCE#35; header in the client's partition, last (ADR-006 d4a)
+        end
+        API-->>P: 201 Created — each date booked, already booked for this student, or unavailable
+        API->>DB: put the BOOKED#35; marker listing the request's seats, after the dates and header
+        DB->>Bus: (stream) LessonBooked — one per booking request (the marker)
+        Bus->>Cf: route
+        Cf->>SES: confirmation email
+    end
