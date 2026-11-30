@@ -104,9 +104,11 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
   be built, with one account in both the `Coach` and `Client` groups, so one email and password
   serve both sides. *Decided by the owner 2026-11-26:* the coach signs in on each website
   separately, and each sign-in opens that website's side (app.bladebook.org the coach app,
-  family.bladebook.org the family app); neither website links to the other. Still open: whether a
-  coach can book lessons with themselves, how family sign-up proves the person owns an existing
-  coach email without revealing who is a coach, MFA on the family side, the shared inbox, and
+  family.bladebook.org the family app); neither website links to the other. *Decided by the owner
+  2026-11-30:* a coach signing in on the family website is asked whether they are also signing up as
+  a skater; on Yes, a Cognito post-authentication trigger adds `Client` to their own account (cold
+  starts to be tested on dev first, since the trigger runs on every sign-in). Still open: whether a
+  coach can book lessons with themselves, MFA on the family side, the shared inbox, and
   what closing one side does to the other. See `FeatureDecriptions/Coach Who Is Also a Parent.md`.
   (ADR-016, ADR-023 d7, d9, d10)
 
