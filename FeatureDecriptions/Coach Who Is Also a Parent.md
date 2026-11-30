@@ -38,10 +38,30 @@ Questions for the owner:
   3. ~~Which side is the default after sign-in?~~
      *Answered by question 2, 2026-11-26:* there is no default. Each sign-in opens the side of the website it was
      made on.
-  4. Can a coach book lessons with themselves for their own skater, or only with other coaches?
+  4. ~~Can a coach book lessons with themselves for their own skater, or only with other coaches?
      If with themselves: does their skater go through the usual approval (ADR-022 d6), or is it approved
-     automatically? Is the lesson priced and reminded like any other?
-  5. Can a family account later become a coach (a parent who starts coaching), as well as the other way round?
+     automatically?~~ Is the lesson priced and reminded like any other?
+     *Decided by the owner, 2026-11-30: yes, a coach can take their own skater as a student.* They add their own
+     coach code the usual ways: on family sign-up's coach-code step, alongside other coaches' codes, or later with
+     Add a coach on the family Profile page. Their skater then goes through the same approval as any other
+     student: the coach approves them on the Students page. Nothing new to build. *Still open: whether the
+     lesson is priced and reminded like any other.*
+  5. ~~Can a family account later become a coach (a parent who starts coaching), as well as the other way round?~~
+     *Decided by the owner, 2026-11-30: yes.* It mirrors the coach-to-family path (see "Adding the family side"):
+     a family signing in on app.bladebook.org gets today's 403, and instead of signing out the coach website asks
+     "Are you a family also signing up as a coach?" On Yes it signs in again with the note, the same trigger
+     adds Coach, the website refreshes its token, the coach API answers NO_PROFILE, and today's coach business
+     sign-up (SignupBusiness) opens with the login email already verified. Anyone can create a coach account
+     (ADR-016, 2026-09-22), so no vetting step is skipped.
+     Code it needs, all small, so it stays in this feature rather than Phase 2:
+       web/src/coach/App.tsx (the 403 at line 143): keep the sign-in, ask the question, sign in again with the
+         note on Yes, sign out as today on No. The same component as the family website's question.
+       The trigger's rule, written once for both directions: add the group for the app client the sign-in came
+         through (the existing groupFor in PostConfirmation.java), only when the note is there and the account
+         has the other group and not this one.
+       Tests: the trigger adds Coach through the coach app client only to a Client-only account, and never adds
+         a group without the note; the coach website's question.
+     Nothing else: the coach profile step, coach code and the coach's MFA option already exist.
   6. ~~MFA: if the coach turned MFA on, does it also apply when they use the family side? (With one account, it
      would.)~~
      *Decided by the owner, 2026-11-30: yes, and that's fine.* A coach who turned MFA on is asked for the code on
@@ -53,7 +73,8 @@ Questions for the owner:
      confirmations and reminders to the same address. Is one inbox for both fine, or should the family emails
      go elsewhere?
   8. Deleting: if the coach closes their coach account, does the family side stay, and the other way round?
-  9. Should other families or coaches ever see that a family is also a coach? (Assumed no.)
+  9. ~~Should other families or coaches ever see that a family is also a coach? (Assumed no.)~~
+     *Decided by the owner, 2026-11-30: no.* Nothing shows another family or coach that an account is both.
 
 Questions for Kim (Kim list §13):
   How common is it for a coach to have a child who skates, or to take lessons themselves?
@@ -115,7 +136,8 @@ Adding the family side (decided by the owner, 2026-11-30):
     function and option C are the candidates.
   MFA on the family side: decided 2026-11-30 (question 6). A coach with MFA on enters the code on the family
     website too, so the family log-in needs Batch 28's code step before this ships.
-  The other direction (a family account becoming a coach) is question 5 and is not covered by this.
+  The other direction (a family account becoming a coach): question 5, decided 2026-11-30. The same trigger and
+    the same note, through the coach app client, add Coach to an account with Client and not Coach.
 
 What one account costs (to design before building):
   Proof of ownership at family sign-up: an existing coach email must sign in (password, and MFA if on) before
@@ -134,12 +156,13 @@ Things to check:
   The "email already exists" message must not let someone test which emails belong to coaches. (The family
     sign-up banner "You already have an account with this email" already shows anyone that an email is in use.
     That isn't new with this feature; a separate fix.)
-  The post-authentication trigger: tested so it adds Client only with the note, only through the family app
-    client, only to an account with Coach and not Client; never Coach; and returns at once without the note.
+  The post-authentication trigger: tested so it adds a group only with the note; only the group of the app
+    client the sign-in came through (Client through the family app client, Coach through the coach app client);
+    only to an account that has the other group and not this one; and returns at once without the note.
   Group checks (ADR-023 d7) stay the gate: a token reaches the family routes only with the Client group, and the
     coach routes only with the Coach group.
   A coach's own skater must not appear differently to the coach from any other family's skater, unless the
-    owner decides otherwise (question 4).
+    owner decides otherwise (question 4: same approval as any student, 2026-11-30).
   Erasing one side's data (docs/deletion) must not touch the other side's.
 
 Related: ADR-016 (coach sign-up, login email), ADR-022 (family isolation and approval), ADR-023 d7 (group checks),

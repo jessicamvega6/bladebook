@@ -464,6 +464,9 @@ Decision 7 refuses a token without a group, so the group must be on the account 
   is measured on dev before it is built on. *Owner, 2026-11-30:* the same `auth-post-confirmation`
   function serves both triggers, told apart by Cognito's `triggerSource`, so the count stays at
   sixteen and no second function holds `AdminAddUserToGroup`; each trigger has its own alarm.
+  *Owner, 2026-11-30:* it works the other way round too: through the coach app client, with the
+  note, it adds `Coach` to an account that has `Client` and not `Coach` (a family who starts
+  coaching). The rule is written once: the group of the app client the sign-in came through.
 
 **Tests** ([ADR-013](ADR-013-testing-requirement.md)): an account confirmed through the coach app
 client gets `Coach` only, and one confirmed through the family app client gets `Client` only; the
