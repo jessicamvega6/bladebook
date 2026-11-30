@@ -96,6 +96,7 @@ export const TEMPLATES = [
       { lines: 'instructionLines' },
       { if: 'methods', then: [{ lessons: { each: 'methods', primary: '{{label}}', aside: '{{handle}}' } }] },
       // "Questions? Reply…" is in every family email's footer, so the body doesn't repeat it.
+      { fine: 'Already paid? You don’t need to do anything.' },
       { fine: 'You pay Coach {{coachFirst}} directly. BladeBook doesn’t handle payments.' },
     ],
     sample: {
