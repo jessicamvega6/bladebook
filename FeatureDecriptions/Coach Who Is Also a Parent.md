@@ -40,12 +40,14 @@ Questions for the owner:
      made on.
   4. ~~Can a coach book lessons with themselves for their own skater, or only with other coaches?
      If with themselves: does their skater go through the usual approval (ADR-022 d6), or is it approved
-     automatically?~~ Is the lesson priced and reminded like any other?
+     automatically? Is the lesson priced and reminded like any other?~~
      *Decided by the owner, 2026-11-30: yes, a coach can take their own skater as a student.* They add their own
      coach code the usual ways: on family sign-up's coach-code step, alongside other coaches' codes, or later with
      Add a coach on the family Profile page. Their skater then goes through the same approval as any other
-     student: the coach approves them on the Students page. Nothing new to build. *Still open: whether the
-     lesson is priced and reminded like any other.*
+     student: the coach approves them on the Students page. Pricing and reminders work as normal: the lesson
+     costs the schedule's price and gets the usual confirmations, reminders and unpaid reminder. If the coach
+     doesn't want to charge themselves, they use Waive on the Payments page to keep their books right; that is up
+     to them (owner, 2026-11-30). Nothing new to build.
   5. ~~Can a family account later become a coach (a parent who starts coaching), as well as the other way round?~~
      *Decided by the owner, 2026-11-30: yes.* It mirrors the coach-to-family path (see "Adding the family side"):
      a family signing in on app.bladebook.org gets today's 403, and instead of signing out the coach website asks
@@ -70,9 +72,13 @@ Questions for the owner:
      Batch 28 builds for the coach website, before this feature ships. Families without a coach account still
      aren't offered MFA.
   7. Emails: the coach gets the morning email ~~and daily report~~ *and weekly unpaid reminder (the daily report is Phase 2, 2026-11-11)* at their login email; the family side sends
-     confirmations and reminders to the same address. Is one inbox for both fine, or should the family emails
-     go elsewhere?
-  8. Deleting: if the coach closes their coach account, does the family side stay, and the other way round?
+     confirmations and reminders to the same address. ~~Is one inbox for both fine, or should the family emails
+     go elsewhere?~~
+     *Decided by the owner, 2026-11-30: one inbox is fine.* Both sides' emails go to the login email. Nothing to
+     build.
+  8. ~~Deleting: if the coach closes their coach account, does the family side stay, and the other way round?~~
+     *Moved to Phase 2 by the owner, 2026-11-30.* There is no way to close an account today, on either website.
+     This is answered when account closing is designed (docs/adr/ADR-MASTER.md §24).
   9. ~~Should other families or coaches ever see that a family is also a coach? (Assumed no.)~~
      *Decided by the owner, 2026-11-30: no.* Nothing shows another family or coach that an account is both.
 
@@ -146,7 +152,8 @@ What one account costs (to design before building):
   One password for both sides: a password stolen through family use also opens the coach side. MFA is the guard
     (question 6: it applies on both websites, 2026-11-30).
   Closing one side keeps the other: removing the coach side drops the Coach group and coach data but keeps the
-    account and family data, and the reverse (question 8; docs/deletion needs these cases).
+    account and family data, and the reverse (question 8; docs/deletion needs these cases). *Phase 2 with
+    account closing (2026-11-30).*
   A new email or password changes both sides at once; the screens that change them should say so.
   Every check is tested with a token that has both groups.
   Two sign-ins: with two app clients (ADR-023 d9) the coach signs in on each website, with the same email and

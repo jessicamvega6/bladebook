@@ -2061,6 +2061,9 @@ technical.*
 - Deleting a skater's data on request (erasure): choosing between the two drafts in `docs/deletion/`,
   reaching the table, the archive, the monthly backups and every coach the skater had, plus the
   erased-ID list a restore re-applies (owner, 2026-10-20).
+- **Closing an account** (owner, 2026-11-30): MVP has no way for a coach or a family to close
+  their account. Designed with it: what closing one side does to the other for an account that is
+  both a coach and a family (question 8 in `FeatureDecriptions/Coach Who Is Also a Parent.md`).
 - In-app payments; waitlists and packages; coach analytics; multi-timezone scheduling (one rule per
   timezone).
 

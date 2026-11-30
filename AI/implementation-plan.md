@@ -92,7 +92,7 @@ Click through every signed-in page in dev, then set it to `enforce` (17c, I17). 
 | Events (DynamoDB Streams → EventBridge) and scheduled jobs can't run locally | Locally they're called in-process or on a local timer (Question 4); in dev they run on AWS. |
 | Rink-fee calculation undecided (`docs/Q_Rink-Fees.md`) | **Phase 2** (owner, 2026-11-12). The financial page shows gross only and says rink fee calculation is coming. |
 | Which function sends the coach's SMS opt-in confirmation (ADR-007 d8) | The coach's late-cancellation text, and the *Text me on late cancellations* switch, aren't built. |
-| Coach who is also a parent: no screen, no ADR-MASTER section, questions 7 and 8, and part of 4 (pricing and reminders), still open (4, 5 and 9 decided 2026-11-30: own skater with the usual approval, a family can become a coach the same way, no one else sees it; 6 decided 2026-11-30: a coach's MFA applies on the family website too, so the family log-in needs Batch 28's code step; 2 and 3 decided 2026-11-26: separate sign-ins, no link between the sites; adding the family side decided 2026-11-30: a post-authentication trigger in the `auth-post-confirmation` function, with its own alarm; cold starts to be tested on dev first) | Not built. |
+| Coach who is also a parent: no screen, no ADR-MASTER section. Every question is now answered (2026-11-26 and 2026-11-30; question 8 moved to Phase 2 with account closing): see `FeatureDecriptions/Coach Who Is Also a Parent.md`. A post-authentication trigger in the `auth-post-confirmation` function, with its own alarm; cold starts to be tested on dev first; the family log-in needs Batch 28's MFA code step | Not built. |
 
 ## 4. What's left to build, in order
 
