@@ -1,0 +1,11 @@
+stateDiagram-v2
+    [*] --> BOOKED: family books, or adds an accepted sibling
+    [*] --> INVITED: share code at booking, or one-date invite on a freed place<br/>only a skater ACTIVE with the coach (ADR-033)
+    INVITED --> BOOKED: invited family accepts
+    INVITED --> SEATEND: declined, withdrawn, or lesson starts
+    BOOKED --> CANCELLED: family or coach cancels
+    BOOKED --> CHECKED_IN: rinkside
+    BOOKED --> NO_SHOW: rinkside
+    note left of BOOKED
+        stays BOOKED if the other skater left in time<br/>and the family keeps it at full price
+    end note

@@ -1,0 +1,42 @@
+sequenceDiagram
+    participant L as Leaving family (web)
+    participant API as api-client λ
+    participant DB as DynamoDB
+    participant Bus as EventBridge
+    participant S as Staying family (web)
+    participant Inv as Invite λ
+    participant N as Change notifier λ
+    participant SES as SES
+    L->>API: cancel one lesson, or cancel the series
+    loop each date - one transaction per date
+        alt in time - outside the notice period
+            API->>DB: leaver's seat → CANCELLED#35; line, seatsTaken drops<br/>+ the lesson time records a pending leave (leaveId, leftStudentId, leftAt,<br/>stayingStudentId, answerBy) - no deadline for the sweep.<br/>shareCount = 1 - the staying skater's lesson is private at the full price at once (I36)
+            Note over API,DB: answerBy = the start of the notice period,<br/>or 7 days after the leave, whichever comes first
+            DB->>Bus: (stream) the lesson time's pendingLeave changed
+            Bus->>Inv: route
+            Inv->>DB: copy answerBy onto the staying seat as choiceAnswerBy,<br/>partnerStatus = LEFT
+            Bus->>N: LessonsChanged - the leaving family's batch
+            N->>SES: "now private - keep or cancel" email to the staying family (G-38)
+        else late - inside the notice period
+            API->>DB: leaver's seat → CANCELLED#35; line with their share of the fee (Phase 2),<br/>seatsTaken drops - shareCount and joinOrder unchanged, the staying skater keeps their share, not asked
+        end
+    end
+    Note over DB,Inv: consumer-invite clears choiceAnswerBy once the pending leave<br/>is answered or cancelled - again through the stream (ADR-031 d6)
+    S->>API: open My bookings or Home
+    API->>DB: read the family's own seats - each with choiceAnswerBy set is a date waiting,<br/>grouped by recurrenceId into one card per series. The pending leave is never read
+    API-->>S: one date, or the series card with the remaining dates
+    alt keep - one date, per date, or Keep all remaining dates
+        API->>DB: per date - the staying family's own write to the lesson time,<br/>only if the pending leave still names their skater as the one staying:<br/>pending leave cleared, joinOrder = the remaining skaters<br/>(already private at the full price since the leave, 2026-11-23)
+    else cancel - one date, per date, or Cancel all after "No charge. This can't be undone."
+        API->>DB: a CHANGEBATCH#35; - per date, re-checked first, their own seat → CANCELLED#35; line,<br/>no charge, pending leave cleared,<br/>lesson time OPEN when its last seat goes, header EXECUTED last
+        DB->>Bus: (stream) LessonsChanged
+        Bus->>N: route
+        N->>SES: cancel all - one email listing the dates, the coach isn't emailed
+    else no answer by answerBy
+        Note over S,DB: nothing runs - the lesson stays booked at the full price,<br/>and the card stops showing (owner, 2026-11-23)
+    end
+    Note over API,DB: a date that has started, or was already answered or cancelled,<br/>is skipped and listed as no longer available
+    opt any time after the leave - Invite a skater on My bookings (a freed place, ADR-031 d10)
+        S->>API: share code, for that one lesson only - the share-check first (§6.9, ADR-033 d2a)
+        API->>DB: put a new INVITED seat (invitedByClientId = the staying family, no clientId),<br/>with a ConditionCheckItem on the new skater's STUDENT#35;, studentStatus = ACTIVE (ADR-033 d2),<br/>seatsTaken 2 - the staying family pays the full price until the new skater joins,<br/>then shareCount goes up
+    end

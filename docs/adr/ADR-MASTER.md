@@ -118,6 +118,9 @@ bladebook/
 ADR-023 (d10), ADR-025, ADR-026, ADR-031, ADR-033.*
 
 **Sixteen functions.** The end-of-day report, `sched-daily-report`, is Phase 2 (owner, 2026-11-11; §24).
+*A coach who is also a parent (owner, 2026-11-30; ADR-023):* a Cognito post-authentication trigger adds
+`Client`; `auth-post-confirmation` serves it too, telling the two apart by `triggerSource`, so still sixteen (owner, 2026-11-30; §15).
+*Amended 2026-11-30 (owner): both directions; on a coach-website sign-in it adds `Coach` to a family's account the same way (§15).*
 
 | Function | Trigger | Job |
 |---|---|---|
@@ -136,7 +139,7 @@ ADR-023 (d10), ADR-025, ADR-026, ADR-031, ADR-033.*
 | `sched-drift-check` | Scheduler, nightly | Checks for unfinished or missing schedule changes; hands a stuck batch to `consumer-schedule-change` to finish (2026-11-17). Writes nothing to the table itself. |
 | `sched-lesson-roller` | Scheduler, nightly; and January 1–7 (2026-11-16) | Keeps lesson times stored ~15 months ahead. Its second rule, `sched-year-close`, saves last year's figures for every coach (§12, §14). |
 | `sched-deadline-sweep` | Scheduler, hourly | Acts on shared-lesson deadlines (GSI4). |
-| `auth-post-confirmation` | Cognito post-confirmation, when a new account's email is verified; *and (owner, 2026-11-30, not built yet) Cognito post-authentication, on every sign-in* | Adds `Coach` or `Client`, chosen by the app client the person signed up through (ADR-023 d10). *On sign-in it does nothing unless the sign-in carries the "add the other side" note and the account has the other group and not this app client's; then it adds this app client's group: `Client` through the family app client, `Coach` through the coach app client (a coach who is also a parent, and a family who starts coaching, `FeatureDecriptions/Coach Who Is Also a Parent.md`). A failure there fails the sign-in.* |
+| `auth-post-confirmation` | Cognito post-confirmation, when a new account's email is verified; *and (owner, 2026-11-30, not built yet) Cognito post-authentication, on every sign-in* | Adds `Coach` or `Client`, chosen by the app client the person signed up through (ADR-023 d10). *On sign-in it does nothing unless the sign-in carries the "add the other side" note; then it adds this app client's group: `Client` through the family app client, `Coach` through the coach app client (a coach who is also a parent, and a family who starts coaching, `FeatureDecriptions/Coach Who Is Also a Parent.md`). A failure there fails the sign-in.* *(Amended 2026-11-30: it reads no groups; adding a group the account already has changes nothing.)* |
 
 **Outside the count**, not in the request path: the
 **dev scanner** (in dev's application stack); the **transform Lambda** (in the production
@@ -166,8 +169,8 @@ what its single-item actions allow.
 | `sched-unpaid-reminder` | `Scan` on GSI3; `GetItem`, `Query` and `UpdateItem` in the coach's partition (the `Query` lists a lesson's seats, for a shared lesson's split, (owner, 2026-11-18, I23)). Reads its threshold with `ssm:GetParameter` on that one parameter | **GSI3** (scanned) | `ses:SendEmail` |
 | `sched-drift-check` | `Query` on GSI2 and the table, `GetItem` — **read-only** | **GSI2** | `lambda:InvokeFunction` on `consumer-schedule-change` only (to finish a stuck batch, 2026-11-17). ~~`sns:Publish` to the operator alert topic only;~~ CloudWatch metrics, written as log lines (no permission needed): it pages through the alarms on them, like every other job (owner, 2026-11-18, I25) |
 | `sched-lesson-roller` (with `sched-year-close`, its second rule) | `Scan` of the table limited by `dynamodb:Attributes` to `PK` and `SK` (with `Select = SPECIFIC_ATTRIBUTES`), to list the coaches; `GetItem`, `Query` and `PutItem` on the table. **No `UpdateItem` or `DeleteItem`**: it only adds lesson times and saves `CLOSEDYEAR#` items, each under an `attribute_not_exists` condition. *Written 2026-11-17 (owner; Blocker 24).* | none | CloudWatch metrics (its completion metric) |
-| `sched-deadline-sweep` | `Query` on GSI4 only; `GetItem`, `PutItem`, `UpdateItem` and `DeleteItem` on the table. **No `Query` or `Scan` of the table itself.** It deletes an expired invited seat or the staying seat on a no-answer, writes `SEATEND#`, `CHANGEBATCH#` and `CANCELLED#` items, and updates the lesson time and the deadline. One of three functions whose execution role can delete in any coach's partition (with `consumer-schedule-change` and `consumer-student-link`). *Written 2026-11-17 (owner; Blocker 24).* | **GSI4** (only this function) | none: it sends no email; its emails come from `consumer-invite` and `consumer-change-notifier` (owner, 2026-10-20) |
-| `auth-post-confirmation` | **None** | none | `cognito-idp:AdminAddUserToGroup` on this user pool only. Cognito calls it synchronously, so it has no dead-letter queue. ~~If it fails, confirmation fails and the person tries again (ADR-023 d10).~~ *Cognito confirms the account first, so a failure leaves it confirmed with no group, and the person can't retry (found in dev, 2026-11-18). Its errors page the owner, who adds the group by hand (`docs/runbooks/stuck-account.md`; owner, 2026-11-18, I27).* |
+| `sched-deadline-sweep` | `Query` on GSI4 only; `GetItem`, `PutItem`, `UpdateItem` and `DeleteItem` on the table. **No `Query` or `Scan` of the table itself.** It deletes an expired invited seat or the staying seat on a no-answer, writes `SEATEND#`, `CHANGEBATCH#` and `CANCELLED#` items, and updates the lesson time and the deadline. *Since I36 (2026-11-23) it deletes only expired invited seats and writes no `CHANGEBATCH#` or `CANCELLED#` items.* One of three functions whose execution role can delete in any coach's partition (with `consumer-schedule-change` and `consumer-student-link`). *Written 2026-11-17 (owner; Blocker 24).* | **GSI4** (only this function) | none: it sends no email; its emails come from `consumer-invite` and `consumer-change-notifier` (owner, 2026-10-20) |
+| `auth-post-confirmation` | **None** | none | `cognito-idp:AdminAddUserToGroup` on this user pool only. Cognito calls it synchronously, so it has no dead-letter queue. ~~If it fails, confirmation fails and the person tries again (ADR-023 d10).~~ *Cognito confirms the account first, so a failure leaves it confirmed with no group, and the person can't retry (found in dev, 2026-11-18). Its errors page the owner, who adds the group by hand (`docs/runbooks/stuck-account.md`; owner, 2026-11-18, I27).* *Serves both triggers since 2026-11-30.* |
 
 **Each role is held by `dynamodb:LeadingKeys` to the partitions it touches** (`COACH#`, `CLIENT#`,
 `SKATERCODE#`), and was written from what its code calls (Batch 17b; owner, 2026-11-18, I22 for the
@@ -227,7 +230,7 @@ ADR-016, ADR-017, ADR-020, ADR-022, ADR-025, ADR-026, ADR-029, ADR-031, ADR-033.
 | Cancellation line | `COACH#<coachId>` | `CANCELLED#<isoTs>#<batchId>#<seatKey>` | `lessonDate`, `startTime`, `durationMinutes`, `priceMinor`, `studentId`, `studentName`, `clientId`, `recurrenceId`, `cancelledAt`, `noticeHours`, `executionStatus`, `skippedReason`, `notificationStatus`, `notifiedAt`, `channels`, `failureReason`, `claimedAt` (while `PENDING`, 2026-11-23) |
 | Re-price line | `COACH#<coachId>` | `REPRICED#<isoTs>#<batchId>#<seatKey>` | seat, skater, family, date and time, old and new price and fee, `direction`, `executionStatus`, `notificationStatus` |
 | Closed year's figures | `COACH#<coachId>` | `CLOSEDYEAR#<year>` | `year`, `months` (each `month`, `hasLessons`, `paidLessons`, `gross`, `earlierLessons`, `earlierGross`, `undoneLessons`, `undoneGross`; amounts per currency), `savedAt`, `savedBy` (`JOB` \| `READ` \| `UNDO`). Written once (§12; 2026-11-16) |
-| Payment correction | `COACH#<coachId>` | `PAYCORRECTION#<isoTs>#<seatKey>` | `undoneAt`, `lessonDate`, `startTime`, `studentId`, `amountMinor`, `currency`, `forYear`, `undoneBy` (§12; 2026-11-16) |
+| Payment correction | `COACH#<coachId>` | `PAYCORRECTION#<isoTs>#<seatKey>` | `undoneAt`, `lessonDate`, `startTime`, `studentId`, `amountMinor`, `currency`, `forYear`, `undoneBy`, `expiresAt` (lesson-record window, §20) (§12; 2026-11-16) |
 | Family profile | `CLIENT#<sub>` | `PROFILE` | `clientName`, `clientEmail`, `clientPhone`, `smsOptIn` (Phase 2) |
 | Skater | `CLIENT#<sub>` | `SKATER#<studentId>` | `studentName`, `isMinor`, `clientRelationship`, `shareCode`, `skatingOrg`, `registrationNumber` |
 | Link (skater ↔ coach) | `CLIENT#<sub>` | `STUDENT#<coachId>#<studentId>` | `studentName`, status, the coach's name, `signedUpAt` (the coach's record's, so a decline deletes only the link it belonged to; 2026-11-21), `declineEmailAt` (the decline email's claim: the link goes only after the email, so a send SES doesn't accept is retried; 2026-11-23) |
@@ -665,6 +668,8 @@ answer (wording: `FeatureDecriptions/Bookings:`).
 - **A `RECURRENCE#` header** is written in the family's partition **after** the dates, only if at
   least one date booked. It records what was asked for (`endDate` is the requested end date).
   `recurrenceStatus` is `ACTIVE` or `ENDED`. **The application never deletes a header.**
+- **The booking marker** `BOOKED#<clientId>#<idempotencyKey>` is written last, after the dates and any series header;
+  `LessonBooked` matches it, so one request gets one confirmation (owner, 2026-11-25).
 - **One recurrence per selected slot**: Monday 4pm and Wednesday 4pm are two series.
 - **Idempotency.** Every request carries a client-generated **idempotency key**. `recurrenceId` is
   **derived from the key, weekday and start time**. A key seen with a different request body is
@@ -1392,8 +1397,8 @@ never sent.
   token without `Coach` with 403. The `coach-tenant` role then confines the request to that
   coach's partition (§16).
 - **`api-client` requires the `Client` group** on every route, in the same kind of shared check,
-  and refuses a token without it with 403 (ADR-023 d7). A coach's token can't use the family
-  website's routes.
+  and refuses a token without it with 403 (ADR-023 d7). A token from the coach app client can't use
+  the family website's routes.
 - **A signed-out session stops working at once** (owner, 2026-11-25; ADR-023). The websites send the access token in
   `X-BladeBook-Access` beside the ID token. After the checks above, each API verifies it (signature, `token_use =
   access`, its own app client's `client_id`, the same `sub` as the ID token) and calls Cognito's `GetUser` with it: a
@@ -1405,6 +1410,20 @@ never sent.
 - **A new account gets its group when its email is confirmed** (ADR-023 d10): a Cognito
   post-confirmation trigger adds `Coach` for the coach app client and `Client` for the family
   app client, and the website refreshes its tokens before the first signed-in request.
+- **A coach who is also a parent** (owner, 2026-11-26 and 2026-11-30; ADR-023): one account in both
+  groups. Each website's sign-in opens its own side, and neither website links to the other. A coach
+  signing in on the family website is asked whether they are also signing up as a skater; on Yes, a
+  Cognito **post-authentication trigger** adds `Client`, only when the sign-in carries that note and came
+  through the family app client. It runs on every sign-in,
+  so it returns at once without the note; its errors page the owner (§19), and its cold start is
+  measured on dev before it is built on. `auth-post-confirmation` takes this slot too and tells the two jobs apart by `triggerSource`
+  (owner, 2026-11-30; `FeatureDecriptions/Coach Who Is Also a Parent.md`).
+  *Amended 2026-11-30 (owner): it works in both directions.* A family signing in on the coach website is asked whether
+  they are also signing up as a coach; on Yes the trigger adds `Coach`, and the coach sign-up's profile step opens
+  (§4). The trigger no longer checks "has `Coach` and not `Client`": with the note it adds the group for the app client
+  signed in through, the same rule as post-confirmation, so it keeps its one permission. Adding a group the account
+  already has changes nothing, and either group is open to anyone who signs up. When coach sign-up gains its licence
+  gate, this path must pass it too (ADR-016).
 - **One code email for everything Cognito sends** (ADR-016, amended 2026-11-06): sign-up, forgot
   password and a changed email all get Cognito's built-in verification message. There is **no
   custom message trigger**, so the email names no coach or family and states no expiry.
@@ -1488,6 +1507,11 @@ never sent.
     every key in the partition** (IAM can't hide `PK`/`SK`), so no listed attribute identifies a
     person on any item type, and **the family's own seat details are read from GSI1** (owner,
     2026-11-17).
+    *Note 2026-11-30 (owner): the booking, joined and ended markers' keys hold a family's `clientId` (their Cognito
+    user ID), so the family role could list other families' IDs if `api-client`'s own checks failed. A family that
+    invited another could then match that family's ID through the `inviteId` and count its booking requests at the
+    coach over 30 days, never their dates or names. Accepted: no route returns other families' keys, and moving the
+    ID out of the key would change how the markers are matched.*
     **It fails closed.**
   - **coach's partition, writes**: `PutItem`, `UpdateItem`, `DeleteItem`, `ConditionCheckItem`,
     `ReturnValues` held to `NONE` — applies to `PENDING` sessions too. The booking's
@@ -1646,6 +1670,9 @@ same coach (held by `LinkedSkater` and the ownership condition).
 | Booking, schedule editing | Hours | No |
 | Check-in | A day | No |
 
+*Amended 2026-11-30:* one client's 500 still doesn't page, but sustained server errors across the API
+(5 or more 5xx in each of 2 running 5-minute periods) now do — see "What pages" below (ADR-010 d4).
+
 ### Every event consumer
 
 - **A dead-letter queue, a depth alarm and a redrive decision**, plus an **idempotency guard**:
@@ -1730,7 +1757,7 @@ API Gateway's request ID, written as `requestId` on every item the API writes, s
 carries it to the consumer. A scheduled job or operator command uses its Lambda request ID with its name in
 front (`sched-drift-check:<id>`). A consumer writing items keeps the triggering record's ID. Every log line is
 JSON: time, level, function, `requestId`, event type, internal IDs only (coach, family, seat, batch) and the
-message, with the denylist kept. Every error body carries the `requestId`; on a server or unexpected error
+message, with the denylist kept (*amended 2026-11-30:* payment handles are on the denylist too, Open-Pending §9). Every error body carries the `requestId`; on a server or unexpected error
 the coach website shows its first 8 characters as a reference; the family website doesn't. A repeated
 identical save now produces a stream record, so a rule meant for a real change compares that field's old and
 new images.
@@ -1782,6 +1809,7 @@ new images.
 | Change batch header | With its lines | **Never earlier than its latest line** (only ever raised) |
 | Closed year's figures (`CLOSEDYEAR#`) | Never | Account lifecycle (2026-11-16; Phase 2's past years read them) |
 | Payment correction (`PAYCORRECTION#`) | Written | Lesson-record window (16 months). Once its year is saved, nothing reads it |
+| Booking, joined and ended markers (`BOOKED#`, `JOINED#`, `ENDED#`) | Written | 30 days, then archived like any expired item: each records who booked, joined or ended what, and when (owner, 2026-11-30) |
 | Recurrence header | Written, and when its end date moves | `endDate` + lesson-record window (16 months) |
 | Rejected `PENDING` skater | — | **Deleted immediately** |
 | Profiles, links, `SKATER#`, `CODE#`, default schedule | Never | Account lifecycle; erasure on request from Phase 2 |
@@ -1789,7 +1817,8 @@ new images.
 - **Every window holding lesson or payment records is the lesson-record window, 16 months** (owner,
   2026-11-17), and never less. It is not the three-month booking window (§7). **The date-override
   window is 30 days.** The other windows (`SEATEND#`, cancellation and re-price lines) have no value
-  until the legal review, so those items get no `expiresAt` and are kept.
+  until the legal review, so those items get no `expiresAt` and are kept. *Note 2026-11-30 (owner): the markers are
+  the exception, with a fixed 30-day window from when they are written (2026-11-25); the archive keeps them.*
 - **History screens say** lessons settled more than *N* months ago are archived and can be
   requested, *N* read from the retention setting.
 - **`consumer-ttl-archiver`** reads the stream, matches **only TTL removals** (`REMOVE` by the
@@ -1956,7 +1985,7 @@ database-gate tests; reproducing an incident (masked build).
   money arithmetic; `requireActive` outcomes, the ownership condition, the `LinkedSkater`
   ArchUnit rule, the security event's content; each session limit and that a refreshed token
   keeps `auth_time`; every `api-coach` route, rinkside included, refuses no token and a `Client`
-  token (403), and every `api-client` route refuses a `Coach` token (403); each API refuses a token from the other website's app client (403), even with the right group (ADR-023 d9); a revoked access token gets 401 on every route, and Cognito unavailable gets 503, never a pass (ADR-023, 2026-11-25); the rinkside queue (survives reload, duplicate dropped, failed stays
+  token (403), and every `api-client` route refuses a `Coach` token (403); each API refuses a token from the other website's app client (403), even with the right group (ADR-023 d9); `auth-post-confirmation` gives a confirmed account `Coach` only through the coach app client and `Client` only through the family app client, and nothing in the request changes it (ADR-023 d10); *its post-authentication job (not built) does the same only with the note, returns at once without it, and neither trigger's event can take the other's job (2026-11-30)*; a revoked access token gets 401 on every route, and Cognito unavailable gets 503, never a pass (ADR-023, 2026-11-25); the rinkside queue (survives reload, duplicate dropped, failed stays
   visible, future time rejected, both outcomes); no recorded outcome is never a no-show (Payments, the lesson list and the
   unpaid reminder); multi-coach (per-coach `linkStatus`, clash warning, one coach's failure, a
   contact change reaching every coach); shared lessons (a seat never in another family's

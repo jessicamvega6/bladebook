@@ -1,0 +1,25 @@
+sequenceDiagram
+    participant F as Family (web)
+    participant API as api-client λ
+    participant DB as DynamoDB
+    participant Bus as EventBridge
+    participant FS as Family sync λ
+    F->>API: edit contact details or smsOptIn, or a skater —<br/>name, skatingOrg, registrationNumber (ADR-029 d3)
+    API->>DB: UpdateItem own partition only — CLIENT#35;<cognitoSub> PROFILE<br/>or SKATER#35;<studentId> (ADR-025 d6 step 1)
+    API-->>F: saved
+    DB->>Bus: (stream) FamilyChanged — PROFILE or SKATER#35; modified
+    Bus->>FS: route (idempotent, with a dead-letter queue)
+    FS->>DB: GetItem and Query the family's partition —<br/>the changed item and its STUDENT#35;<coachId>#35;<studentId> links
+    loop each coach the family's skaters are with
+        FS->>DB: UpdateItem COACH#35;<coachId> / STUDENT#35;<studentId> — copy the fields
+        opt the skater's name changed (ADR-031 d14)
+            FS->>DB: update studentName on the skater's upcoming SEAT#35; items
+            Note over FS,DB: consumer-invite reacts to those seat changes and refreshes<br/>partnerName on the seats sharing a lesson with them (ADR-031 d6)
+        end
+    end
+    Note over FS,DB: lag is about a second — a reminder in that window<br/>uses the old phone or email (ADR-025 d6)
+    opt a new SKATER#35; item (ADR-026 d4)
+        FS->>DB: put SKATERCODE#35;<shareCode>, attribute_not_exists(PK) so codes are unique
+        FS->>DB: copy shareCode onto the SKATER#35; item
+    end
+    Note over DB,Bus: a studentName change on STUDENT#35; also raises StudentChanged —<br/>consumer-student-link mirrors it onto the link item (ADR-021 d6)

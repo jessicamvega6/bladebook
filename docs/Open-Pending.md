@@ -1,6 +1,6 @@
 # BladeBook — Open & Pending
 
-**As of:** ~~2026-10-24~~ ~~2026-11-12~~ 2026-11-13
+**As of:** ~~2026-10-24~~ ~~2026-11-12~~ ~~2026-11-13~~ 2026-11-30
 **Purpose:** Everything not yet decided or done, in one place. Questions for a coach are
 collected in `Items to ask Kim About.md`. Each bullet is a pointer, not the
 full argument; the source in parentheses has the detail. When an item is settled, record it in
@@ -66,6 +66,8 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
 - **Open question: How licensing works** — price, renewal, per coach or per organisation,
   where the gate sits, and above all **what happens to a coach's families when a licence
   lapses**. Nothing in the model expresses a suspended tenant. (ADR-016)
+  *Added 2026-11-30:* the gate must also cover a family account adding the coach side (`FeatureDecriptions/Coach Who
+  Is Also a Parent.md`, "Adding the coach side").
 - ~~**Open question: Coach code format and lifetime** — length, ambiguity-safe characters,
   expiry.~~ **Settled 2026-10-13 by the owner:** 8 random characters from a set with no
   look-alikes (`7K2Q-M9XT`), no part of the coach's name; never expires; the coach can rotate it
@@ -708,10 +710,13 @@ delivery confirmation" is about email (SES), not SMS, so it stays open.
   verified, so messages never go to a stale copy. (architecture §4, ADR-021 d6)
 - **To-do: Turn on Simple Notification Service (SNS) SMS delivery status logging.**
   (monitoring-questions §3)
-- **To-do: Thread correlation IDs** from API Gateway through the event bus to consumers.
-  (ADR-012, monitoring-questions §5)
+- ~~**To-do: Thread correlation IDs** from API Gateway through the event bus to consumers.
+  (ADR-012, monitoring-questions §5)~~ **Settled 2026-11-30 by ADR-010 decision 8:** API Gateway's
+  request ID, stored as `requestId` on every item so the stream carries it to the consumers, which
+  log it.
 - **To-do: Write the "never log" denylist** — contact details, `paymentInstructions`, student
-  names, coach codes, payment handles. (monitoring-questions §5)
+  names, coach codes, payment handles. (monitoring-questions §5) *Batch 32's JSON log lines keep it
+  (2026-11-30).*
 
 ## 10. Reliability and operations
 

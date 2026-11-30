@@ -1,0 +1,18 @@
+sequenceDiagram
+    participant Sch as EventBridge Scheduler (7:00am)
+    participant R as Day-of reminder λ
+    participant DB as DynamoDB (GSI2)
+    participant N as SES
+    Sch->>R: cron trigger, carrying its target date (ADR-010)
+    R->>DB: Query GSI2PK = DATE#35;<target date> — BOOKED, CHECKED_IN and NO_SHOW seats
+    loop each seat
+        R->>R: skip if remindedOn == target date
+        R->>N: email (SMS is Phase 2, ADR-007)
+        R->>DB: set remindedOn = target date on the seat
+    end
+    loop each coach with seats that day (ADR-023, amended 2026-10-13)
+        R->>DB: GetItem the coach's profile
+        R->>R: skip if morningEmailSentOn == target date
+        R->>N: morning email to the coach's login email -<br/>the rinkside link first, then the day's lessons
+        R->>DB: set morningEmailSentOn = target date on the coach's profile
+    end

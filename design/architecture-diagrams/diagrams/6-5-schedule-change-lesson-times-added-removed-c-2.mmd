@@ -1,0 +1,49 @@
+sequenceDiagram
+    participant C as Coach
+    participant API as api-coach λ
+    participant DB as DynamoDB
+    participant Bus as EventBridge
+    participant X as Schedule change λ
+    participant N as Change notifier λ
+    C->>API: POST /schedule/preview
+    Note over API: one shared evaluator compares the lesson times the old schedule makes<br/>with the new ones - add, remove, cancel or re-price (ADR-031 d11)
+    API-->>C: "47 lessons cancelled, 14 re-priced $50→$60" — confirm?
+    Note over C: a price change of 50% or more, up or down: a warning<br/>tops the preview and Accept stays off until the coach<br/>ticks "I've checked the new price" (ADR-020 d4)
+    C->>API: PUT /schedule
+    Note over API: refused unless the coach signed in<br/>within the last 15 minutes (ADR-023)
+    API->>DB: write default / date overrides - scheduleVersion + 1 on SCHEDULE#35;DEFAULT
+    DB->>Bus: (stream) ScheduleChanged
+    Bus->>X: route — batchId derived from the stream event id (5a)
+    X->>DB: claim CHANGEBATCH, attribute_not_exists(SK) (5b)
+    alt claim succeeds
+        Note over X: fresh run — header planStatus = WRITING
+    else header already exists
+        Note over X: resume — write only the missing records (5h)
+    end
+    X->>DB: Query LESSON#35; and SEAT#35; in the affected range — the same evaluator<br/>sorts each lesson time into unchanged / add / remove / cancel / re-price
+    X->>DB: write the whole plan - a CANCELLED#35; line per seat, a REPRICED#35; line per seat whose share changes,<br/>executionStatus = PLANNED, then planStatus = COMPLETE (5c, 5h — no lesson time or seat is touched before this).<br/>Adding or removing an open lesson time is part of the save, not a batch line (ADR-031 d14)
+    loop each step - batch lines, plus the save's adds and removes
+        X->>DB: re-check against the current schedule, lesson time and seats (5i)
+        alt no longer applies
+            X->>DB: mark it SKIPPED with its skippedReason
+            Note over X: a cancellation SKIPPED as LESSON_PASSED → the coach is told
+        else add
+            X->>DB: put LESSON#35; OPEN, stamped with the new scheduleVersion
+        else remove
+            X->>DB: delete LESSON#35; only if lessonStatus is still OPEN,<br/>or a HELD time the new schedule no longer makes
+            Note over X: booked since the preview - the step becomes a cancel<br/>in the same batch, and the family gets the ordinary cancellation email
+        else cancel
+            X->>DB: TransactWriteItems — each seat moves to its CANCELLED#35; line, EXECUTED,<br/>and the lesson time is deleted, all or nothing (5d)
+        else re-price
+            X->>DB: set the lesson time's priceMinor under ADR-020's rules, mark EXECUTED -<br/>every share follows it, nothing is written on the seats (ADR-031 d7)
+        end
+    end
+    X->>DB: mark the batch header EXECUTED — last (5f)
+    Note over X,Bus: the consumer does not emit (5e) — the header<br/>reaching EXECUTED drives the notifier down the CDC path
+    DB->>Bus: (stream) LessonsChanged — Pipe filter matches only<br/>the header's transition to EXECUTED (5f)
+    Bus->>N: route (one event per batch)
+    N->>DB: read the batch's EXECUTED lines, group by client
+    loop each client not yet SENT
+        N->>N: SES email (SMS is Phase 2, ADR-007)
+        N->>DB: stamp notificationStatus on that client's lines
+    end

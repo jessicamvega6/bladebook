@@ -1,7 +1,7 @@
 Coach Who Is Also a Parent
 (Started 2026-10-22. Requirements are still being gathered. Decided so far: one account, 2026-10-23; two separate
 sign-ins with no link between the sites, 2026-11-26; the family side is added by a post-authentication trigger,
-2026-11-30.)
+2026-11-30; a family can add the coach side the same way, 2026-11-30.)
 
 The case: a coach also has a skater of their own, or skates themselves, and books lessons through BladeBook as a
 family. Settled by the owner on 2026-10-22: this is a real case and it will be built. This page collects what is
@@ -51,7 +51,7 @@ Questions for the owner:
   5. ~~Can a family account later become a coach (a parent who starts coaching), as well as the other way round?~~
      *Decided by the owner, 2026-11-30: yes.* It mirrors the coach-to-family path (see "Adding the family side"):
      a family signing in on app.bladebook.org gets today's 403, and instead of signing out the coach website asks
-     "Are you a family also signing up as a coach?" On Yes it signs in again with the note, the same trigger
+     "Are you a skater or parent also signing up for BladeBook as a coach?" On Yes it signs in again with the note, the same trigger
      adds Coach, the website refreshes its token, the coach API answers NO_PROFILE, and today's coach business
      sign-up (SignupBusiness) opens with the login email already verified. Anyone can create a coach account
      (ADR-016, 2026-09-22), so no vetting step is skipped.
@@ -59,10 +59,11 @@ Questions for the owner:
        web/src/coach/App.tsx (the 403 at line 143): keep the sign-in, ask the question, sign in again with the
          note on Yes, sign out as today on No. The same component as the family website's question.
        The trigger's rule, written once for both directions: add the group for the app client the sign-in came
-         through (the existing groupFor in PostConfirmation.java), only when the note is there and the account
-         has the other group and not this one.
-       Tests: the trigger adds Coach through the coach app client only to a Client-only account, and never adds
-         a group without the note; the coach website's question.
+         through (the existing groupFor in PostConfirmation.java), only when the note is there~~ and the account
+         has the other group and not this one~~. *Amended 2026-11-30 (owner): it reads no groups; adding a
+         group the account already has changes nothing.*
+       Tests: the trigger adds Coach only through the coach app client (~~only to a Client-only account~~, amended
+         2026-11-30: it reads no groups), and never adds a group without the note; the coach website's question.
      Nothing else: the coach profile step, coach code and the coach's MFA option already exist.
   6. ~~MFA: if the coach turned MFA on, does it also apply when they use the family side? (With one account, it
      would.)~~
@@ -111,11 +112,14 @@ Adding the family side (decided by the owner, 2026-11-30):
     again (the coach types the password a second time) with a note attached (Cognito's ClientMetadata, sent on
     every answer step of the sign-in: the password step and the MFA code step). The trigger adds the Client
     group only when all of these hold: the note is there, the sign-in came through the family app client
-    (callerContext.clientId), and the account has Coach and not Client. The account comes from Cognito's event,
+    (callerContext.clientId), ~~and the account has Coach and not Client~~.
+    *Amended 2026-11-30 (owner): it doesn't read the account's groups. With the note it adds the group for the
+    app client signed in through (coach → Coach, family → Client), the same rule as post-confirmation. Adding a
+    group the account already has changes nothing, and either group is open to anyone who signs up.* The account comes from Cognito's event,
     never from anything typed. The website then refreshes its token, the family API answers NO_ACCOUNT, and
     today's family registration opens at the skaters step; the skater waits for approval like any other.
   Why a trigger: it keeps the Cognito admin permission (cognito-idp:AdminAddUserToGroup) inside a function only
-    Cognito can call, as the post-confirmation trigger does (ADR-023 d10). An API route holding that permission
+    Cognito can call, as its post-confirmation job does (ADR-023 d10; one function since 2026-11-30). An API route holding that permission
     was the kind of route set aside on 2026-11-18 (the stuck-account repair).
   The cost, accepted: the trigger runs on every sign-in, on both websites and the rinkside page. If it errors or
     takes longer than Cognito's 5 seconds, that sign-in fails (AWS: "If your Lambda function ... returns an
@@ -143,7 +147,20 @@ Adding the family side (decided by the owner, 2026-11-30):
   MFA on the family side: decided 2026-11-30 (question 6). A coach with MFA on enters the code on the family
     website too, so the family log-in needs Batch 28's code step before this ships.
   The other direction (a family account becoming a coach): question 5, decided 2026-11-30. The same trigger and
-    the same note, through the coach app client, add Coach to an account with Client and not Coach.
+    the same note, through the coach app client, add Coach~~ to an account with Client and not Coach~~.
+    *Amended 2026-11-30 (owner): the trigger reads no groups; with the note it adds the group for the app client
+    signed in through. Adding a group the account already has changes nothing, so it keeps one permission.*
+
+Adding the coach side (decided by the owner, 2026-11-30): the mirror of the family side.
+  A family signs in on app.bladebook.org with their family email and password. The coach API answers 403; instead
+    of signing out, the website asks: "Are you a skater or parent also signing up for BladeBook as a coach?" It
+    asks on the coach website's sign-in only, not on the rinkside page (which uses the same app client).
+    No: it signs out with today's message. Yes: it signs in again with the note, the trigger adds Coach, the
+    website refreshes its token, the coach API answers NO_PROFILE, and today's coach sign-up opens at the
+    profile step (ADR-016).
+  Proof of ownership is the sign-in itself, as on the family side.
+  The same trigger and the same rule: with the note, the group for the app client signed in through.
+  When coach sign-up gains its licence gate (ADR-016), this path must pass it too.
 
 What one account costs (to design before building):
   Proof of ownership at family sign-up: an existing coach email must sign in (password, and MFA if on) before
@@ -165,7 +182,8 @@ Things to check:
     That isn't new with this feature; a separate fix.)
   The post-authentication trigger: tested so it adds a group only with the note; only the group of the app
     client the sign-in came through (Client through the family app client, Coach through the coach app client);
-    only to an account that has the other group and not this one; and returns at once without the note.
+    ~~only to an account that has the other group and not this one;~~ and returns at once without the note;
+    and neither trigger's event can take the other's job. *Amended 2026-11-30 (owner): it reads no groups.*
   Group checks (ADR-023 d7) stay the gate: a token reaches the family routes only with the Client group, and the
     coach routes only with the Coach group.
   A coach's own skater must not appear differently to the coach from any other family's skater, unless the

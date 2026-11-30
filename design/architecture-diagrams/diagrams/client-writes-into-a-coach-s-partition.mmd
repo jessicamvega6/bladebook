@@ -1,0 +1,49 @@
+sequenceDiagram
+    participant F as Family (web)
+    participant API as api-client λ
+    participant CD as core.data (in api-client)
+    participant DB as DynamoDB
+    participant CW as CloudWatch
+    participant SNS as SNS (owner's phone)
+    F->>API: a write into the coach's partition
+    Note over API: clientId = the verified token's sub, never the request body (§7)
+    alt new write - book a lesson, a recurring series, edit a skater
+        API->>CD: ClientLinks.requireActive(caller, skaterId)
+        CD->>DB: read the family's own link items, in their own tenant session
+        alt linked and ACTIVE
+            CD-->>API: LinkedSkater (private constructor)
+            API->>CD: repository write - takes a LinkedSkater, no String overload
+            CD->>DB: write into the coach's partition - the client-tenant role<br/>confines it to that coach (ADR-022 d8). A booking with an invited skater or a sibling<br/>also holds a ConditionCheckItem on their STUDENT#35;, studentStatus = ACTIVE (ADR-033 d2)
+        else linked, but declined or still pending (removed: Phase 2)
+            CD-->>API: not ACTIVE - an ordinary application event
+            API-->>F: 409 "Mia's lessons are no longer available to book.<br/>Contact Coach Dana."
+        else never this family's
+            CD->>CW: security event to the access-log group - identifiers only
+            API-->>F: 404 not found
+        end
+    else write to an existing item - cancel a lesson, change a recurrence
+        CD->>DB: update or delete with condition clientId = :callerSub,<br/>added inside the repository method
+        alt the family's own
+            DB-->>CD: written
+        else another family's seat
+            DB-->>CD: ConditionalCheckFailed
+            CD->>CW: security event to the access-log group - identifiers only
+            API-->>F: 404 not found
+        end
+        opt the cancelled seat had invited another skater, still INVITED (ADR-031 d5)
+            CD->>DB: in the same transaction, end it WITHDRAWN -<br/>condition invitedByClientId = :callerSub and INVITED
+        end
+        Note over CD,DB: once accepted, that seat is BOOKED and the other family's -<br/>the cancel is an ordinary leave and doesn't touch it (ADR-033 d4)
+    else Keep after the other skater left (ADR-031 d8)
+        CD->>DB: update the lesson time - condition pendingLeave.stayingStudentId<br/>= the caller's skater (the family never reads the pending leave)
+        Note over CD,DB: ConditionalCheckFailed here - answered or cancelled since - shows as no longer available
+    else answer an invitation - accept or decline (ADR-031 d5)
+        API->>CD: ClientLinks.requireActive(caller, skaterId) - always (ADR-033 d3)
+        CD->>DB: update the invited seat, or move it to SEATEND#35; DECLINED -<br/>condition no clientId, INVITED, studentId = the caller's skater
+    end
+    Note over API,DB: besides its own seats and invitations, a family writes only the coach's lesson time<br/>(every booking and cancel updates it). The one record of another family's it can change -<br/>answering an invitation addressed to its own skater, accept or decline (ADR-031)
+    Note over CW: a metric counts security events (ADR-024 d3)
+    opt one family 3+ in 15 minutes, or everyone 10+ in a day (configurable)
+        CW->>SNS: alarm pages the owner (ADR-010 d4)
+    end
+    Note over API,CD: an ArchUnit rule fails the build if anything outside core.data<br/>makes a LinkedSkater, or api-client reaches the coach's partition another way

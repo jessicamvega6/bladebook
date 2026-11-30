@@ -1,0 +1,41 @@
+sequenceDiagram
+    participant O as Owner (build-dev)
+    participant Acc as Dev account stack
+    participant SF as Step Functions (prod data-loading stack)
+    participant Prod as DynamoDB (production)
+    participant Ex as Export bucket
+    participant T as Transform λ
+    participant Mb as Masked bucket
+    participant App as Dev application stack
+    participant Sc as Scanner
+    O->>Acc: 1 - build dev's Cognito user pools and test accounts (ADR-028 d4)
+    O->>SF: 2 - build-dev --masked --coaches ... [--clients ...] [--as-of ...] --reason "..."
+    Note over O,SF: run history and CloudTrail's record of who started it<br/>cover most of the load log (ADR-027 d9)
+    SF->>Prod: start the export - now, or --as-of within the PITR window
+    loop until the export is done
+        SF->>Prod: check on it
+    end
+    Prod->>Ex: raw export - readable only by the transform, deleted after a day
+    SF->>T: run the transform
+    T->>Ex: read the raw export
+    T->>Acc: read the test accounts' subs by email
+    T->>T: filter to the named subset, mask with a fresh salt,<br/>remap onto test accounts, one placeholder photo
+    T->>T: self-checks - masked fields differ, reserved email and phone patterns,<br/>no production identifier survives, no duplicate keys (ADR-011 6a, ADR-028 d5)
+    alt any check fails
+        T-->>SF: failed
+        Note over SF: fail step - no masked file is written. A restart is a new run
+    else all pass
+        T->>Mb: masked file and its item count - deleted after 24 hours (d6)
+    end
+    O->>App: 3 - build the application stack, the table created from the masked file
+    App->>Mb: import reads the file across the account boundary (d6)
+    App->>App: compare the import's item and error counts with the transform's (d5)
+    alt any difference
+        Note over App: the build fails and the application stack is torn down
+    else counts match
+        App->>Sc: 4 - scan as soon as the build finishes, before anyone signs in
+        opt finding
+            Sc->>Acc: disable dev's Cognito app clients, page the owner -<br/>keys and field names only, never the value (ADR-011 6c)
+        end
+    end
+    Note over Sc: also daily while dev exists, and on demand

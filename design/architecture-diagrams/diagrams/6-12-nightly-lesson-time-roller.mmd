@@ -1,0 +1,21 @@
+sequenceDiagram
+    participant Sch as EventBridge Scheduler
+    participant R as Lesson-time roller λ (sched-lesson-roller)
+    participant DB as DynamoDB
+    participant CW as CloudWatch
+    participant SNS as SNS (owner's phone)
+    Sch->>R: nightly (§8)
+    loop each coach
+        R->>DB: read SCHEDULE#35;DEFAULT (blocks, scheduleVersion)<br/>and the SCHEDULE#35;DATE#35; overrides
+        R->>R: work out every lesson time from today to the end of the<br/>booking window plus 12 months - about 15 months ahead
+        loop each lesson time not yet stored
+            R->>DB: put LESSON#35;<date>#35;<startTime> OPEN, condition attribute_not_exists -<br/>stamped with priceMinor, currency, missedLessonFeeMinor,<br/>requiredNoticeHours, maxSkaters and scheduleVersion
+        end
+    end
+    R->>CW: completion metric
+    alt one missed night
+        Note over CW: shows on the dashboard - not urgent, lesson times are stored 12 months past the window
+    else three missed nights
+        CW->>SNS: alarm pages the owner (ADR-010 d4)
+    end
+    Note over R,DB: a scheduled function, not an event consumer - no dead-letter queue.<br/>Safe to run twice - it only creates lesson times that don't exist (ADR-031 d1, d12)

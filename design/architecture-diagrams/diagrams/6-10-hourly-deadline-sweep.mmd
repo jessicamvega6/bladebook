@@ -1,0 +1,24 @@
+sequenceDiagram
+    participant Sch as EventBridge Scheduler
+    participant Sw as Deadline sweep λ
+    participant DB as DynamoDB
+    participant Bus as EventBridge
+    participant Inv as Invite λ
+    participant SES as SES
+    participant CW as CloudWatch
+    Sch->>Sw: every hour (§8)
+    Sw->>DB: Query GSI4 - GSI4PK = DUE, everything due up to now
+    loop each due record - an invited seat (EXPIRE) - ADR-033 d5
+        Sw->>DB: re-read the record, and the lesson time and its seats
+        alt the deadline no longer applies
+            Note over Sw: skipped - answered, joined, cancelled or moved since
+        else EXPIRE - still INVITED at the lesson's start
+            Sw->>DB: seat moves to SEATEND#35; - seatOutcome EXPIRED, endedBy SWEEP,<br/>seatsTaken drops, the lesson stays private at the full price
+            DB->>Bus: (stream) the seat change
+            Bus->>Inv: route
+            Inv->>SES: the ordinary "no longer available" email to both families at once<br/>(Reply-To the coach's businessEmail, ADR-033 d6)
+        end
+        Sw->>DB: set the record's next deadline (dueAt, dueKind, GSI4 key), or remove it
+    end
+    Sw->>CW: DeadlineSweepCompleted metric
+    Note over CW: ADR-010's missed-run alarm pages after 2 hours with no completed run.<br/>A missed hour catches up on the next run

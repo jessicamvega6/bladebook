@@ -148,6 +148,9 @@ The two page-worthy rows share a property the others lack: **the person harmed i
 person who sees the failure.** A client whose booking 500s knows immediately and tries
 again. A family never told their lesson was cancelled learns at the rink.
 
+*Amended 2026-11-30:* one client's 500 still doesn't page, but sustained server errors across the
+API (5 or more 5xx in each of 2 running 5-minute periods) now do — see decision 4.
+
 *Tolerance is time-to-impact, not uptime.* "Minutes" does not mean 99.99%; it means a
 failure must be detected and retried within minutes, which is a statement about retry
 windows and alarms rather than about redundancy.
@@ -261,8 +264,15 @@ a second email channel adds a failure mode and buys nothing.
 - *Amended 2026-10-13 (ADR-031 d12):* `sched-lesson-roller` missed 3 nights (it shows on the
   dashboard after 1).
 - DynamoDB Streams iterator age climbing — see decision 6.
+- *Added 2026-11-18 (I27):* an `auth-post-confirmation` error (an account left with no group).
 - *Added 2026-11-30 (owner):* the API answering with server errors — 5 or more 5xx in each of
   2 running 5-minute periods (a starting value).
+- *Added 2026-11-30 (owner; ADR-023):* an error in the post-authentication trigger that adds the
+  family side for a coach who is also a parent, once it is built. It runs on every sign-in, and a
+  failure blocks that sign-in.
+  *Amended 2026-11-30 (owner): it adds either side (a family can add the coach side too), and it has an alarm of
+  its own, apart from the post-confirmation alarm: a sign-in outage and an account left with no group are
+  different emergencies.*
 
 Everything else is a dashboard read in the morning.
 
@@ -600,7 +610,8 @@ the item carries it.
   Lambda request ID beside it.
 - **Every log line is JSON with the same fields:** time, level, function, `requestId`, event
   type, internal IDs only (coach, family, seat, batch), and the message. Never contact details,
-  `paymentInstructions`, skater names or coach codes.
+  `paymentInstructions`, skater names or coach codes. *Amended 2026-11-30:* payment handles are on
+  the denylist too (Open-Pending §9).
 - **The coach website shows it when something fails.** Every error body from both APIs carries the
   `requestId`; on a server error or an unexpected one, the coach website's message ends with a short
   reference, its first 8 characters: *Something went wrong (ref 7f3a2c1d).* Logs Insights finds the
@@ -640,7 +651,8 @@ Recorded so nobody relitigates them at 11pm:
 ## Consequences
 
 **Easier.** Reliability work now has a stated reason to stop. Four things page; everything
-else can wait until morning. A uniform DLQ-and-guard rule removes a per-consumer judgment
+else can wait until morning. *Amended 2026-11-30:* decision 4's list has grown well past four (the
+API's 5xx is the newest); the point stands — what isn't on it waits until morning. A uniform DLQ-and-guard rule removes a per-consumer judgment
 call from every future addition.
 
 **Harder.** Four consumers need idempotency guards built, and the schedule-change consumer

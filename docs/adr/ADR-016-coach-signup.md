@@ -71,7 +71,7 @@ signed-in session (the profile write) already carries the group ADR-023 decision
 sends its one built-in verification message for every code: sign-up, forgot password (decision 3)
 and a family's changed email. Cognito fills in only the code, so that email names no coach or
 family and states no expiry (a family's sign-up code lasts 24 hours, a password code 1 hour). Its
-wording is product (see `FeatureDecriptions/Email templates Needed:`). BladeBook stays at seventeen functions. The user
+wording is product (see `FeatureDecriptions/Email templates Needed:`). BladeBook stays at seventeen functions *(sixteen in MVP since 2026-11-11, ADR-001)*. The user
 pool sends through SES, from the same domain as BladeBook's other email. *(Production only, 2026-11-17: dev's
 pool uses Cognito's own sender, because dev's SES stays in the sandbox; `infra/README.md`.)*
 
@@ -149,6 +149,12 @@ read the mailbox they list. The draft ADR-034, *"Business emails are unique"* (b
 `updated-plans`, 2026-11-08), is **not adopted**. The other points drafted with it stay open:
 saving emails in lowercase, deleting unconfirmed accounts by hand, and whether sign-up may reveal
 that an email already has an account.
+
+**Note — 2026-11-30.** *Decided by the owner.* A family account can also become a coach: a family signing in on
+the coach website can say they are also signing up as a coach, and a Cognito post-authentication trigger adds
+`Coach` to their account; the profile step then opens as for any new coach (ADR-023 d10, amended;
+`FeatureDecriptions/Coach Who Is Also a Parent.md`). When coach sign-up gains its licence gate, this path must
+pass it too.
 
 ---
 

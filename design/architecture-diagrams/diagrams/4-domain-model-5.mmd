@@ -1,0 +1,24 @@
+erDiagram
+    CLIENT ||--o{ BOOKING_MARKER : "one per booking request"
+    CLIENT ||--o{ JOINED_MARKER : "one per accepted invitation"
+    CLIENT ||--o{ ENDED_MARKER : "one per decline or withdrawal"
+    BOOKING_MARKER }o--o{ SEAT : "lists (seatKeys)"
+    JOINED_MARKER }o--o{ SEAT : "lists the dates joined (seatKeys)"
+
+    BOOKING_MARKER {
+        string clientId "key: BOOKED#clientId#idempotencyKey"
+        list   seatKeys "the seats the request booked"
+        datetime bookedAt
+        number expiresAt "TTL, 30 days"
+    }
+    JOINED_MARKER {
+        string clientId "key: JOINED#clientId#inviteId"
+        list   seatKeys "the dates the answer joined"
+        datetime bookedAt
+        number expiresAt "TTL, 30 days"
+    }
+    ENDED_MARKER {
+        string clientId "key: ENDED#clientId#inviteId#DECLINED or WITHDRAWN"
+        datetime bookedAt
+        number expiresAt "TTL, 30 days"
+    }

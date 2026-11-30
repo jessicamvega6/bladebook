@@ -334,7 +334,7 @@ late leaver's share of the fee; the answer-by time and its emails — are produc
   - the leaver's seat → `CANCELLED#` line, `seatsTaken` drops;
   - the **lesson time** records a **pending leave**, a `pendingLeave` map: `leaveId`,
     `leftStudentId`, `leftAt`, `stayingStudentId` and `answerBy`. The staying family's seat isn't touched, and their share stands
-    (`shareCount` doesn't change) until they answer. Their screens show *Keep or cancel?* from the
+    (`shareCount` doesn't change) until they answer *(since I36, 2026-11-23: the lesson becomes private at the full price at once)*. Their screens show *Keep or cancel?* from the
     `choiceAnswerBy` copy on their own seat, about a second after the leave (decision 6).
 - **Late** (inside the notice period): the leaver's line records their share of the
   late-cancellation fee (half, for two — Phase 2 charge, ADR-015). The staying skater keeps
@@ -425,17 +425,17 @@ ADR-026 d5a's **nightly** sweep becomes **`sched-deadline-sweep`, every hour** (
     invited seat;
   - `EXPIRE` — an invitation still `INVITED` or `AWAITING_COACH` at the lesson's start, on the
     invited seat; *Since ADR-033 (2026-10-20): still `INVITED` only.*
-  - `ANSWER` — the staying family's `answerBy`, on the **lesson time's** pending leave;
+  - `ANSWER` — the staying family's `answerBy`, on the **lesson time's** pending leave; *removed 2026-11-23 (I36)*;
   - *Phase 2 since ADR-033 (2026-10-20).* `INVITER_LEFT` — an accepted invitation whose inviting family cancelled first, due at once,
     on the **lesson time**, naming the invited seat (decision 5).
 - Each hour the sweep queries what's due, **re-checks each record**, acts, and sets the next
   deadline or removes it. A deadline that no longer applies is skipped. The sweep is a system
   function, so its writes are no family's.
-- *Phase 2 since ADR-033 (2026-10-20): the warning is gone; urgent emails still go at once.* **Urgent emails** (expired, cancelled with no answer) go at once. **The warning waits for a
+- *Phase 2 since ADR-033 (2026-10-20): the warning is gone; urgent emails still go at once.* **Urgent emails** (expired, cancelled with no answer *(gone, I36)*) go at once. **The warning waits for a
   friendly hour** — the 9pm run before it's due — so it's never late and never sent at night.
 - *Phase 2 since ADR-033 (2026-10-20).* **A late confirmation** (ADR-026 d5a): if a seat becomes `AWAITING_COACH` when its warning is
   already due, or due before the next 9pm run, the warning is sent at once.
-- Screens work out *expired* and *cancelled, no answer* from the time itself, so families never
+- Screens work out *expired* and *cancelled, no answer* *(gone since I36)* from the time itself, so families never
   see a stale state between runs (ADR-026 d5a's banner rule).
 - A missed hour catches up on the next run. The sweep's completion metric drives a missed-run
   alarm (ADR-010 d4): it pages when no run has completed for **2 hours** (*default, can be
@@ -470,7 +470,7 @@ content, not an architecture decision.*
   temporary.
 - **The sweep's cancellations go through a change batch** of their own, so the notifier sends the
   emails exactly as for any cancellation. `cancelledBy` gains a fourth value, **`NO_ANSWER`**,
-  and is never chargeable. The sweep's completion metric is **`DeadlineSweepCompleted`**.
+  and is never chargeable. The sweep's completion metric is **`DeadlineSweepCompleted`**. *Since I36 (2026-11-23) the sweep cancels nothing and `NO_ANSWER` is no longer written.*
 - **`SEATEND#` records** carry `seatOutcome` (`DECLINED | WITHDRAWN | EXPIRED`), `endedAt`, who
   ended it (`endedBy`: the family, the coach or `SWEEP`), and the seat's `studentId`, `studentName`,
   `clientId` and `inviteId`. They're kept for the same window as cancellation lines (ADR-017).
@@ -478,7 +478,7 @@ content, not an architecture decision.*
 - *Phase 2 since ADR-033 (2026-10-20): no consent link and no "no longer available after the coach's Accept" email.* **Who sends what:** `consumer-invite` writes the partner fields and sends the invitation and every outcome email (joined,
   declined, withdrawn, expired, no longer available after the coach's Accept, and "the other skater can't
   make it — keep or cancel"). The change notifier sends cancellation emails, including cancel all
-  and no answer. *Amended 2026-11-13 (G-38): "keep or cancel" is sent by the change notifier, from
+  and no answer *(no answer: gone, I36)*. *Amended 2026-11-13 (G-38): "keep or cancel" is sent by the change notifier, from
   the leaving family's batch, and each of these emails lists every date it covers.*
 - **A skater's name change reaches their seats.** `consumer-family-sync` (ADR-025 d6) already
   copies a skater's changes to every coach's record; it now also updates `studentName` on their
@@ -526,16 +526,16 @@ flowchart LR
   seatA -.-> gsi1
   seatB -.-> gsi1
   seatB -.->|"EXPIRE"| gsi4
-  lesson -.->|"ANSWER"| gsi4
   gsi4 --> sweep
   sweep -->|"re-check, then act"| seatB
-  sweep -->|"re-check, then act"| lesson
   inv(["consumer-invite"])
   lesson -.->|"pendingLeave changes"| inv
   inv -->|"partner name, status, choiceAnswerBy"| seatA
   inv -->|"invitation copy: invitedClientId, GSI1 keys"| seatB
   rec -->|"one seat per date"| seatA
 ```
+
+*Amended 2026-11-30: diagram updated — no ANSWER deadline on the lesson time; the sweep acts only on invited seats (I36, 2026-11-23).*
 
 *Amended 2026-10-13: diagram updated — storage diagram: sweep acts on invited seats and lesson times; ANSWER and INVITER_LEFT on the lesson time; consumer-invite's read-only copies; decline, withdraw and expire on the invited seat; adding and removing open times is part of the save (ADR-031).*
 
@@ -547,13 +547,15 @@ stateDiagram-v2
   [*] --> INVITED: share code at booking, or one-date invite on a freed place<br/>only a skater ACTIVE with the coach (ADR-033)
   INVITED --> BOOKED: invited family accepts
   INVITED --> SEATEND: declined / withdrawn / lesson starts
-  BOOKED --> CANCELLED: family or coach cancels, or the other left and no answer
+  BOOKED --> CANCELLED: family or coach cancels
   BOOKED --> CHECKED_IN: rinkside
   BOOKED --> NO_SHOW: rinkside
   note left of BOOKED
     stays BOOKED if the other skater left in time<br/>and the family keeps it at full price
   end note
 ```
+
+*Amended 2026-11-30: diagram updated — a seat is no longer cancelled when the other skater left and there was no answer; the lesson stays booked at the full price (I36, 2026-11-23).*
 
 *Amended 2026-10-13: diagram updated — seat states: a waiting seat also ends when the inviting family cancels first; keep-at-full-price shown as a note (ADR-031).*
 

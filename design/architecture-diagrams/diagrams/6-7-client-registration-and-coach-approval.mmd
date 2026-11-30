@@ -1,0 +1,40 @@
+sequenceDiagram
+    participant F as Family (web)
+    participant Cog as Cognito
+    participant PC as auth-post-confirmation λ
+    participant API as api-client λ
+    participant DB as DynamoDB
+    participant AC as api-coach λ
+    participant Bus as EventBridge
+    participant SL as Student link sync λ
+    participant SES as SES
+    F->>API: look up coach code, before sign-in — WAF 20 per 5 min (ADR-019)
+    API->>DB: GetItem CODE#35;<coachCode> under the code-lookup role —<br/>coachId, name and photo only (ADR-022 d7)
+    API-->>F: "Code found — you're signing up with Dana"
+    Note over F: one or more coach codes (ADR-025 d2)
+    F->>Cog: create account (email + password), verify the email -<br/>on the BladeBook form, straight to Cognito (ADR-023 d11)
+    Cog->>PC: post-confirmation trigger - signed up through the family app client
+    PC->>Cog: add to the Client group (ADR-023 d10)
+    F->>Cog: refresh tokens - they now carry Client
+    F->>API: register — SELF or GUARDIAN, skaters, which skater goes with which coach
+    API->>DB: resolve every code again in the clientId-only session (ADR-022 d7)
+    API->>DB: write own partition — PROFILE, SKATER#35;<studentId> per skater,<br/>a link per skater per coach, PENDING, with the coach's name
+    loop each coach, in a session tagged with that coach
+        API->>DB: put STUDENT#35;<studentId> PENDING under COACH#35;<coachId> (ADR-002 d1)
+    end
+    API-->>F: "Waiting for Coach Dana's approval" — sees nothing of the coach,<br/>cannot book (ADR-002 d2, ADR-022 d6)
+    alt coach accepts
+        AC->>DB: STUDENT#35; studentStatus = ACTIVE — only that item (ADR-021 d6)
+        DB->>Bus: (stream) StudentChanged
+        Bus->>SL: route
+        SL->>DB: set status ACTIVE on the link item, if it exists
+        Note over F,DB: about a second later the family's session for this coach is ACTIVE —<br/>schedule readable, booking allowed (ADR-025 d3)
+    else coach declines
+        AC->>DB: DeleteItem STUDENT#35; — an application delete, not TTL (ADR-002 d2b)
+        DB->>Bus: (stream) StudentChanged — removal, old image carries the contents
+        Bus->>SL: route
+        SL->>DB: delete the link item
+        SL->>DB: GetItem coach profile (Reply-To)
+        SL->>SES: decline email — "the coach does not have availability<br/>to take on new students" (settled 2026-10-12)
+        Note over F: the client account is kept, even with no students
+    end
