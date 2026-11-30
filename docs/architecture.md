@@ -2684,6 +2684,9 @@ delivery confirmation needs SES event destinations and is not in MVP.
   `docs/deletion/`, reaching the table, the archive, the monthly backups and every coach the
   skater had, plus the erased-ID list a restore re-applies (Open-Pending §8). Moved from
   pre-launch by the owner, 2026-10-20.
+- **Closing an account** (owner, 2026-11-30). MVP has no way to close a coach or family account.
+  Designed with it: what closing one side does to the other for an account that is both
+  (`FeatureDecriptions/Coach Who Is Also a Parent.md`, question 8).
 - **Phase 3: a reminder to renew a skating membership or update the number** (Kim, ADR-029,
   amended 2026-10-16). MVP doesn't check whether a number has lapsed.
 - **Phase 3: travel time between rinks in the clash check.** MVP warns only about lessons that

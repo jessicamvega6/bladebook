@@ -2,6 +2,7 @@ package com.bladebook.api.coach.controller;
 
 import com.bladebook.api.coach.LocalDynamo;
 import com.bladebook.api.coach.security.TestTokenStub;
+import com.bladebook.core.auth.SessionCheck;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.BookingRepository;
 import com.bladebook.core.data.ClientContext;
@@ -104,6 +105,10 @@ class AttendanceApiTest {
                 .header("Content-Type", "application/json");
         if (bearer != null) {
             b.header("Authorization", "Bearer " + bearer);
+            String access = stub.accessToken(bearer);
+            if (access != null) {
+                b.header(SessionCheck.HEADER, access);
+            }
         }
         HttpResponse<String> r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
         return new Res(r.statusCode(), r.body().isEmpty() ? JSON.createObjectNode() : JSON.readTree(r.body()));

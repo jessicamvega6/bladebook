@@ -333,7 +333,7 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
       if (!token) { onSignInAgain(); return; }
       setBusy(true);
       setError('');
-      const api = familyApi(() => familyAuth().idToken());
+      const api = familyApi(() => familyAuth().tokens());
       try {
         setDone(await api.register(body));
         setStep(4);
