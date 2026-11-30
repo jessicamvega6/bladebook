@@ -526,16 +526,16 @@ flowchart LR
   seatA -.-> gsi1
   seatB -.-> gsi1
   seatB -.->|"EXPIRE"| gsi4
-  lesson -.->|"ANSWER"| gsi4
   gsi4 --> sweep
   sweep -->|"re-check, then act"| seatB
-  sweep -->|"re-check, then act"| lesson
   inv(["consumer-invite"])
   lesson -.->|"pendingLeave changes"| inv
   inv -->|"partner name, status, choiceAnswerBy"| seatA
   inv -->|"invitation copy: invitedClientId, GSI1 keys"| seatB
   rec -->|"one seat per date"| seatA
 ```
+
+*Amended 2026-11-30: diagram updated — no ANSWER deadline on the lesson time; the sweep acts only on invited seats (I36, 2026-11-23).*
 
 *Amended 2026-10-13: diagram updated — storage diagram: sweep acts on invited seats and lesson times; ANSWER and INVITER_LEFT on the lesson time; consumer-invite's read-only copies; decline, withdraw and expire on the invited seat; adding and removing open times is part of the save (ADR-031).*
 
@@ -547,13 +547,15 @@ stateDiagram-v2
   [*] --> INVITED: share code at booking, or one-date invite on a freed place<br/>only a skater ACTIVE with the coach (ADR-033)
   INVITED --> BOOKED: invited family accepts
   INVITED --> SEATEND: declined / withdrawn / lesson starts
-  BOOKED --> CANCELLED: family or coach cancels, or the other left and no answer
+  BOOKED --> CANCELLED: family or coach cancels
   BOOKED --> CHECKED_IN: rinkside
   BOOKED --> NO_SHOW: rinkside
   note left of BOOKED
     stays BOOKED if the other skater left in time<br/>and the family keeps it at full price
   end note
 ```
+
+*Amended 2026-11-30: diagram updated — a seat is no longer cancelled when the other skater left and there was no answer; the lesson stays booked at the full price (I36, 2026-11-23).*
 
 *Amended 2026-10-13: diagram updated — seat states: a waiting seat also ends when the inviting family cancels first; keep-at-full-price shown as a note (ADR-031).*
 

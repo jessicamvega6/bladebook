@@ -95,7 +95,7 @@ flowchart TB
 
     subgraph Auth
         Cognito["Cognito User Pool<br/>groups: Coach / Client<br/>two app clients: coach website, family website"]
-        L_Group["λ auth-post-confirmation<br/>adds Coach or Client when the email is confirmed (ADR-023 d10)"]
+        L_Group["λ auth-post-confirmation<br/>adds Coach or Client when the email is confirmed (ADR-023 d10)<br/>also the post-authentication trigger (not built):<br/>adds Client for a coach who is also a parent"]
     end
 
     subgraph API["API Layer"]
@@ -108,8 +108,8 @@ flowchart TB
         Stream["DynamoDB Streams"]
         Pipe["EventBridge Pipe"]
         Bus["EventBridge custom bus"]
-        Sched["EventBridge Scheduler<br/>(day-of reminder, weekly unpaid,<br/>nightly drift check, nightly lesson roller,<br/>hourly deadline sweep)"]
-        DLQ["☠️ Dead-letter queues<br/>one per consumer, except the TTL archiver<br/>and the two ADR-031 jobs (ADR-010)"]
+        Sched["EventBridge Scheduler<br/>(day-of reminder, weekly unpaid,<br/>nightly drift check, nightly lesson roller<br/>and its January year close,<br/>hourly deadline sweep)"]
+        DLQ["☠️ Dead-letter queues<br/>one per consumer, and one for the Pipe,<br/>except the TTL archiver and the two ADR-031 jobs (ADR-010)"]
         Alerts["🔔 Operator alert topic<br/>(SNS + CloudWatch metrics)"]
     end
 
@@ -152,12 +152,15 @@ flowchart TB
     Consumers --> Archive
     Consumers --> Alerts
     Consumers -.->|on repeated failure| DLQ
+    Pipe -.->|failed records, I28| DLQ
 
     DDB -.->|export, on request| DataLoadRef
 
     UpCheck -.->|home page| CF
     UpCheck -.->|/health, rate-limited| WAF
     UpCheck -.->|no answer: alarm| Alerts
+    APIGW -.->|server errors 5xx: alarm| Alerts
+    L_Group -.->|error: alarm, I27| Alerts
 ```
 
 **Key idea:** the API Lambdas only read/write DynamoDB. All notification, cancellation
@@ -195,15 +198,15 @@ flowchart LR
         L_Notify["λ Change notifier<br/>table read/write · email · coach SMS"]
         L_Link["λ Student link sync (ADR-021)<br/>table read/write · decline email"]
         L_Family["λ Family sync (ADR-025)<br/>table read/write · seat names (ADR-031)"]
-        L_Invite["λ Invite (shared lessons)<br/>on seat and pending-leave changes · copies only, no Put or Delete · email"]
+        L_Invite["λ Invite (shared lessons)<br/>on seat and pending-leave changes,<br/>and booking, joined and ended markers · copies only, no Put or Delete · email"]
     end
 
     subgraph OnSchedule["Run on a schedule"]
         L_Remind["λ Day-of reminder<br/>table read/write · email to families,<br/>and the coach's morning email"]
         L_Unpaid["λ Unpaid-lesson reminder (weekly, to the coach)<br/>table read/write · email"]
-        L_Drift["λ Nightly drift check<br/>reads table · operator alert topic"]
-        L_Roller["λ Lesson-time roller (nightly, ADR-031)<br/>table read/write · completion metric"]
-        L_Sweep["λ Deadline sweep (hourly, ADR-031)<br/>table read/write · DeadlineSweepCompleted<br/>(its emails go through consumer-invite and the change notifier)"]
+        L_Drift["λ Nightly drift check<br/>reads table · hands a stuck batch to Schedule change<br/>(metrics as log lines, alarms page)"]
+        L_Roller["λ Lesson-time roller (nightly, ADR-031)<br/>and its year close (January 1–7)<br/>table read/write · completion metric"]
+        L_Sweep["λ Deadline sweep (hourly, ADR-031)<br/>table read/write · DeadlineSweepCompleted<br/>(its expired email goes through consumer-invite)"]
     end
 
     subgraph OnStream["Run on an expired item"]
@@ -214,7 +217,8 @@ flowchart LR
 
     Bus --> L_Confirm & L_Pay & L_Cancel & L_Notify & L_Link & L_Family & L_Invite
     Sched --> L_Remind & L_Unpaid & L_Drift
-    Sched -->|nightly| L_Roller
+    Sched -->|nightly, and January 1–7| L_Roller
+    L_Drift -.->|finish a stuck batch| L_Cancel
     Sched -->|every hour| L_Sweep
     Stream -->|TTL removals only| L_Archive
     OnEvent -.-> DLQ
@@ -231,6 +235,9 @@ flowchart LR
 
 **The whole model at a glance.** Boxes and relationships only; each group's fields are in the
 smaller diagrams below.
+
+*Every item also carries `requestId`, the correlation ID of the request, job or command that wrote it
+(ADR-010 d8); it isn't repeated in the boxes below.*
 
 ```mermaid
 erDiagram
@@ -1714,19 +1721,19 @@ sequenceDiagram
     participant DB as DynamoDB
     participant Bus as EventBridge
     participant S as Staying family (web)
-    participant Sw as Deadline sweep λ
     participant Inv as Invite λ
     participant N as Change notifier λ
     participant SES as SES
     L->>API: cancel one lesson, or cancel the series
     loop each date - one transaction per date
         alt in time - outside the notice period
-            API->>DB: leaver's seat → CANCELLED#35; line, seatsTaken drops<br/>+ the lesson time records a pending leave (leaveId, leftStudentId, leftAt,<br/>stayingStudentId, answerBy) and an ANSWER deadline (GSI4).<br/>joinOrder unchanged until the answer - the staying seat is not touched
+            API->>DB: leaver's seat → CANCELLED#35; line, seatsTaken drops<br/>+ the lesson time records a pending leave (leaveId, leftStudentId, leftAt,<br/>stayingStudentId, answerBy) - no deadline for the sweep.<br/>shareCount = 1 - the staying skater's lesson is private at the full price at once (I36)
             Note over API,DB: answerBy = the start of the notice period,<br/>or 7 days after the leave, whichever comes first
             DB->>Bus: (stream) the lesson time's pendingLeave changed
             Bus->>Inv: route
             Inv->>DB: copy answerBy onto the staying seat as choiceAnswerBy,<br/>partnerStatus = LEFT
-            Inv->>SES: "the other skater can't make it - keep or cancel" email to the staying family
+            Bus->>N: LessonsChanged - the leaving family's batch
+            N->>SES: "now private - keep or cancel" email to the staying family (G-38)
         else late - inside the notice period
             API->>DB: leaver's seat → CANCELLED#35; line with their share of the fee (Phase 2),<br/>seatsTaken drops - shareCount and joinOrder unchanged, the staying skater keeps their share, not asked
         end
@@ -1801,7 +1808,6 @@ sequenceDiagram
     participant DB as DynamoDB
     participant Bus as EventBridge
     participant Inv as Invite λ
-    participant N as Change notifier λ
     participant SES as SES
     participant CW as CloudWatch
     Sch->>Sw: every hour (§8)
