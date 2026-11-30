@@ -120,6 +120,7 @@ ADR-023 (d10), ADR-025, ADR-026, ADR-031, ADR-033.*
 **Sixteen functions.** The end-of-day report, `sched-daily-report`, is Phase 2 (owner, 2026-11-11; §24).
 *A coach who is also a parent (owner, 2026-11-30; ADR-023):* a Cognito post-authentication trigger adds
 `Client`; `auth-post-confirmation` serves it too, telling the two apart by `triggerSource`, so still sixteen (owner, 2026-11-30; §15).
+*Amended 2026-11-30 (owner): both directions; on a coach-website sign-in it adds `Coach` to a family's account the same way (§15).*
 
 | Function | Trigger | Job |
 |---|---|---|
@@ -138,7 +139,7 @@ ADR-023 (d10), ADR-025, ADR-026, ADR-031, ADR-033.*
 | `sched-drift-check` | Scheduler, nightly | Checks for unfinished or missing schedule changes; hands a stuck batch to `consumer-schedule-change` to finish (2026-11-17). Writes nothing to the table itself. |
 | `sched-lesson-roller` | Scheduler, nightly; and January 1–7 (2026-11-16) | Keeps lesson times stored ~15 months ahead. Its second rule, `sched-year-close`, saves last year's figures for every coach (§12, §14). |
 | `sched-deadline-sweep` | Scheduler, hourly | Acts on shared-lesson deadlines (GSI4). |
-| `auth-post-confirmation` | Cognito post-confirmation, when a new account's email is verified; Cognito post-authentication (not built), told apart by `triggerSource` | Adds `Coach` or `Client`, chosen by the app client the person signed up through (ADR-023 d10); on a family-website sign-in carrying the note, adds `Client` to a coach's account (2026-11-30). |
+| `auth-post-confirmation` | Cognito post-confirmation, when a new account's email is verified; Cognito post-authentication (not built), told apart by `triggerSource` | Adds `Coach` or `Client`, chosen by the app client the person signed up through (ADR-023 d10); on a family-website sign-in carrying the note, adds `Client` to a coach's account (2026-11-30). *And on a coach-website sign-in carrying it, `Coach` to a family's account: the group for the app client signed in through (owner, 2026-11-30).* |
 
 **Outside the count**, not in the request path: the
 **dev scanner** (in dev's application stack); the **transform Lambda** (in the production
@@ -1408,10 +1409,16 @@ never sent.
   groups. Each website's sign-in opens its own side, and neither website links to the other. A coach
   signing in on the family website is asked whether they are also signing up as a skater; on Yes, a
   Cognito **post-authentication trigger** adds `Client`, only when the sign-in carries that note, came
-  through the family app client, and the account has `Coach` and not `Client`. It runs on every sign-in,
+  through the family app client~~, and the account has `Coach` and not `Client`~~. It runs on every sign-in,
   so it returns at once without the note; its errors page the owner (§19), and its cold start is
   measured on dev before it is built on. `auth-post-confirmation` takes this slot too and tells the two jobs apart by `triggerSource`
   (owner, 2026-11-30; `FeatureDecriptions/Coach Who Is Also a Parent.md`).
+  *Amended 2026-11-30 (owner): it works in both directions.* A family signing in on the coach website is asked whether
+  they are also signing up as a coach; on Yes the trigger adds `Coach`, and the coach sign-up's profile step opens
+  (§4). The trigger no longer checks "has `Coach` and not `Client`": with the note it adds the group for the app client
+  signed in through, the same rule as post-confirmation, so it keeps its one permission. Adding a group the account
+  already has changes nothing, and either group is open to anyone who signs up. When coach sign-up gains its licence
+  gate, this path must pass it too (ADR-016).
 - **One code email for everything Cognito sends** (ADR-016, amended 2026-11-06): sign-up, forgot
   password and a changed email all get Cognito's built-in verification message. There is **no
   custom message trigger**, so the email names no coach or family and states no expiry.
@@ -1966,7 +1973,7 @@ database-gate tests; reproducing an incident (masked build).
   money arithmetic; `requireActive` outcomes, the ownership condition, the `LinkedSkater`
   ArchUnit rule, the security event's content; each session limit and that a refreshed token
   keeps `auth_time`; every `api-coach` route, rinkside included, refuses no token and a `Client`
-  token (403), and every `api-client` route refuses a `Coach` token (403); each API refuses a token from the other website's app client (403), even with the right group (ADR-023 d9); a revoked access token gets 401 on every route, and Cognito unavailable gets 503, never a pass (ADR-023, 2026-11-25); the rinkside queue (survives reload, duplicate dropped, failed stays
+  token (403), and every `api-client` route refuses a `Coach` token (403); each API refuses a token from the other website's app client (403), even with the right group (ADR-023 d9); `auth-post-confirmation` gives a confirmed account `Coach` only through the coach app client and `Client` only through the family app client, and nothing in the request changes it (ADR-023 d10); *its post-authentication job (not built) does the same only with the note, returns at once without it, and neither trigger's event can take the other's job (2026-11-30)*; a revoked access token gets 401 on every route, and Cognito unavailable gets 503, never a pass (ADR-023, 2026-11-25); the rinkside queue (survives reload, duplicate dropped, failed stays
   visible, future time rejected, both outcomes); no recorded outcome is never a no-show (Payments, the lesson list and the
   unpaid reminder); multi-coach (per-coach `linkStatus`, clash warning, one coach's failure, a
   contact change reaching every coach); shared lessons (a seat never in another family's

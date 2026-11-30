@@ -66,6 +66,8 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
 - **Open question: How licensing works** — price, renewal, per coach or per organisation,
   where the gate sits, and above all **what happens to a coach's families when a licence
   lapses**. Nothing in the model expresses a suspended tenant. (ADR-016)
+  *Added 2026-11-30:* the gate must also cover a family account adding the coach side (`FeatureDecriptions/Coach Who
+  Is Also a Parent.md`, "Adding the coach side").
 - ~~**Open question: Coach code format and lifetime** — length, ambiguity-safe characters,
   expiry.~~ **Settled 2026-10-13 by the owner:** 8 random characters from a set with no
   look-alikes (`7K2Q-M9XT`), no part of the coach's name; never expires; the coach can rotate it
@@ -109,7 +111,7 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
   a skater; on Yes, a Cognito post-authentication trigger adds `Client` to their own account (cold
   starts to be tested on dev first, since the trigger runs on every sign-in). Still open: whether a
   coach can book lessons with themselves, MFA on the family side, the shared inbox, and
-  what closing one side does to the other, whether a family account can later become a coach (question 5),
+  what closing one side does to the other, ~~whether a family account can later become a coach (question 5)~~ *Settled 2026-11-30: yes, the mirror of the family side*,
   whether others ever see that a family is also a coach (question 9), ~~and whether the post-authentication
   trigger shares the post-confirmation function or is a new one (it changes the function count, ADR-001)~~ *Settled 2026-11-30: the same function, told apart by `triggerSource`; still sixteen*. See `FeatureDecriptions/Coach Who Is Also a Parent.md`.
   (ADR-016, ADR-023 d7, d9, d10)

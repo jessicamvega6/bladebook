@@ -2104,7 +2104,10 @@ jobs aren't events: Scheduler invokes each function directly, and each schedule 
 - **A new account gets its group when its email is confirmed** (ADR-023 d10). A Cognito
   post-confirmation trigger adds `Coach` to an account confirmed through the coach app client
   and `Client` to one confirmed through the family app client, so the first signed-in request,
-  the coach's profile or the family's registration, already carries its group.
+  the coach's profile or the family's registration, already carries its group. The same function
+  is also Cognito's post-authentication trigger (not built), for one account in both groups: on a
+  sign-in that asks for it, it adds the group for the website signed in on, so a coach can add the
+  family side and a family the coach side; told apart by `triggerSource` (owner, 2026-11-30).
 - **Cognito sends one code email** (ADR-016, amended 2026-11-06). Sign-up, forgot password and a
   changed email all get the user pool's built-in verification message, sent through SES. There is
   no custom message trigger, so the email names no coach or family and states no expiry

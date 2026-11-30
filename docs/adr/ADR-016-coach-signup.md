@@ -141,6 +141,12 @@ Cognito's hosted sign-in pages aren't used. Decision 3 still holds: Cognito owns
 and recovery, and BladeBook's servers never see a password. Its "no custom forgot-password form"
 is clarified below.
 
+**Note — 2026-11-30.** *Decided by the owner.* A family account can also become a coach: a family signing in on
+the coach website can say they are also signing up as a coach, and a Cognito post-authentication trigger adds
+`Coach` to their account; the profile step then opens as for any new coach (ADR-023 d10, amended;
+`FeatureDecriptions/Coach Who Is Also a Parent.md`). When coach sign-up gains its licence gate, this path must
+pass it too.
+
 ---
 
 ## Context
