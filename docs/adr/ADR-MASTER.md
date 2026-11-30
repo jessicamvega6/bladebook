@@ -1408,8 +1408,8 @@ never sent.
 - **A coach who is also a parent** (owner, 2026-11-26 and 2026-11-30; ADR-023): one account in both
   groups. Each website's sign-in opens its own side, and neither website links to the other. A coach
   signing in on the family website is asked whether they are also signing up as a skater; on Yes, a
-  Cognito **post-authentication trigger** adds `Client`, only when the sign-in carries that note, came
-  through the family app client~~, and the account has `Coach` and not `Client`~~. It runs on every sign-in,
+  Cognito **post-authentication trigger** adds `Client`, only when the sign-in carries that note and came
+  through the family app client. It runs on every sign-in,
   so it returns at once without the note; its errors page the owner (§19), and its cold start is
   measured on dev before it is built on. `auth-post-confirmation` takes this slot too and tells the two jobs apart by `triggerSource`
   (owner, 2026-11-30; `FeatureDecriptions/Coach Who Is Also a Parent.md`).
