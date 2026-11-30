@@ -31,8 +31,11 @@ import java.util.Optional;
  */
 public final class PaymentRepository {
 
-    /** A seat with its payment as stored. {@code paidVia} and {@code paidAt} only when paid. */
-    public record PaidSeat(Seat seat, Payment.Status status, Payment.Via paidVia, Instant paidAt) {
+    /**
+     * A seat with its payment as stored. {@code paidVia} and {@code paidAt} only when paid; {@code paidViaOther}, what
+     * "Other" was in the coach's words, only with {@code OTHER}.
+     */
+    public record PaidSeat(Seat seat, Payment.Status status, Payment.Via paidVia, Instant paidAt, String paidViaOther) {
     }
 
     private final TenantClients clients;
@@ -56,7 +59,7 @@ public final class PaymentRepository {
             for (Map<String, AttributeValue> m : r.items()) {
                 out.add(new PaidSeat(SeatItems.seat(m), Payment.of(FamilyItems.str(m, "paymentStatus")),
                         m.containsKey("paidVia") ? Payment.Via.valueOf(m.get("paidVia").s()) : null,
-                        m.containsKey("paidAt") ? Instant.parse(m.get("paidAt").s()) : null));
+                        m.containsKey("paidAt") ? Instant.parse(m.get("paidAt").s()) : null, FamilyItems.str(m, "paidViaOther")));
             }
             start = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
         } while (start != null);
@@ -77,27 +80,37 @@ public final class PaymentRepository {
     }
 
     /**
-     * Marks paid (from unpaid, or paid again to change how): {@code paidAt}, {@code markedPaidBy} and {@code paidVia}.
-     * {@code wasPaidAt} and {@code wasVia}: when the payment the coach saw was made and how; null when unpaid or not given.
+     * Marks paid (from unpaid, or paid again to change how): {@code paidAt}, {@code markedPaidBy}, {@code paidVia} and,
+     * with {@code OTHER}, {@code paidViaOther}; whichever of the last two isn't given is removed. {@code wasPaidAt} and
+     * {@code wasVia}: when the payment the coach saw was made and how; null when unpaid or not given.
      */
     public boolean markPaid(AccessContext ctx, String seatKey, Payment.Status was, Instant wasPaidAt, Payment.Via wasVia,
-                            Payment.Via via, Instant now) {
+                            Payment.Via via, String other, Instant now) {
         Map<String, AttributeValue> v = new HashMap<>(Map.of(":paid", FamilyItems.s("PAID"), ":by", FamilyItems.s(ctx.coachId())));
         String set = "SET paymentStatus = :paid, markedPaidBy = :by";
         if (was != Payment.Status.PAID) {
             set += ", paidAt = :at";
             v.put(":at", FamilyItems.s(now.toString()));
         }
-        String update = via == null ? set + " REMOVE paidVia, GSI3PK, GSI3SK" : set + ", paidVia = :via REMOVE GSI3PK, GSI3SK";
-        if (via != null) {
+        List<String> remove = new ArrayList<>(List.of("GSI3PK", "GSI3SK"));
+        if (via == null) {
+            remove.add("paidVia");
+        } else {
+            set += ", paidVia = :via";
             v.put(":via", FamilyItems.s(via.name()));
         }
-        return update(ctx, seatKey, was, wasPaidAt, wasVia, update, v);
+        if (via != Payment.Via.OTHER || other == null) {
+            remove.add("paidViaOther");
+        } else {
+            set += ", paidViaOther = :other";
+            v.put(":other", FamilyItems.s(other));
+        }
+        return update(ctx, seatKey, was, wasPaidAt, wasVia, set + " REMOVE " + String.join(", ", remove), v);
     }
 
     /** Waives an unpaid lesson: final, with no amount. */
     public boolean waive(AccessContext ctx, String seatKey, Instant now) {
-        return update(ctx, seatKey, Payment.Status.UNPAID, null, null, "SET paymentStatus = :w, waivedAt = :at, waivedBy = :by REMOVE paidVia, GSI3PK, GSI3SK",
+        return update(ctx, seatKey, Payment.Status.UNPAID, null, null, "SET paymentStatus = :w, waivedAt = :at, waivedBy = :by REMOVE paidVia, paidViaOther, GSI3PK, GSI3SK",
                 new HashMap<>(Map.of(":w", FamilyItems.s("WAIVED"), ":at", FamilyItems.s(now.toString()), ":by", FamilyItems.s(ctx.coachId()))));
     }
 
@@ -126,7 +139,7 @@ public final class PaymentRepository {
         }
     }
 
-    private static final String UNDO = "SET paymentStatus = :u, GSI3PK = :GSI3PK, GSI3SK = :GSI3SK REMOVE paidAt, markedPaidBy, paidVia";
+    private static final String UNDO = "SET paymentStatus = :u, GSI3PK = :GSI3PK, GSI3SK = :GSI3SK REMOVE paidAt, markedPaidBy, paidVia, paidViaOther";
 
     private static Map<String, AttributeValue> undoValues(AccessContext ctx, String seatKey) {
         String[] k = seatKey.split("#"); // SEAT#<date>#<startTime>#<studentId>

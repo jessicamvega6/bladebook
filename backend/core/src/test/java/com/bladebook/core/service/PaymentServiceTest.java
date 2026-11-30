@@ -102,6 +102,15 @@ class PaymentServiceTest {
     }
 
     @Test
+    void whatOtherWasIsKeptWithOtherAndDroppedOtherwise() {
+        assertThat(service.markPaid(dana, MONDAY, SIX, ava, "OTHER", " Zelle ").paidViaOther()).isEqualTo("Zelle");
+        assertThat(service.list(dana, MONDAY, MONDAY).rows().get(0).paidViaOther()).isEqualTo("Zelle");
+        assertThat(service.markPaid(dana, MONDAY, SIX, ava, "VENMO", "Zelle").paidViaOther()).isNull();
+        assertThat(service.markPaid(dana, MONDAY, SIX, ava, "OTHER", "check").paidViaOther()).isEqualTo("check");
+        assertThat(service.undo(dana, MONDAY, SIX, ava).paidViaOther()).isNull();
+    }
+
+    @Test
     void aLessonFromBeforeLastYearIsViewOnlyButAnUnpaidOneCanStillBeWaived() {
         service.markPaid(dana, MONDAY, SIX, ava, "VENMO");
         // 11:30 PM on December 31, 2027 in Chicago: 2026's lessons are still last year's, so still editable.
