@@ -1804,7 +1804,7 @@ new images.
 | Change batch header | With its lines | **Never earlier than its latest line** (only ever raised) |
 | Closed year's figures (`CLOSEDYEAR#`) | Never | Account lifecycle (2026-11-16; Phase 2's past years read them) |
 | Payment correction (`PAYCORRECTION#`) | Written | Lesson-record window (16 months). Once its year is saved, nothing reads it |
-| Booking, joined and ended markers (`BOOKED#`, `JOINED#`, `ENDED#`) | Written | 30 days; **not archived** (owner, 2026-11-30): a marker only exists to send one email |
+| Booking, joined and ended markers (`BOOKED#`, `JOINED#`, `ENDED#`) | Written | 30 days, then archived like any expired item: each records who booked, joined or ended what, and when (owner, 2026-11-30) |
 | Recurrence header | Written, and when its end date moves | `endDate` + lesson-record window (16 months) |
 | Rejected `PENDING` skater | — | **Deleted immediately** |
 | Profiles, links, `SKATER#`, `CODE#`, default schedule | Never | Account lifecycle; erasure on request from Phase 2 |
@@ -1813,11 +1813,11 @@ new images.
   2026-11-17), and never less. It is not the three-month booking window (§7). **The date-override
   window is 30 days.** The other windows (`SEATEND#`, cancellation and re-price lines) have no value
   until the legal review, so those items get no `expiresAt` and are kept. *Note 2026-11-30 (owner): the markers are
-  the exception, with a fixed 30-day window from when they are written (2026-11-25), and the archiver skips them.*
+  the exception, with a fixed 30-day window from when they are written (2026-11-25); the archive keeps them.*
 - **History screens say** lessons settled more than *N* months ago are archived and can be
   requested, *N* read from the retention setting.
 - **`consumer-ttl-archiver`** reads the stream, matches **only TTL removals** (`REMOVE` by the
-  DynamoDB service), *skips the booking, joined and ended markers (owner, 2026-11-30)*, and writes each old image to:
+  DynamoDB service), and writes each old image to:
 
   ```
   s3://bladebook-archive/coach=<coachId>/student=<studentId|none>/type=<itemType>/<yyyy-mm-dd>/<itemKeyHash>.json
