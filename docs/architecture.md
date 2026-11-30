@@ -95,7 +95,7 @@ flowchart TB
 
     subgraph Auth
         Cognito["Cognito User Pool<br/>groups: Coach / Client<br/>two app clients: coach website, family website"]
-        L_Group["λ auth-post-confirmation<br/>adds Coach or Client when the email is confirmed (ADR-023 d10)<br/>also the post-authentication trigger (not built):<br/>adds Client for a coach who is also a parent"]
+        L_Group["λ auth-post-confirmation<br/>adds Coach or Client when the email is confirmed (ADR-023 d10)<br/>also the post-authentication trigger:<br/>on a sign-in that asks for it, adds that website's group<br/>(a coach adds the family side, a family the coach side)"]
     end
 
     subgraph API["API Layer"]
@@ -138,7 +138,7 @@ flowchart TB
     WAF --> Cognito
     WAF --> APIGW
     APIGW --> Cognito
-    Cognito -->|email confirmed| L_Group
+    Cognito -->|email confirmed, or a sign-in<br/>asking for the other side| L_Group
     APIGW --> L_Api
     L_Api <--> DDB
 
@@ -617,6 +617,7 @@ erDiagram
         string currency
         int    forYear "the closed year it corrects"
         string undoneBy
+        number expiresAt "TTL, lesson-record window (16 months)"
     }
 ```
 
@@ -2114,6 +2115,39 @@ jobs aren't events: Scheduler invokes each function directly, and each schedule 
   is also Cognito's post-authentication trigger (not built), for one account in both groups: on a
   sign-in that asks for it, it adds the group for the website signed in on, so a coach can add the
   family side and a family the coach side; told apart by `triggerSource` (owner, 2026-11-30).
+
+**Adding the other side (one account in both groups; not built)**
+
+```mermaid
+sequenceDiagram
+    participant P as Person - a coach, or a family
+    participant W as The other side's website
+    participant Cog as Cognito
+    participant PC as auth-post-confirmation λ
+    participant API as That website's API
+    P->>W: sign in with their existing email and password<br/>(and the multi-factor authentication (MFA) code, if on)
+    W->>Cog: sign in through this website's app client
+    Cog->>PC: post-authentication trigger - no note
+    PC-->>Cog: returns at once, changes nothing
+    Cog-->>W: tokens, without this website's group
+    W->>API: first request
+    API-->>W: 403 - this sign-in can't use this website
+    W->>P: family website: "Are you a coach also signing up for BladeBook as a skater?"<br/>coach website: "Are you a skater or parent also signing up for BladeBook as a coach?"
+    alt No
+        W->>P: signed out, with today's message
+    else Yes
+        W->>Cog: sign in again with the note (ClientMetadata,<br/>on the password step and the MFA step)
+        Cog->>PC: post-authentication trigger - with the note
+        PC->>Cog: add the group for this app client<br/>(family website → Client, coach website → Coach)
+        Cog-->>W: tokens
+        W->>Cog: refresh tokens - they now carry the group
+        W->>API: first request
+        API-->>W: NO_ACCOUNT (family) or NO_PROFILE (coach)
+        W->>P: today's family registration, at the skaters step,<br/>or the coach sign-up's profile step
+    end
+    Note over W,API: Not built. The trigger runs on every sign-in: a failure or a run past 5 seconds<br/>blocks that sign-in, and its errors page the owner. Cold start measured on dev first.<br/>Asked on the coach website's own sign-in only, not the rinkside page (owner, 2026-11-30).
+```
+
 - **Cognito sends one code email** (ADR-016, amended 2026-11-06). Sign-up, forgot password and a
   changed email all get the user pool's built-in verification message, sent through SES. There is
   no custom message trigger, so the email names no coach or family and states no expiry

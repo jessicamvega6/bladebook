@@ -12,7 +12,7 @@ flowchart TB
 
     subgraph Auth
         Cognito["Cognito User Pool<br/>groups: Coach / Client<br/>two app clients: coach website, family website"]
-        L_Group["λ auth-post-confirmation<br/>adds Coach or Client when the email is confirmed (ADR-023 d10)<br/>also the post-authentication trigger (not built):<br/>adds Client for a coach who is also a parent"]
+        L_Group["λ auth-post-confirmation<br/>adds Coach or Client when the email is confirmed (ADR-023 d10)<br/>also the post-authentication trigger:<br/>on a sign-in that asks for it, adds that website's group<br/>(a coach adds the family side, a family the coach side)"]
     end
 
     subgraph API["API Layer"]
@@ -55,7 +55,7 @@ flowchart TB
     WAF --> Cognito
     WAF --> APIGW
     APIGW --> Cognito
-    Cognito -->|email confirmed| L_Group
+    Cognito -->|email confirmed, or a sign-in<br/>asking for the other side| L_Group
     APIGW --> L_Api
     L_Api <--> DDB
 
