@@ -696,7 +696,7 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 .bb .photo-pick .hint { flex: 1 1 200px; margin: 0; }
 .bb .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .bb .split--today { grid-template-columns: minmax(0, 1fr) minmax(0, 360px); }
-.bb .tlist__t { width: 44px; flex: none; font-weight: var(--w-bold); font-size: 13px; color: var(--text-2); }
+.bb .tlist__t { width: 66px; flex: none; white-space: nowrap; font-weight: var(--w-bold); font-size: 13px; color: var(--text-2); }
 .bb .card__foot { padding: 14px 20px 18px; }
 .bb .card--attn { border-color: var(--warning-border); }
 .bb .quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
@@ -717,10 +717,16 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 @media (max-width: 760px) {
   .bb .grid3, .bb .stats, .bb .stats:has(> .stat:nth-child(4)) { grid-template-columns: minmax(0, 1fr); }
   .bb .phead__actions { width: 100%; }
+  /* Phone: a page head's buttons wrap their text instead of pushing the page sideways (owner, 2026-11-16). */
+  .bb .phead__actions .btn { white-space: normal; height: auto; min-height: 40px; padding-top: 8px; padding-bottom: 8px; text-align: left; max-width: 100%; }
   .bb .wmain { padding: 20px 16px 40px; }
   .bb .wbar { flex-wrap: wrap; gap: 8px; padding: 12px 16px; }
   .bb .wbar__right { width: 100%; }
-  .bb .stepper { overflow-x: auto; }
+  .bb .stepper { gap: 6px; }
+  /* Phone: dots only, with the current step named; the other names stay for screen readers (owner, 2026-11-16). */
+  .bb .step:not(.step--current) .step__label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .bb .step--current .step__label { white-space: nowrap; }
+  .bb .step__line { flex: 1 1 12px; width: auto; min-width: 8px; }
   .bb .wcol > .card > .card__body { padding: 20px; }
   .bb .quick { grid-template-columns: minmax(0, 1fr); }
 }
@@ -858,6 +864,27 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 .bb .paytype { padding: 4px 0 12px; border-bottom: 1px solid var(--border); }
 .bb .paytype:last-of-type { border-bottom: 0; }
 .bb .paytype .field { margin-top: 4px; }
+
+/* Two-step sign-in (Batch 28): setup steps, the QR code and the setup key. */
+.bb .mfa-steps { display: flex; gap: 6px 14px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-3); }
+.bb .mfa-steps li { display: flex; align-items: center; gap: 6px; }
+.bb .mfa-steps li span { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-weight: var(--w-bold); background: var(--surface-2); color: var(--text-3); font-size: 11px; }
+.bb .mfa-steps li.is-now { color: var(--text); font-weight: var(--w-bold); }
+.bb .mfa-steps li.is-now span { background: var(--primary); color: var(--on-primary); }
+.bb .mfa-steps li.is-done span { background: var(--primary-soft); color: var(--primary-soft-text); }
+.bb .mfa-need { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-sm); background: var(--primary-tint); color: var(--primary-soft-text); }
+.bb .mfa-need div { display: flex; flex-direction: column; gap: 2px; }
+.bb .mfa-need span { color: var(--text-2); }
+.bb .mfa-scan { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 16px; align-items: start; }
+.bb .mfa-qr { width: 148px; height: 148px; border: 1px solid var(--border); border-radius: var(--r-sm); }
+.bb .mfa-how { margin: 0 0 8px; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.bb .mfa-key { border: 1px solid var(--border); border-radius: var(--r-sm); padding: 10px 14px; }
+.bb .mfa-key summary { cursor: pointer; font-weight: var(--w-bold); color: var(--link); }
+.bb .mfa-key__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 6px; }
+.bb .mfa-key__row code { font-size: 15px; letter-spacing: .04em; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .bb .mfa-scan { grid-template-columns: minmax(0, 1fr); justify-items: center; } }
+.bb .mfa-phone { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.bb .mfa-key .fine { margin: 0; }
 
 /* Students — roster and pending sign-ups. Harbor tokens only. */
 .bb .stu-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-2); font-size: 12px; font-weight: var(--w-bold); font-variant-numeric: tabular-nums; }
@@ -1128,7 +1155,7 @@ add('Family · Booking', 'Confirmation', '4 · Result', 1280, () => familyApp('B
   <div class="hero hero--success"><span class="hero__icon">${ic('check', 26)}</span><div><h1 class="h1">30 lessons booked for Mia</h1><p class="lede">A confirmation email is on its way. 2 dates couldn’t be booked — everything else is confirmed.</p></div></div>
   <div class="grid2">
     ${card(`<div class="series"><div class="series__title">${ic('repeat', 16)}Mondays · 9:30 AM</div><div class="series__sub">30 min · $50 · weekly, Sep 14 – Dec 28</div><div class="meter meter--ok"><span style="width:87.5%"></span></div><div class="series__foot"><b>14 booked</b><span>2 unavailable</span></div></div>`)}
-    ${card(`<div class="series"><div class="series__title">${ic('repeat', 16)}Mondays · 3:00 PM</div><div class="series__sub">60 min · $80 · weekly, Sep 14 – Dec 28</div><div class="meter meter--ok"><span style="width:100%"></span></div><div class="series__foot"><b>16 booked</b><span>All dates</span></div></div>`)}
+    ${card(`<div class="series"><div class="series__title">${ic('repeat', 16)}Mondays · 3:00 PM</div><div class="series__sub">60 min · $80 · weekly, Sep 14 – Dec 28</div><div class="meter meter--ok"><span style="width:100%"></span></div><div class="series__foot"><b>16 booked</b></div></div>`)}
   </div>
   ${card(`
     ${row(`<span class="roundicon roundicon--warn">${ic('x', 16)}</span>${rowTitle('Monday, Oct 12 · 9:30 AM', 'That time was taken or no longer exists.')}`, btn('Pick another time', 'secondary', { sm: true }))}
@@ -1262,14 +1289,14 @@ const coachSteps = (i) => i;
 add('Coach · Sign up', 'CoachAccount', '1 · Account', 1280, () => wizard('Coach sign up', COACH_STEPS, 0, card(`
   <h1 class="h1">Start coaching on BladeBook</h1><p class="lede">Scheduling, lessons and payment reminders in one place.</p>
   ${field('Your name, as families will see it', 'Dana Whitfield', { hint: 'Shown on your booking page and in every email families get.' })}
-  ${field('Login email', 'dana.whitfield@gmail.com', { hint: 'You’ll log in with this. Your daily report comes here.' })}
+  ${field('Login email', 'dana.whitfield@gmail.com', { hint: 'You’ll log in with this. Your morning email comes here.' })}
   ${field('Password', '•••••••••••', { focus: true })}
   ${pwRules()}
   ${btn('Create account', 'primary', { block: true, lg: true })}`),
   `<aside class="help"><div class="help__title">${ic('info', 16)}Setup takes four steps</div><ol class="numlist"><li>Create your account</li><li>Verify your login email with a code</li><li>How families reach and pay you</li><li>Confirm your business email <small>— skipped if it’s your login email</small></li></ol><div class="help__body">Then build your teaching week and share your coach code.</div></aside>`), 'Same wizard frame as family sign-up, so both sides of the product feel like one app.');
 
 add('Coach · Sign up', 'CoachVerify', '2 · Verify login email', 1280, () => verify('Coach sign up', COACH_STEPS, 1, 'dana.whitfield@gmail.com', '',
-  `<aside class="help"><div class="help__title">${ic('info', 16)}Two emails, maybe one</div><div class="help__body"><p><b>Login email</b> — private. You sign in with it; your daily report goes there. Verified now, with a code.</p><p><b>Business email</b> — the reply address families see. Same as login? Already verified. Different? It gets its own link.</p></div></aside>`), 'Identical verify pattern to families; the two-email explainer is structured rather than a wall of text.');
+  `<aside class="help"><div class="help__title">${ic('info', 16)}Two emails, maybe one</div><div class="help__body"><p><b>Login email</b> — private. You sign in with it; your morning email goes there. Verified now, with a code.</p><p><b>Business email</b> — the reply address families see. Same as login? Already verified. Different? It gets its own link.</p></div></aside>`), 'Identical verify pattern to families; the two-email explainer is structured rather than a wall of text.');
 
 const bizForm = (same) => card(`
   <h1 class="h1">How families reach you</h1><p class="lede">You can change any of this later from your profile.</p>
@@ -1445,7 +1472,7 @@ add('Coach · Week, payments & lessons', 'CoachPayments', '3 · Payments', 1280,
     <table class="table"><thead><tr><th>Skater</th><th>Lesson</th><th>Attendance</th><th class="r">Amount</th><th class="r"></th></tr></thead><tbody>
     ${[['MC', 'Mia C.', 'Wed, Sep 2 · 6:30 AM', ['Attended', 'success'], 50], ['LM', 'Leo M.', 'Fri, Sep 4 · 10:00 AM', ['No-show', 'danger'], 50], ['EA', 'Ella A.', 'Mon, Sep 7 · 7:00 AM', ['Not recorded', 'warning'], 50], ['PR', 'Priya R.', 'Mon, Sep 7 · 3:00 PM', ['Attended', 'success'], 80]].map(([a, n, t, [s, v], p]) => `<tr><td><span class="cellname">${avatar(a, 'sm')}${n}</span></td><td>${t}</td><td>${badge(s, v)}</td><td class="r money">$${p}</td><td class="r"><span class="cellbtns">${btn('Waive', 'ghost', { sm: true })}${btn('Mark paid', 'secondary', { sm: true, icon: 'check' })}</span></td></tr>`).join('')}
     </tbody></table>
-    <div class="card__note">${ic('info', 14)} No-shows show the full lesson price until you mark them paid or waived. Lessons in another currency are listed separately and never added together.</div>`, { pad: false })}`, { width: 'wide' }), 'A real table with a totals row up top; the date range is pre-filled to the current month instead of an empty list.');
+    <div class="card__note">${ic('info', 14)} A no-show shows what that skater owes for the lesson until you mark it paid or waived. Lessons in another currency are listed separately and never added together.</div>`, { pad: false })}`, { width: 'wide' }), 'A real table with a totals row up top; the date range is pre-filled to the current month instead of an empty list.');
 
 add('Coach · Week, payments & lessons', 'CoachLessonList', '4 · Lesson list — attendance', 1280, () => coachApp('Lessons', `
   ${pageHead('Lessons', 'Correct anything recorded at the rink. Corrections happen here, never in the rinkside app.')}
@@ -1548,7 +1575,7 @@ const dLong = iso => { const d = parseIso(iso); return `${DOW_LONG[d.getDay()]},
 const dFull = iso => { const d = parseIso(iso); return `${MON[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`; };
 const money = n => '$' + n.toLocaleString('en-US');
 const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const initials = n => n.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
 /** Lesson start compared with "now". */
 const isPast = l => l.iso < TODAY || (l.iso === TODAY && l.t + l.len <= NOW_MIN);
@@ -1921,7 +1948,7 @@ SCREENS.forgot = () => authShell(card(state.auth.step === 0 ? `
   <p class="fine center"><a class="link" data-act="forgotSend">Send a new code</a> · ${A_('login', 'Back to log in')}</p>`),
   help('No email?', 'Check spam for a message from BladeBook. The code goes to your <b>login</b> email, not your business email.'), { right: `Remembered it? <a class="link" href="${href('login')}">Log in</a>` });
 Object.assign(ACTIONS, {
-  login() { state.auth.error = ''; state.auth.notice = ''; go('today'); state.authed = true; },
+  login() { state.auth.error = ''; state.auth.notice = ''; if (state.profile.mfa) { mfaUi().wrong = false; go('login-code'); return; } go('today'); state.authed = true; },
   logout() { state.authed = false; state.auth = { step: 0, email: state.profile.loginEmail }; go('login'); },
   forgotSend() { state.auth.step = 1; state.screen = 'forgot'; },
   forgotDone() { state.auth.step = 0; state.auth.notice = 'Password changed. Log in with your new password.'; go('login'); },
@@ -1944,7 +1971,7 @@ SCREENS.signup = () => {
     <h1 class="h1">Start coaching on BladeBook</h1><p class="lede">Scheduling, lessons and payment reminders in one place.</p>
     <div class="grid2">${INP('su-first', 'First name', 'profile.first')}${INP('su-last', 'Last name', 'profile.last')}</div>
     <div class="hint">Shown on your booking page and in every email families get.</div>
-    ${INP('su-email', 'Login email', 'profile.loginEmail', { type: 'email', hint: 'You’ll log in with this. Your daily report comes here.' })}
+    ${INP('su-email', 'Login email', 'profile.loginEmail', { type: 'email', hint: 'You’ll log in with this. Your morning email comes here.' })}
     ${INP('su-pw', 'Password', 'auth.pw', { type: 'password', placeholder: 'At least 8 characters' })}
     ${pwRules()}
     ${B('Create account', 'primary', 'signupNext', { block: true, lg: true })}`),
@@ -1956,7 +1983,7 @@ SCREENS.signup = () => {
     ${codeBoxes(['3', '0', '7', '5', '', ''])}
     ${B('Verify email', 'primary', 'signupNext', { block: true, lg: true })}
     <p class="fine center"><a class="link" data-act="noop">Resend code</a> · <a class="link" data-act="signupBack">Change email</a></p>`, { cls: 'card--center' }),
-    help('Two emails, maybe one', '<p><b>Login email</b>: private. You sign in with it; your daily report goes there. Verified now, with a code.</p><p><b>Business email</b>: the reply address families see. Same as login? Already verified. Different? It gets its own link.</p>'),
+    help('Two emails, maybe one', '<p><b>Login email</b>: private. You sign in with it; your morning email goes there. Verified now, with a code.</p><p><b>Business email</b>: the reply address families see. Same as login? Already verified. Different? It gets its own link.</p>'),
     { steps: 1, ctx: 'Coach sign up', right: '' });
   if (step === 2) return authShell(card(`
     <h1 class="h1">How families reach you</h1><p class="lede">You can change any of this later from your profile.</p>
@@ -2010,22 +2037,24 @@ Object.assign(ACTIONS, {
 SCREENS.today = () => {
   const today = lessonsOn(TODAY);
   const ws = weekStart(TODAY), we = addDays(ws, 6);
-  const week = state.lessons.filter(l => l.sid && l.iso >= ws && l.iso <= we).flatMap(skatersIn);
+  // This week counts lesson times with a skater booked: a shared lesson once (owner, 2026-11-16); the amount is every share.
+  const weekTimes = state.lessons.filter(l => l.sid && l.iso >= ws && l.iso <= we), week = weekTimes.flatMap(skatersIn);
   const unpaid = state.lessons.filter(l => l.sid && isPast(l)).flatMap(skatersIn).filter(p => p.pay === 'UNPAID');
   const pend = pending();
   const next = today.find(l => l.sid && !isStarted(l));
-  const lessonRow = l => row(`<span class="tlist__t num">${fmtShortT(l.t)}</span>${l.sid ? avatar(initials(nameOf(l)), 'sm') : `<span class="roundicon">${ic('lock', 14)}</span>`}${rowTitle(l.sid ? esc(whoIn(l, false)) : 'Held slot', `${l.len} min${l.sid ? ' · ' + skatersIn(l).map(p => money(p.price)).join(' + ') : ' · not bookable'}${isShared(l) ? ' · shared lesson' : ''}`)}`,
+  const lessonRow = l => row(`<span class="tlist__t num">${fmtT(l.t)}</span>${l.sid ? avatar(initials(nameOf(l)), 'sm') : `<span class="roundicon">${ic('lock', 14)}</span>`}${rowTitle(l.sid ? esc(whoIn(l, false)) : 'Held slot', `${l.len} min${l.sid ? ' · ' + skatersIn(l).map(p => money(p.price)).join(' + ') : ' · not bookable'}${isShared(l) ? ' · shared lesson' : ''}`)}`,
     `${l === next ? badge('Next', 'primary') : ''}${l.sid ? skaterBadges(l) : ''}`, { cls: isStarted(l) && !(l === next) ? 'row--muted' : '' });
   const famSub = kids => kids.map(k => esc(k.name)).join(' & ') + ' · signed up ' + dShort(kids[0].since);
   return shell(`
     ${pageHead(`Good morning, ${esc(state.profile.first)}`, dLong(TODAY), B('Open week view', 'secondary', '', { href: href('calendar-week'), icon: 'calendar' }))}
     ${codePendingBanner()}
-    ${card(`<div class="rink-cta"><div class="rink-cta__text"><b>Heading to the rink?</b><span class="muted">Check skaters in from your phone at <span class="num">/coach/rinkside</span>, with the same email and password. The link is in your morning email too.</span></div>${B('Open the rinkside app', 'primary', '', { lg: true, icon: 'phone', href: '../../rinkside/demo/index.html' })}</div>`)}
+    ${card(`<div class="rink-cta"><div class="rink-cta__text"><b>Heading to the rink?</b><span class="muted">Check skaters in from your phone at <span class="num">/rinkside</span>, with the same email and password. The link is in your morning email too.</span></div>${B('Open the rinkside app', 'primary', '', { lg: true, icon: 'phone', href: '../../rinkside/demo/index.html' })}</div>`)}
     <div class="stats">
-      ${stat('This week', plural(week.length, 'lesson'), `${money(week.reduce((s, l) => s + l.price, 0))} booked`, 'calendar')}
+      ${stat('This week', plural(weekTimes.length, 'lesson'), `${money(week.reduce((s, l) => s + l.price, 0))} booked`, 'calendar')}
       ${stat('Unpaid', money(unpaid.reduce((s, l) => s + l.price, 0)), plural(unpaid.length, 'past lesson'), 'card')}
       ${stat('Waiting for approval', plural(pend.length, 'skater'), pend.length ? families(pend).join(', ') : 'Nobody waiting', 'users')}
     </div>
+    ${codeCardA()}
     <div class="split split--today">
       ${card(today.length ? today.map(lessonRow).join('') + `<div class="card__note">${ic('info', 14)} Attendance comes from the rinkside app. Fix a mistake on ${A_('lessons', 'Lessons')}.</div>`
         : `<div class="pempty"><span class="pempty__icon">${ic('calendar', 22)}</span><b>No lessons today</b><span class="muted">Your next lesson is on Friday.</span></div>`,
@@ -2052,8 +2081,8 @@ PRESETS.push(
   { id: 'CoachBusinessSame', file: 'signup-3-business-same', group: 'Sign up', title: '3 · Business details — same email', note: 'From CoachBusinessSame.', setup: st => { st.screen = 'signup'; st.auth.signup = 2; st.auth.bizSame = true; } },
   { id: 'CoachConfirm', file: 'signup-4-confirm-email', group: 'Sign up', title: '4 · Confirm business email', note: 'From CoachConfirm. The coach code is shown as Not working yet: it starts working once the link is clicked (ADR-016, amended 2026-11-06).', setup: st => { st.screen = 'signup'; st.auth.signup = 3; st.profile.codePending = true; } },
   { id: 'CoachAllSet', file: 'signup-5-all-set', group: 'Sign up', title: '5 · All set', note: 'From CoachAllSet.', setup: st => { st.screen = 'signup'; st.auth.signup = 4; st.auth.bizSame = true; } },
-  { id: 'CoachTodayCodePending', file: 'today-code-pending', group: 'Dashboard', title: 'Today — coach code not working yet', note: 'New (ADR-016, amended 2026-11-06). Dana chose a different business email at sign-up and went to her dashboard without clicking the link. Her coach code doesn’t work until she does: the CODE# item is written only once the address is confirmed. The banner says so, with Resend link, Change address and Use my login email instead (which makes the code work at once).', setup: st => { st.screen = 'today'; st.profile.codePending = true; } },
-  { id: 'CoachToday', file: 'today', group: 'Dashboard', title: 'Today', note: 'New. The spec’s dashboard: a large link to the rinkside app (owner, 2026-10-13), today’s lessons (Sam and Leo share the 6:00), the numbers a coach checks, new families to approve, and a button to every page, including the financial summary.', setup: st => { st.screen = 'today'; } },
+  { id: 'CoachTodayCodePending', file: 'today-code-pending', group: 'Dashboard', title: 'Today — coach code not working yet', note: 'New (ADR-016, amended 2026-11-06). Dana chose a different business email at sign-up and went to her dashboard without clicking the link. Her coach code doesn’t work until she does: the CODE# item is written only once the address is confirmed. The banner says so, with Resend link, Change address and Use my login email instead (which makes the code work at once). The coach code card under the figures says Not working yet (owner, 2026-11-16).', setup: st => { st.screen = 'today'; st.profile.codePending = true; } },
+  { id: 'CoachToday', file: 'today', group: 'Dashboard', title: 'Today', note: 'New. The spec’s dashboard: a large link to the rinkside app (owner, 2026-10-13), today’s lessons (Sam and Leo share the 6:00), the numbers a coach checks (This week counts lesson times, a shared lesson once; owner, 2026-11-16), the coach code card under them (owner, 2026-11-16), new families to approve, and a button to every page, including the financial summary. Times read 1:00 PM (owner, 2026-11-16).', setup: st => { st.screen = 'today'; } },
 );
 
 
@@ -2109,7 +2138,8 @@ Object.assign(ACTIONS, {
   calOpenDay(iso) { const c = calUi(); c.day = iso; c.week = weekStart(iso); go('calendar-day'); },
   calOpenWeek(iso) { const c = calUi(); c.week = weekStart(iso); c.day = iso; go('calendar-week'); },
   calCancelOne(id, back) { const l = state.lessons.find(x => x.id === id); calStartCancel([id], back, `${whoIn(l)}’s lesson`); },
-  calCancelDay(iso, back) { calStartCancel(calFuture(iso).map(l => l.id), back, dDow(iso)); },
+  // Cancel day: every booked lesson and open time still to come that day (owner, 2026-11-20).
+  calCancelDay(iso, back) { calStartCancel(calFuture(iso).map(l => l.id), back, dDow(iso)); calUi().open = calOpenFuture(iso); },
   calCancelRest() {
     const c = calUi(), r = calRestOfWeek(c.week);
     calStartCancel(r.lessons.map(l => l.id), 'calendar-week', 'the rest of the week');
@@ -2129,7 +2159,7 @@ Object.assign(ACTIONS, {
       if (c.hold[l.id]) { Object.assign(l, { sid: null, status: 'COACH_HELD', price: 0, pay: null, recurring: false }); delete l.with; delete l.invited; }
       else state.lessons = state.lessons.filter(x => x !== l);
     }
-    const open = c.weekAll ? c.open : [];
+    const open = c.open;
     for (const o of open) state.lessons.push({ id: `h-${o.iso}-${o.t}`, sid: null, iso: o.iso, t: o.t, len: o.len, price: 0, status: 'COACH_HELD', pay: null });
     const held = sel.filter(l => c.hold[l.id]).length;
     c.sel = []; c.hold = {}; c.open = []; c.weekAll = false;
@@ -2178,13 +2208,13 @@ SCREENS['calendar-week'] = () => {
       const kind = !l ? 'open' : l.sid ? '' : 'held';
       const cls = `wl${kind ? ' wl--' + kind : ''}${past ? ' wl--past' : ''}`;
       const name = !l ? 'Open' : l.sid ? esc(whoIn(l)) : 'Held';
-      const inner = `<span class="wl__t">${fmtShortT(s.t)}${s.len !== 30 ? ` · ${s.len}m` : ''}</span><span class="wl__n">${name}</span>`;
+      const inner = `<span class="wl__t">${fmtT(s.t)}${s.len !== 30 ? ` · ${s.len}m` : ''}</span><span class="wl__n">${name}</span>`;
       return calCancellable(l)
         ? `<button type="button" class="${cls} cal-wl" title="Cancel ${esc(whoIn(l, false))}’s lesson"${actAttr('calCancelOne', [l.id, 'calendar-week'])}>${inner}</button>`
         : `<div class="${cls}">${inner}</div>`;
     }).join('');
     const empty = sp && sp.kind === 'timeoff' ? `Time off<br><small>${esc(sp.name)}</small>` : 'No lessons';
-    return `<div class="week__col${colCls}"><button type="button" class="week__head cal-head"${actAttr('calOpenDay', [iso])}><span>${DOW[dowOf(iso)]}</span><b>${parseIso(iso).getDate()}</b>${iso === TODAY ? '<em>Today</em>' : ''}</button>${sp && sp.kind === 'special' ? `<div class="cal-colnote">${esc(sp.name)}</div>` : ''}<div class="week__body">${items || `<div class="week__empty">${empty}</div>`}</div>${fut.length ? `<button type="button" class="week__cancel"${actAttr('calCancelDay', [iso, 'calendar-week'])}>Cancel day</button>` : ''}</div>`;
+    return `<div class="week__col${colCls}"><button type="button" class="week__head cal-head"${actAttr('calOpenDay', [iso])}><span>${DOW[dowOf(iso)]}</span><b>${parseIso(iso).getDate()}</b>${iso === TODAY ? '<em>Today</em>' : ''}</button>${sp && sp.kind === 'special' ? `<div class="cal-colnote">${esc(sp.name)}</div>` : ''}<div class="week__body">${items || `<div class="week__empty">${empty}</div>`}</div>${fut.length || calOpenFuture(iso).length ? `<button type="button" class="week__cancel"${actAttr('calCancelDay', [iso, 'calendar-week'])}>Cancel day</button>` : ''}</div>`;
   }).join('');
   const thisWeek = ws === weekStart(TODAY), r = calRestOfWeek(ws);
   const restBtn = r.first ? B(`Cancel rest of week: ${calRange(r.first, r.last)} (${plural(r.lessons.length, 'lesson')}, ${plural(r.open.length, 'open time')})`, 'danger-outline', 'calCancelRest', { icon: 'calOff' }) : '';
@@ -2215,7 +2245,7 @@ SCREENS['calendar-day'] = () => {
       `${calViewSeg(2)}<div class="btngroup"><button type="button" class="iconbtn" aria-label="Previous day"${actAttr('calDay', [-1])}>${ic('chevL', 18)}</button>${B('Today', 'secondary', 'calDayToday', { sm: true })}<button type="button" class="iconbtn" aria-label="Next day"${actAttr('calDay', [1])}>${ic('chevR', 18)}</button></div>`,
       `<a class="link" href="${href('calendar-week')}" data-act="calOpenWeek" data-arg='${esc(JSON.stringify([iso]))}'>${ic('arrowL', 14)} Week of ${dShort(weekStart(iso))}</a>`)}
     ${sp && sp.kind === 'special' ? banner('info', `Special schedule: ${esc(sp.name)}`, `${dShort(sp.sd)} – ${dShort(sp.ed)}. These times replace your weekly schedule.`) : ''}
-    ${card(slots.length ? rows : empty, { pad: false, title: slots.length ? 'Every time on this day' : '', action: fut.length ? B('Cancel this day', 'danger-outline', 'calCancelDay', { sm: true, icon: 'calOff', args: [iso, 'calendar-day'] }) : '' })}`, { width: 'wide' });
+    ${card(slots.length ? rows : empty, { pad: false, title: slots.length ? 'Every time on this day' : '', action: fut.length || calOpenFuture(iso).length ? B('Cancel this day', 'danger-outline', 'calCancelDay', { sm: true, icon: 'calOff', args: [iso, 'calendar-day'] }) : '' })}`, { width: 'wide' });
 };
 
 /* ---------- Cancel preview ---------- */
@@ -2223,11 +2253,11 @@ SCREENS['cancel-preview'] = () => {
   const c = calUi();
   const sel = state.lessons.filter(l => c.sel.includes(l.id) && calCancellable(l));
   const backLabel = { 'calendar-week': `Week of ${dShort(c.week)}`, 'calendar-day': dLong(c.day), 'calendar-month': 'Calendar' }[c.back] || 'Back';
-  if (!sel.length && !(c.weekAll && c.open.length)) return shell(`${pageHead('Nothing to cancel', 'These lessons have already started or were cancelled.', '', `<a class="link" data-act="calBack" href="#">${ic('arrowL', 14)} ${backLabel}</a>`)}`);
+  if (!sel.length && !c.open.length) return shell(`${pageHead('Nothing to cancel', 'These lessons have already started or were cancelled.', '', `<a class="link" data-act="calBack" href="#">${ic('arrowL', 14)} ${backLabel}</a>`)}`);
   const fams = families(sel.flatMap(l => skatersIn(l).map(p => student(p.sid))));
   const shared = sel.filter(isShared);
   const held = sel.filter(l => c.hold[l.id]).length;
-  const open = c.weekAll ? c.open : [];
+  const open = c.open;
   const dates = [...sel.map(l => l.iso), ...open.map(o => o.iso)].sort();
   const span = calRange(dates[0], dates[dates.length - 1]);
   const heldBadge = badge('Held closed', 'neutral', 'lock');
@@ -2291,6 +2321,11 @@ const mpRangeBar = (fromPath, toPath, idp, extra = '') => {
 const PAY_BADGE = { PAID: ['Paid', 'success', 'check'], WAIVED: ['Waived', 'neutral'], UNPAID: ['Unpaid', 'warning'] };
 const payBadge = l => { const [t, v, i] = PAY_BADGE[l.pay]; return badge(t, v, i); };
 const mpLesson = id => state.lessons.find(l => l.id === id);
+/* A lesson dated before January 1 of last year is view only (G-39, Batch 27; owner 2026-11-15): no Mark paid, no change to how
+   they paid, no Undo. An unpaid one can still be waived (owner, 2026-11-16), so it can be settled. */
+const MP_EDITABLE_FROM = `${+TODAY.slice(0, 4) - 1}-01-01`;
+const mpViewOnly = l => l.iso < MP_EDITABLE_FROM;
+const MP_VIEW_ONLY_HINT = `Lessons from before January 1, ${MP_EDITABLE_FROM.slice(0, 4)} can be viewed but not changed.`;
 /** The object holding one skater's attendance and payment: the lesson itself (k = -1) or its entry in l.with. */
 const mpPart = (id, k = -1) => { const l = mpLesson(id); return !l ? null : k < 0 ? l : (l.with || [])[k] || null; };
 const mpSharedWith = p => isShared(p.lesson) ? `<small class="mp-sub">${ic('users', 12)} Shared with ${skatersIn(p.lesson).filter(x => x.sid !== p.sid).map(x => esc(shortName(student(x.sid).name))).join(', ')}</small>` : '';
@@ -2352,12 +2387,17 @@ SCREENS.payments = () => {
   const list = ui.filter === 0 ? unpaid : all;
   const rowsHtml = list.map(l => {
     const s = student(l.sid);
+    const old = mpViewOnly(l);
     const acts = l.pay === 'UNPAID'
-      ? `${B('Waive', 'ghost', 'mpWaiveAsk', { sm: true, args: [l.id, l.k] })}${B('Mark paid', 'secondary', 'mpPaidOpen', { sm: true, icon: 'check', args: [l.id, l.k] })}`
-      // Waived is final (ADR-003; R7, owner 2026-11-09): no Undo, and Waive always asks first. Paid can still be undone.
-      : l.pay === 'WAIVED' ? '<span class="muted">Final</span>' : `${B('Undo', 'ghost', 'mpUndo', { sm: true, icon: 'undo', args: [l.id, l.k] })}`;
-    // How they paid sits under the Paid badge and can be changed afterwards. Waived lessons have none.
-    const how = l.pay !== 'PAID' ? '' : `<small class="mp-how">${l.paidBy ? `${PAID_BY_LABEL[l.paidBy]} · ` : ''}<a class="link" data-act="mpHowOpen" data-arg='${esc(JSON.stringify([l.id, l.k]))}'>${l.paidBy ? 'Change' : 'Add how they paid'}</a></small>`;
+      ? `${B('Waive', 'ghost', 'mpWaiveAsk', { sm: true, args: [l.id, l.k] })}${old ? '' : B('Mark paid', 'secondary', 'mpPaidOpen', { sm: true, icon: 'check', args: [l.id, l.k] })}`
+      // Waived is final (ADR-003; R7, owner 2026-11-09): no Undo, and Waive always asks first. Paid can still be undone,
+      // unless it's from before last year (Batch 27).
+      : l.pay === 'WAIVED' ? '<span class="muted">Final</span>'
+        : old ? `<span class="muted" title="${esc(MP_VIEW_ONLY_HINT)}">View only</span>`
+        : `${B('Undo', 'ghost', 'mpUndo', { sm: true, icon: 'undo', args: [l.id, l.k] })}`;
+    // How they paid sits under the Paid badge and can be changed afterwards. Waived lessons have none. A view-only
+    // lesson shows it without Change.
+    const how = l.pay !== 'PAID' ? '' : old ? (l.paidBy ? `<small class="mp-how">${PAID_BY_LABEL[l.paidBy]}</small>` : '') : `<small class="mp-how">${l.paidBy ? `${PAID_BY_LABEL[l.paidBy]} · ` : ''}<a class="link" data-act="mpHowOpen" data-arg='${esc(JSON.stringify([l.id, l.k]))}'>${l.paidBy ? 'Change' : 'Add how they paid'}</a></small>`;
     return `<tr${statusOf(l) === 'NOT_RECORDED' ? ' class="mp-attn"' : ''}><td><span class="cellname">${avatar(initials(s.name), 'sm')}<span>${esc(s.name)}${s.rel !== 'Self' ? `<small class="mp-sub">${esc(s.client)}</small>` : ''}${mpSharedWith(l)}</span></span></td>
       <td class="num">${dDow(l.iso)} · ${fmtT(l.t)}</td><td>${statusBadge(l)}</td><td class="r money">${money(l.price)}</td><td>${payBadge(l)}${how}</td><td class="r"><span class="cellbtns">${acts}</span></td></tr>`;
   }).join('');
@@ -2372,7 +2412,7 @@ SCREENS.payments = () => {
       ${stat('Not recorded', String(nr.length), nr.length ? `<a class="link" href="${href('lessons')}">Check attendance</a>` : 'All recorded', 'alert')}
       ${stat('Paid', money(paid.reduce((s, l) => s + l.price, 0)), plural(paid.length, 'lesson'), 'check')}
     </div>
-    ${card(table + `<div class="card__note">${ic('info', 14)} A no-show shows the full lesson price until you mark it paid or waived. Upcoming lessons aren’t listed until they’ve happened. Each skater in a shared lesson pays for themselves. How a family paid is for your records only; families don’t see it. All amounts are in ${state.profile.currency}.</div>`,
+    ${card(table + `<div class="card__note">${ic('info', 14)} A no-show shows what that skater owes for the lesson until you mark it paid or waived. Upcoming lessons aren’t listed until they’ve happened. Each skater in a shared lesson pays for themselves. How a family paid is for your records only; families don’t see it. All amounts are in ${state.profile.currency}.</div>`,
       { title: ui.filter === 0 ? 'Unpaid lessons' : 'All lessons', sub: `${dFull(ui.from)} – ${dFull(ui.to)}`, pad: false })}`, { width: 'wide' });
 };
 Object.assign(ACTIONS, {
@@ -2414,12 +2454,9 @@ MODALS.mpHow = m => {
 /* ================= Financial summary (MVP feature 16) =================
    Gross is money received: lessons marked paid, plus missed-lesson fees actually collected (a no-show marked paid).
    Waived and unpaid lessons are left out; the year is the calendar year (Open-Pending §3, settled 2026-10-12).
-   BladeBook calculates rink fees, but how is open (docs/Q_Rink-Fees.md). Each rink's terms are added by the developer when
-   BladeBook reaches that rink, and the coach can't change them or enter what they paid (owner, 2026-10-12: B18, B19).
-   This page shows one reading of the rest: figure skating is 15% of each month's gross or $500 a month, the coach's
-   choice (Kim Q1–2), and a lesson counts in the month it was taught (Q6). */
+   Rink fees are Phase 2 (owner, 2026-11-12): working them out needs answers from outside BladeBook (docs/Q_Rink-Fees.md).
+   MVP shows gross only and says rink fee calculation is coming (ADR-030 amendment 2026-11-12). */
 const FIN_YEAR = TODAY.slice(0, 4);
-const FIN_TERMS = { percent: 0.15, flat: 500, hockeyHour: 10 };
 const finMonths = () => {
   const out = [];
   for (let m = 0; m <= parseIso(TODAY).getMonth(); m++) {
@@ -2427,8 +2464,7 @@ const finMonths = () => {
     const parts = state.lessons.filter(l => l.sid && l.iso.startsWith(ym) && isPast(l)).flatMap(skatersIn);
     const paid = parts.filter(p => p.pay === 'PAID');
     const gross = paid.reduce((s, p) => s + p.price, 0);
-    const calc = !parts.length ? 0 : state.profile.rinkPlan === 'flat' ? FIN_TERMS.flat : Math.round(gross * FIN_TERMS.percent);
-    out.push({ ym, m, parts, paid, gross, fee: calc, unpaid: parts.filter(p => p.pay === 'UNPAID').reduce((s, p) => s + p.price, 0), waived: parts.filter(p => p.pay === 'WAIVED').reduce((s, p) => s + p.price, 0) });
+    out.push({ ym, m, parts, paid, gross, unpaid: parts.filter(p => p.pay === 'UNPAID').reduce((s, p) => s + p.price, 0), waived: parts.filter(p => p.pay === 'WAIVED').reduce((s, p) => s + p.price, 0) });
   }
   return out;
 };
@@ -2437,52 +2473,44 @@ const finMonths = () => {
 MODALS.finExport = () => { const y = state.ui.finYear || 0; return `
   <div class="dialog__icon">${ic('arrowR', 22)}</div>
   <h2 class="h2">Download a summary</h2>
-  <p class="fine">A CSV file with one row per month: gross received, rink fees and net, plus the year’s totals. No skater names.</p>
+  <p class="fine">A CSV file with one row per month: gross received and the number of paid lessons, plus the year’s totals. No skater names.</p>
   <div class="fieldset"><div class="label">Year</div>${SEG([`${FIN_YEAR} so far`, String(FIN_YEAR - 1)], y, 'finExportYear', [], { block: true })}
     <div class="hint">${y ? `${FIN_YEAR - 1} is closed, so its figures won’t change.` : 'Calculated from the lessons you’ve marked as paid.'}</div></div>
   <div class="dialog__actions">${B('Cancel', 'secondary', 'closeModal')}${B('Download CSV', 'primary', 'finExport')}</div>`; };
 SCREENS.finances = () => {
-  const p = state.profile, months = finMonths(), cur = state.profile.currency;
-  const sum = k => months.reduce((s, x) => s + x[k], 0);
-  const gross = sum('gross'), fees = sum('fee'), lessons = months.reduce((s, x) => s + x.paid.length, 0);
+  const months = finMonths(), cur = state.profile.currency;
+  const gross = months.reduce((s, x) => s + x.gross, 0), lessons = months.reduce((s, x) => s + x.paid.length, 0);
+  const unpaid = months.reduce((s, x) => s + x.unpaid, 0);
   const firstWith = months.findIndex(x => x.parts.length);
-  const before = firstWith > 0 ? `<tr class="fin-none"><td>${MON_LONG[0]} – ${MON_LONG[firstWith - 1]}</td><td colspan="3" class="muted">No lessons in BladeBook</td></tr>` : '';
+  const before = firstWith > 0 ? `<tr class="fin-none"><td>${MON_LONG[0]} – ${MON_LONG[firstWith - 1]}</td><td colspan="2" class="muted">No lessons in BladeBook</td></tr>` : '';
   const rowsHtml = months.slice(Math.max(firstWith, 0)).map(x => {
     const isNow = x.ym === TODAY.slice(0, 7);
-    const feeCell = `<b class="money">${money(x.fee)}</b><small class="mp-sub">Calculated${isNow ? ' so far' : ''}</small>`;
     return `<tr><td><b>${MON_LONG[x.m]}</b>${isNow ? `<small class="mp-sub">To ${dShort(TODAY)}</small>` : ''}</td>
       <td class="num">${plural(x.paid.length, 'lesson')}${x.unpaid ? `<small class="mp-sub">${money(x.unpaid)} still unpaid</small>` : ''}</td>
-      <td class="r money">${money(x.gross)}</td><td>${feeCell}</td></tr>`;
+      <td class="r money">${money(x.gross)}</td></tr>`;
   }).join('');
-  const plan = p.rinkPlan === 'flat' ? 1 : 0;
-  const blocksOn = ice => BLOCKS.filter(b => b.ice === ice).map(b => esc(b.name));
   return shell(`
     ${pageHead('Financial summary', `Your ${FIN_YEAR} figures so far, for your taxes. Gross is money you’ve received.`,
       `${B('Download summary', 'secondary', 'finExportOpen', { icon: 'arrowR' })}<span class="mp-phase">${B('Past years', 'secondary', '', { icon: 'calendar', disabled: true })}${badge('Phase 2', 'neutral')}</span>`, crumb('payments', 'Payments'))}
-    ${banner('info', 'Based on lessons you’ve marked as paid', 'These figures are calculated from the lessons you’ve marked as paid. A lesson you haven’t marked paid isn’t included. A finished year is closed: marking one of its lessons paid later doesn’t change it.')}
-    ${banner('warning', 'How rink fees are worked out isn’t decided yet', `BladeBook calculates them from ${esc(RINK_SHORT)}’s terms. These figures are one reading of those terms; the open questions are in docs/Q_Rink-Fees.md.`)}
+    ${banner('info', 'Based on lessons you’ve marked as paid', 'These figures are calculated from the lessons you’ve marked as paid. A lesson you haven’t marked paid isn’t included. A finished year is closed: a lesson from it marked paid later counts in the month you mark it, labelled with its year.')}
     <div class="stats">
       ${stat(`Gross, ${FIN_YEAR} to date`, money(gross), `${plural(lessons, 'lesson')} marked paid`, 'card')}
-      ${stat(`Rink fees, ${FIN_YEAR} to date`, money(fees), 'Tax deductible', 'pin')}
-      ${stat('After rink fees', money(gross - fees), `Jan 1 – ${dShort(TODAY)}`, 'trend')}
+      ${stat('Still unpaid', money(unpaid), 'Not in gross until marked paid', 'alert')}
     </div>
     <div class="split fin-split">
-      ${card(`<div class="mp-tablewrap"><table class="table fin-table"><thead><tr><th>Month</th><th>Paid lessons</th><th class="r">Gross received</th><th>Rink fee</th></tr></thead><tbody>${before}${rowsHtml}</tbody>
-        <tfoot><tr><td><b>${FIN_YEAR} to date</b></td><td class="num">${plural(lessons, 'lesson')}</td><td class="r money">${money(gross)}</td><td><b class="money">${money(fees)}</b></td></tr></tfoot></table></div>
+      ${card(`<div class="mp-tablewrap"><table class="table fin-table"><thead><tr><th>Month</th><th>Paid lessons</th><th class="r">Gross received</th></tr></thead><tbody>${before}${rowsHtml}</tbody>
+        <tfoot><tr><td><b>${FIN_YEAR} to date</b></td><td class="num">${plural(lessons, 'lesson')}</td><td class="r money">${money(gross)}</td></tr></tfoot></table></div>
         <div class="card__note">${ic('info', 14)} Gross counts lessons marked paid, including a missed-lesson fee once you’ve collected it (mark the no-show paid). Unpaid and waived lessons aren’t counted. A lesson counts in the month it was taught. Amounts are in ${cur}.</div>`,
-        { title: 'Month by month', sub: `${esc(RINK_SHORT)} · ${p.rinkPlan === 'flat' ? '$500 a month' : '15% of each month’s gross'}`, pad: false })}
+        { title: 'Month by month', sub: `January – ${MON_LONG[parseIso(TODAY).getMonth()]} ${FIN_YEAR}`, pad: false })}
       <div class="stack">
-        ${card(`
-          <div class="fieldset"><div class="label">Figure skating</div>${SEG(['15% of gross each month', '$500 a month'], plan, 'finPlan', [], { block: true })}<div class="hint">Your choice of the two. You coach ${esc(p.sport.toLowerCase())}, so this is what BladeBook uses.</div></div>
-          ${kv('Hockey', '$10 an hour')}
-          <div class="fieldset fin-ice"><div class="label">Ice at this rink</div>${ICE_TYPES.map(t => `<div class="fin-ice__row"><span>${esc(t)}</span><small class="mp-sub">${blocksOn(t).length ? 'Your ' + blocksOn(t).join(', ') : 'Not on your schedule'}</small></div>`).join('')}</div>`,
-          { title: `${esc(RINK_SHORT)} terms`, sub: 'What the rink charges you. BladeBook keeps each rink’s terms and adds them when it reaches a new rink. Phase 1 has one rink.' })}
-        ${help('Rink fees are tax deductible', 'Download a summary for your tax records or your tax preparer: one row per month, no skater names. Seeing past years on screen, and a lesson-by-lesson export, come in Phase 2.')}
+        ${card(`<p class="fine">${badge('Coming in Phase 2', 'neutral')}</p>
+          <p class="fine">Rink fee calculation is coming. BladeBook will work out what you owe ${esc(RINK_SHORT)} each month from the rink’s terms, and add it to this page and your download.</p>`,
+          { title: 'Rink fees' })}
+        ${help('For your tax records', 'Download a summary for your records or your tax preparer: one row per month, no skater names. Seeing past years on screen, and a lesson-by-lesson export, come in Phase 2.')}
       </div>
     </div>`, { width: 'wide' });
 };
 Object.assign(ACTIONS, {
-  finPlan(i) { state.profile.rinkPlan = i === 1 ? 'flat' : 'percent'; },
   finExportOpen() { state.ui.finYear = 0; state.modal = { kind: 'finExport' }; },
   finExportYear(i) { state.ui.finYear = i; },
   finExport() { state.modal = null; state.flash = `Saved bladebook-summary-${FIN_YEAR - (state.ui.finYear || 0)}.csv.`; },
@@ -2503,7 +2531,7 @@ SCREENS.profile = () => {
     ${card(`
       <div class="grid2">${INP('pf-first', 'First name', 'profile.first')}${INP('pf-last', 'Last name', 'profile.last')}</div>
       <div class="hint">Shown on your booking page and in every email families get.</div>
-      <div class="grid2">${INP('pf-phone', 'Phone', 'profile.phone', { type: 'tel', hint: 'Families see it only if you switch it on under Visibility.' })}${SEL('pf-tz', 'Time zone', 'profile.tz', TIMEZONES.map(z => [z, z]), { hint: 'Lesson times and your daily report use it.' })}</div>
+      <div class="grid2">${INP('pf-phone', 'Phone', 'profile.phone', { type: 'tel', hint: 'Families see it only if you switch it on under Visibility.' })}${SEL('pf-tz', 'Time zone', 'profile.tz', TIMEZONES.map(z => [z, z]), { hint: 'Lesson times and your emails use it.' })}</div>
       <div class="fieldset"><div class="label">Profile photo ${badge('Phase 2', 'neutral')}</div>
         <div class="mp-photo">${avatar(initials(p.first + ' ' + p.last), 'lg')}<div class="mp-photo__text"><b>Your initials</b><span class="hint">Families see your initials. Adding a photo comes in Phase 2.</span></div></div></div>
       <div class="fieldset"><div class="label">Currency</div><div class="input input--readonly"><span class="input__val">${p.currency === 'USD' ? 'USD — US dollar' : 'CAD — Canadian dollar'}</span>${ic('lock', 14)}</div><div class="hint">Every lesson is priced in this. Changing currency comes in Phase 2.</div></div>`,
@@ -2545,7 +2573,7 @@ SCREENS['profile-visibility'] = () => {
       { title: 'What families can see', sub: 'Only families you’ve approved. Never someone who has only entered your coach code.', pad: false })}
     ${card(`
       ${TOG('Text me when a family cancels late', p.smsCancel, `To ${esc(p.phone)}. Msg &amp; data rates may apply. Reply STOP to stop.`, 'mpToggle', ['smsCancel'])}
-      <div class="smsprev"><div class="smsprev__label">Example</div><div class="smsprev__bubble">BladeBook: Mia C. cancelled Fri 16 Oct 8:30am, inside your notice period. See email.</div></div>`,
+      <div class="smsprev"><div class="smsprev__label">Example</div><div class="smsprev__bubble">BladeBook: Mia C. cancelled Fri 16 Oct 8:30am. See email.</div></div>`,
       { title: 'Texts to you', sub: `You get an email when a family cancels inside your ${p.notice}-hour notice period (ADR-009 d9). Other cancellations just free the time. Texts are extra.`, pad: false })}
     ${saveBar()}`);
 };
@@ -2577,8 +2605,9 @@ SCREENS['profile-account'] = () => {
   return profileShell(`
     ${card(`
       <div class="fieldset"><div class="label">Login email</div><div class="input input--readonly"><span class="input__val">${esc(p.loginEmail)}</span>${badge('Verified', 'success', 'check')}</div>
-        <div class="hint">You sign in with this and your daily report comes here. It can’t be changed from this page; families never see it unless it’s also your business email.</div></div>
-      ${row(`<span class="roundicon">${ic('lock', 16)}</span>${rowTitle('Password', 'Sign-in is handled by Amazon Cognito.')}`, B('Change password', 'secondary', 'mpPwOpen', { sm: true }), { cls: 'row--boxed' })}`,
+        <div class="hint">You sign in with this and your morning email comes here. It can’t be changed from this page; families never see it unless it’s also your business email.</div></div>
+      ${row(`<span class="roundicon">${ic('lock', 16)}</span>${rowTitle('Password', 'Sign-in is handled by Amazon Cognito.')}`, B('Change password', 'secondary', 'mpPwOpen', { sm: true }), { cls: 'row--boxed' })}
+      ${mfaRow()}`,
       { title: 'Signing in' })}
     ${card(`
       ${row(`<span class="roundicon">${ic('phone', 16)}</span>${rowTitle('BladeBook rinkside page', 'Check skaters in from your phone. It uses the same email and password, and shows today’s lessons, attendance and cancelling.')}`, '')}`,
@@ -2653,8 +2682,8 @@ const MP_TEMPLATES = [
     body: p => `<p>Hi Grace,</p><p>Mia is booked with ${esc(p.first)} ${esc(p.last)}:</p><p><b>Wed, Oct 21 · 6:30 AM · 30 min · $50</b><br>Pelham Civic Center</p><p>Need to cancel? Use My bookings on BladeBook. Cancelling within ${p.notice} hours may incur a fee.</p>` },
   { key: 'reminder', who: 'families', name: 'Day-of reminder', when: 'Morning of each lesson', subject: 'Today: Mia’s lesson at 6:30 AM',
     body: p => `<p>Hi Grace,</p><p>A reminder that Mia has a lesson with ${esc(p.first)} today at <b>6:30 AM</b> (30 min).</p><p>See you at the rink.</p>` },
-  { key: 'payment', who: 'families', name: 'Payment reminder', when: 'After a lesson is checked in', subject: 'Payment for Mia’s lesson on Oct 14',
-    body: p => `<p>Hi Grace,</p><p>Thanks for Mia’s lesson on <b>Wed, Oct 14</b>. The amount is <b>$50</b>.</p><p>${esc(p.instructions)}</p>${payShown(p).length ? `<p>${payShown(p).map(([l, v]) => v ? `${l} ${esc(v)}` : l).join(' · ')}</p>` : ''}` },
+  { key: 'payment', who: 'families', name: 'Payment reminder', when: 'After a lesson is checked in', subject: 'Mia’s lesson on Wed, Oct 14: $50',
+    body: p => `<p>Hi Grace,</p><p>Mia had a lesson with Coach ${esc(p.first)} on <b>Wed, Oct 14 at 6:30 AM</b>. Here’s what’s owed:</p><p><b>$50</b></p><p>${esc(p.instructions)}</p>${payShown(p).length ? `<p>You can pay with: ${payShown(p).map(([l, v]) => v ? `${l} ${esc(v)}` : l).join(' · ')}</p>` : ''}<p>Already paid? You don’t need to do anything.</p><p>You pay Coach ${esc(p.first)} directly. BladeBook doesn’t handle payments.</p><p>Questions? Just reply. Your message goes straight to Coach ${esc(p.first)}.</p>` },
   { key: 'coachCancel', who: 'families', name: 'Lesson cancelled by you', when: 'When you cancel a lesson, day or week', required: true, subject: 'Cancelled: Mia’s lesson on Wed, Oct 21',
     body: p => `<p>Hi Grace,</p><p>${esc(p.first)} has cancelled Mia’s lesson on <b>Wed, Oct 21 at 6:30 AM</b>.</p><p>You won’t be charged. Book another time on BladeBook.</p>` },
   { key: 'schedule', who: 'families', name: 'Schedule change', when: 'When a schedule save cancels or re-prices lessons', required: true, subject: 'Changes to Mia’s upcoming lessons',
@@ -2671,12 +2700,12 @@ const MP_TEMPLATES = [
     body: p => `<p>Hi Sarah,</p><p>${esc(p.first)} ${esc(p.last)} doesn’t have availability to take on new students right now, so Ava’s sign-up wasn’t accepted.</p>` },
   { key: 'morning', who: 'you', name: 'Morning email', when: 'Around 7 AM on days you have lessons', subject: 'Today: 5 lessons, starting at 6:00 AM',
     body: () => `<p><a class="btn btn--primary btn--lg">Open the rinkside app</a></p><p>Check skaters in from your phone. It uses the same email and password as this website.</p><p><b>Your lessons for Wed, Oct 14 · Pelham Civic Center</b><br>6:00 AM · Sam R. &amp; Leo M. (shared)<br>6:30 AM · Mia C.<br>8:30 AM · Owen B.<br>10:00 AM · Leo M.</p>` },
-  { key: 'report', who: 'you', name: 'Daily report', when: 'Every evening at 9 PM', subject: 'Today: 5 lessons, 4 checked in, 1 not recorded',
-    body: () => `<p>Your lessons for Wed, Oct 14:</p><p><b>Checked in:</b> Sam R. 6:00, Mia C. 6:30, Owen B. 8:30, Leo M. 10:00<br><b>Not recorded:</b> none</p>` },
+  { key: 'report', who: 'you', name: 'Daily report', when: 'Every evening at 9 PM', phase2: true, subject: 'Today: 5 lessons, 4 checked in, 1 not recorded',
+    body: () => `<p>Your lessons for Wed, Oct 14:</p><p><b>Checked in:</b> Sam R. 6:00, Leo M. 6:00, Mia C. 6:30, Owen B. 8:30<br><b>No-show:</b> none</p><p><b>Not recorded:</b> Leo M. 10:00</p><p>No attendance recorded. If you recorded these on the rinkside app, open it with signal to send them; otherwise record them on the lesson list.</p>` },
   { key: 'familyCancel', who: 'you', name: 'A family cancelled', when: 'When a family cancels inside your notice period', required: true, subject: 'Late cancellation: Mia C., Fri, Oct 16 at 8:30 AM',
     body: p => `<p>Grace Chen cancelled Mia’s lesson on <b>Fri, Oct 16 at 8:30 AM</b>, inside your ${p.notice}-hour notice period. You may charge a late cancellation fee.</p><p>The time is open for booking again. Cancellations made earlier than this don’t send an email.</p>` },
   { key: 'unpaid', who: 'you', name: 'Unpaid lessons', when: 'Weekly, on Monday morning', subject: '4 lessons are still unpaid',
-    body: () => `<p>These lessons are more than a week old and still unpaid:</p><p>Leo M. · Fri, Sep 4 · $50<br>Ella A. · Fri, Oct 9 · $50</p><p>Mark each one paid or waived on Payments.</p>` },
+    body: () => `<p>You have unpaid lessons from more than 7 days ago. Please mark each one as paid or waived.</p><p>Fri, Sep 4 · 6:30 AM · Leo M. · $50 · No-show<br>Fri, Oct 2 · 6:00 AM · Ella A. · $25<br>Mon, Oct 5 · 8:30 AM · Owen B. · $50 · Attendance not recorded<br>Fri, Oct 9 · 6:30 AM · Ella A. · $50</p><p><a class="link">Open Payments</a></p><p>A lesson stays on this list every Monday until you mark it paid or waived.</p>` },
 ];
 SCREENS['email-templates'] = () => {
   const ui = (state.ui.tpl ??= { sel: 'confirm', off: {} });
@@ -2729,7 +2758,15 @@ PRESETS.push(
     const l = st.lessons.find(x => x.sid === 's5' && x.iso === '2026-10-09' && x.t === 360 && x.pay === 'UNPAID') || st.lessons.find(x => x.sid && isPast(x) && x.pay === 'UNPAID');
     st.modal = { kind: 'mpWaive', id: l.id, k: -1 };
   } },
-  { id: 'CoachFinances', file: 'finances', group: 'Payments', title: 'Financial summary', note: 'New, MVP feature 16. Year-to-date gross (money received) and rink fees for 2026, month by month, with Pelham Civic Center’s terms. How rink fees are calculated is open (docs/Q_Rink-Fees.md); this shows one reading: 15% or $500 a month by the coach’s choice, a lesson counted in the month it was taught. Rink terms are added by the developer; the coach can’t edit them or enter what they paid. Only September and October have sample lessons.', setup: st => { st.screen = 'finances'; } },
+  { id: 'CoachPaymentsViewOnly', file: 'payments-view-only', group: 'Payments', title: 'Payments — lessons from before last year', note: 'New (G-39, Batch 27; owner 2026-11-15 and 2026-11-16). Lessons dated before January 1 of last year are view only: Sam’s paid lesson shows View only (hover for why) and how they paid without Change; Mia’s unpaid one offers Waive alone, so it can still be settled; Priya’s waived one stays Final. Noah’s lesson from January of last year can still be undone.', setup: st => {
+    st.screen = 'payments'; st.ui.pay = { from: '2024-12-01', to: '2025-01-31', filter: 1 };
+    st.lessons.push(
+      { id: 'old1', sid: 's4', iso: '2024-12-02', t: 360, len: 30, price: 50, status: 'CHECKED_IN', pay: 'PAID', paidBy: 'VENMO' },
+      { id: 'old2', sid: 's1', iso: '2024-12-04', t: 390, len: 30, price: 50, status: 'CHECKED_IN', pay: 'UNPAID' },
+      { id: 'old3', sid: 's6', iso: '2024-12-09', t: 360, len: 30, price: 50, status: 'NO_SHOW', pay: 'WAIVED' },
+      { id: 'old4', sid: 's2', iso: '2025-01-06', t: 360, len: 30, price: 50, status: 'CHECKED_IN', pay: 'PAID', paidBy: 'CASH' });
+  } },
+  { id: 'CoachFinances', file: 'finances', group: 'Payments', title: 'Financial summary', note: 'New, MVP feature 16. Year-to-date gross (money received) for 2026, month by month. Rink fees are Phase 2 (owner, 2026-11-12): the page says rink fee calculation is coming. Only September and October have sample lessons.', setup: st => { st.screen = 'finances'; } },
   { id: 'CoachFinancesExport', file: 'finances-export', group: 'Payments', title: 'Financial summary — download', note: 'New state. The summary export (ADR-030 d7, MVP): a CSV for this year or last, one row per month, no skater names, so not a PII read.', setup: st => { st.screen = 'finances'; st.modal = { kind: 'finExport' }; st.ui.finYear = 0; } },
   { id: 'CoachProfileDetails', file: 'profile-details', group: 'Profile', title: 'Profile — details and coach code', note: 'New: name, phone, time zone, initials (photos are Phase 2), read-only currency and the coach code with Rotate.', setup: st => { st.screen = 'profile'; } },
   { id: 'CoachProfileCodePending', file: 'profile-details-code-pending', group: 'Profile', title: 'Profile — coach code not working yet', note: 'New (ADR-016, amended 2026-11-06). The business email from sign-up isn’t confirmed, so the coach code is marked Not working yet, with the same banner as Today. A family who enters it now is told it doesn’t match.', setup: st => { st.screen = 'profile'; st.profile.codePending = true; } },
@@ -2741,6 +2778,116 @@ PRESETS.push(
   { id: 'CoachEmailTemplates', file: 'email-templates', group: 'Phase 2', title: 'Email templates', note: 'New, Phase 2: each automatic email with an on/off switch and a preview; cancellation, schedule-change and shared-lesson emails can’t be turned off. The “just booked” email is itself Phase 2.', setup: st => { st.screen = 'email-templates'; } },
   { id: 'CoachEmailTemplatesShare', file: 'email-templates-shared', group: 'Phase 2', title: 'Email templates — shared lesson invitation', note: 'New state. The invitation Family B gets (sent by consumer-invite, ADR-026 d5), always sent. Only a skater Coach Dana has already accepted can be invited (ADR-033), so the email has no “join the coach’s roster” consent link; that version is Phase 2. The other shared-lesson emails are in the same list.', setup: st => { st.screen = 'email-templates'; st.ui.tpl = { sel: 'shareInvite', off: {} }; } },
   { id: 'CoachEmailTemplatesMorning', file: 'email-templates-morning', group: 'Phase 2', title: 'Email templates — morning email', note: 'New state. The coach’s morning email (owner, 2026-10-13; ADR-023): the rinkside link first, then the day’s lessons. Sent by the day-of reminder job around 7 AM on days with lessons. It can be switched off here in Phase 2; in MVP it is always sent.', setup: st => { st.screen = 'email-templates'; st.ui.tpl = { sel: 'morning', off: {} }; } },
+);
+
+;
+/* Coach two-step sign-in: multi-factor authentication (MFA) with an authenticator app (Batch 28; I32, owner 2026-11-20).
+   Turning it on and off in Profile → Account, and the code at log-in. The code before a schedule save is in
+   schedule.html (reauthBox), and the rinkside page's log-in code is in ../rinkside/screens-rink.js.
+
+   Words: the screens say "two-step sign-in", not "MFA", because coaches are the older users (fewest barriers wins).
+   Cognito's only app-based second factor is a time-based one-time password (TOTP): AssociateSoftwareToken gives the
+   secret, VerifySoftwareToken checks the first code, SetUserMFAPreference turns it on or off. Cognito has no backup
+   codes, so a coach who loses the phone needs BladeBook support to turn it off (an open question for the owner). */
+
+const MFA_KEY = 'JBSW Y3DP EHPK 3PXP K4QW 6ZDL R2NB';
+/** A drawn stand-in for the QR code (the real one encodes otpauth://totp/BladeBook:<login email>?secret=…). */
+function mfaQr() {
+  const n = 25, cell = 6, finder = (x, y) => (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
+  let rects = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    let on;
+    if (finder(x, y)) { const fx = x < 7 ? x : x - (n - 7), fy = y < 7 ? y : y - (n - 7); on = fx === 0 || fx === 6 || fy === 0 || fy === 6 || (fx >= 2 && fx <= 4 && fy >= 2 && fy <= 4); }
+    else on = (hash('qr' + x * 31 + y * 17) % 100) < 46;
+    if (on) rects += `<rect x="${x * cell}" y="${y * cell}" width="${cell}" height="${cell}"/>`;
+  }
+  return `<svg class="mfa-qr" viewBox="-12 -12 ${n * cell + 24} ${n * cell + 24}" role="img" aria-label="QR code to add BladeBook to your authenticator app"><rect x="-12" y="-12" width="${n * cell + 24}" height="${n * cell + 24}" fill="#fff"/><g fill="#1E292D">${rects}</g></svg>`;
+}
+const mfaUi = () => (state.ui.mfa ??= { step: 0, wrong: false, since: 'Oct 14' });
+
+/* ================= Log in: the code after the password ================= */
+SCREENS['login-code'] = () => {
+  const u = mfaUi();
+  return authShell(card(`
+  <h1 class="h1">Enter your sign-in code</h1>
+  <p class="lede">Open your authenticator app and type the 6-digit code it shows for <b>BladeBook</b>.</p>
+  ${u.wrong ? banner('danger', 'That code didn’t work. Type the code the app shows now. Each one only lasts 30 seconds.') : ''}
+  <div class="label">Code</div>${codeBoxes(u.wrong ? ['', '', '', '', '', ''] : ['4', '8', '2', '', '', ''])}
+  ${B('Log in', 'primary', 'mfaLogin', { block: true, lg: true })}
+  <p class="fine center">${A_('login', 'Back to log in')}</p>`),
+  help('Lost your phone?', 'Without the app you can’t log in. Contact BladeBook support: once they’ve checked it’s you, they turn two-step sign-in off so you can log in with your password and set it up again.'),
+  { right: `Not you? <a class="link" href="${href('login')}">Log in as someone else</a>` });
+};
+Object.assign(ACTIONS, {
+  mfaLogin() { mfaUi().wrong = false; state.authed = true; go('today'); },
+});
+
+/* ================= Profile → Account: the row, turning it on, turning it off ================= */
+/** The Signing in card's row (drawn into SCREENS['profile-account']). */
+function mfaRow() {
+  const on = !!state.profile.mfa;
+  return row(`<span class="roundicon">${ic('phone', 16)}</span>${rowTitle(`Two-step sign-in ${on ? badge('On', 'success', 'check') : badge('Off', 'neutral')}`,
+    on ? `On since ${mfaUi().since}. When you log in, you type your password and then a code from your authenticator app.`
+      : 'Ask for a code from an app on your phone as well as your password, so nobody can log in with your password alone.')}`,
+    on ? B('Turn off', 'secondary', 'mfaOffAsk', { sm: true }) : B('Turn on', 'secondary', 'mfaStart', { sm: true }), { cls: 'row--boxed' });
+}
+const MFA_STEPS = ['Check it’s you', 'Add to the app', 'Type a code'];
+const mfaSteps = i => `<ol class="mfa-steps">${MFA_STEPS.map((t, k) => `<li class="${k < i ? 'is-done' : k === i ? 'is-now' : ''}"><span>${k < i ? ic('check', 12) : k + 1}</span>${t}</li>`).join('')}</ol>`;
+MODALS.mfaSetup = () => {
+  const u = mfaUi();
+  if (u.step === 0) return `
+  ${mfaSteps(0)}
+  <h2 class="h2">Turn on two-step sign-in</h2>
+  <p class="fine">Each time you log in, you’ll type your password and then a 6-digit code from an app on your phone. The rinkside page asks for it too, and so does saving your schedule when you’ve been signed in a while.</p>
+  <div class="mfa-need">${ic('phone', 18)}<div><b>You need an authenticator app</b><span>Google Authenticator or Microsoft Authenticator are free from your phone’s app store. Install one first.</span></div></div>
+  ${INP('mfa-pw', 'Your password', 'ui.mfa.pw', { type: 'password', hint: `For ${esc(state.profile.loginEmail)}` })}
+  <div class="dialog__actions">${B('Cancel', 'secondary', 'closeModal')}${B('Continue', 'primary', 'mfaNext', { iconR: 'arrowR' })}</div>`;
+  if (u.step === 1) return `
+  ${mfaSteps(1)}
+  <h2 class="h2">Add BladeBook to the app</h2>
+  <div class="mfa-scan">${mfaQr()}<div class="mfa-scan__how">
+    <ol class="mfa-how"><li>Open the authenticator app.</li><li>Tap <b>+</b> or <b>Add account</b>.</li><li>Choose <b>Scan a QR code</b> and point your phone at this code.</li></ol>
+    <div class="mfa-phone"><span class="muted-sm">On your phone now?</span>${B('Open in my authenticator app', 'secondary', '', { sm: true, href: '#profile-account' })}</div></div></div>
+  <details class="mfa-key"${u.showKey ? ' open' : ''}><summary>Can’t scan it? Type a key instead</summary>
+    <div class="mfa-key__row"><code class="mono">${MFA_KEY}</code>${B('Copy', 'ghost', 'mfaCopy', { sm: true, icon: 'copy' })}</div>
+    <p class="fine">In the app, choose <b>Enter a setup key</b> and name it BladeBook. The key works like a password, so don’t share it.</p></details>
+  <div class="dialog__actions">${B('Back', 'secondary', 'mfaBack')}${B('I’ve added it', 'primary', 'mfaNext', { iconR: 'arrowR' })}</div>`;
+  return `
+  ${mfaSteps(2)}
+  <h2 class="h2">Type the code the app shows</h2>
+  <p class="fine">The app now lists <b>BladeBook</b> with a 6-digit code. Type it here to finish. The code changes every 30 seconds; any code it shows now works.</p>
+  ${u.wrong ? banner('danger', 'That code didn’t match. Check you added BladeBook from this page, then type the newest code.') : ''}
+  ${codeBoxes(u.wrong ? ['', '', '', '', '', ''] : ['3', '0', '7', '1', '', ''])}
+  <div class="dialog__actions">${B('Back', 'secondary', 'mfaBack')}${B('Turn on', 'primary', 'mfaOn')}</div>`;
+};
+MODALS.mfaOff = () => `
+  <div class="dialog__icon dialog__icon--danger">${ic('lock', 22)}</div>
+  <h2 class="h2">Turn off two-step sign-in?</h2>
+  <p class="fine">You’ll log in with your password only. To confirm, type a code from your authenticator app.</p>
+  ${codeBoxes(['', '', '', '', '', ''])}
+  <p class="fine">Afterwards you can remove BladeBook from the app. Turning it on again gives you a new code to add.</p>
+  <div class="dialog__actions">${B('Keep it on', 'secondary', 'closeModal')}${B('Turn off', 'danger', 'mfaOffDo')}</div>`;
+Object.assign(ACTIONS, {
+  mfaStart() { Object.assign(mfaUi(), { step: 0, wrong: false, pw: '', showKey: false }); state.modal = { kind: 'mfaSetup' }; },
+  mfaNext() { const u = mfaUi(); u.step = Math.min(2, u.step + 1); u.wrong = false; },
+  mfaBack() { const u = mfaUi(); u.step = Math.max(0, u.step - 1); u.wrong = false; },
+  mfaCopy() { mfaUi().showKey = true; },
+  mfaOn() { state.profile.mfa = true; mfaUi().since = 'Oct 14'; state.modal = null; state.flash = 'Two-step sign-in is on. Next time you log in, you’ll be asked for a code from the app.'; },
+  mfaOffAsk() { state.modal = { kind: 'mfaOff' }; },
+  mfaOffDo() { state.profile.mfa = false; state.modal = null; state.flash = 'Two-step sign-in is off. You’ll log in with your password only.'; },
+});
+
+/* ================= presets ================= */
+PRESETS.push(
+  { id: 'CoachLoginCode', file: 'login-code', group: 'Sign in', title: 'Log in — two-step sign-in code', note: 'New (Batch 28, I32). After the password, a coach with two-step sign-in on types the 6-digit code from the authenticator app (Cognito’s TOTP challenge). Lost phone: BladeBook support turns it off after checking it’s the coach.', setup: st => { st.authed = false; st.profile.mfa = true; st.screen = 'login-code'; } },
+  { id: 'CoachLoginCodeWrong', file: 'login-code-wrong', group: 'Sign in', title: 'Log in — wrong code', note: 'New (Batch 28). A wrong or out-of-date code: the boxes clear and the coach types the newest one.', setup: st => { st.authed = false; st.profile.mfa = true; st.screen = 'login-code'; st.ui.mfa = { step: 0, wrong: true, since: 'Oct 14' }; } },
+  { id: 'CoachProfileAccountMfaOn', file: 'profile-account-mfa-on', group: 'Profile', title: 'Profile — account, two-step sign-in on', note: 'New (Batch 28). The Signing in card with two-step sign-in on, and Turn off.', setup: st => { st.screen = 'profile-account'; st.profile.mfa = true; } },
+  { id: 'CoachMfaSetup1', file: 'mfa-setup-1-password', group: 'Profile', title: 'Turn on two-step sign-in — 1 · check it’s you', note: 'New (Batch 28). What it means, the app needed, and the password, so nobody using an open session can turn it on and lock the coach out.', setup: st => { st.screen = 'profile-account'; ACTIONS.mfaStart(); } },
+  { id: 'CoachMfaSetup2', file: 'mfa-setup-2-scan', group: 'Profile', title: 'Turn on two-step sign-in — 2 · add to the app', note: 'New (Batch 28). The QR code (drawn here as a stand-in) from Cognito’s AssociateSoftwareToken, how to scan it, a link for a coach already on the phone, and the setup key to type instead.', setup: st => { st.screen = 'profile-account'; ACTIONS.mfaStart(); st.ui.mfa.step = 1; st.ui.mfa.showKey = true; } },
+  { id: 'CoachMfaSetup3', file: 'mfa-setup-3-code', group: 'Profile', title: 'Turn on two-step sign-in — 3 · type a code', note: 'New (Batch 28). The first code proves the app was set up (VerifySoftwareToken); only then is it turned on (SetUserMFAPreference).', setup: st => { st.screen = 'profile-account'; ACTIONS.mfaStart(); st.ui.mfa.step = 2; } },
+  { id: 'CoachMfaSetupWrong', file: 'mfa-setup-3-wrong', group: 'Profile', title: 'Turn on two-step sign-in — wrong code', note: 'New (Batch 28). The code didn’t match, so it stays off.', setup: st => { st.screen = 'profile-account'; ACTIONS.mfaStart(); st.ui.mfa.step = 2; st.ui.mfa.wrong = true; } },
+  { id: 'CoachMfaOn', file: 'mfa-on', group: 'Profile', title: 'Two-step sign-in turned on', note: 'New (Batch 28). Back on Account, with the confirmation.', setup: st => { st.screen = 'profile-account'; ACTIONS.mfaOn(); } },
+  { id: 'CoachMfaOff', file: 'mfa-off', group: 'Profile', title: 'Turn off two-step sign-in', note: 'New (Batch 28). Always confirms, with a current code.', setup: st => { st.screen = 'profile-account'; st.profile.mfa = true; ACTIONS.mfaOffAsk(); } },
 );
 
 ;

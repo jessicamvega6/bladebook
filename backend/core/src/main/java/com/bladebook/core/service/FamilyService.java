@@ -1,5 +1,8 @@
 package com.bladebook.core.service;
 
+import com.bladebook.core.domain.PaymentTypes;
+
+import com.bladebook.core.data.AccessLog;
 import com.bladebook.core.data.ClientContext;
 import com.bladebook.core.data.FamilyRepository;
 import com.bladebook.core.data.LinkedCoach;
@@ -37,9 +40,10 @@ public final class FamilyService {
     /**
      * A skater, and their status with each coach they're with or waiting for. The IDs are the family's own:
      * booking sends them back, and {@code ClientLinks.requireActive} checks them against the family's links.
+     * {@code shareCode} is null until {@code consumer-family-sync} has issued it (G-17).
      */
     public record SkaterView(String studentId, String name, boolean isMinor, SkatingOrg skatingOrg, String registrationNumber,
-                             List<CoachStatus> coaches) {
+                             List<CoachStatus> coaches, String shareCode) {
     }
 
     public record CoachStatus(String coachId, String firstName, String lastName, StudentStatus status) {
@@ -61,6 +65,40 @@ public final class FamilyService {
 
     /** @throws DomainException NOT_FOUND when the family hasn't finished signing up */
     public FamilyView view(ClientContext ctx) {
+        FamilyView out = buildView(ctx);
+        List<String> fields = new java.util.ArrayList<>();
+        List<String> coachIds = new java.util.ArrayList<>();
+        for (CoachView c : out.coaches()) {
+            CoachPublicProfile d = c.details();
+            if (d == null) {
+                continue;
+            }
+            boolean shown = false;
+            if (d.shownPhone() != null) {
+                fields.add("coaches.details.phone");
+                shown = true;
+            }
+            if (d.shownEmail() != null) {
+                fields.add("coaches.details.email");
+                shown = true;
+            }
+            if (java.util.Arrays.stream(PaymentTypes.Type.values()).anyMatch(t -> d.payments().handle(t).isPresent())) {
+                fields.add("coaches.details.payments.handle");
+                shown = true;
+            }
+            if (shown) {
+                coachIds.add(c.coachId());
+            }
+        }
+        if (!coachIds.isEmpty()) {
+            AccessLog.familyRead(ctx, out.contact() == null || out.contact().relationship() == null ? null
+                    : out.contact().relationship().name(), "family-coach-details", new AccessLog.Ids().addAll("coachId", coachIds),
+                    new java.util.TreeSet<>(fields));
+        }
+        return out;
+    }
+
+    private FamilyView buildView(ClientContext ctx) {
         FamilyAccount a = families.account(ctx).orElseThrow(() -> DomainException.notFound("Finish signing up first."));
         FamilyStanding standing = a.standing();
 
@@ -72,7 +110,7 @@ public final class FamilyService {
                     with.add(new CoachStatus(l.coachId(), l.coachFirstName(), l.coachLastName(), l.status()));
                 }
             }
-            skaters.add(new SkaterView(k.studentId(), k.name(), k.isMinor(), k.skatingOrg(), k.registrationNumber(), with));
+            skaters.add(new SkaterView(k.studentId(), k.name(), k.isMinor(), k.skatingOrg(), k.registrationNumber(), with, k.shareCode()));
         }
         skaters.sort(Comparator.comparing(SkaterView::name, String.CASE_INSENSITIVE_ORDER));
 

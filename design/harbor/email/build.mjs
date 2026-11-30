@@ -91,10 +91,13 @@ function blockHtml(b) {
    ends with one spare newline to keep the blank line after it. */
 /* The text part is not HTML, so it uses triple braces: SES (Handlebars) would otherwise turn & into &amp;. */
 const raw = s => s.replace(/\{\{(?![{#/!]|else\}\})\s*([^{}]+?)\s*\}\}/g, '{{{$1}}}');
-const plain = s => raw(s
+/* Strip tags until none are left, so a nested one like <<b>script> can't survive one pass (CodeQL
+   js/incomplete-multi-character-sanitization; Batch 30b). */
+const stripTags = s => { let prev; do { prev = s; s = s.replace(/<[^>]+>/g, ''); } while (s !== prev); return s; };
+const plain = s => raw(stripTags(s
   .replace(/<s>(.*?)<\/s>\s*/g, 'was $1, now ')
   .replace(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/g, '$2 ($1)')
-  .replace(/<br\s*\/?>/g, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' '));
+  .replace(/<br\s*\/?>/g, '\n')).replace(/&nbsp;/g, ' '));
 
 function blockText(b) {
   if (typeof b === 'string') return plain(b) + '\n\n';
@@ -247,6 +250,14 @@ for (const t of TEMPLATES) {
   if (misses.size) problems.push(`${t.name}: no sample value for ${[...misses].join(', ')}`);
   if (Buffer.byteLength(html) > 100_000) problems.push(`${t.name}: HTML is over 100 KB; Gmail clips at 102 KB`);
   gallery.push({ ...meta(t), source: { subject, html, text }, ...r });
+  /* More samples of the same template, each its own gallery entry: the same SES template, other data. */
+  for (const v of t.variants ?? []) {
+    const vm = new Set();
+    const vr = { subject: render(subject, v.sample, vm), html: render(html, v.sample, vm), text: render(text, v.sample, vm) };
+    if (vm.size) problems.push(`${t.name} (${v.label}): no sample value for ${[...vm].join(', ')}`);
+    gallery.push({ ...meta(t), name: `${t.name}--${v.slug}`, template: t.name, title: `${t.title}: ${v.label}`, when: v.when ?? t.when,
+      source: { subject, html, text }, ...vr });
+  }
 }
 
 const cognitoOut = {};

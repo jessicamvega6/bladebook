@@ -1,6 +1,7 @@
 package com.bladebook.core.service;
 
 import com.bladebook.core.data.AccessContext;
+import com.bladebook.core.data.AccessLog;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.ScheduleRepository;
 import com.bladebook.core.data.StudentRepository;
@@ -73,6 +74,17 @@ public final class CalendarService {
 
     /** {@code from} to {@code to} inclusive, at most 42 days. */
     public CalendarView range(AccessContext ctx, LocalDate from, LocalDate to) {
+        CalendarView out = buildRange(ctx, from, to);
+        List<Booked> booked = out.days().stream().flatMap(d -> d.booked().stream()).toList();
+        if (!booked.isEmpty()) {
+            AccessLog.coachRead(ctx, "calendar", new AccessLog.Ids()
+                    .addAll("studentId", booked.stream().map(Booked::studentId).toList())
+                    .addAll("clientId", booked.stream().map(Booked::familyId).toList()), List.of("shortName", "fullName", "familyName"));
+        }
+        return out;
+    }
+
+    private CalendarView buildRange(AccessContext ctx, LocalDate from, LocalDate to) {
         if (to.isBefore(from) || ChronoUnit.DAYS.between(from, to) >= MAX_DAYS) {
             throw DomainException.invalid("to", "Pick up to six weeks at a time.");
         }
@@ -98,7 +110,8 @@ public final class CalendarService {
             }
             List<Booked> booked = new ArrayList<>();
             for (Seat s : seats) {
-                if (s.lessonDate().equals(d)) {
+                // A skater still invited hasn't joined: the coach's views show the skaters in the lesson (design; Batch 11).
+                if (s.lessonDate().equals(d) && s.seatStatus() != Seat.Status.INVITED) {
                     StudentRecord r = records.get(s.studentId());
                     booked.add(new Booked(s.startTime(), s.studentId(), s.studentName(),
                             r == null ? s.studentName() : r.studentName(), r == null ? null : r.clientName(), s.clientId(),

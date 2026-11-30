@@ -6,6 +6,7 @@ import com.bladebook.core.domain.ChangeBatch;
 import com.bladebook.core.domain.CoachCancelPlan;
 import com.bladebook.core.domain.LessonTime;
 import com.bladebook.core.domain.Seat;
+import com.bladebook.core.domain.Sharing;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
@@ -41,13 +42,16 @@ import java.util.Optional;
  */
 public final class CancellationRepository {
 
-    /** What the family's read of its own seat names (ADR-MASTER section 16). */
-    private static final List<String> SEAT_FIELDS = List.of("PK", "lessonDate", "startTime", "studentId", "clientId",
-            "studentName", "seatStatus", "startsAtUtc", "coachTz", "durationMinutes", "joinedAt", "idempotencyKey", "recurrenceId",
-            "bookedIntervalWeeks");
 
     private final TenantClients clients;
     private final String table;
+
+    /** The marker for invitations this family's cancel withdrew ({@link BookingRepository#markEnded}), after all its dates. */
+    public void markWithdrawn(ClientContext ctx, LinkedSkater skater, String inviteId, Instant now) {
+        BookingRepository.putMarker(clients.clientFor(ctx, skater.coach()), table, skater.coachId(),
+                BookingRepository.endedMarkerKey(skater.clientId(), inviteId, ShareRepository.Ended.WITHDRAWN), skater.clientId(),
+                List.of(), now);
+    }
 
     public CancellationRepository(TenantClients clients, String table) {
         this.clients = clients;
@@ -56,47 +60,99 @@ public final class CancellationRepository {
 
     // --------------------------------------------------------------------- the family
 
-    /** The family's own seat for one skater and time, read strongly consistent, or empty if there's none. */
+    /**
+     * The family's own seat for one skater and time, or empty if there's none. Read from GSI1, which {@code LeadingKeys}
+     * locks to the family: in the coach's partition a seat gives up only {@code idempotencyKey} (ADR-022, amended
+     * 2026-11-17, I2). The index can be a moment behind a write, which is safe: the cancel's own conditions check the seat
+     * is still this family's and still booked, so a stale read fails the write rather than touching anything else.
+     */
     public Optional<Seat> ownSeat(ClientContext ctx, LinkedSkater skater, LocalDate date, LocalTime start) {
-        Map<String, String> names = new HashMap<>();
-        for (int i = 0; i < SEAT_FIELDS.size(); i++) {
-            names.put("#a" + i, SEAT_FIELDS.get(i));
-        }
-        Map<String, AttributeValue> m = clients.clientFor(ctx, skater.coach()).getItem(GetItemRequest.builder().tableName(table)
-                .consistentRead(true).key(FamilyItems.key("COACH#" + skater.coachId(), Seat.key(date, start, skater.studentId())))
-                .projectionExpression(String.join(", ", names.keySet())).expressionAttributeNames(names)
-                .build()).item();
-        if (m == null || m.isEmpty() || !skater.clientId().equals(FamilyItems.str(m, "clientId"))) {
-            return Optional.empty();
-        }
-        return Optional.of(SeatItems.seat(m));
+        QueryResponse r = clients.clientFor(ctx).query(QueryRequest.builder().tableName(table).indexName("GSI1")
+                .keyConditionExpression("GSI1PK = :c AND GSI1SK = :s")
+                .filterExpression("PK = :p AND studentId = :k")
+                .expressionAttributeValues(Map.of(
+                        ":c", FamilyItems.s("CLIENT#" + skater.clientId()),
+                        ":s", FamilyItems.s(SeatItems.SEAT + date + "#" + start),
+                        ":p", FamilyItems.s("COACH#" + skater.coachId()),
+                        ":k", FamilyItems.s(skater.studentId())))
+                .build());
+        return r.items().stream().filter(m -> skater.clientId().equals(FamilyItems.str(m, "clientId")))
+                .findFirst().map(SeatItems::seat);
     }
 
     /**
      * A family cancels one booked seat: the seat deleted (still theirs, still {@code BOOKED}, not started, the same
-     * one that was read), its line and the batch header put, and the lesson time back to {@code OPEN} as its last
-     * seat goes. Shared lessons, where a seat stays, come with Batch 11.
+     * one that was read), its line and the batch header put, and the lesson time changed as {@code leave} says
+     * (ADR-MASTER section 8, "Leaving" and "Ending an invitation"):
+     * <ul>
+     *   <li>{@code RELEASE}: its last seat goes, so it's {@code OPEN} again, any pending leave cleared;</li>
+     *   <li>{@code WITHDRAW}: the invitation this family sent, still unanswered, ends {@code WITHDRAWN} in the same
+     *       transaction, and the time is released;</li>
+     *   <li>{@code IN_TIME}: the time stays booked for the other skater, private at the full price at once
+     *       ({@code shareCount = 1}), with {@code pending} recorded for their family's keep-or-cancel question; no answer
+     *       keeps it (owner, 2026-11-23);</li>
+     *   <li>{@code LATE}: the time stays booked; {@code shareCount} and {@code joinOrder} don't change.</li>
+     * </ul>
+     *
+     * @param header the batch header, put in the same transaction; {@code null} when the batch's header is written by
+     *               {@link #startForFamily} and {@link #finishForFamily} (a series change)
      */
-    public boolean cancelByFamily(ClientContext ctx, LinkedSkater skater, ChangeBatch batch, Seat seat, CancellationLine line, Instant now) {
+    public boolean cancelOwn(ClientContext ctx, LinkedSkater skater, ChangeBatch header, Seat seat, CancellationLine line,
+                             Sharing.Leave leave, ShareRepository.PendingLeave pending, Instant now) {
         List<TransactWriteItem> items = new ArrayList<>();
         items.add(deleteSeat(seat, now, ":c", skater.clientId()));
-        items.add(lessonAfter(skater.coachId(), seat.lessonDate(), seat.startTime(), 1, AfterCancel.RELEASE, now));
-        items.add(put(CancellationItems.header(skater.coachId(), batch)));
+        switch (leave) {
+            case RELEASE -> items.add(lessonAfter(skater.coachId(), seat.lessonDate(), seat.startTime(), 1, AfterCancel.RELEASE, now));
+            case WITHDRAW -> {
+                if (seat.share().invitedStudentId() == null) {
+                    return false;
+                }
+                Seat invited = ShareRepository.invitedSeatOf(seat);
+                items.add(ShareRepository.deleteInvited(table, skater.coachId(), invited.key(), skater.clientId()));
+                items.add(put(ShareRepository.ended(invited, ShareRepository.Ended.WITHDRAWN, null, skater.clientId(), now)));
+                items.add(lessonAfter(skater.coachId(), seat.lessonDate(), seat.startTime(), 2, AfterCancel.RELEASE, now));
+            }
+            case IN_TIME -> items.add(leaveShared(skater.coachId(), seat, pending, now));
+            case LATE -> items.add(leaveShared(skater.coachId(), seat, null, now));
+            default -> throw new IllegalStateException(leave.name());
+        }
+        if (header != null) {
+            items.add(put(CancellationItems.header(skater.coachId(), header)));
+        }
         items.add(put(CancellationItems.line(skater.coachId(), line)));
         return write(clients.clientFor(ctx, skater.coach()), items);
     }
 
-    /**
-     * One seat of a family's batch (a series change, ADR-MASTER section 10): the seat deleted, its line put, the lesson time
-     * back to {@code OPEN}, in one transaction, with the batch's header written by {@link #startForFamily} and
-     * {@link #finishForFamily}.
-     */
+    /** As {@link #cancelOwn}, for a lesson nobody shares: the time released. */
+    public boolean cancelByFamily(ClientContext ctx, LinkedSkater skater, ChangeBatch batch, Seat seat, CancellationLine line, Instant now) {
+        return cancelOwn(ctx, skater, batch, seat, line, Sharing.Leave.RELEASE, null, now);
+    }
+
+    /** One seat of a family's batch (a series change, ADR-MASTER section 10), with the batch's header written separately. */
     public boolean cancelSeatByFamily(ClientContext ctx, LinkedSkater skater, Seat seat, CancellationLine line, Instant now) {
-        List<TransactWriteItem> items = new ArrayList<>();
-        items.add(deleteSeat(seat, now, ":c", skater.clientId()));
-        items.add(lessonAfter(skater.coachId(), seat.lessonDate(), seat.startTime(), 1, AfterCancel.RELEASE, now));
-        items.add(put(CancellationItems.line(skater.coachId(), line)));
-        return write(clients.clientFor(ctx, skater.coach()), items);
+        return cancelOwn(ctx, skater, null, seat, line, Sharing.Leave.RELEASE, null, now);
+    }
+
+    /** A joined lesson one skater leaves: one place freed, and for an in-time leave the staying family's question. */
+    private TransactWriteItem leaveShared(String coachId, Seat seat, ShareRepository.PendingLeave pending, Instant now) {
+        Map<String, AttributeValue> v = new HashMap<>();
+        v.put(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()));
+        v.put(":one", AttributeValue.fromN("1"));
+        v.put(":two", AttributeValue.fromN("2"));
+        v.put(":now", FamilyItems.s(seconds(now)));
+        String set = "SET seatsTaken = :one";
+        if (pending != null) {
+            // In time: the staying skater's lesson is private at the full price at once, and their family is asked to keep
+            // it or cancel free by the answer-by time; no answer keeps it (owner, 2026-11-23). joinOrder keeps the leaver
+            // until the answer, so the email can say what the share was. Nothing is due for the sweep.
+            v.put(":p", AttributeValue.fromM(ShareRepository.pendingLeaveItem(pending)));
+            set += ", shareCount = :one, pendingLeave = :p";
+        }
+        return TransactWriteItem.builder().update(Update.builder().tableName(table)
+                .key(FamilyItems.key("COACH#" + coachId, LessonTime.key(seat.lessonDate(), seat.startTime())))
+                .conditionExpression("lessonStatus = :booked AND seatsTaken = :two AND shareCount = :two AND startsAtUtc > :now"
+                        + " AND attribute_not_exists(pendingLeave)")
+                .updateExpression(set).expressionAttributeValues(v).build()).build();
     }
 
     /** A family's batch header, {@code PLANNED}, in the coach's partition. */
@@ -201,7 +257,8 @@ public final class CancellationRepository {
         return TransactWriteItem.builder().update(Update.builder().tableName(table)
                 .key(FamilyItems.key("COACH#" + coachId, LessonTime.key(date, start)))
                 .conditionExpression("lessonStatus = :booked AND seatsTaken = :n AND startsAtUtc > :now")
-                .updateExpression("SET lessonStatus = :after, seatsTaken = :zero, shareCount = :zero, joinOrder = :none")
+                .updateExpression("SET lessonStatus = :after, seatsTaken = :zero, shareCount = :zero, joinOrder = :none"
+                        + " REMOVE pendingLeave, GSI4PK, GSI4SK, dueKind, dueAt")
                 .expressionAttributeValues(v).build()).build();
     }
 

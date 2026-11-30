@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { fakes } from '../test/fakeAuth';
 import type { RinkDay, RinkLesson, RinkSkater } from './api';
 import { App } from './App';
 
@@ -27,7 +28,6 @@ function server(over: Record<string, (init?: RequestInit) => Response> = {}) {
     const key = Object.keys(over).find((k) => url.startsWith(k));
     if (key) return Promise.resolve(over[key]!(init));
     if (url === '/api/coach/rinkside/today') return Promise.resolve(new Response(JSON.stringify(DAY), { status: 200 }));
-    if (url === '/api/coach/local/token') return Promise.resolve(new Response(JSON.stringify({ idToken: 'h.eyJlbWFpbCI6ImRhbmFAZ21haWwuY29tIn0.s' }), { status: 200 }));
     return Promise.resolve(new Response('{}', { status: 404 }));
   });
   vi.stubGlobal('fetch', f);
@@ -37,15 +37,21 @@ function server(over: Record<string, (init?: RequestInit) => Response> = {}) {
 beforeEach(() => { sessionStorage.clear(); localStorage.clear(); window.location.hash = ''; });
 afterEach(() => vi.unstubAllGlobals());
 
-const signedIn = () => sessionStorage.setItem('bb.coach.idToken', 'h.eyJlbWFpbCI6ImRhbmFAZ21haWwuY29tIn0.s');
+const signedIn = () => fakes.coach.signedInAs('dana@gmail.com');
 
 test('signed out, the log-in says what the page does, and logging in shows today', async () => {
   server();
   render(<App />);
-  expect(screen.getByRole('heading', { name: 'BladeBook at the rink' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { name: 'BladeBook at the rink' })).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText('Login email'), 'dana@gmail.com');
+  await userEvent.type(screen.getByLabelText('Password'), 'wrong');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  // Cognito's refusal, in BladeBook's words; nothing says whether the email has an account.
+  expect(await screen.findByText(/That email and password don’t match/)).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
   await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
   expect(await screen.findByText('Mia C.')).toBeInTheDocument();
+  expect(fakes.coach.calls).toContain('signIn dana@gmail.com');
 });
 
 test('today shows each lesson: recorded, under way with buttons, later with its start time, and held', async () => {
@@ -53,7 +59,7 @@ test('today shows each lesson: recorded, under way with buttons, later with its 
   server();
   render(<App />);
   expect(await screen.findByText('1 of 3 recorded')).toBeInTheDocument();
-  expect(screen.getByText('Next: Mia C. 6:30am')).toBeInTheDocument();
+  expect(screen.getByText('Next: Mia C. 6:30 AM')).toBeInTheDocument();
   expect(screen.getByText('Sam R.').closest('.rl')).toHaveTextContent(/Present · 6:02/);
   expect(screen.getByText('Mia C.').closest('.rl')).toHaveClass('rl--now');
   expect(within(screen.getByText('Mia C.').closest('.rl') as HTMLElement).getByRole('button', { name: /Present/ })).toBeInTheDocument();
@@ -116,7 +122,7 @@ test('an old sign-in goes back to the log-in with a note, and Account logs out',
   server({ '/api/coach/rinkside/today': () => new Response(JSON.stringify({ error: 'SIGN_IN_AGAIN', message: 'Please sign in again.' }), { status: 401 }) });
   render(<App />);
   expect(await screen.findByText('You’ve been logged in for a while. Please log in again.')).toBeInTheDocument();
-  expect(sessionStorage.getItem('bb.coach.idToken')).toBeNull();
+  expect(fakes.coach.token).toBeNull();
 });
 
 // ---------------------------------------------------------------- no signal (Batch 10; C_Rinkside Offline.md)
@@ -210,11 +216,62 @@ test('sending later: a family’s cancel shows the lesson cancelled; a wrong clo
 
   await userEvent.click(screen.getByRole('link', { name: /1 check-in couldn’t be sent/ }));
   const card = (await screen.findByText('Owen B.')).closest('.rl')!;
-  expect(card).toHaveTextContent('Recorded Present at 9:12 PM, by the phone’s clock');
+  // Shown in the phone's own time zone, so the expected time follows the machine running the test (9:12 PM in Chicago, 3:12 AM on CI).
+  const phoneTime = new Date('2026-11-17T03:12:00Z').toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  expect(card).toHaveTextContent(`Recorded Present at ${phoneTime}, by the phone’s clock`);
   expect(card).toHaveTextContent('The phone’s time didn’t match the lesson, so it couldn’t be recorded.');
   expect(within(card as HTMLElement).getByRole('link', { name: 'Record on the website' })).toHaveAttribute('href', '/coach/#/lessons');
   await userEvent.click(within(card as HTMLElement).getByRole('button', { name: 'Done' }));
   expect(await screen.findByRole('heading', { name: 'Everything was sent' })).toBeInTheDocument();
+});
+
+test('a server error on a tap keeps it on the phone and says so, without claiming there’s no signal', async () => {
+  mondayMorning();
+  signedIn();
+  let working = false;
+  const shared = { ...DAY, lessons: [lesson('06:30', [skater('mia', 'Mia C.', 'Mia Chen'), skater('owen', 'Owen B.', 'Owen Baker')])] };
+  server({ '/api/coach/rinkside/today': () => new Response(JSON.stringify(shared), { status: 200 }), '/api/coach/rinkside/attendance': (init) => {
+    if (!working) return new Response(JSON.stringify({ error: 'UNAVAILABLE', message: 'BladeBook is having trouble. Try again.' }), { status: 503 });
+    const b = JSON.parse(init!.body as string) as { studentId: string; outcome: 'CHECKED_IN' | 'NO_SHOW'; outcomeAt: string };
+    return new Response(JSON.stringify(skater(b.studentId, '', '', { status: b.outcome, outcomeAt: b.outcomeAt })), { status: 200 });
+  } });
+  render(<App />);
+  const mia = (await screen.findByText('Mia C.')).closest('.rk-seat') as HTMLElement;
+  await userEvent.click(screen.getByRole('button', { name: 'Mia C.: No-show' }));
+  expect(await screen.findByText('BladeBook is having trouble. Try again.')).toBeInTheDocument();
+  expect(within(mia).getByText('Saved on phone')).toBeInTheDocument();
+  expect(screen.queryByText(/^No signal since/)).not.toBeInTheDocument();
+  expect(JSON.parse(localStorage.getItem('bb.rink.queue')!)).toMatchObject([{ studentId: 'mia', outcome: 'NO_SHOW' }]);
+
+  // The next tap that goes through sends what was waiting too.
+  working = true;
+  await userEvent.click(screen.getByRole('button', { name: 'Owen B.: Present' }));
+  await waitFor(() => expect(JSON.parse(localStorage.getItem('bb.rink.queue')!)).toEqual([]));
+  expect(within(mia).queryByText('Saved on phone')).not.toBeInTheDocument();
+});
+
+test('sending later: one entry the server can’t take doesn’t hold up the rest or claim there’s no signal', async () => {
+  mondayMorning();
+  signedIn();
+  localStorage.setItem('bb.rink.queue', JSON.stringify([
+    { coach: DANA, date: '2026-11-16', startTime: '06:00', studentId: 'sam', shortName: 'Sam R.', outcome: 'CHECKED_IN', outcomeAt: '2026-11-16T12:02:00Z' },
+    { coach: DANA, date: '2026-11-16', startTime: '06:30', studentId: 'mia', shortName: 'Mia C.', outcome: 'NO_SHOW', outcomeAt: '2026-11-16T12:45:00Z' },
+    { coach: DANA, date: '2026-11-16', startTime: '08:30', studentId: 'owen', shortName: 'Owen B.', outcome: 'CHECKED_IN', outcomeAt: '2026-11-16T12:50:00Z' },
+  ]));
+  server({ '/api/coach/rinkside/attendance': (init) => {
+    const b = JSON.parse(init!.body as string) as { studentId: string; outcome: 'CHECKED_IN' | 'NO_SHOW'; outcomeAt: string };
+    if (b.studentId === 'sam') return new Response(JSON.stringify({ error: 'UNAVAILABLE', message: 'BladeBook is having trouble. Try again.' }), { status: 500 });
+    if (b.studentId === 'mia') return new Response(JSON.stringify({ error: 'NOT_FOUND', message: 'That lesson couldn’t be found.' }), { status: 404 });
+    return new Response(JSON.stringify(skater(b.studentId, '', '', { status: b.outcome, outcomeAt: b.outcomeAt })), { status: 200 });
+  } });
+  render(<App />);
+  expect(await screen.findByText('BladeBook is having trouble. Try again.')).toBeInTheDocument();
+  // Owen's was sent; Mia's was turned down, so it's in Not sent; Sam's waits on the phone for the next try.
+  await waitFor(() => expect(JSON.parse(localStorage.getItem('bb.rink.queue')!)).toMatchObject([{ studentId: 'sam' }]));
+  expect(screen.queryByText(/^No signal since/)).not.toBeInTheDocument();
+  expect(screen.getByRole('link', { name: /1 check-in couldn’t be sent/ })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('link', { name: /1 check-in couldn’t be sent/ }));
+  expect((await screen.findByText('Mia C.')).closest('.rl')).toHaveTextContent('That lesson couldn’t be found.');
 });
 
 test('logging out with check-ins waiting warns, keeps them, and the log-in page says they’re waiting (R2)', async () => {

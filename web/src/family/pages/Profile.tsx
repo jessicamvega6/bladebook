@@ -4,7 +4,7 @@
  * Built: the family's name and mobile (saved to the family's own profile; each coach's copy follows through
  * consumer-family-sync, called in-process locally), the skaters with their numbers and coaches, and the
  * coaches; Add a skater, with "None of my coaches yet", and Add a coach (A9; ADR-025 d2 and item k; Batch 15).
- * Not built here: changing the login email (Cognito, gap G-15) and share codes (gap G-17).
+ * The login email is shown read-only: families don’t change it (owner, 2026-11-20, I32). Not built here: share codes (gap G-17).
  *
  * "Which coaches?" lists only coaches who've approved one of the family's skaters: a waiting family is never given a
  * coach's ID (ADR-MASTER section 16). A coach still waiting is reached through Add a coach, with their code.
@@ -71,8 +71,17 @@ export function Profile({ family, api, onChange, onSignOut, onError }: {
           <span className="ac-kc__list">{k.coaches.map((x) => <span key={x.firstName + x.lastName}>{statusBadge(x.status === 'ACTIVE', `Coach ${x.firstName}`)}</span>)}</span>
         </div>
       )}
+      {k.shareCode && (
+        <div className="ac-code"><span className="ac-code__label">Share code</span><span className="mono ac-code__v">{k.shareCode}</span>
+          <span className="ac-code__btns"><Button variant="ghost" sm icon="copy" onClick={() => copyCode(k.shareCode!)}>Copy</Button></span></div>
+      )}
     </Fragment>
   );
+  // A skater's share code never changes (owner, 2026-10-13); another family enters it to share a lesson (G-17).
+  const copyCode = (code: string) => {
+    void navigator.clipboard?.writeText(code).catch(() => undefined);
+    setFlash(`Copied ${code}.`);
+  };
 
   return (
     <>
@@ -93,7 +102,7 @@ export function Profile({ family, api, onChange, onSignOut, onError }: {
           <div className="field">
             <label className="label" htmlFor="pr-email">Email</label>
             <input id="pr-email" className="ctl" value={c.email} disabled readOnly />
-            <div className="hint">You log in with this. Changing it comes later.</div>
+            <div className="hint">You log in with this.</div>
           </div>
         </div>
         <div className="fieldset"><div className="label">Text reminders <Badge>Phase 2</Badge></div><div className="hint">Texts come in Phase 2. Until then every reminder and cancellation comes by email.</div></div>
@@ -103,6 +112,7 @@ export function Profile({ family, api, onChange, onSignOut, onError }: {
       </Card>
       <Card title="Skaters" flush sub={multi || family.skaters.some((k) => !k.coaches.length) ? 'Everyone in your family who skates, and the coaches they’re with.' : `Everyone who takes lessons with Coach ${coach?.firstName ?? ''}.`}>
         {family.skaters.map(skaterRow)}
+        {family.skaters.some((k) => k.shareCode) && <div className="card__note"><Icon name="users" size={14} /> To share a lesson, give a skater’s share code to the other family. They enter it when they book.</div>}
         {self ? <div className="card__note"><Icon name="info" size={14} /> You skate yourself. To book for a child, they need their own family account.</div>
           : <AddSkater family={family} api={api} onAdded={added} onError={onError} />}
       </Card>

@@ -1,12 +1,15 @@
 package com.bladebook.api.coach.controller;
 
 import com.bladebook.api.coach.LocalDynamo;
-import com.bladebook.api.coach.security.LocalTokenStub;
+import com.bladebook.api.coach.security.TestTokenStub;
+import com.bladebook.core.auth.SessionCheck;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.BookingRepository;
 import com.bladebook.core.data.ClientContext;
 import com.bladebook.core.data.ClientLinks;
 import com.bladebook.core.data.FamilyRepository;
+import com.bladebook.core.domain.RegistrationRules;
+import com.bladebook.core.data.CodeRepository;
 import com.bladebook.core.data.LinkedSkater;
 import com.bladebook.core.data.ScheduleRepository;
 import com.bladebook.core.data.StudentRepository;
@@ -53,7 +56,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /** The rinkside page and the Lessons page over HTTP (Batch 7). */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ActiveProfiles("local")
+@ActiveProfiles({"local", "stub-tokens"})
 class AttendanceApiTest {
 
     @DynamicPropertySource
@@ -69,7 +72,7 @@ class AttendanceApiTest {
     int port;
 
     @Autowired
-    LocalTokenStub stub;
+    TestTokenStub stub;
 
     @Autowired
     TenantClients clients;
@@ -86,6 +89,8 @@ class AttendanceApiTest {
     private String ava;
     private LocalDate today;
     private LocalTime started;
+    private ClientContext family;
+    private LinkedSkater linked;
 
     record Res(int status, JsonNode body) {
         String s(String field) {
@@ -100,6 +105,10 @@ class AttendanceApiTest {
                 .header("Content-Type", "application/json");
         if (bearer != null) {
             b.header("Authorization", "Bearer " + bearer);
+            String access = stub.accessToken(bearer);
+            if (access != null) {
+                b.header(SessionCheck.HEADER, access);
+            }
         }
         HttpResponse<String> r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
         return new Res(r.statusCode(), r.body().isEmpty() ? JSON.createObjectNode() : JSON.readTree(r.body()));
@@ -110,8 +119,8 @@ class AttendanceApiTest {
     void setUp() throws Exception {
         email = "coach-" + UUID.randomUUID() + "@example.com";
         token = stub.coachToken(email);
-        call("POST", "/api/coach/signup", token, "{\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"useLoginEmail\":true,"
-                + "\"coachTimezone\":\"America/Chicago\",\"currency\":\"USD\",\"paymentTypes\":[]}");
+        String code = call("POST", "/api/coach/signup", token, "{\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"useLoginEmail\":true,"
+                + "\"coachTimezone\":\"America/Chicago\",\"currency\":\"USD\",\"paymentTypes\":[]}").body().get("coachCode").asString();
         // The coach's ID is the token's subject, as Cognito's would be.
         String coachId = JSON.readTree(java.util.Base64.getUrlDecoder().decode(token.split("\\.")[1])).get("sub").asString();
         dana = new AccessContext(coachId);
@@ -128,17 +137,19 @@ class AttendanceApiTest {
                 LessonTime.Status.OPEN);
         new ScheduleRepository(clients, table).apply(dana, new ScheduleChange(List.of(t), List.of(), List.of()));
 
-        ClientContext family = new ClientContext(UUID.randomUUID().toString());
+        family = new ClientContext(UUID.randomUUID().toString());
         Skater k = new Skater(UUID.randomUUID().toString(), "Ava Park", true, SkatingOrg.USFS, "1234567");
         ava = k.studentId();
         FamilyProfile p = new FamilyProfile(family.clientId(), "Sarah", "Park", "sarah@example.com", "(205) 555-0196",
                 ClientRelationship.GUARDIAN, Instant.now());
         StudentRecord r = new StudentRecord(coachId, ava, family.clientId(), StudentStatus.PENDING, k.name(), true, ClientRelationship.GUARDIAN,
                 "Sarah Park", "sarah@example.com", "(205) 555-0196", SkatingOrg.USFS, "1234567", Instant.now());
-        new FamilyRepository(clients, table).register(family, p, List.of(k), List.of(r), Map.of(coachId, new CoachName("Dana", "Whitfield")));
+        // Registration resolves the code in the family's session, as RegistrationService does (I30).
+        CodeRepository.Found coach = new CodeRepository(clients, table).resolve(family, RegistrationRules.code(code)).orElseThrow();
+        new FamilyRepository(clients, table).register(family, p, List.of(k), List.of(r), List.of(coach));
         new StudentRepository(clients, table).approve(dana, ava);
         new SyncRepository(clients, table).setLinkStatus(family.clientId(), coachId, ava, StudentStatus.ACTIVE);
-        LinkedSkater linked = new ClientLinks(clients, table).requireActive(family, coachId, ava);
+        linked = new ClientLinks(clients, table).requireActive(family, coachId, ava);
         BookingRepository bookings = new BookingRepository(clients, table);
         bookings.book(family, linked, bookings.times(family, linked.coach(), today, today).get(0), UUID.randomUUID().toString(),
                 startsAt.minusSeconds(3600));
@@ -147,6 +158,30 @@ class AttendanceApiTest {
     private String outcome(String outcome, Instant at) {
         return "{\"date\":\"" + today + "\",\"startTime\":\"" + started + "\",\"studentId\":\"" + ava + "\",\"outcome\":\"" + outcome
                 + "\",\"outcomeAt\":\"" + at + "\"}";
+    }
+
+    /** The coach website's Today page (Batch 22): the same lesson, with its price, counted this week and as unpaid. */
+    @Test
+    void theTodayPageListsTheLessonAndCountsItThisWeekAndUnpaid() throws Exception {
+        Res day = call("GET", "/api/coach/today", token, null);
+        assertThat(day.status()).isEqualTo(200);
+        assertThat(day.s("today")).isEqualTo(today.toString());
+        assertThat(day.s("currency")).isEqualTo("USD");
+        assertThat(day.s("nextLessonDate")).isNull();
+        JsonNode lesson = day.body().get("lessons").get(0);
+        assertThat(lesson.get("startTime").asString()).isEqualTo(started.toString());
+        assertThat(lesson.get("held").asBoolean()).isFalse();
+        assertThat(lesson.get("next").asBoolean()).isFalse();   // it has started
+        JsonNode skater = lesson.get("skaters").get(0);
+        assertThat(skater.get("name").asString()).isEqualTo("Ava Park");
+        assertThat(skater.get("amountMinor").asInt()).isEqualTo(5000);
+        assertThat(skater.get("attendance").asString()).isEqualTo("BOOKED");
+        assertThat(day.body().get("week").get("count").asInt()).isEqualTo(1);
+        assertThat(day.body().get("week").get("amounts").get("USD").asLong()).isEqualTo(5000);
+        assertThat(day.body().get("unpaid").get("count").asInt()).isEqualTo(1);
+        assertThat(day.body().get("unpaid").get("amounts").get("USD").asLong()).isEqualTo(5000);
+
+        assertThat(call("GET", "/api/coach/today", null, null).status()).isEqualTo(401);
     }
 
     @Test
@@ -205,16 +240,81 @@ class AttendanceApiTest {
         assertThat(row.get("status").asString()).isEqualTo("UNPAID");
         assertThat(list.body().get("totals").get("unpaid").get("USD").asLong()).isEqualTo(5000);
         assertThat(list.body().get("choices").get(0).asString()).isEqualTo("OTHER");
+        assertThat(list.body().get("thisYear").asInt()).isEqualTo(java.time.LocalDate.now(java.time.ZoneId.of("America/Chicago")).getYear());
+        assertThat(row.path("closedYear").isNumber()).isFalse();             // unpaid: no closed year to warn about
+        assertThat(row.get("viewOnly").isBoolean()).isTrue();
+        assertThat(row.get("viewOnly").asBoolean()).isFalse();                // today's lesson: editable (Batch 27)
 
-        String seat = "{\"date\":\"" + today + "\",\"startTime\":\"" + started + "\",\"studentId\":\"" + ava + "\",\"paidVia\":\"OTHER\"}";
-        Res paid = call("POST", "/api/coach/payments/paid", token, seat);
+        String lesson = "{\"date\":\"" + today + "\",\"startTime\":\"" + started + "\",\"studentId\":\"" + ava + "\",\"paidVia\":\"OTHER\"";
+        String unpaid = lesson + ",\"seen\":{\"status\":\"UNPAID\",\"paidAt\":null,\"paidVia\":null}}";
+        Res paid = call("POST", "/api/coach/payments/paid", token, unpaid);
         assertThat(paid.s("status")).isEqualTo("PAID");
         assertThat(paid.s("paidVia")).isEqualTo("OTHER");
-        assertThat(call("POST", "/api/coach/payments/waive", token, seat).status()).isEqualTo(409);
-        assertThat(call("POST", "/api/coach/payments/undo", token, seat).s("status")).isEqualTo("UNPAID");
-        assertThat(call("POST", "/api/coach/payments/waive", token, seat).s("status")).isEqualTo("WAIVED");
-        Res again = call("POST", "/api/coach/payments/undo", token, seat);
+        assertThat(paid.body().path("closedYear").isNumber()).isFalse();     // paid this year
+        String paidSeen = lesson + ",\"seen\":{\"status\":\"PAID\",\"paidAt\":\"" + paid.s("paidAt") + "\",\"paidVia\":\"OTHER\"}}";
+        // A second window that still shows it unpaid: refused, so its page reloads (no silent overwrite).
+        Res stale = call("POST", "/api/coach/payments/paid", token, unpaid);
+        assertThat(stale.status()).isEqualTo(409);
+        assertThat(stale.s("message")).isEqualTo("This lesson changed in another window. Reload the page and try again.");
+        assertThat(call("POST", "/api/coach/payments/waive", token, paidSeen).status()).isEqualTo(409);
+        assertThat(call("POST", "/api/coach/payments/undo", token, paidSeen).s("status")).isEqualTo("UNPAID");
+        assertThat(call("POST", "/api/coach/payments/waive", token, unpaid).s("status")).isEqualTo("WAIVED");
+        Res again = call("POST", "/api/coach/payments/undo", token, lesson + ",\"seen\":{\"status\":\"WAIVED\"}}");
         assertThat(again.status()).isEqualTo(409);
         assertThat(again.s("message")).isEqualTo("A waived lesson can’t be changed.");
+        assertThat(call("POST", "/api/coach/payments/undo", token, lesson + "}").status()).isEqualTo(400);   // no status shown
+    }
+
+    // ------------------------------------------- the Week tab (Batch 23)
+
+    @Test
+    void theWeekTabListsWhatCanBeCancelledAndCancelsPickedLessonsAsOneBatch() throws Exception {
+        // A second lesson later today, booked by the same family. Too close to midnight there's no later today: skipped.
+        LocalTime later = started.plusMinutes(90).withMinute(0);
+        org.junit.jupiter.api.Assumptions.assumeTrue(later.isAfter(started) && later.isBefore(LocalTime.of(23, 0)));
+        Instant laterAt = today.atTime(later).atZone(CHICAGO).toInstant();
+        new ScheduleRepository(clients, table).apply(dana, new ScheduleChange(List.of(new LessonTime(today, later, laterAt, "America/Chicago",
+                45, 5000, "USD", 0, 24, 1, 0, 1, IceType.PUBLIC, 1, LessonTime.Status.OPEN)), List.of(), List.of()));
+        BookingRepository bookings = new BookingRepository(clients, table);
+        bookings.book(family, linked, bookings.times(family, linked.coach(), today, today).stream()
+                .filter(t -> t.startTime().equals(later)).findFirst().orElseThrow(), UUID.randomUUID().toString(), Instant.now());
+
+        Res week = call("GET", "/api/coach/rinkside/week", token, null);
+        assertThat(week.status()).isEqualTo(200);
+        assertThat(week.s("today")).isEqualTo(today.toString());
+        LocalDate sunday = LocalDate.parse(week.s("weekStart"));
+        assertThat(sunday.getDayOfWeek()).isEqualTo(java.time.DayOfWeek.SUNDAY);
+        assertThat(week.body().get("days")).hasSize(7 - (int) java.time.temporal.ChronoUnit.DAYS.between(sunday, today));
+        JsonNode first = week.body().get("days").get(0);
+        assertThat(first.get("started").asInt()).isEqualTo(1);              // the lesson from setUp
+        assertThat(first.get("lessons")).hasSize(1);
+        JsonNode lesson = first.get("lessons").get(0);
+        assertThat(lesson.get("startTime").asString()).isEqualTo(later.toString());
+        assertThat(lesson.get("durationMinutes").asInt()).isEqualTo(45);
+        assertThat(lesson.get("skaters").get(0).get("shortName").asString()).isEqualTo("Ava P.");
+        assertThat(lesson.get("skaters").get(0).get("familyName").asString()).isEqualTo("Sarah Park");
+        assertThat(lesson.get("skaters").get(0).get("familyId").asString()).isEqualTo(family.clientId());
+
+        // Only a lesson, a day or the week (owner, 2026-11-16): lessons on two days are refused; one lesson is cancelled and held.
+        Res twoDays = call("POST", "/api/coach/rinkside/cancel", token, "{\"scope\":\"SELECTION\",\"picks\":["
+                + "{\"date\":\"" + today + "\",\"startTime\":\"" + later + "\",\"after\":\"HOLD\"},"
+                + "{\"date\":\"" + today.plusDays(1) + "\",\"startTime\":\"" + later + "\",\"after\":\"HOLD\"}]}");
+        assertThat(twoDays.status()).isEqualTo(400);
+        assertThat(twoDays.s("message")).isEqualTo("Choose a lesson, a day or the rest of the week.");
+        Res done = call("POST", "/api/coach/rinkside/cancel", token, "{\"scope\":\"LESSON\",\"picks\":["
+                + "{\"date\":\"" + today + "\",\"startTime\":\"" + later + "\",\"after\":\"HOLD\"}]}");
+        assertThat(done.status()).isEqualTo(200);
+        assertThat(done.body().get("cancelled").asInt()).isEqualTo(1);
+        assertThat(done.body().get("held").asInt()).isEqualTo(1);
+        assertThat(done.body().get("families").asInt()).isEqualTo(1);
+        assertThat(call("GET", "/api/coach/rinkside/week", token, null).body().get("days").get(0).get("lessons")).isEmpty();
+    }
+
+    @Test
+    void theWeekTabKeepsTheRinksideSessionAndRefusesAFamily() throws Exception {
+        String twoHours = stub.token(email, List.of("Coach"), coachClient, Instant.now().minus(Duration.ofHours(2)));
+        assertThat(call("GET", "/api/coach/rinkside/week", twoHours, null).status()).isEqualTo(200);
+        String family = stub.token(email, List.of("Client"), coachClient, Instant.now());
+        assertThat(call("GET", "/api/coach/rinkside/week", family, null).status()).isEqualTo(403);
     }
 }

@@ -235,7 +235,9 @@ You decide, for each block of your schedule, how many skaters a lesson can have.
    charge (no answer by ~~the start of the notice period~~ *the start of the notice period or 7
    days after the other skater left, whichever comes first (ADR-031, 2026-10-13)* cancels it); late, the one who drops out
    may be charged their share of the late-cancellation fee (half, for two skaters) and the other
-   keeps their share of the price.
+   keeps their share of the price. *Changed by the owner 2026-11-23: in time, the staying skater's
+   lesson goes to the full price at once and their family is told; they can cancel with no charge
+   by the answer-by time, and no answer keeps it at the full price (§16 asks Kim about this).*
 4. ~~Should you have to know and approve a skater before another family can invite them into a
    lesson with you?~~ **Answered by the owner, 2026-10-07:** a skater can be invited before you've
    accepted them, but no lesson is booked for them until you do. If you don't, the lesson goes
@@ -392,7 +394,7 @@ added as needed, so the multi-coach screens are designed for about 10.
 
 ## 11. Rink fees
 
-- [ ] **To-do: Go through `Q_Rink-Fees.md` with Kim** (Part A, questions 1–17). It's complex
+- [ ] **To-do: Go through `Q_Rink-Fees.md` with Kim** (Part A, questions 1–17). *Phase 2 (owner, 2026-11-12); not needed for MVP.* It's complex
   enough to need its own session, so it's kept in its own document. Record her answers there.
 
 ---
@@ -454,10 +456,12 @@ let one account be both a coach and a family, with one email and password (owner
 
 **What the answers decide:**
 
-- How much effort goes into the switch between the coach and family sides
-  (`FeatureDecriptions/Coach Who Is Also a Parent.md`, question 2).
-- Whether a coach can book lessons with themselves, and whether their own skater needs approval
-  (question 4).
+- ~~How much effort goes into the switch between the coach and family sides
+  (`FeatureDecriptions/Coach Who Is Also a Parent.md`, question 2).~~ *Decided by the owner
+  2026-11-26 without waiting for Kim:* two separate sign-ins, no link between the sites.
+- ~~Whether a coach can book lessons with themselves, and whether their own skater needs approval
+  (question 4).~~ *Decided by the owner 2026-11-30 without waiting for Kim:* yes, with the usual
+  approval. Kim's answers are now background only.
 
 ---
 
@@ -482,6 +486,55 @@ schedule and deletes it, families could get an email for a mistake.
 - Whether Phase 2 stops emailing families automatically after a schedule change, and lets the
   coach review and send instead (`FeatureDecriptions/C_Coach Schedule Hub.md`, "Deleting time off
   or a special schedule").
+
+---
+
+## 15. Switching a repeating lesson to a different rhythm
+
+*Added 2026-11-23.*
+
+**The scenario.** A family can make a repeating lesson less frequent, but BladeBook only cancels
+lessons to do it; it never books new dates. So a lesson every 2 weeks can become every 4 weeks
+(keep every other one), but not every 3 weeks: weeks 3 and 9 were never booked, so it would
+really end up every 6 weeks. For now, a family on every 2 weeks is only offered every 4, and a
+family on every 3 weeks can't space it out further without cancelling the series and booking
+again.
+
+**Questions:**
+
+1. Do families ever ask to go from every 2 weeks to every 3, or from every 3 weeks to every 4?
+2. If they did, would you be happy for them to cancel the series and book a new one, or should
+   BladeBook move their lessons onto the new rhythm for them (which needs those new times to be
+   free)?
+
+**What the answers decide:**
+
+- Whether "Make it less frequent" learns to re-space a series onto new dates, or keeps offering
+  only the rhythms the booked dates already fit (ADR-009 §4a, amended 2026-11-23;
+  `FeatureDecriptions/cancelation.md`).
+
+---
+
+## 16. When the other skater leaves a shared lesson
+
+*Added 2026-11-23.*
+
+**The scenario.** Two skaters share a lesson and split the price. One family cancels more than 24
+hours ahead. The other skater's lesson now becomes a private lesson at the full price straight
+away, and their family gets an email and a card on BladeBook: *"Mia can't make it, so Ava's lesson
+is now private at $90. Keep it, or cancel it with no charge by Wed 5:00pm. If you don't answer,
+Ava keeps the lesson at $90."* Until now, a family that didn't answer had the lesson cancelled.
+
+**Questions:**
+
+1. Is it fine for the price to go up to the full private price automatically, with a warning, or
+   would families expect to be asked before paying more?
+2. When this happens today, do families usually keep the lesson, or cancel it?
+
+**What the answers decide:**
+
+- Whether no answer keeps the lesson at the full price (as now, owner 2026-11-23) or goes back to
+  cancelling it (ADR-MASTER §8, "Leaving"; `FeatureDecriptions/cancelation.md`).
 
 ---
 
@@ -519,3 +572,4 @@ live system and move to the archive. (ADR-006, ADR-009, ADR-017)
 
 **Decides:** the threshold, cadence and repeat of the weekly unpaid-lesson email to the coach.
 The job is switched off until the threshold is set. (ADR-018)
+*Answered by the owner 2026-11-12: 7 days, listed every Monday until settled.*

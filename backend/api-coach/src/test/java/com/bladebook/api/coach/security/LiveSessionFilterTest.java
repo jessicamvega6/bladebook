@@ -1,0 +1,190 @@
+package com.bladebook.api.coach.security;
+
+import com.bladebook.api.coach.LocalDynamo;
+import com.bladebook.core.auth.SessionCheck;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.web.bind.annotation.RequestMethod;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * ADR-023, amended 2026-11-25 (G-34): a signed-out session stops working at once. A revoked access token gets 401 on
+ * every route; another person's, another app client's, an ID token in its place, or none gets 401; Cognito
+ * unavailable gets 503, never a pass.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles({"local", "stub-tokens"})
+class LiveSessionFilterTest {
+
+    @DynamicPropertySource
+    static void dynamo(DynamicPropertyRegistry registry) {
+        LocalDynamo.register(registry);
+    }
+
+    private static final HttpClient HTTP = HttpClient.newHttpClient();
+    private static final String SOME_ROUTE = "/api/coach/profile";
+    /** Open without a token: the health check and the tests' own token route. */
+    private static final Set<String> OPEN = Set.of("/api/coach/health", StubTokenController.PATH);
+
+    @LocalServerPort
+    int port;
+
+    @Autowired
+    TestTokenStub stub;
+
+    @Autowired
+    @Qualifier("requestMappingHandlerMapping")
+    RequestMappingHandlerMapping mappings;
+
+    record Res(int status, String body) {
+    }
+
+    @AfterEach
+    void cognitoBack() {
+        stub.cognitoDown(false);
+    }
+
+    private Res call(String method, String path, String idToken, String accessToken) throws Exception {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .method(method, HttpRequest.BodyPublishers.noBody());
+        if (idToken != null) {
+            b.header("Authorization", "Bearer " + idToken);
+        }
+        if (accessToken != null) {
+            b.header(SessionCheck.HEADER, accessToken);
+        }
+        HttpResponse<String> r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
+        return new Res(r.statusCode(), r.body());
+    }
+
+    private static String newEmail() {
+        return "coach-" + UUID.randomUUID() + "@example.com";
+    }
+
+    /** Every route this API serves, as "METHOD path", with each path variable filled in. */
+    private Set<String> routes() {
+        Set<String> out = new TreeSet<>();
+        for (RequestMappingInfo info : mappings.getHandlerMethods().keySet()) {
+            Set<RequestMethod> methods = info.getMethodsCondition().getMethods();
+            for (String pattern : info.getPatternValues()) {
+                if (OPEN.contains(pattern)) {
+                    continue;
+                }
+                String path = pattern.replaceAll("\\{[^}]+}", "x");
+                for (RequestMethod m : methods.isEmpty() ? Set.of(RequestMethod.GET) : methods) {
+                    out.add(m.name() + " " + path);
+                }
+            }
+        }
+        return out;
+    }
+
+    @Test
+    void aLiveSessionPasses() throws Exception {
+        String id = stub.coachToken(newEmail());
+        Res r = call("GET", SOME_ROUTE, id, stub.accessToken(id));
+        assertThat(r.status()).isEqualTo(404); // no profile yet: past both checks
+    }
+
+    @Test
+    void aSignedOutSessionGets401OnEveryRoute() throws Exception {
+        String email = newEmail();
+        String id = stub.coachToken(email);
+        String access = stub.accessToken(id);
+        assertThat(call("GET", SOME_ROUTE, id, access).status()).isEqualTo(404);
+
+        stub.signOut(email);
+        Set<String> routes = routes();
+        assertThat(routes).hasSizeGreaterThan(20);
+        List<String> passed = new ArrayList<>();
+        for (String route : routes) {
+            String[] mp = route.split(" ", 2);
+            Res r = call(mp[0], mp[1], id, access);
+            if (r.status() != 401 || !r.body().contains("\"SIGNED_OUT\"")) {
+                passed.add(route + " -> " + r.status());
+            }
+        }
+        assertThat(passed).as("routes a signed-out session still reached").isEmpty();
+    }
+
+    @Test
+    void signingInAgainWorksAgain() throws Exception {
+        String email = newEmail();
+        String id = stub.coachToken(email);
+        stub.signOut(email);
+        assertThat(call("GET", SOME_ROUTE, id, stub.accessToken(id)).status()).isEqualTo(401);
+        stub.signIn(email);
+        assertThat(call("GET", SOME_ROUTE, id, stub.accessToken(id)).status()).isEqualTo(404);
+    }
+
+    @Test
+    void noAccessTokenGets401() throws Exception {
+        Res r = call("GET", SOME_ROUTE, stub.coachToken(newEmail()), null);
+        assertThat(r.status()).isEqualTo(401);
+        assertThat(r.body()).contains("\"SIGNED_OUT\"");
+    }
+
+    @Test
+    void anotherPersonsAccessTokenGets401() throws Exception {
+        String mine = stub.coachToken(newEmail());
+        String theirs = stub.coachToken(newEmail());
+        assertThat(call("GET", SOME_ROUTE, mine, stub.accessToken(theirs)).status()).isEqualTo(401);
+    }
+
+    @Test
+    void theOtherWebsitesAccessTokenGets401() throws Exception {
+        String email = newEmail();
+        String id = stub.coachToken(email);
+        // The same person's access token from another app client (the family website's).
+        String other = stub.accessToken(stub.token(email, List.of("Coach"), "family-app-client", Instant.now()));
+        assertThat(call("GET", SOME_ROUTE, id, other).status()).isEqualTo(401);
+    }
+
+    @Test
+    void anIdTokenInItsPlaceGets401() throws Exception {
+        String id = stub.coachToken(newEmail());
+        assertThat(call("GET", SOME_ROUTE, id, id).status()).isEqualTo(401);
+    }
+
+    @Test
+    void aForgedAccessTokenGets401() throws Exception {
+        String id = stub.coachToken(newEmail());
+        assertThat(call("GET", SOME_ROUTE, id, "not-a-token").status()).isEqualTo(401);
+    }
+
+    @Test
+    void cognitoUnavailableGets503NeverAPass() throws Exception {
+        String id = stub.coachToken(newEmail());
+        stub.cognitoDown(true);
+        Res get = call("GET", SOME_ROUTE, id, stub.accessToken(id));
+        assertThat(get.status()).isEqualTo(503);
+        assertThat(get.body()).contains("\"UNAVAILABLE\"");
+        assertThat(call("POST", "/api/coach/profile", id, stub.accessToken(id)).status()).isEqualTo(503);
+    }
+
+    @Test
+    void theHealthCheckNeedsNoSession() throws Exception {
+        assertThat(call("GET", "/api/coach/health", null, null).status()).isEqualTo(200);
+    }
+}

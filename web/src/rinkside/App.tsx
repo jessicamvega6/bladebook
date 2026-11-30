@@ -9,24 +9,28 @@
  * Batch 10, offline (R2–R5; C_Rinkside Offline.md): today's lessons are kept on the phone (names and times, no contact
  * details); with no signal Present / No-show is saved on the phone and sent when signal returns; an entry the server
  * turns down (a wrong clock) goes to Not sent; a lesson the family cancelled meanwhile shows as cancelled. Logging out
- * keeps the queue, which sends after the same coach logs in again (R2). The service worker (public/coach/rinkside/sw.js)
+ * keeps the queue, which sends after the same coach logs in again (R2). The service worker (public/rinkside/sw.js)
  * keeps the page itself.
  *
- * Not yet: the Week tab's cancel-several (G-28).
+ * Batch 23, the Week tab (G-28; WeekTab.tsx): the week's lessons; cancel one lesson, a whole day, or the rest of the week (S8); with
+ * no signal only "The week needs a connection" (R5).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../shared/api/client';
-import { coachSession, emailFromToken } from '../shared/auth/localAuth';
+import { COACH_HOME } from '../shared/sites';
+import { coachAuth, emailFromToken } from '../shared/auth';
 import { Avatar, Banner, Button, Icon } from '../shared/components/harbor';
 import { plural } from '../shared/logic/booking';
-import { DAYS, MONTHS, dayOfWeek, formatShort, formatTime, shortDate, toMinutes, todayIn } from '../shared/logic/schedule';
-import { rinkApi, type Contact, type RinkApi, type RinkDay, type RinkLesson, type RinkSkater } from './api';
+import { DAYS, MONTHS, dayOfWeek, formatTime, shortDate, toMinutes, todayIn } from '../shared/logic/schedule';
+import { rinkApi, type CancelResult, type Contact, type RinkApi, type RinkDay, type RinkLesson, type RinkSkater, type RinkWeek } from './api';
+import { WeekOffline, WeekTab, weekRange, type WeekSheet } from './WeekTab';
 import {
   addUnsent, dequeue, enqueue, goesTomorrow, queue, queuedFor, removeUnsent, saveDay, savedDay, unsent, type Queued, type Unsent,
 } from './offline';
+import { Loading } from '../shared/components/Loading';
 
 const RINK = 'Pelham Civic Center';
-type Tab = 'today' | 'account' | 'unsent';
+type Tab = 'today' | 'week' | 'account' | 'unsent';
 type Sheet =
   | { kind: 'signout' }
   | { kind: 'more'; l: RinkLesson }
@@ -65,33 +69,52 @@ function useHash(): string {
   return hash;
 }
 
+const auth = coachAuth();
+
 export function App() {
-  const [token, setToken] = useState<string | null>(() => coachSession.getToken());
+  // undefined while this tab's sign-in is looked up. Requests get a current token from the sign-in (auth.idToken),
+  // refreshed as needed for the page's 4 hours (ADR-023 d6).
+  const [token, setToken] = useState<string | null | undefined>(undefined);
   const [notice, setNotice] = useState('');
-  const api = useMemo(() => (token ? rinkApi(token) : null), [token]);
-  const signOut = useCallback((message = '') => { coachSession.signOut(); setToken(null); setNotice(message); }, []);
+  useEffect(() => {
+    let live = true;
+    auth.idToken().then((t) => { if (live) setToken(t); }).catch(() => { if (live) setToken(null); });
+    return () => { live = false; };
+  }, []);
+  const api = useMemo(() => (token ? rinkApi(auth.tokens) : null), [token]);
+  const signOut = useCallback((message = '') => {
+    // The log-in shows once the tab's sign-in is gone (see shared/auth's signOut).
+    void auth.signOut().then(() => { setToken(null); setNotice(message); });
+  }, []);
+  if (token === undefined) return <div className="bb rk-app" aria-busy="true" />;
   return (
     <div className="bb rk-app">
       {!token || !api
-        ? <SignIn notice={notice} onSignedIn={(t) => { setNotice(''); setToken(t); }} />
+        ? <SignIn notice={notice} onSignedIn={async () => { setNotice(''); setToken(await auth.idToken()); }} />
         : <Signed api={api} email={emailFromToken(token)} onSignOut={signOut} />}
     </div>
   );
 }
 
-/** Log in: the coach website's sign-in. LOCAL STAND-IN (SC-1): the email alone signs in; no password is checked. */
-function SignIn({ notice, onSignedIn }: { notice: string; onSignedIn: (token: string) => void }) {
+/** Log in: the coach website's sign-in (ADR-023 d2), BladeBook's own form talking to Cognito (d11). */
+function SignIn({ notice, onSignedIn }: { notice: string; onSignedIn: () => Promise<void> }) {
   const [email, setEmail] = useState('');
+  const [pw, setPw] = useState('');
+  const [pwShown, setPwShown] = useState(false);
   const waiting = queue().length;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const submit = async () => {
-    if (!email.includes('@')) { setError('Enter your login email.'); return; }
+    if (!email.includes('@') || !pw) { setError('Enter your login email and password.'); return; }
     setBusy(true);
+    setError('');
     try {
-      onSignedIn(await coachSession.signIn(email.trim()));
+      const next = await auth.signIn(email, pw);
+      if (next === 'confirm-email') setError('Finish signing up on the BladeBook website first: verify your email there.');
+      else await onSignedIn();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'That didn’t work. Try again.');
+      setPw('');
     } finally {
       setBusy(false);
     }
@@ -106,13 +129,19 @@ function SignIn({ notice, onSignedIn }: { notice: string; onSignedIn: (token: st
           {notice && <Banner tone="warning">{notice}</Banner>}
           {waiting > 0 && <div className="pbanner pbanner--warn"><Icon name="clock" size={18} /><div><b>{plural(waiting, 'check-in')} waiting on this phone</b>
             <span>Saved before you logged out. They send after you log in.</span></div></div>}
-          <div className="field"><label className="label" htmlFor="rk-email">Login email</label>
-            <input id="rk-email" type="email" className="ctl" value={email} autoComplete="username" onChange={(e) => { setEmail(e.target.value); setError(''); }} />
-            {error && <div className="hint hint--error"><Icon name="alert" size={14} />{error}</div>}</div>
-          <div className="field"><label className="label" htmlFor="rk-pw">Password</label>
-            <input id="rk-pw" type="password" className="ctl" placeholder="••••••••" autoComplete="current-password" />
-            <div className="hint">Local stand-in: any password works.</div></div>
-          <Button block lg onClick={() => void submit()} disabled={busy}>Log in</Button>
+          <form onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate>
+            <div className="field"><label className="label" htmlFor="rk-email">Login email</label>
+              <input id="rk-email" type="email" className="ctl" value={email} autoComplete="username" onChange={(e) => { setEmail(e.target.value); setError(''); }} /></div>
+            <div className="field"><label className="label" htmlFor="rk-pw">Password</label>
+              <div className="ctl-reveal">
+                <input id="rk-pw" type={pwShown ? 'text' : 'password'} className="ctl" placeholder="••••••••" autoComplete="current-password" value={pw}
+                  onChange={(e) => { setPw(e.target.value); setError(''); }} />
+                <button type="button" className="ctl-reveal__btn" aria-controls="rk-pw" aria-pressed={pwShown}
+                  aria-label={pwShown ? 'Hide password' : 'Show password'} onClick={() => setPwShown((v) => !v)}>{pwShown ? 'Hide' : 'Show'}</button>
+              </div>
+              {error && <div className="hint hint--error"><Icon name="alert" size={14} />{error}</div>}</div>
+            <Button type="submit" block lg disabled={busy}>Log in</Button>
+          </form>
           <p className="fine">This app shows today’s lessons, records attendance and cancels lessons. Your schedule, students and payments stay on the website.</p>
         </div>
       </div>
@@ -122,7 +151,7 @@ function SignIn({ notice, onSignedIn }: { notice: string; onSignedIn: (token: st
 
 function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSignOut: (message?: string) => void }) {
   const hash = useHash();
-  const tab: Tab = hash === '#/account' ? 'account' : hash === '#/unsent' ? 'unsent' : 'today';
+  const tab: Tab = hash === '#/account' ? 'account' : hash === '#/unsent' ? 'unsent' : hash === '#/week' ? 'week' : 'today';
   const [day, setDay] = useState<RinkDay | null>(null);
   const [notLoaded, setNotLoaded] = useState(false);
   const [error, setError] = useState('');
@@ -167,8 +196,12 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
       ? { ...x, skaters: x.skaters.map((k) => (k.studentId === studentId ? { ...k, ...change } : k)) } : x)) });
   const keep = (q: Queued) => { enqueue(q); setSaved(new Set(queuedFor(email).map(seatKey))); };
 
-  /** Sends one check-in and says how it went; 'offline' leaves it queued. */
-  const send = useCallback(async (q: Queued): Promise<RinkSkater | 'cancelled' | 'refused' | 'offline'> => {
+  /**
+   * Sends one check-in and says how it went. 'offline' (no signal) and 'failed' (BladeBook couldn't take it just now,
+   * already reported) leave it queued; only 'offline' means there's no signal. A check-in the server turns down (a
+   * wrong clock, a lesson it can't find) is 'refused' and goes to Not sent. A lapsed sign-in is thrown.
+   */
+  const send = useCallback(async (q: Queued): Promise<RinkSkater | 'cancelled' | 'refused' | 'offline' | 'failed'> => {
     const l = { date: q.date, startTime: q.startTime } as RinkLesson;
     try {
       return await api.record(l, q.studentId, q.outcome, q.outcomeAt);
@@ -179,13 +212,15 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
         setFamilyCancelled((m) => ({ ...m, [lessonKey(q.date, q.startTime)]: e.message }));
         return 'cancelled';
       }
-      if (e instanceof ApiError && e.status === 400) {
+      if (e instanceof ApiError && e.status >= 400 && e.status < 500 && ![401, 408, 429].includes(e.status)) {
         addUnsent({ ...q, reason: e.message, refusedAt: Date.now() });
         return 'refused';
       }
-      throw e;
+      if (e instanceof ApiError && e.status === 401) throw e;
+      fail(e);
+      return 'failed';
     }
-  }, [api]);
+  }, [api, fail]);
 
   /** Signal again: send this coach's queue, then say so. Another coach's entries wait for that coach (R2). */
   const syncing = useRef(false);
@@ -195,8 +230,10 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
     syncing.current = true;
     let sent = 0, cancelled = 0;
     for (const q of mine) {
-      const r = await send(q).catch((e: unknown) => { fail(e); return 'offline' as const; });
+      const r = await send(q).catch((e: unknown) => { fail(e); return 'stop' as const; });
       if (r === 'offline') { setOnline(false); break; }
+      if (r === 'stop') break;
+      if (r === 'failed') continue;    // stays queued for the next try; the rest still go
       dequeue(q);
       if (r === 'cancelled') cancelled++;
       else if (typeof r === 'object') { sent++; mark({ date: q.date, startTime: q.startTime } as RinkLesson, q.studentId, r); }
@@ -217,8 +254,10 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
       outcomeAt: new Date().toISOString() };
     mark(l, s.studentId, { status: outcome, outcomeAt: q.outcomeAt });
     if (!online) { keep(q); return; }
-    const r = await send(q).catch((e: unknown) => { fail(e); return 'offline' as const; });
+    const r = await send(q).catch((e: unknown) => { fail(e); return 'failed' as const; });
     if (r === 'offline') { setOnline(false); keep(q); return; }
+    if (r === 'failed') { keep(q); return; }
+    void sync();    // it went through, so anything a server error left waiting goes too
     if (r === 'refused') { mark(l, s.studentId, { status: s.status, outcomeAt: s.outcomeAt }); setNotSent(unsent()); setToast('That couldn’t be recorded. See Not sent.'); }
     if (r === 'cancelled') setToast('The family had cancelled that lesson.');
     if (typeof r === 'object') mark(l, s.studentId, r);
@@ -249,6 +288,40 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
     }
   };
 
+  /** The Week tab (Batch 23): read with signal each time it opens; never kept on the phone (R5). */
+  const [week, setWeek] = useState<RinkWeek | null>(null);
+  const [weekSheet, setWeekSheet] = useState<WeekSheet | null>(null);
+  const loadWeek = useCallback(async () => {
+    try {
+      const w = await api.week();
+      setWeek(w); setError('');
+    } catch (e) {
+      if (isNetwork(e)) setOnline(false); else fail(e);
+    }
+  }, [api, fail, setOnline]);
+  useEffect(() => { if (tab === 'week' && online) void loadWeek(); }, [tab, online, loadWeek]);
+  useEffect(() => { if (tab !== 'week') setWeekSheet(null); }, [tab]);
+
+  const left = (r: CancelResult) => (r.skipped ? ` ${plural(r.skipped, 'lesson')} had already started or gone, so ${r.skipped === 1 ? 'it was' : 'they were'} left alone.` : '');
+  const cancelled = (r: CancelResult) => `${plural(r.cancelled, 'lesson')} cancelled${r.held ? `, ${r.held} held closed` : ''}.`;
+  const emailed = (n: number) => (n ? ` ${plural(n, 'family', 'families')} will be emailed.` : '');
+  /** The Week tab's cancels: a refusal (nothing left) stays in the sheet; anything else closes it. */
+  const weekCancel = async (send: () => Promise<CancelResult>, said: (r: CancelResult) => string) => {
+    if (!weekSheet) return;
+    setWeekSheet({ ...weekSheet, busy: true, error: '' });
+    setToast('');
+    try {
+      const r = await send();
+      setWeekSheet(null);
+      setToast(`${said(r)}${emailed(r.families)}${left(r)}`);
+      void loadWeek(); void load();
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 409) { setWeekSheet({ ...weekSheet, busy: false, error: e.message }); void loadWeek(); return; }
+      setWeekSheet(null);
+      if (isNetwork(e)) setOnline(false); else fail(e);
+    }
+  };
+
   const now = day ? toMinutes(day.now) : 0;
   const isStarted = (l: RinkLesson) => toMinutes(l.startTime) <= now;
   const all = day ? day.lessons.flatMap((l) => l.skaters) : [];
@@ -260,9 +333,10 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
     <div className="phone">
       <header className="phone__head">
         <div>
-          <a className="rk-home" href="/coach/"><Icon name="arrowL" size={16} /><span>Your dashboard</span></a>
-          <div className="phone__title">{tab === 'account' ? 'Account' : tab === 'unsent' ? 'Not sent' : 'Today'}</div>
-          <div className="phone__sub">{tab === 'account' ? 'Rinkside page' : tab === 'unsent' ? 'Check-ins the server turned down' : sub}</div>
+          <a className="rk-home" href={COACH_HOME}><Icon name="arrowL" size={16} /><span>Your dashboard</span></a>
+          <div className="phone__title">{tab === 'account' ? 'Account' : tab === 'unsent' ? 'Not sent' : tab === 'week' ? 'This week' : 'Today'}</div>
+          <div className="phone__sub">{tab === 'account' ? 'Rinkside page' : tab === 'unsent' ? 'Check-ins the server turned down'
+            : tab === 'week' ? (!online ? 'No signal' : week ? weekRange(week) : 'Cancel lessons') : sub}</div>
         </div>
         {!online ? <span className="rk-pill rk-pill--warn"><Icon name="wifiOff" size={13} />{saved.size ? `${saved.size} saved on phone` : 'No signal'}</span>
           : notSent.length ? <span className="rk-pill rk-pill--danger"><Icon name="alert" size={13} />{notSent.length} not sent</span>
@@ -270,14 +344,21 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
       </header>
       {tab === 'today' && day && (
         <div className="phone__progress">
-          <div className="phone__progress-row"><span>{done} of {all.length} recorded</span><span>{next ? `Next: ${names(next)} ${formatShort(next.startTime)}` : 'All done for today'}</span></div>
+          <div className="phone__progress-row"><span>{done} of {all.length} recorded</span><span>{next ? `Next: ${names(next)} ${formatTime(next.startTime)}` : 'All done for today'}</span></div>
           <div className="meter"><span style={{ width: `${all.length ? (done / all.length) * 100 : 0}%` }} /></div>
         </div>
       )}
       <div className="phone__body rk-body">
         {toast && <div className="rk-toast" role="status"><Icon name="check" size={16} /><span>{toast}</span></div>}
         {error && <Banner tone="danger">{error}</Banner>}
-        {tab === 'account' ? (
+        {tab === 'week' ? (
+          !online ? <WeekOffline />
+            : !week ? <Loading text="Loading this week’s lessons…" />
+              : <WeekTab week={week} sheet={weekSheet} onSheet={setWeekSheet}
+                  onCancelLesson={(l, hold) => void weekCancel(() => api.cancelLesson(l, hold), cancelled)}
+                  onCancelDay={(ls) => void weekCancel(() => api.cancelDay(ls), cancelled)}
+                  onCancelAll={() => void weekCancel(() => api.cancelWeek(week.weekStart), cancelled)} />
+        ) : tab === 'account' ? (
           <>
             <section className="rk-card"><div className="rk-who"><Avatar name={day?.coachFirstName ?? email} /><div><b>{day?.coachFirstName ? `Coach ${day.coachFirstName}` : 'Signed in'}</b><span className="muted-sm">{email}</span></div></div>
               <dl className="rk-kv"><div><dt>Rink</dt><dd>{RINK}</dd></div>
@@ -292,7 +373,7 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
           <div className="pempty"><span className="pempty__icon"><Icon name="wifiOff" size={28} /></span><h2 className="h2">Today’s lessons haven’t loaded</h2>
             <p>This phone hasn’t had signal since you opened the app. Open it once with signal before you leave for the rink, and today’s lessons are saved for when there’s none.</p>
             <Button block lg icon="refresh" onClick={() => { const on = navigator.onLine !== false; setOnline(on); if (on) void load(); else setToast('Still no signal. Try again near the entrance.'); }}>Try again</Button></div>
-        ) : !day ? <p className="muted" aria-busy="true">Loading today’s lessons…</p> : (
+        ) : !day ? <Loading text="Loading today’s lessons…" /> : (
           <>
             {!online && <div className="pbanner pbanner--warn"><Icon name="wifiOff" size={18} /><div><b>No signal since {since}</b>
               <span>{saved.size ? `${plural(saved.size, 'check-in')} saved on this phone. They’ll send when signal comes back.` : 'Keep recording. Check-ins are saved on this phone and send when signal comes back.'}</span></div></div>}
@@ -301,7 +382,7 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
             <div className="rk-cards">
               {day.lessons.map((l) => (
                 familyCancelled[lessonKey(l.date, l.startTime)]
-                  ? <article key={l.startTime} className="rl rl--cancelled"><div className="rl__head"><span className="rl__time num">{formatShort(l.startTime)}</span>
+                  ? <article key={l.startTime} className="rl rl--cancelled"><div className="rl__head"><span className="rl__time num">{formatTime(l.startTime)}</span>
                       <span className="rl__name"><s>{names(l)}</s></span><span className="badge badge--neutral">Cancelled</span></div>
                       <div className="rl__meta">{familyCancelled[lessonKey(l.date, l.startTime)]} Nothing more to do.</div></article>
                   : <LessonCard key={l.startTime} l={l} now={now} tz={day.coachTimezone} saved={saved} onRecord={(s, o) => void record(l, s, o)}
@@ -314,7 +395,7 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
       </div>
       <nav className="tabbar" aria-label="Rinkside">
         <a className={`tabbar__item${tab === 'today' ? ' is-active' : ''}`} href="#/today" aria-current={tab === 'today' ? 'page' : undefined}><span className="rk-tabicon"><Icon name="list" size={20} /></span><span>Today</span></a>
-        <span className="tabbar__item is-disabled" aria-disabled="true" title="Comes in a later batch"><span className="rk-tabicon"><Icon name="calendar" size={20} /></span><span>Week</span></span>
+        <a className={`tabbar__item${tab === 'week' ? ' is-active' : ''}`} href="#/week" aria-current={tab === 'week' ? 'page' : undefined}><span className="rk-tabicon"><Icon name="calendar" size={20} /></span><span>Week</span></a>
         <a className={`tabbar__item${tab === 'account' ? ' is-active' : ''}`} href="#/account" aria-current={tab === 'account' ? 'page' : undefined}><span className="rk-tabicon"><Icon name="user" size={20} /></span><span>Account</span></a>
       </nav>
       {sheet && day && (
@@ -375,7 +456,7 @@ function LessonCard({ l, now, tz, saved, onRecord, onName, onMore }: {
   l: RinkLesson; now: number; tz: string; saved: Set<string>; onRecord: (s: RinkSkater, o: 'CHECKED_IN' | 'NO_SHOW') => void;
   onName: (s: RinkSkater) => void; onMore: () => void;
 }) {
-  const time = <span className="rl__time num">{formatShort(l.startTime)}</span>;
+  const time = <span className="rl__time num">{formatTime(l.startTime)}</span>;
   const len = <span className="rl__len">{l.durationMinutes} min</span>;
   if (l.lessonStatus === 'HELD' || !l.skaters.length) {
     return <article className="rl rl--held"><div className="rl__head">{time}<span className="rl__name">Held slot</span>{len}</div>
@@ -442,7 +523,7 @@ function ContactSheet({ sheet, online, onClose, onCopied }: { sheet: Extract<She
   return (
     <div className="sheet" role="dialog" aria-modal="true" aria-label="Contact details"><span className="sheet__grab" />
       {sheet.error ? <><h2 className="h2">{sheet.s.fullName}</h2><Banner tone="danger">{sheet.error}</Banner></>
-        : !c ? <p className="muted" aria-busy="true">Loading…</p> : (
+        : !c ? <Loading /> : (
           <>
             <h2 className="h2">{c.studentName}</h2>
             <p className="fine">{c.relationship === 'SELF' ? 'Books for themselves' : `${c.clientName} · guardian`}{c.isMinor ? ' · minor' : ''}</p>
@@ -478,7 +559,7 @@ function NotSentList({ list, onDone }: { list: Unsent[]; onDone: (u: Unsent) => 
           <p className="rk-reason">{u.reason}</p>
           {goesTomorrow(u) && <p className="fine">Will be removed tomorrow.</p>}
           <div className="rl__btns">
-            <a className="btn btn--secondary btn--sm" href="/coach/#/lessons" target="_blank" rel="noreferrer"><span>Record on the website</span></a>
+            <a className="btn btn--secondary btn--sm" href={`${COACH_HOME}#/lessons`} target="_blank" rel="noreferrer"><span>Record on the website</span></a>
             <button type="button" className="btn btn--primary btn--sm" onClick={() => onDone(u)}><span>Done</span></button>
           </div>
         </article>

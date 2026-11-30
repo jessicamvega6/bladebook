@@ -1,12 +1,13 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { fakes } from '../../test/fakeAuth';
 import { scheduleApi, type PreviewDto, type Profile, type ScheduleDto, type TempDto, type TemplateDto } from '../api';
 import { ChooseDates, DeleteDates, ScheduleEditor, ScheduleHub, TimeOffForm, WeeklyEditor } from './Schedule';
 
 const PROFILE: Profile = {
   firstName: 'Dana', lastName: 'Whitfield', initials: 'DW', loginEmail: 'dana@gmail.com', businessEmail: 'dana@gmail.com',
-  pendingBusinessEmail: null, phone: null, coachTimezone: 'America/Chicago', currency: 'USD', requiredNoticeHours: 24,
+  pendingBusinessEmail: null, emails: [], phone: null, coachTimezone: 'America/Chicago', currency: 'USD', requiredNoticeHours: 24,
   coachCode: '7K2Q-M9XT', codeWorks: true, paymentInstructions: null, paymentTypes: [], showPhone: false, showEmail: false,
 };
 
@@ -19,7 +20,7 @@ function json(status: number, body: unknown) {
   return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));
 }
 
-const NOTHING: PreviewDto = { cancel: [], reprice: [], kept: [], families: 0, big: [] };
+const NOTHING: PreviewDto = { cancel: [], reprice: [], kept: [], checkedIn: [], families: 0, big: [] };
 
 function serve(schedule: ScheduleDto, onPut?: (body: { scheduleVersion: number; templates: TemplateDto[] }, auth: string) => Promise<Response>,
   extra: { preview?: PreviewDto; temps?: TempDto[]; onTemp?: (body: TempDto, method: string) => Promise<Response> } = {}) {
@@ -34,7 +35,6 @@ function serve(schedule: ScheduleDto, onPut?: (body: { scheduleVersion: number; 
     if (url === '/api/coach/schedule' && init?.method === 'PUT' && onPut) {
       return onPut(JSON.parse(init.body as string), new Headers(init.headers).get('Authorization') ?? '');
     }
-    if (url === '/api/coach/local/token') return json(200, { idToken: 'fresh' });
     return json(500, {});
   });
   vi.stubGlobal('fetch', f);
@@ -119,7 +119,7 @@ test('a saved block with no end opens ending at 7:00 PM, and clicking a slot wit
   await screen.findByRole('heading', { name: 'Edit Morning ice' });
 
   const monday = screen.getAllByRole('button', { name: /^Mon .* on$/ }).map((b) => b.textContent);
-  expect(monday).toEqual(['6:00', '6:30']);
+  expect(monday).toEqual(['6:00 PM', '6:30 PM']);
 
   await userEvent.click(screen.getByRole('button', { name: 'Mon 6:30 PM on' }));
 
@@ -140,7 +140,7 @@ test('a shared lesson whose price splits unevenly shows the odd-cents warning (S
   expect(screen.getByText('USD')).toBeInTheDocument();
 });
 
-test('a save past 15 minutes asks to sign in again, keeps the edits and retries with the new sign-in', async () => {
+test('a save past 15 minutes asks for the password again, keeps the edits and retries with the new sign-in', async () => {
   const auths: string[] = [];
   serve({ scheduleVersion: 1, exists: true, templates: [MORNING] }, (body, auth) => {
     auths.push(auth);
@@ -153,13 +153,112 @@ test('a save past 15 minutes asks to sign in again, keeps the edits and retries 
   await userEvent.click(screen.getByRole('button', { name: /Review changes/ }));
   await userEvent.click(await screen.findByRole('button', { name: 'Accept & save' }));
 
-  expect(await screen.findByRole('dialog', { name: 'Confirm it’s you' })).toBeInTheDocument();
+  const dialog = await screen.findByRole('dialog', { name: 'Confirm it’s you' });
   expect(props.onError).not.toHaveBeenCalled();
+  // A wrong password: said in the dialog, nothing signed out, nothing saved, the edits still there.
+  await userEvent.type(within(dialog).getByLabelText('Password'), 'wrong');
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in again and save' }));
+  expect(await within(dialog).findByText('That email and password don’t match. Check them and try again.')).toBeInTheDocument();
+  expect(auths).toEqual(['Bearer old']);
+  expect(props.onToken).not.toHaveBeenCalled();
+
+  await userEvent.type(within(dialog).getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in again and save' }));
+  await waitFor(() => expect(props.onSaved).toHaveBeenCalled());
+  const fresh = fakes.coach.token!;
+  expect(props.onToken).toHaveBeenCalledWith(fresh);
+  expect(auths).toEqual(['Bearer old', `Bearer ${fresh}`]);
+  // The password went to Cognito (here the fake) for the profile's login email, never to api-coach.
+  expect(fakes.coach.calls).toEqual([`confirmPassword ${PROFILE.loginEmail}`, `confirmPassword ${PROFILE.loginEmail}`]);
+});
+
+test('the third wrong password signs the coach out, unsaved; the box always warns, never singling out the last try (I33)', async () => {
+  const auths: string[] = [];
+  serve({ scheduleVersion: 1, exists: true, templates: [MORNING] }, (_body, auth) => {
+    auths.push(auth);
+    return json(401, { error: 'SIGN_IN_TO_SAVE', message: 'Enter your password again to save your schedule.' });
+  });
+  fakes.coach.signedInAs(PROFILE.loginEmail);
+  const props = editor();
+  await screen.findByRole('heading', { name: 'Edit Morning ice' });
+  await userEvent.click(screen.getByRole('button', { name: /Review changes/ }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Accept & save' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Confirm it’s you' });
+  const warning = 'Warning: several wrong passwords will sign you out, and your changes won’t be saved.';
+
+  for (let i = 1; i <= 2; i++) {
+    expect(within(dialog).getByText(warning)).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText('Password'), 'wrong');
+    await userEvent.click(screen.getByRole('button', { name: 'Sign in again and save' }));
+    expect(await within(dialog).findByText('That email and password don’t match. Check them and try again.')).toBeInTheDocument();
+    // The same words each time: nothing marks the next try as the last.
+    expect(within(dialog).getByText(warning)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/one more|last (try|attempt|chance)|final/i)).not.toBeInTheDocument();
+    expect(fakes.coach.token).not.toBeNull();
+  }
+  await userEvent.type(within(dialog).getByLabelText('Password'), 'wrong');
   await userEvent.click(screen.getByRole('button', { name: 'Sign in again and save' }));
 
-  await waitFor(() => expect(props.onSaved).toHaveBeenCalled());
-  expect(props.onToken).toHaveBeenCalledWith('fresh');
-  expect(auths).toEqual(['Bearer old', 'Bearer fresh']);
+  await waitFor(() => expect(props.onError).toHaveBeenCalledWith(expect.objectContaining({ status: 401, code: 'WRONG_PASSWORDS' })));
+  expect(fakes.coach.token).toBeNull();
+  expect(fakes.coach.calls.at(-1)).toBe('signOut');
+  expect(auths).toEqual(['Bearer old']); // nothing more was sent to save
+  expect(props.onSaved).not.toHaveBeenCalled();
+});
+
+/** The weekly editor's save, refused for a sign-in older than 15 minutes, up to the password box. */
+async function toPasswordBox() {
+  serve({ scheduleVersion: 1, exists: true, templates: [MORNING] },
+    () => json(401, { error: 'SIGN_IN_TO_SAVE', message: 'Enter your password again to save your schedule.' }));
+  const props = editor();
+  await screen.findByRole('heading', { name: 'Edit Morning ice' });
+  await userEvent.click(screen.getByRole('button', { name: /Review changes/ }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Accept & save' }));
+  return { props, dialog: await screen.findByRole('dialog', { name: 'Confirm it’s you' }) };
+}
+
+async function wrongPassword(dialog: HTMLElement) {
+  await userEvent.type(within(dialog).getByLabelText('Password'), 'wrong');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Sign in again and save' }));
+  expect(await within(dialog).findByText('That email and password don’t match. Check them and try again.')).toBeInTheDocument();
+}
+
+test('the wrong-password count survives a reload and is shared by every editor in the tab (I33)', async () => {
+  fakes.coach.signedInAs(PROFILE.loginEmail);
+  const first = await toPasswordBox();
+  await wrongPassword(first.dialog);
+  await wrongPassword(first.dialog);
+  cleanup();                                                    // a reload, or another editor
+  const { props, dialog } = await toPasswordBox();
+  await userEvent.type(within(dialog).getByLabelText('Password'), 'wrong');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Sign in again and save' }));
+  await waitFor(() => expect(props.onError).toHaveBeenCalledWith(expect.objectContaining({ status: 401, code: 'WRONG_PASSWORDS' })));
+  expect(fakes.coach.token).toBeNull();
+});
+
+test('two quick wrong passwords both count (I33)', async () => {
+  fakes.coach.signedInAs(PROFILE.loginEmail);
+  const { props, dialog } = await toPasswordBox();
+  await wrongPassword(dialog);
+  fireEvent.change(within(dialog).getByLabelText('Password'), { target: { value: 'wrong' } });
+  const form = dialog.querySelector('form')!;
+  fireEvent.submit(form);
+  fireEvent.submit(form);
+  await waitFor(() => expect(props.onError).toHaveBeenCalledWith(expect.objectContaining({ status: 401, code: 'WRONG_PASSWORDS' })));
+});
+
+test('a right password starts the count again (I33)', async () => {
+  fakes.coach.signedInAs(PROFILE.loginEmail);
+  const { props, dialog } = await toPasswordBox();
+  await wrongPassword(dialog);
+  await wrongPassword(dialog);
+  await userEvent.type(within(dialog).getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Sign in again and save' }));
+  const again = await screen.findByRole('dialog', { name: 'Confirm it’s you' });   // the save is refused again
+  await wrongPassword(again);
+  await wrongPassword(again);
+  expect(props.onError).not.toHaveBeenCalled();
+  expect(fakes.coach.token).not.toBeNull();
 });
 
 test('a save from a stale window shows why and stays on the review', async () => {
@@ -211,7 +310,7 @@ test('the review lists what the save cancels and re-prices, and a big cut must b
     preview: {
       cancel: [IMPACT('2026-11-16', '07:00', 'Mia R.', 5000)],
       reprice: [IMPACT('2026-11-23', '06:00', 'Ava P.', 5000, 500)],
-      kept: [IMPACT('2026-11-12', '06:00', 'Leo M.', 5000, 6000)],
+      kept: [IMPACT('2026-11-12', '06:00', 'Leo M.', 5000, 6000)], checkedIn: [],
       families: 2, big: [{ seq: 1, label: 'Morning ice', fromMinor: 5000, toMinor: 500, percent: 90, cut: true }],
     },
   });
@@ -284,7 +383,7 @@ test('a special schedule shows one column per date and switches a time off on th
   expect(await screen.findByRole('heading', { name: 'Holiday camp week' })).toBeInTheDocument();
   expect(screen.getByLabelText('Start date')).toHaveValue('2026-12-21');
   expect(screen.queryByRole('group', { name: 'Days' })).not.toBeInTheDocument();
-  expect(screen.getByText(/Every date · 9am–4pm · 60 min · \$80/)).toBeInTheDocument();
+  expect(screen.getByText(/Every date · 9:00 AM – 4:00 PM · 60 min · \$80/)).toBeInTheDocument();
   expect(screen.getByText('7 dates · 49 lessons')).toBeInTheDocument();
 
   await userEvent.click(screen.getByRole('button', { name: 'Tue 22 10:00 AM on' }));

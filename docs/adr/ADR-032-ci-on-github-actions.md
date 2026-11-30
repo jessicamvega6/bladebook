@@ -9,8 +9,10 @@ Settles the pending decision *"Which continuous integration (CI) system?"* in
 decision 2 (the test gates run in CI) and Blockers-Before-Coding #3 (set up the first CI
 pipeline).
 
-**Leaves open** the infrastructure tool, AWS Cloud Development Kit (CDK) or Terraform
-([ADR-001](ADR-001-backend-stack.md) amendment A4). Either one runs from this pipeline.
+~~**Leaves open** the infrastructure tool, AWS Cloud Development Kit (CDK) or Terraform
+([ADR-001](ADR-001-backend-stack.md) amendment A4). Either one runs from this pipeline.~~
+*2026-11-12: A4 is resolved: the infrastructure tool is AWS Cloud Development Kit (CDK) in
+TypeScript, run from this pipeline through each account's CDK bootstrap and OIDC deploy role.*
 
 **Amended — 2026-10-15.** [ADR-027](ADR-027-on-demand-dev-environment.md): the production deploy
 job ends with the post-deploy check (ADR-013 decision 3c's second flow, once, against
@@ -47,6 +49,84 @@ matched without extra machinery. Instead:
   fails, the owner rolls back. The cost, accepted: a change that gets past the unit tests is
   live for the few minutes between the deploy and the failed check. *Revisit* when there are
   more coaches or more than one person merging.
+
+**Amended — 2026-11-17.** *Decided by the owner (Batch 17b, conflict I13 in `AI/plan-history.md`).* **How deploy
+roles are kept from personal data** (decision 2.7). CDK's default bootstrap gives CloudFormation's execution role
+AdministratorAccess and its lookup role AWS's ReadOnlyAccess, which includes reading table items and log lines;
+17a's GitHub role could assume the lookup role. Built in 17b, before the deploy workflow is first switched on:
+- **GitHub's role no longer assumes the lookup role.** Lookup results are committed in `infra/cdk.context.json`, so
+  CI needs no lookups; a new lookup is run once by hand and its result committed.
+- **Each account is bootstrapped with a custom execution policy**: AdministratorAccess plus an explicit **deny** on
+  reading or exporting the table's items (`GetItem`, `BatchGetItem`, `Query`, `Scan`, PartiQL reads,
+  `ExportTableToPointInTime`, stream reads), on reading the access-log group, and on reading objects in the
+  reports, archive and access-log buckets. An explicit deny wins over any allow. Dev's **seed bucket** is not
+  denied, because the table import reads it through CloudFormation, and it holds only fake data.
+- **The same denies on GitHub's own role**, as a second layer.
+- An infrastructure test asserts the denies on GitHub's role and that it can't assume the lookup role; the
+  bootstrap policy is a file in `infra/`, so the bootstrap command is repeatable.
+- **Not closed, accepted:** a deploy can still *create* a function that reads the table, as BladeBook's own
+  functions must. Decision 2's review, `main`-only deploys and production's approval guard that. The denies close
+  the quiet path: reading data without a change that shows in the repo.
+- Production's account is bootstrapped this way from its first deploy.
+
+**Amended — 2026-11-19.** *Decided by the owner (Batch 17b, I29 in `AI/plan-history.md`).* **How the workflows are
+built before production exists:**
+- **Every merge into `main` tags a version** once its checks pass, and attaches the Lambda archives the checks
+  built, with their SHA-256 sums, to that tag's GitHub Release. The deploy downloads them and checks the sums, so it
+  ships exactly what was tested, never a rebuild.
+- **The deploy workflow is started by hand** with a tag and an environment. Dev deploys any tag built from `main`.
+  The production job is written but refuses to run until production's account exists.
+- **Deploy-time settings** (the test mailbox, the page phone and email) are GitHub **environment secrets**, not
+  variables, because a public repository's run logs are public and only secrets are masked in them.
+- **The GitHub settings of decision 2** are set with `gh`: environments `dev` and `production`, both deploying from
+  `main` only, production waiting for the owner's approval; and `main`'s ruleset with no bypass, so the owner too
+  merges only by pull request.
+
+**Amended — 2026-11-25.** *Decided by the owner.* **Security scanning of the code, its dependencies and the running
+app.** Until now the pipeline checked the infrastructure (`cdk-nag`) and the planned structure (ArchUnit), but not the
+application code for security flaws, not the dependencies for known vulnerabilities, not the commits for leaked
+secrets, and not the running app under attack. The repository is public, so a committed secret is exposed the moment
+it is pushed. Built in Batch 30 (`AI/implementation-plan.md` §4).
+- **Secret scanning with push protection is on.** GitHub refuses a push holding a recognised credential, such as an
+  AWS access key, before it reaches the public repository; anything that gets through raises an alert. A repository
+  setting, set with `gh` like decision 2's. Free on a public repository.
+- **Dependabot alerts and Dependabot security updates are on**, for the Maven build (`backend/`), both npm projects
+  (`web/`, `infra/`) and the workflows' pinned actions. A dependency with a published vulnerability raises an alert,
+  and Dependabot opens a pull request moving it to the fixed version. Those pull requests pass the same checks as any
+  other and are merged by the owner. *This doesn't settle Open's question on version updates for pinned actions:
+  security updates move a pin only when the action has a published advisory.*
+- **Static application security testing (SAST) runs on every pull request and every merge into `main`**, with
+  GitHub's **CodeQL** in its default setup (no workflow file to pin; GitHub runs it). It covers the Java, TypeScript
+  and the workflows. `main`'s ruleset blocks a merge on a **high or critical** finding; lower ones are fixed or
+  dismissed with a written reason. Free on a public repository.
+- **Dynamic application security testing (DAST) runs against dev only, never production.** The tool is the Open
+  Worldwide Application Security Project (OWASP) **Zed Attack Proxy (ZAP)**, its container image pinned by digest
+  (decision 2, item 1's rule applied to images). It scans both websites and both APIs, signed in as dev's test coach
+  and test family, and also signed out.
+  - **When:** before launch, and before any release that changes sign-in, the database gate's roles or policies
+    (ADR-021, ADR-022), the firewall (ADR-019), or a route's access checks. Not on a schedule and not on every pull
+    request: dev exists only while there is work for it (ADR-027).
+  - **On what data:** dev on **seed data only**, never a masked build (ADR-028). The scanner fills in every form, so
+    it must never see anyone's data, even masked. Emails go to the test mailbox; dev has no SMS number (ADR-011).
+  - **With the firewall off, then on** (ADR-019 d4a). Off, so the firewall doesn't hide the app's own flaws; on, once,
+    to check its rules still let the app work.
+  - **Run from the owner's machine, not a workflow.** The repository is public, so its run logs, job summaries and
+    uploaded files are public too, and a scan report is a map of what's weak. Reports stay on the owner's machine,
+    out of the repository. The scan's settings and its recorded false positives are committed; its findings are not.
+  - **What a finding means:** high and critical are fixed before launch or before that release ships. Medium are fixed
+    or recorded with a reason in the root `README.md`'s gaps. False positives go in the committed rules file with the
+    reason.
+- **Why never production:** the scanner sends thousands of hostile and malformed requests and submits every form. In
+  production that would book and cancel real lessons, send real emails and texts to real families, put children's
+  data into a scan report, set off the firewall and the alarms (ADR-010), spend SMS money, harm SES's sending
+  reputation, and fill the personal-data access log (ADR-012) with noise.
+- **Turned down:** *a separate dependency audit step (`npm audit`, OWASP Dependency-Check)*, which repeats Dependabot's
+  alerts; *SpotBugs with FindSecBugs*, which repeats CodeQL's Java checks with another tool to maintain;
+  *third-party scanners (Snyk, Semgrep's cloud service)*, which need another account and send the code elsewhere;
+  *DAST in a workflow*, which publishes its findings (above); *a scheduled DAST*, which needs dev running all the time.
+- **Cost:** none. Secret scanning, Dependabot and CodeQL are free on a public repository, and ZAP is free software.
+  The scans add minutes to CI, which a public repository doesn't pay for. *If the repository is ever made private,
+  secret scanning and CodeQL need GitHub Advanced Security, which is paid: revisit then.*
 
 ---
 
@@ -102,7 +182,9 @@ on request** (ADR-028 decision 2).
 3. **The AWS trust rule is locked to this repository and branch.** The role's trust policy
    checks the token's `aud` (`sts.amazonaws.com`) and its `sub` exactly. For production,
    `sub` must match this repository's production environment
-   (`repo:<owner>/<repo>:environment:production`). Wildcards that would admit another
+   (`repo:<owner>/<repo>:environment:production`; *2026-11-20: the repository uses GitHub's immutable subjects,
+   so the trust names `repo:<owner>@<owner ID>/<repo>@<repo ID>:environment:production`, which a renamed or
+   recreated repository can't match*). Wildcards that would admit another
    repository, a fork or any branch are not allowed.
 4. **A production deploy waits for the owner's approval.** Production deploys run in a GitHub
    environment named `production` that requires a reviewer's approval and allows deploys only
@@ -119,7 +201,7 @@ on request** (ADR-028 decision 2).
    privilege").
 
 The tool that checks infrastructure for least privilege (`cdk-nag`, or `checkov`/`tfsec`)
-runs in this pipeline as a build gate once ADR-001 A4 is settled.
+runs in this pipeline as a build gate once ADR-001 A4 is settled. *A4 settled 2026-11-12: CDK, so `cdk-nag`.*
 
 ---
 
@@ -153,12 +235,15 @@ runs in this pipeline as a build gate once ADR-001 A4 is settled.
 
 - **Keeping pinned actions current:** Dependabot can raise pull requests that move a pinned
   hash to a newer release. Decide whether to turn it on, or to check by hand on a schedule.
+  *2026-11-25: Dependabot security updates are on (amendment above), so a pin with a published advisory is
+  moved; version updates for the rest are still this question.*
 - **How long to keep run logs**, and whether to copy them anywhere.
 - **Keeping deploy roles away from personal data.** A deploy role is a new kind of AWS access
   ([ADR-012](ADR-012-pii-access-logging.md) lets only the owner's operator role read the
   personal-data access log). Deploy roles must not read the table's data or that log. If CDK is
   chosen (ADR-001 A4), narrow its default bootstrap execution role, which has full administrator
-  access unless changed. *Added 2026-10-15.*
+  access unless changed. *Added 2026-10-15.* *CDK was chosen 2026-11-12, so this applies.*
+  **Settled 2026-11-17 by the owner (I13):** amendment above.
 - ~~**How a passing dev run is recorded on the commit**, given that dev may be built by hand:
   for example, the dev flows run from a workflow against the dev stack the owner built, and
   set a commit status; or the owner's run sets it. *Added 2026-10-15.*~~ *Gone 2026-10-15: the
@@ -176,3 +261,5 @@ runs in this pipeline as a build gate once ADR-001 A4 is settled.
   favour CodePipeline.
 - Coaches grow in number, or someone else merges: bring back a gate so the browser flows pass
   before production, not just after.
+- The repository is made private: secret scanning and CodeQL then need paid GitHub Advanced
+  Security (amendment of 2026-11-25).

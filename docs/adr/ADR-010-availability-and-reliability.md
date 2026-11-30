@@ -74,6 +74,19 @@ An always-on up-check (home page and an API `/health` route) pages through decis
 reach into the archive, the monthly backups and point-in-time recovery, and the erased-ID list,
 is Phase 2. Until it ships, the restore runbook has no erased-ID list to re-apply.
 
+**Amended — 2026-11-11.** *Decided by the owner:* the end-of-day report is Phase 2. Its row in
+decision 1's tolerance table and its re-run-for-that-date rule apply once it ships.
+
+**Amended — 2026-11-17.** *Decided by the owner (Batch 17b, conflict I8 in `AI/plan-history.md`).*
+**Decision 5k's drift check now finishes a stuck batch instead of only paging.** For each batch
+unfinished for more than an hour, it invokes `consumer-schedule-change` directly (as
+`reconcile-schedule` does) to finish **that batch only**, and waits for the answer; it **pages
+only if the finish fails**. It still writes nothing to the table itself: its role gains
+`lambda:InvokeFunction` on `consumer-schedule-change` and nothing else. A lesson that should have
+been cancelled and wasn't still pages, and re-prices still go to the dashboard; `reconcile-schedule`
+stays the operator's command for those. This covers a coach's multi-lesson cancel too, which now
+writes its plan first (ADR-009, amended the same day).
+
 ---
 
 ## Context
@@ -395,6 +408,7 @@ longer `OPEN` — a family booked it after the preview — becomes a cancel, not
 | `BOOKING_GONE` | The booking no longer exists — most likely the family cancelled it, which produced its own record and message |
 | `NO_LONGER_NEEDED` | The current schedule no longer calls for the change — the coach restored the slot, or set a different price in a later batch |
 | `LESSON_PASSED` | The lesson's time passed before the change could be applied |
+| `CHECKED_IN` | Someone in the lesson is checked in or marked a no-show, so the change keeps it: a bulk action never cancels a lesson under way (*2026-11-21*) |
 
 Re-checking against the current schedule, not merely the booking's old values, is what makes
 **two batches in flight** safe: a stuck batch planning $50→$60 resumes after a later batch
@@ -447,7 +461,7 @@ coach can hand-edit one booking's price. Until that is settled, a reconcile coul
 hand-edited price. Cancellations do not depend on it.~~ *Settled 2026-10-13 (owner, ADR-031):
 per-lesson price editing is removed, so a reconcile has no hand-set price to overwrite.*
 
-**5k. A nightly drift check alerts, and fixes nothing.** A new scheduled function,
+**5k. A nightly drift check alerts, and fixes nothing.** *(Amended 2026-11-17: it finishes a stuck batch through `consumer-schedule-change`; see Status.)* A new scheduled function,
 **`sched-drift-check`**, runs the reconcile's checks in dry-run form every night — **read-only**,
 with no ability to change anything.
 
@@ -486,6 +500,7 @@ applying. The states it tells apart:
 | `EXECUTED`, every line notified | Done |
 | Not `EXECUTED`, **over an hour old** — the same threshold the drift check pages on (5k) | Stuck; the owner has been paged |
 | Any line `SKIPPED` as `LESSON_PASSED` | Lessons the coach must follow up — the same information the coach is emailed (5i) |
+| Any line `SKIPPED` as `CHECKED_IN` | Lessons kept because someone is already checked in; shown here only, not emailed (owner, *2026-11-21*) |
 
 *The coach-facing wording for each state moved to `FeatureDecriptions/C_Coach Schedule Save
 Status.md` on 2026-11-08 — product content, not an architecture decision.*

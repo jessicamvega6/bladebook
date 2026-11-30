@@ -1,7 +1,9 @@
 package com.bladebook.core.service;
 
 import com.bladebook.core.data.AccessContext;
+import com.bladebook.core.data.AccessLog;
 import com.bladebook.core.data.CoachRepository;
+import com.bladebook.core.data.FinancialRepository;
 import com.bladebook.core.data.PaymentRepository;
 import com.bladebook.core.data.PaymentRepository.PaidSeat;
 import com.bladebook.core.data.ScheduleRepository;
@@ -10,9 +12,9 @@ import com.bladebook.core.domain.Attendance;
 import com.bladebook.core.domain.ClientRelationship;
 import com.bladebook.core.domain.CoachProfile;
 import com.bladebook.core.domain.DomainException;
+import com.bladebook.core.domain.FinancialSummary;
 import com.bladebook.core.domain.LessonTime;
 import com.bladebook.core.domain.Payment;
-import com.bladebook.core.domain.PriceShare;
 import com.bladebook.core.domain.Seat;
 import com.bladebook.core.domain.StudentRecord;
 
@@ -20,6 +22,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -27,6 +30,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 
 /**
  * The coach's Payments page (ADR-MASTER section 12; FeatureDecriptions/Coach Payment Section on Dashboard.md): every
@@ -35,10 +39,17 @@ import java.util.Map;
  */
 public final class PaymentService {
 
-    /** One skater's lesson. {@code amountMinor}: the skater's share of the lesson time's price. */
+    /**
+     * One skater's lesson. {@code amountMinor}: the skater's share of the lesson time's price. {@code paidAt} only when
+     * paid. {@code closedYear}: on a paid lesson whose payment counted in a year that has closed, that year, so the page
+     * can warn before an undo (owner, 2026-11-16); otherwise null. {@code viewOnly}: dated before January 1 of last year in
+     * the coach's time zone, so it can't be marked paid, have how they paid changed or be undone; an unpaid one can still
+     * be waived (G-39, Batch 27).
+     */
     public record Row(LocalDate date, LocalTime startTime, int durationMinutes, String studentId, String fullName, String familyName,
                       ClientRelationship relationship, Attendance.Shown attendance, int amountMinor, String currency,
-                      Payment.Status status, Payment.Via paidVia, List<String> sharedWith) {
+                      Payment.Status status, Payment.Via paidVia, List<String> sharedWith, Instant paidAt, Integer closedYear,
+                      boolean viewOnly) {
     }
 
     /** Totals per currency: unpaid, paid, and unpaid no-shows; with the counts the page's figures show. */
@@ -46,11 +57,23 @@ public final class PaymentService {
                          int noShows, Map<String, Long> noShowsUnpaid, int notRecorded) {
     }
 
-    public record View(List<Row> rows, Totals totals, List<Payment.Via> choices, String currency) {
+    /** {@code thisYear}: the year it is now in the coach's time zone, which an undo of a closed year's payment counts in. */
+    public record View(List<Row> rows, Totals totals, List<Payment.Via> choices, String currency, int thisYear) {
 
         public View {
             rows = List.copyOf(rows);
             choices = List.copyOf(choices);
+        }
+    }
+
+    /**
+     * What the coach's page showed for the lesson: its status, and on a paid one when it was marked paid and how. A
+     * write is made only while the lesson is still as shown, so a stale window can't overwrite, or undo, a newer payment.
+     */
+    public record Seen(Payment.Status status, Instant paidAt, Payment.Via paidVia) {
+
+        boolean matches(PaidSeat s) {
+            return status == s.status() && java.util.Objects.equals(paidAt, s.paidAt()) && paidVia == s.paidVia();
         }
     }
 
@@ -63,6 +86,7 @@ public final class PaymentService {
     private final StudentRepository students;
     private final CoachRepository coaches;
     private final Clock clock;
+    private volatile ClosedYears closedYears;
 
     public PaymentService(PaymentRepository payments, ScheduleRepository schedules, StudentRepository students, CoachRepository coaches,
                           Clock clock) {
@@ -74,6 +98,13 @@ public final class PaymentService {
     }
 
     public View list(AccessContext ctx, LocalDate from, LocalDate to) {
+        View out = buildList(ctx, from, to);
+        log(ctx, "payments", out.rows());
+        return out;
+    }
+
+    /** The rows without an access-log line: for FinancialService, which returns only figures (ADR-MASTER section 18). */
+    View buildList(AccessContext ctx, LocalDate from, LocalDate to) {
         if (to.isBefore(from)) {
             throw DomainException.invalid("to", "The end date is before the start date.");
         }
@@ -82,6 +113,9 @@ public final class PaymentService {
         }
         CoachProfile coach = coach(ctx);
         Instant now = clock.instant();
+        ZoneId zone = ZoneId.of(coach.coachTimezone());
+        LocalDate today = LocalDate.ofInstant(now, zone);
+        int thisYear = today.getYear();
         Map<String, LessonTime> times = new HashMap<>();
         schedules.lessonTimes(ctx, from, to).forEach(t -> times.put(t.key(), t));
         Map<String, StudentRecord> records = records(ctx);
@@ -96,28 +130,55 @@ public final class PaymentService {
             in.sort(Comparator.comparing(s -> s.seat().joinedAt()));
             List<String> order = in.stream().map(s -> s.seat().studentId()).toList();
             for (PaidSeat s : in) {
-                rows.add(row(s, times.get(key), in, order, records, now, coach));
+                rows.add(row(s, times.get(key), in, order, records, now, coach, closedYear(s, zone, thisYear),
+                        Payment.viewOnly(s.seat().lessonDate(), today)));
             }
         });
         rows.sort(Comparator.comparing(Row::date).thenComparing(Row::startTime).thenComparing(Row::fullName));
-        return new View(rows, totals(rows), Payment.choices(coach.payments()), coach.currency().name());
+        return new View(rows, totals(rows), Payment.choices(coach.payments()), coach.currency().name(), thisYear);
     }
 
     /** Marks paid, or on a paid lesson changes how they paid. {@code paidVia} blank for none. */
-    public Row markPaid(AccessContext ctx, LocalDate date, LocalTime start, String studentId, String paidVia) {
+    public Row markPaid(AccessContext ctx, LocalDate date, LocalTime start, String studentId, String paidVia, Seen seen) {
+        Row out = markPaidRow(ctx, date, start, studentId, paidVia, seen);
+        log(ctx, "payments-markpaid", List.of(out));
+        return out;
+    }
+
+    /** For tests: as a page loaded just now would. */
+    Row markPaid(AccessContext ctx, LocalDate date, LocalTime start, String studentId, String paidVia) {
+        return markPaid(ctx, date, start, studentId, paidVia, shown(ctx, date, start, studentId));
+    }
+
+    private Row markPaidRow(AccessContext ctx, LocalDate date, LocalTime start, String studentId, String paidVia, Seen seen) {
         CoachProfile coach = coach(ctx);
-        PaidSeat s = happened(ctx, date, start, studentId);
+        PaidSeat s = happened(ctx, date, start, studentId, seen);
         Payment.checkMarkPaid(s.status());
+        Payment.checkChangeable(date, LocalDate.ofInstant(clock.instant(), ZoneId.of(coach.coachTimezone())));
         Payment.Via via = Payment.via(paidVia, coach.payments(), s.paidVia());
-        if (!payments.markPaid(ctx, s.seat().key(), s.status(), via, clock.instant())) {
+        if (!payments.markPaid(ctx, s.seat().key(), s.status(), s.paidAt(), s.paidVia(), via, clock.instant())) {
             throw DomainException.conflict(CHANGED);
         }
         return reread(ctx, date, start, studentId);
     }
 
-    /** Waives an unpaid lesson. It can't be undone (R7); the website always asks first. */
-    public Row waive(AccessContext ctx, LocalDate date, LocalTime start, String studentId) {
-        PaidSeat s = happened(ctx, date, start, studentId);
+    /**
+     * Waives an unpaid lesson. It can't be undone (R7); the website always asks first. Allowed on a view-only lesson too
+     * (owner, 2026-11-16), so an old unpaid lesson can still be settled; a waive never touches the figures.
+     */
+    public Row waive(AccessContext ctx, LocalDate date, LocalTime start, String studentId, Seen seen) {
+        Row out = waiveRow(ctx, date, start, studentId, seen);
+        log(ctx, "payments-waive", List.of(out));
+        return out;
+    }
+
+    /** For tests: as a page loaded just now would. */
+    Row waive(AccessContext ctx, LocalDate date, LocalTime start, String studentId) {
+        return waive(ctx, date, start, studentId, shown(ctx, date, start, studentId));
+    }
+
+    private Row waiveRow(AccessContext ctx, LocalDate date, LocalTime start, String studentId, Seen seen) {
+        PaidSeat s = happened(ctx, date, start, studentId, seen);
         Payment.checkWaive(s.status());
         if (!payments.waive(ctx, s.seat().key(), clock.instant())) {
             throw DomainException.conflict(CHANGED);
@@ -125,26 +186,92 @@ public final class PaymentService {
         return reread(ctx, date, start, studentId);
     }
 
-    /** A paid lesson back to unpaid. */
-    public Row undo(AccessContext ctx, LocalDate date, LocalTime start, String studentId) {
-        PaidSeat s = happened(ctx, date, start, studentId);
+    /**
+     * A paid lesson back to unpaid. When the year its payment counted in has closed, that year's figures are saved first
+     * (if nothing has saved them yet), and the undo is written with a correction that counts in this year, flagged as
+     * for an earlier year, so the closed year doesn't change (Batch 26; ADR-030 decision 4, amended 2026-11-16).
+     */
+    public Row undo(AccessContext ctx, LocalDate date, LocalTime start, String studentId, Seen seen) {
+        Row out = undoRow(ctx, date, start, studentId, seen);
+        log(ctx, "payments-undo", List.of(out));
+        return out;
+    }
+
+    /** For tests: as a page loaded just now would. */
+    Row undo(AccessContext ctx, LocalDate date, LocalTime start, String studentId) {
+        return undo(ctx, date, start, studentId, shown(ctx, date, start, studentId));
+    }
+
+    private Row undoRow(AccessContext ctx, LocalDate date, LocalTime start, String studentId, Seen seen) {
+        PaidSeat s = happened(ctx, date, start, studentId, seen);
         Payment.checkUndo(s.status());
-        if (!payments.undo(ctx, s.seat().key())) {
+        Instant now = clock.instant();
+        ZoneId zone = ZoneId.of(coach(ctx).coachTimezone());
+        Payment.checkChangeable(date, LocalDate.ofInstant(now, zone));
+        OptionalInt counted = FinancialSummary.countedIn(date, s.paidAt(), zone);
+        boolean done;
+        if (closedYear(s, zone, LocalDate.ofInstant(now, zone).getYear()) != null) {
+            if (closedYears == null) {
+                throw new IllegalStateException("A closed year's payment can't be undone before its figures can be saved.");
+            }
+            closedYears.saveBeforeUndo(ctx, counted.getAsInt());
+            Row was = reread(ctx, date, start, studentId);
+            done = payments.undo(ctx, s.seat().key(), s.paidAt(), s.paidVia(), new FinancialRepository.Undone(now, s.seat().key(), date, start, studentId,
+                    was.amountMinor(), was.currency(), counted.getAsInt()));
+        } else {
+            done = payments.undo(ctx, s.seat().key(), s.paidAt(), s.paidVia());
+        }
+        if (!done) {
             throw DomainException.conflict(CHANGED);
         }
         return reread(ctx, date, start, studentId);
     }
 
+    /** Saves a closed year's figures, if nothing has yet, before one of its payments is undone (Batch 26). */
+    public interface ClosedYears {
+        void saveBeforeUndo(AccessContext ctx, int year);
+    }
+
+    /** Set by {@link FinancialService}, which reads this service to add a year up. */
+    void closedYears(ClosedYears closedYears) {
+        this.closedYears = closedYears;
+    }
+
     // ---------------------------------------------------------------------- helpers
 
-    private PaidSeat happened(AccessContext ctx, LocalDate date, LocalTime start, String studentId) {
-        String key = Seat.key(date, start, studentId);
-        PaidSeat s = payments.seats(ctx, date, date).stream().filter(x -> x.seat().key().equals(key)).findFirst()
-                .orElseThrow(() -> DomainException.notFound("That lesson couldn’t be found."));
+    /** The closed year a paid lesson's payment counted in, or null: unpaid, counted in this year, or in no year (G-39). */
+    private static Integer closedYear(PaidSeat s, ZoneId zone, int thisYear) {
+        if (s.status() != Payment.Status.PAID) {
+            return null;
+        }
+        OptionalInt counted = FinancialSummary.countedIn(s.seat().lessonDate(), s.paidAt(), zone);
+        return counted.isPresent() && counted.getAsInt() < thisYear ? counted.getAsInt() : null;
+    }
+
+    /**
+     * The lesson, if it has happened and is still as the coach's page showed it. The write that follows is conditional
+     * on the same status and payment, so a change made in between is caught too.
+     */
+    private PaidSeat happened(AccessContext ctx, LocalDate date, LocalTime start, String studentId, Seen seen) {
+        PaidSeat s = seat(ctx, date, start, studentId);
         if (!s.seat().hasStarted(clock.instant())) {
             throw DomainException.conflict(NOT_YET);
         }
+        if (!seen.matches(s)) {
+            throw DomainException.conflict(CHANGED);
+        }
         return s;
+    }
+
+    private PaidSeat seat(AccessContext ctx, LocalDate date, LocalTime start, String studentId) {
+        String key = Seat.key(date, start, studentId);
+        return payments.seats(ctx, date, date).stream().filter(x -> x.seat().key().equals(key)).findFirst()
+                .orElseThrow(() -> DomainException.notFound("That lesson couldn’t be found."));
+    }
+
+    private Seen shown(AccessContext ctx, LocalDate date, LocalTime start, String studentId) {
+        PaidSeat s = seat(ctx, date, start, studentId);
+        return new Seen(s.status(), s.paidAt(), s.paidVia());
     }
 
     private Row reread(AccessContext ctx, LocalDate date, LocalTime start, String studentId) {
@@ -153,15 +280,15 @@ public final class PaymentService {
     }
 
     private static Row row(PaidSeat s, LessonTime t, List<PaidSeat> in, List<String> order, Map<String, StudentRecord> records,
-                           Instant now, CoachProfile coach) {
+                           Instant now, CoachProfile coach, Integer closedYear, boolean viewOnly) {
         StudentRecord r = records.get(s.seat().studentId());
-        int amount = t == null ? 0 : PriceShare.of(t.priceMinor(), in.size(), order, s.seat().studentId());
+        int amount = t == null ? 0 : t.shareFor(t.priceMinor(), s.seat().studentId(), order);
         List<String> others = in.stream().filter(o -> o != s).map(o -> o.seat().studentName()).toList();
         return new Row(s.seat().lessonDate(), s.seat().startTime(), s.seat().durationMinutes(), s.seat().studentId(),
                 r == null ? s.seat().studentName() : r.studentName(), r == null ? null : r.clientName(),
                 r == null ? null : r.relationship(),
                 Attendance.statusOf(s.seat().seatStatus(), s.seat().startsAtUtc(), s.seat().durationMinutes(), now),
-                amount, t == null ? coach.currency().name() : t.currency(), s.status(), s.paidVia(), others);
+                amount, t == null ? coach.currency().name() : t.currency(), s.status(), s.paidVia(), others, s.paidAt(), closedYear, viewOnly);
     }
 
     private static Totals totals(List<Row> rows) {
@@ -185,5 +312,17 @@ public final class PaymentService {
 
     private CoachProfile coach(AccessContext ctx) {
         return coaches.find(ctx).orElseThrow(() -> DomainException.notFound("Finish setting up your account first."));
+    }
+
+    /** One access-log line for the payment rows a response carries (ADR-MASTER section 18). */
+    private static void log(AccessContext ctx, String operation, List<Row> rows) {
+        if (rows.isEmpty()) {
+            return;
+        }
+        List<String> fields = new java.util.ArrayList<>(List.of("fullName", "familyName", "relationship"));
+        if (rows.stream().anyMatch(r -> !r.sharedWith().isEmpty())) {
+            fields.add("sharedWith");
+        }
+        AccessLog.coachRead(ctx, operation, new AccessLog.Ids().addAll("studentId", rows.stream().map(Row::studentId).toList()), fields);
     }
 }
