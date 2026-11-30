@@ -6,13 +6,15 @@
  * Approved by a coach (Batch 4 closes G-16): Book a lesson, banners for coaches still waiting, Today and Coming
  * up from the family's own lessons with every coach, the skaters, one card per coach with the contact details and
  * payment types that coach shows, and Go to. Batch 5: each lesson's price, My bookings in Go to and "All bookings"
- * on Coming up. Payments is Phase 2.
+ * on Coming up. Payments is Phase 2. Batch 11: shared-lesson invitations to answer, and the staying family's cards.
  */
 import { Avatar, Badge, Banner, Card, Icon, Row } from '../../shared/components/harbor';
 import { repeatsText } from '../../shared/logic/booking';
 import { firstName, joinNames } from '../../shared/logic/names';
-import { DAYS, formatMoney, formatShort, shortDate, todayIn } from '../../shared/logic/schedule';
-import type { Family, MyLesson } from '../api';
+import { DAYS, formatMoney, formatTime, shortDate, todayIn } from '../../shared/logic/schedule';
+import type { Family, FamilyApi, Invitation, MyLesson } from '../api';
+import { InvitationsCard, WaitingCards } from './Sharing';
+import { Loading } from '../../shared/components/Loading';
 
 type Coach = Family['coaches'][number];
 type Skater = Family['skaters'][number];
@@ -115,11 +117,17 @@ function Waiting({ family }: { family: Family }) {
  * A lesson row (design: acLessonRow): the coach's time, the skater, and the coach when there's more than one.
  * The date sits to the right of the name (owner, 2026-11-11); the Today card leaves it out, its heading says it.
  */
+/** Home's lesson rows say a lesson is shared, or that its skater's invitation is waiting (design: acLessonRow). */
+const shareNote = (l: MyLesson) => {
+  const st = l.share?.partnerStatus ?? '';
+  return l.share?.joined || ['BOOKED', 'CHECKED_IN', 'NO_SHOW'].includes(st) ? ' · shared' : st === 'INVITED' ? ' · invited to share' : '';
+};
+
 function LessonRow({ l, multi, showDate }: { l: MyLesson; multi: boolean; showDate: boolean }) {
   return (
-    <Row lead={<><span className="ac-when num"><b>{formatShort(l.startTime)}</b></span><Avatar name={l.studentName} size="sm" /></>}
+    <Row lead={<><span className="ac-when num"><b>{formatTime(l.startTime)}</b></span><Avatar name={l.studentName} size="sm" /></>}
       title={<>{l.studentName}{showDate && <span className="ac-date">{dateOf(l.date)}</span>}</>}
-      sub={`${multi ? `Coach ${l.coachFirstName} · ` : ''}${l.durationMinutes} min${l.priceMinor == null ? '' : ` · ${formatMoney(l.priceMinor)}`}${l.recurrenceId && l.intervalWeeks ? ` · ${repeatsText(l.intervalWeeks)}` : ''}`}
+      sub={`${multi ? `Coach ${l.coachFirstName} · ` : ''}${l.durationMinutes} min${l.priceMinor == null ? '' : ` · ${formatMoney(l.priceMinor)}`}${l.recurrenceId && l.intervalWeeks ? ` · ${repeatsText(l.intervalWeeks)}` : ''}${shareNote(l)}`}
       side={<Badge tone="primary">Booked</Badge>} />
   );
 }
@@ -127,7 +135,7 @@ function LessonRow({ l, multi, showDate }: { l: MyLesson; multi: boolean; showDa
 const dateOf = (date: string) => `${DAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]}, ${shortDate(date)}`;
 
 function Lessons({ lessons, multi }: { lessons: MyLesson[] | null; multi: boolean }) {
-  if (!lessons) return <Card title="Today"><p className="muted" aria-busy="true">Loading…</p></Card>;
+  if (!lessons) return <Card title="Today"><Loading /></Card>;
   const now = Date.now();
   const today = lessons.filter((l) => l.date === todayIn(l.coachTz));
   // Coming up starts tomorrow: today's lessons are in the Today card (owner, 2026-11-11).
@@ -138,7 +146,7 @@ function Lessons({ lessons, multi }: { lessons: MyLesson[] | null; multi: boolea
       <Card title="Today" sub={new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} flush>
         {today.length ? today.map((l) => <LessonRow key={l.coachId + l.studentId + l.date + l.startTime} l={l} multi={multi} showDate={false} />)
           : <div className="pempty"><span className="pempty__icon"><Icon name="calendar" size={22} /></span><b>No lessons today</b>
-              <span className="muted">{first ? `Next: ${firstName(first.studentName)}, ${dateOf(first.date)} at ${formatShort(first.startTime)}` : 'Nothing booked yet.'}</span></div>}
+              <span className="muted">{first ? `Next: ${firstName(first.studentName)}, ${dateOf(first.date)} at ${formatTime(first.startTime)}` : 'Nothing booked yet.'}</span></div>}
       </Card>
       <Card title="Coming up" flush action={<a className="link" href="#/bookings">All bookings</a>}>
         {next.length ? next.map((l) => <LessonRow key={l.coachId + l.studentId + l.date + l.startTime} l={l} multi={multi} showDate />)
@@ -161,7 +169,14 @@ function GoTo() {
   );
 }
 
-export function Home({ family, lessons = null }: { family: Family; lessons?: MyLesson[] | null }) {
+/**
+ * {@code invitations}: shared-lesson invitations for the family's skaters (Batch 11). {@code sharing}: the calls the staying
+ * family's cards need; without it they aren't shown.
+ */
+export function Home({ family, lessons = null, invitations = [], sharing }: {
+  family: Family; lessons?: MyLesson[] | null; invitations?: Invitation[];
+  sharing?: { api: FamilyApi; onChanged: () => void; onError: (e: unknown) => void };
+}) {
   if (family.waiting) return <Waiting family={family} />;
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -177,6 +192,8 @@ export function Home({ family, lessons = null }: { family: Family; lessons?: MyL
           You can book with Coach {c.firstName} once they approve.
         </Banner>
       ))}
+      <InvitationsCard invitations={invitations} />
+      {sharing && lessons && <WaitingCards lessons={lessons} api={sharing.api} onChanged={sharing.onChanged} onError={sharing.onError} />}
       <div className="split split--today">
         <div className="stack"><Lessons lessons={lessons} multi={multi} /><Skaters family={family} /></div>
         <div className="stack">

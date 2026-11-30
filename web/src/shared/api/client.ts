@@ -18,10 +18,27 @@ export class ApiError extends Error {
   }
 }
 
+/** The header that carries the access token. The APIs read the same name (core's `SessionCheck.HEADER`). */
+export const ACCESS_HEADER = 'X-BladeBook-Access';
+
+/** One sign-in's two tokens: the ID token says who; the access token lets the API ask Cognito it's still signed in. */
+export interface Tokens {
+  id: string;
+  access: string;
+}
+
+/**
+ * The tokens, or where to get them: the websites pass the sign-in's `tokens`, so every request carries current ones,
+ * refreshed by Cognito when they have expired (ADR-023 d6). The ID token goes in `Authorization` and the access token
+ * in `X-BladeBook-Access`, so a signed-out session stops working at once (ADR-023, amended 2026-11-25). Tests may pass
+ * a string: an ID token alone.
+ */
+export type TokenSource = string | Tokens | (() => Promise<string | Tokens | null>);
+
 export interface ApiOptions {
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
-  token?: string | null;
+  token?: TokenSource | null;
   /** The body carries an idempotency key, so a retry after a server error is safe. */
   idempotent?: boolean;
 }
@@ -31,7 +48,12 @@ const FALLBACK = 'Something went wrong. Try again.';
 export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const method = options.method ?? 'GET';
   const headers = new Headers({ Accept: 'application/json' });
-  if (options.token) headers.set('Authorization', `Bearer ${options.token}`);
+  const token = typeof options.token === 'function' ? await options.token() : options.token;
+  if (typeof token === 'string') headers.set('Authorization', `Bearer ${token}`);
+  else if (token) {
+    headers.set('Authorization', `Bearer ${token.id}`);
+    headers.set(ACCESS_HEADER, token.access);
+  }
   if (options.body !== undefined) headers.set('Content-Type', 'application/json');
   const init: RequestInit = {
     method,

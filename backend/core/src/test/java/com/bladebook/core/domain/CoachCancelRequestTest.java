@@ -26,18 +26,18 @@ class CoachCancelRequestTest {
     }
 
     @Test
-    void aDayAsksEachLessonOnItsOwn() {
+    void aDayAsksNoReleaseOrHold() {
+        // A day is time off (owner, 2026-11-18, I24): any choice sent is ignored, and none is needed.
         CoachCancelRequest r = CoachCancelRequest.parse("DAY", List.of(pick("2026-11-16", "06:00", "RELEASE"),
-                pick("2026-11-16", "06:30", "HOLD")), null);
-        assertThat(r.picks()).extracting(CoachCancelRequest.Pick::after).containsExactly(AfterCancel.RELEASE, AfterCancel.HOLD);
+                pick("2026-11-16", "06:30", null)), null);
+        assertThat(r.picks()).extracting(CoachCancelRequest.Pick::after).containsOnlyNulls();
     }
 
     @Test
     void aRepeatedTimeIsCountedOnce() {
-        CoachCancelRequest r = CoachCancelRequest.parse("DAY", List.of(pick("2026-11-16", "06:00", "RELEASE"),
-                pick("2026-11-16", "06:00", "HOLD")), null);
+        CoachCancelRequest r = CoachCancelRequest.parse("DAY", List.of(pick("2026-11-16", "06:00", null),
+                pick("2026-11-16", "06:00", null)), null);
         assertThat(r.picks()).hasSize(1);
-        assertThat(r.picks().get(0).after()).isEqualTo(AfterCancel.RELEASE);
     }
 
     @Test
@@ -75,7 +75,7 @@ class CoachCancelRequestTest {
         assertThatThrownBy(() -> CoachCancelRequest.parse("DAY", List.of(), null)).hasMessage("Choose at least one lesson to cancel.");
         assertThatThrownBy(() -> CoachCancelRequest.parse("DAY", null, null)).hasMessage("Choose at least one lesson to cancel.");
         assertThatThrownBy(() -> CoachCancelRequest.parse("DAY", List.of(pick("2026-11-16", "6am", "HOLD")), null)).hasMessage("That time isn’t valid.");
-        assertThatThrownBy(() -> CoachCancelRequest.parse("DAY", List.of(pick("2026-11-16", "06:00", "KEEP")), null))
+        assertThatThrownBy(() -> CoachCancelRequest.parse("LESSON", List.of(pick("2026-11-16", "06:00", "KEEP")), null))
                 .hasMessage("Choose release or hold for each lesson.");
         List<CoachCancelRequest.PickInput> withNull = new ArrayList<>();
         withNull.add(null);
@@ -90,5 +90,18 @@ class CoachCancelRequestTest {
         }
         assertThatThrownBy(() -> CoachCancelRequest.parse("DAY", many, null)).hasMessage("That’s more lessons than one day holds.");
         assertThat(CoachCancelRequest.parse("DAY", many.subList(0, 100), null).picks()).hasSize(100);
+    }
+
+    // ------------------------------------------- the rinkside Week tab (Batch 23; owner 2026-11-16)
+
+    @Test
+    void thereAreOnlyThreeKindsOfCancelLessonDayOrWeek() {
+        // Lessons on different days are cancelled one by one; there is no fourth "selection" kind (owner, 2026-11-16).
+        assertThatThrownBy(() -> CoachCancelRequest.parse("SELECTION", List.of(pick("2026-11-16", "06:00", "HOLD"),
+                pick("2026-11-18", "06:00", "HOLD")), null)).hasMessage("Choose a lesson, a day or the rest of the week.");
+        assertThatThrownBy(() -> CoachCancelRequest.parse("DAY", List.of(pick("2026-11-16", "06:00", "HOLD"),
+                pick("2026-11-18", "06:00", "HOLD")), null)).hasMessage("Cancel day takes the lessons of one day.");
+        assertThatThrownBy(() -> CoachCancelRequest.parse("LESSON", List.of(pick("2026-11-16", "06:00", "HOLD"),
+                pick("2026-11-18", "06:00", "HOLD")), null)).hasMessage("Cancel one lesson at a time here.");
     }
 }

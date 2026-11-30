@@ -87,6 +87,83 @@ separation rests on the API checks. **Amends** [ADR-016](ADR-016-coach-signup.md
 [ADR-011](ADR-011-staging-environment.md) decision 7a and
 [ADR-027](ADR-027-on-demand-dev-environment.md).
 
+**Amended — 2026-11-20.** *Decided by the owner (I31 in `AI/plan-history.md`).* **No sign-in stand-in in shipped
+code.** From Batch 18 the websites sign in only through Cognito, locally too: local development signs in against dev's
+real user pool with real passwords, and the local APIs accept that pool's tokens. The APIs' token stub and its
+`/api/*/local/token` routes leave their shipped code; tests mint tokens from test-only code.
+
+**Amended — 2026-11-20.** *Decided by the owner (I32 in `AI/plan-history.md`).* Decision 11's forms, narrowed for
+Batch 18:
+- **A coach's MFA code is its own batch, designed first** (Batch 28): turning MFA on with an authenticator app, its
+  code at log-in and before a schedule save. Until then the forms don't ask for a code; if Cognito asks anyway, the
+  form says so plainly and stops.
+- **A family's login email can't be changed.** The family Profile shows it read-only, so `UpdateUserAttributes` and
+  the changed-email code aren't used on the family website.
+- **A family changes its password through forgot password,** linked from the log-in page as "Forgot/change
+  password". Only the coach's Profile → Account has Change password (`ChangePassword`).
+- **The seed generator signs its people in through a test-only token stub,** started from the APIs' test classpath,
+  so I31's "nothing of it in a Lambda package" holds.
+
+**Amended — 2026-11-12.** *Decided by the owner.* **Decision 11's sign-in library is AWS Amplify's
+Auth module** (`aws-amplify` version 6, the sign-in part only), keeping SRP. It handles every Cognito
+call the forms make, the MFA and new-password challenges, and token refresh. It is the free,
+open-source library only: Amplify Hosting and the Amplify build tooling are not used; the sites stay
+on S3 and CloudFront, deployed with CDK. Its drawbacks are mitigated as follows:
+- **Behind BladeBook's own sign-in interface** in `web/src/shared/auth`, the one the local stand-in
+  already implements. Only one file imports Amplify, so an upgrade, or a switch to another library or
+  to plain password sign-in, touches that file alone, and tests mock the interface, not Amplify.
+- **Pinned to an exact version** and upgraded on purpose, like the CI actions (ADR-032).
+- **Tokens in tab storage** (`sessionStorage`), set explicitly, never Amplify's default `localStorage`.
+  A test fails if a token lands in `localStorage`. They survive a reload and clear when the tab closes.
+- **Page size measured** in the first build that uses it and recorded here, with the rinkside page
+  checked on a slow connection. *Measured 2026-11-20 (Batch 18, `aws-amplify` 6.22.2): Amplify adds about 38 KB
+  gzipped of script to each page. Each page's script, gzipped: coach website 149 KB (was 112), rinkside page 122 KB
+  (was 84), family website 144 KB (was 106). The slow-connection check is with the click-through in dev.*
+- **Decision 11's tests stay the assurance** that matters: no request to `api-coach` or `api-client`
+  carries a password or a code, and both app clients allow only SRP and refresh.
+Alternatives weighed: `amazon-cognito-identity-js` (little active development), AWS's plain Cognito
+client with hand-written SRP (custom cryptography on the most sensitive path), and plain password
+sign-in, `USER_PASSWORD_AUTH` (the password would leave the browser, reversing decision 11's SRP).
+
+**Amended — 2026-11-16.** *Decided by the owner.* **The two websites are on separate hosts:** the
+coach website at `app.bladebook.org`, with the rinkside page at `app.bladebook.org/rinkside`, and
+the family website at `family.bladebook.org` (in dev, `app.dev.bladebook.org` and
+`family.dev.bladebook.org`; [ADR-027](ADR-027-on-demand-dev-environment.md) amendment of the same
+day). This replaces `<domain>/coach` and `<domain>/coach/rinkside` above, and settles where the
+family website lives (Open). Separate hosts let the browser keep a coach's tokens out of reach of
+the family site's pages. The coaches are the older users, so they get the plain `app.` address,
+and the bare domain redirects there. The Vite builds move each site to the root of its own host,
+and the rinkside service worker's scope becomes `/rinkside/`, with the deploy (Batch 17b).
+
+**Amended — 2026-11-25.** *Decided by the owner.* **A signed-out session stops working at once.** Until now an ID
+token kept working until it expired, up to 60 minutes after *Log out*. Found while testing ZAP's sign-in in dev: after
+Cognito signed both test accounts out of every session, their ID tokens still got 200 from the API. API Gateway's
+Cognito authorizer checks only a token's signature and expiry, and caches its answer for 5 minutes; Cognito offers no
+way to ask whether an ID token has been revoked. It can only answer for an **access token**: revoking a refresh token,
+which *Log out* already does, revokes the access tokens issued from it, and a global sign-out revokes all of them.
+- **The websites send both tokens:** the ID token in `Authorization`, as now (the authorizer and decision 9's checks
+  are unchanged), and the access token in an `X-BladeBook-Access` header. CloudFront already forwards every header to
+  the API. Both come from the same session in the tab's own storage; nothing new is stored.
+- **Every signed-in request asks Cognito whether the session is live.** After the existing checks, the API verifies
+  the access token's signature and expiry against the pool's keys, requires `token_use = access`, its `client_id` to be
+  that API's app client, and its `sub` to equal the ID token's; then calls Cognito's `GetUser` with it. A revoked token
+  gets **401**, and the website shows its sign-in page, as for an expired one. A missing or mismatched access token gets
+  401 too.
+- **Fail closed.** If Cognito can't be reached or refuses the call for a rate limit, the request fails (503) rather
+  than skip the check. Errors and throttles are counted and alarmed ([ADR-010](ADR-010-availability-and-reliability.md)).
+- **What counts as signing out:** the website's *Log out*, the sign-out after three wrong passwords before a schedule
+  save (I33), and any sign-out done in Cognito itself (an operator's global sign-out of a lost phone's account).
+- **Cost:** `GetUser` is free; one call per signed-in request, tens of milliseconds, well inside Cognito's default
+  request quota at this scale (checked when built). The API Lambdas already reach AWS services without a VPC.
+- **What it can't cover:** a *Log out* tapped with no signal (the rinkside page at a rink). The tab's sign-in is
+  cleared on the phone at once, but the revoke can't reach Cognito, so a copy of the token taken earlier works until
+  it expires. Signing out from another device with signal (a global sign-out) closes it.
+- **Turned down:** *BladeBook's own signed-out record in the table*, checked on every request: a new item type and
+  new database-gate rows, and Cognito's own sign-outs wouldn't count. *Shorter tokens* (5 minutes, Cognito's least):
+  narrows the window but doesn't close it.
+- **Tests** (ADR-013 decision 4): a revoked access token gets 401 on every route of both APIs; another user's access
+  token, the other website's, an ID token in its place, or none gets 401; Cognito unavailable gets 503, never a pass.
+
 ---
 
 ## Context
@@ -131,8 +208,8 @@ one that happens to be at the rink.
 
 ### 1. Rinkside check-in is a section of the coach website
 
-It lives at **`<domain>/coach/rinkside`**, under the coach website. Production and staging
-follow ADR-011 decision 7a's domains (`staging.<domain>/coach/rinkside`; *`dev.<domain>/coach/rinkside` since ADR-027*). The coach signs in
+It lives at ~~**`<domain>/coach/rinkside`**~~ **`app.bladebook.org/rinkside/`** *(since the 2026-11-16 amendment; in the code 2026-11-17, I14)*, under the coach website. ~~Production and staging
+follow ADR-011 decision 7a's domains (`staging.<domain>/coach/rinkside`; *`dev.<domain>/coach/rinkside` since ADR-027*).~~ Dev's is `app.dev.bladebook.org/rinkside/`. The coach signs in
 once with the coach website's sign-in. There is no subdomain and no separate origin path.
 
 It is still built as **its own entry point** within `web/`'s coach site: a lightweight page
@@ -142,11 +219,11 @@ offline use without caching the whole coach website. It ships with the coach web
 on its own.
 
 **Offline loading is unchanged in substance** (ADR-014 d5). The service worker is
-registered with scope `/coach/rinkside/`, so it caches and serves only the rinkside page.
+registered ~~with scope `/coach/rinkside/`~~ at `/rinkside/sw.js` with scope `/rinkside/` *(I14, 2026-11-17)*, so it caches and serves only the rinkside page.
 The rest of the coach website and the family website still get none.
 
 ~~**Add to Home Screen still works.** The rinkside page carries its own web app manifest
-(`start_url` and `scope` set to `/coach/rinkside/`), so the coach can put a BladeBook icon on
+(`start_url` and `scope` set to the rinkside page's path), so the coach can put a BladeBook icon on
 the phone that opens straight to it, full-screen. *Platform note, to verify on a device:* on
 iPhones a home-screen web app keeps its own storage, separate from Safari, so the coach signs
 in once inside it even if Safari is already signed in.~~ *Withdrawn 2026-10-12:* coaches are
@@ -191,6 +268,11 @@ save.
 - **The window is configuration.** 15 minutes is the starting value.
 - **The preview is not guarded,** only the save. The coach can review the impact without
   re-entering a password and is asked once, at the moment it matters.
+- **Three wrong passwords sign the coach out** (*owner, 2026-11-20, I33*). A wrong password otherwise leaves the
+  sign-in as it was, edits kept; the third in a row ends the session, and the unsaved changes are lost. Several wrong
+  passwords suggest it isn't the coach at the keyboard, and the open session reaches every family's details. The box
+  always warns that several wrong passwords sign you out and the changes aren't saved; no warning marks the last try.
+  Cognito's own lockout (five wrong passwords) still applies on top.
 
 ### 5. The API Gateway authorizer stays Cognito's built-in one
 
@@ -212,7 +294,7 @@ code rather than in API Gateway, so there is still no Lambda authorizer.*
 |---|---|---|
 | Coach website | **60 minutes** | the last time the person entered their password |
 | Family website | **60 minutes** | the same |
-| Rinkside page (`/coach/rinkside`) | **4 hours** | the same |
+| Rinkside page (`/rinkside/`; its API routes `/api/coach/rinkside/…`) | **4 hours** | the same |
 
 Both are measured from the `auth_time` claim, which Cognito sets when the password is entered
 and doesn't reset when a token is refreshed. So these are limits from sign-in, not from the
@@ -343,7 +425,8 @@ tests are what catch a skipped check.
   script, so a missed step can't leave families able to sign in.
 - **A person in both groups** (a coach who is also a parent, see
   `FeatureDecriptions/Coach Who Is Also a Parent.md`) signs in on each website separately. Each
-  token works on its own website's API only.
+  token works on its own website's API only. *Owner, 2026-11-26:* neither website links to the
+  other; the website signed in on decides the side.
 
 **Tests** ([ADR-013](ADR-013-testing-requirement.md)): every `api-coach` route refuses a token
 from the family app client with 403, even when it carries the `Coach` group; every
@@ -364,10 +447,26 @@ Decision 7 refuses a token without a group, so the group must be on the account 
   through the family app client (decision 9). The group comes only from the app client ID in the
   event, never from anything the person typed.
 - **The website then refreshes its tokens**, so the first signed-in request carries the group.
+- *Amended 2026-11-18 (owner, I27):* **Cognito confirms the account before the trigger runs**, so a failed trigger
+  leaves the account confirmed with no group, and the person can't retry (found building it, Batch 17b). The trigger
+  keeps its call inside Cognito's 5 seconds, its errors page the owner, and the owner adds the group by hand
+  (`docs/runbooks/stuck-account.md`). A self-repair route was weighed and set aside: it would give an internet-facing
+  API role a Cognito admin permission, for a failure expected to be rare at launch.
 - **One small function with one permission:** `cognito-idp:AdminAddUserToGroup` on this user
-  pool. It brings BladeBook to seventeen functions.
+  pool. It brings BladeBook to seventeen functions. *Sixteen in MVP since 2026-11-11 (ADR-001).*
 - **A coach who is also a parent:** adding `Client` to an existing coach account is a separate
   step, after the person proves they own it (`FeatureDecriptions/Coach Who Is Also a Parent.md`).
+  *Decided by the owner, 2026-11-30:* a **post-authentication trigger** does it, not an API route,
+  so the group permission stays in a function only Cognito calls. It adds `Client` only when the
+  sign-in carries the "add the family side" note, came through the family app client, and the account
+  has `Coach` and not `Client`. It runs on every sign-in, and a failure or a run past 5 seconds fails
+  that sign-in, so it returns at once without the note, its errors page the owner, and its cold start
+  is measured on dev before it is built on. *Owner, 2026-11-30:* the same `auth-post-confirmation`
+  function serves both triggers, told apart by Cognito's `triggerSource`, so the count stays at
+  sixteen and no second function holds `AdminAddUserToGroup`; each trigger has its own alarm.
+  *Owner, 2026-11-30:* it works the other way round too: through the coach app client, with the
+  note, it adds `Coach` to an account that has `Client` and not `Coach` (a family who starts
+  coaching). The rule is written once: the group of the app client the sign-in came through.
 
 **Tests** ([ADR-013](ADR-013-testing-requirement.md)): an account confirmed through the coach app
 client gets `Coach` only, and one confirmed through the family app client gets `Client` only; the
@@ -415,9 +514,9 @@ older users. It also matches the Harbor designs as drawn.
 - The domains in [ADR-011](ADR-011-staging-environment.md) decision 7a and
   [ADR-027](ADR-027-on-demand-dev-environment.md) are no longer needed for Cognito's sign-in
   redirects; the cross-origin (CORS) rule and the custom domain still need them.
-- The websites need a browser library that does SRP (Open).
-- Until the user pool exists, the local build's token stub stands in for these calls (the root
-  `README.md`, shortcuts SC-1 and SC-10).
+- The websites need a browser library that does SRP ~~(Open)~~ *: AWS Amplify's Auth module (2026-11-12, amendment above).*
+- ~~Until the user pool exists, the local build's token stub stands in for these calls (the root
+  `README.md`, shortcuts SC-1 and SC-10).~~ *Built 2026-11-20 (Batch 18); SC-1 and SC-10 closed.*
 
 **Tests** ([ADR-013](ADR-013-testing-requirement.md)): no request to `api-coach` or `api-client`
 carries a password or a code; both app clients allow only SRP and refresh, with no secret and no
@@ -484,15 +583,16 @@ OAuth; a wrong password and an unknown email get the same answer.
   refuse a token without the `Coach` group. Whether `api-client` should refuse one without
   the `Client` group isn't yet written down.~~ **Settled 2026-10-21 by the owner:** yes.
   `api-client` refuses a token without the `Client` group with 403 (decision 7).
-- **Where the family website lives.** *Added 2026-10-22.* The coach website is at
+- ~~**Where the family website lives.** *Added 2026-10-22.* The coach website is at
   `<domain>/coach` and the rinkside page at `<domain>/coach/rinkside`, but no ADR says where
   the family website is served: `<domain>/`, `<domain>/family`, or a domain of its own. The
-  answer sets its CloudFront path~~, its sign-in redirect addresses,~~ and the links in family
-  emails. *(No sign-in redirects since decision 11, 2026-11-09.)*
-- **Which browser library does the Secure Remote Password (SRP) sign-in** for decision 11's
+  answer sets its CloudFront path, its sign-in redirect addresses, and the links in family
+  emails. *(No sign-in redirects since decision 11, 2026-11-09.)*~~ *Settled 2026-11-16 by the owner: `family.bladebook.org`, a host of its own (amendment above).*
+- ~~**Which browser library does the Secure Remote Password (SRP) sign-in** for decision 11's
   forms, for example AWS Amplify's Auth module or `amazon-cognito-identity-js`. *Added
   2026-11-09.* It runs on both websites and the rinkside page, so its size and how it stores the
-  tokens matter (the local build keeps them for one browser tab).
+  tokens matter (the local build keeps them for one browser tab).~~ *Settled 2026-11-12 by the
+  owner: Amplify's Auth module, wrapped, pinned, tokens in tab storage (amendment above).*
 - ~~**Whether the family website has its own Cognito app client.** *Added 2026-10-22.* The
   Consequences above and [ADR-011](ADR-011-staging-environment.md)'s amendment of 2026-10-05
   both say "the family website's, if it has its own." With one shared app client, the sign-in

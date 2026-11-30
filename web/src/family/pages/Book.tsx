@@ -24,11 +24,13 @@ import {
 } from '../../shared/logic/booking';
 import { firstName, joinNames } from '../../shared/logic/names';
 import {
-  DAYS, DAYS_LONG, MONTHS, MONTHS_LONG, addDays, dayOfWeek, formatClock, formatMoney, formatTime, longDate, monthEnd,
+  DAYS, DAYS_LONG, MONTHS, MONTHS_LONG, addDays, dayOfWeek, formatMoney, formatTime, longDate, monthEnd,
   shortDate, weekStart,
 } from '../../shared/logic/schedule';
 import { timezoneLabel } from '../../shared/logic/timezones';
 import type { BookBody, BookResult, BookingPage, Family, FamilyApi, TimeDto } from '../api';
+import { ShareBox, ShareResult, type ShareAnswer } from './Sharing';
+import { Loading } from '../../shared/components/Loading';
 
 type Skater = Family['skaters'][number];
 type CoachLink = Skater['coaches'][number];
@@ -71,6 +73,9 @@ export function Book({ family, api, route, onError }: {
   const [repeat, setRepeat] = useState<Repeat>({ on: false, every: 1, until: '' });
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  // The share box (Batch 11): what's typed, and whether the booking may go ahead with it.
+  const [share, setShare] = useState('');
+  const [shareAnswer, setShareAnswer] = useState<ShareAnswer>({ ready: true, code: null });
   const r = parseBookRoute(route);
   const pageKey = `${coachId}|${kid?.studentId ?? ''}`;
   const page = pages[pageKey];
@@ -94,7 +99,7 @@ export function Book({ family, api, route, onError }: {
     setPicks((ps) => ps.some((p) => samePick(p, coachId, t.date, t.startTime))
       ? ps.filter((p) => !samePick(p, coachId, t.date, t.startTime))
       : sortPicks([...ps, { coachId, coachFirstName: page.coachFirstName, date: t.date, startTime: t.startTime, endTime: t.endTime,
-        durationMinutes: t.durationMinutes, priceMinor: t.priceMinor }]));
+        durationMinutes: t.durationMinutes, priceMinor: t.priceMinor, shareable: !!t.shareable }]));
   }, [page, coachId]);
 
   const remove = (p: Pick) => setPicks((ps) => ps.filter((x) => !samePick(x, p.coachId, p.date, p.startTime)));
@@ -111,17 +116,21 @@ export function Book({ family, api, route, onError }: {
   };
 
   const book = async () => {
-    if (!kid || !picks.length) return;
+    if (!kid || !picks.length || !shareAnswer.ready) return;
     setSending(true);
     try {
       const sections: Section[] = [];
+      // The code goes with the coach of the first pick that can be shared (design: bkShareCoach).
+      const shareCoach = picks.find((p) => p.shareable)?.coachId;
       for (const g of byCoach(picks)) {
         sections.push(await send({ coachId: g.coachId, studentId: kid.studentId, idempotencyKey: newKey(),
           picks: g.picks.map((p) => ({ date: p.date, startTime: p.startTime })),
-          ...(repeat.on ? { repeat: true, everyWeeks: repeat.every, until: repeat.until } : {}) }, g.coachFirstName));
+          ...(repeat.on ? { repeat: true, everyWeeks: repeat.every, until: repeat.until } : {}),
+          ...(shareAnswer.code && g.coachId === shareCoach ? { shareCode: shareAnswer.code } : {}) }, g.coachFirstName));
       }
       setResult({ studentId: kid.studentId, studentName: kid.name, sections });
       setPicks([]);
+      setShare('');
       setRepeat({ on: false, every: 1, until: '' });
       setConfirming(false);
       setPages({});
@@ -179,7 +188,7 @@ export function Book({ family, api, route, onError }: {
       </>
     );
   }
-  if (!page) return <><Head title="Book a lesson" actions={pickers} /><p className="muted" aria-busy="true">Loading…</p></>;
+  if (!page) return <><Head title="Book a lesson" actions={pickers} /><Loading /></>;
 
   const panel = (
     <PicksPanel picks={picks} onRemove={remove} onContinue={() => setConfirming(true)} />
@@ -192,7 +201,14 @@ export function Book({ family, api, route, onError }: {
   return (
     <>
       {body}
-      {confirming && <ConfirmDialog kid={kid} picks={picks} repeat={repeat} onRepeat={setRepeat} sending={sending} onBack={() => setConfirming(false)} onBook={book} />}
+      {confirming && <ConfirmDialog kid={kid} picks={picks} repeat={repeat} onRepeat={setRepeat} sending={sending} windowLast={page.windowLast} onBack={() => setConfirming(false)} onBook={book}
+        shareBox={picks.some((p) => p.shareable) ? (() => {
+          const can = picks.filter((p) => p.shareable), first = can[0]!;
+          const only = can.length < picks.length ? ` Only ${can.map((p) => `${DAYS[dayOfWeek(p.date)]} ${formatTime(p.startTime)}`).join(' and ')} can be shared.` : '';
+          return <ShareBox api={api} coachId={first.coachId} coachFirstName={first.coachFirstName} priceMinor={first.priceMinor} currency={page.times[0]?.currency ?? null}
+            kid={kid} family={family} repeat={repeat.on} onlyNote={only} value={share} onChange={setShare} onAnswer={setShareAnswer} />;
+        })() : null}
+        shareReady={!picks.some((p) => p.shareable) || shareAnswer.ready} />}
     </>
   );
 }
@@ -416,7 +432,7 @@ function DayPage({ page, kid, coachId, picks, date, pickers, kept, panel, onTogg
                 const label = st === 'yours' ? `${firstName(mine!.studentName)}’s lesson` : st === 'taken' ? 'Taken' : st === 'past' ? 'Past' : formatMoney(t.priceMinor);
                 const cls = `slot slot--${t.durationMinutes} ${st === 'picked' ? 'slot--mine' : st === 'taken' || st === 'past' ? 'slot--taken' : st === 'yours' ? 'slot--taken bk-yours' : 'slot--open'}`;
                 const inner = <>
-                  <span className="slot__time">{formatTime(t.startTime)}<small> – {formatClock(t.endTime)}</small></span>
+                  <span className="slot__time">{formatTime(t.startTime)}<small> – {formatTime(t.endTime)}</small></span>
                   <span className="slot__len">{t.durationMinutes} min</span>
                   <span className="slot__price">{label}</span>
                   <span className="slot__mark">{st === 'picked' ? <Icon name="check" size={14} /> : st === 'yours' ? <Icon name="check" size={12} /> : null}</span>
@@ -489,8 +505,10 @@ function PicksPanel({ picks, onRemove, onContinue }: { picks: Pick[]; onRemove: 
 
 // ------------------------------------------------------------ 3 · Confirm
 
-function ConfirmDialog({ kid, picks, repeat, onRepeat, sending, onBack, onBook }: {
-  kid: Skater; picks: Pick[]; repeat: Repeat; onRepeat: (r: Repeat) => void; sending: boolean; onBack: () => void; onBook: () => void;
+function ConfirmDialog({ kid, picks, repeat, onRepeat, sending, windowLast, onBack, onBook, shareBox = null, shareReady = true }: {
+  kid: Skater; picks: Pick[]; repeat: Repeat; onRepeat: (r: Repeat) => void; sending: boolean; windowLast: string; onBack: () => void; onBook: () => void;
+  /** The share box, on picks that can be shared (Batch 11); Book stays off until {@code shareReady}. */
+  shareBox?: ReactNode; shareReady?: boolean;
 }) {
   const titleId = useId();
   const groups = byCoach(picks), multi = groups.length > 1, kf = firstName(kid.name);
@@ -525,8 +543,14 @@ function ConfirmDialog({ kid, picks, repeat, onRepeat, sending, onBack, onBook }
         <div className={`field${err ? ' field--error' : ''}`}><label className="label" htmlFor="bk-until">Until</label>
           <input id="bk-until" className={`ctl${err ? ' is-error' : ''}`} type="date" value={repeat.until} max={maxUntil(picks)} disabled={!repeat.on}
             onChange={(e) => onRepeat({ ...repeat, until: e.target.value })} />
-          <div className={`hint${err ? ' hint--error' : ''}`}>{err ? <><Icon name="alert" size={14} />{err}</> : 'Starts three months out. Up to 12 months.'}</div></div>
+          {err && <div className="hint hint--error"><Icon name="alert" size={14} />{err}</div>}</div>
       </div>
+      {repeat.on && !err && repeat.until > windowLast && (
+        <Banner tone="warning" title="This goes past the next three months">
+          Changes to {multi ? 'your coaches’ schedules' : `Coach ${groups[0]!.coachFirstName}’s schedule`} may affect some or all of these lessons.
+        </Banner>
+      )}
+      {shareBox}
       <div className="summary">
         <div>
           <div className="kv"><span className="kv__k">Lessons</span><span className="kv__v">{repeat.on && !err ? `${plural(occ.length, 'lesson')} until ${shortDate(repeat.until)}` : plural(occ.length || picks.length, 'lesson')}</span></div>
@@ -539,7 +563,7 @@ function ConfirmDialog({ kid, picks, repeat, onRepeat, sending, onBack, onBook }
       </div>
       <div className="dialog__actions">
         <Button variant="secondary" onClick={onBack} disabled={sending}>Back</Button>
-        <Button onClick={onBook} disabled={sending || !!err || !occ.length}>{sending ? 'Booking…' : `Book ${plural(occ.length || picks.length, 'lesson')}`}</Button>
+        <Button onClick={onBook} disabled={sending || !!err || !occ.length || !shareReady}>{sending ? 'Booking…' : `Book ${plural(occ.length || picks.length, 'lesson')}`}</Button>
       </div>
     </Dialog>
   );
@@ -578,7 +602,7 @@ function ResultPage({ result, sending, onRetry, onPickAnother }: {
           <div className="series__title"><Icon name="repeat" size={16} />{DAYS_LONG[dayOfWeek(sr.first)]}s · {formatTime(sr.startTime)}</div>
           <div className="series__sub">{any ? `${any.durationMinutes} min · ${formatMoney(any.priceMinor ?? 0)} · ` : ''}{everyLabel(sr.intervalWeeks)}, {shortDate(sr.first)} – {shortDate(sr.until)}</div>
           <div className="meter meter--ok"><span style={{ width: `${its.length ? Math.round(((b + mn) / its.length) * 100) : 0}%` }} /></div>
-          <div className="series__foot"><b>{b ? `${b} booked` : 'None new'}{mn ? ` · ${mn} already yours` : ''}</b><span>{sk ? `${sk} unavailable` : 'All dates'}</span></div>
+          <div className="series__foot"><b>{b ? `${b} booked` : 'None new'}{mn ? ` · ${mn} already yours` : ''}</b>{sk > 0 && <span>{sk} unavailable</span>}</div>
         </div></div></section>
       );
     });
@@ -593,7 +617,7 @@ function ResultPage({ result, sending, onRetry, onPickAnother }: {
           <div className="series__title"><Icon name="calendar" size={16} />{dDow(p.date)} · {formatTime(p.startTime)}</div>
           <div className="series__sub">{p.durationMinutes != null && p.priceMinor != null ? `${p.durationMinutes} min · ${formatMoney(p.priceMinor)}` : 'No longer on the schedule'}</div>
           <div className="meter meter--ok"><span style={{ width: done ? '100%' : '0%' }} /></div>
-          <div className="series__foot"><b>{p.outcome === 'BOOKED' ? '1 booked' : p.outcome === 'ALREADY_BOOKED' ? 'Already yours' : 'None new'}</b><span>{done ? 'All dates' : '1 unavailable'}</span></div>
+          <div className="series__foot"><b>{p.outcome === 'BOOKED' ? '1 booked' : p.outcome === 'ALREADY_BOOKED' ? 'Already yours' : 'None new'}</b>{!done && <span>1 unavailable</span>}</div>
         </div></div></section>
       );
     })}</div>
@@ -636,6 +660,9 @@ function ResultPage({ result, sending, onRetry, onPickAnother }: {
         <span className="hero__icon"><Icon name={ok ? 'check' : 'alert'} size={26} /></span>
         <div><h1 className="h1">{title}</h1>{sub && <p className="lede">{sub}</p>}</div>
       </div>
+      {result.sections.filter((s) => s.result?.shared).map((s) => (
+        <ShareResult key={`share-${s.coachId}`} shared={s.result!.shared!} kidName={result.studentName} coachFirstName={s.coachFirstName} />
+      ))}
       {perCoach || failed.length ? result.sections.map(section) : <>{pickCards(items)}{skippedCard(skipped)}</>}
       {mine.length > 0 && (
         <Card flush title={`Already booked for ${kf}`} sub="From an earlier booking. They weren’t booked again.">

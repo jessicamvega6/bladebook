@@ -1,5 +1,5 @@
 /** Typed calls to api-coach for the profile and sign-up (Batch 1). */
-import { apiFetch } from '../shared/api/client';
+import { apiFetch, type TokenSource } from '../shared/api/client';
 
 export type PaymentTypeName = 'CASH' | 'CASHAPP' | 'VENMO' | 'PAYPAL';
 
@@ -16,7 +16,10 @@ export interface Profile {
   loginEmail: string;
   /** The confirmed business email, or null while one waits for its link. */
   businessEmail: string | null;
+  /** The waiting address whose link went out last, or null: what the "not working yet" banner names. */
   pendingBusinessEmail: string | null;
+  /** Profile → Business email's list: the login email, the other confirmed addresses, then those waiting for a link. */
+  emails: EmailRow[];
   phone: string | null;
   coachTimezone: string;
   currency: 'USD' | 'CAD';
@@ -30,6 +33,18 @@ export interface Profile {
   /** Profile → Visibility & texts: shown to approved families only. Both start off. */
   showPhone: boolean;
   showEmail: boolean;
+}
+
+/** One address on Profile → Business email's list (ADR-016, amended 2026-11-12). */
+export interface EmailRow {
+  address: string;
+  /** Families' replies go here now. */
+  current: boolean;
+  login: boolean;
+  /** Waiting for its confirmation link. */
+  waiting: boolean;
+  /** When a waiting address's link stops working (an instant); null otherwise. */
+  linkExpiresAt: string | null;
 }
 
 export interface SignupBody {
@@ -56,7 +71,7 @@ export interface PaymentsBody {
   paymentTypes: PaymentType[];
 }
 
-export function coachApi(token: string) {
+export function coachApi(token: TokenSource) {
   const call = <T>(path: string, method: 'GET' | 'POST' | 'PUT' = 'GET', body?: unknown) =>
     apiFetch<T>(`/api/coach${path}`, { method, body, token });
   return {
@@ -67,8 +82,18 @@ export function coachApi(token: string) {
     saveVisibility: (body: { showPhone: boolean; showEmail: boolean }) => call<Profile>('/profile/visibility', 'PUT', body),
     rotateCode: () => call<Profile>('/profile/code/rotate', 'POST'),
     useLoginEmail: () => call<Profile>('/profile/business-email/use-login', 'POST'),
-    /** LOCAL STAND-IN for clicking the business-email link (until batch 14). */
-    markBusinessEmailConfirmed: () => call<Profile>('/local/business-email/confirm', 'POST'),
+    /** "Use a new address"; with `replaces`, sign-up step 4's "Change address". Emails the confirmation link. */
+    addBusinessEmail: (address: string, replaces?: string) =>
+      call<Profile>('/profile/business-email', 'POST', { address, replaces: replaces ?? null }),
+    /** Profile → Business email's Save: a confirmed address becomes the business email. */
+    chooseBusinessEmail: (address: string) => call<Profile>('/profile/business-email', 'PUT', { address }),
+    /** A new link; the one sent before stops working. */
+    resendLink: (address: string) => call<Profile>('/profile/business-email/resend', 'POST', { address }),
+    removeBusinessEmail: (address: string) => call<Profile>('/profile/business-email/remove', 'POST', { address }),
+    /** Which address a confirmation link is for. Changes nothing. */
+    checkLink: (token: string) => call<{ address: string }>('/profile/business-email/check', 'POST', { token }),
+    /** The coach chose Confirm: the link's address becomes the business email. */
+    confirmLink: (token: string) => call<{ address: string; profile: Profile }>('/profile/business-email/confirm', 'POST', { token }),
   };
 }
 
@@ -111,7 +136,9 @@ export interface LessonDto {
 
 /** Cancelling from the calendar (Batch 5). A lesson or a day asks each lesson; the week names only its Sunday. */
 export type CancelBody =
-  | { scope: 'LESSON' | 'DAY'; picks: Array<{ date: string; startTime: string; after: 'RELEASE' | 'HOLD' }> }
+  | { scope: 'LESSON'; picks: Array<{ date: string; startTime: string; after: 'RELEASE' | 'HOLD' }> }
+  // A day is time off: no release-or-hold (owner, 2026-11-18, I24).
+  | { scope: 'DAY'; picks: Array<{ date: string; startTime: string }> }
   | { scope: 'WEEK'; weekStart: string };
 
 /** What was done. {@code skipped}: lessons that started or were cancelled since the preview, left alone. */
@@ -141,7 +168,9 @@ export interface ImpactDto {
 
 /** The review page: what saving would cancel and re-price, what an increase won't reach, and big price changes. */
 export interface PreviewDto {
-  cancel: ImpactDto[]; reprice: ImpactDto[]; kept: ImpactDto[]; families: number;
+  cancel: ImpactDto[]; reprice: ImpactDto[]; kept: ImpactDto[];
+  /** Booked lessons the change drops but someone is checked in to: kept, never cancelled (2026-11-21). */
+  checkedIn: ImpactDto[]; families: number;
   big: Array<{ seq: number; label: string; fromMinor: number; toMinor: number; percent: number; cut: boolean }>;
 }
 
@@ -149,9 +178,11 @@ export interface PreviewDto {
 export interface ChangeStatusDto {
   exists: boolean; createdAt: string | null; executionStatus: 'PLANNED' | 'EXECUTED' | 'SKIPPED' | null;
   lessonCount: number; clientCount: number; stuck: boolean; passed: ImpactDto[];
+  /** Lessons the change kept because someone is checked in or marked a no-show (owner, 2026-11-21: shown, not emailed). */
+  checkedIn: ImpactDto[];
 }
 
-export function scheduleApi(token: string) {
+export function scheduleApi(token: TokenSource) {
   const call = <T>(path: string, method: 'GET' | 'PUT' | 'POST' | 'DELETE' = 'GET', body?: unknown) =>
     apiFetch<T>(`/api/coach${path}`, { method, body, token });
   return {
@@ -203,7 +234,7 @@ export interface StudentsDto {
   pending: StudentDto[];
 }
 
-export function studentApi(token: string) {
+export function studentApi(token: TokenSource) {
   return {
     list: () => apiFetch<StudentsDto>('/api/coach/students', { token }),
     approve: (studentIds: string[]) => apiFetch<StudentsDto>('/api/coach/students/approve', { method: 'POST', body: { studentIds }, token }),
@@ -221,7 +252,7 @@ export interface PastLessonDto {
   skater: { studentId: string; shortName: string; fullName: string; familyName: string | null; status: 'BOOKED' | 'CHECKED_IN' | 'NO_SHOW' | 'NOT_RECORDED'; outcomeAt: string | null };
 }
 
-export function lessonsApi(token: string) {
+export function lessonsApi(token: TokenSource) {
   return {
     list: (from: string, to: string) => apiFetch<PastLessonDto[]>(`/api/coach/lessons?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { token }),
     /** A correction overwrites whatever was recorded at the rink (R1). */
@@ -246,6 +277,12 @@ export interface PaymentRowDto {
   amountMinor: number; currency: string; status: PayStatus; paidVia: PaidVia | null;
   /** What Other was, in the coach's words ("Zelle"); only with OTHER. */
   paidViaOther: string | null; sharedWith: string[];
+  /** On a paid lesson whose payment counted in a year that has closed, that year (worked out by the server); else null. */
+  closedYear: number | null;
+  /** Dated before January 1 of last year: only Waive is offered, on an unpaid one (G-39, Batch 27). */
+  viewOnly: boolean;
+  /** When it was marked paid; null unless paid. Sent back with a write, so one from a stale page is refused. */
+  paidAt: string | null;
 }
 
 /** Totals per currency, never across. */
@@ -256,15 +293,18 @@ export interface PaymentsDto {
   /** The Mark paid dialog's choices: the coach's payment types, then Other. */
   choices: PaidVia[];
   currency: string;
+  /** The year it is now in the coach's time zone: an undo of a closed year's payment counts in it. */
+  thisYear: number;
 }
 
-export function paymentsApi(token: string) {
-  const seat = (r: PaymentRowDto, paidVia?: PaidVia | null, paidViaOther?: string | null) =>
-    ({ date: r.date, startTime: r.startTime, studentId: r.studentId, paidVia: paidVia ?? null, paidViaOther: paidViaOther ?? null });
+export function paymentsApi(token: TokenSource) {
+  // `seen`: the lesson as the page showed it. If it has changed since (another window), the server refuses (409).
+  const seat = (r: PaymentRowDto, paidVia?: PaidVia | null, paidViaOther?: string | null) => ({ date: r.date, startTime: r.startTime,
+    studentId: r.studentId, paidVia: paidVia ?? null, paidViaOther: paidViaOther ?? null, seen: { status: r.status, paidAt: r.paidAt, paidVia: r.paidVia } });
   const post = (path: string, body: unknown) => apiFetch<PaymentRowDto>(`/api/coach/payments/${path}`, { method: 'POST', body, token, idempotent: true });
   return {
     list: (from: string, to: string) => apiFetch<PaymentsDto>(`/api/coach/payments?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { token }),
-    /** Marks paid, or changes how a paid lesson was paid ({@code null} for none). {@code other}: what Other was. */
+    /** Marks paid, or changes how a paid lesson was paid ({@code null} for none). {@code other}: what Other was; sent only with OTHER. */
     markPaid: (r: PaymentRowDto, paidVia: PaidVia | null, other: string | null = null) =>
       post('paid', seat(r, paidVia, paidVia === 'OTHER' && other?.trim() ? other.trim() : null)),
     /** Final (R7). */
@@ -274,3 +314,60 @@ export function paymentsApi(token: string) {
 }
 
 export type PaymentsApi = ReturnType<typeof paymentsApi>;
+
+/**
+ * One month of the financial page. Amounts per currency, never across. {@code month}: yyyy-MM. {@code earlierGross}:
+ * the part of {@code gross} paid this month for lessons in an earlier year (owner, 2026-11-13).
+ */
+export interface FinanceMonthDto {
+  month: string; hasLessons: boolean; paidLessons: number; gross: Record<string, number>; unpaid: Record<string, number>;
+  earlierLessons: number; earlierGross: Record<string, number>;
+  /** Earlier years' payments undone this month, already taken off {@code gross} (Batch 26). */
+  undoneLessons: number; undoneGross: Record<string, number>;
+}
+
+/** A year's figures (Batch 12): gross only; rink fees are Phase 2. {@code today}: the coach's date. */
+export interface FinanceYearDto {
+  year: number; closed: boolean; today: string; months: FinanceMonthDto[]; paidLessons: number;
+  gross: Record<string, number>; unpaid: Record<string, number>; earlierLessons: number; earlierGross: Record<string, number>;
+  undoneLessons: number; undoneGross: Record<string, number>; currency: string;
+}
+
+export function financesApi(token: TokenSource) {
+  return {
+    year: (year: number) => apiFetch<FinanceYearDto>(`/api/coach/finances?year=${year}`, { token }),
+    /** The summary CSV for this year or last: no skater names. */
+    download: (year: number) => apiFetch<{ fileName: string; csv: string }>(`/api/coach/finances/download?year=${year}`, { token }),
+  };
+}
+
+export type FinancesApi = ReturnType<typeof financesApi>;
+
+// ------------------------------------------------------------- Batch 22
+
+/** One skater in one of today's lessons, at their share of the price. */
+export interface TodaySkaterDto {
+  studentId: string; name: string; amountMinor: number; currency: string;
+  attendance: 'BOOKED' | 'CHECKED_IN' | 'NO_SHOW' | 'NOT_RECORDED';
+}
+
+/** A booked lesson time (skaters in the order they joined) or a held one (no skaters). {@code next}: the next to start. */
+export interface TodayLessonDto { startTime: string; durationMinutes: number; held: boolean; next: boolean; skaters: TodaySkaterDto[] }
+
+/** A count of skaters' lessons and their amounts per currency, never added across. */
+export interface FiguresDto { count: number; amounts: Record<string, number> }
+
+/**
+ * The Today page (G-6): dates and times are the coach's own. {@code nextLessonDate}: only when today has no lessons.
+ * {@code week}: every lesson booked Sunday to Saturday; {@code unpaid}: every lesson that has started and is still unpaid.
+ */
+export interface TodayDto {
+  coachTimezone: string; currency: string; today: string; now: string; weekStart: string; weekEnd: string;
+  lessons: TodayLessonDto[]; nextLessonDate: string | null; week: FiguresDto; unpaid: FiguresDto;
+}
+
+export function todayApi(token: TokenSource) {
+  return { today: () => apiFetch<TodayDto>('/api/coach/today', { token }) };
+}
+
+export type TodayApi = ReturnType<typeof todayApi>;
