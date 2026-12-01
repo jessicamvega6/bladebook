@@ -33,8 +33,8 @@ holds springdoc.
   - `backend/pom.xml`: `springdoc.version` 3.1.1. `api-coach` and `api-client`: `springdoc-openapi-starter-webmvc-api`
     in test scope.
   - `OpenApiDocumentTest` in each API's test sources holds the whole setup: springdoc switched on for that test only
-    (`springdoc.api-docs.enabled=false` in each `application-stub-tokens.properties`, so the other tests and the seed
-    generator start as before), keys sorted, `/api/*/local/**` left out, generic error responses off, JSON as the
+    (`springdoc.api-docs.enabled=false` in each API's test-only `src/test/resources/config/application.properties`, so
+    the other tests and the seed generator start as before), keys sorted, `/api/*/local/**` left out, generic error responses off, JSON as the
     response type, a fixed server (`https://app.bladebook.org`, `https://family.bladebook.org`), the two sign-in
     schemes, the public routes with `security: []` (`/api/coach/health`; `/api/client/health` and
     `/api/client/coach-codes/{code}`), and the description with the error body and codes. The test fetches
@@ -49,3 +49,10 @@ holds springdoc.
   (`/api/client/me/contact`) for a single run failed the build at the changed line with the update command; the route
   was put back. The three Lambda zips hold no springdoc (the CI step's loop run locally). Not done: the CI step seen
   failing on a zip that does hold springdoc; no core code changed, so no mutation testing.
+- **Changed after review, 2026-12-01 (owner):** the default-off first went in each `application-stub-tokens.properties`.
+  That file is the token stub's and is read only with that profile, so it held the setting by accident (every Spring
+  test happened to use the profile). Moved to `src/test/resources/config/application.properties` in each API: Spring
+  Boot reads it beside the main `application.properties` (not instead of it) whatever the profiles, and it's on the
+  test classpath only. Checked with a throwaway test, not committed: in an ordinary test `springdoc.api-docs.enabled`
+  is `false`, `/v3/api-docs.yaml` is 404, and the main file's `bladebook.auth.sign-in-minutes` (60) still loads.
+  `./mvnw verify` passes; neither Lambda zip holds the new file.
