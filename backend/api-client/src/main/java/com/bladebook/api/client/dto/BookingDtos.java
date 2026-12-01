@@ -78,16 +78,19 @@ public final class BookingDtos {
         }
     }
 
+    /** {@code skaterLessons}: the skater's lessons with every coach, for the clash warning (ADR-025 d5, Batch 19). */
     public record PageResponse(String coachFirstName, String coachLastName, String coachTimezone, int requiredNoticeHours,
                                String today, String now, String windowFirst, String windowLast, boolean hasSchedule,
-                               List<TimeDto> times, List<LessonDto> familyLessons, List<SpecialDto> specials) {
+                               List<TimeDto> times, List<LessonDto> familyLessons, List<SpecialDto> specials,
+                               List<LessonDto> skaterLessons) {
         public static PageResponse of(BookingService.BookingPage p) {
             return new PageResponse(p.coachFirstName(), p.coachLastName(), p.coachTimezone(), p.requiredNoticeHours(),
                     p.today().toString(), p.now().toString(), p.windowFirst().toString(), p.windowLast().toString(), p.hasSchedule(),
                     p.times().stream().map(t -> new TimeDto(t.date().toString(), t.startTime().toString(), t.endTime().toString(),
                             t.durationMinutes(), t.priceMinor(), t.currency(), t.blockSeq(), t.blockName(), t.free(), t.started(), t.shareable())).toList(),
                     p.familyLessons().stream().map(LessonDto::of).toList(),
-                    p.specials().stream().map(x -> new SpecialDto(x.kind(), x.name(), x.startDate().toString(), x.endDate().toString())).toList());
+                    p.specials().stream().map(x -> new SpecialDto(x.kind(), x.name(), x.startDate().toString(), x.endDate().toString())).toList(),
+                    p.skaterLessons().stream().map(LessonDto::of).toList());
         }
     }
 

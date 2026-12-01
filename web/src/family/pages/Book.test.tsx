@@ -319,6 +319,55 @@ describe('more than one coach', () => {
     expect(screen.getByText('Coach Ben')).toBeInTheDocument();
   });
 
+  test('a time overlapping Ava’s lesson with another coach is marked, every clashing date is listed, and it still books (G-22)', async () => {
+    const benLesson = (date: string) => ({ coachId: 'ben', coachFirstName: 'Ben', studentId: 'ava', studentName: 'Ava Park', date,
+      startTime: '05:45', durationMinutes: 30, startsAtUtc: `${date}T11:45:00Z`, coachTz: 'America/Chicago' });
+    // Ava with Ben at 5:45 on two Mondays, and with Dana at 7:00 (the same coach: never a clash).
+    const page: BookingPage = { ...DANA_PAGE, skaterLessons: [benLesson('2026-11-16'), benLesson('2026-11-23'),
+      { ...benLesson('2026-11-16'), coachId: 'dana', coachFirstName: 'Dana', startTime: '07:00' }] };
+    const { sent } = server(TWO_COACHES, { dana: page, ben: BEN_PAGE });
+    open('#/book/day/2026-11-16');
+
+    const six = await screen.findByRole('button', { name: /^6:00 AM/ });
+    expect(six).toHaveTextContent('Overlaps Ben 5:45 AM');
+    expect(screen.getByRole('button', { name: /^7:30 AM/ })).not.toHaveTextContent('Overlaps');
+    await userEvent.click(six);
+    const picks = screen.getByRole('heading', { name: 'Your picks' }).closest('section')!;
+    expect(picks).toHaveTextContent('overlaps');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const dialog = screen.getByRole('dialog', { name: 'Book for Ava' });
+    expect(dialog).toHaveTextContent('1 clash with Ava’s other lessons');
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: /Repeat these lessons/ }));
+    fireEvent.change(within(dialog).getByLabelText('Until'), { target: { value: '2026-11-30' } });
+    expect(dialog).toHaveTextContent('2 clashes with Ava’s other lessons');
+    expect(dialog).toHaveTextContent('Mon, Nov 16');
+    expect(dialog).toHaveTextContent('Mon, Nov 23');
+    expect(dialog).not.toHaveTextContent('Mon, Nov 30');
+    expect(dialog).toHaveTextContent('6:00 AM with Coach Dana overlaps the lesson at 5:45 AM with Coach Ben');
+
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Book anyway · 3 lessons' }));
+    expect(await screen.findByRole('heading', { name: /booked for Ava/ })).toBeInTheDocument();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ coachId: 'dana', repeat: true, until: '2026-11-30' });
+  });
+
+  test('a pick with one coach that overlaps a pick with another is listed as your pick', async () => {
+    const ben: BookingPage = { ...BEN_PAGE, times: [{ ...BEN_PAGE.times[0]!, date: '2026-11-16', startTime: '05:45', endTime: '06:15' }] };
+    server(TWO_COACHES, { dana: { ...DANA_PAGE, skaterLessons: [] }, ben: { ...ben, skaterLessons: [] } });
+    open('#/book/day/2026-11-16');
+    await userEvent.click(await screen.findByRole('button', { name: /^6:00 AM/ }));
+    await userEvent.selectOptions(screen.getByLabelText('Coach'), 'ben');
+    const early = await screen.findByRole('button', { name: /^5:45 AM/ });
+    expect(early).toHaveTextContent('Overlaps Dana 6:00 AM');
+    await userEvent.click(early);
+
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    const dialog = screen.getByRole('dialog', { name: 'Book for Ava' });
+    expect(dialog).toHaveTextContent('1 clash with Ava’s other lessons');
+    expect(within(dialog).getByRole('button', { name: 'Book anyway · 2 lessons' })).toBeEnabled();
+  });
+
   test('switching skater clears the picks', async () => {
     const both: Family = { ...TWO_COACHES, skaters: [TWO_COACHES.skaters[0]!, { ...TWO_COACHES.skaters[1]!,
       coaches: [{ coachId: 'dana', firstName: 'Dana', lastName: 'Whitfield', status: 'ACTIVE' }] }] };

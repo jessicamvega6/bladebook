@@ -62,14 +62,19 @@ public final class BookingService {
                                LocalTime startTime, int durationMinutes, Instant startsAtUtc, String coachTz) {
     }
 
-    /** Everything the booking pages need for one coach and skater: the whole window at once. */
+    /**
+     * Everything the booking pages need for one coach and skater: the whole window at once. {@code skaterLessons} is the
+     * skater's lessons with every coach, from today to the end of stored seats, for the clash warning (ADR-025 d5,
+     * amended 2026-11-30): a seat they're only invited to isn't one.
+     */
     public record BookingPage(String coachFirstName, String coachLastName, String coachTimezone, int requiredNoticeHours,
                               LocalDate today, LocalTime now, LocalDate windowFirst, LocalDate windowLast,
                               boolean hasSchedule, List<Time> times, List<FamilyLesson> familyLessons,
-                              List<BookingRepository.Special> specials) {
+                              List<BookingRepository.Special> specials, List<FamilyLesson> skaterLessons) {
 
         public BookingPage {
             specials = List.copyOf(specials);
+            skaterLessons = List.copyOf(skaterLessons);
             times = List.copyOf(times);
             familyLessons = List.copyOf(familyLessons);
         }
@@ -191,12 +196,14 @@ public final class BookingService {
         boolean hasSchedule = !times.isEmpty() || (weekly != null && !weekly.isEmpty());
 
         FamilyAccount account = account(ctx);
-        List<FamilyLesson> mine = lessonsOnly(bookings.familySeats(ctx, window.first(), window.last())).stream()
-                .filter(s -> s.coachId().equals(coachId)).map(s -> lesson(s, account)).toList();
+        List<Seat> seats = lessonsOnly(bookings.familySeats(ctx, window.first(), Weeks.storeUntil(window.first())));
+        List<FamilyLesson> mine = seats.stream()
+                .filter(s -> s.coachId().equals(coachId) && !s.lessonDate().isAfter(window.last())).map(s -> lesson(s, account)).toList();
+        List<FamilyLesson> skaters = seats.stream().filter(s -> s.studentId().equals(studentId)).map(s -> lesson(s, account)).toList();
 
         return new BookingPage(coach.firstName(), coach.lastName(), coach.coachTimezone(), coach.requiredNoticeHours(),
                 local.toLocalDate(), local.toLocalTime().truncatedTo(ChronoUnit.MINUTES), window.first(), window.last(),
-                hasSchedule, times, mine, bookings.specials(ctx, skater.coach(), window.first(), window.last()));
+                hasSchedule, times, mine, bookings.specials(ctx, skater.coach(), window.first(), window.last()), skaters);
     }
 
     /**
