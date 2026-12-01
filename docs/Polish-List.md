@@ -60,7 +60,10 @@ prefer if you know.
 
 ## Rinkside app
 
-- [ ]
+- [ ] **Week** view: a day with no bookings says **No lessons** even when the coach is offering
+  lesson times that day. Show **Open slots** when the coach is offering times but no one has
+  booked, and **No lessons** only when the coach isn't offering any that day
+  (`web/src/rinkside/WeekTab.tsx:108`).
 
 ## Shared / everywhere
 
