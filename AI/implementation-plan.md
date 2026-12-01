@@ -64,7 +64,7 @@ the decisions still in force. When a batch merges, update §2 and §4 here, and 
 | 30a | Security scanning, the repository settings: secret scanning with push protection, Dependabot alerts and security updates, CodeQL, and `main`'s ruleset blocking a merge on a high or critical finding. No batch log; its record is `docs/runbooks/security-scanning.md` | #83 |
 | 30b | Security scanning, the first findings: every day-one alert decided (three dismissed as false positives, nine fixed, the rest fixed before). No batch log; each decision is in `docs/runbooks/security-scanning.md` | #86 |
 
-**Under way:** no batch. Not a batch: PR #72, the state-machine fixes found by modelling them in TLA+ (`docs/tla/`).
+**Under way:** Batch 20 (`feature/batch-20-sign-in-warning`; rulings Q1–Q5 in ADR-023 d6, 2026-12-01). Not a batch: PR #72, the state-machine fixes found by modelling them in TLA+ (`docs/tla/`).
 
 **Left over from Batch 18:** dev's Content Security Policy is still report-only (`infra/lib/config.ts`, `csp`).
 Click through every signed-in page in dev, then set it to `enforce` (17c, I17). Production already enforces it.
