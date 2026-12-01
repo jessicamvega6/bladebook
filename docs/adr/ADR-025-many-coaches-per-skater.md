@@ -234,6 +234,13 @@ filtered on `studentId` and the time range. No lock and no new item. GSI1 is eve
 consistent, so a booking made a second earlier with another coach may not be seen. For a
 warning that is acceptable.
 
+**Amended — 2026-11-30 (owner, Batch 19 C1–C3).** The check runs on the family website before
+booking: the booking page returns the skater's lessons with every coach, from today to the end
+of stored seats, and the confirm pop-up checks every date of every pick against them and against
+the picks with other coaches. A seat the skater has only been **invited** to doesn't count until
+they say Go ahead; an accepted shared lesson does. Times compare as each coach's local times,
+since MVP coaches share one rink, as the shared-lesson invitation's check already does.
+
 ### 6. Family changes reach every coach through a consumer
 
 ADR-002 decision 4's single transaction can't reach more than one coach's partition. Family
@@ -302,8 +309,11 @@ coaches may use different currencies (USD and CAD).
   schedule and nothing of the second's.
 - *(Phase 2)* `otherCoaches` appears on both coaches' records only when the skater is `ACTIVE`
   with both, and disappears when one link is removed.
-- A booking that overlaps the skater's lesson with another coach returns the clash for a
-  warning and still books when confirmed. Lessons that only touch return no clash.
+- A booking that overlaps the skater's lesson with another coach is warned about in the
+  confirm pop-up, before anything is sent, and still books when confirmed. Lessons that only
+  touch aren't warned about. *(Reworded 2026-11-30, owner, Batch 19 C1: the family website
+  checks before booking, from the booking page's list of the skater's lessons; the booking
+  response carries no clash.)*
 - A booking across two coaches where one coach's request fails leaves the other coach's
   lessons booked; retrying the failed coach books only theirs, and nothing twice.
 - A coach removing a skater leaves the skater's lessons with other coaches untouched.

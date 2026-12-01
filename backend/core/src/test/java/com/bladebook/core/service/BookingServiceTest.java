@@ -201,6 +201,44 @@ class BookingServiceTest {
     }
 
     @Test
+    void thePageListsTheSkatersLessonsWithEveryCoachPastTheWindowForTheClashWarning() {
+        // ADR-025 d5, amended 2026-11-30 (Batch 19): the website checks for clashes from this list before booking.
+        AccessContext ben = t.coach("Ben", "4R8T-WH6C");
+        new ScheduleService(scheduleRepo, t.coaches).save(ben, 0, List.of(mondayMornings(6000)));
+        new ScheduleChangeService(scheduleRepo, t.coaches, Clock.fixed(NOW, ZoneOffset.UTC)).apply(ben);
+        t.registration.addCoach(park, "4R8T-WH6C", List.of(ava));
+        t.studentRepo.list(ben).forEach(r -> t.links.approved(t.studentRepo.approve(ben, r.studentId())));
+        approve("Jack Park");
+
+        // Ava with Ben every Monday at 6:30 until June, past Dana's window (Jan 31); Ava and Jack with Dana.
+        booking.book(park, BookingRequest.parse(ben.coachId(), ava, UUID.randomUUID().toString(), List.of(pick(MONDAY, "06:30")),
+                true, 1, "2027-06-28"));
+        booking.book(park, BookingRequest.parse(dana.coachId(), ava, UUID.randomUUID().toString(), List.of(pick(MONDAY, "06:00")),
+                true, 1, "2027-03-01"));
+        book(park, jack, UUID.randomUUID().toString(), pick(MONDAY, "07:00"));
+
+        BookingPage p = booking.page(park, dana.coachId(), ava);
+
+        assertThat(p.skaterLessons()).allSatisfy(l -> assertThat(l.studentId()).isEqualTo(ava));
+        assertThat(p.skaterLessons()).filteredOn(l -> l.coachId().equals(dana.coachId()))
+                .hasSize(16).extracting(BookingService.FamilyLesson::date).contains(MONDAY, LocalDate.of(2027, 3, 1));
+        assertThat(p.skaterLessons()).filteredOn(l -> l.coachId().equals(ben.coachId()))
+                .hasSize(33)
+                .allSatisfy(l -> {
+                    assertThat(l.startTime()).isEqualTo(LocalTime.of(6, 30));
+                    assertThat(l.durationMinutes()).isEqualTo(30);
+                    assertThat(l.coachFirstName()).isEqualTo("Ben");
+                })
+                .extracting(BookingService.FamilyLesson::date).contains(MONDAY, LocalDate.of(2027, 6, 28));
+        // The page's own list is unchanged: this coach's lessons, every skater, inside the window (Ava's 11 Mondays and Jack's).
+        assertThat(p.familyLessons()).hasSize(12).allSatisfy(l -> {
+            assertThat(l.coachId()).isEqualTo(dana.coachId());
+            assertThat(l.date()).isBeforeOrEqualTo(p.windowLast());
+        });
+        assertThat(p.familyLessons()).filteredOn(l -> l.studentId().equals(jack)).hasSize(1);
+    }
+
+    @Test
     void aCoachWithNoScheduleSaysSo() {
         AccessContext ben = t.coach("Ben", "4R8T-WH6C");
         ClientContext lee = FamilyTestSupport.newFamily();
