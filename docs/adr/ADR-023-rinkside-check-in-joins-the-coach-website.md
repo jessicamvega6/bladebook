@@ -344,8 +344,8 @@ last 15 minutes.
   is refused with "sign in again" while a page is open, the website **keeps the page and its
   unsaved edits** and opens the same box (*Log out* in it still signs out); the refused request
   isn't resent, so the coach presses Save again. A sign-in already past 60 minutes when the
-  website opens still goes to Log in, as before. Built from this wording, with the box's two
-  states added to Harbor in the same batch.
+  website opens still goes to Log in, as before. Built from this wording, with the *Confirm it's
+  you* box's look; there is no Harbor design for it.
 - **A token taken from the phone works on the rinkside routes for up to 4 hours:** today's
   lessons, attendance, contact reveal and cancellation. Everything else needs a sign-in from the
   last 60 minutes, and a schedule save one from the last 15.

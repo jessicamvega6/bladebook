@@ -44,7 +44,7 @@ export async function passwordAgain(email: string, password: string): Promise<{ 
 const plural = (n: number) => `${n} minute${n === 1 ? '' : 's'}`;
 
 /**
- * *Stay signed in* (ADR-023 d6, amended 2026-12-01; Harbor `coach/stay-signed-in`). `warn`: the last 5 minutes, with
+ * *Stay signed in* (ADR-023 d6, amended 2026-12-01; no Harbor design, it borrows Confirm it's you's look). `warn`: the last 5 minutes, with
  * *Not now*. `over`: the 60 have run out, or a request was refused with "sign in again"; the page behind it stays, and
  * *Log out* signs out. Either way the password signs in afresh, restarting the 60 minutes.
  */

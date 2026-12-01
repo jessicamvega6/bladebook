@@ -35,6 +35,8 @@ unsaved.
   5. **Q5, design.** Built from the wording above, reusing the *Confirm it's you* look; the box's two states added to
      Harbor in the same batch.
   ADR-023 decision 6 amended 2026-12-01 with all five.
+  *Changed 2026-12-01 (owner), after the build:* design files are changed only when the owner says so, so the two
+  Harbor pages this batch drew were taken out again. There is no Harbor design for the box; ADR-023 d6 says so.
 - **Built, 2026-12-01:**
   - `shared/logic/signInClock.ts`: `signInStage` (fine until 55 minutes, `warn` from 55, `over` from 60) and
     `minutesLeft` (rounded up). `shared/auth`: `signedInAt` reads `auth_time` from the ID token (display only; the APIs
@@ -49,8 +51,7 @@ unsaved.
     fresh token, so the clock restarts and the open page stays (as the schedule save's box already did). A sign-in
     already past 60 minutes when the website opens still goes to Log in. The family website and the rinkside page are
     unchanged.
-  - Harbor: `stay-signed-in` and `stay-signed-in-over` (`design/harbor/coach/schedule.html`, drawn over the weekly
-    editor); 76 coach pages.
+  - Harbor: nothing (see the owner's change above). The design files are as they were on `main`.
 - **Checked:** the website's 392 tests and `tsc --noEmit` pass. New: two clock tests (`signInClock.test.ts`), one for
   `signedInAt` (`auth.test.ts`), and five page tests in `coach/App.test.tsx`: the warning and *Not now*; a wrong then a
   right password restarting the clock on the same page; the clock looked at again when the tab comes back (warning,

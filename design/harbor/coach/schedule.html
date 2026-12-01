@@ -753,7 +753,6 @@ function freshState() {
     temp: null,
     away: { id: null, orig: null, name: '', sd: '2026-10-26', ed: '2026-10-27' },
     reauth: null,   // the "Confirm it's you" box before a save: { mfa, wrong: 'pw' | 'code' | '' } (ADR-MASTER §15; Batch 28)
-    stay: null,     // the 60-minute sign-in box: 'warn' (last 5 minutes) or 'over' (ADR-023 d6, amended 2026-12-01; Batch 20)
   };
   SAVED = {}; SAVED_MAX = {};
   for (const b of [...state.def.blocks, ...state.temps.flatMap(t => t.blocks || [])]) { SAVED[b.id] = b.cost; SAVED_MAX[b.id] = b.maxSkaters; }
@@ -1152,31 +1151,12 @@ function reauthBox() {
   </div>`;
 }
 
-/* ---------- Staying signed in (ADR-023 d6, amended 2026-12-01; the built box, web/src/coach/components/PasswordAgain.tsx) ----------
-   Batch 20. The coach website's sign-in lasts 60 minutes from the last password entry. In the last 5 minutes it asks for
-   the password to stay signed in; past 60 (or when a request is refused) it asks again over the same page, which stays,
-   unsaved edits and all. Shown on every coach page; drawn here over the weekly editor, where edits matter most. The
-   same wrong-password rule as Confirm it's you (I33). */
-function stayBox() {
-  const s = state.stay; if (!s) return '';
-  const warn = s === 'warn';
-  return `<div class="scrim"></div><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="stay-title">
-    <h2 class="h2" id="stay-title">${warn ? 'Stay signed in?' : 'Sign in again'}</h2>
-    <p class="muted">${warn ? 'Your sign-in runs out in 5 minutes. Enter your password to stay signed in. Your changes are kept.'
-      : 'Your sign-in has run out. Enter your password to carry on. Your changes are kept.'}</p>
-    ${field('st-pw', 'Password', '<input id="st-pw" type="password" class="ctl" autocomplete="current-password">', `For ${LOGIN_EMAIL}`)}
-    <p class="fine">Warning: several wrong passwords will sign you out, and your changes won’t be saved.</p>
-    <div class="dialog__actions">${warn ? btn('Not now', 'secondary', 'set(()=>state.stay=null)') : btn('Log out', 'secondary', 'set(()=>state.stay=null)')}${btn(warn ? 'Stay signed in' : 'Sign in again', 'primary', 'set(()=>state.stay=null)')}</div>
-  </div>`;
-}
-
 function render() {
   const s = state.screen;
-  document.getElementById('app').innerHTML = (s === 'dashboard' ? dashboard() : s === 'choose' ? chooseAway() : s === 'timeoff' ? timeOff() : s === 'review' ? review() : s === 'status' ? statusScreen() : builder()) + reauthBox() + stayBox();
+  document.getElementById('app').innerHTML = (s === 'dashboard' ? dashboard() : s === 'choose' ? chooseAway() : s === 'timeoff' ? timeOff() : s === 'review' ? review() : s === 'status' ? statusScreen() : builder()) + reauthBox();
 }
 freshState();
 function route() { const h = location.hash.slice(1); if (h === 'weekly') { openWeekly(); return; } if (h === 'away') { go('choose'); return; } if (h === 'special') { openTemp('camp'); return; } if (h === 'edit-time-off') { editAway('tg'); return; }
-  if (h === 'stay' || h === 'stay-over') { openWeekly(); state.stay = h === 'stay' ? 'warn' : 'over'; render(); return; }
   if (h === 'reauth' || h === 'reauth-code') { openWeekly(); state.def.blocks[0].cost = 55; state.reauth = { mfa: h === 'reauth-code', wrong: '' }; go('review'); return; } render(); }
 addEventListener('hashchange', route);
 route();
