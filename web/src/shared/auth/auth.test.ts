@@ -210,3 +210,11 @@ test('logging out clears this tab\'s sign-in even when Cognito never answers the
   expect(sessionStorage.getItem(KEY)).toBeNull();
   expect(await a.idToken()).toBeNull();
 });
+
+test('signedInAt reads auth_time (seconds) from a token as milliseconds; a token without it, or not a token, gives null', async () => {
+  const { signedInAt } = await import('./index');
+  const token = (claims: object) => `h.${btoa(JSON.stringify(claims))}.s`;
+  expect(signedInAt(token({ email: 'dana@gmail.com', auth_time: 1_796_140_800 }))).toBe(1_796_140_800_000);
+  expect(signedInAt(token({ email: 'dana@gmail.com' }))).toBeNull();
+  expect(signedInAt('not-a-token')).toBeNull();
+});

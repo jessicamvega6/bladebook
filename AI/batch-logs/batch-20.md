@@ -35,3 +35,26 @@ unsaved.
   5. **Q5, design.** Built from the wording above, reusing the *Confirm it's you* look; the box's two states added to
      Harbor in the same batch.
   ADR-023 decision 6 amended 2026-12-01 with all five.
+- **Built, 2026-12-01:**
+  - `shared/logic/signInClock.ts`: `signInStage` (fine until 55 minutes, `warn` from 55, `over` from 60) and
+    `minutesLeft` (rounded up). `shared/auth`: `signedInAt` reads `auth_time` from the ID token (display only; the APIs
+    check the verified claim).
+  - `coach/components/PasswordAgain.tsx`: `passwordAgain`, the one password step both boxes use (Cognito's
+    `confirmPassword`, wrong passwords counted in the tab, the third signing the coach out, I33), and `StaySignedIn`,
+    the box in its two states. `useGuardedSave` (*Confirm it's you*, `pages/Schedule.tsx`) now calls `passwordAgain`
+    instead of its own copy; its behaviour and wording are unchanged.
+  - `coach/App.tsx`: the clock is read every 30 seconds and when the tab comes back into view. *Stay signed in?* opens
+    in the last 5 minutes (*Not now* closes it for that sign-in); *Sign in again* opens at 60 minutes, and a request
+    refused with `SIGN_IN_AGAIN` while a page is open now opens it too, instead of signing out. The password sets a
+    fresh token, so the clock restarts and the open page stays (as the schedule save's box already did). A sign-in
+    already past 60 minutes when the website opens still goes to Log in. The family website and the rinkside page are
+    unchanged.
+  - Harbor: `stay-signed-in` and `stay-signed-in-over` (`design/harbor/coach/schedule.html`, drawn over the weekly
+    editor); 76 coach pages.
+- **Checked:** the website's 392 tests and `tsc --noEmit` pass. New: two clock tests (`signInClock.test.ts`), one for
+  `signedInAt` (`auth.test.ts`), and five page tests in `coach/App.test.tsx`: the warning and *Not now*; a wrong then a
+  right password restarting the clock on the same page; the clock looked at again when the tab comes back (warning,
+  then *Sign in again*, then *Log out*); a preview refused with `SIGN_IN_AGAIN` in the weekly editor keeping the
+  renamed block, then working after the password; three wrong passwords signing out with the reason on Log in. The
+  existing *Confirm it's you* tests pass unchanged. The fake sign-in's tokens now carry `auth_time`. No backend
+  change, so no Maven or mutation-testing run. Not done: a click-through of the running app against Cognito.

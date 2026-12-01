@@ -67,6 +67,15 @@ function claims(token: string): Record<string, unknown> {
   }
 }
 
+/**
+ * When the password was last entered, in milliseconds, from the token's `auth_time` (seconds); null when it has none.
+ * For the coach website's warning before the 60 minutes run out (ADR-023 d6); the APIs check the verified claim.
+ */
+export function signedInAt(token: string): number | null {
+  const at = claims(token).auth_time;
+  return typeof at === 'number' ? at * 1000 : null;
+}
+
 /** The login email inside a token. */
 export function emailFromToken(token: string): string {
   const email = claims(token).email;
