@@ -16,17 +16,20 @@ export interface FakeAuth extends Auth {
   calls: string[];
   taken: Set<string>;
   unconfirmed: Set<string>;
-  /** Starts the test signed in, as a tab that already was. */
-  signedInAs(email: string): string;
+  /** Starts the test signed in, as a tab that already was; `at` is when the password was entered (default now). */
+  signedInAs(email: string, at?: number): string;
   reset(): void;
 }
 
 let n = 0;
 
-/** An ID token's shape, with the email in its claims (not signed: the tests' APIs are fetch mocks). */
-export function tokenFor(email: string): string {
+/**
+ * An ID token's shape, with the email and `auth_time` (when the password was entered, in seconds) in its claims (not
+ * signed: the tests' APIs are fetch mocks).
+ */
+export function tokenFor(email: string, at = Date.now()): string {
   n += 1;
-  return `h.${btoa(JSON.stringify({ email, n }))}.s`;
+  return `h.${btoa(JSON.stringify({ email, auth_time: Math.floor(at / 1000), n }))}.s`;
 }
 
 function fake(): FakeAuth {
@@ -35,8 +38,8 @@ function fake(): FakeAuth {
     calls: [],
     taken: new Set(),
     unconfirmed: new Set(),
-    signedInAs(email) {
-      a.token = tokenFor(email);
+    signedInAs(email, at) {
+      a.token = tokenFor(email, at);
       return a.token;
     },
     reset() {
@@ -47,6 +50,8 @@ function fake(): FakeAuth {
     },
     async ready() { /* nothing to load */ },
     async idToken() { return a.token; },
+    // The access token is the ID token's stand-in with a marker, so a test can tell the two headers apart.
+    async tokens() { return a.token ? { id: a.token, access: `access.${a.token}` } : null; },
     async refresh() { return a.token; },
     async signIn(email, password) {
       a.calls.push(`signIn ${email}`);

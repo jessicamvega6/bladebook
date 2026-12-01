@@ -1,0 +1,28 @@
+sequenceDiagram
+    participant O as Owner
+    participant GH as GitHub (main, protected)
+    participant W as GitHub Actions workflow
+    participant Env as production environment
+    participant PrR as Production deploy role
+    participant SM as Secrets Manager
+    participant Prod as Production
+    O->>GH: merge a pull request - ADR-013 checks must pass (ADR-032 d2.5)
+    GH->>W: the push to main starts the workflow
+    Note over O,GH: earlier, while working: the browser flows run in dev
+    Note over W: actions pinned to commit hashes,<br/>read-only token by default (d2.1, d2.6)
+    W->>W: build the JARs, run the unit tests, ArchUnit and mutation testing (ADR-013)
+    W->>GH: tag the build with a version - production deploys only tagged builds
+    W->>Env: ask to deploy to production
+    Env->>O: waits for the owner's approval
+    O->>Env: approve - deploys from main only (d2.4)
+    W->>PrR: OpenID Connect (OIDC) token - must come from the production environment
+    PrR-->>W: short-lived credentials (d2.3, d2.7)
+    W->>Prod: deploy the tagged build
+    W->>SM: read the test accounts' passwords - the one secret it may read
+    W->>Prod: post-deploy check - as the test coach and family,<br/>save a schedule change that cancels a booking (ADR-013 3c flow 2)
+    alt check passes
+        Note over W: release done
+    else check fails
+        W-->>O: the job fails - the owner rolls back
+    end
+    Note over Prod: between releases the up-check watches -<br/>a scheduled canary is Phase 2 (ADR-027)

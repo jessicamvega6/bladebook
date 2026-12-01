@@ -44,6 +44,9 @@ for MVP:
   and past lesson times that were never booked.
 - **Every other window has no value yet**: ended invitations (`SEATEND#`), cancellation and re-price lines, and
   chargeable cancellation lines. Those items get no `expiresAt`, so they are kept until the legal review sets one.
+  *Note 2026-11-30 (owner): the booking, joined and ended markers (`BOOKED#`, `JOINED#`, `ENDED#`, 2026-11-25) are
+  the exception: they expire 30 days after they are written, and the archive keeps them, since each records who
+  booked, joined or ended what, and when (ADR-MASTER §20).*
 - **"Booking window" in decisions 2 and 3 is renamed the lesson-record window.** There it never meant the
   three-month window a family books within (ADR-031 d3); read that way, a paid seat would have expired about three
   months after it was settled, under the 16-month floor.

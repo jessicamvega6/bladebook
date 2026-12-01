@@ -1,0 +1,15 @@
+sequenceDiagram
+    participant Sch as EventBridge Scheduler (Monday morning)
+    participant U as Unpaid-lesson reminder λ
+    participant DB as DynamoDB (GSI3 and table)
+    participant SES as SES
+    Sch->>U: weekly trigger, carrying that Monday's date (ADR-010)
+    U->>DB: Scan GSI3 - seats still UNPAID, lesson date more than 7 days ago,<br/>any attendance (no-shows and not recorded included)
+    U->>U: skip seats whose settleReminderSentOn is already this Monday
+    U->>DB: read each listed seat's lesson time - priceMinor, shareCount, joinOrder<br/>(the share it owes) and each coach's loginEmail
+    loop each coach with listed seats
+        U->>SES: one email to the coach's login email - date, time, skater,<br/>amount, no-show or attendance-not-recorded labels
+        U->>DB: UpdateItem each listed seat - settleReminderSentOn = this Monday
+    end
+    Note over U,DB: a seat leaves GSI3 when it is marked paid or waived -<br/>until then it is listed again every Monday (ADR-018, 2026-11-12)
+    Note over U,SES: one aggregate access-log line per run (ADR-012) -<br/>repeated failure goes to its dead-letter queue

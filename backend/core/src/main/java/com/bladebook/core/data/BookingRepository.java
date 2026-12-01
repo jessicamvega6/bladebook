@@ -15,6 +15,7 @@ import software.amazon.awssdk.services.dynamodb.model.ConditionCheck;
 import software.amazon.awssdk.services.dynamodb.model.KeysAndAttributes;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.Put;
+import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 import software.amazon.awssdk.services.dynamodb.model.Select;
@@ -23,6 +24,7 @@ import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 import software.amazon.awssdk.services.dynamodb.model.Update;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -265,6 +267,71 @@ public final class BookingRepository {
             }
             return attribute(ctx, skater, time.lessonDate(), time.startTime(), idempotencyKey);
         }
+    }
+
+    /** A booking request's marker: {@code COACH#<coachId> / BOOKED#<clientId>#<idempotencyKey>}. */
+    public static final String BOOKED = "BOOKED#";
+
+    /** How long a marker stays before TTL removes it: long enough for any retry or dead-letter replay. */
+    static final Duration MARKER_LIFETIME = Duration.ofDays(30);
+
+    public static String markerKey(String clientId, String idempotencyKey) {
+        return BOOKED + clientId + "#" + idempotencyKey;
+    }
+
+    /** An invitation answer's marker: {@code COACH#<coachId> / JOINED#<clientId>#<inviteId>}. */
+    public static final String JOINED = "JOINED#";
+
+    public static String joinedMarkerKey(String clientId, String inviteId) {
+        return JOINED + clientId + "#" + inviteId;
+    }
+
+    /** An invitation ended by one family's action: {@code COACH#<coachId> / ENDED#<clientId>#<inviteId>#<outcome>}. */
+    public static final String ENDED = "ENDED#";
+
+    public static String endedMarkerKey(String clientId, String inviteId, ShareRepository.Ended outcome) {
+        return ENDED + clientId + "#" + inviteId + "#" + outcome.name();
+    }
+
+    /**
+     * An invitation's dates ended by one action of this family (declined, or withdrawn), written after all of them: {@code
+     * consumer-invite} sends that email once, for every date (owner, 2026-11-25). It names the invitation and the outcome;
+     * the endings themselves are found by those.
+     */
+    public void markEnded(ClientContext ctx, LinkedSkater skater, String inviteId, ShareRepository.Ended outcome, Instant now) {
+        putMarker(db(ctx, skater.coach()), table, skater.coachId(), endedMarkerKey(skater.clientId(), inviteId, outcome),
+                skater.clientId(), List.of(), now);
+    }
+
+    /**
+     * The request's marker, written once its seats are: the seat keys it booked, so {@code consumer-booking-confirmation}
+     * sends the family one email for the whole request ({@code LessonBooked} matches this item, not each seat). A retry of
+     * the request writes it again with that try's seats; their guards stop a second email for any already confirmed.
+     */
+    public void markBooked(ClientContext ctx, LinkedSkater skater, String idempotencyKey, List<String> seatKeys, Instant now) {
+        putMarker(ctx, skater, markerKey(skater.clientId(), idempotencyKey), seatKeys, now);
+    }
+
+    /**
+     * An accepted invitation's marker, written once every date of the answer is: the seats that joined, so {@code
+     * consumer-invite} sends each family one "joined" email for the whole answer (owner, 2026-11-25).
+     */
+    public void markJoined(ClientContext ctx, LinkedSkater skater, String inviteId, List<String> seatKeys, Instant now) {
+        putMarker(ctx, skater, joinedMarkerKey(skater.clientId(), inviteId), seatKeys, now);
+    }
+
+    private void putMarker(ClientContext ctx, LinkedSkater skater, String sk, List<String> seatKeys, Instant now) {
+        putMarker(db(ctx, skater.coach()), table, skater.coachId(), sk, skater.clientId(), seatKeys, now);
+    }
+
+    /** One marker item in the coach's partition, removed by TTL after {@link #MARKER_LIFETIME}. */
+    static void putMarker(DynamoDbClient db, String table, String coachId, String sk, String clientId, List<String> seatKeys, Instant now) {
+        Map<String, AttributeValue> item = new HashMap<>(FamilyItems.key("COACH#" + coachId, sk));
+        item.put("clientId", FamilyItems.s(clientId));
+        item.put("seatKeys", AttributeValue.fromL(seatKeys.stream().map(FamilyItems::s).toList()));
+        item.put("bookedAt", FamilyItems.s(now.truncatedTo(ChronoUnit.SECONDS).toString()));
+        item.put("expiresAt", AttributeValue.fromN(Long.toString(now.plus(MARKER_LIFETIME).getEpochSecond())));
+        db.putItem(PutItemRequest.builder().tableName(table).item(item).build());
     }
 
     /** Why a date didn't book, from the family's own seat for that skater and time, read strongly consistent. */

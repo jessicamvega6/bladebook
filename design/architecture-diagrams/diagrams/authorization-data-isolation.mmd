@@ -1,0 +1,30 @@
+sequenceDiagram
+    participant U as Coach or family (web)
+    participant GW as API Gateway
+    participant F as api-coach λ<br/>or api-client λ
+    participant STS as AWS STS (Security Token Service)
+    participant DB as DynamoDB
+    U->>GW: request with Cognito token
+    GW->>F: authorizer passed
+    Note over F: the function's own role has no DynamoDB actions at all (ADR-021 d2, ADR-022 d1)
+    F->>F: verify the token - the caller is its sub, never the request body
+    F->>F: shared check - the token's app client and group<br/>api-coach: coach app client + Coach<br/>api-client: family app client + Client
+    opt wrong app client or wrong group
+        F-->>U: 403 Forbidden - no route code runs (ADR-023 d7, d9)
+    end
+    alt api-coach
+        F->>STS: AssumeRole coach-tenant - tag coachId = sub,<br/>source identity sub, session name coach-sub
+        STS-->>F: credentials for that coach only (cached per container)
+    else api-client
+        F->>STS: session 1 - AssumeRole client-tenant tagged clientId = sub
+        F->>DB: read the family's own link items (CLIENT#35;sub)
+        DB-->>F: coachId and linkStatus (ACTIVE or PENDING)
+        F->>STS: session 2 - tagged clientId, coachId, linkStatus (ADR-022 d2)
+        STS-->>F: credentials (cached per tag set)
+    end
+    F->>DB: read or write with those credentials
+    alt key inside the tagged partition
+        DB-->>F: done
+    else any other partition
+        DB-->>F: AccessDenied - refused by the database,<br/>whatever the code asked for (LeadingKeys condition)
+    end

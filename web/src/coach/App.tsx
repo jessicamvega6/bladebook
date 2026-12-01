@@ -9,17 +9,19 @@
  * "First sign-in completes sign-up if the profile is missing" (ADR-MASTER section 4): a 404 on the
  * profile shows step 3.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../shared/api/client';
-import { coachAuth, emailFromToken } from '../shared/auth';
+import { coachAuth, emailFromToken, signedInAt } from '../shared/auth';
 import { Banner } from '../shared/components/harbor';
+import { CHECK_EVERY_MS, minutesLeft, signInStage } from '../shared/logic/signInClock';
 import { coachApi, financesApi, lessonsApi, paymentsApi, scheduleApi, studentApi, todayApi, type Profile, type StudentsDto } from './api';
+import { SIGNED_OUT_WRONG_PASSWORDS, StaySignedIn } from './components/PasswordAgain';
 import { CoachShell } from './components/Shells';
 import { Calendar, type CalendarRoute } from './pages/Calendar';
 import { Forgot, Login, SignupAccount, SignupVerify, signupEmail } from './pages/SignIn';
 import { ProfileAccount, ProfileBusinessEmail, ProfileDetails, ProfilePayments, ProfileVisibility } from './pages/Profile';
 import { ConfirmEmail } from './pages/ConfirmEmail';
-import { ChooseDates, DeleteDates, ScheduleEditor, ScheduleHub, SIGNED_OUT_WRONG_PASSWORDS, TimeOffForm, type Saved } from './pages/Schedule';
+import { ChooseDates, DeleteDates, ScheduleEditor, ScheduleHub, TimeOffForm, type Saved } from './pages/Schedule';
 import { SaveStatus } from './pages/ScheduleReview';
 import { Lessons } from './pages/Lessons';
 import { Payments } from './pages/Payments';
@@ -81,11 +83,6 @@ export function App() {
       .catch(() => { if (live) setToken(null); });
     return () => { live = false; };
   }, []);
-  // Log in shows once the tab's sign-in is gone, so a page opened next can't find it.
-  const signOut = useCallback(async () => {
-    await auth.signOut();
-    setToken(null);
-  }, []);
   const signedIn = useCallback(async () => {
     setNotice('');
     setToken(await auth.idToken());
@@ -100,18 +97,58 @@ export function App() {
   const [saved, setSaved] = useState<Saved | null>(null);
   const afterSave = useCallback((s: Saved) => { setSaved(s); go('#/schedule/status'); window.scrollTo(0, 0); }, []);
   const route = useHashRoute();
-  const api = useMemo(() => (token ? coachApi(auth.idToken) : null), [token]);
-  const schedules = useMemo(() => (token ? scheduleApi(auth.idToken) : null), [token]);
-  const lessons = useMemo(() => (token ? lessonsApi(auth.idToken) : null), [token]);
-  const payments = useMemo(() => (token ? paymentsApi(auth.idToken) : null), [token]);
-  const finances = useMemo(() => (token ? financesApi(auth.idToken) : null), [token]);
-  const todays = useMemo(() => (token ? todayApi(auth.idToken) : null), [token]);
-  const studentsApi = useMemo(() => (token ? studentApi(auth.idToken) : null), [token]);
+  const api = useMemo(() => (token ? coachApi(auth.tokens) : null), [token]);
+  const schedules = useMemo(() => (token ? scheduleApi(auth.tokens) : null), [token]);
+  const lessons = useMemo(() => (token ? lessonsApi(auth.tokens) : null), [token]);
+  const payments = useMemo(() => (token ? paymentsApi(auth.tokens) : null), [token]);
+  const finances = useMemo(() => (token ? financesApi(auth.tokens) : null), [token]);
+  const todays = useMemo(() => (token ? todayApi(auth.tokens) : null), [token]);
+  const studentsApi = useMemo(() => (token ? studentApi(auth.tokens) : null), [token]);
   const [students, setStudents] = useState<StudentsDto | null>(null);
   const [studentsError, setStudentsError] = useState('');
-  useEffect(() => { if (route !== '#/schedule') setFlash(''); setNote(''); }, [route]);
+  // A request refused with SIGN_IN_AGAIN while a page was open: Sign in again shows over it (below).
+  const [refused, setRefused] = useState(false);
+  // Log in shows once the tab's sign-in is gone, so a page opened next can't find it. The last coach's profile and
+  // students go with it: the next sign-in (another coach, or a family's account turned away) starts from Loading,
+  // never from the page the last coach left.
+  const signOut = useCallback(async () => {
+    await auth.signOut();
+    setToken(null);
+    setRefused(false);
+    setLoad({ state: 'loading' });
+    setStudents(null);
+    setStudentsError('');
+  }, []);
+  // A note set as the page changes to Today (sign-up step 3, below) is kept for it.
+  const keepNote = useRef(false);
+  useEffect(() => { if (route !== '#/schedule') setFlash(''); if (keepNote.current) keepNote.current = false; else setNote(''); }, [route]);
+
+  // The 60-minute sign-in (ADR-023 d6, amended 2026-12-01; Batch 20). The clock is read from the token's auth_time
+  // every 30 seconds and when the tab comes back into view. In the last 5 minutes *Stay signed in?* asks for the
+  // password; past 60, or when a request is refused with SIGN_IN_AGAIN while a page is open, *Sign in again* asks,
+  // and the page stays, unsaved edits and all. A box closed with Not now stays closed for that stage of that sign-in.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!token) return;
+    const tick = () => setNow(Date.now());
+    const onShow = () => { if (document.visibilityState === 'visible') tick(); };
+    const timer = window.setInterval(tick, CHECK_EVERY_MS);
+    document.addEventListener('visibilitychange', onShow);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', onShow); };
+  }, [token]);
+  const since = useMemo(() => (token ? signedInAt(token) : null), [token]);
+  const [closed, setClosed] = useState('');
+  const pageOpen = useRef(false);
+  pageOpen.current = !!token && load.state === 'ready';
+  const stage = since === null ? 'fine' : signInStage(since, now);
+  const boxStage = !pageOpen.current ? null : refused ? 'over'
+    : stage !== 'fine' && closed !== `${since}:${stage}` ? stage : null;
 
   const handleError = useCallback((e: unknown) => {
+    if (e instanceof ApiError && e.status === 401 && e.code === 'SIGN_IN_AGAIN' && pageOpen.current) {
+      setRefused(true);
+      return;
+    }
     if (e instanceof ApiError && e.status === 401) {
       void signOut();
       setNoticeOk(false);
@@ -180,9 +217,13 @@ export function App() {
     page = <div className="app"><main className="main"><Banner tone="danger" title="Couldn’t load your account">{load.message}</Banner></main></div>;
   } else if (load.state === 'no-profile') {
     page = (
-      <SignupBusiness api={api} loginEmail={load.loginEmail} onDone={(p) => {
+      <SignupBusiness api={api} loginEmail={load.loginEmail} onDone={(p, n) => {
         setProfile(p);
-        go(p.codeWorks ? '#/signup/done' : '#/signup/confirm');
+        if (!n) { go(p.codeWorks ? '#/signup/done' : '#/signup/confirm'); return; }
+        // Saved, but its email wasn't sent: Today says so and offers Resend.
+        setNote(n);
+        keepNote.current = route !== '#/today';
+        go('#/today');
       }} />
     );
   } else {
@@ -265,23 +306,32 @@ export function App() {
     } else if (route === '#/lessons') {
       page = <CoachShell profile={profile} waiting={students?.pending.length} section="Lessons" wide><Lessons api={lessons} onError={handleError} /></CoachShell>;
     } else if (route === '#/profile') {
-      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileDetails key={profile.coachCode} api={api} profile={profile} onChange={setProfile} /></CoachShell>;
+      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileDetails key={profile.coachCode} api={api} profile={profile} onChange={setProfile} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
     } else if (route === '#/profile/email') {
-      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileBusinessEmail api={api} profile={profile} onChange={setProfile} /></CoachShell>;
+      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileBusinessEmail api={api} profile={profile} onChange={setProfile} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
     } else if (route === '#/profile/visibility') {
-      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileVisibility api={api} profile={profile} onChange={setProfile} /></CoachShell>;
+      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileVisibility api={api} profile={profile} onChange={setProfile} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
     } else if (route === '#/profile/account') {
       page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileAccount profile={profile} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
     } else if (route === '#/profile/payments') {
-      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfilePayments api={api} profile={profile} onChange={setProfile} /></CoachShell>;
+      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfilePayments api={api} profile={profile} onChange={setProfile} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
     } else {
       page = <CoachShell profile={profile} waiting={students?.pending.length} section="Today" wide><Today profile={profile} api={todays} onUseLogin={useLogin} onResend={resend} onError={handleError} note={note} busy={busy} pending={students?.pending} /></CoachShell>;
     }
   }
 
+  const stay = boxStage && load.state === 'ready' && since !== null && (
+    <StaySignedIn key={`${since}:${boxStage}`} email={load.profile.loginEmail} stage={boxStage} minutes={minutesLeft(since, now)}
+      onSignedIn={() => { setRefused(false); setNow(Date.now()); void auth.idToken().then(setToken); }}
+      onClose={() => { setRefused(false); setClosed(`${since}:${boxStage}`); }}
+      onLogOut={() => { void signOut().then(() => go('#/login')); }}
+      onSignedOut={handleError} />
+  );
+
   return (
     <div className="bb" data-layout="top">
       {page}
+      {stay}
     </div>
   );
 }

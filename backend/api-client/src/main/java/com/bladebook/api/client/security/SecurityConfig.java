@@ -1,5 +1,7 @@
 package com.bladebook.api.client.security;
 
+import com.bladebook.core.auth.CognitoSessions;
+import com.bladebook.core.auth.SessionCheck;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -36,8 +38,12 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, FamilyTokenRules rules, Clock clock)
+    SecurityFilterChain securityFilterChain(HttpSecurity http, JwtDecoder decoder, SessionCheck sessionCheck, FamilyTokenRules rules, Clock clock)
             throws Exception {
+        // CSRF protection is off on purpose (CodeQL java/spring-disabled-csrf-protection, dismissed in Batch 30b): the API is
+        // stateless and authenticates only with a bearer token the website's JavaScript puts in the Authorization header
+        // (ADR-023). No cookie or session authenticates a request, so a cross-site request carries no credentials. Revisit
+        // if sign-in ever moves to a cookie. See docs/runbooks/security-scanning.md.
         http.csrf(c -> c.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> {
@@ -46,8 +52,23 @@ public class SecurityConfig {
                     a.anyRequest().authenticated();
                 })
                 .oauth2ResourceServer(o -> o.jwt(j -> { }))
-                .addFilterAfter(new FamilyTokenFilter(rules, clock), BearerTokenAuthenticationFilter.class);
+                .addFilterAfter(new FamilyTokenFilter(rules, clock), BearerTokenAuthenticationFilter.class)
+                // After the token rules: is the session still signed in at Cognito (ADR-023, amended 2026-11-25)?
+                .addFilterAfter(new LiveSessionFilter(decoder, sessionCheck), FamilyTokenFilter.class);
         return http.build();
+    }
+
+    /** Every signed-in request's access token, checked against this API's app client and Cognito (ADR-023, 2026-11-25). */
+    @Bean
+    SessionCheck sessionCheck(@Value("${bladebook.auth.client-app-client-id}") String appClientId, SessionCheck.Sessions sessions) {
+        return new SessionCheck(appClientId, sessions);
+    }
+
+    /** Cognito's GetUser, in the user pool's own region. The tests' token stub fakes it ({@code stub-tokens}). */
+    @Bean
+    @Profile("!stub-tokens")
+    SessionCheck.Sessions cognitoSessions(@Value("${bladebook.auth.issuer:}") String issuer) {
+        return CognitoSessions.forIssuer(issuer);
     }
 
     /**

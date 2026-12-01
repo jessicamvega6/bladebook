@@ -2,6 +2,7 @@ package com.bladebook.api.coach.controller;
 
 import com.bladebook.api.coach.LocalDynamo;
 import com.bladebook.api.coach.security.TestTokenStub;
+import com.bladebook.core.auth.SessionCheck;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.BookingRepository;
 import com.bladebook.core.data.ClientContext;
@@ -104,6 +105,10 @@ class AttendanceApiTest {
                 .header("Content-Type", "application/json");
         if (bearer != null) {
             b.header("Authorization", "Bearer " + bearer);
+            String access = stub.accessToken(bearer);
+            if (access != null) {
+                b.header(SessionCheck.HEADER, access);
+            }
         }
         HttpResponse<String> r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
         return new Res(r.statusCode(), r.body().isEmpty() ? JSON.createObjectNode() : JSON.readTree(r.body()));
@@ -240,17 +245,25 @@ class AttendanceApiTest {
         assertThat(row.get("viewOnly").isBoolean()).isTrue();
         assertThat(row.get("viewOnly").asBoolean()).isFalse();                // today's lesson: editable (Batch 27)
 
-        String seat = "{\"date\":\"" + today + "\",\"startTime\":\"" + started + "\",\"studentId\":\"" + ava + "\",\"paidVia\":\"OTHER\"}";
-        Res paid = call("POST", "/api/coach/payments/paid", token, seat);
+        String lesson = "{\"date\":\"" + today + "\",\"startTime\":\"" + started + "\",\"studentId\":\"" + ava + "\",\"paidVia\":\"OTHER\",\"paidViaOther\":\"Zelle\"";
+        String unpaid = lesson + ",\"seen\":{\"status\":\"UNPAID\",\"paidAt\":null,\"paidVia\":null}}";
+        Res paid = call("POST", "/api/coach/payments/paid", token, unpaid);
         assertThat(paid.s("status")).isEqualTo("PAID");
         assertThat(paid.s("paidVia")).isEqualTo("OTHER");
+        assertThat(paid.s("paidViaOther")).isEqualTo("Zelle");
         assertThat(paid.body().path("closedYear").isNumber()).isFalse();     // paid this year
-        assertThat(call("POST", "/api/coach/payments/waive", token, seat).status()).isEqualTo(409);
-        assertThat(call("POST", "/api/coach/payments/undo", token, seat).s("status")).isEqualTo("UNPAID");
-        assertThat(call("POST", "/api/coach/payments/waive", token, seat).s("status")).isEqualTo("WAIVED");
-        Res again = call("POST", "/api/coach/payments/undo", token, seat);
+        String paidSeen = lesson + ",\"seen\":{\"status\":\"PAID\",\"paidAt\":\"" + paid.s("paidAt") + "\",\"paidVia\":\"OTHER\"}}";
+        // A second window that still shows it unpaid: refused, so its page reloads (no silent overwrite).
+        Res stale = call("POST", "/api/coach/payments/paid", token, unpaid);
+        assertThat(stale.status()).isEqualTo(409);
+        assertThat(stale.s("message")).isEqualTo("This lesson changed in another window. Reload the page and try again.");
+        assertThat(call("POST", "/api/coach/payments/waive", token, paidSeen).status()).isEqualTo(409);
+        assertThat(call("POST", "/api/coach/payments/undo", token, paidSeen).s("status")).isEqualTo("UNPAID");
+        assertThat(call("POST", "/api/coach/payments/waive", token, unpaid).s("status")).isEqualTo("WAIVED");
+        Res again = call("POST", "/api/coach/payments/undo", token, lesson + ",\"seen\":{\"status\":\"WAIVED\"}}");
         assertThat(again.status()).isEqualTo(409);
         assertThat(again.s("message")).isEqualTo("A waived lesson can’t be changed.");
+        assertThat(call("POST", "/api/coach/payments/undo", token, lesson + "}").status()).isEqualTo(400);   // no status shown
     }
 
     // ------------------------------------------- the Week tab (Batch 23)

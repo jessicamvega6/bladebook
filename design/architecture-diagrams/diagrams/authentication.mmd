@@ -1,0 +1,27 @@
+sequenceDiagram
+    participant P as Person - a coach, or a family
+    participant W as The other side's website
+    participant Cog as Cognito
+    participant PC as auth-post-confirmation λ
+    participant API as That website's API
+    P->>W: sign in with their existing email and password<br/>(and the multi-factor authentication (MFA) code, if on)
+    W->>Cog: sign in through this website's app client
+    Cog->>PC: post-authentication trigger - no note
+    PC-->>Cog: returns at once, changes nothing
+    Cog-->>W: tokens, without this website's group
+    W->>API: first request
+    API-->>W: 403 - this sign-in can't use this website
+    W->>P: family website: "Are you a coach also signing up for BladeBook as a skater?"<br/>coach website: "Are you a skater or parent also signing up for BladeBook as a coach?"
+    alt No
+        W->>P: signed out, with today's message
+    else Yes
+        W->>Cog: sign in again with the note (ClientMetadata,<br/>on the password step and the MFA step)
+        Cog->>PC: post-authentication trigger - with the note
+        PC->>Cog: add the group for this app client<br/>(family website → Client, coach website → Coach)
+        Cog-->>W: tokens
+        W->>Cog: refresh tokens - they now carry the group
+        W->>API: first request
+        API-->>W: NO_ACCOUNT (family) or NO_PROFILE (coach)
+        W->>P: today's family registration, at the skaters step,<br/>or the coach sign-up's profile step
+    end
+    Note over W,API: Not built. The trigger runs on every sign-in: a failure or a run past 5 seconds<br/>blocks that sign-in, and its errors page the owner. Cold start measured on dev first.<br/>Asked on the coach website's own sign-in only, not the rinkside page (owner, 2026-11-30).

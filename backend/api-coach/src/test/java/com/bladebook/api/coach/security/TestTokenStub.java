@@ -1,5 +1,6 @@
 package com.bladebook.api.coach.security;
 
+import com.bladebook.core.auth.SessionCheck;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
@@ -10,6 +11,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.configuration.WebSecurityCustomizer;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -36,6 +38,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.UUID;
 
 /**
@@ -55,6 +59,10 @@ public class TestTokenStub {
     private final NimbusJwtEncoder encoder;
     private final Clock clock;
     private final Map<String, String> subs;
+    /** Each ID token's access token, so a test's helper sends the same one every time. */
+    private final Map<String, String> accessFor = new ConcurrentHashMap<>();
+    private final Set<String> revokedSubs = ConcurrentHashMap.newKeySet();
+    private volatile boolean cognitoDown;
     private final String coachAppClientId;
 
     public TestTokenStub(Clock clock, @Value("${bladebook.auth.coach-app-client-id}") String coachAppClientId,
@@ -103,6 +111,70 @@ public class TestTokenStub {
                 .build();
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).keyId(key.getKeyID()).build();
         return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+    }
+
+    /**
+     * The access token issued with this ID token, shaped like Cognito's ({@code token_use = access}, {@code client_id},
+     * the same {@code sub}), for {@link SessionCheck#HEADER}. The same ID token always gets the same one. Null if the
+     * ID token can't be read (a test of a broken token): then no access token is sent.
+     */
+    public String accessToken(String idToken) {
+        Jwt id;
+        try {
+            id = localJwtDecoder().decode(idToken);
+        } catch (Exception e) {
+            return null;
+        }
+        return accessFor.computeIfAbsent(idToken, t -> accessToken(id.getSubject(), id.getAudience().get(0), "access"));
+    }
+
+    /** Any shape of access token, for tests of the checks: another client, another person, or an ID token's use. */
+    public String accessToken(String sub, String clientId, String tokenUse) {
+        Instant now = clock.instant();
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer(ISSUER)
+                .subject(sub)
+                .issuedAt(now)
+                .expiresAt(now.plus(Duration.ofMinutes(60)))
+                .claim("token_use", tokenUse)
+                .claim("client_id", clientId)
+                .claim("scope", "aws.cognito.signin.user.admin")
+                .claim("username", sub)
+                .build();
+        JwsHeader header = JwsHeader.with(SignatureAlgorithm.RS256).keyId(key.getKeyID()).build();
+        return encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+    }
+
+    /** Signs this email out everywhere, as a global sign-out at Cognito does: its access tokens are refused from now. */
+    public void signOut(String email) {
+        revokedSubs.add(subFor(email));
+    }
+
+    /** Signed in again: its access tokens are accepted again. */
+    public void signIn(String email) {
+        revokedSubs.remove(subFor(email));
+    }
+
+    /** Cognito unreachable (true) or back (false). */
+    public void cognitoDown(boolean down) {
+        cognitoDown = down;
+    }
+
+    /** Cognito's GetUser, faked: refused for a signed-out person, unavailable while down. */
+    @Bean
+    SessionCheck.Sessions fakeCognitoSessions() {
+        return accessToken -> {
+            if (cognitoDown) {
+                return SessionCheck.Outcome.UNAVAILABLE;
+            }
+            String sub;
+            try {
+                sub = localJwtDecoder().decode(accessToken).getSubject();
+            } catch (Exception e) {
+                return SessionCheck.Outcome.SIGNED_OUT;
+            }
+            return revokedSubs.contains(sub) ? SessionCheck.Outcome.SIGNED_OUT : SessionCheck.Outcome.LIVE;
+        };
     }
 
     /**

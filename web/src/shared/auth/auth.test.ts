@@ -4,7 +4,7 @@
  * nothing (d4); Cognito's answers come back in BladeBook's words.
  */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { KEY_PREFIX, TabStorage } from './storage';
+import { KEY_PREFIX, TabStorage, addWrongPassword, clearWrongPasswords, wrongPasswords } from './storage';
 
 vi.unmock('./cognito');
 
@@ -45,7 +45,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ region: 'us-east-1', userPoolId: 'us-east-1_X', appClientId: 'client123' }))));
   amplify.fetchAuthSession.mockImplementation(async () => {
     const t = await amplify.storage!.getItem(KEY);
-    return { tokens: t ? { idToken: { toString: () => t } } : undefined };
+    return { tokens: t ? { idToken: { toString: () => t }, accessToken: { toString: () => `access-${t}` } } : undefined };
   });
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
@@ -67,6 +67,25 @@ test('it configures the website\'s own app client and keeps the tokens in this t
   expect(sessionStorage.getItem(KEY)).toBe('tok-1');
   expect(localStorage.length).toBe(0);
   expect(await a.idToken()).toBe('tok-1');
+});
+
+test('the APIs get both tokens of one session: the ID token and its access token (ADR-023, amended 2026-11-25)', async () => {
+  signInWrites('tok-1');
+  const a = await auth();
+  expect(await a.tokens()).toBeNull();
+  await a.signIn('dana@example.com', 'Right-pw1');
+  expect(await a.tokens()).toEqual({ id: 'tok-1', access: 'access-tok-1' });
+  await a.signOut();
+  expect(await a.tokens()).toBeNull();
+});
+
+test('a session without an access token counts as signed out', async () => {
+  signInWrites('tok-1');
+  const a = await auth();
+  await a.signIn('dana@example.com', 'Right-pw1');
+  amplify.fetchAuthSession.mockImplementation(async () => ({ tokens: { idToken: { toString: () => 'tok-1' } } }));
+  expect(await a.tokens()).toBeNull();
+  expect(await a.idToken()).toBeNull();
 });
 
 test('every sign-in is Secure Remote Password, so the password never leaves the browser', async () => {
@@ -138,6 +157,43 @@ test('the tab storage: staged writes stay in memory until committed; clear remov
   expect(localStorage.length).toBe(0);
 });
 
+test('wrong passwords in a row are counted in this tab, next to the sign-in, and go with it (I33)', async () => {
+  const s = new TabStorage();
+  expect(wrongPasswords()).toBe(0);
+  expect(addWrongPassword()).toBe(1);
+  expect(addWrongPassword()).toBe(2);
+  expect(new TabStorage() && wrongPasswords()).toBe(2);           // a reload reads the same count
+  expect(localStorage.length).toBe(0);
+  clearWrongPasswords();                                           // a right password
+  expect(wrongPasswords()).toBe(0);
+  addWrongPassword();
+  s.stage();
+  await s.clear();                                                 // staged: the tab is left alone
+  s.discard();
+  expect(wrongPasswords()).toBe(1);
+  await s.clear();                                                 // signing out
+  expect(wrongPasswords()).toBe(0);
+});
+
+test('where the tab\'s storage refuses the count, the third wrong password still counts as the third (I33)', async () => {
+  clearWrongPasswords();
+  const set = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('blocked', 'SecurityError'); });
+  const get = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new DOMException('blocked', 'SecurityError'); });
+  try {
+    expect(addWrongPassword()).toBe(1);
+    expect(addWrongPassword()).toBe(2);
+    expect(addWrongPassword()).toBe(3);
+    clearWrongPasswords();
+    expect(wrongPasswords()).toBe(0);
+    addWrongPassword();
+    await new TabStorage().clear();                                // signing out
+    expect(wrongPasswords()).toBe(0);
+  } finally {
+    set.mockRestore();
+    get.mockRestore();
+  }
+});
+
 test('logging out clears this tab\'s sign-in even when Cognito never answers the revoke', async () => {
   signInWrites('tok-1');
   const a = await auth();
@@ -153,4 +209,12 @@ test('logging out clears this tab\'s sign-in even when Cognito never answers the
   }
   expect(sessionStorage.getItem(KEY)).toBeNull();
   expect(await a.idToken()).toBeNull();
+});
+
+test('signedInAt reads auth_time (seconds) from a token as milliseconds; a token without it, or not a token, gives null', async () => {
+  const { signedInAt } = await import('./index');
+  const token = (claims: object) => `h.${btoa(JSON.stringify(claims))}.s`;
+  expect(signedInAt(token({ email: 'dana@gmail.com', auth_time: 1_796_140_800 }))).toBe(1_796_140_800_000);
+  expect(signedInAt(token({ email: 'dana@gmail.com' }))).toBeNull();
+  expect(signedInAt('not-a-token')).toBeNull();
 });

@@ -87,6 +87,25 @@ been cancelled and wasn't still pages, and re-prices still go to the dashboard; 
 stays the operator's command for those. This covers a coach's multi-lesson cancel too, which now
 writes its plan first (ADR-009, amended the same day).
 
+**Amended — 2026-11-30.** *Decided by the owner (Batch 32 in `AI/implementation-plan.md`).*
+**Decision 4 gains a page: the API answering with server errors.** The up-check already pages when
+the API stops answering; nothing paged when it answered with errors. The alarm watches the REST
+API's `5XXError` count, which takes in the functions' own 500s and 503s, a crashed function (502) and
+a timeout (504): it pages when there are **5 or more in each of 2 running 5-minute periods** (a
+starting value that can be changed once there is real traffic). One 5xx doesn't page: a SnapStart
+restore or a Cognito blip can give one, and the website retries a safe read once. No traffic means
+no errors, so missing data counts as not breaching. 4xx doesn't page: it is mostly people (a wrong
+password, an expired sign-in) and the link-check alarms (ADR-024) already page on the 4xx that
+matters. 4xx, 5xx, latency and the two API functions' errors and throttles go on the morning
+dashboard.
+**No X-Ray tracing for now** (owner, the same day). A request is followed through the logs by a
+correlation ID instead (decision 8). X-Ray could be turned on later with a setting on the API
+stage and on each function, no code; it would add the timeline view of where a slow request spent
+its time.
+
+**Amended — 2026-11-30.** *Decided by the owner (Batch 32).* Decision **8**: a correlation ID follows
+each request through the logs, across the stream, and onto the coach website's error message.
+
 ---
 
 ## Context
@@ -128,6 +147,9 @@ end-of-day report and far too loose for the cancellation notifier.
 The two page-worthy rows share a property the others lack: **the person harmed is not the
 person who sees the failure.** A client whose booking 500s knows immediately and tries
 again. A family never told their lesson was cancelled learns at the rink.
+
+*Amended 2026-11-30:* one client's 500 still doesn't page, but sustained server errors across the
+API (5 or more 5xx in each of 2 running 5-minute periods) now do — see decision 4.
 
 *Tolerance is time-to-impact, not uptime.* "Minutes" does not mean 99.99%; it means a
 failure must be detected and retried within minutes, which is a statement about retry
@@ -242,6 +264,15 @@ a second email channel adds a failure mode and buys nothing.
 - *Amended 2026-10-13 (ADR-031 d12):* `sched-lesson-roller` missed 3 nights (it shows on the
   dashboard after 1).
 - DynamoDB Streams iterator age climbing — see decision 6.
+- *Added 2026-11-18 (I27):* an `auth-post-confirmation` error (an account left with no group).
+- *Added 2026-11-30 (owner):* the API answering with server errors — 5 or more 5xx in each of
+  2 running 5-minute periods (a starting value).
+- *Added 2026-11-30 (owner; ADR-023):* an error in the post-authentication trigger that adds the
+  family side for a coach who is also a parent, once it is built. It runs on every sign-in, and a
+  failure blocks that sign-in.
+  *Amended 2026-11-30 (owner): it adds either side (a family can add the coach side too), and it has an alarm of
+  its own, apart from the post-confirmation alarm: a sign-in outage and an account left with no group are
+  different emergencies.*
 
 Everything else is a dashboard read in the morning.
 
@@ -408,6 +439,7 @@ longer `OPEN` — a family booked it after the preview — becomes a cancel, not
 | `BOOKING_GONE` | The booking no longer exists — most likely the family cancelled it, which produced its own record and message |
 | `NO_LONGER_NEEDED` | The current schedule no longer calls for the change — the coach restored the slot, or set a different price in a later batch |
 | `LESSON_PASSED` | The lesson's time passed before the change could be applied |
+| `CHECKED_IN` | Someone in the lesson is checked in or marked a no-show, so the change keeps it: a bulk action never cancels a lesson under way (*2026-11-21*) |
 
 Re-checking against the current schedule, not merely the booking's old values, is what makes
 **two batches in flight** safe: a stuck batch planning $50→$60 resumes after a later batch
@@ -499,6 +531,7 @@ applying. The states it tells apart:
 | `EXECUTED`, every line notified | Done |
 | Not `EXECUTED`, **over an hour old** — the same threshold the drift check pages on (5k) | Stuck; the owner has been paged |
 | Any line `SKIPPED` as `LESSON_PASSED` | Lessons the coach must follow up — the same information the coach is emailed (5i) |
+| Any line `SKIPPED` as `CHECKED_IN` | Lessons kept because someone is already checked in; shown here only, not emailed (owner, *2026-11-21*) |
 
 *The coach-facing wording for each state moved to `FeatureDecriptions/C_Coach Schedule Save
 Status.md` on 2026-11-08 — product content, not an architecture decision.*
@@ -556,6 +589,42 @@ remember.
 
 ---
 
+### 8. A correlation ID follows each request through the logs
+
+*Decided by the owner, 2026-11-30 (Batch 32).* Without it, "why didn't this family get their email"
+means matching timestamps across log groups. Events aren't sent by the API: the API writes an item,
+and the stream and Pipe turn the write into an event, so nothing about the request travels unless
+the item carries it.
+
+- **The ID is API Gateway's request ID** (`$context.requestId`), the one its access log and the
+  personal-data access log already record. Locally, `local-<uuid>` as now.
+- **It crosses the stream on the item.** Every item the API writes carries a `requestId`
+  attribute. The stream's new image holds it, the Pipe passes the record on unchanged, and the
+  consumer reads it from there. The Pipe and bus don't change.
+- **With no API request, the job names itself.** A scheduled job or operator command
+  (`reconcile-schedule`, `redrive-dlq`) uses its Lambda request ID with its name in front:
+  `sched-drift-check:<id>`.
+- **A consumer keeps the original.** When a consumer writes (a schedule change cancelling 30
+  seats, say), each item it writes gets the ID of the record that triggered it, not its own, so one
+  search on a coach's save finds every cancellation and email it caused. The consumer logs its own
+  Lambda request ID beside it.
+- **Every log line is JSON with the same fields:** time, level, function, `requestId`, event
+  type, internal IDs only (coach, family, seat, batch), and the message. Never contact details,
+  `paymentInstructions`, skater names or coach codes. *Amended 2026-11-30:* payment handles are on
+  the denylist too (Open-Pending §9).
+- **The coach website shows it when something fails.** Every error body from both APIs carries the
+  `requestId`; on a server error or an unexpected one, the coach website's message ends with a short
+  reference, its first 8 characters: *Something went wrong (ref 7f3a2c1d).* Logs Insights finds the
+  request by that prefix. The family website doesn't show it, and a message about something the
+  coach can fix (a validation error) doesn't need one.
+
+**One consequence to build around.** DynamoDB writes no stream record for a write that changes
+nothing. With `requestId` on every write, a repeated identical save now changes the item, so it
+does produce a record, and a rule that fires on "modified" (`FamilyChanged`, `StudentChanged`)
+fires again. Every consumer is already safe to run twice (decision 2), so this costs a repeated
+run, not a wrong result; a rule that should fire only when a real field changes compares that
+field's old and new images, not the record as a whole.
+
 ## Explicitly not doing
 
 Recorded so nobody relitigates them at 11pm:
@@ -582,7 +651,8 @@ Recorded so nobody relitigates them at 11pm:
 ## Consequences
 
 **Easier.** Reliability work now has a stated reason to stop. Four things page; everything
-else can wait until morning. A uniform DLQ-and-guard rule removes a per-consumer judgment
+else can wait until morning. *Amended 2026-11-30:* decision 4's list has grown well past four (the
+API's 5xx is the newest); the point stands — what isn't on it waits until morning. A uniform DLQ-and-guard rule removes a per-consumer judgment
 call from every future addition.
 
 **Harder.** Four consumers need idempotency guards built, and the schedule-change consumer

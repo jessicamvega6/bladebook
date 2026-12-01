@@ -1,0 +1,18 @@
+sequenceDiagram
+    participant DB as DynamoDB
+    participant St as DynamoDB Streams
+    participant P as EventBridge Pipe
+    participant A as TTL archiver λ
+    participant S3 as S3 archive bucket
+    DB->>DB: TTL deletes an item past its expiresAt (typically within a few days)
+    DB->>St: REMOVE record with the item's old image
+    St->>P: read by the notification pipe
+    Note over P: drops TTL removals on purpose - nothing reacts to an expiry (ADR-017 d4)
+    St->>A: second reader - its filter matches only REMOVEs made by DynamoDB itself
+    Note over St,A: deletes the app makes (a cancelled seat) are not archived -<br/>they already leave a CANCELLED#35; record
+    A->>S3: PutObject the old image, key derived from the item's key
+    Note over A,S3: a redelivered event rewrites the same object - idempotent.<br/>No table access at all.
+    Note over S3: moves to Glacier Deep Archive after 30 days
+    opt the archiver keeps failing
+        Note over St,A: no dead-letter queue - the stream-age alarm (ADR-010 d6) raises it,<br/>PITR (point-in-time recovery, 35 days) is the fallback (ADR-010)
+    end

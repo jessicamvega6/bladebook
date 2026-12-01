@@ -1,6 +1,6 @@
 # BladeBook — Monitoring, Logging and Access Auditing
 
-**Status:** Open questions. Nothing here is decided.
+**Status:** Mostly open questions; those since settled are marked in place.
 **Opened:** 2026-08-25, from `architecture.md` §7's unresolved *"consider a DynamoDB audit
 trail + S3 access logging for PII access."*
 
@@ -113,10 +113,12 @@ a week.
   not stop the next one being sent to the same dead address, which is what drives the rate up.
   **Settled 2026-10-12:** see `Open-Pending.md` §9.
 - **Is there an alarm on bounce and complaint rate**, well below the suspension thresholds?
+  **Settled** — it pages (ADR-010 decision 4).
 - **SNS SMS delivery status logging** — off by default. Without it, a failed text is
   indistinguishable from a delivered one, which makes ADR-007's `SENT` state a guess.
 - **DLQ depth on the cancellation notifier** is the sharpest single health signal in the
   system: it means clients were not told their lessons were cancelled. Should it page?
+  **Settled** — it pages (ADR-010 decision 4).
 
 ---
 
@@ -137,11 +139,14 @@ Modest, and mostly the defaults. Named so nothing is forgotten:
 
 ### Questions
 
-- **What is an alarm versus a dashboard?** The only genuinely page-worthy events look like:
+- ~~**What is an alarm versus a dashboard?** The only genuinely page-worthy events look like:
   notifier DLQ non-empty, SES bounce rate climbing, cron did not fire. Everything else is a
-  morning-check.
-- **Where do alarms go?** There is no ops team — it is one developer. Email? The same SES
-  that might be the thing that is broken?
+  morning-check.~~ **Settled** — ADR-010 decision 4's "What pages" list (latest addition
+  2026-11-30: the API's 5xx); everything else is a morning dashboard read.
+- ~~**Where do alarms go?** There is no ops team — it is one developer. Email? The same SES
+  that might be the thing that is broken?~~ **Settled** — by SNS to the owner's phone, never SES
+  email; until US texts are approved the topic also emails the owner (ADR-010; ADR-MASTER §19; I26,
+  2026-11-18).
 - ~~Is there a synthetic check that books and cancels a lesson end-to-end?~~ **Settled
   2026-08-30** — [ADR-013](adr/ADR-013-testing-requirement.md) decision 3c. Its second
   Playwright flow *is* that check: run in continuous integration (CI) it is a test, run on a
@@ -155,7 +160,9 @@ Modest, and mostly the defaults. Named so nothing is forgotten:
 
 - **Do the Lambdas emit structured JSON** with a correlation id threaded from API Gateway
   through the event bus to the consumer? Without it, "why did this client not get their
-  email" means reading six log groups by timestamp.
+  email" means reading six log groups by timestamp. **Settled 2026-11-30** —
+  [ADR-010](adr/ADR-010-availability-and-reliability.md) decision 8: JSON log lines carrying
+  API Gateway's request ID, stored on each item so it crosses the stream.
 - **What must never be logged?** A denylist is worth writing down now: contact details,
   `paymentInstructions` (ADR-003 flags it PII-adjacent), student names, coach codes. The
   cheapest PII leak in any system is a debug log.

@@ -41,10 +41,11 @@ const becomes = (attr: string, value: string): Pattern => ({
  * guard, so a pattern may match a little more than its event; it must never miss one.
  */
 export const EVENT_PATTERNS: Record<string, Pattern> = {
-  // A seat becoming BOOKED (one per seat).
+  // A booking request's marker written (one per request, listing the seats it booked; owner, 2026-11-25). A retry of the
+  // request writes it again: the consumer's guards send nothing twice.
   LessonBooked: {
     eventName: ['INSERT', 'MODIFY'],
-    dynamodb: { Keys: { ...key('PK', 'COACH#'), ...key('SK', 'SEAT#') }, ...becomes('seatStatus', 'BOOKED') },
+    dynamodb: { Keys: { ...key('PK', 'COACH#'), ...key('SK', 'BOOKED#') } },
   },
   // An attendance write of CHECKED_IN.
   CheckInRecorded: {
@@ -74,11 +75,14 @@ export const EVENT_PATTERNS: Record<string, Pattern> = {
     eventName: ['INSERT', 'MODIFY'],
     dynamodb: { Keys: { ...key('PK', 'CLIENT#'), SK: { S: ['PROFILE', { prefix: 'SKATER#' }] } } },
   },
-  // Any seat or ended invitation, or a lesson time whose pendingLeave is written or cleared (ADR-MASTER §8).
+  // Any seat or ended invitation, or a lesson time whose pendingLeave is written or cleared (ADR-MASTER §8). Also the
+  // markers a booking request, an accepted invitation and a decline or withdrawal write after their dates: the booking's
+  // invitation, the "joined" emails and "declined" or "withdrawn" are each sent once, from them (owner, 2026-11-25).
   SharedLessonChanged: {
     dynamodb: { Keys: key('PK', 'COACH#') },
     $or: [
       { dynamodb: { Keys: key('SK', 'SEAT#', 'SEATEND#') } },
+      { eventName: ['INSERT', 'MODIFY'], dynamodb: { Keys: key('SK', 'BOOKED#', 'JOINED#', 'ENDED#') } },
       { dynamodb: { Keys: key('SK', 'LESSON#'), NewImage: { pendingLeave: { M: { leaveId: { S: [{ exists: true }] } } } } } },
       { dynamodb: { Keys: key('SK', 'LESSON#'), OldImage: { pendingLeave: { M: { leaveId: { S: [{ exists: true }] } } } } } },
     ],
@@ -134,7 +138,7 @@ const CLIENT = 'CLIENT#';
  * email guards (owner, 2026-11-18). No PutItem or DeleteItem.
  */
 export const INVITE_ATTRIBUTES = ['PK', 'SK', 'partnerName', 'partnerStatus', 'invitedClientId', 'GSI1PK', 'GSI1SK',
-  'choiceAnswerBy', 'inviteEmailSent', 'joinedEmailSent', 'emailSent'];
+  'choiceAnswerBy', 'freedPlace', 'inviteEmailSent', 'joinedEmailSent', 'joinedHostEmailSent', 'emailSent'];
 
 /**
  * ADR-MASTER §2's role table, written from what each consumer's code calls (owner, 2026-11-18): the actions it uses,
@@ -153,13 +157,14 @@ export const CONSUMERS: readonly ConsumerSpec[] = [
   },
   {
     name: 'consumer-schedule-change', handler: 'ScheduleChange', event: 'ScheduleChanged', templates: [],
-    dynamo: (t) => [allow(['GetItem', 'Query', 'PutItem', 'UpdateItem', 'DeleteItem'], [COACH], t)],
+    // ConditionCheckItem: a re-price checks the seats it was planned for in its transaction (2026-11-21).
+    dynamo: (t) => [allow(['GetItem', 'Query', 'PutItem', 'UpdateItem', 'DeleteItem', 'ConditionCheckItem'], [COACH], t)],
     timeout: Duration.minutes(5),
   },
   {
     name: 'consumer-change-notifier', handler: 'ChangeNotifier', event: 'LessonsChanged',
     templates: ['lesson-cancelled-by-coach', 'schedule-change', 'coach-lessons-passed', 'share-dates-cancelled',
-      'coach-late-cancellation', 'share-cancelled-no-answer', 'share-other-cant-make-it'],
+      'coach-late-cancellation', 'share-other-cant-make-it'],
     dynamo: (t) => [allow(['GetItem', 'Query'], [COACH, CLIENT], t), allow(['UpdateItem'], [COACH], t)],
   },
   {

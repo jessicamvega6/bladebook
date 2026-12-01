@@ -1,0 +1,42 @@
+sequenceDiagram
+    participant C as Coach
+    participant P as Rinkside page (browser tab)
+    participant API as api-coach λ
+    participant DB as DynamoDB
+    participant Bus as EventBridge
+    Note over P: opened with signal earlier - the service worker keeps the page,<br/>and today's lessons are cached (ADR-014 d5)
+    opt opened with signal and Safari has cleared the offline copy (amended 2026-10-13)
+        P-->>C: says so plainly and reloads the copy
+    end
+    C->>P: open at the rink with no signal
+    alt today's lessons are cached
+        P-->>C: today's check-in list
+    else not cached
+        P-->>C: "Today's lessons haven't loaded. Open the app with signal<br/>before you leave for the rink." (d5a)
+    end
+    Note over C,P: a page Safari has cleared cannot open at all with no signal -<br/>the d5a advice to open it with signal before leaving covers this
+    C->>P: tap Checked in or No-show
+    P->>P: queue student, outcome and outcomeAt (phone clock) in device storage
+    P-->>C: banner - saved on the phone, sent when signal returns,<br/>not dismissible while the queue has entries (d1)
+    Note over C,P: cancelling is disabled offline (ADR-009 d5a)
+    Note over P: signal returns - Background Sync on Android and Chrome,<br/>on an iPhone the next time the page is opened (d1a)
+    loop each queued entry
+        P->>API: POST /bookings/{id}/attendance {outcome, outcomeAt}
+        alt outcomeAt outside the lesson window, or in the future (d2a)
+            API-->>P: rejected
+            P-->>C: "2 check-ins couldn't be sent" - Record on the website or Done,<br/>removed from the phone after 7 days (d4a)
+        else time fits the lesson
+            API->>DB: conditional update on the seat, seatStatus = BOOKED →<br/>seatStatus, outcomeAt (device), recordedAt (server),<br/>no amount written (d2, d3, ADR-031 d7)
+            alt seat still BOOKED
+                API-->>P: recorded - drop from the queue
+                DB->>Bus: (stream) CheckInRecorded or NoShowRecorded (§6.3)
+            else already recorded - a duplicate replay or a website correction
+                API-->>P: treated as success - dropped silently (d3, d8)
+            else seat gone - the family cancelled while the phone was offline
+                API-->>P: condition failed
+                P-->>C: "cancelled by the family at 3:50pm, before your check-in reached BladeBook" -<br/>entry cleared (d4)
+            else any other failure
+                P-->>C: stays queued and visible (d4)
+            end
+        end
+    end

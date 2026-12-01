@@ -1,6 +1,6 @@
 # BladeBook — Open & Pending
 
-**As of:** ~~2026-10-24~~ ~~2026-11-12~~ 2026-11-13
+**As of:** ~~2026-10-24~~ ~~2026-11-12~~ ~~2026-11-13~~ 2026-11-30
 **Purpose:** Everything not yet decided or done, in one place. Questions for a coach are
 collected in `Items to ask Kim About.md`. Each bullet is a pointer, not the
 full argument; the source in parentheses has the detail. When an item is settled, record it in
@@ -66,6 +66,8 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
 - **Open question: How licensing works** — price, renewal, per coach or per organisation,
   where the gate sits, and above all **what happens to a coach's families when a licence
   lapses**. Nothing in the model expresses a suspended tenant. (ADR-016)
+  *Added 2026-11-30:* the gate must also cover a family account adding the coach side (`FeatureDecriptions/Coach Who
+  Is Also a Parent.md`, "Adding the coach side").
 - ~~**Open question: Coach code format and lifetime** — length, ambiguity-safe characters,
   expiry.~~ **Settled 2026-10-13 by the owner:** 8 random characters from a set with no
   look-alikes (`7K2Q-M9XT`), no part of the coach's name; never expires; the coach can rotate it
@@ -102,10 +104,18 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
   number of pending students. (ADR-002, amended)
 - **Open question: A coach who is also a parent.** *Decided by the owner 2026-10-23:* it will
   be built, with one account in both the `Coach` and `Client` groups, so one email and password
-  serve both sides. Still open: how the coach switches sides, which side opens first, whether a
-  coach can book lessons with themselves, how family sign-up proves the person owns an existing
-  coach email without revealing who is a coach, MFA on the family side, the shared inbox, and
-  what closing one side does to the other. See `FeatureDecriptions/Coach Who Is Also a Parent.md`.
+  serve both sides. *Decided by the owner 2026-11-26:* the coach signs in on each website
+  separately, and each sign-in opens that website's side (app.bladebook.org the coach app,
+  family.bladebook.org the family app); neither website links to the other. *Decided by the owner
+  2026-11-30:* a coach signing in on the family website is asked whether they are also signing up as
+  a skater; on Yes, a Cognito post-authentication trigger adds `Client` to their own account (cold
+  starts to be tested on dev first, since the trigger runs on every sign-in). A coach who turned MFA
+  on enters the code on the family website too (owner, 2026-11-30). *Decided by the owner 2026-11-30:* a coach can
+  take their own skater as a student, with the usual approval; a family can later become a coach
+  the same way, through the coach website; and no one else sees that an account is both. Still
+  open: nothing. A coach's own lesson is priced and reminded as normal (the coach can waive it), and
+  both sides share one inbox (owner, 2026-11-30); what closing one side does to the other moved to
+  Phase 2 with account closing (ADR-MASTER §24). See `FeatureDecriptions/Coach Who Is Also a Parent.md`.
   (ADR-016, ADR-023 d7, d9, d10)
 
 ## 2a. Shared lessons (ADR-026)
@@ -124,7 +134,9 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
   action writes another family's records. The total price is stored only on the lesson time;
   each share is worked out as `priceMinor ÷ shareCount`, and a re-price changes only the lesson
   time's price. A leave in time is recorded as a pending leave on the lesson time; the staying
-  family's seat isn't touched. So ADR-024 needs no shared-lesson exception.*
+  family's seat isn't touched. So ADR-024 needs no shared-lesson exception.* *Amended 2026-11-23
+  (owner, I36): the leave makes the staying skater's lesson private at the full price at once, and
+  no answer keeps it.*
   *Changed 2026-10-20 (ADR-033): only a skater ACTIVE with the coach can be invited or added as a
   sibling; inviting a skater new to the coach is Phase 2.*
 - **Open question — needs Kim (§8 Q7): Is 7 days the right limit** for the staying family to
@@ -306,8 +318,12 @@ change each season. Recorded in ADR-029 (2026-10-12); the research and Kim's ans
   `missedLessonFeeMinor` ≠ `priceMinor`** — client-facing wording on the outstanding view and
   the reminder. For MVP a no-show shows ~~its full lesson price~~ its share worked out from the lesson time (the
   full price, unless shared) *(Revised 2026-10-13 (ADR-031))*. (ADR-015)
-- **Open question: Bounds on `requiredNoticeHours`** for when coaches can edit it in Phase
-  2 — may a coach set 0? 168? A fixed list? MVP defaults to 24. (ADR-015, ADR-016)
+- ~~**Open question: Bounds on `requiredNoticeHours`** for when coaches can edit it in Phase
+  2 — may a coach set 0? 168? A fixed list? MVP defaults to 24. (ADR-015, ADR-016)~~
+  **Settled 2026-11-23 by the owner: at least 24 hours.** A coach may raise it (Phase 2) but
+  never set it below 24; `CoachProfile` refuses less. This keeps a shared lesson's answer-by
+  time a day before the lesson. The upper bound and the control's shape are for the Phase 2
+  form. (ADR-016)
 - **Open question (Phase 2): Does any cancel confirmation become a definite "will incur" with
   an amount?** MVP says "may incur" everywhere. (ADR-015 decision 6)
 - **Open question (Phase 2): Is unpaid history shown to the client, or only the coach?**
@@ -668,9 +684,12 @@ delivery confirmation" is about email (SES), not SMS, so it stays open.
   email, skaters' names, and each skater's organization and number (US Figure Skating, USA Hockey or Learn to Skate USA).
   (Harbor design, ADR-002) *2026-10-20: the design shows organization and number (ADR-029); check
   the rest when building.*
-- **To-do: Configure SES event destinations** for bounce, complaint and delivery. The pages
-  on bounce and complaint rate are already decided (ADR-010 decision 4); they need this data
-  to fire. (monitoring-questions §3)
+- **To-do (Phase 2): Configure SES event destinations** for bounce, complaint and delivery.
+  *Corrected 2026-11-20:* the pages on bounce and complaint rate (ADR-010 decision 4) don't need
+  them. They read SES's account-level `Reputation.BounceRate` and `Reputation.ComplaintRate`
+  metrics, which SES reports on its own (`infra/lib/alarms.ts`). Event destinations are needed
+  only for Phase 2's per-address bounce flag below, and for real delivery confirmation.
+  (monitoring-questions §3)
 - ~~**Open question: What happens to a hard-bounced address?**~~ Nothing marks it invalid, so the
   next message goes to it again and pushes the bounce rate up. **Settled 2026-10-12 by the
   owner.** Typos can't reach the system: sign-up and every email change are verified with a
@@ -683,7 +702,7 @@ delivery confirmation" is about email (SES), not SMS, so it stays open.
     an "email not working" marker on the roster. It clears when the email changes.
   (monitoring-questions §3)
 - **To-do: Confirm the SES account-level suppression list is on** (bounces and complaints) in
-  the production account. (monitoring-questions §3)
+  the production account. *Planned in Batch 29 (2026-11-20).* (monitoring-questions §3)
 - **To-do: Turn on Cognito's "keep original attribute value active until verified"** for
   email, so a family who changes email but never enters the code keeps their old, verified
   login. (`FeatureDecriptions/ClientProfileView`)
@@ -691,10 +710,13 @@ delivery confirmation" is about email (SES), not SMS, so it stays open.
   verified, so messages never go to a stale copy. (architecture §4, ADR-021 d6)
 - **To-do: Turn on Simple Notification Service (SNS) SMS delivery status logging.**
   (monitoring-questions §3)
-- **To-do: Thread correlation IDs** from API Gateway through the event bus to consumers.
-  (ADR-012, monitoring-questions §5)
+- ~~**To-do: Thread correlation IDs** from API Gateway through the event bus to consumers.
+  (ADR-012, monitoring-questions §5)~~ **Settled 2026-11-30 by ADR-010 decision 8:** API Gateway's
+  request ID, stored as `requestId` on every item so the stream carries it to the consumers, which
+  log it.
 - **To-do: Write the "never log" denylist** — contact details, `paymentInstructions`, student
-  names, coach codes, payment handles. (monitoring-questions §5)
+  names, coach codes, payment handles. (monitoring-questions §5) *Batch 32's JSON log lines keep it
+  (2026-11-30).*
 
 ## 10. Reliability and operations
 
@@ -858,6 +880,8 @@ environment, and dev is built on demand and destroyed when done (ADR-027).*
 
 - **To-do: Write the two shared-lesson emails to the family who stays** — "the other skater can't
   make it: keep at full price or cancel" and "cancelled, no answer". Both always sent.
+  *Amended 2026-11-23 (I36): one email, "now private — keep or cancel"; "cancelled, no answer" is
+  gone, since no answer keeps the lesson.*
   *Added by the owner 2026-10-13.* (ADR-026, amended 2026-10-13; `FeatureDecriptions/Email templates Needed:`)
   *Changed 2026-10-13 (ADR-031 decision 8): the answer-by time in both is whichever comes
   first, the start of the notice period or 7 days after the leave.*

@@ -141,6 +141,11 @@ once the report ships. The reports bucket stays: the cancellation archive uses i
 **Amended — 2026-11-12.** *Decided by the owner.* **A4 is resolved: CDK (TypeScript).** Decision 2
 stands as written; Terraform is not used. See *A4 resolved* below.
 
+**Amended — 2026-11-30.** *Decided by the owner (ADR-023 d10):* `auth-post-confirmation` also takes Cognito's
+post-authentication trigger, for one account in both groups (a coach adding the family side, or a family the coach
+side), telling the two jobs apart by `triggerSource`. Still **sixteen functions** in MVP. Since I27 (2026-11-18) a
+failed confirmation leaves the account with no group and pages the owner, rather than failing the confirmation.
+
 ---
 
 ## Amendments

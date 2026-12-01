@@ -1,25 +1,37 @@
 #!/usr/bin/env python3
 """
-Extract every ```mermaid block from docs/architecture.md and emit a single HTML page
-where they render as diagrams instead of syntax.
+Extract every ```mermaid block from docs/architecture.md and emit a small page plus one
+file per diagram, where they render as diagrams instead of syntax.
 
     python3 design/render-diagrams.py
 
-Writes design/architecture-diagrams.html. Re-run it whenever architecture.md changes;
-the diagram source is never edited by hand, only lifted verbatim from the doc.
+Writes design/architecture-diagrams/:
+    index.html            the page: navigation, zoom, the colour theme once, and the list
+    diagrams/<slug>.mmd   one file per diagram, its source lifted verbatim from the doc
 
-The page renders in Claude Artifacts, which has a mermaid runtime built in. To view it
-as a plain local file you need a mermaid script tag as well — see the note the script
-prints when it finishes.
+The page fetches each .mmd file and renders it with Mermaid (pinned, from cdnjs). The
+"Source" view shows the same file's text, so nothing is stored twice. Slugs come from the
+section heading plus a number within that section, so adding a diagram elsewhere doesn't
+rename the others, and a republish only has to send the files that changed.
+
+Re-run it whenever architecture.md changes; the diagram source is never edited by hand.
+Files for diagrams that no longer exist are deleted. To view it locally, serve the folder
+(python3 -m http.server -d design/architecture-diagrams): browsers block fetch() on file://.
 """
 import io
 import os
 import re
 import html
+import json
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "docs", "architecture.md")
-OUT = os.path.join(ROOT, "design", "architecture-diagrams.html")
+OUT_DIR = os.path.join(ROOT, "design", "architecture-diagrams")
+DIAG_DIR = os.path.join(OUT_DIR, "diagrams")
+MERMAID_JS = "https://cdnjs.cloudflare.com/ajax/libs/mermaid/11.9.0/mermaid.min.js"
+# Subresource Integrity: the browser refuses the file if cdnjs ever serves different bytes. Change it with the
+# version (cdnjs lists it: https://api.cdnjs.com/libraries/mermaid/<version>?fields=sri).
+MERMAID_SRI = "sha512-OAr6bl1pt/FD0oVcuPzJ9VIMso+HQhHoodVI7mnDst19p8rNkNiraPLsDCYVhit3Mjd6B7AUHFsoDhq3dDeI7g=="
 
 KIND = {
     "flowchart": "Flowchart",
@@ -76,14 +88,8 @@ _TV = {
     "attributeBackgroundColorOdd": "#FFFAFB",
     "attributeBackgroundColorEven": "#EFF5F1",
 }
-# Built by concatenation, not %-formatting: a "%%" in a %-format string collapses
-# to a single "%", which silently turns the directive into `%{init:…}%` and breaks
-# every diagram on the page.
-THEME = (
-    "%%{init: {'theme':'base','themeVariables':{"
-    + ",".join("'" + k + "':'" + v + "'" for k, v in _TV.items())
-    + "}}}%%"
-)
+# Given to mermaid.initialize once in index.html, instead of a directive per diagram.
+THEME_JSON = json.dumps(_TV)
 
 
 def collect(md):
@@ -141,49 +147,27 @@ def strip_md(s, limit=260):
     return s
 
 
-def build(items):
-    figs = []
-    nav = []
-    for n, (heading, blurb, kind, source) in enumerate(items, 1):
-        slug = "d%d" % n
-        nav.append(
-            '<a href="#%s"><span class="i">%02d</span>%s</a>'
-            % (slug, n, html.escape(heading))
-        )
-        cap = (
-            '\n        <p class="cap">%s</p>' % html.escape(strip_md(blurb))
-            if blurb
-            else ""
-        )
-        themed = THEME + "\n" + source
-        figs.append(
-            """      <figure id="{slug}">
-        <figcaption>
-          <span class="num">{num:02d}</span>
-          <span class="ttl">{heading}</span>
-          <span class="kind">{kind}</span>
-        </figcaption>{cap}
-        <div class="plate">
-          <pre class="mermaid">{src}</pre>
-        </div>
-        <details>
-          <summary>Source</summary>
-          <pre class="src"><code>{raw}</code></pre>
-        </details>
-      </figure>""".format(
-                slug=slug,
-                num=n,
-                heading=html.escape(heading),
-                kind=html.escape(kind),
-                cap=cap,
-                src=html.escape(themed),
-                raw=html.escape(source),
-            )
-        )
+def slugify(heading):
+    s = re.sub(r"[^a-z0-9]+", "-", heading.lower()).strip("-")
+    return s[:48].rstrip("-") or "diagram"
 
-    return PAGE.replace("<!--NAV-->", "\n        ".join(nav)).replace(
-        "<!--FIGS-->", "\n\n".join(figs)
-    ).replace("<!--COUNT-->", str(len(items)))
+
+def build(items):
+    """Return (index_html, {filename: source})."""
+    seen, files, manifest = {}, {}, []
+    for heading, blurb, kind, source in items:
+        base = slugify(heading)
+        seen[base] = seen.get(base, 0) + 1
+        name = base if seen[base] == 1 else "%s-%d" % (base, seen[base])
+        files[name + ".mmd"] = source + "\n"
+        manifest.append({"f": name + ".mmd", "h": heading, "k": kind, "c": strip_md(blurb) if blurb else ""})
+    data = json.dumps(manifest, ensure_ascii=False, indent=0).replace("</", "<\\/")
+    page = (PAGE.replace("<!--DATA-->", data)
+                .replace("<!--THEME-->", THEME_JSON)
+                .replace("<!--MERMAID-->", MERMAID_JS)
+                .replace("<!--MERMAID_SRI-->", MERMAID_SRI)
+                .replace("<!--COUNT-->", str(len(items))))
+    return page, files
 
 
 PAGE = """<title>BladeBook Architecture Diagrams</title>
@@ -287,10 +271,8 @@ figcaption .kind{
   box-shadow:var(--shadow); padding:26px 22px;
   overflow-x:auto;
 }
-.plate .mermaid{
-  margin:0; min-width:min-content;
-  font-family:"IBM Plex Sans",sans-serif;
-}
+.plate .dia{margin:0; min-width:min-content; font-family:"IBM Plex Sans",sans-serif}
+.plate .err{font-family:"IBM Plex Mono",ui-monospace,monospace; font-size:.8rem; color:#8A2A1B}
 /* Mermaid writes an inline max-width onto the SVG that pins it at its natural
    size — often far smaller than the plate. Override it and drive width from the
    zoom control instead; the viewBox keeps every diagram proportional. */
@@ -352,10 +334,9 @@ pre.src{
   <strong>Nothing here is hand-drawn</strong> — each one is lifted verbatim from the document,
   so re-running <code>design/render-diagrams.py</code> after an edit regenerates this page
   rather than letting it drift. Every diagram keeps its source one click away.</p>
+  <noscript><p class="lede">This page needs JavaScript to load and draw the diagrams.</p></noscript>
 
-  <nav>
-        <!--NAV-->
-  </nav>
+  <nav id="nav"></nav>
 
   <div class="zoom" role="group" aria-label="Diagram size">
     <span class="lbl">Size</span>
@@ -366,7 +347,7 @@ pre.src{
     <span class="hint">above Fit, plates scroll sideways</span>
   </div>
 
-<!--FIGS-->
+<div id="figs"></div>
 
   <p class="foot">
     <span>regenerate: python3 design/render-diagrams.py</span>
@@ -374,8 +355,50 @@ pre.src{
   </p>
 </div>
 
+<script src="<!--MERMAID-->" integrity="<!--MERMAID_SRI-->" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <script>
 (function () {
+  var ITEMS = <!--DATA-->;
+  var TV = <!--THEME-->;
+  var esc = function (s) { return String(s).replace(/[&<>"']/g, function (c) {
+    return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+
+  var nav = document.getElementById('nav'), figs = document.getElementById('figs');
+  nav.innerHTML = ITEMS.map(function (it, i) {
+    return '<a href="#d' + (i + 1) + '"><span class="i">' + pad(i + 1) + '</span>' + esc(it.h) + '</a>';
+  }).join('');
+  figs.innerHTML = ITEMS.map(function (it, i) {
+    return '<figure id="d' + (i + 1) + '"><figcaption><span class="num">' + pad(i + 1) +
+      '</span><span class="ttl">' + esc(it.h) + '</span><span class="kind">' + esc(it.k) +
+      '</span></figcaption>' + (it.c ? '<p class="cap">' + esc(it.c) + '</p>' : '') +
+      '<div class="plate"><div class="dia">Loading…</div></div>' +
+      '<details><summary>Source</summary><pre class="src"><code></code></pre></details></figure>';
+  }).join('');
+
+  var nat = { useMaxWidth: false };
+  if (window.mermaid) {
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base',
+      themeVariables: TV, flowchart: nat, sequence: nat, er: nat, state: nat });
+  }
+  var figEls = figs.querySelectorAll('figure');
+  // One at a time, in order: mermaid's renderer isn't safe to run in parallel.
+  ITEMS.reduce(function (chain, it, i) {
+    return chain.then(function () {
+      var fig = figEls[i], dia = fig.querySelector('.dia');
+      return fetch('diagrams/' + encodeURIComponent(it.f))
+        .then(function (r) { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+        .then(function (src) {
+          fig.querySelector('code').textContent = src;
+          if (!window.mermaid) throw new Error('Mermaid did not load');
+          return mermaid.render('m' + (i + 1), src).then(function (out) { dia.innerHTML = out.svg; });
+        })
+        .catch(function (e) {
+          dia.innerHTML = '<p class="err">Could not draw ' + esc(it.f) + ': ' + esc(e.message || e) + '</p>';
+        });
+    });
+  }, Promise.resolve());
+
   var root = document.documentElement;
   var btns = Array.prototype.slice.call(document.querySelectorAll('.zoom button'));
 
@@ -404,12 +427,23 @@ pre.src{
 if __name__ == "__main__":
     md = io.open(SRC, encoding="utf-8").read()
     items = collect(md)
-    io.open(OUT, "w", encoding="utf-8").write(build(items))
-    print("Wrote %s — %d diagrams" % (os.path.relpath(OUT, ROOT), len(items)))
+    page, files = build(items)
+    os.makedirs(DIAG_DIR, exist_ok=True)
+    io.open(os.path.join(OUT_DIR, "index.html"), "w", encoding="utf-8").write(page)
+    changed, removed = [], []
+    for name, src in files.items():
+        path = os.path.join(DIAG_DIR, name)
+        old = io.open(path, encoding="utf-8").read() if os.path.exists(path) else None
+        if old != src:
+            io.open(path, "w", encoding="utf-8").write(src)
+            changed.append(name)
+    for name in sorted(os.listdir(DIAG_DIR)):
+        if name.endswith(".mmd") and name not in files:
+            os.remove(os.path.join(DIAG_DIR, name))
+            removed.append(name)
+    print("Wrote %s — %d diagrams" % (os.path.relpath(OUT_DIR, ROOT), len(items)))
     for n, (h, _, k, _) in enumerate(items, 1):
-        print("  %02d  %-14s %s" % (n, k, h))
-    print(
-        "\nRenders as-is in Claude Artifacts (mermaid runtime is built in).\n"
-        "For a plain local file, add a mermaid script tag before </body>, or use\n"
-        "VS Code's Markdown Preview Mermaid extension straight on architecture.md."
-    )
+        print("  %02d  %-20s %s" % (n, k, h))
+    print("\nChanged or new: %s" % (", ".join(changed) or "none"))
+    print("Removed:        %s" % (", ".join(removed) or "none"))
+    print("Republish index.html plus the changed files; map removed ones to null.")

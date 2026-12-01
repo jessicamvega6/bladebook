@@ -30,12 +30,20 @@ export const THRESHOLDS = {
   /** "Approaching" SES's 5% bounce and 0.1% complaint limits. */
   sesBounceRate: 0.04,
   sesComplaintRate: 0.0008,
+  /** Signed-in requests refused in 5 minutes because Cognito couldn't say whether the session is live (503). */
+  sessionCheckUnavailable: 5,
   /** Stream records waiting this long mean the Pipe or the archiver has stalled. */
   iteratorAgeMs: 15 * 60 * 1000,
 } as const;
 
 /** The completion and finding metrics the jobs report (core.events.ScheduledRuns), by function. */
 const NAMESPACE = 'BladeBook';
+
+/** What core's Sending logs when SES refuses an email (backend/core/.../service/Sending.java). Keep the two the same. */
+export const EMAIL_REFUSED_LINE = 'email refused by SES, not retried';
+
+/** What core's CognitoSessions logs when Cognito can't answer a session check (backend/core/.../auth). Keep the two the same. */
+export const SESSION_CHECK_UNAVAILABLE_LINE = 'session check: Cognito unavailable';
 
 export interface AlarmsProps {
   readonly prefix: string;
@@ -50,6 +58,8 @@ export interface AlarmsProps {
   readonly pipeDeadLetters: sqs.IQueue;
   readonly ttlArchiver: lambda.IFunction;
   readonly accessLog: logs.ILogGroup;
+  /** `api-coach` and `api-client`: each asks Cognito on every signed-in request (ADR-023, amended 2026-11-25). */
+  readonly apis: readonly lambda.IFunction[];
   /** `auth-post-confirmation`, in the identity stack: by name, so no cross-stack reference. */
   readonly postConfirmationName: string;
   /** The up-check's targets; none in dev unless switched on. */
@@ -164,6 +174,40 @@ export class Alarms extends Construct {
     const ses = (metricName: string) => new cloudwatch.Metric({ namespace: 'AWS/SES', metricName, statistic: 'Maximum', period: Duration.hours(1) });
     alarm('ses-bounces', ses('Reputation.BounceRate'), { threshold: THRESHOLDS.sesBounceRate, op: AT_LEAST, description: 'SES bounce rate approaching 5%.' });
     alarm('ses-complaints', ses('Reputation.ComplaintRate'), { threshold: THRESHOLDS.sesComplaintRate, op: AT_LEAST, description: 'SES complaint rate approaching 0.1%.' });
+    // A refused email (SES's MessageRejected, or no sending address) is final and never retried (owner, 2026-11-17), and
+    // isn't a bounce, so neither rate above sees it. Its causes (an unverified sending domain, a sandbox recipient, no
+    // email domain at all) refuse every email, not one, so the first refusal pages (2026-11-21). The line is written by
+    // core's Sending, in each consumer's and job's own log group.
+    const refusals = [...props.consumers.values(), ...props.jobs.values()].map((fn, i) => {
+      const filter = new logs.MetricFilter(this, `EmailRefused${i}`, {
+        logGroup: logs.LogGroup.fromLogGroupName(this, `EmailRefusedLogs${i}`, `/aws/lambda/${fn.functionName}`),
+        filterPattern: logs.FilterPattern.literal(`"${EMAIL_REFUSED_LINE}"`),
+        metricNamespace: NAMESPACE,
+        metricName: 'EmailsRefused',
+        metricValue: '1',
+      });
+      filter.node.addDependency(fn); // the function's log group is made with it
+      return filter;
+    });
+    alarm('email-refused', refusals[0]!.metric({ statistic: 'Sum', period: Duration.minutes(5) }),
+      { threshold: 1, op: AT_LEAST, description: 'SES refused an email, or there is no sending address. Usually every email is refused: check the sending domain\'s verification, the sandbox, and the functions\' BLADEBOOK_MAIL_FROM.' });
+
+    // ------------------------------------------------------------- the session check (ADR-023, 2026-11-25; ADR-010)
+    // Every signed-in request asks Cognito whether its session is live, and fails (503) when Cognito can't answer: an
+    // outage, a timeout, or its request quota. A few in a row means families and coaches are being turned away.
+    const sessionChecks = props.apis.map((fn, i) => {
+      const filter = new logs.MetricFilter(this, `SessionCheckUnavailable${i}`, {
+        logGroup: logs.LogGroup.fromLogGroupName(this, `SessionCheckLogs${i}`, `/aws/lambda/${fn.functionName}`),
+        filterPattern: logs.FilterPattern.literal(`"${SESSION_CHECK_UNAVAILABLE_LINE}"`),
+        metricNamespace: NAMESPACE,
+        metricName: 'SessionCheckUnavailable',
+        metricValue: '1',
+      });
+      filter.node.addDependency(fn);
+      return filter;
+    });
+    alarm('session-check-unavailable', sessionChecks[0]!.metric({ statistic: 'Sum', period: Duration.minutes(5) }),
+      { threshold: THRESHOLDS.sessionCheckUnavailable, op: AT_LEAST, description: 'Cognito couldn\'t answer 5 or more session checks in 5 minutes, so those requests got 503 (ADR-023, amended 2026-11-25). Check Cognito\'s health and its GetUser request quota.' });
 
     // ------------------------------------------------------------------- never-linked families (§16; I12)
     const neverLinked = new logs.MetricFilter(this, 'NeverLinked', {

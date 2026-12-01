@@ -118,25 +118,28 @@ bladebook/
 ADR-023 (d10), ADR-025, ADR-026, ADR-031, ADR-033.*
 
 **Sixteen functions.** The end-of-day report, `sched-daily-report`, is Phase 2 (owner, 2026-11-11; §24).
+*A coach who is also a parent (owner, 2026-11-30; ADR-023):* a Cognito post-authentication trigger adds
+`Client`; `auth-post-confirmation` serves it too, telling the two apart by `triggerSource`, so still sixteen (owner, 2026-11-30; §15).
+*Amended 2026-11-30 (owner): both directions; on a coach-website sign-in it adds `Coach` to a family's account the same way (§15).*
 
 | Function | Trigger | Job |
 |---|---|---|
 | `api-coach` | API Gateway | Every coach-website and rinkside route. |
 | `api-client` | API Gateway | Every family-website route, plus the coach-code lookup before sign-in. |
-| `consumer-booking-confirmation` | `LessonBooked` | Confirmation email per seat. |
+| `consumer-booking-confirmation` | `LessonBooked` | One confirmation email per booking request, listing its lessons; a series is one line with its start, how often and its end date (owner, 2026-11-25). |
 | `consumer-payment-reminder` | `CheckInRecorded` | Payment-reminder email. |
 | `consumer-schedule-change` | `ScheduleChanged` (and direct invocation by `reconcile-schedule` and `sched-drift-check`) | Adds, removes, cancels and re-prices lesson times (§9); finishes a stuck change batch, including a coach's multi-lesson cancel (§10, §19). |
 | `consumer-change-notifier` | `LessonsChanged` | One message per family (or to the coach) per change batch; the coach's late-cancellation SMS. |
 | `consumer-student-link` | `StudentChanged` | Keeps the family's link item in step with the coach's `STUDENT#` item; sends the decline email. |
 | `consumer-family-sync` | `FamilyChanged` | Copies family and skater details to every coach's `STUDENT#` record and upcoming seats; issues share codes. |
-| `consumer-invite` | Seat changes and lesson-time `pendingLeave` changes | Writes read-only copies on seats; sends shared-lesson emails (§8). |
+| `consumer-invite` | Seat changes, lesson-time `pendingLeave` changes, and booking, joined and ended markers | Writes read-only copies on seats; sends shared-lesson emails (§8). A booking's invitation, an answer's "joined" emails, and "declined" and "withdrawn" are sent from their markers, once every date is written (owner, 2026-11-25). |
 | `consumer-ttl-archiver` | DynamoDB Stream, Time to Live (TTL) removals only | Copies expired items to the archive bucket. |
 | `sched-day-reminder` | Scheduler, ~7:00am | Day-of emails to families; the coach's morning email. |
 | `sched-unpaid-reminder` | Scheduler, weekly | Long-unpaid lessons, to the coach. |
 | `sched-drift-check` | Scheduler, nightly | Checks for unfinished or missing schedule changes; hands a stuck batch to `consumer-schedule-change` to finish (2026-11-17). Writes nothing to the table itself. |
 | `sched-lesson-roller` | Scheduler, nightly; and January 1–7 (2026-11-16) | Keeps lesson times stored ~15 months ahead. Its second rule, `sched-year-close`, saves last year's figures for every coach (§12, §14). |
 | `sched-deadline-sweep` | Scheduler, hourly | Acts on shared-lesson deadlines (GSI4). |
-| `auth-post-confirmation` | Cognito post-confirmation, when a new account's email is verified | Adds `Coach` or `Client`, chosen by the app client the person signed up through (ADR-023 d10). |
+| `auth-post-confirmation` | Cognito post-confirmation, when a new account's email is verified; *and (owner, 2026-11-30, not built yet) Cognito post-authentication, on every sign-in* | Adds `Coach` or `Client`, chosen by the app client the person signed up through (ADR-023 d10). *On sign-in it does nothing unless the sign-in carries the "add the other side" note; then it adds this app client's group: `Client` through the family app client, `Coach` through the coach app client (a coach who is also a parent, and a family who starts coaching, `FeatureDecriptions/Coach Who Is Also a Parent.md`). A failure there fails the sign-in.* *(Amended 2026-11-30: it reads no groups; adding a group the account already has changes nothing.)* |
 
 **Outside the count**, not in the request path: the
 **dev scanner** (in dev's application stack); the **transform Lambda** (in the production
@@ -158,16 +161,16 @@ what its single-item actions allow.
 | `consumer-payment-reminder` | `GetItem`, `Query` on the coach's and family's partitions; `UpdateItem` on the coach's. *Query added, `TransactWriteItems` dropped (unused) (owner, 2026-11-18, I22)* | none | `ses:SendEmail` (SNS from Phase 2) |
 | `consumer-change-notifier` | `GetItem`, `Query`, `UpdateItem`, `TransactWriteItems` | none | `ses:SendEmail`, `sns:Publish`, `sns:CheckIfPhoneNumberIsOptedOut` |
 | `consumer-schedule-change` | `GetItem`, `Query`, `PutItem`, `UpdateItem`, `DeleteItem`, `TransactWriteItems` | none | none |
-| `consumer-student-link` | `UpdateItem`, `DeleteItem` on the family's link; `GetItem` on the coach profile and the family's profile (the decline email's address, (owner, 2026-11-18, I22)) | none | `ses:SendEmail` |
+| `consumer-student-link` | `UpdateItem`, `DeleteItem` and `GetItem` on the family's link; `GetItem` on the coach profile and the family's profile (the decline email's address, (owner, 2026-11-18, I22)) | none | `ses:SendEmail` |
 | `consumer-family-sync` | `Query` on the family's partition; `UpdateItem` on it and the coaches' partitions; `PutItem` and `DeleteItem` on `SKATERCODE#` items only (issuing share codes, (owner, 2026-11-18, I22)) | none | none |
-| `consumer-invite` | Reads; `UpdateItem` limited by `dynamodb:Attributes` to the key fields, `partnerName`, `partnerStatus`, `invitedClientId`, `GSI1PK`, `GSI1SK`, `choiceAnswerBy`, and its own email guards `inviteEmailSent`, `joinedEmailSent` and (on ended invitations) `emailSent` (owner, 2026-11-18, I22). **No `PutItem` or `DeleteItem.`** | **GSI1** (`Query`, the family's seats) | `ses:SendEmail`, `sns:Publish` |
+| `consumer-invite` | Reads; `UpdateItem` limited by `dynamodb:Attributes` to the key fields, `partnerName`, `partnerStatus`, `invitedClientId`, `GSI1PK`, `GSI1SK`, `choiceAnswerBy`, and its own email guards `inviteEmailSent`, `joinedEmailSent`, `joinedHostEmailSent` (2026-11-23) and (on ended invitations) `emailSent` (owner, 2026-11-18, I22). **No `PutItem` or `DeleteItem.`** | **GSI1** (`Query`, the family's seats) | `ses:SendEmail`, `sns:Publish` |
 | `consumer-ttl-archiver` | **None** — reads the stream only | none | `s3:PutObject`, `s3:PutObjectTagging` on the archive bucket |
 | `sched-day-reminder` | `Query` on GSI2; `GetItem` on the coach's and family's profiles; `UpdateItem` on the coach's partition (its guards). *Family profile added, `TransactWriteItems` dropped (unused) (owner, 2026-11-18, I23)* | **GSI2** | `ses:SendEmail` (SNS from Phase 2) |
 | `sched-unpaid-reminder` | `Scan` on GSI3; `GetItem`, `Query` and `UpdateItem` in the coach's partition (the `Query` lists a lesson's seats, for a shared lesson's split, (owner, 2026-11-18, I23)). Reads its threshold with `ssm:GetParameter` on that one parameter | **GSI3** (scanned) | `ses:SendEmail` |
 | `sched-drift-check` | `Query` on GSI2 and the table, `GetItem` — **read-only** | **GSI2** | `lambda:InvokeFunction` on `consumer-schedule-change` only (to finish a stuck batch, 2026-11-17). ~~`sns:Publish` to the operator alert topic only;~~ CloudWatch metrics, written as log lines (no permission needed): it pages through the alarms on them, like every other job (owner, 2026-11-18, I25) |
 | `sched-lesson-roller` (with `sched-year-close`, its second rule) | `Scan` of the table limited by `dynamodb:Attributes` to `PK` and `SK` (with `Select = SPECIFIC_ATTRIBUTES`), to list the coaches; `GetItem`, `Query` and `PutItem` on the table. **No `UpdateItem` or `DeleteItem`**: it only adds lesson times and saves `CLOSEDYEAR#` items, each under an `attribute_not_exists` condition. *Written 2026-11-17 (owner; Blocker 24).* | none | CloudWatch metrics (its completion metric) |
-| `sched-deadline-sweep` | `Query` on GSI4 only; `GetItem`, `PutItem`, `UpdateItem` and `DeleteItem` on the table. **No `Query` or `Scan` of the table itself.** It deletes an expired invited seat or the staying seat on a no-answer, writes `SEATEND#`, `CHANGEBATCH#` and `CANCELLED#` items, and updates the lesson time and the deadline. One of three functions whose execution role can delete in any coach's partition (with `consumer-schedule-change` and `consumer-student-link`). *Written 2026-11-17 (owner; Blocker 24).* | **GSI4** (only this function) | none: it sends no email; its emails come from `consumer-invite` and `consumer-change-notifier` (owner, 2026-10-20) |
-| `auth-post-confirmation` | **None** | none | `cognito-idp:AdminAddUserToGroup` on this user pool only. Cognito calls it synchronously, so it has no dead-letter queue. ~~If it fails, confirmation fails and the person tries again (ADR-023 d10).~~ *Cognito confirms the account first, so a failure leaves it confirmed with no group, and the person can't retry (found in dev, 2026-11-18). Its errors page the owner, who adds the group by hand (`docs/runbooks/stuck-account.md`; owner, 2026-11-18, I27).* |
+| `sched-deadline-sweep` | `Query` on GSI4 only; `GetItem`, `PutItem`, `UpdateItem` and `DeleteItem` on the table. **No `Query` or `Scan` of the table itself.** It deletes an expired invited seat or the staying seat on a no-answer, writes `SEATEND#`, `CHANGEBATCH#` and `CANCELLED#` items, and updates the lesson time and the deadline. *Since I36 (2026-11-23) it deletes only expired invited seats and writes no `CHANGEBATCH#` or `CANCELLED#` items.* One of three functions whose execution role can delete in any coach's partition (with `consumer-schedule-change` and `consumer-student-link`). *Written 2026-11-17 (owner; Blocker 24).* | **GSI4** (only this function) | none: it sends no email; its emails come from `consumer-invite` and `consumer-change-notifier` (owner, 2026-10-20) |
+| `auth-post-confirmation` | **None** | none | `cognito-idp:AdminAddUserToGroup` on this user pool only. Cognito calls it synchronously, so it has no dead-letter queue. ~~If it fails, confirmation fails and the person tries again (ADR-023 d10).~~ *Cognito confirms the account first, so a failure leaves it confirmed with no group, and the person can't retry (found in dev, 2026-11-18). Its errors page the owner, who adds the group by hand (`docs/runbooks/stuck-account.md`; owner, 2026-11-18, I27).* *Serves both triggers since 2026-11-30.* |
 
 **Each role is held by `dynamodb:LeadingKeys` to the partitions it touches** (`COACH#`, `CLIENT#`,
 `SKATERCODE#`), and was written from what its code calls (Batch 17b; owner, 2026-11-18, I22 for the
@@ -203,6 +206,7 @@ ADR-016, ADR-017, ADR-020, ADR-022, ADR-025, ADR-026, ADR-029, ADR-031, ADR-033.
   (`LESSON#<date>`, `GSI2PK = DATE#<date>`) are the coach's **local** date.
 - **Attribute names avoid DynamoDB reserved words** (hence `coachTimezone`, not `timezone`).
 - **`expiresAt`** (seconds since 1970) is the table's TTL attribute (§20).
+- **`requestId`** on every item written: the correlation ID of the request, job or command that wrote it, carried across the stream to the consumers (§19; owner, 2026-11-30).
 - **The stream** carries old and new images. It has exactly two readers: the EventBridge Pipe and
   `consumer-ttl-archiver`. Further consumers go through the Pipe and bus.
 - **Point-in-time recovery on, deletion protection on, `RemovalPolicy.RETAIN`** on the production
@@ -217,20 +221,24 @@ ADR-016, ADR-017, ADR-020, ADR-022, ADR-025, ADR-026, ADR-029, ADR-031, ADR-033.
 | Default schedule | `COACH#<coachId>` | `SCHEDULE#DEFAULT` | `days` (weekday → blocks), `scheduleName`, `scheduleVersion` |
 | Temporary schedule header | `COACH#<coachId>` | `SCHEDULE#TEMP#<tempId>` | `scheduleName`, `startDate`, `endDate` |
 | Date override | `COACH#<coachId>` | `SCHEDULE#DATE#<yyyy-mm-dd>` | `blocks`, `tempId` |
+| Schedule-change lease | `COACH#<coachId>` | `SCHEDULE#APPLYING` | `holder`, `leasedAt`, `rerun`: one run of the schedule change at a time (§9, "Execution"; 2026-11-23). Present only while a run holds it |
 | Coach's skater record | `COACH#<coachId>` | `STUDENT#<studentId>` | `clientId`, `studentStatus`, `studentName`, contact copies (`clientName`, `clientEmail`, `clientPhone`), `skatingOrg`, `registrationNumber` |
 | Lesson time | `COACH#<coachId>` | `LESSON#<date>#<startTime>` | `lessonStatus`, `lessonDate`, `startTime`, `startsAtUtc`, `coachTz`, `durationMinutes`, `priceMinor`, `currency`, `missedLessonFeeMinor`, `requiredNoticeHours`, `maxSkaters`, `seatsTaken`, `shareCount`, `joinOrder`, `blockSeq`, `iceType`, `scheduleVersion`, `pendingLeave`, `dueAt`/`dueKind` |
 | Seat | `COACH#<coachId>` | `SEAT#<date>#<startTime>#<studentId>` | See §7 |
 | Ended invitation | `COACH#<coachId>` | `SEATEND#<date>#<startTime>#<studentId>#<isoTs>` | `seatOutcome`, `endedAt`, `endedBy` (the family or `SWEEP`; the coach from Phase 2), `studentId`, `studentName`, `clientId`, `inviteId` |
 | Change batch | `COACH#<coachId>` | `CHANGEBATCH#<isoTs>#<batchId>` | `batchSource`, `cancelledBy`, acting identity, `affectedFrom`, `affectedTo`, `lessonCount`, `clientCount`, `planStatus`, `executionStatus` |
-| Cancellation line | `COACH#<coachId>` | `CANCELLED#<isoTs>#<batchId>#<seatKey>` | `lessonDate`, `startTime`, `durationMinutes`, `priceMinor`, `studentId`, `studentName`, `clientId`, `recurrenceId`, `cancelledAt`, `noticeHours`, `executionStatus`, `skippedReason`, `notificationStatus`, `notifiedAt`, `channels`, `failureReason` |
+| Cancellation line | `COACH#<coachId>` | `CANCELLED#<isoTs>#<batchId>#<seatKey>` | `lessonDate`, `startTime`, `durationMinutes`, `priceMinor`, `studentId`, `studentName`, `clientId`, `recurrenceId`, `cancelledAt`, `noticeHours`, `executionStatus`, `skippedReason`, `notificationStatus`, `notifiedAt`, `channels`, `failureReason`, `claimedAt` (while `PENDING`, 2026-11-23) |
 | Re-price line | `COACH#<coachId>` | `REPRICED#<isoTs>#<batchId>#<seatKey>` | seat, skater, family, date and time, old and new price and fee, `direction`, `executionStatus`, `notificationStatus` |
 | Closed year's figures | `COACH#<coachId>` | `CLOSEDYEAR#<year>` | `year`, `months` (each `month`, `hasLessons`, `paidLessons`, `gross`, `earlierLessons`, `earlierGross`, `undoneLessons`, `undoneGross`; amounts per currency), `savedAt`, `savedBy` (`JOB` \| `READ` \| `UNDO`). Written once (§12; 2026-11-16) |
-| Payment correction | `COACH#<coachId>` | `PAYCORRECTION#<isoTs>#<seatKey>` | `undoneAt`, `lessonDate`, `startTime`, `studentId`, `amountMinor`, `currency`, `forYear`, `undoneBy` (§12; 2026-11-16) |
+| Payment correction | `COACH#<coachId>` | `PAYCORRECTION#<isoTs>#<seatKey>` | `undoneAt`, `lessonDate`, `startTime`, `studentId`, `amountMinor`, `currency`, `forYear`, `undoneBy`, `expiresAt` (lesson-record window, §20) (§12; 2026-11-16) |
 | Family profile | `CLIENT#<sub>` | `PROFILE` | `clientName`, `clientEmail`, `clientPhone`, `smsOptIn` (Phase 2) |
 | Skater | `CLIENT#<sub>` | `SKATER#<studentId>` | `studentName`, `isMinor`, `clientRelationship`, `shareCode`, `skatingOrg`, `registrationNumber` |
-| Link (skater ↔ coach) | `CLIENT#<sub>` | `STUDENT#<coachId>#<studentId>` | `studentName`, status, the coach's name |
-| Recurrence header | `CLIENT#<sub>` | `RECURRENCE#<coachId>#<recurrenceId>` | `studentId`, `clientId`, `weekday`, `startTime`, `intervalWeeks`, `endDate`, `startedOn`, `recurrenceStatus` |
+| Link (skater ↔ coach) | `CLIENT#<sub>` | `STUDENT#<coachId>#<studentId>` | `studentName`, status, the coach's name, `signedUpAt` (the coach's record's, so a decline deletes only the link it belonged to; 2026-11-21), `declineEmailAt` (the decline email's claim: the link goes only after the email, so a send SES doesn't accept is retried; 2026-11-23) |
+| Recurrence header | `CLIENT#<sub>` | `RECURRENCE#<coachId>#<recurrenceId>` | `studentId`, `clientId`, `weekday`, `startTime`, `intervalWeeks`, `endDate`, `startedOn`, `recurrenceStatus`, `changingId` and `changingSince` (a change in progress: claimed before any lesson is cancelled, so a second window's change is refused; counts as abandoned after 5 minutes; 2026-11-21) |
 | Share code | `SKATERCODE#<code>` | `CODE` | the skater's ID and display name |
+| Booking marker | `COACH#<coachId>` | `BOOKED#<clientId>#<idempotencyKey>` | `clientId`, `seatKeys` (the seats the request booked), `bookedAt`, `expiresAt` (30 days). Written by `api-client` after a booking request's seats and series headers; it is what `LessonBooked` matches, so a request gets one confirmation, and `SharedLessonChanged` too, so a booking that invites another skater sends one invitation (owner, 2026-11-25) |
+| Joined marker | `COACH#<coachId>` | `JOINED#<clientId>#<inviteId>` | As the booking marker: `clientId`, `seatKeys` (the dates the answer joined), `bookedAt`, `expiresAt` (30 days). Written by `api-client` after an accepted invitation's dates; `SharedLessonChanged` matches it, so each family gets one "joined" email per answer (owner, 2026-11-25) |
+| Ended marker | `COACH#<coachId>` | `ENDED#<clientId>#<inviteId>#<DECLINED\|WITHDRAWN>` | `clientId`, `bookedAt`, `expiresAt` (30 days). Written by `api-client` after one family's decline, withdrawal, or cancel or series change that withdrew an invitation; `SharedLessonChanged` matches it, so that email goes once for every date (owner, 2026-11-25) |
 
 The family profile is the **source of truth** for contact details, and the `SKATER#` item for who
 the skater is. The coach's `STUDENT#` record holds copies.
@@ -261,13 +269,13 @@ GSI1 keys only from `consumer-invite` (§8).
 | `seatOutcome` | `DECLINED` \| `WITHDRAWN` \| `EXPIRED` |
 | `paymentStatus` | `UNPAID` \| `PAID` \| `WAIVED` |
 | `paidVia` | `CASH` \| `CASHAPP` \| `VENMO` \| `PAYPAL` \| `OTHER` |
-| `cancelledBy` | `CLIENT` \| `COACH` \| `SCHEDULE_CHANGE` \| `NO_ANSWER` |
+| `cancelledBy` | `CLIENT` \| `COACH` \| `SCHEDULE_CHANGE` \| `NO_ANSWER` (older records only; no longer written, 2026-11-23, I36) |
 | `batchSource` | `DEFAULT` \| `DATE_OVERRIDE` \| `LESSON` \| `DAY` \| `WEEK` \| `RECURRENCE` \| `RECONCILE` |
 | `planStatus` | `WRITING` \| `COMPLETE` |
 | `executionStatus` | `PLANNED` \| `EXECUTED` \| `SKIPPED` |
-| `skippedReason` | `BOOKING_GONE` \| `NO_LONGER_NEEDED` \| `LESSON_PASSED` |
+| `skippedReason` | `BOOKING_GONE` \| `NO_LONGER_NEEDED` \| `LESSON_PASSED` \| `CHECKED_IN` (2026-11-21) |
 | `notificationStatus` | `PENDING` \| `SENT` \| `FAILED` \| `SUPPRESSED` |
-| `dueKind` | `EXPIRE` \| `ANSWER` |
+| `dueKind` | `EXPIRE` (`ANSWER` only on records before 2026-11-23, I36; the sweep clears it) |
 | `recurrenceStatus` | `ACTIVE` \| `ENDED` |
 | `skatingOrg` | `USFS` \| `USA_HOCKEY` \| `LEARN_TO_SKATE_USA` |
 
@@ -278,21 +286,21 @@ number had opted out, so no SMS was attempted.
 
 | Event | Source | Consumer |
 |---|---|---|
-| `LessonBooked` | A seat becoming `BOOKED` (one per seat) | `consumer-booking-confirmation` |
+| `LessonBooked` | A booking marker (`BOOKED#`) written: one per booking request, not per seat (owner, 2026-11-25; replaces ADR-031 d14's per-seat event) | `consumer-booking-confirmation` |
 | `ScheduleChanged` | A schedule or date-override write | `consumer-schedule-change` |
 | `LessonsChanged` | A `CHANGEBATCH#` header reaching `executionStatus = EXECUTED` (new image `EXECUTED`, old image absent or not `EXECUTED`) | `consumer-change-notifier` |
 | `CheckInRecorded` | Attendance write, `CHECKED_IN` | `consumer-payment-reminder` |
 | `NoShowRecorded` | Attendance write, `NO_SHOW` | Payment reminder — Phase 2 |
 | `StudentChanged` | `STUDENT#` modified (`studentStatus`, `studentName`) or removed | `consumer-student-link` |
 | `FamilyChanged` | `CLIENT#` `PROFILE` or `SKATER#` created or modified (a new skater needs its share code, §5) | `consumer-family-sync` |
-| `SharedLessonChanged` | A shared-lesson seat change, or a lesson time's `pendingLeave` written or cleared | `consumer-invite` |
+| `SharedLessonChanged` | A shared-lesson seat change, a lesson time's `pendingLeave` written or cleared, or a booking, joined or ended marker written (the booking's invitation, the answer's "joined" emails, "declined" or "withdrawn"; 2026-11-25) | `consumer-invite` |
 
 **How a change becomes a named event** (owner, 2026-11-17, I6). **One Pipe** reads the stream and puts each
 record on the bus **unchanged**: no enrichment function, no renaming. **Each event above is an EventBridge
 rule** of that name, whose pattern matches the raw record: the key's prefix (`prefix` on the `SK`), the new
 image's values and, for a transition, the old image's (`anything-but`, `exists: false`). For example,
-`LessonBooked` matches an `SK` starting `SEAT#`, a new `seatStatus` of `BOOKED` and an old one that is
-absent or not `BOOKED`. The event's name is the rule's name; the record on the bus is the stream record.
+`CheckInRecorded` matches an `SK` starting `SEAT#`, a new `seatStatus` of `CHECKED_IN` and an old one that is
+absent or not `CHECKED_IN`. The event's name is the rule's name; the record on the bus is the stream record.
 - **One Pipe, not one per event:** a stream should have at most two readers per shard, and the Pipe and
   `consumer-ttl-archiver` are those two.
 - **Each rule's pattern is tested** in Batch 17b: sample stream records (each event's match and its near
@@ -413,7 +421,13 @@ product: see `FeatureDecriptions/Client Sign Up`, `FeatureDecriptions/ClientHome
 - **Declining deletes the skater record** (`STUDENT#` immediately; the link follows through
   `consumer-student-link`). Not archived. `consumer-student-link` emails the family from the
   removed item, so the removal's `StudentChanged` event must carry `clientEmail`. The family's
-  account stays. (The decline message: `FeatureDecriptions/Coach Dashboard on website.md`.)
+  account stays. *2026-11-23 (owner; `docs/tla/StudentLink.tla`):* the email goes **before** the
+  link is deleted. The consumer claims it on the link (`declineEmailAt`), sends, and then deletes
+  the link; if SES doesn't accept it, the claim is given back and the event fails with the link
+  still there, so the retry sends it. A run that finds another's claim fails and is retried; a
+  claim older than 2 minutes (the consumer times out after 1) is abandoned, and the run only
+  deletes the link. Before this the link went first, so a retry found nothing and the email was
+  lost. (The decline message: `FeatureDecriptions/Coach Dashboard on website.md`.)
 - `api-coach` writes only the `STUDENT#` item; the link item follows about a second later.
 
 ### What a waiting family sees
@@ -596,7 +610,7 @@ messages are product: see `FeatureDecriptions/Schedule Creater.md`,
   of `startsAtUtc`, `coachTz` and `durationMinutes`, `joinedAt`, `idempotencyKey`, `recurrenceId`,
   `bookedIntervalWeeks`, `inviteId`, `invitedByClientId`, `partnerName`, `partnerStatus`,
   `invitedClientId`, `choiceAnswerBy`, `confirmationSent`, `remindedOn`, `settleReminderSentOn`,
-  `outcomeAt`, `recordedAt`, `paymentStatus`, `paidAt`, `markedPaidBy`, `paidVia`, `waivedAt`,
+  `outcomeAt`, `recordedAt`, `paymentStatus`, `paidAt`, `markedPaidBy`, `paidVia`, `paidViaOther`, `waivedAt`,
   `waivedBy`, `paymentReminderSent`, and the deadline keys.
 - **No amount is ever stored on a seat.** A skater's share is worked out from the lesson time
   wherever it is shown (§8).
@@ -654,6 +668,8 @@ answer (wording: `FeatureDecriptions/Bookings:`).
 - **A `RECURRENCE#` header** is written in the family's partition **after** the dates, only if at
   least one date booked. It records what was asked for (`endDate` is the requested end date).
   `recurrenceStatus` is `ACTIVE` or `ENDED`. **The application never deletes a header.**
+- **The booking marker** `BOOKED#<clientId>#<idempotencyKey>` is written last, after the dates and any series header;
+  `LessonBooked` matches it, so one request gets one confirmation (owner, 2026-11-25).
 - **One recurrence per selected slot**: Monday 4pm and Wednesday 4pm are two series.
 - **Idempotency.** Every request carries a client-generated **idempotency key**. `recurrenceId` is
   **derived from the key, weekday and start time**. A key seen with a different request body is
@@ -744,6 +760,10 @@ product: see `FeatureDecriptions/Schedule lesson split`, `FeatureDecriptions/can
   hasn't started, and `shareCount` goes up. A skater no longer `ACTIVE` with the coach gets the
   ordinary "no longer available".
 - **Declining** (same condition as accepting) moves the seat to `SEATEND#` as `DECLINED`.
+- **Answering twice** (a second window, after the first already accepted) changes nothing and says
+  "This invitation was already answered. Reload to see where it stands." Any other answer that
+  finds nothing to change (withdrawn, expired, cancelled, or declined in the other window) gets
+  "no longer available". *Owner, 2026-11-23.*
 - **A series joins lesson by lesson**; each date succeeds or fails alone.
 
 ### Ending an invitation
@@ -767,7 +787,8 @@ reopens if no seat is left.
 - `partnerName` and `partnerStatus` on each seat — the other skater's display name and status;
 - `invitedClientId` and GSI1 keys on an invited seat;
 - `choiceAnswerBy` on the staying seat while a pending leave waits, with `partnerStatus = LEFT`;
-  cleared once answered.
+  cleared once answered;
+- `freedPlace = true` on the staying seat as soon as a pending leave names it (2026-11-23, I36).
 
 Each family reads only its own seats. The lesson time's pending leave is the authority.
 
@@ -778,34 +799,42 @@ Each family reads only its own seats. The lesson time's pending leave is the aut
   payment reminder, the coach's Payments page and unpaid list, the weekly unpaid reminder, the
   financial page.
 - **`shareCount`** counts skaters splitting the price. It goes up when a skater joins or fills a
-  freed place; is set to the remaining skaters when the staying family keeps after an in-time
-  leave; **doesn't change on a late leave**. `INVITED` seats don't count.
+  freed place; is set to the remaining skaters **by an in-time leave itself** *(2026-11-23, I36;
+  until then, when the staying family chose Keep)*; **doesn't change on a late leave**. `INVITED`
+  seats don't count.
 - **`joinOrder`** appends a joiner. After an in-time leave the leaver stays in it until the staying
-  family answers; Keep sets it to the remaining skaters. A late leaver stays in it.
+  family answers or fills the place (so the email can say what the share was); Keep, or filling the
+  freed place, sets it to the remaining skaters. A late leaver stays in it.
 
 ### Leaving
 
 Either family, the same rules. One transaction per date.
 
 - **In time** (outside the notice period): the leaver's seat → `CANCELLED#` line; `seatsTaken`
-  drops; the **lesson time** records a **`pendingLeave`** (`leaveId`, `leftStudentId`, `leftAt`,
-  `stayingStudentId`, `answerBy`). The staying seat isn't touched; their share stands.
+  drops; **`shareCount = 1`, so the staying skater's lesson is private at the full price at once**;
+  the **lesson time** records a **`pendingLeave`** (`leaveId`, `leftStudentId`, `leftAt`,
+  `stayingStudentId`, `answerBy`) for the staying family's question. *Amended 2026-11-23 (owner,
+  I36): until then the staying share stood until they answered, and no answer cancelled.*
 - **Late** (inside the notice period, or a no-show): the leaver's line records their share of the
   missed-lesson fee (charge is Phase 2). The staying skater keeps their share and isn't asked.
 
 **`answerBy`** is whichever comes first: the start of that lesson's notice period, or **7 days
 after the leave**.
 
-**The staying family answers:**
+**The staying family is told, and answers:** the lesson is already private at the full price.
 
-- **Keep it private at the full price** — their own write to the lesson time, conditional on the
-  pending leave naming their skater as staying: clears it, `shareCount = 1`. The lesson becomes a
-  **freed place**.
+- **Keep it** — their own write to the lesson time, conditional on the pending leave naming their
+  skater as staying and `answerBy` not passed: clears it.
 - **Cancel with no charge** — their seat → `CANCELLED#`, pending leave cleared.
-- **No answer by `answerBy`** — the hourly sweep cancels it with no charge (`cancelledBy =
-  NO_ANSWER`).
+- **No answer by `answerBy`** — **the lesson stays booked at the full price**. Nothing is due for
+  the sweep; the card stops showing at `answerBy`, worked out from the clock, and the family's later
+  cancels follow the ordinary rules. *Amended 2026-11-23 (owner, I36): until then the hourly sweep
+  cancelled it with no charge (`cancelledBy = NO_ANSWER`). Why: a sweep that runs late could meet a
+  lesson already started, and the price that applied then was undefined; and since `answerBy` is
+  never later than the start of the notice period, an ordinary cancel is free until then anyway.*
 
-Both emails — *keep at full price or cancel*, and *cancelled, no answer* — are always sent.
+The *"now private: keep or cancel"* email is always sent. *(The "cancelled, no answer" email is
+gone, 2026-11-23.)*
 
 ### The staying family's card
 
@@ -821,8 +850,10 @@ Both emails — *keep at full price or cancel*, and *cancelled, no answer* — a
 
 ### Freed places
 
-After a Keep, the staying family can invite a skater to **that one lesson only**, the same way as a
-booking-time invitation (where: `FeatureDecriptions/Schedule lesson split`, "A freed place").
+As soon as the other skater leaves in time *(2026-11-23, I36; until then, after a Keep)*, the
+staying family can invite a skater to **that one lesson only**, the same way as a booking-time
+invitation (where: `FeatureDecriptions/Schedule lesson split`, "A freed place"). Doing so ends their
+question.
 
 ### Changing a shared series
 
@@ -836,27 +867,35 @@ frequency are not allowed until no future lesson is shared (product —
 | `dueKind` | On | When |
 |---|---|---|
 | `EXPIRE` | Invited seat still `INVITED` | The lesson's start |
-| `ANSWER` | Lesson time | The pending leave's `answerBy` |
+| ~~`ANSWER`~~ | ~~Lesson time~~ | ~~The pending leave's `answerBy`~~ *Removed 2026-11-23 (I36): no answer keeps the lesson, so nothing is due; one left on an older record is cleared.* |
 
 An invitation still unanswered at the lesson's start expires with the ordinary "no longer
 available" email.
 
-Screens work out *expired* and *cancelled, no answer* from the time itself, never waiting for the
-sweep.
+Screens work out *expired* ~~and *cancelled, no answer*~~ from the time itself, never waiting for the
+sweep. *(2026-11-23, I36: past `answerBy` the staying family's card just stops showing.)*
 
 ### Who sends what
 
 - `consumer-invite`: the invitation, and every outcome email — joined, declined, withdrawn,
   expired ("no longer available")~~, and "the other skater can't make it — keep or cancel"~~.
-- `consumer-change-notifier`: every cancellation email, including *cancel all* and *no answer*,
-  *and (2026-11-13) "the other skater can't make it — keep or cancel", from the leaving family's
+- `consumer-change-notifier`: every cancellation email, including *cancel all* ~~and *no answer*~~ *(gone 2026-11-23)*,
+  *and (2026-11-13) "the other skater can't make it — keep or cancel" (2026-11-23: "now private — keep or cancel"), from the leaving family's
   `CLIENT` batch, so a series stopped in one go is one email.*
 - **One email per invitation or answer, not per date** (owner, 2026-11-13, G-38). The invitation,
   joined, declined, withdrawn and no-longer-available emails each list every date of the
   invitation they cover, found by its `inviteId`; "keep or cancel" lists every date of one batch,
   each with its own answer-by time. Each date keeps its own guard, claimed before sending, so a
-  date is never in two emails; dates that reach the consumer later (the stream may split a
-  request) go in an email of their own.
+  date is never in two emails. "Joined" has one guard per family, `joinedEmailSent` for the family
+  who joined and `joinedHostEmailSent` for the family whose lesson it is, so one that isn't
+  accepted is retried without the other being sent again (2026-11-23); dates that reach the consumer later (the stream may split a
+  request) go in an email of their own. *The invitation a booking request makes is no longer sent from its dates' own events:
+  the request's booking marker sends it once every date is written, after copying the invited family onto each date, and a
+  series is one line with its start, how often and its end date (owner, 2026-11-25). A freed place's one-date invitation is
+  still sent from its seat's event. Likewise "joined": accepting writes a `JOINED#` marker after its dates, and both
+  families' "joined" emails go from it, a series as one line (owner, 2026-11-25). "Declined" and "withdrawn" too: a decline, a
+  withdrawal, or a cancel or series change that withdraws an invitation writes an `ENDED#` marker after its dates, and the
+  email goes from it. "No longer available" (an expiry) still goes from each date, at that lesson's start (2026-11-25).*
 
 ### Coaches see every skater
 
@@ -926,20 +965,31 @@ during the review".)
    re-runs the evaluator and writes only missing lines.
 4. **Re-checks each line** against the current schedule and the current lesson time and seats
    before acting; if no longer needed, marks it `SKIPPED` with `BOOKING_GONE`,
-   `NO_LONGER_NEEDED` or `LESSON_PASSED`.
+   `NO_LONGER_NEEDED` or `LESSON_PASSED`; a lesson someone is checked in to or marked a no-show
+   is kept and marked `CHECKED_IN` (a bulk action never cancels it, §10 "General"; 2026-11-21).
 5. **Carries out each line in its own transaction**, marking it `EXECUTED` in the same
    transaction.
 6. **Marks the header `EXECUTED` last.**
 7. The header reaching `EXECUTED` raises `LessonsChanged`; the notifier sends **one message per
    family** covering everything in the batch.
 
+*2026-11-23 (owner, after a code review; `docs/tla/ScheduleApply.tla`):* **one run at a time per
+coach.** One save sets off a run for every date it writes, and runs at once could split a
+family's lessons across two batches, so two emails. Each run first takes the coach's lease
+(`SCHEDULE#APPLYING`: `holder`, `leasedAt`, `rerun`): free, its own (a retry of the same event, by
+the EventBridge event's id), or left over 6 minutes (the consumer times out after 5). A run that
+finds it held sets `rerun` and stops; the holder, before letting go, makes another pass from a
+fresh read, which covers a save made meanwhile. A pass that fails lets the lease go, and its
+retry reads afresh.
+
 **`LESSON_PASSED`** lines are reported to the coach in the batch notification (wording:
-`FeatureDecriptions/Email templates Needed:`).
+`FeatureDecriptions/Email templates Needed:`). **`CHECKED_IN`** lines are shown on the save
+status only, never emailed, and the review before saving lists them as kept (owner, 2026-11-21).
 
 ### The coach sees whether it finished
 
 The schedule page reads the latest batch's header, refreshing while it applies, and shows whether
-it is applying, emailing families, done, stuck for over an hour, or has `LESSON_PASSED` lines. The
+it is applying, emailing families, done, stuck for over an hour, or has `LESSON_PASSED` or `CHECKED_IN` lines. The
 states' wording: `FeatureDecriptions/C_Coach Schedule Save Status.md` (moved 2026-11-08).
 
 ### Change-batch records
@@ -1000,8 +1050,16 @@ product: see `FeatureDecriptions/cancelation.md`, `FeatureDecriptions/C_Client M
   leave the booking page, as for any time off. The coach can rename or delete it like any time off.
   - **Inside a special schedule**, those dates in it become *no lessons* and the rest of it stays;
     dates already in a time off are already empty. A cancel never shows an overlap error.
-  - **Families get the *cancelled by the coach* email**, not the schedule-change one: the batch
-    records `cancelledBy = COACH` with `batchSource` `DAY` or `WEEK`.
+  - ~~**Families get the *cancelled by the coach* email**, not the schedule-change one: the batch
+    records `cancelledBy = COACH` with `batchSource` `DAY` or `WEEK`.~~ *Since 2026-11-21 (owner,
+    I35): families get the **schedule-change email**, which reads like the cancel email ("Cancelled:
+    Mia's lesson on …", "Coach Dana can't teach …", "Book another time") whenever it carries only
+    cancellations. The batch records `cancelledBy = SCHEDULE_CHANGE` with `batchSource` `DAY` or
+    `WEEK`. The time off's write also sets off `consumer-schedule-change`; whichever run cancels a
+    lesson first, its family gets one email, and the coach is told the count read before saving.*
+    *2026-11-23: the request's run and the consumer's take the coach's lease in turn (§9,
+    "Execution"), so the first applies the whole cancel, one batch and one email per family; usually
+    that's the request's, so the coach's page shows the lessons cancelled when it reloads.*
   - **Rest of the week starts now:** lessons that have started or finished keep their attendance and
     payment; the time off covers only what hasn't started.
 - **Only *this lesson* asks release or hold** (seats move to `CANCELLED#`, and the lesson time
@@ -1032,7 +1090,7 @@ product: see `FeatureDecriptions/cancelation.md`, `FeatureDecriptions/C_Client M
   - **A cancel from the check-in list always confirms, even for one lesson.** The dialog names the
     lesson (skater, date, time), puts its confirm button away from where the original tap landed,
     keeps the lesson if dismissed, and holds the release-or-hold choice.
-- Both surfaces write the same records with `cancelledBy = COACH`.
+- Both surfaces write the same records: `cancelledBy = COACH` for one lesson, `SCHEDULE_CHANGE` for a day or the week (I35).
 
 ---
 
@@ -1124,6 +1182,9 @@ happens (§18).
 - **`paidVia`** (how the client paid): one of the payment types the coach has switched on, or
   *Other*; optional, editable afterwards, readable only on the coach path. A waived lesson has
   none. Stored on the seat, so turning a type off later doesn't change past records.
+- **`paidViaOther`** (ADR-003, amended 2026-11-12): with `paidVia` = `OTHER` only, the coach's
+  optional note of what it was ("Zelle"). Free text, trimmed, at most 40 characters, no control
+  characters. Removed whenever `paidVia` isn't `OTHER`, and on undo or waive. Coach-only on screen.
 - **A lesson dated before January 1 of last year is view only** (owner, 2026-11-15 and
   2026-11-16; ADR-030 amended; Batch 27): it can't be marked paid, have `paidVia` changed or be
   undone, because the financial page reads only this year's and last year's lessons. The server
@@ -1222,13 +1283,13 @@ ADR-018, ADR-021, ADR-023, ADR-026, ADR-031 d14, ADR-033.*
   2026-11-17), so a refused address never fills a dead-letter queue.
 - **Emails to the coach about their own account and lessons go to `loginEmail`**: the morning email
   and the weekly unpaid reminder (and, from Phase 2, the daily report).
-- Coach-authored free text (`paymentInstructions`, block names) is HTML-escaped.
+- Coach-authored free text (`paymentInstructions`, block names, `paidViaOther`) is HTML-escaped.
 
 ### Per message
 
 | Message | To | When | Rule |
 |---|---|---|---|
-| Booking confirmation | Family | Each seat becoming `BOOKED` | Guard `confirmationSent` on the seat |
+| Booking confirmation | Family | A booking request's marker (one email for the request's seats; a series is one line: start, how often, end date; 2026-11-25) | Guard `confirmationSent` on each seat |
 | Day-of reminder | Family | ~7:00am | ~~**One per lesson per skater**, no digest.~~ **One per family per coach per day**, listing each of that family's lessons with that coach (owner, 2026-11-13, G-37; per coach because each family email carries its coach's `Reply-To`). Guard `remindedOn` on every seat in it, keyed on (seat, date): all are claimed before sending and given back if it isn't accepted |
 | Coach's morning email | Coach | ~7:00am, only if the coach has lessons that day | Lists the day's lessons and links to the rinkside page (a plain link, no sign-in token). Same job as the day-of reminder. Guard `morningEmailSentOn` keyed on (coach, date). No off switch in MVP |
 | Payment reminder | Family | `CheckInRecorded` | The seat's amount and the coach's `paymentInstructions`. One per lesson |
@@ -1240,12 +1301,30 @@ ADR-018, ADR-021, ADR-023, ADR-026, ADR-031 d14, ADR-033.*
 | Business-email confirmation link | Coach | New business email | |
 
 **Routing by actor:** `COACH` and `SCHEDULE_CHANGE` batches go to each affected family; `CLIENT`
-batches go to the coach (late ones only); `NO_ANSWER` batches go to the staying family.
+batches go to the coach (late ones only)~~; `NO_ANSWER` batches go to the staying family~~ *(no longer written, 2026-11-23, I36)*.
 
 **Notification state** on each line: `notificationStatus`, `notifiedAt`, `channels`,
 `failureReason`. The notifier reads the batch's `EXECUTED` lines, groups by family, sends, stamps
 that family's lines; families already `SENT` are skipped on a retry; `SKIPPED` lines aren't
-notified.
+notified. *2026-11-21 (state-machine review, `docs/tla/ChangeNotifier.tla`):* before sending, the
+notifier claims the family's first line (`PENDING`, only if it has no status), so two deliveries
+of the same event can't both send; a family whose first line has any status is skipped. `FAILED`
+now means SES refused the message (`MessageRejected`), which is final; any other failure gives the
+claim back and fails the event, so it is retried and, after that, replayed from the dead-letter
+queue. The same rule holds for every email guard (`docs/tla/EmailGuard.tla`). *2026-11-23 (owner,
+after a code review):* the claim carries `claimedAt`. A run that finds a claim under 2 minutes old
+fails, so it is retried, since that run may still be sending; a claim older than that (the
+notifier times out after 1) belongs to a run that stopped mid-send and is taken again. So a family
+is never left untold, but a run that stopped after SES took the email can mean a second copy.
+*Also 2026-11-23 (`docs/tla/EmailGuard.tla`):* **every other email guard works the same way.** The
+seat guards (`confirmationSent`, `paymentReminderSent`, `inviteEmailSent`, `joinedEmailSent`,
+`joinedHostEmailSent`), the dated ones (`remindedOn`, `settleReminderSentOn`, `morningEmailSentOn`),
+an ended invitation's `emailSent` and `pendingLeave.emailSent` are claimed as
+`PENDING@<scope>@<claimed at>` and take their sent value only once SES has taken the email. A fresh
+`PENDING` claim fails the run so it's retried; one older than the claiming function's timeout (2
+minutes for the consumers, 6 for the reminder jobs, which time out after 5) is taken again. Before
+this, a run that stopped between its claim and SES's answer left the guard set and the email was
+never sent.
 
 ### The coach's late-cancellation SMS (the only SMS in MVP)
 
@@ -1276,7 +1355,7 @@ notified.
 | `sched-unpaid-reminder` | Weekly, Monday morning | §12. Threshold 7 days; lists every Monday until settled. |
 | `sched-drift-check` | Nightly | §19. Reads only; finishes a stuck batch through `consumer-schedule-change`. |
 | `sched-lesson-roller` | Nightly | Creates missing lesson times up to the end of the booking window plus 12 months. |
-| `sched-deadline-sweep` | **Hourly** | Queries GSI4 for what's due, **re-checks each record**, acts, sets the next deadline or removes it. Its cancellations go through a change batch with `cancelledBy = NO_ANSWER`. |
+| `sched-deadline-sweep` | **Hourly** | Queries GSI4 for what's due, **re-checks each record**, acts, sets the next deadline or removes it. ~~Its cancellations go through a change batch with `cancelledBy = NO_ANSWER`.~~ *Since 2026-11-23 (I36) it only expires invitations and cancels nothing.* |
 | `sched-year-close` | **January 1–7**, 8:00am in the launch time zone (after midnight everywhere a coach can be) | §12, 2026-11-16. For every coach whose year has closed, saves last year's figures (`CLOSEDYEAR#<year>`) unless already saved. Safe to run twice. *Runs in `sched-lesson-roller`'s function, as a second Scheduler rule, so there are still sixteen functions (Batch 26; owner, 2026-11-16).* |
 
 - **The end-of-day report is Phase 2** (owner, 2026-11-11; §24). In MVP a lesson with no
@@ -1294,7 +1373,7 @@ notified.
 
 ## 15. Sign-in and sessions
 
-*Sources: ADR-016 d3–4 (amended 2026-11-06 and 2026-11-09), ADR-023 d2, d4–7, d9–11.*
+*Sources: ADR-016 d3–4 (amended 2026-11-06 and 2026-11-09), ADR-023 d2, d4–7, d9–11 (amended 2026-11-25: revocation).*
 
 - **BladeBook's own sign-in forms, talking to Cognito directly** (ADR-023 d11, 2026-11-09). Every
   page that asks for an email, password or code is BladeBook's own: creating the account,
@@ -1318,13 +1397,33 @@ notified.
   token without `Coach` with 403. The `coach-tenant` role then confines the request to that
   coach's partition (§16).
 - **`api-client` requires the `Client` group** on every route, in the same kind of shared check,
-  and refuses a token without it with 403 (ADR-023 d7). A coach's token can't use the family
-  website's routes.
+  and refuses a token without it with 403 (ADR-023 d7). A token from the coach app client can't use
+  the family website's routes.
+- **A signed-out session stops working at once** (owner, 2026-11-25; ADR-023). The websites send the access token in
+  `X-BladeBook-Access` beside the ID token. After the checks above, each API verifies it (signature, `token_use =
+  access`, its own app client's `client_id`, the same `sub` as the ID token) and calls Cognito's `GetUser` with it: a
+  revoked, missing or mismatched one gets **401**; Cognito unreachable or throttled gets **503**, never a pass. *Log
+  out*, the three-wrong-passwords sign-out (I33) and Cognito's own global sign-outs all count. A *Log out* with no
+  signal can't reach Cognito; that token lives until it expires.
 - **These checks cover every route that needs a sign-in.** `api-client`'s coach-code lookup
   before sign-up and `/health` take no token (ADR-023 d7, amended 2026-10-24).
 - **A new account gets its group when its email is confirmed** (ADR-023 d10): a Cognito
   post-confirmation trigger adds `Coach` for the coach app client and `Client` for the family
   app client, and the website refreshes its tokens before the first signed-in request.
+- **A coach who is also a parent** (owner, 2026-11-26 and 2026-11-30; ADR-023): one account in both
+  groups. Each website's sign-in opens its own side, and neither website links to the other. A coach
+  signing in on the family website is asked whether they are also signing up as a skater; on Yes, a
+  Cognito **post-authentication trigger** adds `Client`, only when the sign-in carries that note and came
+  through the family app client. It runs on every sign-in,
+  so it returns at once without the note; its errors page the owner (§19), and its cold start is
+  measured on dev before it is built on. `auth-post-confirmation` takes this slot too and tells the two jobs apart by `triggerSource`
+  (owner, 2026-11-30; `FeatureDecriptions/Coach Who Is Also a Parent.md`).
+  *Amended 2026-11-30 (owner): it works in both directions.* A family signing in on the coach website is asked whether
+  they are also signing up as a coach; on Yes the trigger adds `Coach`, and the coach sign-up's profile step opens
+  (§4). The trigger no longer checks "has `Coach` and not `Client`": with the note it adds the group for the app client
+  signed in through, the same rule as post-confirmation, so it keeps its one permission. Adding a group the account
+  already has changes nothing, and either group is open to anyone who signs up. When coach sign-up gains its licence
+  gate, this path must pass it too (ADR-016).
 - **One code email for everything Cognito sends** (ADR-016, amended 2026-11-06): sign-up, forgot
   password and a changed email all get Cognito's built-in verification message. There is **no
   custom message trigger**, so the email names no coach or family and states no expiry.
@@ -1408,6 +1507,11 @@ notified.
     every key in the partition** (IAM can't hide `PK`/`SK`), so no listed attribute identifies a
     person on any item type, and **the family's own seat details are read from GSI1** (owner,
     2026-11-17).
+    *Note 2026-11-30 (owner): the booking, joined and ended markers' keys hold a family's `clientId` (their Cognito
+    user ID), so the family role could list other families' IDs if `api-client`'s own checks failed. A family that
+    invited another could then match that family's ID through the `inviteId` and count its booking requests at the
+    coach over 30 days, never their dates or names. Accepted: no route returns other families' keys, and moving the
+    ID out of the key would change how the markers are matched.*
     **It fails closed.**
   - **coach's partition, writes**: `PutItem`, `UpdateItem`, `DeleteItem`, `ConditionCheckItem`,
     `ReturnValues` held to `NONE` — applies to `PENDING` sessions too. The booking's
@@ -1520,6 +1624,10 @@ same coach (held by `LinkedSkater` and the ownership condition).
   `x-bladebook-viewer-ip`, and writes them before any response body. A line is JSON: time,
   request ID, source, role, actor, `relationship` when known, operation, the IDs by kind, and the
   field names. Security events (a family's never-linked ask) are lines too, `security:<what>`.
+  *2026-11-23 (owner, after a code review):* a consumer or job run that fails part-way still writes
+  its line, with the operation ending `:failed` (`StudentChanged:failed`): it may have read the
+  fields it names before failing, or none of them. If the line itself can't be written, the run's
+  own error is the one reported, carrying the logging error with it.
 - **A family line carries `clientRelationship` when the request already read the family's
   account**, and leaves it out otherwise: no extra read to fill it (owner, 2026-11-17, I21).
 - **Scheduled jobs log one aggregate line per run** (job, date, counts by type, field names once).
@@ -1562,6 +1670,9 @@ same coach (held by `LinkedSkater` and the ownership condition).
 | Booking, schedule editing | Hours | No |
 | Check-in | A day | No |
 
+*Amended 2026-11-30:* one client's 500 still doesn't page, but sustained server errors across the API
+(5 or more 5xx in each of 2 running 5-minute periods) now do — see "What pages" below (ADR-010 d4).
+
 ### Every event consumer
 
 - **A dead-letter queue, a depth alarm and a redrive decision**, plus an **idempotency guard**:
@@ -1569,10 +1680,11 @@ same coach (held by `LinkedSkater` and the ownership condition).
 | Consumer | Guard | When its queue fills |
 |---|---|---|
 | `consumer-change-notifier` | `notificationStatus` | Replay at once (pages) |
-| `consumer-schedule-change` | Event-derived keys and the plan | **Reconcile, never replay** (pages) |
+| `consumer-schedule-change` | Event-derived keys and the plan; the coach's lease (`SCHEDULE#APPLYING`, 2026-11-23) | **Reconcile, never replay** (pages) |
 | `consumer-booking-confirmation` | `confirmationSent` | Replay |
 | `consumer-payment-reminder` | `paymentReminderSent` | Replay |
-| `consumer-student-link`, `consumer-family-sync`, `consumer-invite` | Idempotent by construction | Replay |
+| `consumer-student-link` | `declineEmailAt` on the family's link, which goes after the email (2026-11-23) | Replay |
+| `consumer-family-sync`, `consumer-invite` | Idempotent by construction | Replay |
 | `sched-day-reminder` | `remindedOn`, `morningEmailSentOn` | **Discard** once the date has passed |
 | `sched-unpaid-reminder` | `settleReminderSentOn` | Discard |
 | `sched-drift-check` | Read-only | Discard |
@@ -1613,17 +1725,17 @@ times and seats in that window.
   morning's run catches up, since it's safe to run twice). ~~It pages if no run has completed by
   **January 7**, its last day.~~ *It doesn't page: the dashboard shows each January morning's run, and a
   missed year close is run by hand, since it's safe to repeat (owner, 2026-11-18, I28).*
-- **What pages:** SES bounce rate approaching 5% or complaint rate approaching 0.1%; the
+- **What pages:** SES bounce rate approaching 5% or complaint rate approaching 0.1%; *the first email SES refuses, or any email with no sending address (2026-11-21: either usually means every email is refused, and neither is a bounce)*; the
   notifier's and the schedule-change consumer's queue depth above 0; a batch the drift check
   couldn't finish (§19); a lesson that should have been cancelled and wasn't; the 7am reminder not firing; the
-  sweep or roller as above; **an `auth-post-confirmation` error** (an account left with no group, I27); **DynamoDB Streams iterator age climbing** on the archiver, and
-  on the Pipe its dead-letter queue and its failed runs (EventBridge Pipes publishes no iterator age; I28); the link-check alarms (§16); the up-check; a dev scanner finding.
+  sweep or roller as above; **an `auth-post-confirmation` error** (an account left with no group, I27); *(owner, 2026-11-30, not built yet) **a post-authentication error** in the same function, on an alarm of its own, since it means sign-ins are failing;* **DynamoDB Streams iterator age climbing** on the archiver, and
+  on the Pipe its dead-letter queue and its failed runs (EventBridge Pipes publishes no iterator age; I28); the link-check alarms (§16); the up-check; *the API answering with server errors: 5 or more 5xx in each of 2 running 5-minute periods, a starting value (owner, 2026-11-30; ADR-010, amended; one 5xx and any 4xx don't page)*; a dev scanner finding.
 - **Pages go by SNS to the owner's phone**, never email. *Until the account can send US texts (owner,
   2026-11-18, I26):* US texts need a registered toll-free sender number, which the owner registers when
   ready. Until it's approved, the paging topic **also emails** the owner; the email is removed once texts
   work. The phone number and the address are **deploy-time settings, never in the repo**, like the test
   mailbox.
-- Everything else is a morning dashboard read.
+- Everything else is a morning dashboard read. *The dashboard also shows the API's 4xx, 5xx and latency, and `api-coach`'s and `api-client`'s errors and throttles (2026-11-30, Batch 32). No X-Ray tracing for now (owner, 2026-11-30; ADR-010).*
 - **Alarms live in production permanently.** In dev they are switched on only to prove they fire.
 
 *How they're built (Batch 17b, piece 7):* `infra/lib/alarms.ts`. Two differences from the first draft of
@@ -1637,6 +1749,18 @@ drift check reporting a missing year close from January 7) was weighed and set a
 
 **The Pipe (Streams → bus) has its own failure destination**, ~~and its stream iterator age is
 alarmed~~ *alarmed, with its failed runs (I28)*: if it stalls, no consumer runs and no consumer alarm fires.
+
+### Following a request
+
+*Owner, 2026-11-30 (ADR-010 d8; Batch 32).* No X-Ray. A **correlation ID** follows each request instead:
+API Gateway's request ID, written as `requestId` on every item the API writes, so the stream's new image
+carries it to the consumer. A scheduled job or operator command uses its Lambda request ID with its name in
+front (`sched-drift-check:<id>`). A consumer writing items keeps the triggering record's ID. Every log line is
+JSON: time, level, function, `requestId`, event type, internal IDs only (coach, family, seat, batch) and the
+message, with the denylist kept (*amended 2026-11-30:* payment handles are on the denylist too, Open-Pending §9). Every error body carries the `requestId`; on a server or unexpected error
+the coach website shows its first 8 characters as a reference; the family website doesn't. A repeated
+identical save now produces a stream record, so a rule meant for a real change compares that field's old and
+new images.
 
 ### Checks on production
 
@@ -1685,6 +1809,7 @@ alarmed~~ *alarmed, with its failed runs (I28)*: if it stalls, no consumer runs 
 | Change batch header | With its lines | **Never earlier than its latest line** (only ever raised) |
 | Closed year's figures (`CLOSEDYEAR#`) | Never | Account lifecycle (2026-11-16; Phase 2's past years read them) |
 | Payment correction (`PAYCORRECTION#`) | Written | Lesson-record window (16 months). Once its year is saved, nothing reads it |
+| Booking, joined and ended markers (`BOOKED#`, `JOINED#`, `ENDED#`) | Written | 30 days, then archived like any expired item: each records who booked, joined or ended what, and when (owner, 2026-11-30) |
 | Recurrence header | Written, and when its end date moves | `endDate` + lesson-record window (16 months) |
 | Rejected `PENDING` skater | — | **Deleted immediately** |
 | Profiles, links, `SKATER#`, `CODE#`, default schedule | Never | Account lifecycle; erasure on request from Phase 2 |
@@ -1692,7 +1817,8 @@ alarmed~~ *alarmed, with its failed runs (I28)*: if it stalls, no consumer runs 
 - **Every window holding lesson or payment records is the lesson-record window, 16 months** (owner,
   2026-11-17), and never less. It is not the three-month booking window (§7). **The date-override
   window is 30 days.** The other windows (`SEATEND#`, cancellation and re-price lines) have no value
-  until the legal review, so those items get no `expiresAt` and are kept.
+  until the legal review, so those items get no `expiresAt` and are kept. *Note 2026-11-30 (owner): the markers are
+  the exception, with a fixed 30-day window from when they are written (2026-11-25); the archive keeps them.*
 - **History screens say** lessons settled more than *N* months ago are archived and can be
   requested, *N* read from the retention setting.
 - **`consumer-ttl-archiver`** reads the stream, matches **only TTL removals** (`REMOVE` by the
@@ -1834,6 +1960,10 @@ database-gate tests; reproducing an incident (masked build).
   written by hand**.
 - **Playwright, two flows only:** (1) book a lesson end to end; (2) save a schedule change that
   cancels bookings. Flow 2 is also the post-deploy check (§19).
+- **Each API's OpenAPI document is generated and checked** (owner, 2026-11-25; ADR-013): springdoc-openapi 3.1.1 as
+  a test dependency only (never in a Lambda package; CI checks), one committed file per API in `docs/api/`, keys
+  sorted and local-profile routes left out. A test per API generates it and **fails the build if it differs from the
+  committed file**; `-Dopenapi.update=true` rewrites it. Public, like the repository. ZAP reads it (§23).
 - **Database-gate tests run against real AWS (dev)**, never DynamoDB Local (which ignores IAM),
   from `docs/runbooks/database-gate-tests.md`, **against dev's real table and tenant roles**
   (read from the stack's outputs), with the test records in the seed file and, in dev only, a
@@ -1855,7 +1985,7 @@ database-gate tests; reproducing an incident (masked build).
   money arithmetic; `requireActive` outcomes, the ownership condition, the `LinkedSkater`
   ArchUnit rule, the security event's content; each session limit and that a refreshed token
   keeps `auth_time`; every `api-coach` route, rinkside included, refuses no token and a `Client`
-  token (403), and every `api-client` route refuses a `Coach` token (403); each API refuses a token from the other website's app client (403), even with the right group (ADR-023 d9); the rinkside queue (survives reload, duplicate dropped, failed stays
+  token (403), and every `api-client` route refuses a `Coach` token (403); each API refuses a token from the other website's app client (403), even with the right group (ADR-023 d9); `auth-post-confirmation` gives a confirmed account `Coach` only through the coach app client and `Client` only through the family app client, and nothing in the request changes it (ADR-023 d10); *its post-authentication job (not built) does the same only with the note, returns at once without it, and neither trigger's event can take the other's job (2026-11-30)*; a revoked access token gets 401 on every route, and Cognito unavailable gets 503, never a pass (ADR-023, 2026-11-25); the rinkside queue (survives reload, duplicate dropped, failed stays
   visible, future time rejected, both outcomes); no recorded outcome is never a no-show (Payments, the lesson list and the
   unpaid reminder); multi-coach (per-coach `linkStatus`, clash warning, one coach's failure, a
   contact change reaching every coach); shared lessons (a seat never in another family's
@@ -1906,6 +2036,16 @@ database-gate tests; reproducing an incident (masked build).
      (owner, 2026-11-17, I13; ADR-032).
 - **Building dev by hand** with `build-dev` and the owner's Identity Center sign-in is allowed
   before that setup exists.
+- **Security scanning** (owner, 2026-11-25; ADR-032; Batch 30):
+  1. **secret scanning with push protection** on the repository;
+  2. **Dependabot alerts and security updates** for Maven, both npm projects and the pinned actions; its pull
+     requests pass the usual checks and the owner merges them;
+  3. **CodeQL (SAST)** in its default setup on every pull request and merge into `main`; `main`'s ruleset blocks a
+     merge on a high or critical finding;
+  4. **ZAP (DAST) against dev only, never production**: seed data only, never a masked build; signed in as the test
+     coach and family and signed out; firewall off, then on once. Before launch and before any release that changes
+     sign-in, the database gate, the firewall or a route's access checks. Run from the owner's machine; reports
+     never committed or put in a public run log. High and critical findings are fixed before that release.
 
 ---
 
@@ -1966,6 +2106,9 @@ technical.*
 - Deleting a skater's data on request (erasure): choosing between the two drafts in `docs/deletion/`,
   reaching the table, the archive, the monthly backups and every coach the skater had, plus the
   erased-ID list a restore re-applies (owner, 2026-10-20).
+- **Closing an account** (owner, 2026-11-30): MVP has no way for a coach or a family to close
+  their account. Designed with it: what closing one side does to the other for an account that is
+  both a coach and a family (question 8 in `FeatureDecriptions/Coach Who Is Also a Parent.md`).
 - In-app payments; waitlists and packages; coach analytics; multi-timezone scheduling (one rule per
   timezone).
 
@@ -2010,7 +2153,7 @@ technical.*
 **Operations**
 
 - The restore runbook (decided in outline, not written).
-- Correlation IDs from API Gateway through the bus.
+- ~~Correlation IDs from API Gateway through the bus.~~ *Decided 2026-11-30 (§19, ADR-010 d8).*
 - What CloudTrail records for reads of a CloudWatch Logs group.
 - Operator alert SMS on its own SNS topic and configuration set; whether it needs 10DLC
   registration.

@@ -1,0 +1,45 @@
+sequenceDiagram
+    participant F as Family (web)
+    participant C as Coach (website or rinkside)
+    participant AC as api-client λ
+    participant AK as api-coach λ
+    participant DB as DynamoDB
+    participant Bus as EventBridge
+    participant N as Change notifier λ
+    participant SES as SES
+    participant SNS as SNS
+    alt family cancels (ADR-009 d2, d4)
+        F->>AC: cancel one lesson, or a recurrence change —<br/>end earlier, reduce frequency, cancel all future
+        Note over F,AC: confirm first - MVP wording "Bookings cancelled within 24 hours may incur<br/>a late cancellation fee" (ADR-009 d2). A recurrence change also names<br/>each occurrence inside requiredNoticeHours (d4)
+        AC->>DB: CHANGEBATCH#35; header cancelledBy = CLIENT, each SEAT#35; moved to a CANCELLED#35; line<br/>(cancelledBy, cancelledAt, noticeHours) if clientId = caller (ADR-024 d1),<br/>seatsTaken drops, lesson time OPEN when its last seat goes (ADR-031 d2, d8)
+        Note over AC,DB: a shared lesson - in time, the lesson time records a pending leave<br/>(keep or cancel?) - late, nothing is asked (§6.9)
+        Note over AC,DB: the other seat still INVITED - the caller's own invitation, so the cancel ends it<br/>WITHDRAWN in the same transaction (invitedByClientId = caller, ADR-031 d5).<br/>Once accepted it is BOOKED and theirs - the cancel is an ordinary leave (ADR-033 d4).<br/>The other family's seat is never touched
+        Note over AC,DB: Phase 2 - a late line gains payment fields and GSI3 (ADR-015 d1a, d4)
+    else coach cancels (ADR-009 d5, d5a)
+        Note over C: rinkside with no signal - cancel is disabled,<br/>"Cancelling needs a connection" (d5a)
+        C->>AK: cancel one lesson - release or hold (d5)<br/>(a day or the rest of the week is time off instead, I24: see §6.5)
+        opt more than one lesson, or any cancel from the check-in list
+            AK-->>C: preview or confirmation - names the lessons,<br/>says families will be emailed (d5a, d8)
+            C->>AK: accept
+        end
+        Note over AK: skip lessons already started, CHECKED_IN or NO_SHOW (d7)
+        AK->>DB: header cancelledBy = COACH, every seat moved to a CANCELLED#35; line, and per lesson time<br/>release = back to OPEN, hold = lessonStatus HELD with no seats (ADR-031 d1)
+    end
+    Note over AC,DB: one lesson - header, lines, seat deletes and lesson-time update in one transaction,<br/>all EXECUTED. Several - one transaction per lesson time, header marked EXECUTED last (ADR-010 d5d, d5f)
+    DB->>Bus: (stream) LessonsChanged - the header reaching EXECUTED
+    Bus->>N: route (one event per batch)
+    N->>DB: read the batch header and its EXECUTED lines
+    alt cancelledBy = COACH (ADR-009 d9)
+        loop each affected client not yet SENT
+            N->>SES: one email - lessons cancelled, link to book another time,<br/>Reply-To the coach (client SMS is Phase 2)
+            N->>DB: stamp notificationStatus on that client's lines
+        end
+    else cancelledBy = CLIENT, inside requiredNoticeHours (amended 2026-10-08)
+        N->>SES: email the coach
+        opt coach ticked smsCancellationAlerts (MVP)
+            N->>SNS: one text - "BladeBook: Mia R. cancelled Tue 14 Oct 4:00pm. See email."
+        end
+        N->>DB: stamp notificationStatus
+    else cancelledBy = CLIENT, with enough notice
+        Note over N: nobody is told - the family already knows
+    end

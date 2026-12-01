@@ -2,6 +2,7 @@ package com.bladebook.api.client.controller;
 
 import com.bladebook.api.client.LocalDynamo;
 import com.bladebook.api.client.security.TestTokenStub;
+import com.bladebook.core.auth.SessionCheck;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.ScheduleRepository;
@@ -87,6 +88,10 @@ class BookingApiTest {
                 .header("Content-Type", "application/json");
         if (bearer != null) {
             b.header("Authorization", "Bearer " + bearer);
+            String access = stub.accessToken(bearer);
+            if (access != null) {
+                b.header(SessionCheck.HEADER, access);
+            }
         }
         HttpResponse<String> r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
         return new Res(r.statusCode(), r.body().isEmpty() ? JSON.createObjectNode() : JSON.readTree(r.body()), r.body());
@@ -197,6 +202,11 @@ class BookingApiTest {
         Res page = call("GET", "/api/client/booking?coachId=" + dana.coachId() + "&studentId=" + ava, token, null);
         assertThat(page.body().get("times").get(0).get("free").asBoolean()).isFalse();
         assertThat(page.body().get("familyLessons").get(0).get("studentName").asString()).isEqualTo("Ava Park");
+        JsonNode skaters = page.body().get("skaterLessons");
+        assertThat(skaters).hasSize(1);
+        assertThat(skaters.get(0).get("startTime").asString()).isEqualTo("10:00");
+        assertThat(skaters.get(0).get("durationMinutes").asInt()).isPositive();
+        assertThat(skaters.get(0).get("coachId").asString()).isEqualTo(dana.coachId());
     }
 
     @Test

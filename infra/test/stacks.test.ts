@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { Match } from 'aws-cdk-lib/assertions';
 import { CONSUMERS, EVENT_PATTERNS, INVITE_ATTRIBUTES, PIPE_DETAIL_TYPE, PIPE_FILTER, PIPE_SOURCE } from '../lib/consumers.ts';
 import { DATA_BUCKETS, dataBucketPattern, dataDenyStatements, LOG_READS, OBJECT_READS, TABLE_READS } from '../lib/data-deny.ts';
+import { EMAIL_REFUSED_LINE, SESSION_CHECK_UNAVAILABLE_LINE, THRESHOLDS } from '../lib/alarms.ts';
 import { templateFiles } from '../lib/email.ts';
 import { JOBS } from '../lib/jobs.ts';
 import { testAccounts } from '../lib/test-accounts.ts';
@@ -651,13 +653,14 @@ describe('email (ADR-MASTER §13; §2, I9)', () => {
       assert.ok(!JSON.stringify(r.Properties.Policies ?? []).includes('ses:'));
     }
   });
-  test('api-coach is told the sending addresses; production has none until its email domain is chosen', () => {
-    const coach = Object.values(dev.app.findResources('AWS::Lambda::Function'))
-      .find((f) => String(f.Properties.FunctionName).endsWith('-api-coach'))!;
-    assert.equal(coach.Properties.Environment.Variables.BLADEBOOK_MAIL_FROM, 'lessons@dev.bladebook.org');
-    assert.equal(coach.Properties.Environment.Variables.BLADEBOOK_MAIL_NOREPLY, 'no-reply@dev.bladebook.org');
-    prod.app.resourceCountIs('AWS::SES::Template', 0);
-    assert.deepEqual(ses(policies(prod.app, /ApiCoachRole/)), []);
+  test('api-coach is told the sending addresses, in each environment its own', () => {
+    // Production can't be built without an email domain (2026-11-21); the tests stand one in until Batch 29.
+    for (const [t, domain] of [[dev.app, 'dev.bladebook.org'], [prod.app, 'bladebook.org']] as const) {
+      const coach = Object.values(t.findResources('AWS::Lambda::Function'))
+        .find((f) => String(f.Properties.FunctionName).endsWith('-api-coach'))!;
+      assert.equal(coach.Properties.Environment.Variables.BLADEBOOK_MAIL_FROM, `lessons@${domain}`);
+      assert.equal(coach.Properties.Environment.Variables.BLADEBOOK_MAIL_NOREPLY, `no-reply@${domain}`);
+    }
   });
 });
 
@@ -697,14 +700,15 @@ function rec(eventName: string, pk: string, sk: string, newImage?: Image, oldIma
 }
 
 const SEAT = 'SEAT#2026-11-23#06:00#s1';
+const MARKER = 'BOOKED#f#11111111-1111-4111-8111-111111111111';
 /** Each event's records: the ones it must match, and near misses it mustn't. */
 const SAMPLES: Record<string, { match: object[]; miss: object[] }> = {
   LessonBooked: {
-    match: [rec('INSERT', 'COACH#c', SEAT, { seatStatus: 'BOOKED' }),
-      rec('MODIFY', 'COACH#c', SEAT, { seatStatus: 'BOOKED' }, { seatStatus: 'INVITED' })],
-    miss: [rec('MODIFY', 'COACH#c', SEAT, { seatStatus: 'BOOKED' }, { seatStatus: 'BOOKED' }),
-      rec('INSERT', 'COACH#c', SEAT, { seatStatus: 'INVITED' }), rec('REMOVE', 'COACH#c', SEAT, undefined, { seatStatus: 'BOOKED' }),
-      rec('INSERT', 'COACH#c', 'SEATEND#2026-11-23#06:00#s1#t', { seatStatus: 'BOOKED' })],
+    match: [rec('INSERT', 'COACH#c', MARKER, { clientId: 'f' }), rec('MODIFY', 'COACH#c', MARKER, { clientId: 'f' }, { clientId: 'f' })],
+    miss: [rec('REMOVE', 'COACH#c', MARKER, undefined, { clientId: 'f' }),
+      rec('INSERT', 'COACH#c', SEAT, { seatStatus: 'BOOKED' }),
+      rec('MODIFY', 'COACH#c', SEAT, { seatStatus: 'BOOKED' }, { seatStatus: 'INVITED' }),
+      rec('INSERT', 'CLIENT#f', MARKER, { clientId: 'f' })],
   },
   CheckInRecorded: {
     match: [rec('MODIFY', 'COACH#c', SEAT, { seatStatus: 'CHECKED_IN' }, { seatStatus: 'BOOKED' })],
@@ -737,8 +741,11 @@ const SAMPLES: Record<string, { match: object[]; miss: object[] }> = {
   SharedLessonChanged: {
     match: [rec('MODIFY', 'COACH#c', SEAT, {}, {}), rec('INSERT', 'COACH#c', 'SEATEND#2026-11-23#06:00#s1#t', {}),
       rec('MODIFY', 'COACH#c', 'LESSON#2026-11-23#06:00', { pendingLeave: { leaveId: 'l1' } }, {}),
-      rec('MODIFY', 'COACH#c', 'LESSON#2026-11-23#06:00', {}, { pendingLeave: { leaveId: 'l1' } })],
-    miss: [rec('MODIFY', 'COACH#c', 'LESSON#2026-11-23#06:00', {}, {}), rec('MODIFY', 'CLIENT#f', 'SEAT#x', {}, {})],
+      rec('MODIFY', 'COACH#c', 'LESSON#2026-11-23#06:00', {}, { pendingLeave: { leaveId: 'l1' } }),
+      rec('INSERT', 'COACH#c', MARKER, { clientId: 'f' }), rec('INSERT', 'COACH#c', 'JOINED#f#i1', { clientId: 'f' }),
+      rec('INSERT', 'COACH#c', 'ENDED#f#i1#DECLINED', { clientId: 'f' })],
+    miss: [rec('MODIFY', 'COACH#c', 'LESSON#2026-11-23#06:00', {}, {}), rec('MODIFY', 'CLIENT#f', 'SEAT#x', {}, {}),
+      rec('REMOVE', 'COACH#c', MARKER, undefined, { clientId: 'f' }), rec('REMOVE', 'COACH#c', 'JOINED#f#i1', undefined, { clientId: 'f' })],
   },
 };
 
@@ -751,8 +758,10 @@ describe('the event backbone (ADR-MASTER §2, §3, I6)', () => {
     }
   });
   test('no event matches another event\'s records unless both consumers want them', () => {
-    // A booked seat is also a shared-lesson seat change: consumer-invite checks for a partner. Nothing else overlaps.
-    const allowed = new Set(['LessonBooked>SharedLessonChanged', 'CheckInRecorded>SharedLessonChanged']);
+    // A checked-in seat is also a shared-lesson seat change: consumer-invite checks for a partner. A booking marker goes to
+    // both the confirmation and consumer-invite (the booking's invitation). Nothing else overlaps.
+    const allowed = new Set(['CheckInRecorded>SharedLessonChanged', 'LessonBooked>SharedLessonChanged',
+      'SharedLessonChanged>LessonBooked']);
     for (const [owner, { match }] of Object.entries(SAMPLES)) {
       for (const r of match) {
         for (const other of Object.keys(EVENT_PATTERNS)) {
@@ -953,15 +962,47 @@ describe('the alarms (ADR-MASTER §16, §19; I25, I26)', () => {
   test('production pages on what §19 lists, each through the one paging topic', () => {
     assert.deepEqual(alarmNames(prod.app), [
       'archiver-behind', 'change-notifier-queue', 'day-reminder-missed', 'drift-check-missed', 'drift-finish-failed',
-      'drift-missed-cancellation', 'never-linked-a-day', 'never-linked-one-family', 'pipe-failing', 'pipe-queue',
+      'drift-missed-cancellation', 'email-refused', 'never-linked-a-day', 'never-linked-one-family', 'pipe-failing', 'pipe-queue',
       'post-confirmation-errors',
-      'roller-missed', 'schedule-change-queue', 'ses-bounces', 'ses-complaints', 'sweep-missed', 'unpaid-reminder-missed',
+      'roller-missed', 'schedule-change-queue', 'ses-bounces', 'ses-complaints', 'session-check-unavailable', 'sweep-missed',
+      'unpaid-reminder-missed',
       'up-api-down', 'up-site-down',
     ].map((n) => `bladebook-prod-${n}`));
     const [topicId] = Object.keys(prod.app.findResources('AWS::SNS::Topic'));
     for (const a of Object.values(prod.app.findResources('AWS::CloudWatch::Alarm'))) {
       assert.deepEqual(a.Properties.AlarmActions, [{ Ref: topicId }], a.Properties.AlarmName);
     }
+  });
+  test('a refused email pages at once: every consumer\'s and job\'s log is watched for core\'s refusal line', () => {
+    const filters = Object.values(prod.app.findResources('AWS::Logs::MetricFilter'))
+      .filter((f) => f.Properties.MetricTransformations[0].MetricName === 'EmailsRefused');
+    const fns = prod.stacks.app.consumers.functions.size + prod.stacks.app.jobs.functions.size;
+    assert.equal(filters.length, fns);
+    for (const f of filters) assert.equal(f.Properties.FilterPattern, `"${EMAIL_REFUSED_LINE}"`);
+    const a = Object.values(prod.app.findResources('AWS::CloudWatch::Alarm')).find((x) => x.Properties.AlarmName === 'bladebook-prod-email-refused')!;
+    assert.equal(a.Properties.Threshold, 1);
+    assert.equal(a.Properties.MetricName, 'EmailsRefused');
+    // The line the filters look for is the one core logs.
+    const sending = readFileSync(new URL('../../backend/core/src/main/java/com/bladebook/core/service/Sending.java', import.meta.url), 'utf8');
+    assert.ok(sending.includes(`"${EMAIL_REFUSED_LINE}: "`), 'Sending.java no longer logs the line the alarm watches');
+  });
+  test('Cognito failing session checks pages: both APIs\' logs are watched for core\'s line (ADR-023, amended 2026-11-25)', () => {
+    const filters = Object.values(prod.app.findResources('AWS::Logs::MetricFilter'))
+      .filter((f) => f.Properties.MetricTransformations[0].MetricName === 'SessionCheckUnavailable');
+    assert.equal(filters.length, 2);
+    for (const f of filters) assert.equal(f.Properties.FilterPattern, `"${SESSION_CHECK_UNAVAILABLE_LINE}"`);
+    const groups = filters.map((f) => JSON.stringify(f.Properties.LogGroupName)).join(' ');
+    assert.match(groups, /api-?coach/i);
+    assert.match(groups, /api-?client/i);
+    const a = Object.values(prod.app.findResources('AWS::CloudWatch::Alarm')).find((x) => x.Properties.AlarmName === 'bladebook-prod-session-check-unavailable')!;
+    assert.equal(a.Properties.Threshold, THRESHOLDS.sessionCheckUnavailable);
+    assert.equal(a.Properties.Period, 300);
+    // The line the filters look for is the one core logs.
+    const sessions = readFileSync(new URL('../../backend/core/src/main/java/com/bladebook/core/auth/CognitoSessions.java', import.meta.url), 'utf8');
+    assert.ok(sessions.includes(`UNAVAILABLE_LINE = "${SESSION_CHECK_UNAVAILABLE_LINE}"`), 'CognitoSessions.java no longer logs the line the alarm watches');
+  });
+  test('production can\'t be built without an email domain', () => {
+    assert.throws(() => build({ ...testProd, emailDomain: undefined }), /needs emailDomain/);
   });
   test('CloudWatch may publish to the topic, for this account\'s own alarms only', () => {
     // The topic's policy replaces SNS's default, so without this every page fails (found in dev, 2026-11-18).

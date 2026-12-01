@@ -1,0 +1,53 @@
+sequenceDiagram
+    participant A as Family A (web)
+    participant API as api-client λ
+    participant DB as DynamoDB
+    participant Bus as EventBridge
+    participant Inv as Invite λ
+    participant SES as SES
+    participant B as Family B (web)
+    A->>API: POST /api/client/share-check { shareCode MIA-4K7QX, coachId }<br/>(only on a time with maxSkaters ≥ 2) - WAF share-code rule, 20 per 5 min (ADR-019)
+    Note over API: the sender comes from the verified token and must have a skater ACTIVE<br/>with that coach - anything else, or an unknown code, is the ordinary 404 (ADR-033 d2a)
+    API->>DB: GetItem SKATERCODE#35;<shareCode> - studentId (never returned) and display name
+    API->>DB: GetItem COACH#35;<coachId> / STUDENT#35;<studentId> - projection studentStatus only,<br/>in the family's tagged session (ADR-022 d6) - and an access-log line (ADR-012)
+    alt Mia is ACTIVE with the coach
+        API-->>A: 200 { displayName "Mia R.", onCoachRoster true }
+    else PENDING, or never the coach's - the same answer
+        API-->>A: 200 { displayName "Mia R.", onCoachRoster false }
+        Note over A: "Mia R. isn't one of Coach Dana's students yet. Mia's family can sign up<br/>with Coach Dana's code, and once Coach Dana accepts Mia you can share a lesson."<br/>Nothing is booked
+    end
+    A->>API: book with the share code (§6.1)
+    loop each date - one transaction per date
+        API->>DB: lesson time OPEN → BOOKED, seatsTaken 2, shareCount 1 + Family A's seat BOOKED<br/>+ Mia's seat INVITED (inviteId, invitedByClientId = Family A,<br/>no clientId - Family A's record until accepted)<br/>+ ConditionCheckItem on Mia's STUDENT#35;, studentStatus = ACTIVE - the authority (ADR-033 d2)
+    end
+    API->>DB: the BOOKED#35; marker, listing the request's seats (after every date)
+    DB->>Bus: (stream) each seat written INVITED (SharedLessonChanged)
+    Bus->>Inv: route
+    Inv->>DB: read-only copies (ADR-031 d6) - partnerName and partnerStatus on both seats,<br/>invitedClientId + Family B's GSI1 keys on Mia's seat (shows on their Home and My bookings)
+    DB->>Bus: (stream) the marker (SharedLessonChanged)
+    Bus->>Inv: route
+    Inv->>DB: the same copies for every date the marker lists
+    Inv->>SES: email Family B - one invitation for every date, a series as one line (texts are Phase 2)
+    B->>API: open the link, Home or My bookings, signed in - confirm page shows Mia's clashes (ADR-025 d5)
+    B->>API: Go ahead
+    Note over API: ClientLinks.requireActive on Mia (ADR-024, ADR-033 d3) - accepting is Family B's<br/>own write, conditioned on no clientId, INVITED, studentId = Mia.<br/>Mia no longer ACTIVE (the coach declined her since) - "no longer available"
+    loop each date - lesson by lesson
+        API->>DB: Mia's seat INVITED → BOOKED if the lesson hasn't started,<br/>clientId = Family B, and the lesson time's shareCount + 1, Mia added to joinOrder.<br/>Family A's seat is not touched
+    end
+    API->>DB: the JOINED#35; marker, listing the dates joined (after every date)
+    DB->>Bus: (stream) the seat changes
+    Bus->>Inv: route
+    Inv->>DB: refresh partnerName and partnerStatus on both seats, about a second later
+    DB->>Bus: (stream) the marker (SharedLessonChanged)
+    Bus->>Inv: route
+    Inv->>SES: email both families - "joined", one each for every date, a series as one line
+    opt Family A cancels their own seat while Mia's is still INVITED
+        API->>DB: Family A's own transaction also ends Mia's seat - SEATEND#35; WITHDRAWN (ADR-031 d5)
+        DB->>Bus: (stream) Mia's seat moved to SEATEND#35; WITHDRAWN
+        Bus->>Inv: route
+        Inv->>SES: email Family B - the lesson was cancelled
+    end
+    Note over A,B: once Mia has joined, her seat is BOOKED and Family B's - Family A's cancel<br/>is an ordinary leave, in time or late (ADR-033 d4)
+    Note over B,API: declining - Family B's response under the accept condition → SEATEND#35; DECLINED
+    Note over A,B: declined, withdrawn, or the lesson starts first - Mia's seat moves to SEATEND#35;<br/>(seatOutcome, endedAt, endedBy), seatsTaken drops, the lesson stays private at the full price,<br/>or reopens if no seat is left. A lesson that starts first is the hourly sweep's EXPIRE (§6.10)
+    Note over Inv,B: consumer-invite sends each outcome email - joined, declined, withdrawn,<br/>expired ("no longer available") (ADR-031 d14, ADR-033 d6)

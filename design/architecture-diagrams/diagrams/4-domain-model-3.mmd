@@ -1,0 +1,53 @@
+erDiagram
+    CLIENT ||--o{ SKATER : "registers"
+    SKATER ||--o{ STUDENT : "one per coach (ADR-025)"
+    SKATER ||--|| SKATER_CODE : "shared by"
+    CLIENT ||--o{ CLIENT_STUDENT_LINK : "sees each coach through"
+    CLIENT_STUDENT_LINK }o--|| STUDENT : "mirrors (ADR-021 d6)"
+    CLIENT ||--o{ STUDENT : "books and is billed for"
+
+    CLIENT {
+        string clientId "Cognito sub"
+        string clientName
+        string clientEmail
+        string clientPhone
+        enum   clientRelationship "SELF|GUARDIAN"
+        bool   smsOptIn "Phase 2; ADR-007"
+    }
+    SKATER {
+        string studentId "one ID across every coach"
+        string studentName
+        bool   isMinor
+        enum   clientRelationship "SELF|GUARDIAN"
+        enum   skatingOrg "USFS|USA_HOCKEY|LEARN_TO_SKATE_USA; ADR-029"
+        string registrationNumber "cleaned-up form; ADR-029"
+        string shareCode "never changes, ADR-026 d4 (amended 2026-10-13)"
+    }
+    SKATER_CODE {
+        string code
+        string studentId
+        string displayName "first name, last initial"
+    }
+    STUDENT {
+        string studentId
+        string studentName
+        bool   isMinor
+        string clientId
+        enum   clientRelationship "SELF|GUARDIAN"
+        string clientName "denormalized from CLIENT"
+        string clientEmail "denormalized from CLIENT"
+        string clientPhone "denormalized from CLIENT"
+        bool   smsOptIn "denormalized from CLIENT; Phase 2"
+        enum   studentStatus "PENDING|ACTIVE"
+        enum   skatingOrg "copied from SKATER, ADR-029"
+        string registrationNumber "copied from SKATER, ADR-029"
+        int    priceMinorOverride "optional; Phase 2"
+        list   otherCoaches "Phase 2; ADR-025 d4"
+    }
+    CLIENT_STUDENT_LINK {
+        string studentName "mirrored from STUDENT"
+        enum   studentStatus "mirrored from STUDENT"
+        int    priceMinorOverride "mirrored from STUDENT; Phase 2"
+        string coachFirstName "copied from COACH_CODE at registration"
+        string coachLastName "copied from COACH_CODE at registration"
+    }

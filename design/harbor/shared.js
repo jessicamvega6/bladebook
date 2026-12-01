@@ -32,7 +32,7 @@ const dLong = iso => { const d = parseIso(iso); return `${DOW_LONG[d.getDay()]},
 const dFull = iso => { const d = parseIso(iso); return `${MON[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}`; };
 const money = n => '$' + n.toLocaleString('en-US');
 const plural = (n, one, many) => `${n} ${n === 1 ? one : (many || one + 's')}`;
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const initials = n => n.split(/\s+/).map(w => w[0]).join('').slice(0, 2).toUpperCase();
 /** Lesson start compared with "now". */
 const isPast = l => l.iso < TODAY || (l.iso === TODAY && l.t + l.len <= NOW_MIN);
@@ -219,7 +219,7 @@ const CHK = (label, on, act, args = [], sub = '') =>
 /** Real text input bound to a state path ("ui.search", "profile.phone"). o: {type, hint, error, optional, placeholder, mono, prefix} */
 function INP(id, label, path, o = {}) {
   const val = getPath(path) ?? '';
-  const ctl = `<input id="${id}" class="ctl${o.error ? ' is-error' : ''}${o.mono ? ' mono' : ''}" type="${o.type || 'text'}" value="${esc(val)}" data-bind="${path}"${o.placeholder ? ` placeholder="${esc(o.placeholder)}"` : ''}${o.live ? ' data-live="1"' : ''}>`;
+  const ctl = `<input id="${id}" class="ctl${o.error ? ' is-error' : ''}${o.mono ? ' mono' : ''}" type="${o.type || 'text'}" value="${esc(val)}" data-bind="${path}"${o.placeholder ? ` placeholder="${esc(o.placeholder)}"` : ''}${o.max ? ` maxlength="${o.max}"` : ''}${o.live ? ' data-live="1"' : ''}>`;
   return `<div class="field${o.error ? ' field--error' : ''}"><label class="label" for="${id}">${label}${o.optional ? ' <span class="label__opt">Optional</span>' : ''}</label>${ctl}${o.hint || o.error ? `<div class="hint${o.error ? ' hint--error' : ''}">${o.error ? ic('alert', 14) + o.error : o.hint}</div>` : ''}</div>`;
 }
 /** Select bound to a state path. options: [[value, label]] */

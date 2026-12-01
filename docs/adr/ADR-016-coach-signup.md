@@ -71,7 +71,7 @@ signed-in session (the profile write) already carries the group ADR-023 decision
 sends its one built-in verification message for every code: sign-up, forgot password (decision 3)
 and a family's changed email. Cognito fills in only the code, so that email names no coach or
 family and states no expiry (a family's sign-up code lasts 24 hours, a password code 1 hour). Its
-wording is product (see `FeatureDecriptions/Email templates Needed:`). BladeBook stays at seventeen functions. The user
+wording is product (see `FeatureDecriptions/Email templates Needed:`). BladeBook stays at seventeen functions *(sixteen in MVP since 2026-11-11, ADR-001)*. The user
 pool sends through SES, from the same domain as BladeBook's other email. *(Production only, 2026-11-17: dev's
 pool uses Cognito's own sender, because dev's SES stays in the sandbox; `infra/README.md`.)*
 
@@ -140,6 +140,21 @@ to Cognito ([ADR-023](ADR-023-rinkside-check-in-joins-the-coach-website.md) deci
 Cognito's hosted sign-in pages aren't used. Decision 3 still holds: Cognito owns the credentials
 and recovery, and BladeBook's servers never see a password. Its "no custom forgot-password form"
 is clarified below.
+
+**Amended — 2026-11-30.** *Decided by the owner.* **Coaches may share a business email** (a
+club's `lessons@club.com`, say). Nothing checks one coach's `businessEmail` against another's, or
+against anyone's login email. Only the login email is unique, and Cognito enforces that, since it
+is the sign-in name. The confirmation link (amendment of 2026-10-13) already proves the coach can
+read the mailbox they list. The draft ADR-034, *"Business emails are unique"* (branch
+`updated-plans`, 2026-11-08), is **not adopted**. The other points drafted with it stay open:
+saving emails in lowercase, deleting unconfirmed accounts by hand, and whether sign-up may reveal
+that an email already has an account.
+
+**Note — 2026-11-30.** *Decided by the owner.* A family account can also become a coach: a family signing in on
+the coach website can say they are also signing up as a coach, and a Cognito post-authentication trigger adds
+`Coach` to their account; the profile step then opens as for any new coach (ADR-023 d10, amended;
+`FeatureDecriptions/Coach Who Is Also a Parent.md`). When coach sign-up gains its licence gate, this path must
+pass it too.
 
 ---
 
@@ -244,7 +259,7 @@ gate question reopens immediately, because the account stops being inert.
 | `displayEmailToClients` | Boolean, off by default — shows `businessEmail` to families. *Added 2026-09-30*, decision 7a |
 | `coachTimezone` | IANA, required — see decision 6. *Named `timezone` until 2026-09-30, a DynamoDB reserved word* |
 | `currency` | `USD` \| `CAD`, default `USD` |
-| `requiredNoticeHours` | The late-fee threshold (ADR-015 decision 3). **Defaults to 24**, matching the MVP cancel wording in ADR-009 decision 2; not on the signup form, and editable on the profile from Phase 2. *Added 2026-09-29* |
+| `requiredNoticeHours` | The late-fee threshold (ADR-015 decision 3). **Defaults to 24**, matching the MVP cancel wording in ADR-009 decision 2; not on the signup form, and editable on the profile from Phase 2. *Added 2026-09-29* *Amended 2026-11-23 (owner): **24 is also the minimum**; a coach may raise it but never go below 24, so a shared lesson's answer-by time stays a day before the lesson.* |
 | `coachCode` | **System-generated**, not a form field — ADR-002 decision 2a |
 | `profilePhotoKey` | Optional S3 key — see decision 5 |
 | `paymentInstructions` | Free text, as ADR-003 |
