@@ -12,7 +12,8 @@
  */
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError } from '../../shared/api/client';
-import { AuthFailure, addWrongPassword, clearWrongPasswords, coachAuth } from '../../shared/auth';
+import { coachAuth } from '../../shared/auth';
+import { WRONG_PASSWORDS_WARNING, passwordAgain } from '../components/PasswordAgain';
 import { Badge, Banner, Button, Card, Dialog, Field, Icon } from '../../shared/components/harbor';
 import {
   DAYS, LESSON_LENGTHS, MAX_NAME, MAX_SKATERS, MAX_SPECIAL_DAYS, QUARTER_HOURS, addDays, dateRange, datesBetween, dayOfWeek, forDate,
@@ -269,15 +270,13 @@ export function TimeOffForm({ api, profile, onSaved, onToken, onError }: {
 /** What the review and status pages are told after a save: the lessons touched and the families told. */
 export interface Saved { lessons: number; families: number; since: number }
 
+export { SIGNED_OUT_WRONG_PASSWORDS, WRONG_PASSWORDS_ALLOWED } from '../components/PasswordAgain';
+
 /**
  * Saving with the 15-minute sign-in (ADR-023 d4): a refused save asks for the password again, keeps the edits, and
- * retries with the new sign-in. A wrong password leaves the coach signed in as before, edits and all (shared/auth),
- * but the third in a row signs them out, edits lost (owner, I33): several wrong passwords suggest it isn't the coach.
+ * retries with the new sign-in. Wrong passwords follow components/PasswordAgain's rule: the third in a row signs the
+ * coach out, edits lost (owner, I33).
  */
-export const WRONG_PASSWORDS_ALLOWED = 3;
-/** The 401 code the coach website shows on Log in after the third wrong password (App's handleError). */
-export const SIGNED_OUT_WRONG_PASSWORDS = 'WRONG_PASSWORDS';
-
 export function useGuardedSave(profile: Profile, onToken: (t: string) => void, onError: (e: unknown) => void) {
   const [reauth, setReauth] = useState<null | ((api: ScheduleApi) => Promise<void>)>(null);
   const [busy, setBusy] = useState(false);
@@ -298,8 +297,6 @@ export function useGuardedSave(profile: Profile, onToken: (t: string) => void, o
   const [password, setPassword] = useState('');
   const [reauthError, setReauthError] = useState('');
   const [signingIn, setSigningIn] = useState(false);
-  // Wrong passwords in a row are counted in the tab's sign-in storage, shared by every editor and kept across a reload;
-  // a right one starts again.
   const closeReauth = () => { setReauth(null); setPassword(''); setReauthError(''); };
   /** The password again (Cognito, from the browser; ADR-023 d11), then the same save with the new sign-in. */
   const signInAndSave = async (e: FormEvent) => {
@@ -309,24 +306,13 @@ export function useGuardedSave(profile: Profile, onToken: (t: string) => void, o
     if (!password) { setReauthError('Enter your password.'); return; }
     setSigningIn(true);
     setReauthError('');
-    try {
-      await coachAuth().confirmPassword(profile.loginEmail, password);
-    } catch (err) {
+    const r = await passwordAgain(profile.loginEmail, password);
+    setSigningIn(false);
+    if (!r.ok) {
       setPassword('');
-      if (err instanceof AuthFailure && err.code === 'WRONG_PASSWORD' && addWrongPassword() >= WRONG_PASSWORDS_ALLOWED) {
-        closeReauth();
-        clearWrongPasswords();
-        await coachAuth().signOut();
-        onError(new ApiError(401, SIGNED_OUT_WRONG_PASSWORDS,
-          'You were signed out after too many wrong passwords. Your changes weren’t saved.'));
-        return;
-      }
-      setReauthError(err instanceof Error ? err.message : 'Something went wrong. Try again.');
+      if ('out' in r) { closeReauth(); onError(r.out); } else setReauthError(r.message);
       return;
-    } finally {
-      setSigningIn(false);
     }
-    clearWrongPasswords();
     closeReauth();
     const token = await coachAuth().idToken();
     if (token) onToken(token);
@@ -340,7 +326,7 @@ export function useGuardedSave(profile: Profile, onToken: (t: string) => void, o
         {reauthError && <Banner tone="danger">{reauthError}</Banner>}
         <Field label="Password" type="password" value={password} onChange={setPassword} autoComplete="current-password"
           hint={`For ${profile.loginEmail}`} />
-        <p className="fine">Warning: several wrong passwords will sign you out, and your changes won’t be saved.</p>
+        <p className="fine">{WRONG_PASSWORDS_WARNING}</p>
         <div className="actions">
           <Button variant="secondary" onClick={closeReauth}>Not now</Button>
           <Button type="submit" disabled={signingIn}>Sign in again and save</Button>

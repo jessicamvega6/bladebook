@@ -33,6 +33,8 @@ security updates, CodeQL on every pull request, and `main`'s ruleset blocking a 
 (`docs/runbooks/security-scanning.md`).
 Batch 19 — the clash warning across coaches: a time that overlaps the skater's lesson or pick with another coach is
 marked, and the confirm pop-up lists every clashing date; the family can still book.
+Batch 20 — the coach website warns 5 minutes before the 60-minute sign-in runs out and asks for the password to stay
+signed in; past 60 minutes it asks again over the open page, keeping unsaved edits, instead of signing the coach out.
 
 ## Running it locally
 
@@ -120,7 +122,7 @@ they're recorded; the websites don't show it. Writing a gap down doesn't count a
 | G-4 | ~~Profile → Account: change password, log out through Cognito.~~ *Built 2026-11-20 (Batch 18): Profile → Account, with Change password at Cognito and Log out.* | Closed (Batch 18) |
 | G-5 | ~~Sign-up steps 1–2 (create the account, verify the login email): Cognito owns them.~~ *Built 2026-11-20 (Batch 18): steps 1–2 are BladeBook's own forms calling Cognito.* | Closed (Batch 18) |
 | G-13 | Changing the time zone on the profile doesn't move lesson times already made. | Phase 3 (owner, 2026-11-12): changing the time zone; decided then |
-| G-7 | No warning before the 60-minute sign-in runs out; the next request asks the coach to sign in again. | Batch 20 (owner, 2026-11-12) |
+| G-7 | ~~No warning before the 60-minute sign-in runs out; the next request asks the coach to sign in again.~~ *Built 2026-12-01 (Batch 20; ADR-023 d6 amended): Stay signed in? in the last 5 minutes, and Sign in again over the open page past 60, edits kept. The coach website only.* | Closed (Batch 20) |
 | G-14 | ~~Family sign-up step 3 (verify the email with a 6-digit code): Cognito owns it. The stepper shows it as done.~~ *Built 2026-11-20 (Batch 18): the code step, with Resend code and Use a different email.* | Closed (Batch 18) |
 | G-15 | ~~A family can't change its login email; Profile shows it read-only.~~ *Ruled 2026-11-20 by the owner (I32): families don't change their login email. Read-only is the design; its "Changing it sends a code" text is removed.* | Closed (I32) |
 | G-19 | The coach's download of skater numbers for the rink. | Phase 2 (owner, 2026-11-09); the name is split when the file is made |
