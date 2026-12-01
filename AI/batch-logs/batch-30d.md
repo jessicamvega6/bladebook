@@ -29,3 +29,23 @@ holds springdoc.
   3. **D3, error responses.** springdoc's generic error responses off; the shared error body and the 401 codes are
      described once in the document's description.
   ADR-013's 2026-11-25 amendment amended 2026-12-01 with all three.
+- **Built, 2026-12-01:**
+  - `backend/pom.xml`: `springdoc.version` 3.1.1. `api-coach` and `api-client`: `springdoc-openapi-starter-webmvc-api`
+    in test scope.
+  - `OpenApiDocumentTest` in each API's test sources holds the whole setup: springdoc switched on for that test only
+    (`springdoc.api-docs.enabled=false` in each `application-stub-tokens.properties`, so the other tests and the seed
+    generator start as before), keys sorted, `/api/*/local/**` left out, generic error responses off, JSON as the
+    response type, a fixed server (`https://app.bladebook.org`, `https://family.bladebook.org`), the two sign-in
+    schemes, the public routes with `security: []` (`/api/coach/health`; `/api/client/health` and
+    `/api/client/coach-codes/{code}`), and the description with the error body and codes. The test fetches
+    `/v3/api-docs.yaml` with a stub sign-in and compares it with the committed file; on a difference it names the first
+    differing line and the update command. `-Dopenapi.update=true` writes the file instead.
+  - **Found while building:** springdoc names a second method with the same name `cancel_1`, and which one gets the
+    suffix depends on the order the controllers are found, which can differ between machines. Each operation is named
+    after its controller and method instead (`schedule_cancel`, `attendance_cancel`), so the file is the same everywhere.
+  - `docs/api/api-coach.openapi.yaml` (44 operations) and `docs/api/api-client.openapi.yaml` (20 paths) committed.
+  - CI: *No springdoc in the Lambda packages* fails on `springdoc` or `swagger` in any of the three zips.
+- **Checked:** `./mvnw verify` passes, comparing both files in a fresh run. Renaming one route
+  (`/api/client/me/contact`) for a single run failed the build at the changed line with the update command; the route
+  was put back. The three Lambda zips hold no springdoc (the CI step's loop run locally). Not done: the CI step seen
+  failing on a zip that does hold springdoc; no core code changed, so no mutation testing.

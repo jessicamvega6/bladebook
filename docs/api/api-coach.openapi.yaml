@@ -1,0 +1,1592 @@
+openapi: 3.1.0
+info:
+  description: |
+    BladeBook's coach API (api-coach), used by the coach website and its rinkside page. Generated from the code by a test and committed (ADR-013); don't edit it by hand.
+
+    **Signing in.** Every route needs both parts of the Cognito sign-in unless it says otherwise: the ID token as a bearer token and the access token in `X-BladeBook-Access` (ADR-023). The ID token must carry the `Coach` group and the coach website's app client.
+
+    **Errors.** Each route lists only its success response. Every error has the same body: `{"error": "<CODE>", "message": "<text for the person>"}`. A token that isn't a coach's is **403**. A **401** with `SIGN_IN_AGAIN` means the password was entered more than 60 minutes ago (4 hours on `/api/coach/rinkside/…`) or the session has been signed out; `SIGN_IN_TO_SAVE` means a schedule save needs the password entered in the last 15 minutes (ADR-023 d4, d6). A rejected request is **400** and a clash with the stored state **409**, each with its code.
+  title: BladeBook api-coach
+  version: mvp
+servers:
+- description: The coach website's host; CloudFront sends /api/* to the API (ADR-019)
+  url: https://app.bladebook.org
+security:
+- accessToken: []
+  idToken: []
+paths:
+  /api/coach/calendar:
+    get:
+      operationId: schedule_calendar
+      parameters:
+      - in: query
+        name: from
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: to
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CalendarResponse"
+          description: OK
+      tags:
+      - schedule-controller
+  /api/coach/calendar/cancel:
+    post:
+      operationId: schedule_cancel
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancelResponse"
+          description: OK
+      tags:
+      - schedule-controller
+  /api/coach/finances:
+    get:
+      operationId: financial_year
+      parameters:
+      - in: query
+        name: year
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/YearDto"
+          description: OK
+      tags:
+      - financial-controller
+  /api/coach/finances/download:
+    get:
+      operationId: financial_download
+      parameters:
+      - in: query
+        name: year
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DownloadDto"
+          description: OK
+      tags:
+      - financial-controller
+  /api/coach/health:
+    get:
+      operationId: health_health
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+          description: OK
+      security: []
+      tags:
+      - health-controller
+  /api/coach/lessons:
+    get:
+      operationId: attendance_lessons
+      parameters:
+      - in: query
+        name: from
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: to
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PastLessonDto"
+          description: OK
+      tags:
+      - attendance-controller
+  /api/coach/lessons/attendance:
+    put:
+      operationId: attendance_correct
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OutcomeBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkaterDto"
+          description: OK
+      tags:
+      - attendance-controller
+  /api/coach/payments:
+    get:
+      operationId: payment_list
+      parameters:
+      - in: query
+        name: from
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: to
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ViewDto"
+          description: OK
+      tags:
+      - payment-controller
+  /api/coach/payments/paid:
+    post:
+      operationId: payment_paid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SeatBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RowDto"
+          description: OK
+      tags:
+      - payment-controller
+  /api/coach/payments/undo:
+    post:
+      operationId: payment_undo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SeatBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RowDto"
+          description: OK
+      tags:
+      - payment-controller
+  /api/coach/payments/waive:
+    post:
+      operationId: payment_waive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SeatBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RowDto"
+          description: OK
+      tags:
+      - payment-controller
+  /api/coach/profile:
+    get:
+      operationId: profile_profile
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+          description: OK
+      tags:
+      - profile-controller
+  /api/coach/profile/business-email:
+    post:
+      operationId: profile_addBusinessEmail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+          description: OK
+      tags:
+      - profile-controller
+    put:
+      operationId: profile_chooseBusinessEmail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+          description: OK
+      tags:
+      - profile-controller
+  /api/coach/profile/business-email/check:
+    post:
+      operationId: profile_checkLink
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkResponse"
+          description: OK
+      tags:
+      - profile-controller
+  /api/coach/profile/business-email/confirm:
+    post:
+      operationId: profile_confirm
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkResponse"
+          description: OK
+      tags:
+      - profile-controller
+  /api/coach/profile/business-email/remove:
+    post:
+      operationId: profile_removeBusinessEmail
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+          description: OK
+      tags:
+      - profile-controller
+  /api/coach/profile/business-email/resend:
+    post:
+      operationId: profile_resendLink
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddressRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+          description: OK
+      tags:
+      - profile-controller
+  /api/coach/profile/business-email/use-login:
+    post:
+      operationId: profile_useLoginEmail
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+          description: OK
+      tags:
+      - profile-controller
+  /api/coach/profile/code/rotate:
+    post:
+      operationId: profile_rotate
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+          description: OK
+      tags:
+      - profile-controller
+  /api/coach/profile/details:
+    put:
+      operationId: profile_details
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DetailsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+          description: OK
+      tags:
+      - profile-controller
+  /api/coach/profile/payments:
+    put:
+      operationId: profile_payments
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+          description: OK
+      tags:
+      - profile-controller
+  /api/coach/profile/visibility:
+    put:
+      operationId: profile_visibility
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VisibilityRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+          description: OK
+      tags:
+      - profile-controller
+  /api/coach/rinkside/attendance:
+    post:
+      operationId: attendance_record
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OutcomeBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SkaterDto"
+          description: OK
+      tags:
+      - attendance-controller
+  /api/coach/rinkside/cancel:
+    post:
+      operationId: attendance_cancel
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancelResponse"
+          description: OK
+      tags:
+      - attendance-controller
+  /api/coach/rinkside/contact/{studentId}:
+    get:
+      operationId: attendance_contact
+      parameters:
+      - in: path
+        name: studentId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ContactDto"
+          description: OK
+      tags:
+      - attendance-controller
+  /api/coach/rinkside/today:
+    get:
+      operationId: attendance_today
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodayDto"
+          description: OK
+      tags:
+      - attendance-controller
+  /api/coach/rinkside/week:
+    get:
+      operationId: attendance_week
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WeekDto"
+          description: OK
+      tags:
+      - attendance-controller
+  /api/coach/schedule:
+    get:
+      operationId: schedule_schedule
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleResponse"
+          description: OK
+      tags:
+      - schedule-controller
+    put:
+      operationId: schedule_save
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ScheduleResponse"
+          description: OK
+      tags:
+      - schedule-controller
+  /api/coach/schedule/preview:
+    post:
+      operationId: tempSchedule_previewWeekly
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreviewDto"
+          description: OK
+      tags:
+      - temp-schedule-controller
+  /api/coach/schedule/status:
+    get:
+      operationId: tempSchedule_status
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusDto"
+          description: OK
+      tags:
+      - temp-schedule-controller
+  /api/coach/schedule/temps:
+    get:
+      operationId: tempSchedule_temps
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TempDto"
+          description: OK
+      tags:
+      - temp-schedule-controller
+    post:
+      operationId: tempSchedule_create
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TempDto"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TempDto"
+          description: OK
+      tags:
+      - temp-schedule-controller
+  /api/coach/schedule/temps/preview:
+    post:
+      operationId: tempSchedule_previewTemp
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TempDto"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreviewDto"
+          description: OK
+      tags:
+      - temp-schedule-controller
+  /api/coach/schedule/temps/{tempId}:
+    delete:
+      operationId: tempSchedule_delete
+      parameters:
+      - in: path
+        name: tempId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TempDto"
+          description: OK
+      tags:
+      - temp-schedule-controller
+    get:
+      operationId: tempSchedule_temp
+      parameters:
+      - in: path
+        name: tempId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TempDto"
+          description: OK
+      tags:
+      - temp-schedule-controller
+    put:
+      operationId: tempSchedule_edit
+      parameters:
+      - in: path
+        name: tempId
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TempDto"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TempDto"
+          description: OK
+      tags:
+      - temp-schedule-controller
+  /api/coach/schedule/temps/{tempId}/delete-preview:
+    get:
+      operationId: tempSchedule_previewDelete
+      parameters:
+      - in: path
+        name: tempId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PreviewDto"
+          description: OK
+      tags:
+      - temp-schedule-controller
+  /api/coach/signup:
+    post:
+      operationId: profile_signup
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SignupRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+          description: Created
+      tags:
+      - profile-controller
+  /api/coach/students:
+    get:
+      operationId: student_list
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentsResponse"
+          description: OK
+      tags:
+      - student-controller
+  /api/coach/students/approve:
+    post:
+      operationId: student_approve
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApproveRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentsResponse"
+          description: OK
+      tags:
+      - student-controller
+  /api/coach/students/{studentId}:
+    delete:
+      operationId: student_decline
+      parameters:
+      - in: path
+        name: studentId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudentsResponse"
+          description: OK
+      tags:
+      - student-controller
+  /api/coach/today:
+    get:
+      operationId: today_today
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TodayDto"
+          description: OK
+      tags:
+      - today-controller
+components:
+  schemas:
+    AddressRequest:
+      type: object
+      properties:
+        address:
+          type: string
+        replaces:
+          type: string
+    ApproveRequest:
+      type: object
+      properties:
+        studentIds:
+          type: array
+          items:
+            type: string
+    BigChangeDto:
+      type: object
+      properties:
+        cut:
+          type: boolean
+        fromMinor:
+          type: integer
+          format: int32
+        label:
+          type: string
+        percent:
+          type: integer
+          format: int32
+        seq:
+          type: integer
+          format: int32
+        toMinor:
+          type: integer
+          format: int32
+    CalendarResponse:
+      type: object
+      properties:
+        coachTimezone:
+          type: string
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/DayDto"
+        hasSchedule:
+          type: boolean
+        now:
+          type: string
+        today:
+          type: string
+    CancelPickDto:
+      type: object
+      properties:
+        after:
+          type: string
+        date:
+          type: string
+        startTime:
+          type: string
+    CancelRequest:
+      type: object
+      properties:
+        picks:
+          type: array
+          items:
+            $ref: "#/components/schemas/CancelPickDto"
+        scope:
+          type: string
+        weekStart:
+          type: string
+    CancelResponse:
+      type: object
+      properties:
+        cancelled:
+          type: integer
+          format: int32
+        families:
+          type: integer
+          format: int32
+        held:
+          type: integer
+          format: int32
+        openHeld:
+          type: integer
+          format: int32
+        skipped:
+          type: integer
+          format: int32
+    ContactDto:
+      type: object
+      properties:
+        clientName:
+          type: string
+        email:
+          type: string
+        isMinor:
+          type: boolean
+        phone:
+          type: string
+        relationship:
+          type: string
+        studentName:
+          type: string
+    DayDto:
+      type: object
+      properties:
+        date:
+          type: string
+        lessons:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonDto"
+        override:
+          type: boolean
+        special:
+          $ref: "#/components/schemas/SpecialDto"
+    DetailsRequest:
+      type: object
+      properties:
+        coachTimezone:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        phone:
+          type: string
+    DownloadDto:
+      type: object
+      properties:
+        csv:
+          type: string
+        fileName:
+          type: string
+    EmailRow:
+      type: object
+      properties:
+        address:
+          type: string
+        current:
+          type: boolean
+        linkExpiresAt:
+          type: string
+        login:
+          type: boolean
+        waiting:
+          type: boolean
+    FiguresDto:
+      type: object
+      properties:
+        amounts:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        count:
+          type: integer
+          format: int32
+    ImpactDto:
+      type: object
+      properties:
+        date:
+          type: string
+        durationMinutes:
+          type: integer
+          format: int32
+        newPriceMinor:
+          type: integer
+          format: int32
+        priceMinor:
+          type: integer
+          format: int32
+        skaters:
+          type: array
+          items:
+            $ref: "#/components/schemas/WhoDto"
+        startTime:
+          type: string
+    LessonDto:
+      type: object
+      properties:
+        durationMinutes:
+          type: integer
+          format: int32
+        held:
+          type: boolean
+        next:
+          type: boolean
+        skaters:
+          type: array
+          items:
+            $ref: "#/components/schemas/SkaterDto"
+        startTime:
+          type: string
+    LinkResponse:
+      type: object
+      properties:
+        address:
+          type: string
+        profile:
+          $ref: "#/components/schemas/ProfileResponse"
+    MonthDto:
+      type: object
+      properties:
+        earlierGross:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        earlierLessons:
+          type: integer
+          format: int32
+        gross:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        hasLessons:
+          type: boolean
+        month:
+          type: string
+        paidLessons:
+          type: integer
+          format: int32
+        undoneGross:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        undoneLessons:
+          type: integer
+          format: int32
+        unpaid:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+    OpenTimeDto:
+      type: object
+      properties:
+        date:
+          type: string
+        durationMinutes:
+          type: integer
+          format: int32
+        startTime:
+          type: string
+    OutcomeBody:
+      type: object
+      properties:
+        date:
+          type: string
+        outcome:
+          type: string
+        outcomeAt:
+          type: string
+        startTime:
+          type: string
+        studentId:
+          type: string
+    PastLessonDto:
+      type: object
+      properties:
+        date:
+          type: string
+        durationMinutes:
+          type: integer
+          format: int32
+        sharedWith:
+          type: array
+          items:
+            type: string
+        skater:
+          $ref: "#/components/schemas/SkaterDto"
+        startTime:
+          type: string
+    PaymentTypeDto:
+      type: object
+      properties:
+        handle:
+          type: string
+        "on":
+          type: boolean
+        type:
+          type: string
+          enum:
+          - CASH
+          - CASHAPP
+          - VENMO
+          - PAYPAL
+    PaymentsRequest:
+      type: object
+      properties:
+        paymentInstructions:
+          type: string
+        paymentTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentTypeDto"
+    PreviewDto:
+      type: object
+      properties:
+        big:
+          type: array
+          items:
+            $ref: "#/components/schemas/BigChangeDto"
+        cancel:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImpactDto"
+        checkedIn:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImpactDto"
+        families:
+          type: integer
+          format: int32
+        kept:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImpactDto"
+        reprice:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImpactDto"
+    ProfileResponse:
+      type: object
+      properties:
+        businessEmail:
+          type: string
+        coachCode:
+          type: string
+        coachTimezone:
+          type: string
+        codeWorks:
+          type: boolean
+        currency:
+          type: string
+        emails:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmailRow"
+        firstName:
+          type: string
+        initials:
+          type: string
+        lastName:
+          type: string
+        loginEmail:
+          type: string
+        paymentInstructions:
+          type: string
+        paymentTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentTypeDto"
+        pendingBusinessEmail:
+          type: string
+        phone:
+          type: string
+        requiredNoticeHours:
+          type: integer
+          format: int32
+        showEmail:
+          type: boolean
+        showPhone:
+          type: boolean
+    RowDto:
+      type: object
+      properties:
+        amountMinor:
+          type: integer
+          format: int32
+        attendance:
+          type: string
+        closedYear:
+          type: integer
+          format: int32
+        currency:
+          type: string
+        date:
+          type: string
+        durationMinutes:
+          type: integer
+          format: int32
+        familyName:
+          type: string
+        fullName:
+          type: string
+        paidAt:
+          type: string
+        paidVia:
+          type: string
+        paidViaOther:
+          type: string
+        relationship:
+          type: string
+        sharedWith:
+          type: array
+          items:
+            type: string
+        startTime:
+          type: string
+        status:
+          type: string
+        studentId:
+          type: string
+        viewOnly:
+          type: boolean
+    SaveRequest:
+      type: object
+      properties:
+        scheduleVersion:
+          type: integer
+          format: int64
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateDto"
+    ScheduleResponse:
+      type: object
+      properties:
+        exists:
+          type: boolean
+        scheduleVersion:
+          type: integer
+          format: int64
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateDto"
+    SeatBody:
+      type: object
+      properties:
+        date:
+          type: string
+        paidVia:
+          type: string
+        paidViaOther:
+          type: string
+        seen:
+          $ref: "#/components/schemas/Seen"
+        startTime:
+          type: string
+        studentId:
+          type: string
+    Seen:
+      type: object
+      properties:
+        paidAt:
+          type: string
+        paidVia:
+          type: string
+        status:
+          type: string
+    SignupRequest:
+      type: object
+      properties:
+        businessEmail:
+          type: string
+        coachTimezone:
+          type: string
+        currency:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        paymentInstructions:
+          type: string
+        paymentTypes:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentTypeDto"
+        phone:
+          type: string
+        useLoginEmail:
+          type: boolean
+    SkaterDto:
+      type: object
+      properties:
+        familyName:
+          type: string
+        fullName:
+          type: string
+        outcomeAt:
+          type: string
+        shortName:
+          type: string
+        status:
+          type: string
+        studentId:
+          type: string
+    SpecialDto:
+      type: object
+      properties:
+        endDate:
+          type: string
+        kind:
+          type: string
+        name:
+          type: string
+        startDate:
+          type: string
+    StatusDto:
+      type: object
+      properties:
+        checkedIn:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImpactDto"
+        clientCount:
+          type: integer
+          format: int32
+        createdAt:
+          type: string
+        executionStatus:
+          type: string
+        exists:
+          type: boolean
+        lessonCount:
+          type: integer
+          format: int32
+        passed:
+          type: array
+          items:
+            $ref: "#/components/schemas/ImpactDto"
+        stuck:
+          type: boolean
+    StudentDto:
+      type: object
+      properties:
+        clientEmail:
+          type: string
+        clientName:
+          type: string
+        clientPhone:
+          type: string
+        familyId:
+          type: string
+        isMinor:
+          type: boolean
+        registrationNumber:
+          type: string
+        relationship:
+          type: string
+        signedUpAt:
+          type: string
+        skatingOrg:
+          type: string
+        status:
+          type: string
+        studentId:
+          type: string
+        studentName:
+          type: string
+    StudentsResponse:
+      type: object
+      properties:
+        active:
+          type: array
+          items:
+            $ref: "#/components/schemas/StudentDto"
+        pending:
+          type: array
+          items:
+            $ref: "#/components/schemas/StudentDto"
+    TempDto:
+      type: object
+      properties:
+        displayName:
+          type: string
+        endDate:
+          type: string
+        kind:
+          type: string
+        name:
+          type: string
+        startDate:
+          type: string
+        tempId:
+          type: string
+        templates:
+          type: array
+          items:
+            $ref: "#/components/schemas/TemplateDto"
+    TemplateDto:
+      type: object
+      properties:
+        days:
+          type: array
+          items:
+            type: integer
+            format: int32
+        endTime:
+          type: string
+        iceType:
+          type: string
+        lessonMinutes:
+          type: integer
+          format: int32
+        maxSkaters:
+          type: integer
+          format: int32
+        name:
+          type: string
+        "off":
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        priceMinor:
+          type: integer
+          format: int32
+        seq:
+          type: integer
+          format: int32
+        startTime:
+          type: string
+    TodayDto:
+      type: object
+      properties:
+        coachTimezone:
+          type: string
+        currency:
+          type: string
+        lessons:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonDto"
+        nextLessonDate:
+          type: string
+        now:
+          type: string
+        today:
+          type: string
+        unpaid:
+          $ref: "#/components/schemas/FiguresDto"
+        week:
+          $ref: "#/components/schemas/FiguresDto"
+        weekEnd:
+          type: string
+        weekStart:
+          type: string
+    TokenRequest:
+      type: object
+      properties:
+        token:
+          type: string
+    TotalsDto:
+      type: object
+      properties:
+        noShows:
+          type: integer
+          format: int32
+        noShowsUnpaid:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        notRecorded:
+          type: integer
+          format: int32
+        paid:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        paidCount:
+          type: integer
+          format: int32
+        unpaid:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        unpaidCount:
+          type: integer
+          format: int32
+    ViewDto:
+      type: object
+      properties:
+        choices:
+          type: array
+          items:
+            type: string
+        currency:
+          type: string
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/RowDto"
+        thisYear:
+          type: integer
+          format: int32
+        totals:
+          $ref: "#/components/schemas/TotalsDto"
+    VisibilityRequest:
+      type: object
+      properties:
+        showEmail:
+          type: boolean
+        showPhone:
+          type: boolean
+    WeekDayDto:
+      type: object
+      properties:
+        date:
+          type: string
+        lessons:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeekLessonDto"
+        open:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpenTimeDto"
+        started:
+          type: integer
+          format: int32
+    WeekDto:
+      type: object
+      properties:
+        coachTimezone:
+          type: string
+        days:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeekDayDto"
+        now:
+          type: string
+        today:
+          type: string
+        weekStart:
+          type: string
+    WeekLessonDto:
+      type: object
+      properties:
+        date:
+          type: string
+        durationMinutes:
+          type: integer
+          format: int32
+        skaters:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeekSkaterDto"
+        startTime:
+          type: string
+    WeekSkaterDto:
+      type: object
+      properties:
+        familyId:
+          type: string
+        familyName:
+          type: string
+        shortName:
+          type: string
+        studentId:
+          type: string
+    WhoDto:
+      type: object
+      properties:
+        familyId:
+          type: string
+        name:
+          type: string
+        studentId:
+          type: string
+    YearDto:
+      type: object
+      properties:
+        closed:
+          type: boolean
+        currency:
+          type: string
+        earlierGross:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        earlierLessons:
+          type: integer
+          format: int32
+        gross:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        months:
+          type: array
+          items:
+            $ref: "#/components/schemas/MonthDto"
+        paidLessons:
+          type: integer
+          format: int32
+        today:
+          type: string
+        undoneGross:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        undoneLessons:
+          type: integer
+          format: int32
+        unpaid:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
+        year:
+          type: integer
+          format: int32
+  securitySchemes:
+    accessToken:
+      description: The Cognito access token from the same sign-in
+      in: header
+      name: X-BladeBook-Access
+      type: apiKey
+    idToken:
+      bearerFormat: JWT
+      description: The Cognito ID token
+      scheme: bearer
+      type: http

@@ -50,6 +50,15 @@ jobs:
             fi
           done
 
+      # ADR-013 (amended 2026-11-25): springdoc writes the OpenAPI documents in the tests only; no deployed API serves one.
+      - name: No springdoc in the Lambda packages
+        run: |
+          for z in api-coach/target/api-coach-lambda.zip api-client/target/api-client-lambda.zip consumers/target/consumers-lambda.zip; do
+            if unzip -l "$z" | grep -iE 'springdoc|swagger'; then
+              echo "::error::$z holds springdoc, which is a test dependency only"; exit 1
+            fi
+          done
+
       - name: Keep the Lambda archives (merges only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

@@ -1,0 +1,1059 @@
+openapi: 3.1.0
+info:
+  description: |
+    BladeBook's family API (api-client), used by the family website. Generated from the code by a test and committed (ADR-013); don't edit it by hand.
+
+    **Signing in.** Every route needs both parts of the Cognito sign-in unless it says otherwise: the ID token as a bearer token and the access token in `X-BladeBook-Access` (ADR-023). The ID token must carry the `Client` group and the family website's app client.
+
+    **Errors.** Each route lists only its success response. Every error has the same body: `{"error": "<CODE>", "message": "<text for the person>"}`. A token that isn't a family's is **403**. A **401** with `SIGN_IN_AGAIN` means the password was entered more than 60 minutes ago or the session has been signed out (ADR-023 d6). A rejected request is **400** and a clash with the stored state **409**, each with its code.
+  title: BladeBook api-client
+  version: mvp
+servers:
+- description: The family website's host; CloudFront sends /api/* to the API (ADR-019)
+  url: https://family.bladebook.org
+security:
+- accessToken: []
+  idToken: []
+paths:
+  /api/client/booking:
+    get:
+      operationId: booking_page
+      parameters:
+      - in: query
+        name: coachId
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: studentId
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PageResponse"
+          description: OK
+      tags:
+      - booking-controller
+  /api/client/bookings:
+    get:
+      operationId: booking_myBookings
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MyBookingsResponse"
+          description: OK
+      tags:
+      - booking-controller
+    post:
+      operationId: booking_book
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BookBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookResponse"
+          description: OK
+      tags:
+      - booking-controller
+  /api/client/bookings/cancel:
+    post:
+      operationId: booking_cancel
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancelResponse"
+          description: OK
+      tags:
+      - booking-controller
+  /api/client/bookings/cancel-waiting:
+    post:
+      operationId: share_cancelWaiting
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WaitingBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnsweredDto"
+          description: OK
+      tags:
+      - share-controller
+  /api/client/bookings/invite:
+    post:
+      operationId: share_invite
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FreedPlaceBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FilledDto"
+          description: OK
+      tags:
+      - share-controller
+  /api/client/bookings/keep:
+    post:
+      operationId: share_keep
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WaitingBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnsweredDto"
+          description: OK
+      tags:
+      - share-controller
+  /api/client/coach-codes/{code}:
+    get:
+      operationId: codeLookup_lookup
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CoachLookupResponse"
+          description: OK
+      security: []
+      tags:
+      - code-lookup-controller
+  /api/client/health:
+    get:
+      operationId: health_health
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+          description: OK
+      security: []
+      tags:
+      - health-controller
+  /api/client/invitations:
+    get:
+      operationId: share_invitations
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InvitationDto"
+          description: OK
+      tags:
+      - share-controller
+  /api/client/invitations/accept:
+    post:
+      operationId: share_accept
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnsweredDto"
+          description: OK
+      tags:
+      - share-controller
+  /api/client/invitations/decline:
+    post:
+      operationId: share_decline
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnsweredDto"
+          description: OK
+      tags:
+      - share-controller
+  /api/client/invitations/withdraw:
+    post:
+      operationId: share_withdraw
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InviteBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnsweredDto"
+          description: OK
+      tags:
+      - share-controller
+  /api/client/lessons:
+    get:
+      operationId: booking_lessons
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MyLessonDto"
+          description: OK
+      tags:
+      - booking-controller
+  /api/client/me:
+    get:
+      operationId: family_me
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyResponse"
+          description: OK
+      tags:
+      - family-controller
+  /api/client/me/coaches:
+    post:
+      operationId: family_addCoach
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddCoachBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyResponse"
+          description: OK
+      tags:
+      - family-controller
+  /api/client/me/contact:
+    put:
+      operationId: family_contact
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ContactBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyResponse"
+          description: OK
+      tags:
+      - family-controller
+  /api/client/me/skaters:
+    post:
+      operationId: family_addSkater
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AddSkaterBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyResponse"
+          description: OK
+      tags:
+      - family-controller
+  /api/client/registration:
+    post:
+      operationId: family_register
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistrationBody"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyResponse"
+          description: Created
+      tags:
+      - family-controller
+  /api/client/series/change:
+    post:
+      operationId: booking_changeSeries
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SeriesChangeBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SeriesChangedDto"
+          description: OK
+      tags:
+      - booking-controller
+  /api/client/share-check:
+    post:
+      operationId: share_check
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShareCheckBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShareCheckResponse"
+          description: OK
+      tags:
+      - share-controller
+components:
+  schemas:
+    AddCoachBody:
+      type: object
+      properties:
+        coachCode:
+          type: string
+        studentIds:
+          type: array
+          items:
+            type: string
+    AddSkaterBody:
+      type: object
+      properties:
+        coachIds:
+          type: array
+          items:
+            type: string
+        name:
+          type: string
+        noCoach:
+          type: boolean
+        registrationNumber:
+          type: string
+        skatingOrg:
+          type: string
+    AnsweredDto:
+      type: object
+      properties:
+        coachFirstName:
+          type: string
+        done:
+          type: array
+          items:
+            type: string
+        hostName:
+          type: string
+        skipped:
+          type: array
+          items:
+            type: string
+        studentName:
+          type: string
+    BookBody:
+      type: object
+      properties:
+        coachId:
+          type: string
+        everyWeeks:
+          type: integer
+          format: int32
+        idempotencyKey:
+          type: string
+        picks:
+          type: array
+          items:
+            $ref: "#/components/schemas/PickBody"
+        repeat:
+          type: boolean
+        shareCode:
+          type: string
+        studentId:
+          type: string
+        until:
+          type: string
+    BookResponse:
+      type: object
+      properties:
+        coachFirstName:
+          type: string
+        picks:
+          type: array
+          items:
+            $ref: "#/components/schemas/PickResultDto"
+        series:
+          type: array
+          items:
+            $ref: "#/components/schemas/SeriesDto"
+        shared:
+          $ref: "#/components/schemas/SharedDto"
+        studentName:
+          type: string
+    CancelBody:
+      type: object
+      properties:
+        coachId:
+          type: string
+        date:
+          type: string
+        startTime:
+          type: string
+        studentId:
+          type: string
+    CancelResponse:
+      type: object
+      properties:
+        coachFirstName:
+          type: string
+        date:
+          type: string
+        late:
+          type: boolean
+        leave:
+          type: string
+        outcome:
+          type: string
+        startTime:
+          type: string
+        studentName:
+          type: string
+    CoachDetailsDto:
+      type: object
+      properties:
+        email:
+          type: string
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentDto"
+        phone:
+          type: string
+    CoachDto:
+      type: object
+      properties:
+        coachId:
+          type: string
+        details:
+          $ref: "#/components/schemas/CoachDetailsDto"
+        firstName:
+          type: string
+        lastName:
+          type: string
+        skaterNames:
+          type: array
+          items:
+            type: string
+        status:
+          type: string
+        waitingNames:
+          type: array
+          items:
+            type: string
+    CoachLookupResponse:
+      type: object
+      properties:
+        firstName:
+          type: string
+        initials:
+          type: string
+        lastName:
+          type: string
+    CoachStatusDto:
+      type: object
+      properties:
+        coachId:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        status:
+          type: string
+    ContactBody:
+      type: object
+      properties:
+        firstName:
+          type: string
+        lastName:
+          type: string
+        phone:
+          type: string
+    ContactDto:
+      type: object
+      properties:
+        email:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        phone:
+          type: string
+        relationship:
+          type: string
+    FamilyResponse:
+      type: object
+      properties:
+        coaches:
+          type: array
+          items:
+            $ref: "#/components/schemas/CoachDto"
+        contact:
+          $ref: "#/components/schemas/ContactDto"
+        skaters:
+          type: array
+          items:
+            $ref: "#/components/schemas/SkaterDto"
+        waiting:
+          type: boolean
+    FilledDto:
+      type: object
+      properties:
+        displayName:
+          type: string
+        sibling:
+          type: boolean
+    FreedPlaceBody:
+      type: object
+      properties:
+        coachId:
+          type: string
+        date:
+          type: string
+        shareCode:
+          type: string
+        startTime:
+          type: string
+        studentId:
+          type: string
+    InvitationClashDto:
+      type: object
+      properties:
+        date:
+          type: string
+        otherCoachFirstName:
+          type: string
+        otherDurationMinutes:
+          type: integer
+          format: int32
+        otherStartTime:
+          type: string
+        startTime:
+          type: string
+    InvitationDateDto:
+      type: object
+      properties:
+        date:
+          type: string
+        durationMinutes:
+          type: integer
+          format: int32
+        open:
+          type: boolean
+        startTime:
+          type: string
+        startsAtUtc:
+          type: string
+    InvitationDto:
+      type: object
+      properties:
+        clashes:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvitationClashDto"
+        coachFirstName:
+          type: string
+        coachId:
+          type: string
+        coachLastName:
+          type: string
+        currency:
+          type: string
+        dates:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvitationDateDto"
+        hostName:
+          type: string
+        inviteId:
+          type: string
+        invitedByName:
+          type: string
+        priceMinor:
+          type: integer
+          format: int32
+        series:
+          type: boolean
+        shareMinor:
+          type: integer
+          format: int32
+        skaters:
+          type: integer
+          format: int32
+        status:
+          type: string
+        studentId:
+          type: string
+        studentName:
+          type: string
+    InviteBody:
+      type: object
+      properties:
+        inviteId:
+          type: string
+    LessonDto:
+      type: object
+      properties:
+        coachFirstName:
+          type: string
+        coachId:
+          type: string
+        coachTz:
+          type: string
+        date:
+          type: string
+        durationMinutes:
+          type: integer
+          format: int32
+        startTime:
+          type: string
+        startsAtUtc:
+          type: string
+        studentId:
+          type: string
+        studentName:
+          type: string
+    MyBookingsResponse:
+      type: object
+      properties:
+        recent:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyLessonDto"
+        series:
+          type: array
+          items:
+            $ref: "#/components/schemas/MySeriesDto"
+        upcoming:
+          type: array
+          items:
+            $ref: "#/components/schemas/MyLessonDto"
+    MyLessonDto:
+      type: object
+      properties:
+        attendance:
+          type: string
+        coachFirstName:
+          type: string
+        coachId:
+          type: string
+        coachTz:
+          type: string
+        currency:
+          type: string
+        date:
+          type: string
+        durationMinutes:
+          type: integer
+          format: int32
+        intervalWeeks:
+          type: integer
+          format: int32
+        priceMinor:
+          type: integer
+          format: int32
+        recurrenceId:
+          type: string
+        requiredNoticeHours:
+          type: integer
+          format: int32
+        share:
+          $ref: "#/components/schemas/ShareDto"
+        startTime:
+          type: string
+        startsAtUtc:
+          type: string
+        studentId:
+          type: string
+        studentName:
+          type: string
+    MySeriesDto:
+      type: object
+      properties:
+        coachFirstName:
+          type: string
+        coachId:
+          type: string
+        endDate:
+          type: string
+        intervalWeeks:
+          type: integer
+          format: int32
+        lastLesson:
+          type: string
+        lessonsLeft:
+          type: integer
+          format: int32
+        recurrenceId:
+          type: string
+        startTime:
+          type: string
+        studentId:
+          type: string
+        studentName:
+          type: string
+        weekday:
+          type: string
+    PageResponse:
+      type: object
+      properties:
+        coachFirstName:
+          type: string
+        coachLastName:
+          type: string
+        coachTimezone:
+          type: string
+        familyLessons:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonDto"
+        hasSchedule:
+          type: boolean
+        now:
+          type: string
+        requiredNoticeHours:
+          type: integer
+          format: int32
+        skaterLessons:
+          type: array
+          items:
+            $ref: "#/components/schemas/LessonDto"
+        specials:
+          type: array
+          items:
+            $ref: "#/components/schemas/SpecialDto"
+        times:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimeDto"
+        today:
+          type: string
+        windowFirst:
+          type: string
+        windowLast:
+          type: string
+    PaymentDto:
+      type: object
+      properties:
+        handle:
+          type: string
+        type:
+          type: string
+          enum:
+          - CASH
+          - CASHAPP
+          - VENMO
+          - PAYPAL
+    PickBody:
+      type: object
+      properties:
+        date:
+          type: string
+        startTime:
+          type: string
+    PickResultDto:
+      type: object
+      properties:
+        currency:
+          type: string
+        date:
+          type: string
+        durationMinutes:
+          type: integer
+          format: int32
+        message:
+          type: string
+        outcome:
+          type: string
+        priceMinor:
+          type: integer
+          format: int32
+        recurrenceId:
+          type: string
+        startTime:
+          type: string
+    RegistrationBody:
+      type: object
+      properties:
+        coachCodes:
+          type: array
+          items:
+            type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        phone:
+          type: string
+        relationship:
+          type: string
+        skaters:
+          type: array
+          items:
+            $ref: "#/components/schemas/SkaterBody"
+    SeriesChangeBody:
+      type: object
+      properties:
+        change:
+          type: string
+        coachId:
+          type: string
+        endDate:
+          type: string
+        intervalWeeks:
+          type: integer
+          format: int32
+        recurrenceId:
+          type: string
+    SeriesChangedDto:
+      type: object
+      properties:
+        cancelled:
+          type: integer
+          format: int32
+        coachFirstName:
+          type: string
+        endDate:
+          type: string
+        intervalWeeks:
+          type: integer
+          format: int32
+        late:
+          type: boolean
+        status:
+          type: string
+        studentName:
+          type: string
+    SeriesDto:
+      type: object
+      properties:
+        first:
+          type: string
+        intervalWeeks:
+          type: integer
+          format: int32
+        recurrenceId:
+          type: string
+        startTime:
+          type: string
+        until:
+          type: string
+        weekday:
+          type: string
+    ShareCheckBody:
+      type: object
+      properties:
+        coachId:
+          type: string
+        shareCode:
+          type: string
+    ShareCheckResponse:
+      type: object
+      properties:
+        displayName:
+          type: string
+        onCoachRoster:
+          type: boolean
+    ShareDto:
+      type: object
+      properties:
+        answerBy:
+          type: string
+        freedPlace:
+          type: boolean
+        fullPriceMinor:
+          type: integer
+          format: int32
+        inviteId:
+          type: string
+        joined:
+          type: boolean
+        partnerName:
+          type: string
+        partnerStatus:
+          type: string
+        shareable:
+          type: boolean
+    SharedDto:
+      type: object
+      properties:
+        displayName:
+          type: string
+        lessons:
+          type: integer
+          format: int32
+        sibling:
+          type: boolean
+    SkaterBody:
+      type: object
+      properties:
+        coachCodes:
+          type: array
+          items:
+            type: string
+        name:
+          type: string
+        registrationNumber:
+          type: string
+        skatingOrg:
+          type: string
+    SkaterDto:
+      type: object
+      properties:
+        coaches:
+          type: array
+          items:
+            $ref: "#/components/schemas/CoachStatusDto"
+        isMinor:
+          type: boolean
+        name:
+          type: string
+        registrationNumber:
+          type: string
+        shareCode:
+          type: string
+        skatingOrg:
+          type: string
+        studentId:
+          type: string
+    SpecialDto:
+      type: object
+      properties:
+        endDate:
+          type: string
+        kind:
+          type: string
+        name:
+          type: string
+        startDate:
+          type: string
+    TimeDto:
+      type: object
+      properties:
+        blockName:
+          type: string
+        blockSeq:
+          type: integer
+          format: int32
+        currency:
+          type: string
+        date:
+          type: string
+        durationMinutes:
+          type: integer
+          format: int32
+        endTime:
+          type: string
+        free:
+          type: boolean
+        priceMinor:
+          type: integer
+          format: int32
+        shareable:
+          type: boolean
+        startTime:
+          type: string
+        started:
+          type: boolean
+    WaitingBody:
+      type: object
+      properties:
+        coachId:
+          type: string
+        dates:
+          type: array
+          items:
+            type: string
+        startTime:
+          type: string
+        studentId:
+          type: string
+  securitySchemes:
+    accessToken:
+      description: The Cognito access token from the same sign-in
+      in: header
+      name: X-BladeBook-Access
+      type: apiKey
+    idToken:
+      bearerFormat: JWT
+      description: The Cognito ID token
+      scheme: bearer
+      type: http
