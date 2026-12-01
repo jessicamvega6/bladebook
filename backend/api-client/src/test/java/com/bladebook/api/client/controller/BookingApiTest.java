@@ -202,6 +202,11 @@ class BookingApiTest {
         Res page = call("GET", "/api/client/booking?coachId=" + dana.coachId() + "&studentId=" + ava, token, null);
         assertThat(page.body().get("times").get(0).get("free").asBoolean()).isFalse();
         assertThat(page.body().get("familyLessons").get(0).get("studentName").asString()).isEqualTo("Ava Park");
+        JsonNode skaters = page.body().get("skaterLessons");
+        assertThat(skaters).hasSize(1);
+        assertThat(skaters.get(0).get("startTime").asString()).isEqualTo("10:00");
+        assertThat(skaters.get(0).get("durationMinutes").asInt()).isPositive();
+        assertThat(skaters.get(0).get("coachId").asString()).isEqualTo(dana.coachId());
     }
 
     @Test
