@@ -33,7 +33,6 @@ SCREENS['support-form'] = () => supShell(card(`
   <div class="grid2">${INP('sup-first', 'First name', 'ui.sup.first')}${INP('sup-last', 'Last name', 'ui.sup.last')}</div>
   ${INP('sup-email', 'Email', 'ui.sup.email', { type: 'email', hint: 'The email you log in to BladeBook with.' })}
   ${INP('sup-skater', 'A skater’s name', 'ui.sup.skater', { hint: 'Any one of the skaters on your account.' })}
-  <button type="button" class="addrow">${ic('plus', 16)}Add another skater</button>
   <div class="grid2">${INP('sup-count', 'How many skaters do you have?', 'ui.sup.count', { type: 'number' })}${INP('sup-phone', 'Last 4 digits of your phone', 'ui.sup.phone', { mono: true, placeholder: '0110', hint: 'The phone number on your BladeBook profile.' })}</div>
   ${B('Send', 'primary', '', { block: true, lg: true, href: href('support-sent') })}
   <p class="fine center">This form is for two-step sign-in only. For a password, use <a class="link" href="${href('forgot')}">Forgot/change password</a>.</p>`),
@@ -51,6 +50,6 @@ SCREENS['support-sent'] = () => supShell(card(`
 const supForm = st => { st.ui.sup = { first: 'Grace', last: 'Chen', email: 'grace.chen@example.com', skater: 'Mia Chen', count: '2', phone: '0110' }; };
 PRESETS.push(
   { id: 'ClientSupport', file: 'support', group: 'Sign in', title: 'BladeBook Support', note: 'New 2026-12-03 (Batch 28; FeatureDecriptions/Support.md). Signed out, reached from Log in and (once a coach’s account can log in here, Batch 33) Lost your phone? on the code step. Password problems point to Forgot/change password; two-step sign-in problems end in the form. Static design only.', setup: st => { st.authed = false; st.screen = 'support'; } },
-  { id: 'ClientSupportForm', file: 'support-form', group: 'Sign in', title: 'BladeBook Support — the two-step sign-in form', note: 'New 2026-12-03 (owner). A family gives name, the email they log in with, at least one skater’s name (Add another skater for more), how many skaters, and the last 4 digits of the phone on file. Sent to api-client, saved as a ticket and emailed to the owner. The firewall rate-limits it. Static design only.', setup: st => { st.authed = false; st.screen = 'support-form'; supForm(st); } },
+  { id: 'ClientSupportForm', file: 'support-form', group: 'Sign in', title: 'BladeBook Support — the two-step sign-in form', note: 'New 2026-12-03 (owner). A family gives name, the email they log in with, one skater’s name (no Add another skater, owner 2026-12-03), how many skaters, and the last 4 digits of the phone on file. Sent to api-client, saved as a ticket and emailed to the owner. The firewall rate-limits it. Static design only.', setup: st => { st.authed = false; st.screen = 'support-form'; supForm(st); } },
   { id: 'ClientSupportSent', file: 'support-sent', group: 'Sign in', title: 'BladeBook Support — sent', note: 'New 2026-12-03 (owner). The same message whether or not the email has an account. The support mailbox’s address is decided later. Static design only.', setup: st => { st.authed = false; st.screen = 'support-sent'; } },
 );

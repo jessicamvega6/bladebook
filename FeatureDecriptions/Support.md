@@ -21,7 +21,7 @@ The support form (two-step sign-in only)
   Family:
     Name
     The email they log in to BladeBook with
-    At least one skater's name
+    One skater's name (one box; no Add another skater, owner 2026-12-03)
     How many skaters they have in total
     The last 4 digits of the phone number on file
   Coach (owner, 2026-12-03):
