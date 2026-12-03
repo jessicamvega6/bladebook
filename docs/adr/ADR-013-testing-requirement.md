@@ -79,6 +79,13 @@ the websites finds only the sign-in page.
   user; *springdoc's Maven plugin*, which starts the whole application against a running database during the build;
   *a hand-written document*, which drifts; *generating it in CI without committing it*, which gives no diff to review.
 - **Not decided:** a rendered page of the documents (Redoc or Swagger UI, as static files). Not needed for MVP.
+- *Amended — 2026-12-01 (owner, Batch 30d D1–D3):* **D1** the document describes both sign-in parts every signed-in
+  route needs: the ID token as a bearer token and the access token in `X-BladeBook-Access` (ADR-023, amended
+  2026-11-25), as two required schemes. **D2** the public routes (the health route, and any other route open without
+  a sign-in) are listed, marked as needing no sign-in. **D3** springdoc's generic error responses (every exception
+  handler's status on every route) are turned off: each route lists its success response, and the document's
+  description gives the shared error body (`{error, message}`) and the 401 codes `SIGN_IN_AGAIN` and `SIGN_IN_TO_SAVE`
+  once.
 
 ---
 

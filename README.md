@@ -35,6 +35,8 @@ Batch 19 — the clash warning across coaches: a time that overlaps the skater's
 marked, and the confirm pop-up lists every clashing date; the family can still book.
 Batch 20 — the coach website warns 5 minutes before the 60-minute sign-in runs out and asks for the password to stay
 signed in; past 60 minutes it asks again over the open page, keeping unsaved edits, instead of signing the coach out.
+Batch 30d — each API's OpenAPI document, generated from the code by a test and committed in `docs/api/`; the build
+fails when a route changes and its document doesn't (update it with `./mvnw verify -Dopenapi.update=true` in `backend/`).
 
 ## Running it locally
 
