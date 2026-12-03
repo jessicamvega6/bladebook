@@ -330,8 +330,9 @@ change each season. Recorded in ADR-029 (2026-10-12); the research and Kim's ans
   *Moved to Phase 2 by the owner, 2026-10-12.* Coach-only in MVP. (ADR-003)~~ **Settled 2026-12-03 by the owner:**
   shown to the family, on Batch 34's Pay page (`FeatureDecriptions/Family Pay Buttons.md`). A family's tap only
   reports a lesson paid; the coach's confirmation sets `paymentStatus`, so ADR-003 stands.
-- **Open questions (Batch 34): Pay buttons for families** — 4 to 19 in `FeatureDecriptions/Family Pay Buttons.md`
-  (late cancellations, what's listed, the options, the email's buttons, when to build it).
+- **Open questions (Batch 34): Pay buttons for families** — in `FeatureDecriptions/Family Pay Buttons.md`, "Still
+  open": late cancellations (where they show, which amount, the cancel wording), whether a pending lesson can be paid,
+  and how far back the page goes.
 - **To-do (Phase 2): Rate-limit the manual payment reminder** before the button ships.
   (ADR-003)
 - ~~**Pending decision: Does BladeBook calculate rink fees, or does the coach enter what they

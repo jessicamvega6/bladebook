@@ -38,21 +38,34 @@ Permissions (worked out 2026-12-03):
     year). New gate tests on dev: allowed on its own lesson; refused on another family's, a waived or paid one,
     and one that hasn't happened.
 
+More decided by the owner, 2026-12-03:
+  5. A lesson later today is listed before it starts, so it can be paid in advance.
+  6. A past lesson with no attendance recorded is listed as Pending.
+  8. Every lesson shows one of four statuses: Paid, Owed, Pending or Waived (plus Reported paid while the coach hasn't
+     confirmed). Paid and waived lessons stay on the page, below the ones to pay.
+  9. Checkboxes start unticked.
+  10. One section per coach, each with its own total and Pay button.
+  11. Several skaters with one coach: one list and one total for that coach.
+  12. Every payment type the coach has turned on is listed. Venmo, PayPal and Cash App open the app; Cash and Other
+      are checkboxes that only save the report.
+  13. No note is added to the payment.
+  14. A coach charging Canadian dollars: Venmo and Cash App aren't offered (US only).
+  16. The payment-reminder email's button opens the family website's Payments page, after log-in, with that lesson
+      ticked.
+  17. The family can tick other lessons there too.
+  18. Built after all the other ready batches. Payments joins the family website's top navigation, as on the coach
+      website, replacing the Phase 2 Payments page.
+  19. Designed 2026-12-03 (static): design/harbor/client/screens-pay.* (Payments, ticked, the options, reported, a
+      Canadian-dollar coach, opened from the email), the coach's Payments page with Reported paid and Confirm paid
+      (payments-reported), and the email payment-reminder-batch34 (design only: not deployed until Batch 34 sends its
+      Pay link).
+
 Still open (owner):
   4. Late cancellations: shown on the coach's Payments page too? Always the seat price, or ADR-015's missed-lesson
-     fee? Should the cancel pop-ups change from "may incur" to "will be charged $X"?
-  5. List a lesson later today before it starts (paying in advance)?
-  6. Past lessons with no attendance recorded: listed as owed (recommended: yes)? And lessons with a coach the
-     family is no longer linked to: left off, since their price can't be read?
+     fee? Should the cancel pop-ups change from "may incur" to "will be charged $X"? (The design lists a late
+     cancellation as Owed at the seat price, per the 2026-12-03 rule.)
+  6a. Can a Pending lesson be ticked and paid before the coach records attendance? The design allows it, as it does
+     for a lesson later today.
   7. Lessons from before January 1 of last year: left off the family's list?
-  8. Waived lessons, and ones the coach already marked paid: never listed?
-  9. Checkboxes start all ticked, or all unticked?
-  10. One section per coach, each with its own total and Pay button?
-  11. Several skaters with one coach: one list and one total for that coach?
-  12. Cash ("I paid cash", report only) and Other as options?
-  13. A note with the payment where the app allows one (Venmo), e.g. "BladeBook: Mia, Oct 12 and Oct 19"?
-  14. Coaches charging in Canadian dollars: hide Venmo and Cash App (US only)?
-  16. The email's buttons: (a) open the app only, (b) open the Pay page with that lesson ticked, or (c) both?
-  17. The email's buttons: this lesson only, or everything owed to this coach?
-  18. When to build it, and does the family Payments page (Phase 2) become this Pay page, reached from Home?
-  19. A Harbor design once answered?
+  7a. How far back the page shows paid and waived lessons.
+  Lessons with a coach the family is no longer linked to: left off, since their price can't be read?
