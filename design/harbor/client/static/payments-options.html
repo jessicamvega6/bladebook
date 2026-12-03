@@ -895,6 +895,7 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
   .bb .pay-row { grid-template-columns: 24px minmax(0, 1fr) 60px; }
   .bb .pay-row__status { grid-column: 2; grid-row: 2; }
 }
+.bb .pay-older { background: none; border: 0; padding: 10px 0 0; font: inherit; font-weight: 600; color: var(--primary); cursor: pointer; }
 
 
 :root { --sp-bg: #E9E3D8; --sp-text: #1E292D; --sp-text-2: #46524F; --sp-line: #D2C7B5; --sp-link: #0E6C68; }
@@ -948,7 +949,7 @@ html, body { margin: 0; background: var(--sp-bg); }
   </div>
     <div class="pay-sec__foot"><span><b>2 lessons · $100</b></span>
       <button type="button" class="btn btn--primary" data-act="payOpen" data-arg='[&quot;dana&quot;]'><span>Pay Coach Dana · $100</span></button></div>
-    <details class="pay-done" open><summary>Reported, paid and waived</summary><div class="pay-row pay-row--done">
+    <details class="pay-done" open><summary>Reported, paid and waived · last 90 days</summary><div class="pay-row pay-row--done">
     <span class="pay-row__tick"></span>
     <span class="pay-row__main"><b>Mia · Mon, Oct 5 · 6:30 AM</b><small>Cash App · Oct 6 · <a class="link" data-act="payUndo" data-arg='[&quot;d6&quot;]'>Undo</a></small></span>
     <span class="pay-row__status"><span class="badge badge--primary"><svg class="ic " width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Reported paid</span></span>
@@ -963,7 +964,7 @@ html, body { margin: 0; background: var(--sp-bg); }
     <span class="pay-row__main"><b>Mia · Wed, Sep 30 · 6:30 AM</b><small>Coach Dana waived it</small></span>
     <span class="pay-row__status"><span class="badge badge--neutral">Waived</span></span>
     <span class="pay-row__amt money">$50</span>
-  </div></details></div></section><section class="card pay-sec"><div class="card__body">
+  </div><button type="button" class="link pay-older">Show older</button></details></div></section><section class="card pay-sec"><div class="card__body">
     <div class="pay-sec__head"><div><span class="avatar">BO</span><div><h2 class="h2">Coach Ben Ortiz</h2>
       <small class="muted">Owed $60 · 48-hour notice period</small></div></div></div>
     <div class="pay-row">
@@ -974,13 +975,13 @@ html, body { margin: 0; background: var(--sp-bg); }
   </div>
     <div class="pay-sec__foot"><span><span class="muted">Tick the lessons you’re paying for.</span></span>
       <button type="button" class="btn btn--primary" disabled><span>Pay Coach Ben</span></button></div>
-    <details class="pay-done" open><summary>Reported, paid and waived</summary><div class="pay-row pay-row--done">
+    <details class="pay-done" open><summary>Reported, paid and waived · last 90 days</summary><div class="pay-row pay-row--done">
     <span class="pay-row__tick"></span>
     <span class="pay-row__main"><b>Mia · Sat, Oct 3 · 9:00 AM</b><small>Coach Ben marked it paid</small></span>
     <span class="pay-row__status"><span class="badge badge--success"><svg class="ic " width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Paid</span></span>
     <span class="pay-row__amt money">$60</span>
-  </div></details></div></section>
-    <p class="fine">Owed: the lesson happened, or was cancelled inside the notice period. Pending: it hasn’t started yet, or the coach hasn’t recorded attendance. You can pay for either. Reported paid: you told the coach you paid; it shows as paid once they confirm.</p></div></main></div><div class="scrim" data-act="closeModal"></div><div class="dialog" role="dialog" aria-modal="true">
+  </div><button type="button" class="link pay-older">Show older</button></details></div></section>
+    <p class="fine">Owed: the lesson happened, or was cancelled inside the notice period. Pending: it hasn’t started yet, or the coach hasn’t recorded attendance. You can pay for either. Lessons from before January 1 last year aren’t listed; ask your coach about those. Reported paid: you told the coach you paid; it shows as paid once they confirm.</p></div></main></div><div class="scrim" data-act="closeModal"></div><div class="dialog" role="dialog" aria-modal="true">
   <h2 class="h2">Pay Coach Dana $100</h2>
   <p class="fine">2 lessons: Mia Oct 14, Mia Oct 7.</p>
   <div class="pay-apps"><button type="button" class="pay-app" data-act="payApp" data-arg='[&quot;Venmo&quot;]'>

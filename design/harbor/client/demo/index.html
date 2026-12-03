@@ -895,6 +895,7 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
   .bb .pay-row { grid-template-columns: 24px minmax(0, 1fr) 60px; }
   .bb .pay-row__status { grid-column: 2; grid-row: 2; }
 }
+.bb .pay-older { background: none; border: 0; padding: 10px 0 0; font: inherit; font-weight: 600; color: var(--primary); cursor: pointer; }
 
 html, body { margin: 0; background: #F7F3EC; }
 .demo-bar a { color: inherit; font-weight: 700; }
@@ -3302,7 +3303,7 @@ function paySection(c) {
     ${open.length ? open.map(r => payRow(r, c)).join('') : `<p class="muted pay-none">Nothing to pay Coach ${esc(c.name)}.</p>`}
     <div class="pay-sec__foot"><span>${ticked.length ? `<b>${plural(ticked.length, 'lesson')} · ${payMoney(total, c.cur)}</b>` : '<span class="muted">Tick the lessons you’re paying for.</span>'}</span>
       ${B(`Pay Coach ${esc(c.name)}${ticked.length ? ` · ${payMoney(total, c.cur)}` : ''}`, 'primary', 'payOpen', { disabled: !ticked.length, args: [c.key] })}</div>
-    ${done.length ? `<details class="pay-done" open><summary>Reported, paid and waived</summary>${done.map(r => payRow(r, c)).join('')}</details>` : ''}`, { cls: 'pay-sec' });
+    ${done.length ? `<details class="pay-done" open><summary>Reported, paid and waived · last 90 days</summary>${done.map(r => payRow(r, c)).join('')}<button type="button" class="link pay-older">Show older</button></details>` : ''}`, { cls: 'pay-sec' });
 }
 
 SCREENS.payments = () => {
@@ -3311,7 +3312,7 @@ SCREENS.payments = () => {
     ${pageHead('Payments', 'What you owe each coach. You pay them directly; BladeBook only keeps track.')}
     ${u.from ? banner('info', 'From your reminder email', `Mia’s lesson on Wed, Oct 14 at 6:30 AM is ticked. Tick any others you’re paying Coach Dana for too.`) : ''}
     ${PAY_COACHES.map(paySection).join('')}
-    <p class="fine">Owed: the lesson happened, or was cancelled inside the notice period. Pending: it hasn’t started yet, or the coach hasn’t recorded attendance. You can pay for either. Reported paid: you told the coach you paid; it shows as paid once they confirm.</p>`, { width: 'wide' });
+    <p class="fine">Owed: the lesson happened, or was cancelled inside the notice period. Pending: it hasn’t started yet, or the coach hasn’t recorded attendance. You can pay for either. Lessons from before January 1 last year aren’t listed; ask your coach about those. Reported paid: you told the coach you paid; it shows as paid once they confirm.</p>`, { width: 'wide' });
 };
 
 /* ================= Pay: the payment options ================= */
@@ -3349,7 +3350,7 @@ Object.assign(ACTIONS, {
 
 /* ================= presets ================= */
 PRESETS.push(
-  { id: 'ClientPay', file: 'payments', group: 'Payments', title: 'Payments', note: 'New 2026-12-03 (Batch 34; FeatureDecriptions/Family Pay Buttons.md). In the top navigation. One section per coach with its own total and Pay button. Owed and pending lessons have a checkbox, unticked to start; a lesson that hasn’t started is Pending and can be paid in advance (owner, 2026-12-03); a late cancellation is owed. Reported, paid and waived lessons are listed below. Static design with fixed sample rows.', setup: st => { st.screen = 'payments'; } },
+  { id: 'ClientPay', file: 'payments', group: 'Payments', title: 'Payments', note: 'New 2026-12-03 (Batch 34; FeatureDecriptions/Family Pay Buttons.md). In the top navigation. One section per coach with its own total and Pay button. Owed and pending lessons have a checkbox, unticked to start; a lesson that hasn’t started is Pending and can be paid in advance (owner, 2026-12-03); a late cancellation is owed. Reported, paid and waived lessons from the last 90 days are listed below, with Show older; lessons from before January 1 last year aren’t listed (owner, 2026-12-03). Static design with fixed sample rows.', setup: st => { st.screen = 'payments'; } },
   { id: 'ClientPayTicked', file: 'payments-ticked', group: 'Payments', title: 'Payments — lessons ticked', note: 'New 2026-12-03. Two of Coach Dana’s lessons ticked: the total and Pay Coach Dana · $100 appear. Coach Ben’s section is separate.', setup: st => { st.screen = 'payments'; st.ui.payPage = { ticked: ['d1', 'd5'], reported: [] }; } },
   { id: 'ClientPayOptions', file: 'payments-options', group: 'Payments', title: 'Pay — the payment options', note: 'New 2026-12-03. Every payment type Coach Dana turned on. An app opens with the total filled in (no note added, owner 2026-12-03); Cash and Other are checkboxes that just save. Either way the ticked lessons are reported paid the moment it’s chosen; Coach Dana confirms.', setup: st => { st.screen = 'payments'; st.ui.payPage = { ticked: ['d1', 'd5'], reported: [] }; st.modal = { kind: 'payOptions', coach: 'dana' }; } },
   { id: 'ClientPayReported', file: 'payments-reported', group: 'Payments', title: 'Payments — reported paid', note: 'New 2026-12-03. After choosing Venmo: both lessons show Reported paid · Venmo · Undo, until Coach Dana confirms or a month after the lesson.', setup: st => { st.screen = 'payments'; st.ui.payPage = { ticked: [], reported: ['d1', 'd5'], via: 'Venmo' }; st.flash = 'Reported to Coach Dana: 2 lessons paid by Venmo. Venmo opened with the amount filled in.'; } },
