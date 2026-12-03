@@ -1,0 +1,4 @@
+{
+  "$comment": "ZAP alerts judged false positives (ADR-032, amended 2026-12-03, D2). Each names ZAP's rule ID, a regex over the alert's URL (never every URL), the reason, and optionally the passes it applies to. Read by infra/scripts/zap-scan.ts; checked by infra/test/zap-plan.test.ts.",
+  "falsePositives": []
+}

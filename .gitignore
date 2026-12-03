@@ -14,3 +14,6 @@ web/dist-sites/
 
 # Editor settings
 .idea/
+
+# ZAP scan reports (Batch 30c): a map of what is weak; they stay on the owner's machine (ADR-032)
+.zap-reports/
