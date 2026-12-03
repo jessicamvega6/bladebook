@@ -70,8 +70,6 @@ the decisions still in force. When a batch merges, update §2 and §4 here, and 
 
 **Under way:** [30c](batch-logs/batch-30c.md), ZAP against dev. Not a batch: PR #72, the state-machine fixes found by modelling them in TLA+ (`docs/tla/`).
 
-**Left over from Batch 18:** dev's Content Security Policy is still report-only (`infra/lib/config.ts`, `csp`).
-Click through every signed-in page in dev, then set it to `enforce` (17c, I17). Production already enforces it.
 
 **What that means for the code:**
 
