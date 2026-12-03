@@ -21,7 +21,7 @@ The support form (two-step sign-in only)
   Family:
     Name
     The email they log in to BladeBook with
-    At least one skater's name
+    One skater's name (one box; no Add another skater, owner 2026-12-03)
     How many skaters they have in total
     The last 4 digits of the phone number on file
   Coach (owner, 2026-12-03):
@@ -60,8 +60,11 @@ The ticket item (proposed; Batch 28 may rename it)
 Both websites (owner, 2026-12-03)
   The coach website and the family website each have their own Support page and form. A coach's ticket (coach
   website or rinkside page) goes to api-coach; a family's goes to api-client. Both save it the same way, marked
-  with its side, and email the owner. The signed-out route can only create a ticket, never read one (proposed: a
-  narrow role allowed only PutItem on new SUPPORT items, like the coach-code lookup's).
+  with its side, and email the owner. The signed-out route can only create a ticket, never read one.
+  **Needed (owner, 2026-12-03): a ticket-writer role**, `<prefix>-support-ticket-writer`, used only by the two
+  signed-out support routes, like the coach-code lookup's role. It may only `PutItem` a new item whose partition key is
+  `SUPPORT` (`attribute_not_exists(PK)`): no read, update or delete, and no other key. Neither API's tenant roles can
+  touch `SUPPORT` items.
   Designs (static, 2026-12-03): design/harbor/coach/screens-support.* and design/harbor/client/screens-support.*
   (support, support-form, support-sent), and a BladeBook Support link on every Log in and code step.
 
