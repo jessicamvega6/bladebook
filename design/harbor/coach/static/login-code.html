@@ -914,6 +914,17 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 .bb .stu-join { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--primary-tint); color: var(--text-2); font-size: 13px; line-height: 1.4; max-width: 520px; }
 .bb .stu-join .ic { flex: none; margin-top: 2px; color: var(--primary-text); }
 
+/* BladeBook Support (Batch 28): the FAQ, the form and sent. */
+.bb .sup-stack { display: grid; gap: 16px; }
+.bb .sup-q { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.bb .sup-q:first-child { padding-top: 0; }
+.bb .sup-q:last-child { border-bottom: 0; padding-bottom: 0; }
+.bb .sup-q__q { font-size: 16px; font-weight: 700; margin: 0 0 6px; color: var(--text); }
+.bb .sup-q__a { color: var(--text-2); line-height: 1.5; }
+.bb .sup-q__a .numlist { margin: 6px 0; }
+.bb .sup-cta { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.bb .sup-link { display: block; text-align: center; margin-top: 10px; }
+
 
 :root { --sp-bg: #E9E3D8; --sp-text: #1E292D; --sp-text-2: #46524F; --sp-line: #D2C7B5; --sp-link: #0E6C68; }
 html, body { margin: 0; background: var(--sp-bg); }
@@ -936,6 +947,6 @@ html, body { margin: 0; background: var(--sp-bg); }
   
   <div class="label">Code</div><div class="otp"><span class="otp__box is-filled">4</span><span class="otp__box is-filled">8</span><span class="otp__box is-filled">2</span><span class="otp__box is-focus"></span><span class="otp__box"></span><span class="otp__box"></span></div>
   <button type="button" class="btn btn--primary btn--block btn--lg" data-act="mfaLogin"><span>Log in</span></button>
-  <p class="fine center"><a class="link" href="login.html">Back to log in</a></p></div></section></div><aside class="help"><div class="help__title"><svg class="ic " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Lost your phone?</div><div class="help__body">Without the app you can’t log in. Contact BladeBook support: once they’ve checked it’s you, they turn two-step sign-in off so you can log in with your password and set it up again.</div></aside></div></main></div></div></div>
+  <p class="fine center"><a class="link" href="login.html">Back to log in</a></p></div></section></div><aside class="help"><div class="help__title"><svg class="ic " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Lost your phone?</div><div class="help__body">Without the app you can’t log in. <a class="link" href="support.html">Ask BladeBook Support</a>: once they’ve checked it’s you, they turn two-step sign-in off so you can log in with your password and set it up again.</div></aside></div></main></div></div></div>
 </body>
 </html>
