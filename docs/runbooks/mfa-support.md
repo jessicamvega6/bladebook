@@ -1,0 +1,84 @@
+# A support ticket: turn off two-step sign-in
+
+*Decided by the owner 2026-12-03 (`FeatureDecriptions/Support.md`). Built in Batch 28.*
+
+## When
+
+A support ticket arrives by email from the BladeBook Support form: someone can't log in because they've lost the
+phone (or app) that gives their two-step sign-in code. Cognito has no backup codes, so only an operator can turn it
+off.
+
+**Never act on the form alone.** Its details (a skater's name, how many skaters, the last 4 digits of a phone) are
+known to coaches, other families and people at the rink. The proof is a reply from the account's own login email.
+
+## 1. Find the account
+
+Search by the email in the ticket. Use the production pool (or dev's when testing).
+
+```sh
+aws cognito-idp list-users --user-pool-id <pool> --filter 'email = "<email from ticket>"' --profile <profile>
+```
+
+No account: reply to nobody, close the ticket. The person was already told the same thing either way.
+
+From the result note the `sub` (the user's ID) and check two-step sign-in is actually on:
+
+```sh
+aws cognito-idp admin-get-user --user-pool-id <pool> --username <sub> --profile <profile>
+aws cognito-idp admin-list-groups-for-user --user-pool-id <pool> --username <sub> --profile <profile>
+```
+
+`UserMFASettingList` should list `SOFTWARE_TOKEN_MFA`. If it doesn't, two-step sign-in isn't the problem: point them
+to *Forgot password* instead.
+
+## 2. Check the details
+
+Read the account's records in the table (the app stack's `TableName` output). These are reads of personal data by
+hand: read only this account's items, and note on the ticket that you did. (How such reads are logged is still open:
+`FeatureDecriptions/Support.md`, Open 2.)
+
+**A family** (group `Client`): `CLIENT#<sub>` / `PROFILE` has `clientName` and `clientPhone`; its `SKATER#…` items
+have each `studentName`.
+
+```sh
+aws dynamodb query --table-name <table> --key-condition-expression 'PK = :pk' \
+  --expression-attribute-values '{":pk":{"S":"CLIENT#<sub>"}}' --profile <profile>
+```
+
+Check: the name, at least one skater's name, the number of skaters (count the `SKATER#` items), and the last 4 digits
+of `clientPhone`.
+
+**A coach** (group `Coach`): `COACH#<sub>` / `PROFILE`. *What a coach gives on the form is still open
+(`FeatureDecriptions/Support.md`, Open 1).*
+
+Any detail wrong: close the ticket and send nothing. Someone with the real account can send another.
+
+## 3. Email the login address
+
+Write from the support mailbox to the account's **login email from Cognito**, never an address typed in the ticket
+(they're the same if the ticket is genuine). Say that someone asked to turn off two-step sign-in on this account, that
+nothing changes unless they reply within 48 hours, and that if it wasn't them they should ignore this and change their
+password. Note the time sent on the ticket.
+
+## 4. Act on the reply
+
+**A reply from that address within 48 hours:** turn two-step sign-in off, then sign out every session, so a lost
+phone that's still signed in (up to 4 hours on the rinkside page) is cut off at once (each API checks the access token
+with Cognito on every request, Batch 31).
+
+```sh
+aws cognito-idp admin-set-user-mfa-preference --user-pool-id <pool> --username <sub> \
+  --software-token-mfa-settings Enabled=false,PreferredMfa=false --profile <profile>
+aws cognito-idp admin-user-global-sign-out --user-pool-id <pool> --username <sub> --profile <profile>
+```
+
+Check `admin-get-user` no longer lists `SOFTWARE_TOKEN_MFA`, then reply: they can log in with their password, and can
+turn two-step sign-in on again under Profile → Account. Turning it on sets it up from scratch with a new QR code, so
+the lost phone's code no longer works.
+
+**No reply within 48 hours:** change nothing. Close the ticket. They have to send a new one.
+
+## 5. Close the ticket
+
+Mark it closed with the outcome (turned off, details didn't match, no reply). How long a closed ticket is kept is
+still open (`FeatureDecriptions/Support.md`, Open 2).

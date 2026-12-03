@@ -118,6 +118,12 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
   Phase 2 with account closing (ADR-MASTER §24). See `FeatureDecriptions/Coach Who Is Also a Parent.md`.
   (ADR-016, ADR-023 d7, d9, d10)
 
+- **Open questions (Batch 28): BladeBook Support** (`FeatureDecriptions/Support.md`, decided in part by the owner
+  2026-12-03). Open: what a coach gives on the support form (no skaters of their own; suggested: name, login email,
+  how many students, one student's name, the last 4 digits of their phone); how long a closed ticket is kept (ADR-017)
+  and how reading one is logged (ADR-012), since a ticket holds names, a skater's name and phone digits; the support
+  mailbox's full address (a deploy-time setting, never in the repository); and which API takes the signed-out form.
+
 ## 2a. Shared lessons (ADR-026)
 
 - ~~**Pending decision — needs Kim (§8):** pricing (P2), what the booking family cancelling does
