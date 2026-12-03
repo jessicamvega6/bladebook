@@ -331,8 +331,11 @@ change each season. Recorded in ADR-029 (2026-10-12); the research and Kim's ans
   shown to the family, on Batch 34's Pay page (`FeatureDecriptions/Family Pay Buttons.md`). A family's tap only
   reports a lesson paid; the coach's confirmation sets `paymentStatus`, so ADR-003 stands.
 - **Open questions (Batch 34): Pay buttons for families** — in `FeatureDecriptions/Family Pay Buttons.md`, "Still
-  open": late cancellations (where they show, which amount, the cancel wording), whether a pending lesson can be paid,
-  and how far back the page goes.
+  open": late cancellations (charged from Batch 34, not in MVP, or with the Phase 2 fee).
+- **Open question (Phase 2): The Pay page and a coach the family is no longer linked to** (added 2026-12-03 by the
+  owner). A family reads a coach's prices only while one of its skaters is that coach's accepted student, so once the
+  link ends their lessons can't be shown with an amount. Can't happen in MVP: removing a student is Phase 2. Decide it
+  with what removing a student means (`FeatureDecriptions/Family Pay Buttons.md`).
 - **To-do (Phase 2): Rate-limit the manual payment reminder** before the button ships.
   (ADR-003)
 - ~~**Pending decision: Does BladeBook calculate rink fees, or does the coach enter what they
