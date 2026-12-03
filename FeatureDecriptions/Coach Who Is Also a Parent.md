@@ -21,7 +21,7 @@ What the design says today:
     token from the other website's. So even with one account in both groups, the coach signs in on each website
     separately, and each sign-in works only on its own side.
   MFA (multi-factor authentication, a code as well as the password) is offered to coaches, not required
-    (owner, 2026-10-23). Families don't have it.
+    (owner, 2026-10-23). ~~Families don't have it.~~ *Families can turn it on too (owner, 2026-12-03; Batch 35).*
   Sessions: 60 minutes on both websites, 4 hours on the rinkside page (ADR-023 d6).
 
 Questions for the owner:
@@ -70,8 +70,9 @@ Questions for the owner:
      *Decided by the owner, 2026-11-30: yes, and that's fine.* A coach who turned MFA on is asked for the code on
      the family website too, including the sign-in that adds the family side. MFA belongs to the account in
      Cognito, so this is also how it would behave anyway. The family log-in therefore needs the code step that
-     Batch 28 builds for the coach website, before this feature ships. Families without a coach account still
-     aren't offered MFA.
+     Batch 28 builds for the coach website, before this feature ships. ~~Families without a coach account still
+     aren't offered MFA.~~ *Since 2026-12-03 every family can turn it on (Batch 35), so the family log-in's code step
+     serves them all.*
   7. Emails: the coach gets the morning email ~~and daily report~~ *and weekly unpaid reminder (the daily report is Phase 2, 2026-11-11)* at their login email; the family side sends
      confirmations and reminders to the same address. ~~Is one inbox for both fine, or should the family emails
      go elsewhere?~~
