@@ -39,8 +39,9 @@ Permissions (worked out 2026-12-03):
     and one that hasn't happened.
 
 More decided by the owner, 2026-12-03:
-  5. A lesson later today is listed before it starts, so it can be paid in advance.
-  6. A past lesson with no attendance recorded is listed as Pending.
+  5. A lesson later today is listed before it starts, so it can be paid in advance. It shows as Pending until it
+     has started (owner, 2026-12-03).
+  6. A past lesson with no attendance recorded is listed as Pending too.
   8. Every lesson shows one of four statuses: Paid, Owed, Pending or Waived (plus Reported paid while the coach hasn't
      confirmed). Paid and waived lessons stay on the page, below the ones to pay.
   9. Checkboxes start unticked.
