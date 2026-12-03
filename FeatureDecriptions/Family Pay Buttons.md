@@ -61,12 +61,25 @@ More decided by the owner, 2026-12-03:
       (payments-reported), and the email payment-reminder-batch34 (design only: not deployed until Batch 34 sends its
       Pay link).
 
+  6a. A Pending lesson can be ticked and paid, whether it hasn't started or its attendance isn't recorded (follows
+      from answer 5 and the Pending ruling, 2026-12-03).
+  7. Lessons from before January 1 of last year are left off the family's page (owner, 2026-12-03, option a). The
+     coach can't mark them paid (Batch 27), so a report could never be confirmed; the coach can still waive them.
+  7a. Paid, waived and reported lessons from the last 90 days are shown, with Show older reaching back to whatever
+     is still kept (settled lessons are deleted 16 months after settling) (owner, 2026-12-03, option a). Unpaid
+     lessons are always shown, back to January 1 of last year.
+
 Still open (owner):
-  4. Late cancellations: shown on the coach's Payments page too? Always the seat price, or ADR-015's missed-lesson
-     fee? Should the cancel pop-ups change from "may incur" to "will be charged $X"? (The design lists a late
-     cancellation as Owed at the seat price, per the 2026-12-03 rule.)
-  6a. Can a Pending lesson be ticked and paid before the coach records attendance? The design allows it, as it does
-     for a lesson later today.
-  7. Lessons from before January 1 of last year: left off the family's list?
-  7a. How far back the page shows paid and waived lessons.
-  Lessons with a coach the family is no longer linked to: left off, since their price can't be read?
+  4. Late cancellations. In MVP a late cancellation costs nothing (ADR-MASTER: the missed-lesson fee is 0 and
+     charging starts in Phase 2), but the 2026-12-03 rule owes the seat price unless cancelled in time. A cancelled
+     lesson becomes a CANCELLED# line, which the coach's Payments page doesn't list and the family can't read.
+     Options: (a) charge them from Batch 34 at the seat price (the coach's Payments page lists them with Mark paid
+     and Waive, the family reads them, new gate tests, "will be charged $X" wording); (b) not charged in MVP, the
+     Pay page lists only lessons that took place or are coming up; (c) charge them in Phase 2 with the
+     missed-lesson fee the coach sets. Recommended: (b) now, then (c). The design shows a late cancellation as Owed
+     until this is decided.
+
+Phase 2 (owner, 2026-12-03):
+  A coach the family is no longer linked to: their prices can't be read once none of the family's skaters is that
+  coach's accepted student, so their lessons can't be shown with an amount. It can't happen in MVP (removing a
+  student is Phase 2); decide it with what removing a student means. Listed in docs/Open-Pending.md §3.
