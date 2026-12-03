@@ -120,9 +120,10 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
 
 - **Open questions (Batch 28): BladeBook Support** (`FeatureDecriptions/Support.md`, decided in part by the owner
   2026-12-03). *Settled the same day:* the coach's form fields, and closed tickets kept until moved by hand to S3
-  Glacier Deep Archive (`docs/runbooks/support-ticket-archive.md`). Open: how reading a ticket is logged (ADR-012),
-  since a ticket holds names, a skater's name and phone digits; the support
-  mailbox's full address (a deploy-time setting, never in the repository); and which API takes the signed-out form.
+  Glacier Deep Archive (`docs/runbooks/support-ticket-archive.md`); only the owner's support admin role handles
+  tickets, every change it makes logged with who made it (ADR-012 amended); each website has its own Support page and
+  form, through its own API. Open: the support
+  mailbox's full address (a deploy-time setting, never in the repository; the owner decides later).
 
 ## 2a. Shared lessons (ADR-026)
 

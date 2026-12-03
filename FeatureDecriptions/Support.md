@@ -57,12 +57,35 @@ The ticket item (proposed; Batch 28 may rename it)
   emailedAt (when the owner emailed the login address), closedAt, outcome (TURNED_OFF, DETAILS_DIDNT_MATCH,
   NO_REPLY, NO_ACCOUNT, NOT_MFA). No expiresAt.
 
+Both websites (owner, 2026-12-03)
+  The coach website and the family website each have their own Support page and form. A coach's ticket (coach
+  website or rinkside page) goes to api-coach; a family's goes to api-client. Both save it the same way, marked
+  with its side, and email the owner. The signed-out route can only create a ticket, never read one (proposed: a
+  narrow role allowed only PutItem on new SUPPORT items, like the coach-code lookup's).
+  Designs (static, 2026-12-03): design/harbor/coach/screens-support.* and design/harbor/client/screens-support.*
+  (support, support-form, support-sent), and a BladeBook Support link on every Log in and code step.
+
+Who can handle tickets (owner, 2026-12-03)
+One IAM role, `<prefix>-support-admin`, that only the owner can
+take on: its trust policy names the owner's own AWS sign-in and nothing else (no function, API or other person), and
+requires MFA to assume it. Everything the two support runbooks do runs under it:
+  - Support tickets: read, create, update and delete items whose partition key is `SUPPORT`.
+  - The identity checks: read only (`GetItem`, `Query`) on `CLIENT#…` and `COACH#…` items.
+  - Cognito: find the account and its groups, turn two-step sign-in off, sign out every session.
+  - The archive bucket: write, read and restore objects under `support-tickets/` only.
+**Every change it makes is logged with who made it:** a CloudTrail trail records each write to the table by this role
+(`PutItem`, `UpdateItem`, `DeleteItem`, and batch or transaction writes) as a data event, plus its Cognito and S3
+changes, each naming the owner's session, the time and the item's key. The trail writes to a log bucket the role can't
+write to or delete from, with log-file validation on, so a change can't be hidden afterwards. Reads by the role aren't
+logged (the owner asked for modifications).
+
 Spam: the firewall's rate limit on the form, as on the coach-code lookup (owner, 2026-12-03).
 
 Open (owner):
   1. ~~What a coach gives on the form.~~ *Decided 2026-12-03, above.*
-  2. ~~How long a ticket is kept (ADR-017)~~ *Decided 2026-12-03: until moved by hand, above.* Still open: the
-     access-log rule for reading one (ADR-012). A ticket holds names, a skater's name and phone digits.
-  3. The support mailbox's full address. It goes on the page and in the reply, so it's a deploy-time setting, not
+  2. ~~How long a ticket is kept (ADR-017)~~ *Decided 2026-12-03: until moved by hand, above.* ~~The access-log
+     rule for reading one (ADR-012).~~ *Decided 2026-12-03: only the owner's support admin role handles tickets,
+     and every change it makes is logged with who made it (above; ADR-012 amended).*
+  3. The support mailbox's full address (owner decides later). It goes on the page and in the reply, so it's a deploy-time setting, not
      written in the repository (the repository is public).
-  4. Which API takes the form (a new public route, signed out), with its own firewall rule and tests.
+  4. ~~Which API takes the form.~~ *Decided 2026-12-03: both, each for its own website (above).*

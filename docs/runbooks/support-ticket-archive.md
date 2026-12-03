@@ -2,6 +2,12 @@
 
 *Decided by the owner 2026-12-03 (ADR-017, amended; `FeatureDecriptions/Support.md`). Built with Batch 28.*
 
+## The role
+
+Run every command here as the **support admin role** (`<prefix>-support-admin`), which only the owner can
+take on, with MFA. Set `<profile>` to an AWS CLI profile that assumes it. CloudTrail logs every change it makes,
+with who made it (ADR-012, amended 2026-12-03).
+
 ## When
 
 Whenever you choose. Support tickets have no expiry, so closed ones stay in the table until you run this. Only

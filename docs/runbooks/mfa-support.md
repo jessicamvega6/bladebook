@@ -2,6 +2,12 @@
 
 *Decided by the owner 2026-12-03 (`FeatureDecriptions/Support.md`). Built in Batch 28.*
 
+## The role
+
+Run every command here as the **support admin role** (`<prefix>-support-admin`), which only the owner can
+take on, with MFA. Set `<profile>` to an AWS CLI profile that assumes it. CloudTrail logs every change it makes,
+with who made it (ADR-012, amended 2026-12-03).
+
 ## When
 
 A support ticket arrives by email from the BladeBook Support form: someone can't log in because they've lost the
