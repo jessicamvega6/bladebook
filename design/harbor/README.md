@@ -15,8 +15,8 @@ moments, warm sand neutrals, pill buttons and a centred pill navigation. Light-o
 | `shared.js` | What the three apps share: sample data (Coach Dana Whitfield; today is Wed, Oct 14, 2026), date and money helpers, controls bound to state, the modal overlay and the browser runtime. |
 | `build-app.mjs` | Builds the client website or the rinkside app: `node design/harbor/build-app.mjs client` (or `rinkside`). |
 | `library.js` | The component vocabulary (`card`, `row`, `badge`, `banner`, `stat`, `monthGrid`, …) and the 41 redesigned screens, extracted unchanged from `redesign/option-5-harbor.html`. |
-| `coach/` | The coach website: 74 pages, as an interactive demo and as static designs. |
-| `client/` | The family website: 69 pages. |
+| `coach/` | The coach website: 77 pages, as an interactive demo and as static designs. |
+| `client/` | The family website: 72 pages. |
 | `rinkside/` | The rinkside check-in app: 24 phone screens. |
 
 ## Coach website — `coach/`
@@ -34,6 +34,7 @@ node design/harbor/coach/build.mjs
 | `screens-calendar.*` | Month, week and day views, and the cancel preview (release or hold per lesson) |
 | `screens-students.*` | Student list (each skater's organization and number from sign-up, ADR-029; contact details read-only, families edit their own; remove is Phase 2) and the pending list (each skater's number; approve, decline). Approving changes only the skater’s record; no shared lesson waits on it (ADR-033) |
 | `screens-money-profile.*` | Lessons (attendance corrections), Payments, Profile (five tabs) and Email templates (Phase 2) |
+| `screens-support.*` | BladeBook Support (Batch 28): the signed-out page of frequently asked questions (FAQ) on passwords and two-step sign-in, the coach's form to turn two-step sign-in off, and sent. Static designs only; not wired into the demo |
 | `screens-profile-mfa.*` | Two-step sign-in, a coach's multi-factor authentication (MFA) with an authenticator app (Batch 28): turning it on and off in Profile → Account, and the code at log-in |
 | `schedule.html` | The schedule section: weekly editor, time off (new or edited), special schedules, review, the *Confirm it's you* box before a save (with the authenticator code when two-step sign-in is on) and save status. A copy of `redesign/harbor-schedule-creator-demo.html` with the shared navigation and October sample dates |
 | `build.mjs` | Writes `demo/` and `static/`. Static pages are rendered from each screen file's `PRESETS` and from fixed states of `schedule.html` |
@@ -42,11 +43,11 @@ Navigation: **Today · Calendar · Schedule · Students · Lessons · Payments �
 
 ### Pages
 
-74 static pages. New means no design existed before; redesigned means a Forest screen existed.
+77 static pages. New means no design existed before; redesigned means a Forest screen existed.
 
 | Group | Pages |
 |---|---|
-| Sign in | Log in, forgot password (email a code; code and new password) — new; the two-step sign-in code and a wrong code — new 2026-11-23 (Batch 28) |
+| Sign in | Log in, forgot password (email a code; code and new password) — new; the two-step sign-in code and a wrong code — new 2026-11-23 (Batch 28); BladeBook Support, its form and sent — new 2026-12-03 (Batch 28, static only) |
 | Sign up | Account, verify login email, business details (different / same email), confirm business email, all set — redesigned |
 | Dashboard | Today — new (the Forest "dashboard" was the schedule hub); Today with the coach code not working yet — new |
 | Calendar | Month — new; week — redesigned; day — new; cancel preview (release or hold per lesson) — redesigned; cancel preview for the rest of the week (everything held, no question; 2026-11-08) — new; cancelling a shared lesson — new; week after cancelling — new |
@@ -71,7 +72,7 @@ Navigation: **Today · Calendar · Schedule · Students · Lessons · Payments �
 (families, shell), `screens-booking.*` (book, pick times, confirm and repeat, results,
 My bookings, cancel, change a repeating lesson, sharing a lesson, the share step refusing a skater who isn’t the coach’s student, a sibling not yet accepted, the share-check still checking or failing (Book stays off; the demo bar’s “Make the share-check fail” box shows the failure), and withdrawing an invitation) and `screens-account.*`
 (log in, forgot password, sign-up with a coach code, home, profile with share codes (and adding a skater with "None of my coaches yet", ADR-025 item k), the shared-lesson invitation page and its accepted state,
-payments in Phase 2). Texts to families are Phase 2, so the SMS opt-ins show as Phase 2.
+payments in Phase 2), and `screens-support.*` (Batch 28: BladeBook Support, the family's form to turn two-step sign-in off, and sent; static designs only). Texts to families are Phase 2, so the SMS opt-ins show as Phase 2.
 
 The demo bar switches between **Grace Chen** (approved; parent of Mia and Noah) and
 **Sarah Park** (waiting for approval). A waiting family sees only Home and Profile: no

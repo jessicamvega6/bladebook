@@ -12,6 +12,7 @@ SCREENS.signin = () => phoneShell(`
     ${INP('rk-pw', 'Password', 'auth.pw', { type: 'password', placeholder: '••••••••' })}
     ${B('Log in', 'primary', 'rkSignIn', { block: true, lg: true })}
     <p class="fine">This app shows today’s lessons, records attendance and cancels lessons. Your schedule, students and payments stay on the website.</p>
+    <p class="fine center"><a class="link" href="../../coach/static/support.html" target="_blank">BladeBook Support</a></p>
   </div>`, { bare: true });
 /* The code after the password, for a coach with two-step sign-in on (Batch 28, I32). The authenticator app is usually on
    this same phone, so the screen says how to fetch the code and come back. */
@@ -24,7 +25,7 @@ SCREENS['signin-code'] = () => phoneShell(`
     <div class="label">Code</div>${codeBoxes(state.ui.rkCodeWrong ? ['', '', '', '', '', ''] : ['4', '8', '2', '', '', ''])}
     ${B('Log in', 'primary', 'rkSignInCode', { block: true, lg: true })}
     <p class="fine center"><a class="link" href="${href('signin')}">Back to log in</a></p>
-    <p class="fine">Lost your phone? Contact BladeBook support. Once they’ve checked it’s you, they turn two-step sign-in off so you can log in.</p>
+    <p class="fine">Lost your phone? <a class="link" href="../../coach/static/support.html" target="_blank">Ask BladeBook Support</a>. Once they’ve checked it’s you, they turn two-step sign-in off so you can log in.</p>
   </div>`, { bare: true });
 Object.assign(ACTIONS, {
   rkSignInCode() { state.ui.rkCodeWrong = false; ACTIONS.rkSignIn(true); },

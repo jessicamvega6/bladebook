@@ -32,7 +32,7 @@ SCREENS['login-code'] = () => {
   <div class="label">Code</div>${codeBoxes(u.wrong ? ['', '', '', '', '', ''] : ['4', '8', '2', '', '', ''])}
   ${B('Log in', 'primary', 'mfaLogin', { block: true, lg: true })}
   <p class="fine center">${A_('login', 'Back to log in')}</p>`),
-  help('Lost your phone?', 'Without the app you can’t log in. Contact BladeBook support: once they’ve checked it’s you, they turn two-step sign-in off so you can log in with your password and set it up again.'),
+  help('Lost your phone?', `Without the app you can’t log in. <a class="link" href="${href('support')}">Ask BladeBook Support</a>: once they’ve checked it’s you, they turn two-step sign-in off so you can log in with your password and set it up again.`),
   { right: `Not you? <a class="link" href="${href('login')}">Log in as someone else</a>` });
 };
 Object.assign(ACTIONS, {
