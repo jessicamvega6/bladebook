@@ -20,12 +20,13 @@ Decided by the owner, 2026-12-03:
   No receipt email to the family (answer 3).
   Unpaid history is now shown to the family: this settles Open-Pending §3's "Is unpaid history shown to the client".
 
-Recommended 2026-12-03, waiting for the owner:
+Also decided by the owner, 2026-12-03 (recommended the same day, agreed):
   15. Report on the tap: the report is saved, then the app opens. No "Done, I paid" step: families who leave for
       Venmo often don't come back, and a wrong report changes nothing the coach relies on, can be undone, and the
       coach checks their own app before confirming. Back on the Pay page each reported lesson shows "Reported as
       paid with Venmo · Dec 3 · Undo" instead of a checkbox. Cash saves the report with no app to open.
-  Once the coach has confirmed a lesson paid, the family's Undo goes away.
+  Undo after the coach confirms: once the coach has confirmed a lesson paid, the family's Undo goes away; the
+      coach's record stands.
 
 Permissions (worked out 2026-12-03):
   Reading: the family already reads its own lessons through GSI1 (every field: attendance in seatStatus, and
