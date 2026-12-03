@@ -867,6 +867,18 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 
 .bb .bk-share__retry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
 
+/* BladeBook Support (Batch 28): the FAQ, the form and sent. */
+.bb .sup-stack { display: grid; gap: 16px; }
+.bb .sup-q { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.bb .sup-q:first-child { padding-top: 0; }
+.bb .sup-q:last-child { border-bottom: 0; padding-bottom: 0; }
+.bb .sup-q__q { font-size: 16px; font-weight: 700; margin: 0 0 6px; color: var(--text); }
+.bb .sup-q__a { color: var(--text-2); line-height: 1.5; }
+.bb .sup-q__a .numlist { margin: 6px 0; }
+.bb .sup-cta { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.bb .sup-link { display: block; text-align: center; margin-top: 10px; }
+.bb .sup-note { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 8px; }
+
 html, body { margin: 0; background: #F7F3EC; }
 .demo-bar a { color: inherit; font-weight: 700; }
 </style>
@@ -2065,7 +2077,8 @@ SCREENS.login = () => authShell(card(`
   ${INP('ac-login-email', 'Email', 'auth.email', { type: 'email' })}
   ${INP('ac-login-pw', 'Password', 'auth.pw', { type: 'password', placeholder: '••••••••' })}
   <div class="fine"><a class="link" href="${href('forgot')}">Forgot/change password</a></div>
-  ${B('Log in', 'primary', 'acLogin', { block: true, lg: true })}`),
+  ${B('Log in', 'primary', 'acLogin', { block: true, lg: true })}
+  <a class="link sup-link" href="${href('support')}">BladeBook Support</a>`),
   help('First time here?', `You need a code from your coach to sign up. <a class="link" href="${href('signup')}">Sign up with a coach code</a>.`));
 
 SCREENS.forgot = () => {
@@ -3218,6 +3231,64 @@ PRESETS.push(
   { id: 'ClientRecurrenceShared', file: 'recurrence-shared', group: 'My bookings', title: 'Change a repeating lesson — shared', note: 'New (B4, owner 2026-11-09; ADR-031 d9). Mia’s Mondays are shared with Ella, who is still invited, so only “Cancel all future lessons” is offered. End it earlier and Make it less frequent come back once no lesson still to come is shared.', setup: st => { bkSel(st, 's1', [['2026-10-19', 570]]); Object.assign(st.ui.book, { repeat: true, every: 1, until: '2026-11-16', share: 'ELL-3HTVP' }); ACTIONS.bkBook(); const a = bkArrangements().find(x => x.sid === 's1' && x.dow === 1 && x.t === 570); ACTIONS.bkRecOpen(a.key); } },
   { id: 'ClientRecurrenceLate', file: 'recurrence-late', group: 'My bookings', title: 'Change a repeating lesson — a late lesson', note: 'New (B9, owner 2026-11-09). It’s Wednesday at 6:00 PM and Grace cancels Mia’s Thursdays with Coach Ben. Tomorrow’s 4:15 PM is less than 24 hours away, so the warning names it and the list marks it late. MVP says “may incur”; nothing is charged.', setup: st => { NOW_MIN = 18 * 60; bkSel(st, 's1', [['2026-10-15', 975, 'ben']]); Object.assign(st.ui.book, { coach: 'ben', repeat: true, every: 1, until: '2026-11-19' }); ACTIONS.bkBook(); const a = bkArrangements().find(x => x.sid === 's1' && x.dow === 4 && x.t === 975); ACTIONS.bkRecOpen(a.key); st.ui.bk.rec.mode = 2; go('recurrence'); } },
   { id: 'ClientRecurrence', file: 'recurrence', group: 'My bookings', title: 'Change a repeating lesson', note: 'Redesigned from Forest ClientRecurrence: Mia’s Wednesdays at 6:30 reduced to every 2 weeks, with every affected date previewed as kept or cancelled.', setup: st => { const a = bkArrangements().find(x => x.sid === 's1' && x.dow === 3 && x.t === 390); ACTIONS.bkRecOpen(a.key); st.ui.bk.rec.mode = 1; st.ui.bk.rec.interval = 2; } },
+);
+
+;
+/* BladeBook Support on the family website (Batch 28; FeatureDecriptions/Support.md, owner 2026-12-03). Signed out.
+   The same FAQ as the coach website's, in family words, and the family's form (sent to api-client). Families only have
+   two-step sign-in if their account also coaches on BladeBook (Batch 33).
+   Static designs only: the pages aren't wired up in the demo. */
+
+const supShell = (main, aside = '') => authShell(main, aside, { ctx: 'BladeBook Support', right: `<a class="link" href="${href('login')}">Back to log in</a>` });
+const supQ = (q, a) => `<div class="sup-q"><h3 class="sup-q__q">${q}</h3><div class="sup-q__a">${a}</div></div>`;
+
+/* ================= The FAQ ================= */
+SCREENS.support = () => supShell(`<div class="sup-stack">
+  ${card(`<h1 class="h1">BladeBook Support</h1>
+    <p class="lede">Help with logging in to book lessons.</p>`)}
+  ${card(`
+    ${supQ('I forgot my password', `On Log in, choose <b>Forgot/change password</b>. We email a 6-digit code to the address you log in with; type it with a new password. You don’t need to contact us.`)}
+    ${supQ('My password doesn’t work', 'Check Caps Lock and that it’s the email you log in with. After five wrong passwords, wait a few minutes before trying again. Still stuck? Reset it with <b>Forgot/change password</b>.')}
+    ${supQ('The code email hasn’t come', 'Look in spam for an email from BladeBook. Codes last an hour; you can ask for a new one.')}`, { title: 'Password' })}
+  ${card(`
+    <p class="fine sup-note">${ic('info', 14)} Only accounts that also coach on BladeBook have two-step sign-in. If you’re never asked for a code, this part isn’t for you.</p>
+    ${supQ('My codes don’t work', 'Codes depend on your phone’s clock. In your phone’s settings, set the date and time to automatic, then type the newest code. Each one lasts 30 seconds.')}
+    ${supQ('I lost my phone, got a new one, or deleted the authenticator app', 'Without the app you can’t get a code, and BladeBook has no backup codes. Ask us to turn two-step sign-in off (below). Then log in with your password and turn it on again on the coach website with your new phone.')}
+    ${supQ('How turning it off works', `<ol class="numlist">
+      <li>Send the form below.</li>
+      <li>We check your details against your account.</li>
+      <li>We email the address you <b>log in with</b> to ask if the request was yours.</li>
+      <li>Reply within 48 hours and we turn two-step sign-in off and sign you out everywhere. No reply in 48 hours and nothing changes; you’d need to send a new request.</li></ol>
+      <p class="fine">We never ask for your password.</p>`)}`, { title: 'Two-step sign-in' })}
+  ${card(`<div class="sup-cta"><div>${rowTitle('Still can’t log in with two-step sign-in?', 'Ask us to turn it off.')}</div>${B('Ask BladeBook Support', 'primary', '', { href: href('support-form') })}</div>`, { cls: 'card--attn' })}</div>`);
+
+/* ================= The form ================= */
+SCREENS['support-form'] = () => supShell(card(`
+  <h1 class="h1">Turn off two-step sign-in</h1>
+  <p class="lede">Tell us who you are so we can find your account. We’ll only ever reply to the email you log in with.</p>
+  <div class="grid2">${INP('sup-first', 'First name', 'ui.sup.first')}${INP('sup-last', 'Last name', 'ui.sup.last')}</div>
+  ${INP('sup-email', 'Email', 'ui.sup.email', { type: 'email', hint: 'The email you log in to BladeBook with.' })}
+  ${INP('sup-skater', 'A skater’s name', 'ui.sup.skater', { hint: 'Any one of the skaters on your account.' })}
+  <button type="button" class="addrow">${ic('plus', 16)}Add another skater</button>
+  <div class="grid2">${INP('sup-count', 'How many skaters do you have?', 'ui.sup.count', { type: 'number' })}${INP('sup-phone', 'Last 4 digits of your phone', 'ui.sup.phone', { mono: true, placeholder: '0110', hint: 'The phone number on your BladeBook profile.' })}</div>
+  ${B('Send', 'primary', '', { block: true, lg: true, href: href('support-sent') })}
+  <p class="fine center">This form is for two-step sign-in only. For a password, use <a class="link" href="${href('forgot')}">Forgot/change password</a>.</p>`),
+  help('Why these questions?', 'They help us check the request is really yours before we email you. Nothing changes on your account until you reply to that email.'));
+
+/* ================= Sent ================= */
+SCREENS['support-sent'] = () => supShell(card(`
+  <div class="mailicon">${ic('mail', 26)}</div>
+  <h1 class="h1 center">Thanks. We’ve got your request.</h1>
+  <p class="lede center">If the details match a BladeBook account, you’ll get an email from <b>BladeBook Support</b> at the address that account logs in with, saying what to do next.</p>
+  <p class="fine center">Reply to it within 48 hours to have two-step sign-in turned off. With no reply, nothing changes and you’d need to send a new request.</p>
+  ${B('Back to log in', 'secondary', '', { block: true, href: href('login') })}`, { cls: 'card--center' }));
+
+/* ================= presets ================= */
+const supForm = st => { st.ui.sup = { first: 'Grace', last: 'Chen', email: 'grace.chen@example.com', skater: 'Mia Chen', count: '2', phone: '0110' }; };
+PRESETS.push(
+  { id: 'ClientSupport', file: 'support', group: 'Sign in', title: 'BladeBook Support', note: 'New 2026-12-03 (Batch 28; FeatureDecriptions/Support.md). Signed out, reached from Log in and (once a coach’s account can log in here, Batch 33) Lost your phone? on the code step. Password problems point to Forgot/change password; two-step sign-in problems end in the form. Static design only.', setup: st => { st.authed = false; st.screen = 'support'; } },
+  { id: 'ClientSupportForm', file: 'support-form', group: 'Sign in', title: 'BladeBook Support — the two-step sign-in form', note: 'New 2026-12-03 (owner). A family gives name, the email they log in with, at least one skater’s name (Add another skater for more), how many skaters, and the last 4 digits of the phone on file. Sent to api-client, saved as a ticket and emailed to the owner. The firewall rate-limits it. Static design only.', setup: st => { st.authed = false; st.screen = 'support-form'; supForm(st); } },
+  { id: 'ClientSupportSent', file: 'support-sent', group: 'Sign in', title: 'BladeBook Support — sent', note: 'New 2026-12-03 (owner). The same message whether or not the email has an account. The support mailbox’s address is decided later. Static design only.', setup: st => { st.authed = false; st.screen = 'support-sent'; } },
 );
 
 ;boot();
