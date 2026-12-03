@@ -303,17 +303,31 @@ class ProfileApiTest {
     // ---- profile ----
 
     @Test
+    void aCoachMustGiveAPhone() throws Exception {                              // owner, 2026-12-03
+        String token = stub.coachToken(newEmail());
+        Res noPhone = call("POST", "/api/coach/signup", token, signup(true, null).replace("\"(205) 555-0142\"", "\"\""));
+        assertThat(noPhone.status()).isEqualTo(400);
+        assertThat(call("GET", "/api/coach/profile", token, null).status()).isEqualTo(404);
+
+        call("POST", "/api/coach/signup", token, signup(true, null));
+        Res cleared = call("PUT", "/api/coach/profile/details", token,
+                "{\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"phone\":\"\",\"coachTimezone\":\"America/Chicago\"}");
+        assertThat(cleared.status()).isEqualTo(400);
+        assertThat(call("GET", "/api/coach/profile", token, null).s("phone")).isEqualTo("(205) 555-0142");
+    }
+
+    @Test
     void detailsCanBeChangedButNotTheCurrency() throws Exception {
         String token = stub.coachToken(newEmail());
         call("POST", "/api/coach/signup", token, signup(true, null));
 
         Res r = call("PUT", "/api/coach/profile/details", token,
-                "{\"firstName\":\"Danielle\",\"lastName\":\"Whitfield\",\"phone\":\"\",\"coachTimezone\":\"America/Toronto\",\"currency\":\"CAD\"}");
+                "{\"firstName\":\"Danielle\",\"lastName\":\"Whitfield\",\"phone\":\"205-555-0199\",\"coachTimezone\":\"America/Toronto\",\"currency\":\"CAD\"}");
 
         assertThat(r.status()).isEqualTo(200);
         assertThat(r.s("firstName")).isEqualTo("Danielle");
         assertThat(r.s("initials")).isEqualTo("DW");
-        assertThat(r.s("phone")).isNull();
+        assertThat(r.s("phone")).isEqualTo("205-555-0199");
         assertThat(r.s("coachTimezone")).isEqualTo("America/Toronto");
         assertThat(r.s("currency")).isEqualTo("USD");
     }

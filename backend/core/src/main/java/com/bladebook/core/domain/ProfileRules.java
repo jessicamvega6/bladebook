@@ -56,6 +56,18 @@ public final class ProfileRules {
         return a != null && b != null && a.trim().toLowerCase(Locale.ROOT).equals(b.trim().toLowerCase(Locale.ROOT));
     }
 
+    /**
+     * A coach's phone: required (owner, 2026-12-03; ADR-016). Families see it only if the coach switches it on, and
+     * support checks its last 4 digits. Same format as {@link #phone}.
+     */
+    public static String coachPhone(String value) {
+        String v = phone(value);
+        if (v == null) {
+            throw DomainException.invalid("phone", "Enter a phone number with its area code, like (205) 555-0142.");
+        }
+        return v;
+    }
+
     /** Optional. 10 to 15 digits, with spaces, dashes, dots, brackets or a leading +. */
     public static String phone(String value) {
         String v = value == null ? "" : value.trim();
