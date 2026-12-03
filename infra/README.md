@@ -150,6 +150,45 @@ addresses.
 complete, with no errors, and must have read and imported exactly the manifest's item count. It
 exits 1 otherwise, and the app stack must be destroyed.
 
+### The ZAP scan (Batch 30c; ADR-032, amended 2026-11-25 and 2026-12-03)
+
+`scripts/zap-scan.ts` runs ZAP's container (pinned by digest in `scripts/zap-plan.ts`) against dev, from your machine
+only: never in a workflow, since the repository is public and a report is a map of what's weak. It needs Docker and
+your `bladebook-dev` sign-in. Run it before launch, and before any release that changes sign-in, the database gate,
+the firewall or a route's access checks.
+
+```sh
+aws sso login --sso-session bladebook
+npm run zap-scan                        # websites (passive), the APIs signed out, as the family, as the coach
+npm run zap-scan -- --pass family       # one pass: websites, signed-out, family, coach or firewall
+
+# The rebuild afterwards: the active scans book, cancel, remove students and rewrite the schedule (D4).
+npx cdk destroy bladebook-dev-app --profile bladebook-dev
+npx cdk deploy bladebook-dev-app --profile bladebook-dev     # the table is imported from the seed file again
+node seed/check-import.ts
+
+# The firewall check (D5), once: every route once, signed in, passive only. Any block is a finding.
+npx cdk deploy bladebook-dev-app --profile bladebook-dev -c waf=block
+npm run zap-scan -- --pass firewall
+npx cdk deploy bladebook-dev-app --profile bladebook-dev -c waf=off
+```
+
+- **It refuses** unless both dev stacks are in dev's account, and unless dev's table was imported from the seed
+  bucket's `seed/current/`, read from DynamoDB's import record (D3: never a masked build). DynamoDB keeps that record
+  for 90 days; on an older dev it refuses until you add `--seed-confirmed`, which the run's record notes. The attack
+  passes refuse while the firewall is on; the firewall pass refuses unless it's blocking.
+- **Signing in:** each signed-in pass runs `npm run zap-sign-in` for its account just before it starts and stops at 50
+  minutes, inside the API's 60-minute sign-in limit. Both headers go to that account's own host only. ZAP's replacer
+  doesn't fill in `${…}` variables, so the plan with the live tokens is written to an owner-only temporary folder and
+  deleted after the pass; the run's folder keeps a copy with the tokens taken out. `npm run zap-sign-in` also works on
+  its own, writing to `~/.bladebook/zap/`.
+- **Reports** go to `.zap-reports/<time>/` at the repository's root (git-ignored, owner-only): an HTML and a JSON report
+  per pass, the plan, and `run.json` (commit, image, seed check, firewall mode, each pass's times and alert counts,
+  and the firewall's blocks). It exits 1 on any high alert, any firewall block, or a pass that failed.
+- **What a finding means** (ADR-032): high is fixed before launch or before that release ships; medium is fixed or
+  recorded with a reason in the root `README.md`'s gaps; a false positive goes in `zap/false-positives.json` with its
+  rule, a URL regex (never every URL) and the reason. `test/zap-plan.test.ts` checks the file.
+
 ### New account: CloudFront verification
 
 A new AWS account can't create CloudFront distributions until AWS Support verifies it. Without that
@@ -287,9 +326,9 @@ Change any of these in `lib/` and its test together.
   off the camera, microphone and location. Dev adds `X-Robots-Tag: noindex`.
 - **The Content Security Policy** (I17, ADR-MASTER §1; `contentSecurityPolicy()` in `lib/website.ts`): only
   BladeBook's own files, plus Cognito for sign-in; Figtree is served from the site. `config.ts`'s `csp` sets it per
-  environment: production enforces it, dev sends it as `Content-Security-Policy-Report-Only` until Batch 18's
-  real sign-in lets every signed-in page be clicked through (the three sign-in screens reported nothing on
-  2026-11-20).
+  environment. Both enforce it. Dev sent it as `Content-Security-Policy-Report-Only` until every page had been
+  clicked through with nothing reported (the sign-in screens on 2026-11-20, every signed-in page on 2026-12-03,
+  G-49); `report-only` stays available for proving a policy change in dev first.
 - **The access-log archive moves to Deep Archive after 30 days**, to match ADR-017's archive.
   ADR-012 doesn't give a day.
 - **The WAF matches Cognito's sign-up and sign-in calls by their `X-Amz-Target` header**
