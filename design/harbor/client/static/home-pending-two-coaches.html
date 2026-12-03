@@ -867,6 +867,35 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 
 .bb .bk-share__retry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
 
+/* Payments, the family's Pay page (Batch 34). */
+.bb .pay-sec { margin-bottom: 18px; }
+.bb .pay-sec__head > div { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.bb .pay-sec__head .h2 { margin: 0; }
+.bb .pay-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 72px; gap: 12px; align-items: center; padding: 12px 4px; border-top: 1px solid var(--border); }
+.bb .pay-row.is-on { background: var(--primary-tint, var(--primary-soft)); border-radius: 10px; }
+.bb .pay-row__main { display: grid; }
+.bb .pay-row__main small { color: var(--text-3); }
+.bb .pay-row__amt { text-align: right; font-weight: 700; white-space: nowrap; }
+.bb .pay-row--done .pay-row__amt { color: var(--text-3); font-weight: 500; }
+.bb .pay-row__tick input { width: 20px; height: 20px; accent-color: var(--primary); }
+.bb .pay-sec__foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--border); }
+.bb .pay-done { margin-top: 14px; }
+.bb .pay-done summary { cursor: pointer; font-weight: 600; color: var(--text-2); padding: 6px 0; }
+.bb .pay-none { padding: 8px 0; }
+.bb .pay-apps { display: grid; gap: 8px; margin: 14px 0; }
+.bb .pay-app { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; text-align: left; padding: 12px 14px; border: 1px solid var(--border-strong, var(--border)); border-radius: 12px; background: var(--surface, #fff); cursor: pointer; font: inherit; color: var(--text); }
+.bb .pay-app:hover { border-color: var(--primary); }
+.bb .pay-app__name { font-weight: 700; }
+.bb .pay-app__handle { color: var(--text-3); font-size: 13px; grid-row: 2; }
+.bb .pay-app__go { grid-row: 1 / span 2; align-self: center; color: var(--primary); font-weight: 700; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.bb .pay-other { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--border); }
+.bb .pay-other .btn { justify-self: start; }
+.bb .pay-instr { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--text-2); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; margin: 6px 0 10px; }
+@media (max-width: 560px) {
+  .bb .pay-row { grid-template-columns: 24px minmax(0, 1fr) 60px; }
+  .bb .pay-row__status { grid-column: 2; grid-row: 2; }
+}
+
 
 :root { --sp-bg: #E9E3D8; --sp-text: #1E292D; --sp-text-2: #46524F; --sp-line: #D2C7B5; --sp-link: #0E6C68; }
 html, body { margin: 0; background: var(--sp-bg); }
