@@ -1,12 +1,12 @@
 // Signs dev's test accounts in for a ZAP scan (ADR-032, amended 2026-11-25; Batch 30c) and writes, for each, the
 // env file ZAP's container reads to send that account's ID token to its own host only.
 //
-//   npm run zap-sign-in [-- --profile bladebook-dev] [-- --account dev-coach-a --account dev-client-1] [-- --out DIR]
+//   npm run zap-sign-in (in infra/) [-- --profile bladebook-dev] [-- --account dev-coach-a --account dev-client-1] [-- --out DIR]
 //   docker run --env-file ~/.bladebook/zap/dev-coach-a.env … zaproxy/zap-stable@sha256:… …
 //
 // Dev only: it refuses unless both dev stacks are in dev's AWS account and the identity stack has test accounts.
 // Sign-in is Secure Remote Password (SRP), the only flow the app clients allow, through the Amplify version the
-// websites use; the shared test password is read from Secrets Manager into memory and never written or printed.
+// websites use (infra/package.json pins web/package.json's; test/zap-auth.test.ts fails if they differ); the shared test password is read from Secrets Manager into memory and never written or printed.
 // Tokens last 60 minutes and the API wants a sign-in under 60 minutes old, so run it again before each pass.
 // The files go outside the repository (default ~/.bladebook/zap), readable by you only.
 
