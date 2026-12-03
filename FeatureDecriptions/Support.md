@@ -24,28 +24,45 @@ The support form (two-step sign-in only)
     At least one skater's name
     How many skaters they have in total
     The last 4 digits of the phone number on file
-  Coach: *open, see Open below.*
+  Coach (owner, 2026-12-03):
+    Name
+    The email they log in to BladeBook with
+    How many students they have in total
+    One student's name
+    The last 4 digits of their phone number on file (required since 2026-12-03; a coach who signed up before that
+      has one after their next Details save)
+  The coach website and the rinkside page show the coach questions; the family website shows the family ones.
   Sending it always shows the same message, whether or not the email has an account, so the form can't be used to
     learn which emails are registered. The message also says to expect an email from BladeBook support
     (bladebook+support, the support mailbox) with further instructions.
 
 What happens to a ticket
-  Saved in the table and emailed to the owner (owner, 2026-12-03). Retention and the access-log rule: see Open.
+  Saved in the table and emailed to the owner (owner, 2026-12-03). How reading one is logged: see Open.
   The owner checks the details against the account (the runbook lists the checks), then emails the account's login
   address, never an address typed in the form, asking the person to reply to confirm.
   A reply within 48 hours: two-step sign-in is turned off and every session is signed out. The person logs in with
   their password and can turn two-step sign-in on again; that sets it up from scratch with a new key, so the lost
   phone's code stops working.
   No reply within 48 hours: nothing changes, and the person has to send a new ticket.
+  The owner marks each ticket closed with its outcome.
 
-Spam: the firewall's rate limit on the form, as on the coach-code lookup. No Completely Automated Public Turing test to tell Computers and Humans Apart (CAPTCHA) (owner, 2026-12-03).
+Keeping tickets (owner, 2026-12-03; ADR-017)
+  A ticket has no expiry. Closed tickets stay in the table until the owner moves them by hand to the archive bucket
+  in S3 Glacier Deep Archive (docs/runbooks/support-ticket-archive.md), which deletes them from the table.
+  Open tickets are never moved.
+
+The ticket item (proposed; Batch 28 may rename it)
+  PK SUPPORT, SK TICKET#<createdAt>#<ticketId>: one partition, so the open or closed ones are one Query.
+  ticketId, createdAt, side (FAMILY or COACH), the form's fields as typed, ticketStatus (OPEN or CLOSED),
+  emailedAt (when the owner emailed the login address), closedAt, outcome (TURNED_OFF, DETAILS_DIDNT_MATCH,
+  NO_REPLY, NO_ACCOUNT, NOT_MFA). No expiresAt.
+
+Spam: the firewall's rate limit on the form, as on the coach-code lookup (owner, 2026-12-03).
 
 Open (owner):
-  1. What a coach gives on the form. Coaches have no skaters of their own. Suggested 2026-12-03: name and login
-     email, how many students they have, one student's name, and the last 4 digits of their phone (required since
-     2026-12-03, so every coach has one after their next Details save).
-  2. How long a ticket is kept (ADR-017) once it's closed, and the access-log rule for reading one (ADR-012): a
-     ticket holds names, a skater's name and phone digits.
+  1. ~~What a coach gives on the form.~~ *Decided 2026-12-03, above.*
+  2. ~~How long a ticket is kept (ADR-017)~~ *Decided 2026-12-03: until moved by hand, above.* Still open: the
+     access-log rule for reading one (ADR-012). A ticket holds names, a skater's name and phone digits.
   3. The support mailbox's full address. It goes on the page and in the reply, so it's a deploy-time setting, not
      written in the repository (the repository is public).
   4. Which API takes the form (a new public route, signed out), with its own firewall rule and tests.

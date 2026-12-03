@@ -50,7 +50,6 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **TLC** | *(not an acronym — TLA+'s model checker)* | Runs a TLA+ model through every reachable state and prints the steps that break a rule. `docs/tla/check-all.sh` runs it on every model. |
 | **YTD** | Year to Date | The financial page's totals for the calendar year: gross (money received) (MVP feature 16). Rink fees, calculated by BladeBook, join it in Phase 2 (owner, 2026-11-12; `Q_Rink-Fees.md`). |
 | **PCC** | Pelham Civic Center | The one rink in Phase 1; the schedule builder's rink is fixed to it until rink selection ships (Phase 2). |
-| **CAPTCHA** | Completely Automated Public Turing test to tell Computers and Humans Apart | *Added 2026-12-03.* A "prove you're human" check on a form. The support form has none (owner, 2026-12-03); the firewall's rate limit guards it instead. |
 | **FAQ** | Frequently Asked Questions | *Added 2026-12-03.* The BladeBook Support page: answers on password and two-step sign-in problems, ending in the support form (`FeatureDecriptions/Support.md`). |
 | **FS** | Figure Skating | Used beside hockey where the two are priced differently, as in rink fees (`Q_Rink-Fees.md`). |
 | **BFSC** | Birmingham Figure Skating Club | The club whose freestyle ice is one of PCC's ice types. |

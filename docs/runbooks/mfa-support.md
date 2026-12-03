@@ -48,8 +48,20 @@ aws dynamodb query --table-name <table> --key-condition-expression 'PK = :pk' \
 Check: the name, at least one skater's name, the number of skaters (count the `SKATER#` items), and the last 4 digits
 of `clientPhone`.
 
-**A coach** (group `Coach`): `COACH#<sub>` / `PROFILE`. *What a coach gives on the form is still open
-(`FeatureDecriptions/Support.md`, Open 1).*
+**A coach** (group `Coach`): `COACH#<sub>` / `PROFILE` has `firstName`, `lastName` and `phone`; its `STUDENT#…`
+items have each `studentName` and `studentStatus`.
+
+```sh
+aws dynamodb query --table-name <table> --key-condition-expression 'PK = :pk AND begins_with(SK, :s)' \
+  --expression-attribute-values '{":pk":{"S":"COACH#<sub>"},":s":{"S":"STUDENT#"}}' \
+  --projection-expression 'studentName, studentStatus' --profile <profile>
+aws dynamodb get-item --table-name <table> --key '{"PK":{"S":"COACH#<sub>"},"SK":{"S":"PROFILE"}}' \
+  --projection-expression 'firstName, lastName, phone' --profile <profile>
+```
+
+Check: the name, one student's name, the number of students (count the `ACTIVE` ones; allow for a waiting one or
+two), and the last 4 digits of `phone`. A coach who signed up before the phone was required may have none: then
+check the other details only.
 
 Any detail wrong: close the ticket and send nothing. Someone with the real account can send another.
 
@@ -80,5 +92,14 @@ the lost phone's code no longer works.
 
 ## 5. Close the ticket
 
-Mark it closed with the outcome (turned off, details didn't match, no reply). How long a closed ticket is kept is
-still open (`FeatureDecriptions/Support.md`, Open 2).
+Set `ticketStatus` to `CLOSED`, with `closedAt` and the `outcome`: `TURNED_OFF`, `DETAILS_DIDNT_MATCH`, `NO_REPLY`,
+`NO_ACCOUNT` or `NOT_MFA`.
+
+```sh
+aws dynamodb update-item --table-name <table> --key '{"PK":{"S":"SUPPORT"},"SK":{"S":"<ticket SK>"}}' \
+  --update-expression 'SET ticketStatus = :c, closedAt = :t, outcome = :o' --condition-expression 'ticketStatus = :open' \
+  --expression-attribute-values '{":c":{"S":"CLOSED"},":open":{"S":"OPEN"},":t":{"S":"<now, ISO 8601>"},":o":{"S":"<outcome>"}}' \
+  --profile <profile>
+```
+
+Closed tickets stay in the table until you move them to the archive by hand: `support-ticket-archive.md`.
