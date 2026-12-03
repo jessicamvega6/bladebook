@@ -85,7 +85,7 @@ class CoachProfileServiceTest {
     }
 
     private static BusinessDetails differentEmail(String address) {
-        return new BusinessDetails("Dana", "Whitfield", false, address, null, "America/Chicago", "CAD",
+        return new BusinessDetails("Dana", "Whitfield", false, address, "416-555-0188", "America/Chicago", "CAD",
                 new Payments(null, EnumSet.noneOf(Type.class), Map.of()));
     }
 
@@ -143,11 +143,19 @@ class CoachProfileServiceTest {
 
     @Test
     void everyFieldIsCheckedBeforeAnythingIsWritten() {
-        BusinessDetails noTimezone = new BusinessDetails("Dana", "Whitfield", true, null, null, "Mars/Base", "USD",
+        BusinessDetails noTimezone = new BusinessDetails("Dana", "Whitfield", true, null, "(205) 555-0142", "Mars/Base", "USD",
                 new Payments(null, EnumSet.noneOf(Type.class), Map.of()));
-        assertThatThrownBy(() -> service.completeSignup(ctx, LOGIN, noTimezone)).isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> service.completeSignup(ctx, LOGIN, noTimezone))
+                .isInstanceOf(DomainException.class)
+                .extracting("field").isEqualTo("coachTimezone");
 
-        BusinessDetails venmoNoHandle = new BusinessDetails("Dana", "Whitfield", true, null, null, "America/Chicago",
+        BusinessDetails noPhone = new BusinessDetails("Dana", "Whitfield", true, null, " ", "America/Chicago", "USD",
+                new Payments(null, EnumSet.noneOf(Type.class), Map.of()));
+        assertThatThrownBy(() -> service.completeSignup(ctx, LOGIN, noPhone))
+                .isInstanceOf(DomainException.class)
+                .extracting("field").isEqualTo("phone");                       // required (owner, 2026-12-03)
+
+        BusinessDetails venmoNoHandle = new BusinessDetails("Dana", "Whitfield", true, null, "(205) 555-0142", "America/Chicago",
                 "USD", new Payments(null, EnumSet.of(Type.VENMO), Map.of()));
         assertThatThrownBy(() -> service.completeSignup(ctx, LOGIN, venmoNoHandle))
                 .isInstanceOf(DomainException.class)
@@ -205,12 +213,11 @@ class CoachProfileServiceTest {
     void detailsUpdateNamesPhoneAndTimeZoneOnly() {
         CoachProfile before = service.completeSignup(ctx, LOGIN, sameEmail());
 
-        CoachProfile after = service.updateDetails(ctx, new Details(" Danielle ", "Whitfield", "", "America/Toronto"));
+        CoachProfile after = service.updateDetails(ctx, new Details(" Danielle ", "Whitfield", "205-555-0199", "America/Toronto"));
 
         assertThat(after.firstName()).isEqualTo("Danielle");
-        assertThat(after.phone()).isNull();
-        assertThat(after.displayPhoneToClients()).isFalse();                   // no phone to show
-        assertThat(service.profile(ctx).displayPhoneToClients()).isFalse();
+        assertThat(after.phone()).isEqualTo("205-555-0199");
+        assertThat(service.profile(ctx).phone()).isEqualTo("205-555-0199");
         assertThat(after.coachTimezone()).isEqualTo("America/Toronto");
         assertThat(after.currency()).isEqualTo(before.currency());
         assertThat(after.coachCode()).isEqualTo(before.coachCode());
@@ -222,6 +229,15 @@ class CoachProfileServiceTest {
         CoachProfile before = service.completeSignup(ctx, LOGIN, sameEmail());
         assertThatThrownBy(() -> service.updateDetails(ctx, new Details("", "Whitfield", null, "America/Chicago")))
                 .isInstanceOf(DomainException.class);
+        assertThat(service.profile(ctx)).isEqualTo(before);
+    }
+
+    @Test
+    void thePhoneCantBeCleared() {
+        CoachProfile before = service.completeSignup(ctx, LOGIN, sameEmail());
+        assertThatThrownBy(() -> service.updateDetails(ctx, new Details("Dana", "Whitfield", "", "America/Chicago")))
+                .isInstanceOf(DomainException.class)
+                .extracting("field").isEqualTo("phone");                       // required (owner, 2026-12-03)
         assertThat(service.profile(ctx)).isEqualTo(before);
     }
 
@@ -496,7 +512,8 @@ class CoachProfileServiceTest {
 
     @Test
     void showingAPhoneOrEmailThatIsntThereIsRefused() {
-        service.completeSignup(ctx, LOGIN, differentEmail("lessons@dana.com")); // no phone; the email waits for its link
+        CoachProfile p = service.completeSignup(ctx, LOGIN, differentEmail("lessons@dana.com")); // the email waits for its link
+        repo.updateDetails(ctx, p.toBuilder().phone(null).build());           // signed up before the phone was required
         assertThatThrownBy(() -> service.updateVisibility(ctx, true, false))
                 .isInstanceOf(DomainException.class).hasMessage("Add your phone number under Details first.")
                 .extracting("field").isEqualTo("showPhone");

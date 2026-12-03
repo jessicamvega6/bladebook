@@ -91,7 +91,7 @@ class StudentApiTest {
     void setUp() throws Exception {
         token = stub.coachToken("coach-" + UUID.randomUUID() + "@example.com");
         Res signup = call("POST", "/api/coach/signup", token, "{\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"useLoginEmail\":true,"
-                + "\"coachTimezone\":\"America/Chicago\",\"currency\":\"USD\",\"paymentTypes\":[]}");
+                + "\"phone\":\"(205) 555-0142\",\"coachTimezone\":\"America/Chicago\",\"currency\":\"USD\",\"paymentTypes\":[]}");
         assertThat(signup.status()).isEqualTo(201);
         code = signup.body().get("coachCode").asString();
         family = signUpFamily("Ava Park", "Jack Park");
