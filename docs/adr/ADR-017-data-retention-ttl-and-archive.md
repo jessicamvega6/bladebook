@@ -68,6 +68,12 @@ the last of its seats" has to be written ahead, on the lesson time itself. The l
 - **Built in Batch 17b**, with the rest of the TTL writes. Today's code writes no `expiresAt` on lesson or seat
   items, so there is nothing to backfill.
 
+**Amended — 2026-12-03.** *Decided by the owner.* **Support tickets** (`FeatureDecriptions/Support.md`, Batch 28)
+have no `expiresAt`. A closed ticket stays in the table until the owner moves it by hand to the archive bucket, written
+straight into S3 Glacier Deep Archive under `support-tickets/`, and deletes it from the table
+(`docs/runbooks/support-ticket-archive.md`). Open tickets are never moved. In the archive they follow the bucket's
+expiry, which still waits on the legal review.
+
 ---
 
 ## Context

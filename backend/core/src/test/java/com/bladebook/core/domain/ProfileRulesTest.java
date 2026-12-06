@@ -82,6 +82,24 @@ class ProfileRulesTest {
     @ValueSource(strings = {"(205) 555-0142", "205-555-0142", "+1 205 555 0142", "205.555.0142"})
     void aPhoneInCommonShapesIsKept(String phone) {
         assertThat(ProfileRules.phone(phone)).isEqualTo(phone.trim());
+        assertThat(ProfileRules.coachPhone(phone)).isEqualTo(phone.trim());
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"  "})
+    void aCoachMustGiveAPhone(String phone) {                                   // owner, 2026-12-03
+        assertThatThrownBy(() -> ProfileRules.coachPhone(phone))
+                .isInstanceOf(DomainException.class)
+                .hasMessage("Enter a phone number with its area code, like (205) 555-0142.")
+                .extracting("field").isEqualTo("phone");
+    }
+
+    @Test
+    void aCoachPhoneHasTheSameFormatRule() {
+        assertThatThrownBy(() -> ProfileRules.coachPhone("555-0142"))
+                .isInstanceOf(DomainException.class)
+                .extracting("field").isEqualTo("phone");
     }
 
     @ParameterizedTest

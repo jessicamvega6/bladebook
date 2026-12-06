@@ -118,7 +118,9 @@ Adding the family side (decided by the owner, 2026-11-30):
     app client signed in through (coach → Coach, family → Client), the same rule as post-confirmation. Adding a
     group the account already has changes nothing, and either group is open to anyone who signs up.* The account comes from Cognito's event,
     never from anything typed. The website then refreshes its token, the family API answers NO_ACCOUNT, and
-    today's family registration opens at the skaters step; the skater waits for approval like any other.
+    today's family registration opens ~~at the skaters step~~ *at its first step, coach codes, already logged in: the
+    email is locked, no password is asked and the email-code step is skipped (owner, 2026-12-03, as drawn in Harbor's
+    signup-from-coach)*; the skater waits for approval like any other.
   Why a trigger: it keeps the Cognito admin permission (cognito-idp:AdminAddUserToGroup) inside a function only
     Cognito can call, as its post-confirmation job does (ADR-023 d10; one function since 2026-11-30). An API route holding that permission
     was the kind of route set aside on 2026-11-18 (the stuck-account repair).

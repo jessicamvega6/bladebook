@@ -101,8 +101,8 @@ bladebook/
   it, runs it report-only in dev until a click-through of every page reports nothing, then enforces
   it. Anything new from another site needs the policy changed on purpose. *Built 2026-11-20 (17c), with
   `manifest-src`, `worker-src` and `frame-src 'none'` spelled out too (`infra/lib/website.ts`). Production
-  enforces it; dev runs it report-only. The three sign-in screens reported nothing; the signed-in pages
-  are clicked through once Batch 18's real sign-in works on AWS, and dev then enforces it. The font is
+  enforces it; dev ran it report-only. The three sign-in screens reported nothing (2026-11-20), then every
+  signed-in page of both websites and rinkside (2026-12-03, Batch 30c, G-49), and dev enforces it too. The font is
   `@fontsource/figtree` (pinned), imported by `web/src/shared/styles/fonts.css`.*
 - **Scheduler rules** are one per job, pinned to the launch timezone (`America/Chicago`, Central; owner, 2026-11-17, I7) with
   Scheduler's IANA timezone support. A second timezone is one more rule per job; the data
@@ -348,7 +348,7 @@ archiver reads them.
 | `firstName`, `lastName` | Required |
 | `loginEmail` | The Cognito username |
 | `businessEmail` | Optional; stored as `loginEmail` when blank. **A different address must be confirmed by a link** (BladeBook's own email, not Cognito's) before it is used; the link opens a page the coach confirms on, so a mail scanner can't confirm it. The link carries a random token that works once and lasts 3 days; Resend issues a new one and the old one stops working (owner, 2026-11-12). Each pending address is held on the profile in `pendingBusinessEmails` (address → `tokenHash`, the token's SHA-256 hash, and `expiresAt`); the coach signs in to confirm, through `api-coach` like every coach route (ADR-016, 2026-11-12). **The `CODE#` item is written only once the coach has a confirmed business email**, or at once if the coach uses the login email, so no family email is sent without a confirmed `Reply-To` (ADR-016, 2026-11-06). On a change, the current confirmed address stays in use until the new one is confirmed, and then becomes `businessEmail` (*amended 2026-11-16, Batch 14; the owner kept this over the design's "choose it and Save", G-41*). The other confirmed addresses are kept in `confirmedBusinessEmails`, and every change to the list is conditioned on `businessEmailsVersion`, so a link works once (ADR-016, 2026-11-16). The address list and what the coach is told are product (`FeatureDecriptions/Coach Sign Up` and `FeatureDecriptions/C_Coach Profile.md`, "Business email"). |
-| `phone` | |
+| `phone` | **Required** at sign-up and can't be cleared (owner, 2026-12-03; ADR-016). Shown to families only while `displayPhoneToClients` is on |
 | `coachTimezone` | IANA, required |
 | `currency` | `USD` \| `CAD`, default `USD`; not changeable in MVP |
 | `requiredNoticeHours` | Default **24**; not on the sign-up form; not editable in MVP |

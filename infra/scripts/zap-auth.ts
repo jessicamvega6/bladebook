@@ -1,5 +1,5 @@
 // The parts of zap-sign-in.ts that need no AWS: which account is dev, which test address is whose, what a token
-// must say, and the env file ZAP reads. Kept apart so they can be tested (zap-auth.test.ts).
+// must say, and the env file ZAP reads. Kept apart so they can be tested (test/zap-auth.test.ts).
 
 /** Dev's AWS account (infra/lib/config.ts, `dev.account`). The script refuses any other: ZAP never meets production. */
 export const DEV_ACCOUNT = '793581837527';
@@ -81,7 +81,7 @@ export function checkIdToken(jwt: string, account: TestAccount, appClientId: str
  */
 export function zapEnvFile(account: TestAccount, host: string, idToken: string, accessToken: string, expires: Date): string {
   return [
-    `# ${account.name} (${account.group}) on ${host}. Written by web/scripts/zap-sign-in.ts. Expires ${expires.toISOString()}.`,
+    `# ${account.name} (${account.group}) on ${host}. Written by infra/scripts/zap-sign-in.ts. Expires ${expires.toISOString()}.`,
     '# Live sign-in tokens: never commit them or paste them into a public run log.',
     'ZAP_AUTH_HEADER=Authorization',
     `ZAP_AUTH_HEADER_VALUE=Bearer ${idToken}`,
