@@ -99,7 +99,8 @@ export function SignupBusiness({ api, loginEmail, onDone }: { api: CoachApi; log
             )}
           </div>
           <div className="grid2">
-            <Field label="Phone" type="tel" value={phone} onChange={setPhone} optional error={errors.phone} autoComplete="tel" />
+            <Field label="Phone" type="tel" value={phone} onChange={setPhone} error={errors.phone} autoComplete="tel"
+              hint="Families see it only if you switch it on in your profile." />
             <Select label="Time zone" value={timezone} onChange={setTimezone} options={TIMEZONES} error={errors.coachTimezone} />
           </div>
           <div className="fieldset">

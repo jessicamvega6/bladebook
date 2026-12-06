@@ -867,6 +867,17 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 
 .bb .bk-share__retry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
 
+/* A coach who is also a parent (Batch 33): the question after a coach logs in on the family website. */
+.bb .os-icon { width: 48px; height: 48px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-soft-text); display: grid; place-items: center; margin-bottom: 14px; }
+.bb .os-list { list-style: none; margin: 4px 0 22px; padding: 0; display: grid; gap: 10px; }
+.bb .os-list li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; }
+.bb .os-list li svg { flex: none; margin-top: 3px; color: var(--primary); }
+.bb .os-btns { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .bb .os-btns { flex-direction: column-reverse; }
+  .bb .os-btns .btn { width: 100%; justify-content: center; }
+}
+
 /* Payments, the family's Pay page (Batch 34). */
 .bb .pay-sec { margin-bottom: 18px; }
 .bb .pay-sec__head > div { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
@@ -897,6 +908,18 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 }
 .bb .pay-older { background: none; border: 0; padding: 10px 0 0; font: inherit; font-weight: 600; color: var(--primary); cursor: pointer; }
 
+/* BladeBook Support (Batch 28): the FAQ, the form and sent. */
+.bb .sup-stack { display: grid; gap: 16px; }
+.bb .sup-q { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.bb .sup-q:first-child { padding-top: 0; }
+.bb .sup-q:last-child { border-bottom: 0; padding-bottom: 0; }
+.bb .sup-q__q { font-size: 16px; font-weight: 700; margin: 0 0 6px; color: var(--text); }
+.bb .sup-q__a { color: var(--text-2); line-height: 1.5; }
+.bb .sup-q__a .numlist { margin: 6px 0; }
+.bb .sup-cta { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.bb .sup-link { display: block; text-align: center; margin-top: 10px; }
+.bb .sup-note { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 8px; }
+
 
 :root { --sp-bg: #E9E3D8; --sp-text: #1E292D; --sp-text-2: #46524F; --sp-line: #D2C7B5; --sp-link: #0E6C68; }
 html, body { margin: 0; background: var(--sp-bg); }
@@ -910,7 +933,7 @@ html, body { margin: 0; background: var(--sp-bg); }
 </style>
 </head>
 <body>
-<header class="sp-bar"><span>BladeBook client website · Harbor · Sign up</span><b>5 · Waiting — two coaches</b><span class="sp-bar__note">New. Each skater lists each coach they’re waiting for. Booking with a coach opens once that coach approves.</span><nav class="sp-bar__nav"><a href="signup-5-waiting.html">← 5 · Waiting for approval</a><a href="index.html">All pages</a><a href="home.html">Home →</a></nav></header>
+<header class="sp-bar"><span>BladeBook client website · Harbor · Sign up</span><b>5 · Waiting — two coaches</b><span class="sp-bar__note">New. Each skater lists each coach they’re waiting for. Booking with a coach opens once that coach approves.</span><nav class="sp-bar__nav"><a href="signup-5-waiting.html">← 5 · Waiting for approval</a><a href="index.html">All pages</a><a href="signup-from-coach.html">After Yes — family sign-up, already logged in →</a></nav></header>
 <div class="sp-page"><div class="bb" data-layout="top"><div class="app app--wizard">
     <header class="wbar"><span class="brand"><span class="brand__mark"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 3v9.2c0 1.6 1 2.7 2.7 3.2l5.6 1.7"/><path d="M4 20h16"/><path d="M6.5 20v-2"/><path d="M17.5 20v-2.3"/></svg></span><span class="brand__name">BladeBook</span></span><span class="wbar__ctx">Family sign up</span><span class="wbar__right"></span></header>
     <main class="wmain"><ol class="stepper"><li class="step step--done"><span class="step__dot"><svg class="ic " width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="step__label">Coach code</span></li><li class="step__line" aria-hidden="true"></li><li class="step step--done"><span class="step__dot"><svg class="ic " width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="step__label">Your details</span></li><li class="step__line" aria-hidden="true"></li><li class="step step--done"><span class="step__dot"><svg class="ic " width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="step__label">Verify email</span></li><li class="step__line" aria-hidden="true"></li><li class="step step--done"><span class="step__dot"><svg class="ic " width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span><span class="step__label">Skaters</span></li><li class="step__line" aria-hidden="true"></li><li class="step step--current"><span class="step__dot">5</span><span class="step__label">Done</span></li></ol><div class="wgrid"><div class="wcol"><section class="card"><div class="card__body">
