@@ -99,8 +99,9 @@ the decisions still in force. When a batch merges, update §2 and §4 here, and 
 ## 4. What's left to build, in order
 
 Batch numbers are names, not order. The rows below are the build order (owner, 2026-11-12, 2026-11-13 and 2026-11-16).
-**Ready now:** 30c, then 21, 25, 28, 32 and 33 (owner, 2026-11-30: the ready
-batches go after 30c; 33 stays after 28, since coaches with MFA turned on need it). 21, 25 and 28's Harbor designs were
+**Ready now:** 30c, then 21, 25, 28, 32, 33 and 36 (owner, 2026-11-30: the ready
+batches go after 30c; 33 stays after 28, since coaches with MFA turned on need it). *36 (cancelled lessons on the coach's
+Lessons and Payments pages) added to the ready list 2026-12-06 (owner): designed that day, nothing blocks it, and it comes before 34.* 21, 25 and 28's Harbor designs were
 drawn 2026-11-23 (`876c236`); 32 (API errors and telemetry) and 33 (a coach who is also a parent) were added 2026-11-30
 with every ruling made, and 33 starts with a cold-start test on dev. The rest wait on a design, a decision or the production account
 (owner, 2026-11-23: unblock them next). *30 added 2026-11-25 (ADR-032 amended): 30a–30b go first because the
