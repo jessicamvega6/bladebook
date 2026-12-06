@@ -61,6 +61,16 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
   values, used by email templates, text templates, the SMS prefix and the infrastructure, so a
   rename is a configuration change plus re-registration, not a code change. (ADR-007, ADR-011)
 
+- **Pending decisions, before Batch 28: BladeBook Support** (`FeatureDecriptions/Support.md`; added 2026-12-03 by
+  the owner, to be answered before Batch 28 starts).
+  1. **The support mailbox's full address.** It's shown on the Support page and is the sender of every reply. A
+     deploy-time setting, never in the repository (the repository is public).
+  2. **What the change log covers.** Ruled: every change the owner's `support-admin` role makes is logged with who
+     made it (ADR-012, amended 2026-12-03). Open: whether CloudTrail also logs every write to the table by anyone
+     (each names its coach or family session, ADR-021, ADR-022); about 30 cents a month more.
+  3. **Who may assume the `support-admin` role.** Its trust policy names the owner's own AWS sign-in (an IAM user or
+     an IAM Identity Center user) and requires MFA. Which identity that is, set at deploy time, not in the repository.
+
 ## 2. Coach signup and accounts
 
 - **Open question: How licensing works** — price, renewal, per coach or per organisation,
@@ -117,6 +127,12 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
   both sides share one inbox (owner, 2026-11-30); what closing one side does to the other moved to
   Phase 2 with account closing (ADR-MASTER §24). See `FeatureDecriptions/Coach Who Is Also a Parent.md`.
   (ADR-016, ADR-023 d7, d9, d10)
+
+- **Open questions (Batch 28): BladeBook Support** (`FeatureDecriptions/Support.md`, decided in part by the owner
+  2026-12-03). *Settled the same day:* the coach's form fields, and closed tickets kept until moved by hand to S3
+  Glacier Deep Archive (`docs/runbooks/support-ticket-archive.md`); only the owner's support admin role handles
+  tickets, every change it makes logged with who made it (ADR-012 amended); each website has its own Support page and
+  form, through its own API. *What's left is in §1, to answer before Batch 28.*
 
 ## 2a. Shared lessons (ADR-026)
 

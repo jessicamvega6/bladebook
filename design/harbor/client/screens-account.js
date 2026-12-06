@@ -80,7 +80,8 @@ SCREENS.login = () => authShell(card(`
   ${INP('ac-login-email', 'Email', 'auth.email', { type: 'email' })}
   ${INP('ac-login-pw', 'Password', 'auth.pw', { type: 'password', placeholder: '••••••••' })}
   <div class="fine"><a class="link" href="${href('forgot')}">Forgot/change password</a></div>
-  ${B('Log in', 'primary', 'acLogin', { block: true, lg: true })}`),
+  ${B('Log in', 'primary', 'acLogin', { block: true, lg: true })}
+  <a class="link sup-link" href="${href('support')}">BladeBook Support</a>`),
   help('First time here?', `You need a code from your coach to sign up. <a class="link" href="${href('signup')}">Sign up with a coach code</a>.`));
 
 SCREENS.forgot = () => {
