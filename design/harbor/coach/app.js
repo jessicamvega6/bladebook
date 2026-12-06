@@ -137,13 +137,13 @@ SCREENS.signup = () => {
       ${a.bizSame ? `<div class="input input--readonly"><span class="input__val">${esc(p.loginEmail)}</span>${badge('Verified', 'success', 'check')}</div><div class="hint">Same as your login email, so no extra check is needed.</div>`
                   : INP('su-biz', 'Business email address', 'profile.businessEmail', { type: 'email', hint: 'We’ll send a confirmation link to this address.' })}
     </div>
-    <div class="grid2">${INP('su-phone', 'Phone', 'profile.phone', { type: 'tel', optional: true })}${SEL('su-tz', 'Time zone', 'profile.tz', [['Eastern — New York', 'Eastern — New York'], ['Central — Chicago', 'Central — Chicago'], ['Mountain — Denver', 'Mountain — Denver'], ['Pacific — Los Angeles', 'Pacific — Los Angeles'], ['Eastern — Toronto', 'Eastern — Toronto']])}</div>
+    <div class="grid2">${INP('su-phone', 'Phone', 'profile.phone', { type: 'tel', hint: 'Families see it only if you switch it on in your profile.' })}${SEL('su-tz', 'Time zone', 'profile.tz', [['Eastern — New York', 'Eastern — New York'], ['Central — Chicago', 'Central — Chicago'], ['Mountain — Denver', 'Mountain — Denver'], ['Pacific — Los Angeles', 'Pacific — Los Angeles'], ['Eastern — Toronto', 'Eastern — Toronto']])}</div>
     <div class="fieldset"><div class="label">Currency</div>${SEG(['USD', 'CAD'], p.currency === 'USD' ? 0 : 1, 'signupCurrency', [], { block: true })}<div class="hint">Chosen once. Every lesson is priced in it.</div></div>
     ${TXT('su-instr', 'How families pay you', 'profile.instructions', { hint: 'Included in payment reminders. BladeBook doesn’t take payments itself.' })}
     <div class="fieldset"><div class="label">Payment types <span class="label__opt">Optional</span></div>${payTypeRows('su')}<div class="hint">Switch on each way families can pay you. You can change these any time from your profile.</div></div>
     ${banner('warning', 'Check your handles before you save', 'BladeBook doesn’t verify payment handles and isn’t responsible for payments sent to an incorrect one.')}
     ${B(a.bizSame ? 'Finish setup' : 'Save and continue', 'primary', 'signupNext', { block: true, lg: true })}`),
-    help('Why a business email?', 'It’s the only address families see. Emails go out as “Dana Whitfield via BladeBook” and replies come to you. Your login email stays private unless you choose it here.'),
+    help('Why a business email?', `It’s the only address families see. Emails go out as “${esc(p.first)} ${esc(p.last)} via BladeBook” and replies come to you. Your login email stays private unless you choose it here.`),
     { steps: 2, ctx: 'Coach sign up', right: '' });
   if (step === 3) return authShell(card(`
     <div class="mailicon">${ic('mail', 26)}</div>

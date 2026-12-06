@@ -156,6 +156,12 @@ the coach website can say they are also signing up as a coach, and a Cognito pos
 `FeatureDecriptions/Coach Who Is Also a Parent.md`). When coach sign-up gains its licence gate, this path must
 pass it too.
 
+**Amended — 2026-12-03.** *Decided by the owner.* **A coach's `phone` is required.** Sign-up step 3 asks for it
+(no longer marked optional) and Profile → Details won't save it blank. Families still see it only if the coach
+switches it on (decision 7a). Why: the planned MFA support form checks the last 4 digits of the phone on file, and
+the late-cancellation text (decision 8, G-3) needs a number. A coach who signed up before this has no phone until
+their next Details save, so *Show my phone* still refuses while there is none.
+
 ---
 
 ## Context
@@ -254,7 +260,7 @@ gate question reopens immediately, because the account stops being inert.
 | `firstName`, `lastName` | Replaces the single `name` field |
 | `loginEmail` | The Cognito username; replaces `email` |
 | `businessEmail` | Optional. **Defaults to `loginEmail` when blank** — stored resolved, not blank, so no consumer has to know the rule *Amended 2026-10-13: a different address must be confirmed by a link first; see the Status section.* |
-| `phone` | New on the coach |
+| `phone` | New on the coach. *Required (owner, 2026-12-03)* |
 | `displayPhoneToClients` | Boolean, off by default — see decision 7a |
 | `displayEmailToClients` | Boolean, off by default — shows `businessEmail` to families. *Added 2026-09-30*, decision 7a |
 | `coachTimezone` | IANA, required — see decision 6. *Named `timezone` until 2026-09-30, a DynamoDB reserved word* |

@@ -91,9 +91,9 @@ export const dev: EnvConfig = {
   emailDomain: { name: 'dev.bladebook.org' },
   retainData: false,
   noindex: true,
-  // I17 (ADR-MASTER section 1): report-only until a click-through of every page reports nothing. On 2026-11-20 the
-  // three sign-in screens reported nothing; the signed-in pages need Batch 18's real sign-in, which then enforces it.
-  csp: 'report-only',
+  // I17 (ADR-MASTER section 1): report-only until a click-through of every page reported nothing: the three sign-in
+  // screens on 2026-11-20, every signed-in page of both websites and rinkside on 2026-12-03 (G-49). Enforced since.
+  csp: 'enforce',
   // ADR-MASTER §17: off in dev by default; turned on in block mode to rehearse.
   unpaidThresholdDays: 7,
   alarms: false,
