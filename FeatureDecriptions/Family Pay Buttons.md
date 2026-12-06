@@ -80,10 +80,8 @@ Late cancellations (question 4; decided by the owner 2026-12-06, ADR-015 amended
   Batch 36 is its own batch, before Batch 34 (the coach's Lessons and Payments pages); Batch 34 then shows late
   cancellations on the family's page. Brings forward the coach's half of G-29.
 
-Still open (owner, 2026-12-06):
-  4e. On the family's Payments page, should a late cancellation show as Owed (as designed), or as something like
-      "Cancelled late · Coach Dana may charge" until the coach marks it paid or waives it, since charging is the
-      coach's choice?
+  4e. On the family's Payments page a late cancellation shows as Owed ("Cancelled late"), as designed. If the coach
+      waives it, it shows as Waived (owner, 2026-12-06).
 
 Phase 2 (owner, 2026-12-03):
   A coach the family is no longer linked to: their prices can't be read once none of the family's skaters is that
