@@ -142,7 +142,7 @@ SCREENS.signup = () => {
     <div class="fieldset"><div class="label">Payment types <span class="label__opt">Optional</span></div>${payTypeRows('su')}<div class="hint">Switch on each way families can pay you. You can change these any time from your profile.</div></div>
     ${banner('warning', 'Check your handles before you save', 'BladeBook doesn’t verify payment handles and isn’t responsible for payments sent to an incorrect one.')}
     ${B(a.bizSame ? 'Finish setup' : 'Save and continue', 'primary', 'signupNext', { block: true, lg: true })}`),
-    help('Why a business email?', 'It’s the only address families see. Emails go out as “Dana Whitfield via BladeBook” and replies come to you. Your login email stays private unless you choose it here.'),
+    help('Why a business email?', `It’s the only address families see. Emails go out as “${esc(p.first)} ${esc(p.last)} via BladeBook” and replies come to you. Your login email stays private unless you choose it here.`),
     { steps: 2, ctx: 'Coach sign up', right: '' });
   if (step === 3) return authShell(card(`
     <div class="mailicon">${ic('mail', 26)}</div>
