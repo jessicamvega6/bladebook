@@ -116,20 +116,20 @@ describe('websites', () => {
     assert.equal(robotsHeaders(dev.app).length, 2);
     assert.equal(robotsHeaders(prod.app).length, 0);
   });
-  test('a strict Content Security Policy: report-only in dev until every page is clicked through, enforced in production (I17)', () => {
+  test('a strict Content Security Policy, enforced in dev and production; report-only stays available (I17, G-49)', () => {
     const policies = (t: typeof dev.app) => Object.values(t.findResources('AWS::CloudFront::ResponseHeadersPolicy'))
       .map((r) => r.Properties.ResponseHeadersPolicyConfig);
-    for (const p of policies(prod.app)) {
+    for (const p of [...policies(prod.app), ...policies(dev.app)]) {
       assert.equal(p.SecurityHeadersConfig.ContentSecurityPolicy.ContentSecurityPolicy, contentSecurityPolicy('us-east-1'));
       assert.equal(p.SecurityHeadersConfig.ContentSecurityPolicy.Override, true);
+      assert.ok(!(p.CustomHeadersConfig?.Items ?? []).some((i: { Header: string }) => i.Header === 'Content-Security-Policy-Report-Only'));
     }
-    for (const p of policies(dev.app)) {
+    const reporting = build({ ...testDev, csp: 'report-only' }).app;
+    for (const p of policies(reporting)) {
       assert.equal(p.SecurityHeadersConfig.ContentSecurityPolicy, undefined);
       const h = p.CustomHeadersConfig.Items.find((i: { Header: string }) => i.Header === 'Content-Security-Policy-Report-Only');
       assert.equal(h.Value, contentSecurityPolicy('us-east-1'));
     }
-    const enforced = build({ ...testDev, csp: 'enforce' }).app;
-    for (const p of policies(enforced)) assert.ok(p.SecurityHeadersConfig.ContentSecurityPolicy);
     const csp = contentSecurityPolicy('us-east-1');
     assert.equal(csp, "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
       + "connect-src 'self' https://cognito-idp.us-east-1.amazonaws.com; manifest-src 'self'; worker-src 'self'; frame-src 'none'; "

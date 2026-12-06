@@ -89,6 +89,7 @@ Open (owner):
   2. ~~How long a ticket is kept (ADR-017)~~ *Decided 2026-12-03: until moved by hand, above.* ~~The access-log
      rule for reading one (ADR-012).~~ *Decided 2026-12-03: only the owner's support admin role handles tickets,
      and every change it makes is logged with who made it (above; ADR-012 amended).*
-  3. The support mailbox's full address (owner decides later). It goes on the page and in the reply, so it's a deploy-time setting, not
+  3. The support mailbox's full address (owner decides later). This and two more (what the change log covers, and
+     who may assume support-admin) are in docs/Open-Pending.md §1, to answer before Batch 28. It goes on the page and in the reply, so it's a deploy-time setting, not
      written in the repository (the repository is public).
   4. ~~Which API takes the form.~~ *Decided 2026-12-03: both, each for its own website (above).*
