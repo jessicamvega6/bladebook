@@ -72,9 +72,9 @@ More decided by the owner, 2026-12-03:
 Late cancellations (question 4; decided by the owner 2026-12-06, ADR-015 amended; built in Batch 36):
   A family's cancellation inside the coach's notice period may be charged at the skater's seat price (their share
   in a shared lesson), at the coach's discretion: it's unpaid until the coach marks it paid or waives it. It shows on
-  the coach's Payments page with Mark paid and Waive, stays in the main list of the coach's Lessons page, and (once
-  Batch 34 is built) shows on the family's Payments page. Any cancellation made in time, by anyone, and time off, is
-  never charged: it sits in a separate Cancelled section of the Lessons page and never appears on either Payments page.
+  the coach's Payments page with Mark paid and Waive, on the coach's Lessons page's Cancelled tab marked Cancelled
+  late, and (once Batch 34 is built) on the family's Payments page. Any cancellation made in time, by anyone, and
+  time off, is never charged: it's on the Cancelled tab and never appears on either Payments page.
   The wording stays "may incur" and "you may charge", since charging is the coach's choice. A family can still cancel
   late from My bookings; it may be charged.
   Batch 36 is its own batch, before Batch 34 (the coach's Lessons and Payments pages); Batch 34 then shows late

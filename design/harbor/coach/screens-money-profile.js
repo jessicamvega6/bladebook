@@ -44,26 +44,25 @@ SCREENS.lessons = () => {
     const list = mpHappened(ui.from, ui.to);
     const nr = list.filter(l => statusOf(l) === 'NOT_RECORDED');
     const att = list.filter(l => l.status === 'CHECKED_IN').length, ns = list.filter(l => l.status === 'NO_SHOW').length;
-    const lates = cancelsIn(ui.from, ui.to).filter(c => c.late);   // Batch 36: a late cancellation stays in the main list
-    const rows = list.map(l => ({ iso: l.iso, t: l.t, html: (() => {
+    const rows = list.map(l => {
       const s = student(l.sid), st = statusOf(l);
       const on = l.status === 'CHECKED_IN' ? 0 : l.status === 'NO_SHOW' ? 1 : -1;
       return row(`${avatar(initials(s.name), 'sm')}<div>${rowTitle(`${esc(s.name)}${st === 'NOT_RECORDED' ? ' ' + badge('Not recorded', 'warning', 'alert') : ''}`,
         `${dDow(l.iso)} · ${fmtT(l.t)} · ${l.len} min${s.rel !== 'Self' ? ' · ' + esc(s.client) : ''}`)}${mpSharedWith(l)}</div>`,
         SEG(['Attended', 'No-show'], on, 'mpAttend', [l.id, l.k]), { cls: st === 'NOT_RECORDED' ? 'row--attn' : '' });
-    })() })).concat(lates.map(c => ({ iso: c.iso, t: c.t, html: lessonsLateRow(c) })))
-      .sort((a, b) => a.iso.localeCompare(b.iso) || a.t - b.t).map(r => r.html).join('');
+    }).join('');
     body = `
       ${nr.length ? banner('warning', `${plural(nr.length, 'lesson has', 'lessons have')} no attendance`, 'The rinkside app may still be holding a check-in that hasn’t been sent, or nobody recorded it. Pick Attended or No-show to settle it.') : ''}
       ${card(rows || mpEmpty('calendar', 'No lessons in this range', 'Only lessons that have already happened are listed.'),
-        { title: plural(list.length + lates.length, 'lesson'), sub: `${dFull(ui.from)} – ${dFull(ui.to)} · ${att} attended · ${ns} no-show${nr.length ? ` · ${nr.length} not recorded` : ''}${lates.length ? ` · ${lates.length} cancelled late` : ''}`, pad: false })}
-      ${lessonsCancelledCard(ui.from, ui.to)}`;
+        { title: plural(list.length, 'lesson'), sub: `${dFull(ui.from)} – ${dFull(ui.to)} · ${att} attended · ${ns} no-show${nr.length ? ` · ${nr.length} not recorded` : ''}`, pad: false })}`;
+    // Batch 36 (owner, 2026-12-06): every cancellation, late ones included, is on the Cancelled tab.
+    if (ui.tab === 1) body = lessonsCancelledTab(ui.from, ui.to, ui.page || 0);
   }
   return shell(`
     ${pageHead('Lessons', 'Check who came. Fix anything recorded wrong at the rink here; the rinkside app can’t change a recorded lesson.')}
-    ${mpRangeBar('ui.lessons.from', 'ui.lessons.to', 'les')}
+    ${mpRangeBar('ui.lessons.from', 'ui.lessons.to', 'les', ready ? lessonsTabs(ui) : '')}
     ${body}
-    ${help('Changing a no-show', 'Switching a lesson to No-show doesn’t change its price. It stays unpaid until you mark it paid or waived on Payments. In a shared lesson each skater has their own attendance.')}`, { width: 'wide' });
+    ${ui.tab === 1 ? '' : help('Changing a no-show', 'Switching a lesson to No-show doesn’t change its price. It stays unpaid until you mark it paid or waived on Payments. In a shared lesson each skater has their own attendance.')}`, { width: 'wide' });
 };
 Object.assign(ACTIONS, {
   mpAttend(id, k, i) {
