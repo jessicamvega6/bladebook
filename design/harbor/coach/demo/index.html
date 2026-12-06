@@ -925,6 +925,17 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 .bb .stu-join { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--primary-tint); color: var(--text-2); font-size: 13px; line-height: 1.4; max-width: 520px; }
 .bb .stu-join .ic { flex: none; margin-top: 2px; color: var(--primary-text); }
 
+/* BladeBook Support (Batch 28): the FAQ, the form and sent. */
+.bb .sup-stack { display: grid; gap: 16px; }
+.bb .sup-q { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.bb .sup-q:first-child { padding-top: 0; }
+.bb .sup-q:last-child { border-bottom: 0; padding-bottom: 0; }
+.bb .sup-q__q { font-size: 16px; font-weight: 700; margin: 0 0 6px; color: var(--text); }
+.bb .sup-q__a { color: var(--text-2); line-height: 1.5; }
+.bb .sup-q__a .numlist { margin: 6px 0; }
+.bb .sup-cta { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.bb .sup-link { display: block; text-align: center; margin-top: 10px; }
+
 .demo-bar a { color: inherit; font-weight: 700; }
 </style>
 </head>
@@ -1944,7 +1955,8 @@ SCREENS.login = () => authShell(card(`
   ${INP('login-pw', 'Password', 'auth.pw', { type: 'password', placeholder: '••••••••' })}
   <div class="fine"><a class="link" href="${href('forgot')}">Forgot your password?</a></div>
   ${B('Log in', 'primary', 'login', { block: true, lg: true })}
-  <p class="fine center">Sign-in is handled by Amazon Cognito. After five wrong passwords, wait a few minutes before trying again.</p>`),
+  <p class="fine center">Sign-in is handled by Amazon Cognito. After five wrong passwords, wait a few minutes before trying again.</p>
+  <a class="link sup-link" href="${href('support')}">BladeBook Support</a>`),
   help('Checking in at the rink?', 'Use the BladeBook rinkside page on your phone. It signs in with the same email and password, and shows today’s lessons, attendance and cancelling.'));
 SCREENS.forgot = () => authShell(card(state.auth.step === 0 ? `
   <h1 class="h1">Reset your password</h1><p class="lede">We’ll email a 6-digit code to your login email.</p>
@@ -2909,7 +2921,7 @@ SCREENS['login-code'] = () => {
   <div class="label">Code</div>${codeBoxes(u.wrong ? ['', '', '', '', '', ''] : ['4', '8', '2', '', '', ''])}
   ${B('Log in', 'primary', 'mfaLogin', { block: true, lg: true })}
   <p class="fine center">${A_('login', 'Back to log in')}</p>`),
-  help('Lost your phone?', 'Without the app you can’t log in. Contact BladeBook support: once they’ve checked it’s you, they turn two-step sign-in off so you can log in with your password and set it up again.'),
+  help('Lost your phone?', `Without the app you can’t log in. <a class="link" href="${href('support')}">Ask BladeBook Support</a>: once they’ve checked it’s you, they turn two-step sign-in off so you can log in with your password and set it up again.`),
   { right: `Not you? <a class="link" href="${href('login')}">Log in as someone else</a>` });
 };
 Object.assign(ACTIONS, {
@@ -3113,6 +3125,63 @@ PRESETS.push(
   { id: 'CoachPending', file: 'pending', group: 'Students', title: 'Waiting for approval', note: 'New. Sign-ups grouped by family, each skater with their organization and number from sign-up (ADR-029), approve per skater or all at once; pending families see only their own account (ADR-022 d6). Approving changes only the skater’s record: no shared lesson waits on it (ADR-033).', setup: st => { st.screen = 'pending'; } },
   { id: 'CoachPendingDecline', file: 'pending-decline', group: 'Students', title: 'Waiting for approval — decline', note: 'New. Declining emails the family and deletes the student outright (ADR-002 2b).', setup: st => { st.screen = 'pending'; st.modal = { kind: 'stuDecline', id: 'p3' }; } },
   { id: 'CoachPendingEmpty', file: 'pending-empty', group: 'Students', title: 'Waiting for approval — nobody waiting', note: 'New. Empty state that reminds the coach of their code.', setup: st => { st.screen = 'pending'; st.students = st.students.filter(s => s.status !== 'PENDING'); } },
+);
+
+;
+/* BladeBook Support (Batch 28; FeatureDecriptions/Support.md, owner 2026-12-03). Signed out: the person asking can't log
+   in. A page of frequently asked questions (FAQ) on passwords and two-step sign-in, then the two-step sign-in form.
+   Reached from Log in (here and on the rinkside page) and from the code step's "Lost your phone?".
+   The coach website takes coach tickets (api-coach); the family website has its own page and form (api-client).
+   Static designs only: the pages aren't wired up in the demo. */
+
+const supShell = (main, aside = '') => authShell(main, aside, { ctx: 'BladeBook Support', right: `<a class="link" href="${href('login')}">Back to log in</a>` });
+const supQ = (q, a) => `<div class="sup-q"><h3 class="sup-q__q">${q}</h3><div class="sup-q__a">${a}</div></div>`;
+
+/* ================= The FAQ ================= */
+SCREENS.support = () => supShell(`<div class="sup-stack">
+  ${card(`<h1 class="h1">BladeBook Support</h1>
+    <p class="lede">Help with logging in to the coach website and the rinkside page.</p>`)}
+  ${card(`
+    ${supQ('I forgot my password', `On Log in, choose <b>Forgot your password?</b> We email a 6-digit code to your login email; type it with a new password. You don’t need to contact us.`)}
+    ${supQ('My password doesn’t work', 'Check Caps Lock and that it’s the email you log in with. After five wrong passwords, wait a few minutes before trying again. Still stuck? Reset it with <b>Forgot your password?</b>')}
+    ${supQ('The code email hasn’t come', 'Look in spam for an email from BladeBook. It goes to your login email, not your business email. Codes last an hour; you can ask for a new one.')}`, { title: 'Password' })}
+  ${card(`
+    ${supQ('My codes don’t work', 'Codes depend on your phone’s clock. In your phone’s settings, set the date and time to automatic, then type the newest code. Each one lasts 30 seconds.')}
+    ${supQ('I lost my phone, got a new one, or deleted the authenticator app', 'Without the app you can’t get a code, and BladeBook has no backup codes. Ask us to turn two-step sign-in off (below). Then log in with your password and turn it on again with your new phone: it sets up from scratch, so the old phone’s codes stop working.')}
+    ${supQ('How turning it off works', `<ol class="numlist">
+      <li>Send the form below.</li>
+      <li>We check your details against your account.</li>
+      <li>We email your <b>login email</b> to ask if the request was yours.</li>
+      <li>Reply within 48 hours and we turn two-step sign-in off and sign you out everywhere. No reply in 48 hours and nothing changes; you’d need to send a new request.</li></ol>
+      <p class="fine">We never ask for your password.</p>`)}`, { title: 'Two-step sign-in' })}
+  ${card(`<div class="sup-cta"><div>${rowTitle('Still can’t log in with two-step sign-in?', 'Ask us to turn it off.')}</div>${B('Ask BladeBook Support', 'primary', '', { href: href('support-form') })}</div>`, { cls: 'card--attn' })}</div>`);
+
+/* ================= The form ================= */
+SCREENS['support-form'] = () => supShell(card(`
+  <h1 class="h1">Turn off two-step sign-in</h1>
+  <p class="lede">Tell us who you are so we can find your account. We’ll only ever reply to your BladeBook login email.</p>
+  <div class="grid2">${INP('sup-first', 'First name', 'ui.sup.first')}${INP('sup-last', 'Last name', 'ui.sup.last')}</div>
+  ${INP('sup-email', 'Login email', 'ui.sup.email', { type: 'email', hint: 'The email you log in to BladeBook with.' })}
+  <div class="grid2">${INP('sup-count', 'How many students do you have?', 'ui.sup.count', { type: 'number' })}${INP('sup-student', 'One student’s name', 'ui.sup.student')}</div>
+  ${INP('sup-phone', 'Last 4 digits of your phone number', 'ui.sup.phone', { mono: true, placeholder: '0142', hint: 'The phone number on your BladeBook profile.' })}
+  ${B('Send', 'primary', '', { block: true, lg: true, href: href('support-sent') })}
+  <p class="fine center">This form is for two-step sign-in only. For a password, use <a class="link" href="${href('forgot')}">Forgot your password?</a></p>`),
+  help('Why these questions?', 'They help us check the request is really yours before we email you. Nothing changes on your account until you reply to that email.'));
+
+/* ================= Sent ================= */
+SCREENS['support-sent'] = () => supShell(card(`
+  <div class="mailicon">${ic('mail', 26)}</div>
+  <h1 class="h1 center">Thanks. We’ve got your request.</h1>
+  <p class="lede center">If the details match a BladeBook account, you’ll get an email from <b>BladeBook Support</b> at that account’s login email with what to do next.</p>
+  <p class="fine center">Reply to it within 48 hours to have two-step sign-in turned off. With no reply, nothing changes and you’d need to send a new request.</p>
+  ${B('Back to log in', 'secondary', '', { block: true, href: href('login') })}`, { cls: 'card--center' }));
+
+/* ================= presets ================= */
+const supForm = st => { st.ui.sup = { first: 'Dana', last: 'Whitfield', email: 'dana.whitfield@gmail.com', count: '24', student: 'Mia Chen', phone: '0142' }; };
+PRESETS.push(
+  { id: 'CoachSupport', file: 'support', group: 'Sign in', title: 'BladeBook Support', note: 'New 2026-12-03 (Batch 28; FeatureDecriptions/Support.md). Signed out. Reached from Log in, the rinkside page’s log-in, and Lost your phone? on the code step. Password problems point to Forgot your password?; two-step sign-in problems end in the form. Static design only.', setup: st => { st.authed = false; st.screen = 'support'; } },
+  { id: 'CoachSupportForm', file: 'support-form', group: 'Sign in', title: 'BladeBook Support — the two-step sign-in form', note: 'New 2026-12-03 (owner). A coach gives name, login email, how many students, one student’s name and the last 4 digits of their phone (required since 2026-12-03). Sent to api-coach, saved as a ticket and emailed to the owner. The firewall rate-limits it. Static design only.', setup: st => { st.authed = false; st.screen = 'support-form'; supForm(st); } },
+  { id: 'CoachSupportSent', file: 'support-sent', group: 'Sign in', title: 'BladeBook Support — sent', note: 'New 2026-12-03 (owner). The same message whether or not the email has an account, so the form can’t be used to learn which emails are registered. The support mailbox’s address is decided later. Static design only.', setup: st => { st.authed = false; st.screen = 'support-sent'; } },
 );
 
 ;boot();
