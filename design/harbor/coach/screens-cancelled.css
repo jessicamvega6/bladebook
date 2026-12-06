@@ -1,0 +1,8 @@
+/* Batch 36: cancellations on the coach's Lessons and Payments pages. */
+.bb .row--late { background: color-mix(in srgb, var(--danger-soft) 45%, transparent); }
+.bb .mp-late-pay { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; font-size: 14px; }
+.bb .row--cancelled { color: var(--text-2); }
+.bb .mp-cancel-why { color: var(--text-2); font-size: 14px; text-align: right; }
+.bb .mp-cancel-why small { display: block; color: var(--text-3); font-size: 12px; }
+.bb .mp-pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 22px; border-top: 1px solid var(--border); color: var(--text-2); font-size: 14px; }
+.bb .mp-pager__btns { display: inline-flex; gap: 10px; align-items: center; }

@@ -342,8 +342,18 @@ change each season. Recorded in ADR-029 (2026-10-12); the research and Kim's ans
   form. (ADR-016)
 - **Open question (Phase 2): Does any cancel confirmation become a definite "will incur" with
   an amount?** MVP says "may incur" everywhere. (ADR-015 decision 6)
-- **Open question (Phase 2): Is unpaid history shown to the client, or only the coach?**
-  *Moved to Phase 2 by the owner, 2026-10-12.* Coach-only in MVP. (ADR-003)
+- ~~**Open question (Phase 2): Is unpaid history shown to the client, or only the coach?**
+  *Moved to Phase 2 by the owner, 2026-10-12.* Coach-only in MVP. (ADR-003)~~ **Settled 2026-12-03 by the owner:**
+  shown to the family, on Batch 34's Pay page (`FeatureDecriptions/Family Pay Buttons.md`). A family's tap only
+  reports a lesson paid; the coach's confirmation sets `paymentStatus`, so ADR-003 stands.
+- ~~**Open questions (Batch 34): Pay buttons for families.**~~ **Settled 2026-12-06 by the owner**; every answer is
+  in `FeatureDecriptions/Family Pay Buttons.md`. Late cancellations may be charged at the seat price, at the coach's
+  discretion, from Batch 36 (ADR-015 amended); the family sees one as Owed, or Waived once the coach waives it. One
+  question moved to Phase 2, below.
+- **Open question (Phase 2): The Pay page and a coach the family is no longer linked to** (added 2026-12-03 by the
+  owner). A family reads a coach's prices only while one of its skaters is that coach's accepted student, so once the
+  link ends their lessons can't be shown with an amount. Can't happen in MVP: removing a student is Phase 2. Decide it
+  with what removing a student means (`FeatureDecriptions/Family Pay Buttons.md`).
 - **To-do (Phase 2): Rate-limit the manual payment reminder** before the button ships.
   (ADR-003)
 - ~~**Pending decision: Does BladeBook calculate rink fees, or does the coach enter what they

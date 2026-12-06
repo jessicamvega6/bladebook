@@ -243,8 +243,12 @@ const problems = [];
 
 for (const t of TEMPLATES) {
   const html = layoutHtml(t), text = layoutText(t), subject = raw(t.subject);
-  writeFileSync(out(`ses/${t.name}.json`), JSON.stringify({ TemplateName: t.name, TemplateContent: { Subject: subject, Html: html, Text: text } }, null, 2) + '\n');
-  writeFileSync(out(`ses/sample-data/${t.name}.json`), JSON.stringify(t.sample, null, 2) + '\n');
+  /* A design-only email (designOnly: true) is drawn in the gallery but never written to ses/, so infra/lib/email.ts
+     doesn't deploy it: a future version of an email whose data the backend doesn't send yet. */
+  if (!t.designOnly) {
+    writeFileSync(out(`ses/${t.name}.json`), JSON.stringify({ TemplateName: t.name, TemplateContent: { Subject: subject, Html: html, Text: text } }, null, 2) + '\n');
+    writeFileSync(out(`ses/sample-data/${t.name}.json`), JSON.stringify(t.sample, null, 2) + '\n');
+  }
   const misses = new Set();
   const r = { subject: render(subject, t.sample, misses), html: render(html, t.sample, misses), text: render(text, t.sample, misses) };
   if (misses.size) problems.push(`${t.name}: no sample value for ${[...misses].join(', ')}`);
@@ -272,7 +276,7 @@ writeFileSync(out('cognito/messages.json'), JSON.stringify(cognitoOut, null, 2) 
 
 function meta(t) {
   return { name: t.name, group: t.group, title: t.title, when: t.when, sender: t.sender, from: t.from, replyTo: t.replyTo, to: t.to,
-    status: t.group === 'cognito' ? 'Cognito' : t.always ? 'Always sent' : t.switchable ? 'Switch in Phase 2' : 'Always sent' };
+    status: t.designOnly ? 'Design only (not deployed)' : t.group === 'cognito' ? 'Cognito' : t.always ? 'Always sent' : t.switchable ? 'Switch in Phase 2' : 'Always sent' };
 }
 
 /* The gallery page: a shell (gallery.html) with the emails as JSON. */
@@ -280,5 +284,5 @@ const shell = readFileSync(join(HERE, 'gallery.html'), 'utf8');
 const json = JSON.stringify(gallery).replace(/</g, '\\u003c');
 writeFileSync(out('static/index.html'), shell.replace('/*__EMAILS__*/[]', json));
 
-console.log(`${TEMPLATES.length} SES templates, ${COGNITO.length} Cognito message${COGNITO.length === 1 ? '' : 's'}, gallery at static/index.html`);
+console.log(`${TEMPLATES.filter(t => !t.designOnly).length} SES templates, ${COGNITO.length} Cognito message${COGNITO.length === 1 ? '' : 's'}, gallery at static/index.html`);
 if (problems.length) { console.error('Problems:\n  ' + problems.join('\n  ')); process.exitCode = 1; }

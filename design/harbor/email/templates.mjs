@@ -105,6 +105,35 @@ export const TEMPLATES = [
       methods: [{ label: 'Venmo', handle: '@dana-skates' }, { label: 'Cash App', handle: '$DanaWhitfield' }, { label: 'Cash', handle: 'At the rink' }],
     },
   },
+  /* Batch 34 (FeatureDecriptions/Family Pay Buttons.md, owner 2026-12-03): the same email with a Pay button that opens
+     the family website's Payments page with this lesson ticked. Design only until Batch 34 sends payUrl. */
+  {
+    name: 'payment-reminder-batch34', group: 'families', title: 'Payment reminder, with Pay (Batch 34)', designOnly: true,
+    when: 'After a lesson is checked in. Replaces the payment reminder in Batch 34.', sender: 'λ Payment reminder', switchable: true,
+    ...FROM_FAMILY, to: 'grace.chen@example.com',
+    subject: '{{skater}}’s lesson on {{date}}: {{amount}}',
+    preheader: '{{amount}} for {{skater}}’s lesson with Coach {{coachFirst}}.',
+    eyebrow: 'Payment',
+    headline: '{{skater}}’s lesson on {{date}}',
+    blocks: [
+      'Hi {{familyFirst}},',
+      '{{skater}} had a lesson with Coach {{coachFirst}} on <b>{{date}} at {{time}}</b>. Here’s what’s owed:',
+      { amount: { label: '{{#if shared}}{{skater}}’s share of the shared lesson{{else}}Amount for this lesson{{/if}}', value: '{{amount}}' } },
+      { button: { label: 'Pay Coach {{coachFirst}}', href: '{{payUrl}}' } },
+      { fine: 'Opens your Payments page on BladeBook with this lesson ticked. You can tick other lessons too, then choose how you pay.' },
+      { h: 'How to pay Coach {{coachFirst}}' },
+      { lines: 'instructionLines' },
+      { if: 'methods', then: [{ lessons: { each: 'methods', primary: '{{label}}', aside: '{{handle}}' } }] },
+      { fine: 'Already paid? You don’t need to do anything.' },
+      { fine: 'You pay Coach {{coachFirst}} directly. BladeBook doesn’t handle payments.' },
+    ],
+    sample: {
+      ...FAMILY, skater: 'Mia', date: 'Wed, Oct 14', time: '6:30 AM', amount: '$50', shared: false,
+      payUrl: 'https://family.bladebook.org/#payments?lesson=SAMPLE',
+      instructionLines: [{ line: 'Please pay within a week of the lesson.' }, { line: 'Cash is fine at the rink, or use one of these:' }],
+      methods: [{ label: 'Venmo', handle: '@dana-skates' }, { label: 'Cash App', handle: '$DanaWhitfield' }, { label: 'Cash', handle: 'At the rink' }],
+    },
+  },
   {
     name: 'lesson-cancelled-by-coach', group: 'families', title: 'Lesson cancelled by the coach',
     when: 'When the coach cancels one lesson. (A day or a week is time off, so it sends the schedule-change email, worded as a cancel: owner, 2026-11-21.)', sender: 'λ Change notifier', always: true,

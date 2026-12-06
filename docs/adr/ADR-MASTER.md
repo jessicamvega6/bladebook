@@ -1199,7 +1199,11 @@ happens (§18).
 
 - **A no-show keeps its seat**, `UNPAID`, until the coach marks it paid or waived. It is owed at
   its **share of the lesson price**.
-- **The missed-lesson fee is 0 in MVP** and nothing is charged for a late cancellation.
+- **The missed-lesson fee is 0 in MVP** ~~and nothing is charged for a late cancellation~~. *Amended 2026-12-06
+  (owner; ADR-015): from Batch 36 a family's late cancellation may be charged at the skater's seat price, at the
+  coach's discretion: it's unpaid on the coach's Payments page (and the family's, Batch 34) until marked paid or waived.
+  The wording stays "may incur". In-time cancellations of any kind, and time off, are never charged. Every
+  cancellation, late or not, is listed on the Lessons page's Cancelled tab, apart from its Attendance tab.*
 - Chargeable from Phase 2: a line is charged only when `cancelledBy = CLIENT` **and**
   `noticeHours < requiredNoticeHours` **and** `missedLessonFeeMinor > 0`, from any screen; a
   no-show is charged too. In a shared lesson the leaver owes their share of the fee.
