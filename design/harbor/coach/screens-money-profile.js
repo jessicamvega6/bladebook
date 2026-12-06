@@ -44,17 +44,20 @@ SCREENS.lessons = () => {
     const list = mpHappened(ui.from, ui.to);
     const nr = list.filter(l => statusOf(l) === 'NOT_RECORDED');
     const att = list.filter(l => l.status === 'CHECKED_IN').length, ns = list.filter(l => l.status === 'NO_SHOW').length;
-    const rows = list.map(l => {
+    const lates = cancelsIn(ui.from, ui.to).filter(c => c.late);   // Batch 36: a late cancellation stays in the main list
+    const rows = list.map(l => ({ iso: l.iso, t: l.t, html: (() => {
       const s = student(l.sid), st = statusOf(l);
       const on = l.status === 'CHECKED_IN' ? 0 : l.status === 'NO_SHOW' ? 1 : -1;
       return row(`${avatar(initials(s.name), 'sm')}<div>${rowTitle(`${esc(s.name)}${st === 'NOT_RECORDED' ? ' ' + badge('Not recorded', 'warning', 'alert') : ''}`,
         `${dDow(l.iso)} · ${fmtT(l.t)} · ${l.len} min${s.rel !== 'Self' ? ' · ' + esc(s.client) : ''}`)}${mpSharedWith(l)}</div>`,
         SEG(['Attended', 'No-show'], on, 'mpAttend', [l.id, l.k]), { cls: st === 'NOT_RECORDED' ? 'row--attn' : '' });
-    }).join('');
+    })() })).concat(lates.map(c => ({ iso: c.iso, t: c.t, html: lessonsLateRow(c) })))
+      .sort((a, b) => a.iso.localeCompare(b.iso) || a.t - b.t).map(r => r.html).join('');
     body = `
       ${nr.length ? banner('warning', `${plural(nr.length, 'lesson has', 'lessons have')} no attendance`, 'The rinkside app may still be holding a check-in that hasn’t been sent, or nobody recorded it. Pick Attended or No-show to settle it.') : ''}
       ${card(rows || mpEmpty('calendar', 'No lessons in this range', 'Only lessons that have already happened are listed.'),
-        { title: plural(list.length, 'lesson'), sub: `${dFull(ui.from)} – ${dFull(ui.to)} · ${att} attended · ${ns} no-show${nr.length ? ` · ${nr.length} not recorded` : ''}`, pad: false })}`;
+        { title: plural(list.length + lates.length, 'lesson'), sub: `${dFull(ui.from)} – ${dFull(ui.to)} · ${att} attended · ${ns} no-show${nr.length ? ` · ${nr.length} not recorded` : ''}${lates.length ? ` · ${lates.length} cancelled late` : ''}`, pad: false })}
+      ${lessonsCancelledCard(ui.from, ui.to)}`;
   }
   return shell(`
     ${pageHead('Lessons', 'Check who came. Fix anything recorded wrong at the rink here; the rinkside app can’t change a recorded lesson.')}
@@ -79,7 +82,7 @@ SCREENS.payments = () => {
   const bar = mpRangeBar('ui.pay.from', 'ui.pay.to', 'pay', ready ? SEG(['Unpaid', 'All'], ui.filter, 'mpPayFilter') : '');
   if (!ready) return shell(`${head}${bar}${card(mpEmpty('card', 'Pick a date range', 'Choose a start and end date to see payments for the lessons in it.'))}`, { width: 'wide' });
 
-  const all = mpHappened(ui.from, ui.to);
+  const all = mpHappened(ui.from, ui.to).concat(mpLateCancels(ui.from, ui.to)).sort((a, b) => a.iso.localeCompare(b.iso) || a.t - b.t);   // Batch 36
   const unpaid = all.filter(l => l.pay === 'UNPAID');
   const noShow = all.filter(l => l.status === 'NO_SHOW');
   const nr = all.filter(l => statusOf(l) === 'NOT_RECORDED');
@@ -99,7 +102,7 @@ SCREENS.payments = () => {
     // lesson shows it without Change.
     const how = l.pay === 'UNPAID' && l.reported ? `<small class="mp-how">The family says they paid · ${esc(l.reported.via)} · ${esc(l.reported.at)}</small>` : l.pay !== 'PAID' ? '' : old ? (l.paidBy ? `<small class="mp-how">${esc(mpHowText(l))}</small>` : '') : `<small class="mp-how">${l.paidBy ? `${esc(mpHowText(l))} · ` : ''}<a class="link" data-act="mpHowOpen" data-arg='${esc(JSON.stringify([l.id, l.k]))}'>${l.paidBy ? 'Change' : 'Add how they paid'}</a></small>`;
     return `<tr${statusOf(l) === 'NOT_RECORDED' ? ' class="mp-attn"' : ''}><td><span class="cellname">${avatar(initials(s.name), 'sm')}<span>${esc(s.name)}${s.rel !== 'Self' ? `<small class="mp-sub">${esc(s.client)}</small>` : ''}${mpSharedWith(l)}</span></span></td>
-      <td class="num">${dDow(l.iso)} · ${fmtT(l.t)}</td><td>${statusBadge(l)}</td><td class="r money">${money(l.price)}</td><td>${payBadge(l)}${how}</td><td class="r"><span class="cellbtns">${acts}</span></td></tr>`;
+      <td class="num">${dDow(l.iso)} · ${fmtT(l.t)}${l.lateCancel ? lateCancelSub(l.lateCancel) : ''}</td><td>${l.lateCancel ? badge('Cancelled late', 'danger', 'x') : statusBadge(l)}</td><td class="r money">${money(l.price)}</td><td>${payBadge(l)}${how}</td><td class="r"><span class="cellbtns">${acts}</span></td></tr>`;
   }).join('');
   const table = list.length
     ? `<div class="mp-tablewrap"><table class="table"><thead><tr><th>Skater</th><th>Lesson</th><th>Attendance</th><th class="r">Amount</th><th>Payment</th><th class="r"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
@@ -112,7 +115,7 @@ SCREENS.payments = () => {
       ${stat('Not recorded', String(nr.length), nr.length ? `<a class="link" href="${href('lessons')}">Check attendance</a>` : 'All recorded', 'alert')}
       ${stat('Paid', money(paid.reduce((s, l) => s + l.price, 0)), plural(paid.length, 'lesson'), 'check')}
     </div>
-    ${card(table + `<div class="card__note">${ic('info', 14)} A no-show shows what that skater owes for the lesson until you mark it paid or waived. Upcoming lessons aren’t listed until they’ve happened. Each skater in a shared lesson pays for themselves. How a family paid is for your records only; families don’t see it. All amounts are in ${state.profile.currency}.</div>`,
+    ${card(table + `<div class="card__note">${ic('info', 14)} A no-show shows what that skater owes for the lesson until you mark it paid or waived. A lesson a family cancelled inside your notice period is listed at its price too; charging it is your choice, so mark it paid or waive it. Lessons cancelled in time aren’t listed. Upcoming lessons aren’t listed until they’ve happened. Each skater in a shared lesson pays for themselves. How a family paid is for your records only; families don’t see it. All amounts are in ${state.profile.currency}.</div>`,
       { title: ui.filter === 0 ? 'Unpaid lessons' : 'All lessons', sub: `${dFull(ui.from)} – ${dFull(ui.to)}`, pad: false })}`, { width: 'wide' });
 };
 Object.assign(ACTIONS, {

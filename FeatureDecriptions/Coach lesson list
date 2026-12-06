@@ -17,6 +17,11 @@ to Change the status of a student's lesson to either attended or no showed.
   This is where mistakes made at the rink are fixed; the rinkside app can't change a recorded lesson.
   Switching a lesson to No-show doesn't change its price; it stays unpaid until marked paid or waived on Payments.
   *Added 2026-10-13 (ADR-031 decision 15):* in a shared lesson each skater has their own row and their own attendance.
+  *Decided by the owner 2026-12-06 (Batch 36; ADR-015 amended):* a **Cancelled** section, apart from the scheduled and
+    past lessons, lists every lesson in the date range that was cancelled in time, whatever cancelled it: the family,
+    the coach (one lesson, a day, the rest of the week), time off or a schedule change. A lesson a family cancelled **inside the notice
+    period** is not in that section: it stays in the main list, marked as a late cancellation, because it's owed
+    (FeatureDecriptions/Family Pay Buttons.md, "Late cancellations").
 
 Why corrections are on the website:
   Settled by the owner, 2026-08-30: the coach can correct or undo a recorded outcome, from the coach dashboard on the

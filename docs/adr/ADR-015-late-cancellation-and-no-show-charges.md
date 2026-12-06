@@ -57,6 +57,13 @@ The owner decided they are one question — a no-show is a cancellation with zer
 because answering them apart opens a loophole (product rationale moved to
 `FeatureDecriptions/cancelation.md`, "Late-cancellation and missed-lesson fee", on 2026-11-08).
 
+**Amended — 2026-12-06.** *Decided by the owner.* **Late cancellations can be charged from Batch 36, not Phase 2,
+at the coach's discretion** (the wording stays "may incur"; a family can still cancel late, and it may be charged):
+a family's cancellation inside the coach's notice period is **unpaid at the skater's seat price** (their share in a shared lesson) until the coach marks it paid or waives it. It stays with the coach's scheduled and past lessons on the Lessons page, and it appears on the coach's Payments page with Mark paid and Waive, and on the family's Payments page (Batch 34). A cancellation made in time is never charged: it goes, with every other kind of cancellation and time off, to a separate **Cancelled** section of the Lessons page and never appears on Payments.
+The charge sits on the cancellation's `CANCELLED#` line, which therefore carries a payment status like a seat's and
+keeps no expiry while unpaid. `missedLessonFeeMinor` is not used for it. Details and what's still open:
+`FeatureDecriptions/Family Pay Buttons.md`, "Late cancellations".
+
 ---
 
 ## Decision
