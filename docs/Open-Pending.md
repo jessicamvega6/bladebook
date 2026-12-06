@@ -331,7 +331,9 @@ change each season. Recorded in ADR-029 (2026-10-12); the research and Kim's ans
   shown to the family, on Batch 34's Pay page (`FeatureDecriptions/Family Pay Buttons.md`). A family's tap only
   reports a lesson paid; the coach's confirmation sets `paymentStatus`, so ADR-003 stands.
 - **Open questions (Batch 34): Pay buttons for families** — in `FeatureDecriptions/Family Pay Buttons.md`, "Still
-  open": late cancellations (charged from Batch 34, not in MVP, or with the Phase 2 fee).
+  open": which cancellations the Lessons page's Cancelled section lists, the "will be charged" wording, whether a
+  family can still cancel late itself, and which batch. *Late cancellations are charged at the seat price (owner,
+  2026-12-06; ADR-015 amended).*
 - **Open question (Phase 2): The Pay page and a coach the family is no longer linked to** (added 2026-12-03 by the
   owner). A family reads a coach's prices only while one of its skaters is that coach's accepted student, so once the
   link ends their lessons can't be shown with an amount. Can't happen in MVP: removing a student is Phase 2. Decide it

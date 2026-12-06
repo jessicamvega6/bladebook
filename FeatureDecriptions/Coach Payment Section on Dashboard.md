@@ -66,6 +66,9 @@ Currency:
   A no-show shows what that skater owes (their share; the full price unless the lesson is shared) *(owner, 2026-11-12)* until it's marked paid or waived. Upcoming lessons aren't listed until they've
   happened. Amounts are in the coach's currency.
   "Send reminders" button, disabled and tagged Phase 2.
+  *Decided by the owner 2026-12-06 (Batch 34; ADR-015 amended):* a lesson a family cancelled **inside the notice
+    period** appears here, owed at the skater's seat price, with Mark paid and Waive like any other. A lesson cancelled in
+    time never appears on Payments.
   *Added 2026-10-13 (ADR-031 decisions 7 and 14):* in a shared lesson each skater has their own row, with their own
   share of the price, attendance and payment status. Marking one skater paid or waived doesn't change the other.
  

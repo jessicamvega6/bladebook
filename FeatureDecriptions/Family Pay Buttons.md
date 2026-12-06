@@ -69,15 +69,22 @@ More decided by the owner, 2026-12-03:
      is still kept (settled lessons are deleted 16 months after settling) (owner, 2026-12-03, option a). Unpaid
      lessons are always shown, back to January 1 of last year.
 
-Still open (owner):
-  4. Late cancellations. In MVP a late cancellation costs nothing (ADR-MASTER: the missed-lesson fee is 0 and
-     charging starts in Phase 2), but the 2026-12-03 rule owes the seat price unless cancelled in time. A cancelled
-     lesson becomes a CANCELLED# line, which the coach's Payments page doesn't list and the family can't read.
-     Options: (a) charge them from Batch 34 at the seat price (the coach's Payments page lists them with Mark paid
-     and Waive, the family reads them, new gate tests, "will be charged $X" wording); (b) not charged in MVP, the
-     Pay page lists only lessons that took place or are coming up; (c) charge them in Phase 2 with the
-     missed-lesson fee the coach sets. Recommended: (b) now, then (c). The design shows a late cancellation as Owed
-     until this is decided.
+Late cancellations (question 4; decided by the owner 2026-12-06, ADR-015 amended):
+  A family's cancellation inside the coach's notice period is owed at the skater's seat price (their share in a
+  shared lesson). It shows on the family's Payments page as Owed ("Cancelled late"), on the coach's Payments page with
+  Mark paid and Waive, and stays in the main list of the coach's Lessons page. A cancellation made in time is never
+  charged: it sits in a separate Cancelled section of the Lessons page and never appears on either Payments page.
+  This brings forward the coach's half of G-29 (showing cancellations afterwards), which was Phase 2.
+
+Still open (owner, 2026-12-06):
+  4a. Which cancellations go in the Lessons page's Cancelled section: the family's only, or the coach's own cancels
+      and time off as well?
+  4b. The cancel pop-ups and the coach's late-cancellation email say a fee "may" be charged. Change them to say the
+      lesson will be charged (for example "Inside the 24-hour notice period. Coach Dana will charge $50.")?
+  4c. Can a family still cancel late from My bookings, knowing it's charged, or should a late cancel need the coach?
+      (Today a family can cancel any lesson until it starts.)
+  4d. Is this Batch 34, or its own batch before it? The Lessons and Payments changes are useful without the family's
+      Pay page.
 
 Phase 2 (owner, 2026-12-03):
   A coach the family is no longer linked to: their prices can't be read once none of the family's skaters is that
