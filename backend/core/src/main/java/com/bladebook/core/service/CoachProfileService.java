@@ -163,7 +163,7 @@ public final class CoachProfileService {
                 .businessEmail(useLogin ? login : null)
                 .pendingBusinessEmails(pending == null ? Map.of()
                         : Map.of(pending, BusinessEmails.Link.sentAt(LinkToken.hash(token), mail.clock().instant())))
-                .phone(ProfileRules.phone(d.phone))
+                .phone(ProfileRules.coachPhone(d.phone))
                 .coachTimezone(ProfileRules.timezone(d.coachTimezone))
                 .currency(ProfileRules.currency(d.currency))
                 .paymentInstructions(ProfileRules.instructions(d.payments.instructions))
@@ -187,12 +187,9 @@ public final class CoachProfileService {
         CoachProfile next = current.toBuilder()
                 .firstName(ProfileRules.name("firstName", d.firstName))
                 .lastName(ProfileRules.name("lastName", d.lastName))
-                .phone(ProfileRules.phone(d.phone))
+                .phone(ProfileRules.coachPhone(d.phone))
                 .coachTimezone(ProfileRules.timezone(d.coachTimezone))
                 .build();
-        if (next.phone() == null) {
-            next = next.toBuilder().displayPhoneToClients(false).build();   // nothing to show (CoachRepository.updateDetails)
-        }
         repo.updateDetails(ctx, next);
         return next;
     }

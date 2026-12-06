@@ -78,7 +78,7 @@ class ScheduleApiTest {
         email = "coach-" + UUID.randomUUID() + "@example.com";
         token = stub.coachToken(email);
         Res r = call("POST", "/api/coach/signup", token, "{\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"useLoginEmail\":true,"
-                + "\"coachTimezone\":\"America/Chicago\",\"currency\":\"USD\",\"paymentTypes\":[]}");
+                + "\"phone\":\"(205) 555-0142\",\"coachTimezone\":\"America/Chicago\",\"currency\":\"USD\",\"paymentTypes\":[]}");
         assertThat(r.status()).isEqualTo(201);
     }
 
