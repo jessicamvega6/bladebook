@@ -28,7 +28,7 @@ let state = freshState();
    attendance and payment. skatersIn() flattens them: k is -1 for the booking skater, else the index in l.with,
    and ref is the object to change. */
 const skatersIn = l => !l || !l.sid ? [] : [{ k: -1, ref: l }, ...(l.with || []).map((w, k) => ({ k, ref: w }))]
-  .map(({ k, ref }) => ({ id: l.id, k, ref, sid: ref.sid, status: ref.status, pay: ref.pay, paidBy: ref.paidBy, reported: ref.reported, price: ref.price, iso: l.iso, t: l.t, len: l.len, recurring: l.recurring, lesson: l }));
+  .map(({ k, ref }) => ({ id: l.id, k, ref, sid: ref.sid, status: ref.status, pay: ref.pay, paidBy: ref.paidBy, reported: ref.reported, paidAt: ref.paidAt, price: ref.price, iso: l.iso, t: l.t, len: l.len, recurring: l.recurring, lesson: l }));
 const isShared = l => !!(l && l.with && l.with.length);
 /** "Sam R. & Leo M." (short) or "Sam Rivera & Leo Martin". */
 const whoIn = (l, short = true) => l && l.sid ? skatersIn(l).map(p => short ? shortName(student(p.sid).name) : student(p.sid).name).join(' & ') : 'Held';

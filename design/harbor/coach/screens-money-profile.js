@@ -31,6 +31,11 @@ const mpSharedWith = p => isShared(p.lesson) ? `<small class="mp-sub">${ic('user
    switched off is kept as a choice, so editing never loses it. */
 /** How they paid, with what Other was when the coach said: "Other: Zelle" (owner, 2026-11-12). */
 const mpHowText = part => part.paidBy === 'OTHER' && part.paidOther ? `Other: ${part.paidOther}` : PAID_BY_LABEL[part.paidBy];
+/* One format for how a lesson was paid, whoever recorded it (owner, 2026-12-06): method · date · action. The badge says
+   who: Paid (the coach marked it) or Reported paid (the family says so). The sample lessons carry no paid date, so the
+   design shows the day after the lesson; the real page shows paidAt. */
+const mpPaidOn = p => dShort(p.paidAt || (addDays(p.iso, 1) > TODAY ? TODAY : addDays(p.iso, 1)));
+const mpHowLine = (...parts) => `<small class="mp-how">${parts.filter(Boolean).join(' · ')}</small>`;
 const mpHowOpts = part => { const o = payTypesFor(state.profile); return part && part.paidBy && !o.some(([v]) => v === part.paidBy) ? [...o.slice(0, -1), [part.paidBy, PAID_BY_LABEL[part.paidBy]], o[o.length - 1]] : o; };
 
 /* ================= Lessons — attendance corrections ================= */
@@ -99,7 +104,10 @@ SCREENS.payments = () => {
         : `${B('Undo', 'ghost', 'mpUndo', { sm: true, icon: 'undo', args: [l.id, l.k] })}`;
     // How they paid sits under the Paid badge and can be changed afterwards. Waived lessons have none. A view-only
     // lesson shows it without Change.
-    const how = l.pay === 'UNPAID' && l.reported ? `<small class="mp-how">The family says they paid · ${esc(l.reported.via)} · ${esc(l.reported.at)}</small>` : l.pay !== 'PAID' ? '' : old ? (l.paidBy ? `<small class="mp-how">${esc(mpHowText(l))}</small>` : '') : `<small class="mp-how">${l.paidBy ? `${esc(mpHowText(l))} · ` : ''}<a class="link" data-act="mpHowOpen" data-arg='${esc(JSON.stringify([l.id, l.k]))}'>${l.paidBy ? 'Change' : 'Add how they paid'}</a></small>`;
+    const how = l.pay === 'UNPAID' && l.reported ? mpHowLine(esc(l.reported.via), esc(l.reported.at), 'by the family')
+      : l.pay !== 'PAID' ? ''
+      : old ? mpHowLine(l.paidBy ? esc(mpHowText(l)) : '', mpPaidOn(l))
+      : mpHowLine(l.paidBy ? esc(mpHowText(l)) : '', mpPaidOn(l), `<a class="link" data-act="mpHowOpen" data-arg='${esc(JSON.stringify([l.id, l.k]))}'>${l.paidBy ? 'Change' : 'Add how they paid'}</a>`);
     return `<tr${statusOf(l) === 'NOT_RECORDED' ? ' class="mp-attn"' : ''}><td><span class="cellname">${avatar(initials(s.name), 'sm')}<span>${esc(s.name)}${s.rel !== 'Self' ? `<small class="mp-sub">${esc(s.client)}</small>` : ''}${mpSharedWith(l)}</span></span></td>
       <td class="num">${dDow(l.iso)} · ${fmtT(l.t)}${l.lateCancel ? lateCancelSub(l.lateCancel) : ''}</td><td>${l.lateCancel ? badge('Cancelled late', 'danger', 'x') : statusBadge(l)}</td><td class="r money">${money(l.price)}</td><td>${payBadge(l)}${how}</td><td class="r"><span class="cellbtns">${acts}</span></td></tr>`;
   }).join('');
@@ -119,13 +127,17 @@ SCREENS.payments = () => {
 };
 Object.assign(ACTIONS, {
   mpPayFilter(i) { state.ui.pay.filter = i; },
-  mpPaidOpen(id, k = -1) { state.ui.pay.how = -1; state.ui.pay.other = ''; state.modal = { kind: 'mpHow', id, k, edit: false }; },
+  mpPaidOpen(id, k = -1) {
+    const part = mpPart(id, k), rep = part && (part.reported || (mpLesson(id) || {}).reported);
+    state.ui.pay.how = rep ? mpHowOpts(part).findIndex(([, label]) => label === rep.via) : -1; state.ui.pay.other = '';
+    state.modal = { kind: 'mpHow', id, k, edit: false };
+  },
   mpHowOpen(id, k = -1) { const p = mpPart(id, k); if (!p) return; state.ui.pay.how = mpHowOpts(p).findIndex(([v]) => v === p.paidBy); state.ui.pay.other = p.paidOther || ''; state.modal = { kind: 'mpHow', id, k, edit: true }; },
   mpHowPick(i) { const ui = state.ui.pay; ui.how = ui.how === i ? -1 : i; },
   mpHowSave() {
     const m = state.modal, l = mpLesson(m.id), p = mpPart(m.id, m.k); if (!p) return;
     const how = state.ui.pay.how, v = how >= 0 ? mpHowOpts(p)[how][0] : null;
-    p.pay = 'PAID'; p.paidBy = v; p.paidOther = v === 'OTHER' ? (state.ui.pay.other || '').trim().slice(0, 40) || null : null; state.modal = null;
+    p.pay = 'PAID'; p.paidAt = p.paidAt || TODAY; p.paidBy = v; p.paidOther = v === 'OTHER' ? (state.ui.pay.other || '').trim().slice(0, 40) || null : null; state.modal = null;
     state.flash = `${student(p.sid).name}, ${dShort(l.iso)}: ${m.edit ? (v ? `paid by ${mpHowText(p)}.` : 'how they paid cleared.') : `marked paid${v ? ` by ${mpHowText(p)}` : ''}.`}`;
   },
   mpWaiveAsk(id, k = -1) { state.modal = { kind: 'mpWaive', id, k }; },
@@ -450,7 +462,7 @@ PRESETS.push(
   { id: 'CoachLessonList', file: 'lessons', group: 'Lessons', title: 'Lessons — correct attendance', note: 'Redesigned from Forest CoachLessonList: attendance per lesson, with Ella’s unrecorded lesson on Oct 9 flagged.', setup: st => { st.screen = 'lessons'; st.ui.lessons = { from: '2026-10-05', to: '2026-10-14' }; } },
   { id: 'CoachPaymentsEmpty', file: 'payments-empty', group: 'Payments', title: 'Payments — pick a date range', note: 'Redesigned from Forest CoachPayments: the date range comes first.', setup: st => { st.screen = 'payments'; } },
   { id: 'CoachPayments', file: 'payments', group: 'Payments', title: 'Payments — unpaid', note: 'Redesigned from Forest CoachPayments: unpaid lessons with Mark paid and Waive, and reminders shown as Phase 2.', setup: st => { st.screen = 'payments'; st.ui.pay = { from: '2026-09-01', to: '2026-10-14', filter: 0 }; } },
-  { id: 'CoachPaymentsReported', file: 'payments-reported', group: 'Payments', title: 'Payments — a family reported paid', note: 'New 2026-12-03 (Batch 34; FeatureDecriptions/Family Pay Buttons.md). Two unpaid lessons a family reported paid from their Payments page: Reported paid, with how and when they say they paid, and Confirm paid in place of Mark paid. Only the coach’s confirmation marks a lesson paid (ADR-003); no email is sent about it. Confirm opens the usual Mark paid box with how they paid already chosen.', setup: st => { st.screen = 'payments'; st.ui.pay = { from: '2026-09-01', to: '2026-10-14', filter: 0 }; const ls = st.lessons.filter(l => l.pay === 'UNPAID' && l.iso < '2026-10-14').slice(0, 2); if (ls[0]) ls[0].reported = { via: 'Venmo', at: 'Oct 14' }; if (ls[1]) ls[1].reported = { via: 'Cash', at: 'Oct 12' }; } },
+  { id: 'CoachPaymentsReported', file: 'payments-reported', group: 'Payments', title: 'Payments — a family reported paid', note: 'New 2026-12-03 (Batch 34; FeatureDecriptions/Family Pay Buttons.md). Two unpaid lessons a family reported paid from their Payments page: Reported paid, with how and when they say they paid in the same form as a paid lesson (Venmo · Oct 14 · by the family), and Confirm paid in place of Mark paid. Only the coach’s confirmation marks a lesson paid (ADR-003); no email is sent about it. Confirm opens the usual Mark paid box with how they paid already chosen.', setup: st => { st.screen = 'payments'; st.ui.pay = { from: '2026-09-01', to: '2026-10-14', filter: 0 }; const ls = st.lessons.filter(l => l.pay === 'UNPAID' && l.iso < '2026-10-14').slice(0, 2); if (ls[0]) ls[0].reported = { via: 'Venmo', at: 'Oct 14' }; if (ls[1]) ls[1].reported = { via: 'Cash', at: 'Oct 12' }; } },
   { id: 'CoachPaymentsAll', file: 'payments-all', group: 'Payments', title: 'Payments — all lessons', note: 'Redesigned from Forest CoachPayments: every lesson in the range, with Undo on paid ones; a waived lesson (Sam, Sep 2) is final, with no Undo (R7, 2026-11-09). Under each Paid badge, how the family paid, which the coach can change (ADR-003 d4). Sam and Leo’s shared Wednesday lessons have a row each.', setup: st => { st.screen = 'payments'; st.ui.pay = { from: '2026-09-01', to: '2026-10-14', filter: 1 }; const w = st.lessons.find(x => x.sid && isPast(x) && x.pay === 'PAID' && !x.with); if (w) { w.pay = 'WAIVED'; w.paidBy = null; } } },
   { id: 'CoachPaymentsMarkPaid', file: 'payments-mark-paid', group: 'Payments', title: 'Payments — mark paid, how they paid', note: 'New. Marking a lesson paid offers an optional “How did they pay?”: the payment types the coach takes (Cash only if switched on) plus Other. Coach-only (Open-Pending §3, settled 2026-10-12). No tick above the title (2026-11-12).', setup: st => {
     st.screen = 'payments'; st.ui.pay = { from: '2026-09-01', to: '2026-10-14', filter: 0, how: 0 };
