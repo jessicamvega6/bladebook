@@ -4,7 +4,7 @@
    Yes signs in again with the note (Cognito ClientMetadata) so the post-authentication trigger adds the Client group;
    the website refreshes its token, the family API answers NO_ACCOUNT, and family sign-up opens, signed in.
    Also here: the code step on the family log-in, for a coach who turned two-step sign-in on (question 6, 2026-11-30).
-   Families without a coach account are never asked for a code.
+   Since Batch 35 (owner, 2026-12-03) any family can turn it on under Profile, so this step serves every family with it on.
 
    The question only shows after a correct password (and code), so it tells a stranger nothing about which emails
    belong to coaches. No link to the coach website (owner, 2026-11-26). */
@@ -48,7 +48,7 @@ SCREENS['login-code'] = () => {
   <div class="label">Code</div>${codeBoxes(u.wrong ? ['', '', '', '', '', ''] : ['4', '8', '2', '', '', ''])}
   ${B(u.again ? 'Continue' : 'Log in', 'primary', u.again ? 'osCodeAgain' : 'osCode', { block: true, lg: true })}
   <p class="fine center">${A_('login', 'Back to log in')}</p>`),
-  help('Why a code?', `Your coach account has two-step sign-in turned on, so BladeBook asks for the code on this website too. It’s the same code as on your coach website. Lost your phone? <a class="link" href="${href('support')}">Ask BladeBook Support</a>.`),
+  help('Why a code?', `Two-step sign-in is on for your account, so BladeBook asks for a code after your password. You turn it on and off under Profile; if you also coach, it’s the same setting on your coach website. Lost your phone? <a class="link" href="${href('support')}">Ask BladeBook Support</a>.`),
   { right: `Not you? <a class="link" href="${href('login')}">Log in as someone else</a>` });
 };
 

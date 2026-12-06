@@ -318,6 +318,7 @@ SCREENS.profile = () => {
         : `<button type="button" class="addrow" data-act="acAddStart">${ic('plus', 16)}Add a skater</button>`}`,
       { title: 'Skaters', sub: multi || kids.some(k => !acKidCoaches(k).length) ? 'Everyone in your family who skates, and the coaches they’re with.' : `Everyone who takes lessons with Coach ${esc(coachFirst())}.`, pad: false })}
     ${acCoachesCard()}
+    ${famMfaCard()}
     <div class="actions"><div></div><div class="actions__r">${B('Log out', 'ghost', 'acLogout')}${B('Save', 'primary', 'acSave')}</div></div>`);
 };
 

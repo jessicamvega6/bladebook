@@ -1,6 +1,6 @@
 /* BladeBook Support on the family website (Batch 28; FeatureDecriptions/Support.md, owner 2026-12-03). Signed out.
-   The same FAQ as the coach website's, in family words, and the family's form (sent to api-client). Families only have
-   two-step sign-in if their account also coaches on BladeBook (Batch 33).
+   The same FAQ as the coach website's, in family words, and the family's form (sent to api-client). Since Batch 35 any
+   family can turn on two-step sign-in under Profile.
    Static designs only: the pages aren't wired up in the demo. */
 
 const supShell = (main, aside = '') => authShell(main, aside, { ctx: 'BladeBook Support', right: `<a class="link" href="${href('login')}">Back to log in</a>` });
@@ -15,9 +15,9 @@ SCREENS.support = () => supShell(`<div class="sup-stack">
     ${supQ('My password doesn’t work', 'Check Caps Lock and that it’s the email you log in with. After five wrong passwords, wait a few minutes before trying again. Still stuck? Reset it with <b>Forgot/change password</b>.')}
     ${supQ('The code email hasn’t come', 'Look in spam for an email from BladeBook. Codes last an hour; you can ask for a new one.')}`, { title: 'Password' })}
   ${card(`
-    <p class="fine sup-note">${ic('info', 14)} Only accounts that also coach on BladeBook have two-step sign-in. If you’re never asked for a code, this part isn’t for you.</p>
+    <p class="fine sup-note">${ic('info', 14)} Two-step sign-in is optional: it only asks for a code if you turned it on under Profile. If you’re never asked for a code, this part isn’t for you.</p>
     ${supQ('My codes don’t work', 'Codes depend on your phone’s clock. In your phone’s settings, set the date and time to automatic, then type the newest code. Each one lasts 30 seconds.')}
-    ${supQ('I lost my phone, got a new one, or deleted the authenticator app', 'Without the app you can’t get a code, and BladeBook has no backup codes. Ask us to turn two-step sign-in off (below). Then log in with your password and turn it on again on the coach website with your new phone.')}
+    ${supQ('I lost my phone, got a new one, or deleted the authenticator app', 'Without the app you can’t get a code, and BladeBook has no backup codes. Ask us to turn two-step sign-in off (below). Then log in with your password and turn it on again under Profile with your new phone.')}
     ${supQ('How turning it off works', `<ol class="numlist">
       <li>Send the form below.</li>
       <li>We check your details against your account.</li>
