@@ -1453,7 +1453,8 @@ never sent.
 - **The coach website warns before 60 minutes run out** and keeps unsaved work, above all in the
   schedule editor.
 - MFA is available to coaches. *Built in Batch 28, after a design (owner, 2026-11-20, I32); Batch 18 signs in without
-  it.*
+  it.* *Amended 2026-12-03 (owner): **families too**, optional as for coaches, by authenticator app. Built in Batch 35,
+  after Batch 28, from the same setup and code steps; lost phones go through BladeBook Support.*
 - **A family's login email can't be changed**, and a family changes its password through "Forgot/change password" on
   the log-in page; only the coach's Profile → Account has Change password (owner, 2026-11-20, I32).
 - Queued rinkside check-ins wait across a sign-out and send after the next sign-in **by the same
