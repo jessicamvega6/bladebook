@@ -48,7 +48,7 @@ SCREENS['login-code'] = () => {
   <div class="label">Code</div>${codeBoxes(u.wrong ? ['', '', '', '', '', ''] : ['4', '8', '2', '', '', ''])}
   ${B(u.again ? 'Continue' : 'Log in', 'primary', u.again ? 'osCodeAgain' : 'osCode', { block: true, lg: true })}
   <p class="fine center">${A_('login', 'Back to log in')}</p>`),
-  help('Why a code?', 'Your coach account has two-step sign-in turned on, so BladeBook asks for the code on this website too. It’s the same code as on your coach website.'),
+  help('Why a code?', `Your coach account has two-step sign-in turned on, so BladeBook asks for the code on this website too. It’s the same code as on your coach website. Lost your phone? <a class="link" href="${href('support')}">Ask BladeBook Support</a>.`),
   { right: `Not you? <a class="link" href="${href('login')}">Log in as someone else</a>` });
 };
 
