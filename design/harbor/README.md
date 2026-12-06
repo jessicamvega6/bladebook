@@ -16,7 +16,7 @@ moments, warm sand neutrals, pill buttons and a centred pill navigation. Light-o
 | `build-app.mjs` | Builds the client website or the rinkside app: `node design/harbor/build-app.mjs client` (or `rinkside`). |
 | `library.js` | The component vocabulary (`card`, `row`, `badge`, `banner`, `stat`, `monthGrid`, …) and the 41 redesigned screens, extracted unchanged from `redesign/option-5-harbor.html`. |
 | `coach/` | The coach website: 86 pages, as an interactive demo and as static designs. |
-| `client/` | The family website: 83 pages. |
+| `client/` | The family website: 90 pages. |
 | `rinkside/` | The rinkside check-in app: 24 phone screens. |
 
 ## Coach website — `coach/`
@@ -74,7 +74,7 @@ Navigation: **Today · Calendar · Schedule · Students · Lessons · Payments �
 (families, shell), `screens-booking.*` (book, pick times, confirm and repeat, results,
 My bookings, cancel, change a repeating lesson, sharing a lesson, the share step refusing a skater who isn’t the coach’s student, a sibling not yet accepted, the share-check still checking or failing (Book stays off; the demo bar’s “Make the share-check fail” box shows the failure), and withdrawing an invitation) and `screens-account.*`
 (log in, forgot password, sign-up with a coach code, home, profile with share codes (and adding a skater with "None of my coaches yet", ADR-025 item k), the shared-lesson invitation page and its accepted state),
-`screens-other-side.*` (Batch 33: a coach logs in here and is asked *Are you a coach also signing up for BladeBook as a skater?*, the password again, No, and family sign-up opened already logged in; and the family log-in's two-step sign-in code, asked only of a coach's account with it turned on), `screens-support.*` (Batch 28: BladeBook Support, the family's form to turn two-step sign-in off, and sent; static designs only), and `screens-pay.*` (Batch 34, 2026-12-03: Payments in the top navigation, one section per coach with checkboxes and a Pay button, the payment options, reported paid with Undo, a coach charging Canadian dollars, and the page opened from the payment-reminder email; static designs with fixed sample rows, replacing the Phase 2 Payments page). Texts to families are Phase 2, so the SMS opt-ins show as Phase 2.
+`screens-other-side.*` (Batch 33: a coach logs in here and is asked *Are you a coach also signing up for BladeBook as a skater?*, the password again, No, and family sign-up opened already logged in; and the family log-in's two-step sign-in code, asked only of a coach's account with it turned on), `screens-support.*` (Batch 28: BladeBook Support, the family's form to turn two-step sign-in off, and sent; static designs only), and `screens-pay.*` (Batch 34, 2026-12-03: Payments in the top navigation, one section per coach with checkboxes and a Pay button, the payment options, reported paid with Undo, a coach charging Canadian dollars, and the page opened from the payment-reminder email; static designs with fixed sample rows, replacing the Phase 2 Payments page). Since 2026-12-06, `screens-mfa.*` (Batch 35): two-step sign-in for families, a Signing in card on Profile, the same three setup steps as the coach's, a wrong code, and turning it off. Texts to families are Phase 2, so the SMS opt-ins show as Phase 2.
 
 The demo bar switches between **Grace Chen** (approved; parent of Mia and Noah) and
 **Sarah Park** (waiting for approval). A waiting family sees only Home and Profile: no
