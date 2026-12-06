@@ -15,7 +15,7 @@ moments, warm sand neutrals, pill buttons and a centred pill navigation. Light-o
 | `shared.js` | What the three apps share: sample data (Coach Dana Whitfield; today is Wed, Oct 14, 2026), date and money helpers, controls bound to state, the modal overlay and the browser runtime. |
 | `build-app.mjs` | Builds the client website or the rinkside app: `node design/harbor/build-app.mjs client` (or `rinkside`). |
 | `library.js` | The component vocabulary (`card`, `row`, `badge`, `banner`, `stat`, `monthGrid`, …) and the 41 redesigned screens, extracted unchanged from `redesign/option-5-harbor.html`. |
-| `coach/` | The coach website: 75 pages, as an interactive demo and as static designs. |
+| `coach/` | The coach website: 78 pages, as an interactive demo and as static designs. |
 | `client/` | The family website: 74 pages. |
 | `rinkside/` | The rinkside check-in app: 24 phone screens. |
 
@@ -33,6 +33,7 @@ node design/harbor/coach/build.mjs
 | `app.js`, `app.css` | Sample data (coach Dana Whitfield; today is Wed, Oct 14, 2026, 8:15 AM), the shell and navigation, interactive helpers, log in, forgot password, sign-up, and the Today dashboard |
 | `screens-calendar.*` | Month, week and day views, and the cancel preview (release or hold per lesson) |
 | `screens-students.*` | Student list (each skater's organization and number from sign-up, ADR-029; contact details read-only, families edit their own; remove is Phase 2) and the pending list (each skater's number; approve, decline). Approving changes only the skater’s record; no shared lesson waits on it (ADR-033) |
+| `screens-cancelled.*` | Cancelled lessons (Batch 36): the Lessons page's Cancelled section and a late cancellation in its main list, and a late cancellation on Payments (unpaid, and waived). Its sample cancellations exist only in its own presets |
 | `screens-money-profile.*` | Lessons (attendance corrections), Payments, Profile (five tabs) and Email templates (Phase 2) |
 | `screens-profile-mfa.*` | Two-step sign-in, a coach's multi-factor authentication (MFA) with an authenticator app (Batch 28): turning it on and off in Profile → Account, and the code at log-in |
 | `schedule.html` | The schedule section: weekly editor, time off (new or edited), special schedules, review, the *Confirm it's you* box before a save (with the authenticator code when two-step sign-in is on) and save status. A copy of `redesign/harbor-schedule-creator-demo.html` with the shared navigation and October sample dates |
@@ -42,7 +43,7 @@ Navigation: **Today · Calendar · Schedule · Students · Lessons · Payments �
 
 ### Pages
 
-75 static pages. New means no design existed before; redesigned means a Forest screen existed.
+78 static pages. New means no design existed before; redesigned means a Forest screen existed.
 
 | Group | Pages |
 |---|---|
@@ -52,8 +53,8 @@ Navigation: **Today · Calendar · Schedule · Students · Lessons · Payments �
 | Calendar | Month — new; week — redesigned; day — new; cancel preview (release or hold per lesson) — redesigned; cancel preview for the rest of the week (everything held, no question; 2026-11-08) — new; cancelling a shared lesson — new; week after cancelling — new |
 | Schedule | Hub, weekly editor (with skaters per lesson, rink and ice type on each block; a block with no ice type blocks review), editor with no ice type — new, editor with overlapping blocks, time off or special?, time off, time off overlap, review (schedule and time off), save status (applying, done) — redesigned; **special schedule dated form — new**; edit time off (opened with its saved dates; dates moved; already started) and its review listing only the lesson on an added date and the dates given back — new 2026-11-23 (G-30, Batch 21); *Confirm it's you* before a save, password only (as built in Batch 18), with the authenticator code, and with a wrong code — new 2026-11-23 (Batch 28) |
 | Students | Student list, pending list, decline, nobody waiting — new |
-| Lessons | Pick a range, attendance corrections — redesigned |
-| Payments | Pick a range, unpaid, all — redesigned; mark paid with how they paid, mark paid with Other and what they used (2026-11-12), waive, lessons from before last year (view only), financial summary — new; a family reported paid, with Confirm paid — new 2026-12-03 (Batch 34) |
+| Lessons | Pick a range, attendance corrections — redesigned; with cancellations: a Cancelled section and a late cancellation in the main list — new 2026-12-06 (Batch 36) |
+| Payments | Pick a range, unpaid, all — redesigned; mark paid with how they paid, mark paid with Other and what they used (2026-11-12), waive, lessons from before last year (view only), financial summary — new; a family reported paid, with Confirm paid — new 2026-12-03 (Batch 34); a late cancellation, unpaid and waived — new 2026-12-06 (Batch 36) |
 | Profile | Details and coach code, details with the coach code not working yet (new, ADR-016 amended 2026-11-06), business email, visibility and texts — redesigned; payments, account — new; two-step sign-in on, turning it on (check it's you, add to the app, type a code, wrong code, done) and turning it off — new 2026-11-23 (Batch 28) |
 | Phase 2 | The coach's daily report (2026-11-11; tagged Phase 2 on Email templates). Email templates, with the shared-lesson invitation and its “no longer available” email — new; personal price and remove a student (moved to Phase 2, 2026-10-13). The consent-link invitation, the shared-lesson warning and the other emails ADR-033 moved to Phase 2 aren’t drawn |
 
