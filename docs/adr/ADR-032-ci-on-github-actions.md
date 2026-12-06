@@ -128,6 +128,31 @@ it is pushed. Built in Batch 30 (`AI/implementation-plan.md` §4).
   The scans add minutes to CI, which a public repository doesn't pay for. *If the repository is ever made private,
   secret scanning and CodeQL need GitHub Advanced Security, which is paid: revisit then.*
 
+**Amended — 2026-12-03.** *Decided by the owner (Batch 30c, D1–D5).* **How the ZAP scan against dev runs.**
+- **D1, where it lives.** `infra/scripts/zap-scan.ts` (`npm run zap-scan` in `infra/`). The sign-in it uses
+  (`zap-sign-in.ts`, `zap-auth.ts`) moved there from `web/scripts/`, so nothing is in two places; infra pins the
+  websites' Amplify version and a test fails if the two differ.
+- **D2, how ZAP is driven.** ZAP's **Automation Framework**: one plan per pass, run in the container pinned by digest.
+  The plans add both sign-in headers, each to its own dev host only; load 30d's OpenAPI documents; and filter false
+  positives **by rule and by URL**, each with its reason, from the committed rules file. *Turned down:* ZAP's packaged
+  scans, whose rules file silences a rule on every URL; driving ZAP's API from TypeScript, which is more code for the
+  same result.
+- **D3, seed data only, checked.** The rule above stands: never a masked build, because masking keeps the real lesson
+  times, coach-family links and amounts, and ZAP copies what it reads into reports on the owner's machine. The runner
+  checks it: dev's table must have been imported from the seed bucket's `seed/current/`, read from DynamoDB's import
+  record. AWS keeps that record for 90 days, so once it has gone the runner refuses unless given `--seed-confirmed`,
+  which it writes into the run's record.
+- **D4, the signed-in passes.** The family's pass runs before the coach's, since the coach's routes (removing a
+  student, rotating the code, replacing the schedule) damage the data the family's would use. Each signed-in pass
+  starts straight after its sign-in and stops at 50 minutes, inside the 60-minute sign-in limit; a schedule save
+  refused with `SIGN_IN_TO_SAVE` after 15 minutes is expected, not a finding. No route is left out of the attack.
+  **Dev is rebuilt from seed afterwards**, before anyone uses it.
+- **D5, the firewall-on run.** Dev deployed once with `-c waf=block`; every route sent once, signed in, with the passive
+  scan only (no attack requests), and both websites loaded. Every request the firewall blocked in that window, read
+  from its log, is a finding: the firewall would stop real use. Then dev is deployed with the firewall off again.
+  *Turned down:* the full active scan with the firewall on, which its rate rules block within minutes; count mode,
+  which never shows the app working through the firewall.
+
 ---
 
 ## Context
