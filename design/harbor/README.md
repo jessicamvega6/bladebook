@@ -35,6 +35,7 @@ node design/harbor/coach/build.mjs
 | `screens-students.*` | Student list (each skater's organization and number from sign-up, ADR-029; contact details read-only, families edit their own; remove is Phase 2) and the pending list (each skater's number; approve, decline). Approving changes only the skater’s record; no shared lesson waits on it (ADR-033) |
 | `screens-cancelled.*` | Cancelled lessons (Batch 36): the Lessons page's Attendance and Cancelled tabs (every cancellation, late ones marked, 50 to a page), and a late cancellation on Payments (unpaid, and waived). Its sample cancellations exist only in its own presets |
 | `screens-money-profile.*` | Lessons (attendance corrections), Payments, Profile (five tabs) and Email templates (Phase 2) |
+| `screens-other-side.*` | A family who is also a coach (Batch 33): the question after a family logs in here (*Are you a skater or parent also signing up for BladeBook as a coach?*), the password typed again, No (logged out) and Yes (business details, the login email already verified) |
 | `screens-profile-mfa.*` | Two-step sign-in, a coach's multi-factor authentication (MFA) with an authenticator app (Batch 28): turning it on and off in Profile → Account, and the code at log-in |
 | `schedule.html` | The schedule section: weekly editor, time off (new or edited), special schedules, review, the *Confirm it's you* box before a save (with the authenticator code when two-step sign-in is on) and save status. A copy of `redesign/harbor-schedule-creator-demo.html` with the shared navigation and October sample dates |
 | `build.mjs` | Writes `demo/` and `static/`. Static pages are rendered from each screen file's `PRESETS` and from fixed states of `schedule.html` |
@@ -47,8 +48,8 @@ Navigation: **Today · Calendar · Schedule · Students · Lessons · Payments �
 
 | Group | Pages |
 |---|---|
-| Sign in | Log in, forgot password (email a code; code and new password) — new; the two-step sign-in code and a wrong code — new 2026-11-23 (Batch 28) |
-| Sign up | Account, verify login email, business details (different / same email), confirm business email, all set — redesigned |
+| Sign in | Log in, forgot password (email a code; code and new password) — new; the two-step sign-in code and a wrong code — new 2026-11-23 (Batch 28); a family logs in here — are you also signing up as a coach?, the password again, and No — new 2026-12-03 (Batch 33) |
+| Sign up | Account, verify login email, business details (different / same email), confirm business email, all set — redesigned; business details after a family's Yes, the login email already verified — new 2026-12-03 (Batch 33) |
 | Dashboard | Today — new (the Forest "dashboard" was the schedule hub); Today with the coach code not working yet — new |
 | Calendar | Month — new; week — redesigned; day — new; cancel preview (release or hold per lesson) — redesigned; cancel preview for the rest of the week (everything held, no question; 2026-11-08) — new; cancelling a shared lesson — new; week after cancelling — new |
 | Schedule | Hub, weekly editor (with skaters per lesson, rink and ice type on each block; a block with no ice type blocks review), editor with no ice type — new, editor with overlapping blocks, time off or special?, time off, time off overlap, review (schedule and time off), save status (applying, done) — redesigned; **special schedule dated form — new**; edit time off (opened with its saved dates; dates moved; already started) and its review listing only the lesson on an added date and the dates given back — new 2026-11-23 (G-30, Batch 21); *Confirm it's you* before a save, password only (as built in Batch 18), with the authenticator code, and with a wrong code — new 2026-11-23 (Batch 28) |

@@ -1,0 +1,10 @@
+/* A coach who is also a parent (Batch 33): the question after a coach logs in on the coach website. */
+.bb .os-icon { width: 48px; height: 48px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-soft-text); display: grid; place-items: center; margin-bottom: 14px; }
+.bb .os-list { list-style: none; margin: 4px 0 22px; padding: 0; display: grid; gap: 10px; }
+.bb .os-list li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; }
+.bb .os-list li svg { flex: none; margin-top: 3px; color: var(--primary); }
+.bb .os-btns { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .bb .os-btns { flex-direction: column-reverse; }
+  .bb .os-btns .btn { width: 100%; justify-content: center; }
+}

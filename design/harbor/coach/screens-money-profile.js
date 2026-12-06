@@ -411,7 +411,7 @@ const MP_TEMPLATES = [
     body: p => `<p>Hi Tom,</p><p>Grace Chen’s invitation for Zoe to share the lesson with Coach ${esc(p.first)} on <b>Fri, Oct 16 at 8:30 AM</b> is no longer available, so Zoe wasn’t added.</p><p>Nothing was booked for Zoe.</p>` },
   { key: 'justBooked', who: 'families', name: 'Just booked, then cancelled', when: 'When a family books a time just as your schedule change cancels it', required: true, phase2: true, subject: 'Your new booking on Mon, Nov 2 was cancelled',
     body: p => `<p>Hi Grace,</p><p>You booked Mia’s lesson on <b>Mon, Nov 2 at 6:00 AM</b> just as ${esc(p.first)} changed their schedule, and that time is no longer offered. The booking has been cancelled and you won’t be charged.</p><p>Book another time on BladeBook.</p>` },
-  { key: 'declined', who: 'families', name: 'Sign-up declined', when: 'When you decline a new skater', required: true, subject: 'Your sign-up with Dana Whitfield',
+  { key: 'declined', who: 'families', name: 'Sign-up declined', when: 'When you decline a new skater', required: true, subject: p => `Your sign-up with ${p.first} ${p.last}`,
     body: p => `<p>Hi Sarah,</p><p>${esc(p.first)} ${esc(p.last)} doesn’t have availability to take on new students right now, so Ava’s sign-up wasn’t accepted.</p>` },
   { key: 'morning', who: 'you', name: 'Morning email', when: 'Around 7 AM on days you have lessons', subject: 'Today: 5 lessons, starting at 6:00 AM',
     body: () => `<p><a class="btn btn--primary btn--lg">Open the rinkside app</a></p><p>Check skaters in from your phone. It uses the same email and password as this website.</p><p><b>Your lessons for Wed, Oct 14 · Pelham Civic Center</b><br>6:00 AM · Sam R. &amp; Leo M. (shared)<br>6:30 AM · Mia C.<br>8:30 AM · Owen B.<br>10:00 AM · Leo M.</p>` },
@@ -443,7 +443,7 @@ SCREENS['email-templates'] = () => {
             ${kv('From', `${esc(p.first)} ${esc(p.last)} via BladeBook`)}
             ${kv('Reply-To', t.who === 'families' ? esc(p.businessEmail) : 'no-reply@bladebook.app')}
             ${kv('To', t.to || (t.who === 'families' ? (t.key === 'declined' ? 'sarah.park@example.com' : 'grace.chen@example.com') : esc(p.loginEmail)))}
-            ${kv('Subject', `<b>${esc(t.subject)}</b>`)}
+            ${kv('Subject', `<b>${esc(typeof t.subject === 'function' ? t.subject(p) : t.subject)}</b>`)}
           </div>
           <div class="mp-mail__body">${t.body(p)}<p class="mp-mail__sig">— ${esc(p.first)} ${esc(p.last)}</p></div>
         </div>
