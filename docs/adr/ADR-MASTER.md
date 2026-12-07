@@ -1595,6 +1595,7 @@ same coach (held by `LinkedSkater` and the ownership condition).
 | Rate, client sign-up, coach-code lookup, share-code lookup and `/share-check` | **20 per 5 minutes** per address |
 | Rate, Cognito sign-up and sign-in | **10 per 5 minutes** per address, scoped down to Cognito requests (e.g. on `x-amzn-cognito-operation-name`) |
 | Rate, `/health` | Its own rule; number set when built |
+| Rate, BladeBook Support's form (both APIs) | **10 per 10 minutes** per address, its own counter. *Owner, 2026-12-07: 5 per 5 minutes; AWS WAF can't count below 10, so built as the same rate over 10 minutes (Batch 28b).* |
 
 - The account-takeover-prevention managed rule group is not used.
 - **Production runs every rule in count mode for the first two weeks after launch**, then, after

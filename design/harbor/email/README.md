@@ -41,6 +41,9 @@ with no answer, remaining dates cancelled.
 **To the coach (5):** morning email, a family cancelled late, unpaid lessons (weekly), lessons that
 passed before they could be cancelled, confirm your business email.
 
+**To BladeBook Support (1):** a support ticket, with what the form was sent with, to the support mailbox (Batch
+28b).
+
 **Sent by Cognito (1):** one code email for sign-up, forgot password and a changed email.
 
 ## The layout

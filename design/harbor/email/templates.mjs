@@ -543,6 +543,25 @@ export const TEMPLATES = [
     ],
     sample: { coachFirst: 'Dana', newEmail: 'dana@whitfieldskating.com', confirmUrl: 'https://app.bladebook.org/#/confirm-email/4b7e9d', expiresAt: 'Fri, Oct 16 at 8:15 AM' },
   },
+
+  /* =========================== To BladeBook Support =========================== */
+  /* Batch 28b (owner, 2026-12-07): the ticket, with its full details, to the support mailbox only. Every value is what
+     was typed on a signed-out form, so nothing here is trusted; SES escapes each {{value}} in the HTML. */
+  {
+    name: 'support-ticket', group: 'support', title: 'A support ticket',
+    when: 'To the support mailbox, when someone sends the BladeBook Support form on the coach website, the rinkside page or the family website (Batch 28b).', sender: 'api-coach or api-client (the Support form)', always: true,
+    from: 'BladeBook Support <lessons@{domain}>', replyTo: 'no-reply@{domain}', to: 'the support mailbox (a deploy-time setting)',
+    subject: 'Support ticket: turn off two-step sign-in ({{side}})',
+    preheader: 'Check the details against the account before emailing its login address.',
+    eyebrow: 'Support ticket',
+    headline: 'Someone asked to turn off two-step sign-in',
+    blocks: [
+      'The BladeBook Support form was sent from the {{side}} website. Nothing has changed on any account.',
+      { details: { rows: [['Ticket', '{{ticketId}}'], ['Sent', '{{sentAt}}'], ['Name', '{{name}}'], ['Login email', '{{email}}'], ['{{memberLabel}}', '{{memberName}}'], ['{{countLabel}}', '{{count}}'], ['Phone ends in', '{{phoneLast4}}']] } },
+      { fine: 'Follow docs/runbooks/mfa-support.md. Check these details against the account, then write to the account’s login email from Cognito, never the address typed here.' },
+    ],
+    sample: { side: 'coach', ticketId: '3f9c2a71-5d4e-4b8a-9c1f-2e7d6a5b4c30', sentAt: 'Mon, Dec 7, 2026 at 7:05 PM UTC', name: 'Dana Whitfield', email: 'dana.whitfield@gmail.com', memberLabel: 'One student', memberName: 'Mia Chen', countLabel: 'How many students', count: '24', phoneLast4: '0142' },
+  },
 ];
 
 /* =========================== Sent by Cognito =========================== */

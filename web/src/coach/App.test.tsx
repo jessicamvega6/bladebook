@@ -492,6 +492,7 @@ test('with two-step sign-in on, Log in asks for the app’s code after the passw
 
   expect(await screen.findByRole('heading', { name: 'Enter your sign-in code' })).toBeInTheDocument();
   expect(screen.getByText('Lost your phone?')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Ask BladeBook Support' })).toHaveAttribute('href', '#/support'); // Batch 28b
   expect(fakes.coach.token).toBeNull();
   await userEvent.type(screen.getByLabelText('Code'), '111111');
   await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
@@ -597,4 +598,28 @@ test('with two-step sign-in on, Stay signed in? asks for the code too; a wrong c
   await userEvent.click(within(box).getByRole('button', { name: 'Stay signed in' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   expect(fakes.coach.calls.at(-1)).toBe(`confirmPassword dana@gmail.com ${MFA_CODE}`);
+});
+
+test('Log in links to BladeBook Support, whose form is sent signed out and ends on sent (Batch 28b)', async () => {
+  window.location.hash = '#/login';
+  const fetch = vi.fn(() => json(202, { status: 'received' }));
+  vi.stubGlobal('fetch', fetch);
+  render(<App />);
+  expect(await screen.findByRole('link', { name: 'BladeBook Support' })).toHaveAttribute('href', '#/support');
+
+  window.location.hash = '#/support';
+  expect(await screen.findByRole('heading', { name: 'BladeBook Support' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('link', { name: 'Ask BladeBook Support' }));
+  expect(await screen.findByRole('heading', { name: 'Turn off two-step sign-in' })).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('First name'), 'Dana');
+  await userEvent.type(screen.getByLabelText('Last name'), 'Whitfield');
+  await userEvent.type(screen.getByLabelText('Login email'), 'dana@example.com');
+  await userEvent.type(screen.getByLabelText('How many students do you have?'), '24');
+  await userEvent.type(screen.getByLabelText('One student’s name'), 'Mia Chen');
+  await userEvent.type(screen.getByLabelText('Last 4 digits of your phone number'), '0142');
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+  expect(await screen.findByRole('heading', { name: 'Thanks. We’ve got your request.' })).toBeInTheDocument();
+  expect(window.location.hash).toBe('#/support/sent');
+  expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe('/api/coach/support-tickets');
 });

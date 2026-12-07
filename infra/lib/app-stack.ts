@@ -34,6 +34,8 @@ export interface AppStackProps extends StackProps {
   /** I26: the owner's phone for pages, and an address while US texts can't be sent. Deploy-time settings. */
   readonly pagePhone?: string;
   readonly pageEmail?: string;
+  /** BladeBook Support (Batch 28b): where tickets are emailed. A deploy-time setting, never in the repository. */
+  readonly supportMailbox?: string;
 }
 
 export class AppStack extends Stack {
@@ -99,10 +101,13 @@ export class AppStack extends Stack {
       coachSiteUrl: `https://${cfg.sites.coach.host}`,
       familySiteUrl: `https://${cfg.sites.family.host}`,
       ...(this.email ? { mail: { from: this.email.from, noReply: this.email.noReply } } : {}),
+      ...(props.supportMailbox ? { supportMailbox: props.supportMailbox } : {}),
       removalPolicy,
     });
-    // api-coach sends one email itself, the business-email confirmation (ADR-016; ADR-MASTER §2, I9).
-    this.email?.sendOnly(this.tenants.apiCoachRole, ['business-email-confirmation']);
+    // api-coach sends two emails itself: the business-email confirmation (ADR-016; ADR-MASTER §2, I9) and a coach's
+    // support ticket (Batch 28b). api-client sends only a family's support ticket.
+    this.email?.sendOnly(this.tenants.apiCoachRole, ['business-email-confirmation', 'support-ticket']);
+    this.email?.sendOnly(this.tenants.apiClientRole, ['support-ticket']);
 
     // The event backbone: stream → Pipe → bus → one rule and consumer per event (ADR-MASTER §2, §3, I6).
     this.consumers = new Consumers(this, 'Consumers', {
@@ -190,6 +195,7 @@ export class AppStack extends Stack {
     new CfnOutput(this, 'CoachTenantRoleArn', { value: this.tenants.coachTenant.roleArn });
     new CfnOutput(this, 'ClientTenantRoleArn', { value: this.tenants.clientTenant.roleArn });
     new CfnOutput(this, 'CodeLookupRoleArn', { value: this.tenants.codeLookup.roleArn });
+    new CfnOutput(this, 'SupportTicketWriterRoleArn', { value: this.tenants.supportTicketWriter.roleArn });
     if (this.tenants.gateTest) new CfnOutput(this, 'GateTestRoleArn', { value: this.tenants.gateTest.roleArn });
     new CfnOutput(this, 'CoachSiteUrl', { value: `https://${cfg.sites.coach.host}/` });
     new CfnOutput(this, 'FamilySiteUrl', { value: `https://${cfg.sites.family.host}/` });

@@ -18,6 +18,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../shared/api/client';
 import { COACH_HOME } from '../shared/sites';
+import { SUPPORT, SupportLink } from '../shared/components/Support';
 import { AuthFailure, coachAuth, emailFromToken } from '../shared/auth';
 import { CodeInput } from '../shared/components/auth';
 import { Avatar, Banner, Button, Icon } from '../shared/components/harbor';
@@ -154,7 +155,7 @@ function SignIn({ notice, onSignedIn }: { notice: string; onSignedIn: () => Prom
               <Button type="submit" block lg disabled={busy}>Log in</Button>
             </form>
             <p className="fine center"><button type="button" className="link" onClick={() => backToPassword()}>Back to log in</button></p>
-            <p className="fine">Lost your phone? Contact BladeBook Support. Once they’ve checked it’s you, they turn two-step sign-in off so you can log in.</p>
+            <p className="fine">Lost your phone? <a className="link" href={RINK_SUPPORT} target="_blank" rel="noopener">Ask BladeBook Support</a>. Once they’ve checked it’s you, they turn two-step sign-in off so you can log in.</p>
           </div>
         </div>
       </div>
@@ -184,11 +185,15 @@ function SignIn({ notice, onSignedIn }: { notice: string; onSignedIn: () => Prom
             <Button type="submit" block lg disabled={busy}>Log in</Button>
           </form>
           <p className="fine">This app shows today’s lessons, records attendance and cancels lessons. Your schedule, students and payments stay on the website.</p>
+          <p className="fine center"><SupportLink href={RINK_SUPPORT} newTab /></p>
         </div>
       </div>
     </div>
   );
 }
+
+/** BladeBook Support is the coach website's page (Batch 28b; design: rinkside screens-rink), opened in its own tab. */
+const RINK_SUPPORT = `${COACH_HOME}${SUPPORT}`;
 
 function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSignOut: (message?: string) => void }) {
   const hash = useHash();

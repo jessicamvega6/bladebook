@@ -752,6 +752,27 @@ paths:
           description: OK
       tags:
       - student-controller
+  /api/coach/support-tickets:
+    post:
+      operationId: support_open
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportTicketBody"
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+          description: Accepted
+      security: []
+      tags:
+      - support-controller
   /api/coach/today:
     get:
       operationId: today_today
@@ -1331,6 +1352,22 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/StudentDto"
+    SupportTicketBody:
+      type: object
+      properties:
+        count:
+          type: integer
+          format: int32
+        email:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        memberName:
+          type: string
+        phoneLast4:
+          type: string
     TempDto:
       type: object
       properties:

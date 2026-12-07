@@ -53,7 +53,7 @@ class OpenApiDocumentTest {
     static final Path FILE = Path.of("..", "..", "docs", "api", "api-coach.openapi.yaml");
 
     /** The routes SecurityConfig opens without a sign-in, by method and path. */
-    static final Set<String> PUBLIC = Set.of("GET /api/coach/health");
+    static final Set<String> PUBLIC = Set.of("GET /api/coach/health", "POST /api/coach/support-tickets");
 
     static final String DESCRIPTION = """
             BladeBook's coach API (api-coach), used by the coach website and its rinkside page. Generated from the code \

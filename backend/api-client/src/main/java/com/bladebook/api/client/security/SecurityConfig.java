@@ -49,6 +49,8 @@ public class SecurityConfig {
                 .authorizeHttpRequests(a -> {
                     a.requestMatchers(HttpMethod.GET, "/api/client/health").permitAll();
                     a.requestMatchers(HttpMethod.GET, "/api/client/coach-codes/*").permitAll();
+                    // BladeBook Support's form (Batch 28b): signed out, since the person can't log in.
+                    a.requestMatchers(HttpMethod.POST, "/api/client/support-tickets").permitAll();
                     a.anyRequest().authenticated();
                 })
                 .oauth2ResourceServer(o -> o.jwt(j -> { }))

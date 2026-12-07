@@ -375,6 +375,27 @@ paths:
           description: OK
       tags:
       - share-controller
+  /api/client/support-tickets:
+    post:
+      operationId: support_open
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupportTicketBody"
+        required: true
+      responses:
+        "202":
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties:
+                  type: string
+          description: Accepted
+      security: []
+      tags:
+      - support-controller
 components:
   schemas:
     AddCoachBody:
@@ -1004,6 +1025,22 @@ components:
         name:
           type: string
         startDate:
+          type: string
+    SupportTicketBody:
+      type: object
+      properties:
+        count:
+          type: integer
+          format: int32
+        email:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        memberName:
+          type: string
+        phoneLast4:
           type: string
     TimeDto:
       type: object

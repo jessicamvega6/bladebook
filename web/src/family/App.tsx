@@ -14,7 +14,8 @@ import { FamilyShell } from './components/Shells';
 import { Book } from './pages/Book';
 import { Bookings, SeriesChange } from './pages/Bookings';
 import { Home } from './pages/Home';
-import { Forgot, Login } from './pages/Login';
+import { FamilySupport, Forgot, Login } from './pages/Login';
+import { isSupportRoute, SUPPORT_SENT } from '../shared/components/Support';
 import { Profile } from './pages/Profile';
 import { InvitePage } from './pages/Sharing';
 import { Signup } from './pages/Signup';
@@ -130,6 +131,9 @@ export function App() {
   let page;
   if (token === undefined) {
     page = <div className="app"><main className="main"><Loading page /></main></div>;
+  } else if (isSupportRoute(route) && !signingUp) {
+    // BladeBook Support (Batch 28b): signed out, since the person asking can't log in; the same pages if they can.
+    page = <FamilySupport route={route} onSent={() => go(SUPPORT_SENT)} />;
   } else if (signingUp || (!token && (route === '#/signup' || verifyEmail))) {
     page = (
       <Signup key={verifyEmail} token={token} verifyEmail={verifyEmail || undefined} onToken={(t) => { setSigningUp(true); setToken(t); }}

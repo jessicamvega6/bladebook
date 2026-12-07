@@ -29,7 +29,18 @@ export const RATE_LIMITS = {
   cognitoAuth: 10,
   /** ADR-MASTER §17 left it to be set when built: the up-check calls once a minute from three places. */
   health: 100,
+  /**
+   * BladeBook Support's form, both websites (Batch 28b). The owner ruled 5 per 5 minutes (2026-12-07); a WAF rate rule
+   * can't count below 10, so it is 10 per 10 minutes (SUPPORT_WINDOW_SEC), the same rate over a longer window.
+   */
+  support: 10,
 } as const;
+
+/** The support form's window: 10 minutes, so its limit of 10 keeps the owner's rate of 5 per 5 minutes. */
+export const SUPPORT_WINDOW_SEC = 600;
+
+/** BladeBook Support's form on each API (Batch 28b): its own counter, apart from the public lookups'. */
+const SUPPORT_ROUTE = '/support-tickets';
 
 /** The header CloudFront writes the visitor's address into (website.ts); the API's rate rules count by it. */
 const VIEWER_IP_HEADER = 'x-bladebook-viewer-ip';
@@ -113,6 +124,7 @@ export class Firewall extends Construct {
       limit: number,
       by: 'api' | 'cognito',
       scopeDownStatement: wafv2.CfnWebACL.StatementProperty,
+      evaluationWindowSec = 300,
     ): wafv2.CfnWebACL.RuleProperty => ({
       name,
       priority,
@@ -120,7 +132,7 @@ export class Firewall extends Construct {
       statement: {
         rateBasedStatement: {
           limit,
-          evaluationWindowSec: 300,
+          evaluationWindowSec,
           ...(by === 'api'
             // No header means it didn't come through CloudFront, which the origin rule has already refused.
             ? { aggregateKeyType: 'FORWARDED_IP', forwardedIpConfig: { headerName: VIEWER_IP_HEADER, fallbackBehavior: 'NO_MATCH' } }
@@ -168,8 +180,9 @@ export class Firewall extends Construct {
         rate(5, 'rate-cognito-auth', RATE_LIMITS.cognitoAuth, 'cognito',
           and(IS_COGNITO, { orStatement: { statements: COGNITO_AUTH_OPERATIONS.map(targetIs) } })),
         rate(6, 'rate-health', RATE_LIMITS.health, 'api', and(IS_API, uriContains('/health'))),
-        managed(7, 'AWSManagedRulesCommonRuleSet'),
-        managed(8, 'AWSManagedRulesKnownBadInputsRuleSet'),
+        rate(7, 'rate-support', RATE_LIMITS.support, 'api', and(IS_API, uriContains(SUPPORT_ROUTE)), SUPPORT_WINDOW_SEC),
+        managed(8, 'AWSManagedRulesCommonRuleSet'),
+        managed(9, 'AWSManagedRulesKnownBadInputsRuleSet'),
       ],
     });
 

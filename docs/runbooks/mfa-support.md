@@ -1,6 +1,8 @@
 # A support ticket: turn off two-step sign-in
 
-*Decided by the owner 2026-12-03 (`FeatureDecriptions/Support.md`). Built in Batch 28.*
+*Decided by the owner 2026-12-03 (`FeatureDecriptions/Support.md`). Built in Batch 28.* *The form, the ticket and
+its email are built (Batch 28b, 2026-12-07). The support admin role this runbook runs as is Batch 28c: until it's
+built, don't use this runbook.*
 
 ## The role
 
@@ -10,7 +12,8 @@ with who made it (ADR-012, amended 2026-12-03).
 
 ## When
 
-A support ticket arrives by email from the BladeBook Support form: someone can't log in because they've lost the
+A support ticket arrives by email from the BladeBook Support form (subject *Support ticket: turn off two-step sign-in
+(coach)* or *(family)*), with the ticket ID and everything typed: someone can't log in because they've lost the
 phone (or app) that gives their two-step sign-in code. Cognito has no backup codes, so only an operator can turn it
 off.
 

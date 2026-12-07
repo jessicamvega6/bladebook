@@ -29,6 +29,7 @@ TABLE=$(output TableName);                   [ -n "$TABLE" ] && [ "$TABLE" != No
 COACH_ROLE=$(output CoachTenantRoleArn)
 CLIENT_ROLE=$(output ClientTenantRoleArn)
 LOOKUP_ROLE=$(output CodeLookupRoleArn)
+WRITER_ROLE=$(output SupportTicketWriterRoleArn)
 GATE_ROLE=$(output GateTestRoleArn);         [ -n "$GATE_ROLE" ] && [ "$GATE_ROLE" != None ] || die "no GateTestRoleArn: the gate role exists in dev only"
 RUN=$(date +%s)
 
@@ -170,8 +171,9 @@ run_tests() {
   PENDING=$(assume "$CLIENT_ROLE" family-a-pending Key=clientId,Value="$F_A" Key=coachId,Value="$C_A" Key=linkStatus,Value=PENDING)
   FIRST=$(assume "$CLIENT_ROLE" family-a-first Key=clientId,Value="$F_A")
   LOOKUP=$(assume "$LOOKUP_ROLE" code-lookup)
+  WRITER=$(assume "$WRITER_ROLE" support-ticket-writer)
   local v
-  for v in COACH ACTIVE PENDING FIRST LOOKUP; do
+  for v in COACH ACTIVE PENDING FIRST LOOKUP WRITER; do
     eval "[ -n \"\$$v\" ]" || echo "WARNING: could not start the $v session; its checks will show NOSESSION." | tee -a "$RESULTS"
   done
 
@@ -312,6 +314,27 @@ run_tests() {
     {Put:{TableName:$t, Item:{PK:{S:$f}, SK:{S:("TEST#I30b-"+$r)}}}}, {Put:{TableName:$t, Item:{PK:{S:$a}, SK:{S:("TEST#I30b-"+$r)}}}}]')
   wrote "$FAMILY_A" "TEST#I30b-$RUN"; wrote "$COACH_A" "TEST#I30b-$RUN"
   check i30-b  DENY  "The same through the first session (no coach tag)" transact "$FIRST" "$tx"
+
+  echo | tee -a "$RESULTS"
+  echo "== Batch 28b · support-ticket-writer: a new SUPPORT item, nothing else; no tenant role reaches SUPPORT ==" | tee -a "$RESULTS"
+  local ticket extra
+  ticket=$(jq -nc --arg r "$RUN" '{PK:{S:"SUPPORT"}, SK:{S:("TEST#28b-"+$r)}, ticketId:{S:"gate"}, ticketStatus:{S:"OPEN"}}')
+  extra=$(jq -nc --arg r "$RUN" '{PK:{S:"SUPPORT"}, SK:{S:("TEST#28b-x-"+$r)}, ticketStatus:{S:"CLOSED"}, outcome:{S:"TURNED_OFF"}}')
+  wrote SUPPORT "TEST#28b-$RUN"; wrote SUPPORT "TEST#28b-x-$RUN"; wrote SUPPORT "TEST#28b-c-$RUN"; wrote SUPPORT "TEST#28b-f-$RUN"
+  check 28b-1a ALLOW "writer: put a new ticket"                ddb "$WRITER" put-item --item "$ticket" --condition-expression "attribute_not_exists(PK)"
+  check 28b-1b DENY  "writer: put a ticket with an outcome"   ddb "$WRITER" put-item --item "$extra"
+  check 28b-1c DENY  "writer: put returning the old item"     ddb "$WRITER" put-item --item "$ticket" --return-values ALL_OLD
+  check 28b-1d DENY  "writer: put in coach A's partition"     ddb "$WRITER" put-item --item "$(key "$COACH_A" "TEST#28b-$RUN")"
+  check 28b-1e DENY  "writer: get a ticket"                   ddb "$WRITER" get-item --key "$(key SUPPORT "TEST#28b-$RUN")"
+  check 28b-1f DENY  "writer: query SUPPORT"                  q "$WRITER" SUPPORT
+  check 28b-1g DENY  "writer: close a ticket"                 ddb "$WRITER" update-item --key "$(key SUPPORT "TEST#28b-$RUN")" \
+    --update-expression "SET ticketStatus = :c" --expression-attribute-values '{":c":{"S":"CLOSED"}}'
+  check 28b-1h DENY  "writer: delete a ticket"                ddb "$WRITER" delete-item --key "$(key SUPPORT "TEST#28b-$RUN")"
+  check 28b-2a DENY  "coach-tenant: put in SUPPORT"           ddb "$COACH" put-item --item "$(key SUPPORT "TEST#28b-c-$RUN")"
+  check 28b-2b DENY  "coach-tenant: query SUPPORT"            q "$COACH" SUPPORT
+  check 28b-2c DENY  "client-tenant: put in SUPPORT"          ddb "$ACTIVE" put-item --item "$(key SUPPORT "TEST#28b-f-$RUN")"
+  check 28b-2d DENY  "client-tenant: query SUPPORT"           q "$ACTIVE" SUPPORT
+  check 28b-2e DENY  "code-lookup: get a ticket"              gp "$LOOKUP" SUPPORT "TEST#28b-$RUN" "ticketStatus"
 
   summary
 }
