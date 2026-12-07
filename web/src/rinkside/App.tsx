@@ -28,6 +28,7 @@ import {
   addUnsent, dequeue, enqueue, goesTomorrow, queue, queuedFor, removeUnsent, saveDay, savedDay, unsent, type Queued, type Unsent,
 } from './offline';
 import { Loading } from '../shared/components/Loading';
+import { dismissFreshCopy, freshCopy, onFreshCopy } from './offlineCopy';
 
 const RINK = 'Pelham Civic Center';
 type Tab = 'today' | 'week' | 'account' | 'unsent';
@@ -164,6 +165,9 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
   const [notSent, setNotSent] = useState<Unsent[]>(() => unsent());
   /** Lessons the family cancelled while this phone had no signal: the message to show in their place. */
   const [familyCancelled, setFamilyCancelled] = useState<Record<string, string>>({});
+  /** The page's offline copy was saved just now: a first visit, or Safari had cleared it (G-32). */
+  const [fresh, setFresh] = useState(freshCopy);
+  useEffect(() => onFreshCopy(() => setFresh(freshCopy())), []);
 
   useEffect(() => { if (!online) setSince((x) => x || nowClock()); else setSince(''); }, [online]);
 
@@ -377,6 +381,9 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
           <>
             {!online && <div className="pbanner pbanner--warn"><Icon name="wifiOff" size={18} /><div><b>No signal since {since}</b>
               <span>{saved.size ? `${plural(saved.size, 'check-in')} saved on this phone. They’ll send when signal comes back.` : 'Keep recording. Check-ins are saved on this phone and send when signal comes back.'}</span></div></div>}
+            {fresh && <div className="pbanner pbanner--info rk-fresh"><Icon name="check" size={18} /><div><b>Saved for use without signal</b>
+              <span>It’s saved on this phone now, so it works at the rink with no signal. Safari clears it after a week without a visit, which also logs you out, so open it with signal before you leave for the rink.</span>
+              <Button variant="secondary" sm onClick={dismissFreshCopy}>Got it</Button></div></div>}
             {notSent.length > 0 && <a className="pbanner pbanner--danger rk-bannerlink" href="#/unsent"><Icon name="alert" size={18} /><div><b>{plural(notSent.length, 'check-in')} couldn’t be sent</b><span>See why <Icon name="arrowR" size={13} /></span></div></a>}
             {!day.lessons.length && <div className="pempty"><span className="pempty__icon"><Icon name="calendar" size={28} /></span><h2 className="h2">No lessons today</h2></div>}
             <div className="rk-cards">

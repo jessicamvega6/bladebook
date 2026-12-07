@@ -116,3 +116,7 @@
 .bb .rk-pick__row--plain { cursor: default; }
 .bb .rk-pick__row .btn { flex: none; }
 .bb .rk-day__cancel { color: var(--danger-text); }
+
+/* "Saved for use without signal" on Today (G-32, Batch 25; design: rinkside/app.css). */
+.bb .pbanner--info { background: var(--info-soft); border: 1px solid var(--info-border); } .bb .pbanner--info .ic { color: var(--primary); }
+.bb .rk-fresh .btn { align-self: flex-start; margin-top: 8px; }
