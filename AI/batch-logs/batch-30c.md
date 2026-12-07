@@ -55,3 +55,32 @@ the app still works.
   0 high and 2 medium: *Content Security Policy (CSP) Header Not Set* on both websites, because dev still sends the
   policy as report-only. That is G-49, already due *before 30c's ZAP run*; it's a real finding, not a false positive.
   Not yet run: the signed-out, family, coach and firewall passes.
+- **Before the full run, 2026-12-06:** dev deployed from `v2026.12.06.354` (`main` at `be85de3`, run 47707471412), so
+  both websites send an enforcing Content Security Policy (G-49).
+- **Full run, 2026-12-06** (`be85de3`, firewall off, seed import record found; 4:05 to 5:40 PM):
+
+  | Pass | High | Medium | Low | Informational |
+  |---|---|---|---|---|
+  | Websites | 0 | 0 | 3 | 6 |
+  | Signed out (both APIs) | 0 | 0 | 0 | 0 |
+  | Family | 1 | 0 | 1 | 1 |
+  | Coach | 1 | 0 | 0 | 0 |
+
+  The two mediums from the websites-only run are gone. The run exited 1 on the two highs.
+- **Triage, 2026-12-07** (owner agreed to all three; recorded in `infra/zap/false-positives.json`):
+  - **SQL Injection (40018), high, both signed-in passes:** coach `payments/undo`, `schedule/preview`,
+    `schedule/temps/preview` and `PUT schedule/temps/{id}`; family `bookings/invite`. A false positive. There's no SQL
+    anywhere (DynamoDB key access only, no PartiQL), and ZAP only saw two responses differ. The coach API's log showed
+    why: every request to these routes was rejected (400 with a fixed message that differs by field, 401 when the
+    recent sign-in ran out, 415, and some 503 under load), never a 200.
+  - **Timestamp Disclosure (10096), low, `/api/client/me`:** the 10-digit value is a family's phone number.
+  - **Left as they are, not false positives:** `Server: AmazonS3` (no version), numbers in a JavaScript bundle read as
+    timestamps, and the informational alerts (cache headers, a modern web app, the user-agent fuzzer).
+- **Found while triaging:** the scan's warning said it would *remove students*. The only student delete,
+  `DELETE /api/coach/students/{id}`, declines a skater still waiting and refuses an approved one, so the warning now
+  says *decline waiting students*.
+- **Not rebuilt from seed, owner 2026-12-07** (D4 said rebuild). Dev has two accounts added by hand (a coach with
+  about 3,870 items and a family with 4) that aren't in the seed and would lose their data. Logins would survive (the
+  user pool is in the identity stack). The scan signed in only as `dev-coach-a` and `dev-client-1`, so their data
+  carries its changes: bookings, cancellations, schedule edits, contact details.
+- **Moved, owner 2026-12-07:** the firewall-on run (D5) is the very last thing before launch, not the next step here.

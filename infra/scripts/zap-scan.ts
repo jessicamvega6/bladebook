@@ -112,7 +112,7 @@ saveRecord();
 console.log(`zap-scan: dev (${DEV_ACCOUNT}), seed data (${seed}), firewall ${mode}, commit ${commit}`);
 console.log(`zap-scan: reports in ${run}`);
 if (passes.some((p) => p !== 'websites' && p !== 'firewall')) {
-  console.log('zap-scan: the active scans book, cancel, remove students and rewrite the schedule in dev, and send to the '
+  console.log('zap-scan: the active scans book, cancel, decline waiting students and rewrite the schedule in dev, and send to the '
     + 'test mailbox. Rebuild dev from seed afterwards, before anyone uses it (D4).');
 }
 
