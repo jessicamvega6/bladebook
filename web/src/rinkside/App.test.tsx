@@ -54,6 +54,30 @@ test('signed out, the log-in says what the page does, and logging in shows today
   expect(fakes.coach.calls).toContain('signIn dana@gmail.com');
 });
 
+test('a page whose offline copy was cleared logs in again, then says it’s saved for no signal; Got it puts it away (G-32)', async () => {
+  // Safari's clearing took the sign-in too; the service worker saved the copy again while the log-in showed.
+  server();
+  render(<App />);
+  await screen.findByRole('heading', { name: 'BladeBook at the rink' });
+  act(() => { sessionStorage.setItem('bb-rinkside-fresh-copy', '1'); window.dispatchEvent(new Event('bb-rinkside-fresh-copy')); });
+  await userEvent.type(screen.getByLabelText('Login email'), 'dana@gmail.com');
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  const banner = (await screen.findByText('Saved for use without signal')).closest('.pbanner') as HTMLElement;
+  expect(banner).toHaveTextContent('Safari clears it after a week without a visit, which also logs you out, so open it with signal before you leave for the rink.');
+  await userEvent.click(within(banner).getByRole('button', { name: 'Got it' }));
+  expect(screen.queryByText('Saved for use without signal')).not.toBeInTheDocument();
+  expect(sessionStorage.getItem('bb-rinkside-fresh-copy')).toBeNull();
+});
+
+test('an everyday visit, its copy already there, says nothing about it', async () => {
+  signedIn();
+  server();
+  render(<App />);
+  await screen.findByText('Mia C.');
+  expect(screen.queryByText('Saved for use without signal')).not.toBeInTheDocument();
+});
+
 test('today shows each lesson: recorded, under way with buttons, later with its start time, and held', async () => {
   signedIn();
   server();
