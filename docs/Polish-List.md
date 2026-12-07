@@ -76,6 +76,9 @@ prefer if you know.
   (`web/src/family/pages/Book.tsx:403`); the designs under `design/harbor/` and
   `FeatureDecriptions/Bookings` say it too. Leave "has no ice type" alone: that's a schedule
   error about a block with no ice type picked, not a day without lessons.
+- [ ] **Support form**, coach and family: show a loading icon (spinner) on **Send** while the
+  question is being sent. Today the button only greys out, so it isn't clear anything is
+  happening (`web/src/shared/components/Support.tsx:187`).
 
 ## Code tidy-ups
 
