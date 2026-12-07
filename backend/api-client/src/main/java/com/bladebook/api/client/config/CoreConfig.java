@@ -55,9 +55,11 @@ public class CoreConfig {
     @Bean
     @Profile("local")
     TenantClients localTenantClients(@Value("${bladebook.dynamodb.endpoint}") URI endpoint,
-                                     @Value("${bladebook.table}") String table) {
+                                     @Value("${bladebook.table}") String table,
+                                     @Value("${bladebook.support.table}") String supportTable) {
         TenantClients clients = TenantClients.local(endpoint);
         LocalTable.ensure(clients.forSetup(), table);
+        LocalTable.ensureSupport(clients.forSetup(), supportTable);
         LocalTable.backfillSeatIndexes(clients.forSetup(), table); // seats from before Batch 13
         clients.localStream().switchOn(); // SC-20: each request's writes go to the consumers afterwards
         return clients;
@@ -165,7 +167,7 @@ public class CoreConfig {
     }
 
     @Bean
-    SupportRepository supportRepository(TenantClients clients, @Value("${bladebook.table}") String table) {
+    SupportRepository supportRepository(TenantClients clients, @Value("${bladebook.support.table}") String table) {
         return new SupportRepository(clients, table);
     }
 

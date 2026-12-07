@@ -64,3 +64,32 @@ export class BladebookTable extends Construct {
     }
   }
 }
+
+export interface SupportTableProps {
+  readonly tableName: string;
+  readonly removalPolicy: RemovalPolicy;
+}
+
+/**
+ * BladeBook Support's tickets, in a table of their own (owner, 2026-12-07; Batch 28c), so the main table's backups
+ * leave them out entirely. Same keys as the main table (`SUPPORT / TICKET#<createdAt>#<ticketId>`). Its own 35 days of
+ * point-in-time recovery. No stream, so no ticket reaches the event bus; no indexes and no TTL (a ticket has no expiry,
+ * ADR-017: closed ones are moved to the archive by hand).
+ */
+export class SupportTable extends Construct {
+  readonly table: dynamodb.Table;
+
+  constructor(scope: Construct, id: string, props: SupportTableProps) {
+    super(scope, id);
+    const key = (name: string): dynamodb.Attribute => ({ name, type: dynamodb.AttributeType.STRING });
+    this.table = new dynamodb.Table(this, 'Table', {
+      tableName: props.tableName,
+      partitionKey: key('PK'),
+      sortKey: key('SK'),
+      billingMode: dynamodb.BillingMode.PAY_PER_REQUEST,
+      pointInTimeRecoverySpecification: { pointInTimeRecoveryEnabled: true },
+      deletionProtection: props.removalPolicy === RemovalPolicy.RETAIN,
+      removalPolicy: props.removalPolicy,
+    });
+  }
+}

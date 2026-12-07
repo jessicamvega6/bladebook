@@ -25,8 +25,9 @@ deleted at the end.
 ```sh
 STACK=bladebook-<env>-app      # bladebook-dev-app or the production stack
 PROFILE=<profile>
+# The support table: tickets have their own table, apart from the main one and its backups (Batch 28c).
 TABLE=$(aws cloudformation describe-stacks --stack-name "$STACK" --profile "$PROFILE" \
-  --query "Stacks[0].Outputs[?OutputKey=='TableName'].OutputValue" --output text)
+  --query "Stacks[0].Outputs[?OutputKey=='SupportTableName'].OutputValue" --output text)
 aws cloudformation describe-stack-resources --stack-name "$STACK" --profile "$PROFILE" \
   --query "StackResources[?ResourceType=='AWS::S3::Bucket'].[LogicalResourceId,PhysicalResourceId]" --output table
 ```

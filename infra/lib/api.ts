@@ -44,6 +44,8 @@ export function backendCode(scope: Construct, module: 'api-coach' | 'api-client'
 export interface ApiProps {
   readonly prefix: string;
   readonly table: dynamodb.ITable;
+  /** BladeBook Support's own table (Batch 28c), where both APIs save tickets through `support-ticket-writer`. */
+  readonly supportTable: dynamodb.ITable;
   readonly tenants: TenantRoles;
   readonly userPool: cognito.IUserPool;
   readonly issuer: string;
@@ -132,6 +134,7 @@ export class Api extends Construct {
       ? { BLADEBOOK_MAIL_FROM: props.mail.from, BLADEBOOK_MAIL_NOREPLY: props.mail.noReply } : {};
     const support: Record<string, string> = {
       BLADEBOOK_ROLES_SUPPORTTICKETWRITER: props.tenants.supportTicketWriter.roleArn,
+      BLADEBOOK_SUPPORT_TABLE: props.supportTable.tableName,
       ...(props.supportMailbox ? { BLADEBOOK_SUPPORT_MAILBOX: props.supportMailbox } : {}),
     };
     this.apiCoach = fn('api-coach', props.tenants.apiCoachRole, {

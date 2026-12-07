@@ -46,7 +46,7 @@ class SupportApiTest {
     @Autowired
     LocalOutbox outbox;
 
-    @Value("${bladebook.table}")
+    @Value("${bladebook.support.table}")
     String table;
 
     private HttpResponse<String> send(String json) throws Exception {

@@ -20,7 +20,7 @@ import { Api } from './api.ts';
 import { Consumers } from './consumers.ts';
 import { Jobs } from './jobs.ts';
 import { Email } from './email.ts';
-import { BladebookTable } from './table.ts';
+import { BladebookTable, SupportTable } from './table.ts';
 import { TenantRoles } from './tenant-roles.ts';
 import { siteFiles, Website } from './website.ts';
 
@@ -44,6 +44,7 @@ export class AppStack extends Stack {
   readonly data: DataBuckets;
   readonly firewall?: Firewall;
   readonly table: BladebookTable;
+  readonly supportTable: SupportTable;
   readonly tenants: TenantRoles;
   readonly email?: Email;
   readonly api: Api;
@@ -83,8 +84,15 @@ export class AppStack extends Stack {
       ...(cfg.seedImport ? { seedBucket: props.seedBucket } : {}),
     });
 
-    // The database gate (ADR-MASTER §16): the API functions reach the table only through these.
-    this.tenants = new TenantRoles(this, 'Tenants', { table: this.table.table, ...(cfg.gateTest ? { gateTest: { prefix } } : {}) });
+    // BladeBook Support's tickets, in a table of their own so the main table's backups leave them out (Batch 28c).
+    this.supportTable = new SupportTable(this, 'SupportTable', { tableName: `${prefix}-support`, removalPolicy });
+
+    // The database gate (ADR-MASTER §16): the API functions reach the tables only through these.
+    this.tenants = new TenantRoles(this, 'Tenants', {
+      table: this.table.table,
+      supportTable: this.supportTable.table,
+      ...(cfg.gateTest ? { gateTest: { prefix } } : {}),
+    });
 
     // SES's templates and sending addresses (ADR-MASTER §13); none until the environment has an email domain.
     this.email = cfg.emailDomain ? new Email(this, 'Email', { domain: cfg.emailDomain.name }) : undefined;
@@ -92,6 +100,7 @@ export class AppStack extends Stack {
     this.api = new Api(this, 'Api', {
       prefix,
       table: this.table.table,
+      supportTable: this.supportTable.table,
       tenants: this.tenants,
       accessLog: this.data.accessLog,
       userPool: props.userPool,
@@ -192,6 +201,7 @@ export class AppStack extends Stack {
     }
 
     new CfnOutput(this, 'TableName', { value: this.table.table.tableName });
+    new CfnOutput(this, 'SupportTableName', { value: this.supportTable.table.tableName });
     new CfnOutput(this, 'CoachTenantRoleArn', { value: this.tenants.coachTenant.roleArn });
     new CfnOutput(this, 'ClientTenantRoleArn', { value: this.tenants.clientTenant.roleArn });
     new CfnOutput(this, 'CodeLookupRoleArn', { value: this.tenants.codeLookup.roleArn });

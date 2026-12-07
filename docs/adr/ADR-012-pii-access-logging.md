@@ -91,7 +91,7 @@ lines straight to the access-log group** with CloudWatch Logs' `PutLogEvents`:
 **The support admin role (owner, 2026-12-03).** One IAM role, `<prefix>-support-admin`, that only the owner can
 take on: its trust policy names the owner's own AWS sign-in and nothing else (no function, API or other person), and
 requires MFA to assume it. Everything the two support runbooks do runs under it:
-  - Support tickets: read, create, update and delete items whose partition key is `SUPPORT`.
+  - Support tickets: read, create, update and delete items whose partition key is `SUPPORT`, in the support table (its own table since Batch 28c).
   - The identity checks: read only (`GetItem`, `Query`) on `CLIENT#…` and `COACH#…` items.
   - Cognito: find the account and its groups, turn two-step sign-in off, sign out every session.
   - The archive bucket: write, read and restore objects under `support-tickets/` only.

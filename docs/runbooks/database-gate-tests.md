@@ -51,7 +51,7 @@ table and roles from policies pasted from the ADRs, in a sandbox account; those 
 aws sso login --sso-session bladebook
 export AWS_PROFILE=bladebook-dev
 ```
-Dev's app stack must be deployed (`infra/README.md`), since the script reads its outputs (`TableName`, the three tenant
+Dev's app stack must be deployed (`infra/README.md`), since the script reads its outputs (`TableName`, `SupportTableName` (Batch 28c), the three tenant
 role ARNs and `GateTestRoleArn`).
 
 ### 2. Run it

@@ -34,7 +34,7 @@ class SupportServiceTest {
     @BeforeEach
     void setUp() {
         f = DynamoDbLocal.freshTable();
-        repo = new SupportRepository(f.clients, f.table);
+        repo = new SupportRepository(f.clients, f.supportTable);
     }
 
     private SupportService service(Mailer mailer, String mailbox) {
@@ -42,7 +42,7 @@ class SupportServiceTest {
     }
 
     private int saved() {
-        return f.clients.forSetup().query(QueryRequest.builder().tableName(f.table).keyConditionExpression("PK = :p")
+        return f.clients.forSetup().query(QueryRequest.builder().tableName(f.supportTable).keyConditionExpression("PK = :p")
                 .expressionAttributeValues(Map.of(":p", AttributeValue.fromS("SUPPORT"))).build()).count();
     }
 
