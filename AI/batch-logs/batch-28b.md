@@ -27,3 +27,8 @@ Batch 28 on 2026-12-07 (owner); 28a was the coach's two-step sign-in.
      give each account a trail of its own.
   4. **The form has its own firewall limit: 5 sends per address every 5 minutes**, apart from the public lookups'
      shared 20.
+  5. **28b splits again (owner, 2026-12-07):** 28b builds the Support pages and forms, the links, the two signed-out
+     routes with the `support-ticket-writer` role, the `support-ticket` email and the firewall rule. **28c** builds the
+     central log bucket in production's data-loading stack, each account's trail into it, and the `support-admin`
+     role, which isn't created before its trail exists. Until 28c, tickets are saved and emailed but no role acts on
+     them; the two support runbooks are usable after 28c.
