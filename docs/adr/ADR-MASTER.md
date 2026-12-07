@@ -198,6 +198,9 @@ ADR-016, ADR-017, ADR-020, ADR-022, ADR-025, ADR-026, ADR-029, ADR-031, ADR-033.
 ### General rules
 
 - **One table**, single-table design. Coach codes, profiles and everything else share it.
+  *Except support tickets (owner, 2026-12-07; Batch 28c): they get a table of their own,
+  `bladebook-<env>-support`, so the main table's backups leave them out entirely. It has its own point-in-time
+  recovery, apart from the main table's (`FeatureDecriptions/Support.md`).*
 - **Money is an integer in minor units** (cents), never a float. Formatted only at the edge.
 - **Currency** is `USD` or `CAD`, chosen at coach sign-up, and stamped on every lesson time.
   Amounts in different currencies are never summed.

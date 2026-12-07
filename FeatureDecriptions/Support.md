@@ -58,6 +58,9 @@ The ticket item (built 2026-12-07, Batch 28b)
   memberName, memberCount, phoneLast4: one student or skater and how many), ticketStatus (OPEN or CLOSED),
   emailedAt (when the owner emailed the login address), closedAt, outcome (TURNED_OFF, DETAILS_DIDNT_MATCH,
   NO_REPLY, NO_ACCOUNT, NOT_MFA). No expiresAt.
+  *Ruled 2026-12-07 (owner), built in Batch 28c: tickets move to a table of their own, `bladebook-<env>-support`,
+  so the main table's backups leave them out entirely. It has its own point-in-time recovery (35 days), apart from
+  the main table's. Same keys and fields as above.*
 
 Both websites (owner, 2026-12-03)
   The coach website and the family website each have their own Support page and form. A coach's ticket (coach
