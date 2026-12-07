@@ -18,7 +18,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../shared/api/client';
 import { COACH_HOME } from '../shared/sites';
-import { coachAuth, emailFromToken } from '../shared/auth';
+import { AuthFailure, coachAuth, emailFromToken } from '../shared/auth';
+import { CodeInput } from '../shared/components/auth';
 import { Avatar, Banner, Button, Icon } from '../shared/components/harbor';
 import { plural } from '../shared/logic/booking';
 import { DAYS, MONTHS, dayOfWeek, formatTime, shortDate, toMinutes, todayIn } from '../shared/logic/schedule';
@@ -105,6 +106,9 @@ function SignIn({ notice, onSignedIn }: { notice: string; onSignedIn: () => Prom
   const waiting = queue().length;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Two-step sign-in is on: the app's code after the password (Batch 28a; design: rinkside signin-code). */
+  const [codeStep, setCodeStep] = useState(false);
+  const [code, setCode] = useState('');
   const submit = async () => {
     if (!email.includes('@') || !pw) { setError('Enter your login email and password.'); return; }
     setBusy(true);
@@ -112,6 +116,7 @@ function SignIn({ notice, onSignedIn }: { notice: string; onSignedIn: () => Prom
     try {
       const next = await auth.signIn(email, pw);
       if (next === 'confirm-email') setError('Finish signing up on the BladeBook website first: verify your email there.');
+      else if (next === 'code') { setCode(''); setCodeStep(true); }
       else await onSignedIn();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'That didn’t work. Try again.');
@@ -120,6 +125,41 @@ function SignIn({ notice, onSignedIn }: { notice: string; onSignedIn: () => Prom
       setBusy(false);
     }
   };
+  const backToPassword = (why = '') => { setCodeStep(false); setCode(''); setPw(''); setError(why); };
+  const submitCode = async () => {
+    if (code.length !== 6) { setError('Type the 6-digit code from your authenticator app.'); return; }
+    setBusy(true);
+    setError('');
+    try {
+      await auth.confirmSignInCode(code);
+      await onSignedIn();
+    } catch (e) {
+      if (e instanceof AuthFailure && e.code === 'SIGN_IN_EXPIRED') backToPassword(e.message);
+      else { setError(e instanceof Error ? e.message : 'That didn’t work. Try again.'); setCode(''); }
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (codeStep) {
+    return (
+      <div className="phone">
+        <div className="phone__body rk-body">
+          <div className="rk-signin">
+            <span className="brand__mark rk-mark"><Icon name="logo" size={26} /></span>
+            <h1 className="h1">Enter your sign-in code</h1>
+            <p className="lede">Open your authenticator app, copy the 6-digit code for <b>BladeBook</b>, then come back here.</p>
+            {error && <div className="pbanner pbanner--danger"><Icon name="alert" size={18} /><div><b>{error}</b></div></div>}
+            <form onSubmit={(e) => { e.preventDefault(); void submitCode(); }} noValidate>
+              <CodeInput value={code} onChange={(v) => { setCode(v); setError(''); }} />
+              <Button type="submit" block lg disabled={busy}>Log in</Button>
+            </form>
+            <p className="fine center"><button type="button" className="link" onClick={() => backToPassword()}>Back to log in</button></p>
+            <p className="fine">Lost your phone? Contact BladeBook Support. Once they’ve checked it’s you, they turn two-step sign-in off so you can log in.</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="phone">
       <div className="phone__body rk-body">

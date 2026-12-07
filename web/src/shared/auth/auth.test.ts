@@ -14,6 +14,11 @@ const amplify = vi.hoisted(() => ({
   signIn: vi.fn(),
   signOut: vi.fn(async () => undefined),
   fetchAuthSession: vi.fn(),
+  confirmSignIn: vi.fn(),
+  fetchMFAPreference: vi.fn(),
+  setUpTOTP: vi.fn(),
+  verifyTOTPSetup: vi.fn(),
+  updateMFAPreference: vi.fn(async () => undefined),
 }));
 
 vi.mock('aws-amplify', () => ({ Amplify: { configure: amplify.configure } }));
@@ -24,6 +29,11 @@ vi.mock('aws-amplify/auth', () => ({
   signIn: amplify.signIn,
   signOut: amplify.signOut,
   fetchAuthSession: amplify.fetchAuthSession,
+  confirmSignIn: amplify.confirmSignIn,
+  fetchMFAPreference: amplify.fetchMFAPreference,
+  setUpTOTP: amplify.setUpTOTP,
+  verifyTOTPSetup: amplify.verifyTOTPSetup,
+  updateMFAPreference: amplify.updateMFAPreference,
   autoSignIn: vi.fn(), confirmResetPassword: vi.fn(), confirmSignUp: vi.fn(), resendSignUpCode: vi.fn(),
   resetPassword: vi.fn(), signUp: vi.fn(), updatePassword: vi.fn(),
 }));
@@ -112,8 +122,65 @@ test('signing in again with a wrong password leaves the tab signed in as it was;
   expect(amplify.signOut).toHaveBeenCalledTimes(1); // only the first log-in's clean start: signing in again never signs out
 });
 
-test('Cognito asking for an MFA code gets a plain message until Batch 28 (I32)', async () => {
-  amplify.signIn.mockResolvedValue({ isSignedIn: false, nextStep: { signInStep: 'CONFIRM_SIGN_IN_WITH_TOTP_CODE' } });
+/** Two-step sign-in on: the password answers with the code step; the code (`654321`) writes the tokens. */
+function signInWithCode(token: string) {
+  amplify.signIn.mockImplementation(async ({ password }: { password: string }) => {
+    if (password === 'wrong') throw Object.assign(new Error('Incorrect username or password.'), { name: 'NotAuthorizedException' });
+    return { isSignedIn: false, nextStep: { signInStep: 'CONFIRM_SIGN_IN_WITH_TOTP_CODE' } };
+  });
+  amplify.confirmSignIn.mockImplementation(async ({ challengeResponse }: { challengeResponse: string }) => {
+    if (challengeResponse === 'expire') throw Object.assign(new Error('Invalid session for the user, session is expired.'), { name: 'NotAuthorizedException' });
+    if (challengeResponse !== '654321') throw Object.assign(new Error('Invalid code received for user'), { name: 'CodeMismatchException' });
+    await amplify.storage!.setItem(KEY, token);
+    return { isSignedIn: true, nextStep: { signInStep: 'DONE' } };
+  });
+}
+
+test('two-step sign-in: the password asks for the app\'s code; a wrong code says so, a slow one starts again (Batch 28a)', async () => {
+  signInWithCode('tok-1');
+  const a = await auth();
+  expect(await a.signIn('dana@example.com', 'Right-pw1')).toBe('code');
+  await expect(a.confirmSignInCode('111111')).rejects.toMatchObject({ code: 'WRONG_MFA_CODE', message: 'That code didn’t work. Type the code the app shows now. Each one only lasts 30 seconds.' });
+  await expect(a.confirmSignInCode('expire')).rejects.toMatchObject({ code: 'SIGN_IN_EXPIRED', message: 'That took too long. Log in again.' });
+  await a.confirmSignInCode(' 654321 ');
+  expect(amplify.confirmSignIn).toHaveBeenLastCalledWith({ challengeResponse: '654321' });
+  expect(await a.idToken()).toBe('tok-1');
+});
+
+test('signing in again with two-step sign-in on takes the code too; a wrong or missing code changes nothing', async () => {
+  signInWrites('tok-1');
+  const a = await auth();
+  await a.signIn('dana@example.com', 'Right-pw1');
+  signInWithCode('tok-2');
+  await expect(a.confirmPassword('dana@example.com', 'Right-pw1', '111111')).rejects.toMatchObject({ code: 'WRONG_MFA_CODE' });
+  await expect(a.confirmPassword('dana@example.com', 'Right-pw1')).rejects.toMatchObject({ code: 'WRONG_MFA_CODE' });
+  expect(await a.idToken()).toBe('tok-1');
+  await a.confirmPassword('dana@example.com', 'Right-pw1', '654321');
+  expect(await a.idToken()).toBe('tok-2');
+});
+
+test('turning it on: a new key and its otpauth address, then the first code; turning it off', async () => {
+  signInWrites('tok-1');
+  const a = await auth();
+  await a.signIn('dana@example.com', 'Right-pw1');
+  amplify.fetchMFAPreference.mockResolvedValue({ enabled: undefined });
+  expect(await a.mfaOn()).toBe(false);
+  amplify.setUpTOTP.mockResolvedValue({ sharedSecret: 'ABCDEFGH', getSetupUri: (app: string, who: string) => new URL(`otpauth://totp/${app}:${who}?secret=ABCDEFGH&issuer=${app}`) });
+  expect(await a.startMfa(' dana@example.com ')).toEqual({ key: 'ABCDEFGH', uri: 'otpauth://totp/BladeBook:dana@example.com?secret=ABCDEFGH&issuer=BladeBook' });
+  amplify.verifyTOTPSetup.mockRejectedValueOnce(Object.assign(new Error('Code mismatch'), { name: 'EnableSoftwareTokenMFAException' }));
+  await expect(a.finishMfa('111111')).rejects.toMatchObject({ code: 'WRONG_SETUP_CODE' });
+  expect(amplify.updateMFAPreference).not.toHaveBeenCalled();
+  amplify.verifyTOTPSetup.mockResolvedValueOnce(undefined);
+  await a.finishMfa('654321');
+  expect(amplify.updateMFAPreference).toHaveBeenLastCalledWith({ totp: 'PREFERRED' });
+  amplify.fetchMFAPreference.mockResolvedValue({ enabled: ['TOTP'], preferred: 'TOTP' });
+  expect(await a.mfaOn()).toBe(true);
+  await a.turnOffMfa();
+  expect(amplify.updateMFAPreference).toHaveBeenLastCalledWith({ totp: 'DISABLED' });
+});
+
+test('a second factor BladeBook doesn\'t offer gets a plain message', async () => {
+  amplify.signIn.mockResolvedValue({ isSignedIn: false, nextStep: { signInStep: 'CONFIRM_SIGN_IN_WITH_SMS_CODE' } });
   const a = await auth();
   await expect(a.signIn('dana@example.com', 'Right-pw1')).rejects.toMatchObject({ code: 'MFA' });
 });

@@ -15,7 +15,7 @@ import { coachAuth, emailFromToken, signedInAt } from '../shared/auth';
 import { Banner } from '../shared/components/harbor';
 import { CHECK_EVERY_MS, minutesLeft, signInStage } from '../shared/logic/signInClock';
 import { coachApi, financesApi, lessonsApi, paymentsApi, scheduleApi, studentApi, todayApi, type Profile, type StudentsDto } from './api';
-import { SIGNED_OUT_WRONG_PASSWORDS, StaySignedIn } from './components/PasswordAgain';
+import { SIGNED_OUT_WRONG_PASSWORDS, StaySignedIn, forgetMfa } from './components/PasswordAgain';
 import { CoachShell } from './components/Shells';
 import { Calendar, type CalendarRoute } from './pages/Calendar';
 import { Forgot, Login, SignupAccount, SignupVerify, signupEmail } from './pages/SignIn';
@@ -112,6 +112,7 @@ export function App() {
   // students go with it: the next sign-in (another coach, or a family's account turned away) starts from Loading,
   // never from the page the last coach left.
   const signOut = useCallback(async () => {
+    forgetMfa();
     await auth.signOut();
     setToken(null);
     setRefused(false);
@@ -317,7 +318,7 @@ export function App() {
     } else if (route === '#/profile/visibility') {
       page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileVisibility api={api} profile={profile} onChange={setProfile} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
     } else if (route === '#/profile/account') {
-      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileAccount profile={profile} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
+      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileAccount profile={profile} onError={handleError} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
     } else if (route === '#/profile/payments') {
       page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfilePayments api={api} profile={profile} onChange={setProfile} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
     } else {

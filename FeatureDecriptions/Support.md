@@ -80,7 +80,8 @@ requires MFA to assume it. Everything the two support runbooks do runs under it:
 (`PutItem`, `UpdateItem`, `DeleteItem`, and batch or transaction writes) as a data event, plus its Cognito and S3
 changes, each naming the owner's session, the time and the item's key. The trail writes to a log bucket the role can't
 write to or delete from, with log-file validation on, so a change can't be hidden afterwards. Reads by the role aren't
-logged (the owner asked for modifications).
+logged (the owner asked for modifications). *Only this role's writes: the owner ruled 2026-12-07 that CloudTrail
+doesn't also log the app's own table writes.*
 
 Spam: the firewall's rate limit on the form, as on the coach-code lookup (owner, 2026-12-03).
 

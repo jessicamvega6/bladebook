@@ -19,6 +19,9 @@ export type AuthFailureCode =
   | 'CODE_EXPIRED'
   | 'NOT_CONFIRMED'
   | 'MFA'
+  | 'WRONG_MFA_CODE'
+  | 'WRONG_SETUP_CODE'
+  | 'SIGN_IN_EXPIRED'
   | 'RESET_REQUIRED'
   | 'NETWORK'
   | 'OTHER';
@@ -31,8 +34,13 @@ const MESSAGES: Record<AuthFailureCode, string> = {
   WRONG_CODE: 'That code isn’t right. Check the email and try again.',
   CODE_EXPIRED: 'That code has expired. Send a new one.',
   NOT_CONFIRMED: 'Your email isn’t verified yet.',
-  // I32: a coach's MFA is Batch 28. Until then the forms don't ask for a code.
-  MFA: 'This account asks for a code from an authenticator app, which BladeBook can’t take yet. Contact BladeBook support.',
+  // A second factor this page can't take: the family website's Log in until Batch 33 (owner, 2026-12-07), or any
+  // factor other than an authenticator app (BladeBook offers only that one, ADR-MASTER §2).
+  MFA: 'This account uses two-step sign-in, which this page can’t take yet. Contact BladeBook support.',
+  // Two-step sign-in (Batch 28a; design: coach/screens-profile-mfa.js and schedule.html's reauthBox).
+  WRONG_MFA_CODE: 'That code didn’t work. Type the code the app shows now. Each one only lasts 30 seconds.',
+  WRONG_SETUP_CODE: 'That code didn’t match. Check you added BladeBook from this page, then type the newest code.',
+  SIGN_IN_EXPIRED: 'That took too long. Log in again.',
   RESET_REQUIRED: 'This account needs a new password. Use Forgot your password to set one.',
   NETWORK: 'Can’t reach BladeBook. Check your connection and try again.',
   OTHER: 'Something went wrong. Try again.',
@@ -58,6 +66,18 @@ const BY_NAME: Record<string, AuthFailureCode> = {
   PasswordResetRequiredException: 'RESET_REQUIRED',
   NetworkError: 'NETWORK',
 };
+
+/**
+ * A failure while an authenticator code was being checked: a mismatch is the app's code, not an emailed one, and an
+ * expired session means the 3 minutes Cognito allows after the password ran out.
+ */
+export function toCodeFailure(e: unknown, setup = false): AuthFailure {
+  const name = (e as { name?: string } | null)?.name ?? '';
+  const message = (e as { message?: string } | null)?.message ?? '';
+  if (name === 'CodeMismatchException' || name === 'EnableSoftwareTokenMFAException') return failure(setup ? 'WRONG_SETUP_CODE' : 'WRONG_MFA_CODE');
+  if (name === 'NotAuthorizedException' && /session/i.test(message)) return failure('SIGN_IN_EXPIRED');
+  return toFailure(e);
+}
 
 export function toFailure(e: unknown): AuthFailure {
   if (e instanceof AuthFailure) return e;

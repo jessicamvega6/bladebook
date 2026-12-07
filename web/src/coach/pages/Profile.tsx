@@ -11,6 +11,7 @@ import { Badge, Banner, Button, Card, Dialog, Field, Help, Icon, Select, TextAre
 import { TIMEZONES } from '../../shared/logic/timezones';
 import type { CoachApi, EmailRow, PaymentType, PaymentTypeName, Profile } from '../api';
 import { CodeCard, CodePendingBanner } from '../components/CodeCard';
+import { TwoStepRow } from '../components/TwoStep';
 import { linkExpired, linkTime } from '../components/linkTime';
 import { allTypes, PaymentTypeRows, PAY_TYPES } from '../components/PaymentTypeRows';
 import { fieldErrors, payErrors } from './SignupBusiness';
@@ -378,9 +379,9 @@ export function ProfileVisibility({ api, profile, onChange, onLogOut }: PageProp
 /**
  * Profile → Account (design: profile-account, and its Change password dialog). The login email can't be changed here.
  * The password changes at Cognito, from the browser (ADR-023 d11); the rinkside page stays signed in until its own
- * session runs out.
+ * session runs out. Two-step sign-in is turned on and off here (Batch 28a; components/TwoStep.tsx).
  */
-export function ProfileAccount({ profile, onLogOut }: { profile: Profile; onLogOut: () => void }) {
+export function ProfileAccount({ profile, onLogOut, onError }: { profile: Profile; onLogOut: () => void; onError: (e: unknown) => void }) {
   const [changing, setChanging] = useState(false);
   const [flash, setFlash] = useState('');
   return (
@@ -397,6 +398,7 @@ export function ProfileAccount({ profile, onLogOut }: { profile: Profile; onLogO
             <div><div className="row__title">Password</div><div className="row__sub">Sign-in is handled by Amazon Cognito.</div></div></div>
           <div className="row__side"><Button variant="secondary" sm onClick={() => { setFlash(''); setChanging(true); }}>Change password</Button></div>
         </div>
+        <TwoStepRow email={profile.loginEmail} onFlash={setFlash} onSignedOut={onError} />
       </Card>
       <Card title="Rinkside app" flush>
         <div className="row">

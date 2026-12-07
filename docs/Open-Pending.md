@@ -64,12 +64,16 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
 - **Pending decisions, before Batch 28: BladeBook Support** (`FeatureDecriptions/Support.md`; added 2026-12-03 by
   the owner, to be answered before Batch 28 starts).
   1. **The support mailbox's full address.** It's shown on the Support page and is the sender of every reply. A
-     deploy-time setting, never in the repository (the repository is public).
+     deploy-time setting, never in the repository (the repository is public). *Built as a deploy-time setting
+     (2026-12-07); the owner supplies the address when deploying Batch 28b.*
   2. **What the change log covers.** Ruled: every change the owner's `support-admin` role makes is logged with who
-     made it (ADR-012, amended 2026-12-03). Open: whether CloudTrail also logs every write to the table by anyone
-     (each names its coach or family session, ADR-021, ADR-022); about 30 cents a month more.
+     made it (ADR-012, amended 2026-12-03). ~~Open: whether CloudTrail also logs every write to the table by anyone
+     (each names its coach or family session, ADR-021, ADR-022); about 30 cents a month more.~~ *Ruled 2026-12-07 by
+     the owner: `support-admin`'s writes only. The app's own writes stay scoped to each account by the tenant roles,
+     and the access log records who read personal data.*
   3. **Who may assume the `support-admin` role.** Its trust policy names the owner's own AWS sign-in (an IAM user or
      an IAM Identity Center user) and requires MFA. Which identity that is, set at deploy time, not in the repository.
+     *Built as a deploy-time setting (2026-12-07); the owner supplies it when deploying Batch 28b.*
 
 ## 2. Coach signup and accounts
 

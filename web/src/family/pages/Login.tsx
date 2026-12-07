@@ -6,7 +6,7 @@
  * A family changes its password through "Forgot/change password"; the family Profile has no Change password (I32).
  */
 import { useState, type FormEvent } from 'react';
-import { familyAuth } from '../../shared/auth';
+import { authFailure, familyAuth } from '../../shared/auth';
 import { CodeInput, passwordOk, PasswordRules } from '../../shared/components/auth';
 import { Banner, Button, Card, Field, Help } from '../../shared/components/harbor';
 import { AuthShell } from '../components/Shells';
@@ -36,6 +36,12 @@ export function Login({ onSignedIn, onVerify, notice, noticeTone = 'info' }: {
       if (next === 'confirm-email') {
         await familyAuth().resendSignUpCode(email).catch(() => undefined);
         onVerify(email.trim());
+      } else if (next === 'code') {
+        // Two-step sign-in is on: a coach who is also a parent (Batch 33). This page takes the code from Batch 33 on
+        // (owner, 2026-12-07); until then, say so and drop the half-finished sign-in.
+        await familyAuth().signOut().catch(() => undefined);
+        setError(authFailure('MFA').message);
+        setPw('');
       } else {
         onSignedIn();
       }
