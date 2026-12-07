@@ -24,6 +24,19 @@ test('a wrong password says so the same way for any email, and clears the passwo
   expect(screen.getByLabelText('Password')).toHaveValue('');
 });
 
+test('an account with two-step sign-in on can’t log in here until Batch 33, and is told so (owner, 2026-12-07)', async () => {
+  fakes.family.mfa.add('dana@gmail.com');
+  render(<App />);
+  await userEvent.type(await screen.findByLabelText('Email'), 'dana@gmail.com');
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByText('This account uses two-step sign-in, which this page can’t take yet. Contact BladeBook support.')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+  expect(fakes.family.token).toBeNull();
+  // The half-finished sign-in is dropped (the first signOut is the plain address's fresh start).
+  expect(fakes.family.calls.slice(-2)).toEqual(['signIn dana@gmail.com', 'signOut']);
+});
+
 test('forgot password: a code, then a new password, back to log in with a note', async () => {
   window.location.hash = '#/forgot';
   render(<App />);

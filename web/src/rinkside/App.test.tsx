@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { fakes } from '../test/fakeAuth';
+import { fakes, MFA_CODE } from '../test/fakeAuth';
 import type { RinkDay, RinkLesson, RinkSkater } from './api';
 import { App } from './App';
 
@@ -52,6 +52,23 @@ test('signed out, the log-in says what the page does, and logging in shows today
   await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
   expect(await screen.findByText('Mia C.')).toBeInTheDocument();
   expect(fakes.coach.calls).toContain('signIn dana@gmail.com');
+});
+
+test('with two-step sign-in on, the log-in asks for the app’s code, then shows today (Batch 28a)', async () => {
+  fakes.coach.mfa.add('dana@gmail.com');
+  server();
+  render(<App />);
+  await userEvent.type(await screen.findByLabelText('Login email'), 'dana@gmail.com');
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByRole('heading', { name: 'Enter your sign-in code' })).toBeInTheDocument();
+  expect(screen.getByText(/copy the 6-digit code for/)).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Code'), '111111');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByText('That code didn’t work. Type the code the app shows now. Each one only lasts 30 seconds.')).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Code'), MFA_CODE);
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByText('Mia C.')).toBeInTheDocument();
 });
 
 test('a page whose offline copy was cleared logs in again, then says it’s saved for no signal; Got it puts it away (G-32)', async () => {

@@ -12,9 +12,16 @@ import { cognitoAuth } from './cognito';
 export { AuthFailure } from './errors';
 export { addWrongPassword, clearWrongPasswords } from './storage';
 export type { AuthFailureCode } from './errors';
+export { failure as authFailure } from './errors';
 
-/** What a log-in needs next: nothing, or the email's code (an account that never verified its email). */
-export type SignInResult = 'done' | 'confirm-email';
+/**
+ * What a log-in needs next: nothing, the email's code (an account that never verified its email), or the code from the
+ * authenticator app (two-step sign-in is on; Batch 28a), given to `confirmSignInCode`.
+ */
+export type SignInResult = 'done' | 'confirm-email' | 'code';
+
+/** Turning two-step sign-in on: the key to type into the app, and the otpauth:// address its QR code holds. */
+export interface MfaSetup { key: string; uri: string }
 
 export interface Auth {
   /** Loads the website's sign-in settings (its `config.json`). The other calls wait for it themselves. */
@@ -39,9 +46,27 @@ export interface Auth {
   confirmForgotPassword(email: string, code: string, newPassword: string): Promise<void>;
   /** Profile → Account's Change password (the coach's; a family uses forgot password, I32). */
   changePassword(oldPassword: string, newPassword: string): Promise<void>;
-  /** Signs in again with the password (ADR-023 d4). A wrong password leaves the current sign-in as it was. */
-  confirmPassword(email: string, password: string): Promise<void>;
+  /**
+   * Signs in again with the password (ADR-023 d4), and the authenticator code when two-step sign-in is on. A wrong
+   * password or code leaves the current sign-in as it was.
+   */
+  confirmPassword(email: string, password: string, code?: string): Promise<void>;
   signOut(): Promise<void>;
+
+  // Two-step sign-in, by authenticator app (Batch 28a; ADR-MASTER §2; I32). Cognito's TOTP: no backup codes.
+  /** The code after a log-in's password, when `signIn` answered 'code'. */
+  confirmSignInCode(code: string): Promise<void>;
+  /** Whether two-step sign-in is on for the signed-in account. */
+  mfaOn(): Promise<boolean>;
+  /** Starts turning it on: always a new key, so an old phone's codes never work again. */
+  startMfa(email: string): Promise<MfaSetup>;
+  /** Finishes turning it on with the app's first code; until then it stays off. */
+  finishMfa(code: string): Promise<void>;
+  /**
+   * Turns it off. The box first signs in again with the password and a code (`confirmPassword`, owner 2026-12-07),
+   * through the website's wrong-password count; Cognito itself needs only the session.
+   */
+  turnOffMfa(): Promise<void>;
 }
 
 let coach: Auth | null = null;

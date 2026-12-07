@@ -3,11 +3,40 @@
  * (*Confirm it's you*, pages/Schedule.tsx) and the 60-minute sign-in running out (*Stay signed in*, below; Batch 20).
  * Both follow one rule: a wrong password leaves the coach signed in as before, edits and all, but the third in a row
  * signs them out, edits lost (owner, I33): several wrong passwords suggest it isn't the coach.
+ *
+ * With two-step sign-in on (Batch 28a), the same box asks for the authenticator code too: one box, both answers
+ * (design: schedule.html's reauthBox). A wrong code isn't a wrong password, so it isn't counted.
  */
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { ApiError } from '../../shared/api/client';
 import { AuthFailure, addWrongPassword, clearWrongPasswords, coachAuth } from '../../shared/auth';
 import { Banner, Button, Dialog, Field } from '../../shared/components/harbor';
+
+/** Whether two-step sign-in is on, asked of Cognito once per page load; Profile → Account sets it when it changes. */
+let mfaKnown: Promise<boolean> | null = null;
+export function setMfaOn(on: boolean): void { mfaKnown = Promise.resolve(on); }
+export function forgetMfa(): void { mfaKnown = null; }
+export function mfaStatus(): Promise<boolean> {
+  mfaKnown ??= coachAuth().mfaOn().catch(() => { mfaKnown = null; return false; });
+  return mfaKnown;
+}
+/** For the password boxes: true when they must ask for the code as well. Until Cognito answers, false. */
+export function useMfaOn(): boolean {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void mfaStatus().then((v) => { if (live) setOn(v); });
+    return () => { live = false; };
+  }, []);
+  return on;
+}
+
+/** The code field under the password, when two-step sign-in is on (design: reauthBox's ra-code). */
+export function CodeField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return <Field label="Code from your authenticator app" value={value} onChange={(v) => onChange(v.replace(/\D/g, '').slice(0, 6))}
+    inputMode="numeric" autoComplete="one-time-code" placeholder="6 digits"
+    hint="The app shows a new code every 30 seconds. Any code it shows now works." />;
+}
 
 export const WRONG_PASSWORDS_ALLOWED = 3;
 /** The 401 code the coach website shows on Log in after the third wrong password (App's handleError). */
@@ -26,9 +55,9 @@ const signedOut = () => new ApiError(401, SIGNED_OUT_WRONG_PASSWORDS,
  * passwords in a row are counted in the tab's sign-in storage, shared by every box and kept across a reload; a right
  * one starts again.
  */
-export async function passwordAgain(email: string, password: string): Promise<{ ok: true } | { ok: false; message: string } | { ok: false; out: ApiError }> {
+export async function passwordAgain(email: string, password: string, code?: string): Promise<{ ok: true } | { ok: false; message: string } | { ok: false; out: ApiError }> {
   try {
-    await coachAuth().confirmPassword(email, password);
+    await coachAuth().confirmPassword(email, password, code);
   } catch (err) {
     if (err instanceof AuthFailure && err.code === 'WRONG_PASSWORD' && addWrongPassword() >= WRONG_PASSWORDS_ALLOWED) {
       clearWrongPasswords();
@@ -53,16 +82,20 @@ export function StaySignedIn({ email, stage, minutes, onSignedIn, onClose, onLog
   onSignedIn: () => void; onClose: () => void; onLogOut: () => void; onSignedOut: (e: ApiError) => void;
 }) {
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const mfa = useMfaOn();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!password) { setError('Enter your password.'); return; }
+    if (mfa && code.length !== 6) { setError('Type the 6-digit code from your authenticator app.'); return; }
     setBusy(true);
     setError('');
-    const r = await passwordAgain(email, password);
+    const r = await passwordAgain(email, password, mfa ? code : undefined);
     setBusy(false);
     setPassword('');
+    setCode('');
     if (r.ok) onSignedIn();
     else if ('out' in r) onSignedOut(r.out);
     else setError(r.message);
@@ -80,6 +113,7 @@ export function StaySignedIn({ email, stage, minutes, onSignedIn, onClose, onLog
         {error && <Banner tone="danger">{error}</Banner>}
         <Field label="Password" type="password" value={password} onChange={setPassword} autoComplete="current-password"
           hint={`For ${email}`} />
+        {mfa && <CodeField value={code} onChange={setCode} />}
         <p className="fine">{WRONG_PASSWORDS_WARNING}</p>
         <div className="actions">
           {warn

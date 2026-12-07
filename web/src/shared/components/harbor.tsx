@@ -123,6 +123,8 @@ export function Button({ children, variant = 'primary', onClick, type = 'button'
 }
 
 interface FieldProps {
+  /** The phone's keyboard: `numeric` for a code. */
+  inputMode?: 'numeric' | 'text' | 'email';
   label: ReactNode;
   value: string;
   onChange: (v: string) => void;
@@ -144,7 +146,7 @@ interface FieldProps {
   maxLength?: number;
 }
 
-export function Field({ label, value, onChange, type = 'text', hint, error, optional, placeholder, autoComplete, prefix, mono, noPaste, reveal, maxLength }: FieldProps) {
+export function Field({ label, value, onChange, type = 'text', hint, error, optional, placeholder, autoComplete, prefix, mono, noPaste, reveal, maxLength, inputMode }: FieldProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const [shown, setShown] = useState(false);
@@ -153,7 +155,7 @@ export function Field({ label, value, onChange, type = 'text', hint, error, opti
       <label className="label" htmlFor={id}>{label}{optional && <> <span className="label__opt">Optional</span></>}</label>
       {(() => {
         const input = (
-          <input id={id} className={`ctl${error ? ' is-error' : ''}${mono ? ' mono' : ''}`} type={reveal && shown ? 'text' : type} value={value} placeholder={placeholder} maxLength={maxLength}
+          <input id={id} className={`ctl${error ? ' is-error' : ''}${mono ? ' mono' : ''}`} type={reveal && shown ? 'text' : type} value={value} placeholder={placeholder} maxLength={maxLength} inputMode={inputMode}
             autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} onPaste={noPaste ? (e) => e.preventDefault() : undefined}
             aria-invalid={error ? true : undefined} aria-describedby={hint || error ? hintId : undefined} />
         );

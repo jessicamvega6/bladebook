@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { fakes } from '../../test/fakeAuth';
+import { fakes, MFA_CODE } from '../../test/fakeAuth';
 import { scheduleApi, type PreviewDto, type Profile, type ScheduleDto, type TempDto, type TemplateDto } from '../api';
 import { ChooseDates, DeleteDates, ScheduleEditor, ScheduleHub, TimeOffForm, WeeklyEditor } from './Schedule';
 
@@ -170,6 +170,30 @@ test('a save past 15 minutes asks for the password again, keeps the edits and re
   expect(auths).toEqual(['Bearer old', `Bearer ${fresh}`]);
   // The password went to Cognito (here the fake) for the profile's login email, never to api-coach.
   expect(fakes.coach.calls).toEqual([`confirmPassword ${PROFILE.loginEmail}`, `confirmPassword ${PROFILE.loginEmail}`]);
+});
+
+test('with two-step sign-in on, Confirm it’s you asks for the password and the code in one box (Batch 28a)', async () => {
+  fakes.coach.signedInAs(PROFILE.loginEmail);
+  fakes.coach.mfa.add(PROFILE.loginEmail);
+  serve({ scheduleVersion: 1, exists: true, templates: [MORNING] }, (body, auth) => (auth === 'Bearer old'
+    ? json(401, { error: 'SIGN_IN_TO_SAVE', message: 'Enter your password again to save your schedule.' })
+    : json(200, { ...body, scheduleVersion: 2, exists: true })));
+  const props = editor();
+  await screen.findByRole('heading', { name: 'Edit Morning ice' });
+  await userEvent.click(screen.getByRole('button', { name: /Review changes/ }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Accept & save' }));
+
+  const dialog = await screen.findByRole('dialog', { name: 'Confirm it’s you' });
+  const code = await within(dialog).findByLabelText('Code from your authenticator app');
+  expect(within(dialog).getByText('The app shows a new code every 30 seconds. Any code it shows now works.')).toBeInTheDocument();
+  await userEvent.type(within(dialog).getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in again and save' }));
+  expect(within(dialog).getByText('Type the 6-digit code from your authenticator app.')).toBeInTheDocument();
+
+  await userEvent.type(code, MFA_CODE);
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in again and save' }));
+  await waitFor(() => expect(props.onSaved).toHaveBeenCalled());
+  expect(fakes.coach.calls).toEqual([`confirmPassword ${PROFILE.loginEmail} ${MFA_CODE}`]);
 });
 
 test('the third wrong password signs the coach out, unsaved; the box always warns, never singling out the last try (I33)', async () => {

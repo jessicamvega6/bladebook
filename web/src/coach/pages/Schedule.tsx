@@ -13,7 +13,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { ApiError } from '../../shared/api/client';
 import { coachAuth } from '../../shared/auth';
-import { WRONG_PASSWORDS_WARNING, passwordAgain } from '../components/PasswordAgain';
+import { CodeField, WRONG_PASSWORDS_WARNING, passwordAgain, useMfaOn } from '../components/PasswordAgain';
 import { Badge, Banner, Button, Card, Dialog, Field, Icon } from '../../shared/components/harbor';
 import {
   DAYS, LESSON_LENGTHS, MAX_NAME, MAX_SKATERS, MAX_SPECIAL_DAYS, QUARTER_HOURS, addDays, dateRange, datesBetween, dayOfWeek, forDate,
@@ -332,21 +332,25 @@ export function useGuardedSave(profile: Profile, onToken: (t: string) => void, o
     }
   };
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
+  const mfa = useMfaOn();
   const [reauthError, setReauthError] = useState('');
   const [signingIn, setSigningIn] = useState(false);
-  const closeReauth = () => { setReauth(null); setPassword(''); setReauthError(''); };
+  const closeReauth = () => { setReauth(null); setPassword(''); setCode(''); setReauthError(''); };
   /** The password again (Cognito, from the browser; ADR-023 d11), then the same save with the new sign-in. */
   const signInAndSave = async (e: FormEvent) => {
     e.preventDefault();
     const save = reauth;
     if (!save) return;
     if (!password) { setReauthError('Enter your password.'); return; }
+    if (mfa && code.length !== 6) { setReauthError('Type the 6-digit code from your authenticator app.'); return; }
     setSigningIn(true);
     setReauthError('');
-    const r = await passwordAgain(profile.loginEmail, password);
+    const r = await passwordAgain(profile.loginEmail, password, mfa ? code : undefined);
     setSigningIn(false);
     if (!r.ok) {
       setPassword('');
+      setCode('');
       if ('out' in r) { closeReauth(); onError(r.out); } else setReauthError(r.message);
       return;
     }
@@ -363,6 +367,7 @@ export function useGuardedSave(profile: Profile, onToken: (t: string) => void, o
         {reauthError && <Banner tone="danger">{reauthError}</Banner>}
         <Field label="Password" type="password" value={password} onChange={setPassword} autoComplete="current-password"
           hint={`For ${profile.loginEmail}`} />
+        {mfa && <CodeField value={code} onChange={setCode} />}
         <p className="fine">{WRONG_PASSWORDS_WARNING}</p>
         <div className="actions">
           <Button variant="secondary" onClick={closeReauth}>Not now</Button>
