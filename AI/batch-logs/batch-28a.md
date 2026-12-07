@@ -51,3 +51,7 @@ website and the rinkside page, and the code in the *Confirm it's you* box before
   on the rinkside page, 1 on the family Log in) and typecheck; the production build. Not yet tried against dev's real
   Cognito: turning it on with a real authenticator app, logging in with the code on the website and the rinkside page,
   signing in again before a save, and turning it off.
+- **Tried on dev, 2026-12-07:** merged (PR #121) and deployed to dev as `v2026.12.07.365`. The owner tried it with a
+  real authenticator app against dev's Cognito: turning it on, the code at log-in on the website and the rinkside page,
+  *Confirm it's you* before a schedule save, and turning it off. All worked. **Batch 28a is done**; 28b (BladeBook
+  Support) is next, and links *Lost your phone?* to its Support page.
