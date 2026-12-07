@@ -83,7 +83,14 @@ write to or delete from, with log-file validation on, so a change can't be hidde
 logged (the owner asked for modifications). *Only this role's writes: the owner ruled 2026-12-07 that CloudTrail
 doesn't also log the app's own table writes.*
 
-Spam: the firewall's rate limit on the form, as on the coach-code lookup (owner, 2026-12-03).
+Spam: the firewall's rate limit on the form, as on the coach-code lookup (owner, 2026-12-03). *Its own rule: 5 sends
+per address every 5 minutes, apart from the lookups' shared 20 (owner, 2026-12-07).*
+
+The email to the owner (owner, 2026-12-07): an SES template like every other email (`support-ticket`), holding the
+ticket's full details, sent only to the support mailbox.
+
+Where the change log goes (owner, 2026-12-07): the central log bucket ADR-027 decision 4 plans in production's
+data-loading stack, built first; not a trail of each account's own.
 
 Open (owner):
   1. ~~What a coach gives on the form.~~ *Decided 2026-12-03, above.*
