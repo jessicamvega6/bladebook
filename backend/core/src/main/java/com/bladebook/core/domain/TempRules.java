@@ -20,6 +20,8 @@ public final class TempRules {
 
     static final int MAX_SPECIAL_DAYS = 31;
     static final int MAX_TIME_OFF_DAYS = 366;
+    /** The website's words too (web/src/shared/logic/schedule.ts TIME_OFF_STARTED). */
+    static final String TIME_OFF_STARTED = "This time off has already started, so its first day stays.";
 
     private TempRules() {
     }
@@ -44,8 +46,16 @@ public final class TempRules {
         } else if (t.endDate().isBefore(t.startDate())) {
             out.add(off ? "The last day is before the first day." : "The end date is before the start date.");
         } else {
-            if (t.startDate().isBefore(today) && !t.startDate().equals(savedStart)) {
+            // Editing time off (G-30, Batch 21): once it has begun its first day stays, and its last day can't move
+            // before today.
+            boolean started = off && savedStart != null && !savedStart.isAfter(today);
+            if (started && !t.startDate().equals(savedStart)) {
+                out.add(TIME_OFF_STARTED);
+            } else if (t.startDate().isBefore(today) && !t.startDate().equals(savedStart)) {
                 out.add(off ? "The first day off can’t be in the past." : "The start date can’t be in the past.");
+            }
+            if (off && savedStart != null && t.endDate().isBefore(today)) {
+                out.add("The last day can’t be before today.");
             }
             long days = t.dates().size();
             if (off && days > MAX_TIME_OFF_DAYS) {

@@ -9,7 +9,7 @@
 import { useEffect, useState } from 'react';
 import { Avatar, Badge, Banner, Button, Card, Icon, Row } from '../../shared/components/harbor';
 import { plural } from '../../shared/logic/booking';
-import { DAYS, dayOfWeek, formatMoney, formatTime, shortDate } from '../../shared/logic/schedule';
+import { DAYS, dateRange, dayOfWeek, formatMoney, formatTime, shortDate } from '../../shared/logic/schedule';
 import type { ChangeStatusDto, ImpactDto, PreviewDto, ScheduleApi } from '../api';
 import { Loading } from '../../shared/components/Loading';
 
@@ -29,8 +29,10 @@ export function acceptLabel(p: PreviewDto, acked: boolean): string {
   return p.families ? `Accept & email ${plural(p.families, 'family', 'families')}` : 'Accept & save';
 }
 
-export function ChangeReview({ what, preview, timeOff, noticeHours, errors, busy, onBack, onAccept }: {
+export function ChangeReview({ what, preview, timeOff, givenBack = [], noticeHours, errors, busy, onBack, onAccept }: {
   what: string; preview: PreviewDto | null; timeOff?: boolean; noticeHours: number; errors: string[]; busy: boolean;
+  /** Edited time off's dates that go back to the weekly schedule, as [first, last] runs (G-30, Batch 21). */
+  givenBack?: Array<[string, string]>;
   onBack: () => void; onAccept: () => void;
 }) {
   const [acked, setAcked] = useState(false);
@@ -98,6 +100,14 @@ export function ChangeReview({ what, preview, timeOff, noticeHours, errors, busy
       {p.checkedIn.length > 0 && (
         <Card title={KEPT_CHECKED_IN} flush sub="A change never cancels a lesson that’s under way, so these stay booked.">
           {p.checkedIn.map((i) => <LessonRow key={i.date + i.startTime} i={i} side={<span className="muted">Checked in</span>} />)}
+        </Card>
+      )}
+      {givenBack.length > 0 && (
+        <Card title="Dates given back" flush sub="Families can book these again. Nobody is emailed about them.">
+          {givenBack.map(([a, b]) => (
+            <Row key={a} lead={<span className="roundicon"><Icon name="calendar" size={16} /></span>} title={dateRange(a, b)}
+              sub="Your weekly schedule applies again" side={<Badge tone="success">Open to book</Badge>} />
+          ))}
         </Card>
       )}
       {!p.cancel.length && !p.reprice.length && !p.kept.length && !p.checkedIn.length && <Banner tone="success" title="No booked lessons are affected">Families won’t be emailed.</Banner>}

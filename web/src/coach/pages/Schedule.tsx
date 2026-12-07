@@ -17,8 +17,8 @@ import { WRONG_PASSWORDS_WARNING, passwordAgain } from '../components/PasswordAg
 import { Badge, Banner, Button, Card, Dialog, Field, Icon } from '../../shared/components/harbor';
 import {
   DAYS, LESSON_LENGTHS, MAX_NAME, MAX_SKATERS, MAX_SPECIAL_DAYS, QUARTER_HOURS, addDays, dateRange, datesBetween, dayOfWeek, forDate,
-  formatMoney, formatTime, isOff, label, lessonsOn, longDate, nextSeq, oddCentsWarning, parseMoney, problems,
-  shortDate, slots, specialProblems, tempProblems, todayIn, toMinutes, type Template, type TempSummary,
+  formatMoney, formatTime, isOff, label, lessonsOn, longDate, nextSeq, oddCentsWarning, onlyIn, parseMoney, problems, runsText,
+  shortDate, slots, specialProblems, tempProblems, timeOffStarted, todayIn, toMinutes, type Template, type TempSummary,
 } from '../../shared/logic/schedule';
 import { scheduleApi, type PreviewDto, type Profile, type ScheduleApi, type ScheduleDto, type TempDto, type TemplateDto } from '../api';
 import { ChangeReview } from './ScheduleReview';
@@ -125,7 +125,7 @@ export function ScheduleHub({ api, profile, flash, onError }: {
                 <div><div className="row__title">{t.displayName ?? t.name}</div><div className="row__sub">{t.kind === 'SPECIAL' ? 'Special schedule' : 'No lessons'}</div></div>
               </div>
               <div className="row__side"><span className="muted num">{dateRange(t.startDate, t.endDate)}</span>
-                {t.kind === 'SPECIAL' && <a className="btn btn--ghost btn--sm" href={`#/schedule/special/${t.tempId}`}><span>Edit</span></a>}
+                <a className="btn btn--ghost btn--sm" href={`#/schedule/${t.kind === 'SPECIAL' ? 'special' : 'time-off'}/${t.tempId}`}><span>Edit</span></a>
                 <a className="btn btn--ghost btn--sm" href={`#/schedule/delete/${t.tempId}`} aria-label={`Delete ${t.displayName ?? t.name}`}><Icon name="trash" size={14} /><span>Delete</span></a></div>
             </div>
           ))}
@@ -187,12 +187,17 @@ export function ChooseDates() {
   );
 }
 
-/** Time off (design: timeOff(); C_Coach Time Off.md): a name and dates, then the review, then the save status. */
-export function TimeOffForm({ api, profile, onSaved, onToken, onError }: {
-  api: ScheduleApi; profile: Profile; onSaved: (s: Saved) => void; onToken: (token: string) => void; onError: (e: unknown) => void;
+/**
+ * Time off (design: timeOff(); C_Coach Time Off.md): a name and dates, then the review, then the save status. With a
+ * `tempId` it edits saved time off (G-30, Batch 21): the form opens with its saved name and dates, review stays off until
+ * something changes, a first day that has passed stays, and only the dates added or given back change anything.
+ */
+export function TimeOffForm({ api, profile, tempId, onSaved, onToken, onError }: {
+  api: ScheduleApi; profile: Profile; tempId?: string; onSaved: (s: Saved) => void; onToken: (token: string) => void; onError: (e: unknown) => void;
 }) {
   const today = todayIn(profile.coachTimezone);
   const [temps, setTemps] = useState<TempDto[] | null>(null);
+  const [orig, setOrig] = useState<TempDto | null>(null);
   const [form, setForm] = useState({ name: '', sd: addDays(today, 1), ed: addDays(today, 2) });
   const [count, setCount] = useState<number | null>(null);
   const [step, setStep] = useState<'edit' | 'review'>('edit');
@@ -200,29 +205,43 @@ export function TimeOffForm({ api, profile, onSaved, onToken, onError }: {
   const save = useGuardedSave(profile, onToken, onError);
   useEffect(() => {
     let live = true;
-    api.temps().then((t) => live && setTemps(t)).catch((e: unknown) => live && onError(e));
+    Promise.all([api.temps(), tempId ? api.temp(tempId) : Promise.resolve(null)])
+      .then(([list, one]) => {
+        if (!live) return;
+        setTemps(list);
+        if (one) { setOrig(one); setForm({ name: one.name, sd: one.startDate, ed: one.endDate }); }
+      })
+      .catch((e: unknown) => live && onError(e));
     return () => { live = false; };
-  }, [api, onError]);
-  const errs = temps ? tempProblems('TIME_OFF', form.name, form.sd, form.ed, temps.map(summary), today, null, null) : [];
-  const body: TempDto = { tempId: null, kind: 'TIME_OFF', name: form.name, startDate: form.sd, endDate: form.ed, templates: [] };
-  const valid = temps != null && errs.length === 0;
-  // How many booked lessons it cancels, before review (C_Coach Time Off.md).
+  }, [api, tempId, onError]);
+  const editing = tempId != null;
+  const loaded = temps != null && (!editing || orig != null);
+  const errs = loaded ? tempProblems('TIME_OFF', form.name, form.sd, form.ed, temps.map(summary), today, tempId ?? null, orig?.startDate ?? null) : [];
+  const same = orig != null && form.sd === orig.startDate && form.ed === orig.endDate && form.name === orig.name;
+  const body: TempDto = { tempId: tempId ?? null, kind: 'TIME_OFF', name: form.name, startDate: form.sd, endDate: form.ed, templates: [] };
+  const valid = loaded && errs.length === 0;
+  const was = orig && { sd: orig.startDate, ed: orig.endDate };
+  const added = was && valid ? onlyIn({ sd: form.sd, ed: form.ed }, was, today) : [];
+  const freed = was && valid ? onlyIn(was, { sd: form.sd, ed: form.ed }, today) : [];
+  // How many booked lessons it cancels, before review (C_Coach Time Off.md). An edit's preview counts only the added dates.
   useEffect(() => {
-    if (!valid) return;
+    if (!valid || same) return;
     let live = true;
     setCount(null);
     const t = window.setTimeout(() => {
-      api.previewTemp({ tempId: null, kind: 'TIME_OFF', name: form.name, startDate: form.sd, endDate: form.ed, templates: [] })
+      api.previewTemp({ tempId: tempId ?? null, kind: 'TIME_OFF', name: form.name, startDate: form.sd, endDate: form.ed, templates: [] })
         .then((p) => live && setCount(p.cancel.length)).catch(() => live && setCount(null));
     }, 250);
     return () => { live = false; window.clearTimeout(t); };
-  }, [api, valid, form.name, form.sd, form.ed]);
+  }, [api, valid, same, tempId, form.name, form.sd, form.ed]);
 
-  if (!temps) return <Loading />;
+  if (!loaded) return <Loading />;
+  const shownName = orig ? orig.displayName ?? orig.name : '';
   if (step === 'review') {
     return (
       <>
-        <ChangeReview what={`${form.name.trim() || 'Time off'} · no lessons ${dateRange(form.sd, form.ed)}`} preview={preview} timeOff
+        <ChangeReview what={`${form.name.trim() || 'Time off'} · no lessons ${dateRange(form.sd, form.ed)}${orig ? ` · was ${dateRange(orig.startDate, orig.endDate)}` : ''}`}
+          preview={preview} timeOff givenBack={freed}
           noticeHours={profile.requiredNoticeHours} errors={save.errors} busy={save.busy}
           onBack={() => { save.setErrors([]); setStep('edit'); }}
           onAccept={() => { const since = Date.now(); void save.run(api, async (a) => { await a.saveTemp(body); onSaved({ lessons: preview?.cancel.length ?? 0, families: preview?.families ?? 0, since }); }); }} />
@@ -237,29 +256,47 @@ export function TimeOffForm({ api, profile, onSaved, onToken, onError }: {
     api.previewTemp(body).then(setPreview)
       .catch((e: unknown) => (e instanceof ApiError && e.status === 400 ? save.setErrors(e.message.split('\n')) : onError(e)));
   };
+  const backTo = editing ? '#/schedule' : '#/schedule/dates';
+  const started = editing && timeOffStarted(orig?.startDate ?? null, today);
+  const onAdded = added.length ? `On the dates you’ve added (${runsText(added)}). ` : '';
   return (
     <>
       <div className="phead"><div className="phead__text">
-        <div className="crumb"><a className="link crumbbtn" href="#/schedule/dates"><Icon name="arrowL" size={14} /> Add dates</a></div>
-        <h1 className="h1">Time off</h1><p className="lede">Every date in this range becomes a day with no lessons. Families can’t book them.</p>
-      </div></div>
+        <div className="crumb"><a className="link crumbbtn" href={backTo}><Icon name="arrowL" size={14} /> {editing ? 'Your schedule' : 'Add dates'}</a></div>
+        <h1 className="h1">{editing ? `Edit ${shownName}` : 'Time off'}</h1>
+        <p className="lede">{editing ? 'Change the name or the dates. Only dates you add or take away change anything for families.'
+          : 'Every date in this range becomes a day with no lessons. Families can’t book them.'}</p>
+      </div>
+      {orig && <div className="phead__actions"><Badge tone="neutral" icon="calOff">Now {dateRange(orig.startDate, orig.endDate)}</Badge></div>}
+      </div>
       <Card>
         <div className="field"><label className="label" htmlFor="away-name">Name <span className="label__opt">Optional</span></label>
           <input id="away-name" className="ctl" maxLength={MAX_NAME} value={form.name} placeholder="e.g. Fall break" onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
         <div className="grid2">
-          <div className="field"><label className="label" htmlFor="away-sd">First day off</label>
-            <input id="away-sd" type="date" className={`ctl${errs.length ? ' is-error' : ''}`} value={form.sd} onChange={(e) => setForm({ ...form, sd: e.target.value })} /></div>
+          {started ? (
+            <div className="field"><label className="label" htmlFor="away-sd">First day off</label>
+              <input id="away-sd" type="date" className="ctl ctl--locked" value={form.sd} readOnly aria-describedby="away-sd-hint" />
+              <div className="hint" id="away-sd-hint"><Icon name="lock" size={12} />Already started, so the first day stays.</div></div>
+          ) : (
+            <div className="field"><label className="label" htmlFor="away-sd">First day off</label>
+              <input id="away-sd" type="date" className={`ctl${errs.length ? ' is-error' : ''}`} value={form.sd} onChange={(e) => setForm({ ...form, sd: e.target.value })} /></div>
+          )}
           <div className="field"><label className="label" htmlFor="away-ed">Last day off</label>
             <input id="away-ed" type="date" className={`ctl${errs.length ? ' is-error' : ''}`} value={form.ed} onChange={(e) => setForm({ ...form, ed: e.target.value })} /></div>
         </div>
         {errs.length ? <Banner tone="danger" title="These dates can’t be used">{errs.map((m) => <div key={m}>{m}</div>)}</Banner>
-          : count == null ? <p className="muted" aria-busy="true">Checking your booked lessons…</p>
-            : count ? <Banner tone="warning" title={`${plural(count, 'booked lesson')} will be cancelled`}>You’ll see exactly which on the next step. Nothing changes until you accept.</Banner>
-              : <Banner tone="success" title="No booked lessons on these dates" />}
+          : same ? <Banner tone="info" title="Nothing has changed yet">Change the name or a date to review it.</Banner>
+            : count == null ? <p className="muted" aria-busy="true">Checking your booked lessons…</p>
+              : count ? <Banner tone="warning" title={`${plural(count, 'booked lesson')} will be cancelled`}>{onAdded}You’ll see exactly which on the next step. Nothing changes until you accept.</Banner>
+                : <Banner tone="success" title={added.length ? `No booked lessons on the dates you’ve added (${runsText(added)})` : 'No booked lessons on these dates'} />}
+        {freed.length > 0 && (
+          <Banner tone="info" title={`${runsText(freed)} ${freed.length === 1 && freed[0][0] === freed[0][1] ? 'goes' : 'go'} back to your weekly schedule`}>
+            Families can book those dates again. Nobody is emailed.</Banner>
+        )}
       </Card>
       <div className="actions">
-        <a className="btn btn--secondary" href="#/schedule/dates"><span>Back</span></a>
-        <Button iconRight="arrowR" disabled={!valid} onClick={review}>Review changes</Button>
+        <a className="btn btn--secondary" href={backTo}><span>Back</span></a>
+        <Button iconRight="arrowR" disabled={!valid || same} onClick={review}>Review changes</Button>
       </div>
     </>
   );

@@ -280,8 +280,13 @@ export function App() {
       );
     } else if (route === '#/schedule/dates') {
       page = <CoachShell profile={profile} waiting={students?.pending.length} section="Schedule"><ChooseDates /></CoachShell>;
-    } else if (route === '#/schedule/time-off') {
-      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Schedule"><TimeOffForm api={schedules} profile={profile} onError={handleError} onToken={setToken} onSaved={afterSave} /></CoachShell>;
+    } else if (route === '#/schedule/time-off' || route.startsWith('#/schedule/time-off/')) {
+      const id = route.startsWith('#/schedule/time-off/') ? route.slice('#/schedule/time-off/'.length) : undefined;
+      page = (
+        <CoachShell profile={profile} waiting={students?.pending.length} section="Schedule">
+          <TimeOffForm key={route} api={schedules} profile={profile} tempId={id} onError={handleError} onToken={setToken} onSaved={afterSave} />
+        </CoachShell>
+      );
     } else if (route === '#/schedule/status') {
       page = (
         <CoachShell profile={profile} waiting={students?.pending.length} section="Schedule">
