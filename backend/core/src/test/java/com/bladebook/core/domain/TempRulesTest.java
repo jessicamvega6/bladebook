@@ -95,6 +95,22 @@ class TempRulesTest {
     }
 
     @Test
+    void startedTimeOffKeepsItsFirstDayAndItsLastDayCantMoveBeforeToday() {
+        LocalDate began = LocalDate.of(2026, 10, 12);
+        assertThat(TempRules.problems(off("fb", "", "2026-10-12", "2026-10-14"), List.of(), TODAY, began)).isEmpty();
+        assertThat(TempRules.problems(off("fb", "", "2026-10-15", "2026-10-20"), List.of(), TODAY, began))
+                .containsExactly("This time off has already started, so its first day stays.");
+        assertThat(TempRules.problems(off("fb", "", "2026-10-12", "2026-10-13"), List.of(), TODAY, began))
+                .containsExactly("The last day can’t be before today.");
+        // Starting today counts as started.
+        assertThat(TempRules.problems(off("fb", "", "2026-10-15", "2026-10-16"), List.of(), TODAY, TODAY))
+                .containsExactly("This time off has already started, so its first day stays.");
+        // Not started yet: both ends move. New time off and special schedules are as before.
+        assertThat(TempRules.problems(off("tg", "", "2026-10-20", "2026-10-21"), List.of(), TODAY, LocalDate.of(2026, 11, 22))).isEmpty();
+        assertThat(TempRules.problems(special("camp", "Camp", "2026-10-15", "2026-10-16", block(1, "", 9, 10)), List.of(), TODAY, began)).isEmpty();
+    }
+
+    @Test
     void lengthsAreCappedForEachKind() {
         assertThat(TempRules.problems(special("n", "", "2026-11-01", "2026-12-01", block(1, "", 9, 10)), List.of(), TODAY, null)).isEmpty();
         assertThat(TempRules.problems(special("n", "", "2026-11-01", "2026-12-02", block(1, "", 9, 10)), List.of(), TODAY, null))

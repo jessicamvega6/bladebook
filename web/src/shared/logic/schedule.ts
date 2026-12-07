@@ -257,6 +257,25 @@ export function specialProblems(templates: Template[]): string[] {
 export interface TempSummary { tempId: string; kind: 'TIME_OFF' | 'SPECIAL'; displayName: string; startDate: string; endDate: string }
 
 /** The date checks the server makes (TempRules), worded the same, for the form before review. */
+/** Time off whose first day is today or earlier has begun: its first day stays (G-30, Batch 21). */
+export const timeOffStarted = (savedStart: string | null, today: string): boolean => !!savedStart && savedStart <= today;
+export const TIME_OFF_STARTED = 'This time off has already started, so its first day stays.';
+
+/** The dates from today on that are in range a but not in range b, as [first, last] runs (design: onlyIn()). */
+export function onlyIn(a: { sd: string; ed: string }, b: { sd: string; ed: string }, today: string): Array<[string, string]> {
+  const out: Array<[string, string]> = [];
+  let run: [string, string] | null = null;
+  for (const d of datesBetween(a.sd, a.ed)) {
+    if (d >= today && (d < b.sd || d > b.ed)) {
+      if (run) run[1] = d; else out.push(run = [d, d]);
+    } else run = null;
+  }
+  return out;
+}
+
+/** "Nov 20 and Nov 27 – 28". */
+export const runsText = (runs: Array<[string, string]>): string => runs.map(([x, y]) => dateRange(x, y)).join(' and ');
+
 export function tempProblems(kind: TempSummary['kind'], name: string, sd: string, ed: string, others: TempSummary[], today: string,
   self: string | null, savedStart: string | null): string[] {
   const off = kind === 'TIME_OFF';
@@ -264,7 +283,10 @@ export function tempProblems(kind: TempSummary['kind'], name: string, sd: string
   if (name.trim().length > MAX_NAME) out.push(`The name can be up to ${MAX_NAME} characters.`);
   if (!sd || !ed) { out.push(off ? 'Time off needs a first and last day.' : 'A special schedule needs a start and end date.'); return out; }
   if (ed < sd) { out.push(off ? 'The last day is before the first day.' : 'The end date is before the start date.'); return out; }
-  if (sd < today && sd !== savedStart) out.push(off ? 'The first day off can’t be in the past.' : 'The start date can’t be in the past.');
+  // Editing time off (G-30, Batch 21): one that has begun keeps its first day, and its last day can't move before today.
+  if (off && self && timeOffStarted(savedStart, today) && sd !== savedStart) out.push(TIME_OFF_STARTED);
+  else if (sd < today && sd !== savedStart) out.push(off ? 'The first day off can’t be in the past.' : 'The start date can’t be in the past.');
+  if (off && self && ed < today) out.push('The last day can’t be before today.');
   const days = datesBetween(sd, ed).length;
   if (off && days > MAX_TIME_OFF_DAYS) out.push(`Time off can be at most ${MAX_TIME_OFF_DAYS} days. Add another for the rest.`);
   else if (!off && days > MAX_SPECIAL_DAYS) out.push(`A special schedule can be at most ${MAX_SPECIAL_DAYS} days.`);
