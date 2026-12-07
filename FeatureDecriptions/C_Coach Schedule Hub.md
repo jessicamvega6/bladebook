@@ -21,7 +21,11 @@ Time off and special schedules:
   *Built 2026-11-12 (Batch 6): Edit shows on a special schedule only, as the design draws it.*
   *Decided by the owner 2026-11-12: time off gets Edit too (implementation plan, Batch 21). Changing its dates goes
     through the same review page, which lists only the dates added or removed, so families hear only about lessons
-    that actually change. Not in the Harbor design yet.*
+    that actually change.*
+  *Built 2026-12-07 (Batch 21), as designed 2026-11-23: Edit on every time off opens its form with the saved name and
+    dates, and Review stays off until something changes. Time off that has started keeps its first day, and its last
+    day can't move before today. Lessons on the added dates are cancelled; the dates taken away go back to the weekly
+    schedule ("Dates given back" on the review), and nobody is emailed about them.*
 
 Deleting time off or a special schedule:
   *Added by the owner, 2026-11-12. Not in the Harbor design.*

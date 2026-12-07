@@ -791,6 +791,15 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
   .bb .legend__note { margin-left: 0; }
 }
 
+/* Batch 36: cancellations on the coach's Lessons and Payments pages. */
+.bb .row--late { background: color-mix(in srgb, var(--danger-soft) 45%, transparent); }
+.bb .mp-late-pay { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; font-size: 14px; }
+.bb .row--cancelled { color: var(--text-2); }
+.bb .mp-cancel-why { color: var(--text-2); font-size: 14px; text-align: right; }
+.bb .mp-cancel-why small { display: block; color: var(--text-3); font-size: 12px; }
+.bb .mp-pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 22px; border-top: 1px solid var(--border); color: var(--text-2); font-size: 14px; }
+.bb .mp-pager__btns { display: inline-flex; gap: 10px; align-items: center; }
+
 /* Lessons, Payments, Profile, Email templates — additions to harbor.css. Harbor tokens only. */
 .bb .mp-filters { flex-wrap: wrap; }
 .bb .mp-filters .field { width: 200px; max-width: 100%; }
@@ -865,6 +874,17 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 .bb .paytype:last-of-type { border-bottom: 0; }
 .bb .paytype .field { margin-top: 4px; }
 
+/* A coach who is also a parent (Batch 33): the question after a coach logs in on the coach website. */
+.bb .os-icon { width: 48px; height: 48px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-soft-text); display: grid; place-items: center; margin-bottom: 14px; }
+.bb .os-list { list-style: none; margin: 4px 0 22px; padding: 0; display: grid; gap: 10px; }
+.bb .os-list li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; }
+.bb .os-list li svg { flex: none; margin-top: 3px; color: var(--primary); }
+.bb .os-btns { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .bb .os-btns { flex-direction: column-reverse; }
+  .bb .os-btns .btn { width: 100%; justify-content: center; }
+}
+
 /* Two-step sign-in (Batch 28): setup steps, the QR code and the setup key. */
 .bb .mfa-steps { display: flex; gap: 6px 14px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-3); }
 .bb .mfa-steps li { display: flex; align-items: center; gap: 6px; }
@@ -914,6 +934,17 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 .bb .stu-join { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--primary-tint); color: var(--text-2); font-size: 13px; line-height: 1.4; max-width: 520px; }
 .bb .stu-join .ic { flex: none; margin-top: 2px; color: var(--primary-text); }
 
+/* BladeBook Support (Batch 28): the FAQ, the form and sent. */
+.bb .sup-stack { display: grid; gap: 16px; }
+.bb .sup-q { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.bb .sup-q:first-child { padding-top: 0; }
+.bb .sup-q:last-child { border-bottom: 0; padding-bottom: 0; }
+.bb .sup-q__q { font-size: 16px; font-weight: 700; margin: 0 0 6px; color: var(--text); }
+.bb .sup-q__a { color: var(--text-2); line-height: 1.5; }
+.bb .sup-q__a .numlist { margin: 6px 0; }
+.bb .sup-cta { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.bb .sup-link { display: block; text-align: center; margin-top: 10px; }
+
 
 :root { --sp-bg: #E9E3D8; --sp-text: #1E292D; --sp-text-2: #46524F; --sp-line: #D2C7B5; --sp-link: #0E6C68; }
 html, body { margin: 0; background: var(--sp-bg); }
@@ -930,7 +961,7 @@ html, body { margin: 0; background: var(--sp-bg); }
 <header class="sp-bar"><span>BladeBook coach website · Harbor · Profile</span><b>Profile — switching a payment type back on</b><span class="sp-bar__note">New state. Switching Cash App, Venmo or PayPal back on shows the kept handle and asks the coach to verify it before it takes effect (ADR-016 d7, amended 2026-10-12). Cash switches straight back on.</span><nav class="sp-bar__nav"><a href="profile-payments.html">← Profile — payment details</a><a href="index.html">All pages</a><a href="profile-account.html">Profile — account →</a></nav></header>
 <div class="sp-page"><div class="bb" data-layout="top"><div class="app app--coach">
     <header class="nav"><a class="brand" href="today-code-pending.html"><span class="brand__mark"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 3v9.2c0 1.6 1 2.7 2.7 3.2l5.6 1.7"/><path d="M4 20h16"/><path d="M6.5 20v-2"/><path d="M17.5 20v-2.3"/></svg></span><span class="brand__name">BladeBook</span></a>
-      <nav class="nav__items" aria-label="Main"><a class="nav__item" href="today-code-pending.html"><span>Today</span></a><a class="nav__item" href="calendar-week.html"><span>Calendar</span></a><a class="nav__item" href="schedule-hub.html"><span>Schedule</span></a><a class="nav__item" href="students.html"><span>Students</span><span class="navcount">3</span></a><a class="nav__item" href="lessons-empty.html"><span>Lessons</span></a><a class="nav__item" href="payments-empty.html"><span>Payments</span></a><a class="nav__item is-active" href="profile-details.html" aria-current="page"><span>Profile</span></a></nav>
+      <nav class="nav__items" aria-label="Main"><a class="nav__item" href="today-code-pending.html"><span>Today</span></a><a class="nav__item" href="calendar-week.html"><span>Calendar</span></a><a class="nav__item" href="schedule-hub.html"><span>Schedule</span></a><a class="nav__item" href="students.html"><span>Students</span><span class="navcount">3</span></a><a class="nav__item" href="lessons-cancelled.html"><span>Lessons</span></a><a class="nav__item" href="payments-late-cancel.html"><span>Payments</span></a><a class="nav__item is-active" href="profile-details.html" aria-current="page"><span>Profile</span></a></nav>
       <a class="nav__user" href="profile-details.html"><span class="avatar avatar--sm">DW</span><span class="nav__user-text"><b>Dana Whitfield</b><small>Coach</small></span></a></header>
     <main class="main"><div class="page page--narrow"><div class="phead"><div class="phead__text"><h1 class="h1">Profile</h1><p class="lede">How families see and reach you, and how you sign in.</p></div></div><nav class="tabs mp-tabs" aria-label="Profile sections"><a class="tabs__t" href="profile-details.html">Details</a><a class="tabs__t" href="profile-email.html">Business email</a><a class="tabs__t" href="profile-visibility.html">Visibility & texts</a><a class="tabs__t is-on" href="profile-payments.html" aria-current="page">Payments</a><a class="tabs__t" href="profile-account.html">Account</a></nav>
   <section class="card"><header class="card__head"><div><h2 class="h2">Getting paid</h2></div></header><div class="card__body">

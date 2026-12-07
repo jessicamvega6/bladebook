@@ -1,0 +1,17 @@
+{
+  "_": "Every attribute a BladeBook Support ticket is written with (Batch 28b). support-ticket-writer's policy (infra/lib/tenant-roles.ts) allows these and no others; core's SupportRepository and its local stand-in read the same list.",
+  "attributes": [
+    "PK",
+    "SK",
+    "ticketId",
+    "createdAt",
+    "side",
+    "firstName",
+    "lastName",
+    "loginEmail",
+    "memberName",
+    "memberCount",
+    "phoneLast4",
+    "ticketStatus"
+  ]
+}

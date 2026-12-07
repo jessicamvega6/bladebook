@@ -61,6 +61,20 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
   values, used by email templates, text templates, the SMS prefix and the infrastructure, so a
   rename is a configuration change plus re-registration, not a code change. (ADR-007, ADR-011)
 
+- **Pending decisions, before Batch 28: BladeBook Support** (`FeatureDecriptions/Support.md`; added 2026-12-03 by
+  the owner, to be answered before Batch 28 starts).
+  1. **The support mailbox's full address.** It's shown on the Support page and is the sender of every reply. A
+     deploy-time setting, never in the repository (the repository is public). *Built as a deploy-time setting
+     (2026-12-07); the owner supplies the address when deploying Batch 28b.*
+  2. **What the change log covers.** Ruled: every change the owner's `support-admin` role makes is logged with who
+     made it (ADR-012, amended 2026-12-03). ~~Open: whether CloudTrail also logs every write to the table by anyone
+     (each names its coach or family session, ADR-021, ADR-022); about 30 cents a month more.~~ *Ruled 2026-12-07 by
+     the owner: `support-admin`'s writes only. The app's own writes stay scoped to each account by the tenant roles,
+     and the access log records who read personal data.*
+  3. **Who may assume the `support-admin` role.** Its trust policy names the owner's own AWS sign-in (an IAM user or
+     an IAM Identity Center user) and requires MFA. Which identity that is, set at deploy time, not in the repository.
+     *Built as a deploy-time setting (2026-12-07); the owner supplies it when deploying Batch 28b.*
+
 ## 2. Coach signup and accounts
 
 - **Open question: How licensing works** — price, renewal, per coach or per organisation,
@@ -117,6 +131,12 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
   both sides share one inbox (owner, 2026-11-30); what closing one side does to the other moved to
   Phase 2 with account closing (ADR-MASTER §24). See `FeatureDecriptions/Coach Who Is Also a Parent.md`.
   (ADR-016, ADR-023 d7, d9, d10)
+
+- **Open questions (Batch 28): BladeBook Support** (`FeatureDecriptions/Support.md`, decided in part by the owner
+  2026-12-03). *Settled the same day:* the coach's form fields, and closed tickets kept until moved by hand to S3
+  Glacier Deep Archive (`docs/runbooks/support-ticket-archive.md`); only the owner's support admin role handles
+  tickets, every change it makes logged with who made it (ADR-012 amended); each website has its own Support page and
+  form, through its own API. *What's left is in §1, to answer before Batch 28.*
 
 ## 2a. Shared lessons (ADR-026)
 
@@ -326,8 +346,18 @@ change each season. Recorded in ADR-029 (2026-10-12); the research and Kim's ans
   form. (ADR-016)
 - **Open question (Phase 2): Does any cancel confirmation become a definite "will incur" with
   an amount?** MVP says "may incur" everywhere. (ADR-015 decision 6)
-- **Open question (Phase 2): Is unpaid history shown to the client, or only the coach?**
-  *Moved to Phase 2 by the owner, 2026-10-12.* Coach-only in MVP. (ADR-003)
+- ~~**Open question (Phase 2): Is unpaid history shown to the client, or only the coach?**
+  *Moved to Phase 2 by the owner, 2026-10-12.* Coach-only in MVP. (ADR-003)~~ **Settled 2026-12-03 by the owner:**
+  shown to the family, on Batch 34's Pay page (`FeatureDecriptions/Family Pay Buttons.md`). A family's tap only
+  reports a lesson paid; the coach's confirmation sets `paymentStatus`, so ADR-003 stands.
+- ~~**Open questions (Batch 34): Pay buttons for families.**~~ **Settled 2026-12-06 by the owner**; every answer is
+  in `FeatureDecriptions/Family Pay Buttons.md`. Late cancellations may be charged at the seat price, at the coach's
+  discretion, from Batch 36 (ADR-015 amended); the family sees one as Owed, or Waived once the coach waives it. One
+  question moved to Phase 2, below.
+- **Open question (Phase 2): The Pay page and a coach the family is no longer linked to** (added 2026-12-03 by the
+  owner). A family reads a coach's prices only while one of its skaters is that coach's accepted student, so once the
+  link ends their lessons can't be shown with an amount. Can't happen in MVP: removing a student is Phase 2. Decide it
+  with what removing a student means (`FeatureDecriptions/Family Pay Buttons.md`).
 - **To-do (Phase 2): Rate-limit the manual payment reminder** before the button ships.
   (ADR-003)
 - ~~**Pending decision: Does BladeBook calculate rink fees, or does the coach enter what they

@@ -23,6 +23,11 @@ copy (`design/harbor/coach/screens-money-profile.js`, `MP_TEMPLATES`) where that
 
 Edit `templates.mjs`, then rebuild. Don't edit `ses/` or `static/` by hand.
 
+An email marked `designOnly: true` is drawn in the gallery (labelled *Design only, not deployed*) but never
+written to `ses/`, so `infra/lib/email.ts` doesn't deploy it. Use it for the next version of an email whose data the
+backend doesn't send yet: `payment-reminder-batch34` is the payment reminder with Batch 34's Pay button, which needs
+`payUrl`.
+
 ## The emails
 
 **To families (8):** booking confirmation, day-of reminder, payment reminder, lesson cancelled by the coach,
@@ -35,6 +40,9 @@ with no answer, remaining dates cancelled.
 
 **To the coach (5):** morning email, a family cancelled late, unpaid lessons (weekly), lessons that
 passed before they could be cancelled, confirm your business email.
+
+**To BladeBook Support (1):** a support ticket, with what the form was sent with, to the support mailbox (Batch
+28b).
 
 **Sent by Cognito (1):** one code email for sign-up, forgot password and a changed email.
 

@@ -791,6 +791,15 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
   .bb .legend__note { margin-left: 0; }
 }
 
+/* Batch 36: cancellations on the coach's Lessons and Payments pages. */
+.bb .row--late { background: color-mix(in srgb, var(--danger-soft) 45%, transparent); }
+.bb .mp-late-pay { display: inline-flex; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: flex-end; font-size: 14px; }
+.bb .row--cancelled { color: var(--text-2); }
+.bb .mp-cancel-why { color: var(--text-2); font-size: 14px; text-align: right; }
+.bb .mp-cancel-why small { display: block; color: var(--text-3); font-size: 12px; }
+.bb .mp-pager { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 22px; border-top: 1px solid var(--border); color: var(--text-2); font-size: 14px; }
+.bb .mp-pager__btns { display: inline-flex; gap: 10px; align-items: center; }
+
 /* Lessons, Payments, Profile, Email templates — additions to harbor.css. Harbor tokens only. */
 .bb .mp-filters { flex-wrap: wrap; }
 .bb .mp-filters .field { width: 200px; max-width: 100%; }
@@ -865,6 +874,17 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 .bb .paytype:last-of-type { border-bottom: 0; }
 .bb .paytype .field { margin-top: 4px; }
 
+/* A coach who is also a parent (Batch 33): the question after a coach logs in on the coach website. */
+.bb .os-icon { width: 48px; height: 48px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-soft-text); display: grid; place-items: center; margin-bottom: 14px; }
+.bb .os-list { list-style: none; margin: 4px 0 22px; padding: 0; display: grid; gap: 10px; }
+.bb .os-list li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; }
+.bb .os-list li svg { flex: none; margin-top: 3px; color: var(--primary); }
+.bb .os-btns { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .bb .os-btns { flex-direction: column-reverse; }
+  .bb .os-btns .btn { width: 100%; justify-content: center; }
+}
+
 /* Two-step sign-in (Batch 28): setup steps, the QR code and the setup key. */
 .bb .mfa-steps { display: flex; gap: 6px 14px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-3); }
 .bb .mfa-steps li { display: flex; align-items: center; gap: 6px; }
@@ -914,6 +934,17 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 .bb .stu-join { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--primary-tint); color: var(--text-2); font-size: 13px; line-height: 1.4; max-width: 520px; }
 .bb .stu-join .ic { flex: none; margin-top: 2px; color: var(--primary-text); }
 
+/* BladeBook Support (Batch 28): the FAQ, the form and sent. */
+.bb .sup-stack { display: grid; gap: 16px; }
+.bb .sup-q { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.bb .sup-q:first-child { padding-top: 0; }
+.bb .sup-q:last-child { border-bottom: 0; padding-bottom: 0; }
+.bb .sup-q__q { font-size: 16px; font-weight: 700; margin: 0 0 6px; color: var(--text); }
+.bb .sup-q__a { color: var(--text-2); line-height: 1.5; }
+.bb .sup-q__a .numlist { margin: 6px 0; }
+.bb .sup-cta { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.bb .sup-link { display: block; text-align: center; margin-top: 10px; }
+
 
 :root { --sp-bg: #E9E3D8; --sp-text: #1E292D; --sp-text-2: #46524F; --sp-line: #D2C7B5; --sp-link: #0E6C68; }
 html, body { margin: 0; background: var(--sp-bg); }
@@ -936,7 +967,7 @@ html, body { margin: 0; background: var(--sp-bg); }
       <div class="seg seg--block" role="group"><button type="button" class="seg__opt is-on" data-act="signupBizSame" data-arg='[0]' aria-pressed="true">Use my login email</button><button type="button" class="seg__opt" data-act="signupBizSame" data-arg='[1]' aria-pressed="false">Use a different email</button></div>
       <div class="input input--readonly"><span class="input__val">dana.whitfield@gmail.com</span><span class="badge badge--success"><svg class="ic " width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Verified</span></div><div class="hint">Same as your login email, so no extra check is needed.</div>
     </div>
-    <div class="grid2"><div class="field"><label class="label" for="su-phone">Phone <span class="label__opt">Optional</span></label><input id="su-phone" class="ctl" type="tel" value="(205) 555-0142" data-bind="profile.phone"></div><div class="field"><label class="label" for="su-tz">Time zone</label><select id="su-tz" class="ctl" data-bind="profile.tz"><option value="Eastern — New York">Eastern — New York</option><option value="Central — Chicago" selected>Central — Chicago</option><option value="Mountain — Denver">Mountain — Denver</option><option value="Pacific — Los Angeles">Pacific — Los Angeles</option><option value="Eastern — Toronto">Eastern — Toronto</option></select></div></div>
+    <div class="grid2"><div class="field"><label class="label" for="su-phone">Phone</label><input id="su-phone" class="ctl" type="tel" value="(205) 555-0142" data-bind="profile.phone"><div class="hint">Families see it only if you switch it on in your profile.</div></div><div class="field"><label class="label" for="su-tz">Time zone</label><select id="su-tz" class="ctl" data-bind="profile.tz"><option value="Eastern — New York">Eastern — New York</option><option value="Central — Chicago" selected>Central — Chicago</option><option value="Mountain — Denver">Mountain — Denver</option><option value="Pacific — Los Angeles">Pacific — Los Angeles</option><option value="Eastern — Toronto">Eastern — Toronto</option></select></div></div>
     <div class="fieldset"><div class="label">Currency</div><div class="seg seg--block" role="group"><button type="button" class="seg__opt is-on" data-act="signupCurrency" data-arg='[0]' aria-pressed="true">USD</button><button type="button" class="seg__opt" data-act="signupCurrency" data-arg='[1]' aria-pressed="false">CAD</button></div><div class="hint">Chosen once. Every lesson is priced in it.</div></div>
     <div class="field"><label class="label" for="su-instr">How families pay you</label><textarea id="su-instr" class="ctl ctl--area" rows="3" data-bind="profile.instructions">Venmo @dana-skates, or cash at the rink. Please pay within a week of the lesson.</textarea><div class="hint">Included in payment reminders. BladeBook doesn’t take payments itself.</div></div>
     <div class="fieldset"><div class="label">Payment types <span class="label__opt">Optional</span></div><div class="paytype"><div class="toggle-row"><div class="toggle-row__text"><div class="toggle-row__label">Cash</div><div class="toggle-row__sub">Families can pay you in cash at the rink.</div></div><button type="button" class="switch is-on" role="switch" aria-checked="true" aria-label="Cash" data-act="payTypeToggle" data-arg='[&quot;cash&quot;]'><span class="switch__knob"></span></button></div></div><div class="paytype"><div class="toggle-row"><div class="toggle-row__text"><div class="toggle-row__label">Venmo</div><div class="toggle-row__sub">Shown to approved families, and a choice when you mark a lesson paid.</div></div><button type="button" class="switch is-on" role="switch" aria-checked="true" aria-label="Venmo" data-act="payTypeToggle" data-arg='[&quot;onVenmo&quot;]'><span class="switch__knob"></span></button></div><div class="field"><label class="label" for="su-venmo">Venmo handle</label><input id="su-venmo" class="ctl" type="text" value="@dana-skates" data-bind="profile.venmo" placeholder="@handle"></div></div><div class="paytype"><div class="toggle-row"><div class="toggle-row__text"><div class="toggle-row__label">Cash App</div><div class="toggle-row__sub">Off. Your handle is kept; switching it back on asks you to check it’s still right.</div></div><button type="button" class="switch" role="switch" aria-checked="false" aria-label="Cash App" data-act="payTypeToggle" data-arg='[&quot;onCashapp&quot;]'><span class="switch__knob"></span></button></div><div class="field"><label class="label" for="su-cashapp">Cash App handle <span class="label__opt">Optional</span></label><input id="su-cashapp" class="ctl" type="text" value="$danaskates" data-bind="profile.cashapp" placeholder="$cashtag"></div></div><div class="paytype"><div class="toggle-row"><div class="toggle-row__text"><div class="toggle-row__label">PayPal</div><div class="toggle-row__sub">Add your handle, then switch it on.</div></div><button type="button" class="switch" role="switch" aria-checked="false" aria-label="PayPal" data-act="payTypeToggle" data-arg='[&quot;onPaypal&quot;]'><span class="switch__knob"></span></button></div><div class="field"><label class="label" for="su-paypal">PayPal handle <span class="label__opt">Optional</span></label><input id="su-paypal" class="ctl" type="text" value="" data-bind="profile.paypal" placeholder="paypal.me/you"></div></div><div class="hint">Switch on each way families can pay you. You can change these any time from your profile.</div></div>

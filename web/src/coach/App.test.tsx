@@ -1,7 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { fakes } from '../test/fakeAuth';
+import { fakes, MFA_CODE } from '../test/fakeAuth';
 import { App } from './App';
 import type { Profile } from './api';
 
@@ -335,4 +335,291 @@ test('opening the plain address starts at sign-in, signed out, even after a coac
   render(<App />);
   expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
   expect(fakes.coach.token).toBeNull();
+});
+
+// ------------------------------------------------- the 60-minute sign-in (ADR-023 d6, amended 2026-12-01; Batch 20)
+
+const MINUTE = 60_000;
+const READY: Profile = { ...PENDING, businessEmail: 'lessons@dana.com', pendingBusinessEmail: null, codeWorks: true };
+
+/** Today, its students and the profile, all answering. */
+function todayServer() {
+  vi.stubGlobal('fetch', vi.fn((url: string) => url === '/api/coach/students' ? json(200, { active: [], pending: [] })
+    : url === '/api/coach/today' ? json(200, TODAY) : json(200, READY)));
+}
+
+/** The auth_time inside the fake sign-in's token, in milliseconds. */
+const authTime = () => (JSON.parse(atob(fakes.coach.token!.split('.')[1]!)) as { auth_time: number }).auth_time * 1000;
+
+test('5 minutes before the hour, Stay signed in? asks for the password; Not now closes it and leaves the coach signed in', async () => {
+  fakes.coach.signedInAs('dana@gmail.com', Date.now() - 56 * MINUTE);
+  window.location.hash = '#/today';
+  todayServer();
+  render(<App />);
+
+  const box = await screen.findByRole('dialog', { name: 'Stay signed in?' });
+  expect(within(box).getByText('Your sign-in runs out in 4 minutes. Enter your password to stay signed in. Your changes are kept.')).toBeInTheDocument();
+  expect(within(box).getByText('Warning: several wrong passwords will sign you out, and your changes won’t be saved.')).toBeInTheDocument();
+  expect(within(box).getByText('For dana@gmail.com')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: /, Dana$/ })).toBeInTheDocument();   // Today stays behind it
+
+  await userEvent.click(within(box).getByRole('button', { name: 'Not now' }));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(fakes.coach.calls).toEqual([]);
+  expect(fakes.coach.token).not.toBeNull();
+});
+
+test('the password in Stay signed in? signs in afresh, restarting the 60 minutes, on the same page', async () => {
+  const before = Date.now() - 57 * MINUTE;
+  fakes.coach.signedInAs('dana@gmail.com', before);
+  window.location.hash = '#/today';
+  todayServer();
+  render(<App />);
+
+  const box = await screen.findByRole('dialog', { name: 'Stay signed in?' });
+  await userEvent.click(within(box).getByRole('button', { name: 'Stay signed in' }));
+  expect(within(box).getByText('Enter your password.')).toBeInTheDocument();
+  await userEvent.type(within(box).getByLabelText('Password'), 'wrong');
+  await userEvent.click(within(box).getByRole('button', { name: 'Stay signed in' }));
+  expect(await within(box).findByText('That email and password don’t match. Check them and try again.')).toBeInTheDocument();
+  expect(within(box).getByLabelText('Password')).toHaveValue('');
+
+  await userEvent.type(within(box).getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(within(box).getByRole('button', { name: 'Stay signed in' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(fakes.coach.calls).toEqual(['confirmPassword dana@gmail.com', 'confirmPassword dana@gmail.com']);
+  expect(authTime()).toBeGreaterThan(before + 50 * MINUTE);
+  expect(screen.getByRole('heading', { name: /, Dana$/ })).toBeInTheDocument();
+  expect(window.location.hash).toBe('#/today');
+});
+
+test('the clock is looked at again when the tab comes back: the warning, then Sign in again at 60 minutes', async () => {
+  const start = Date.now();
+  fakes.coach.signedInAs('dana@gmail.com', start - 50 * MINUTE);
+  window.location.hash = '#/today';
+  todayServer();
+  render(<App />);
+  await screen.findByRole('heading', { name: /, Dana$/ });
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    vi.setSystemTime(start + 6 * MINUTE);
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    const warn = await screen.findByRole('dialog', { name: 'Stay signed in?' });
+    expect(within(warn).getByText(/runs out in 4 minutes/)).toBeInTheDocument();
+    await userEvent.click(within(warn).getByRole('button', { name: 'Not now' }));
+
+    // Closed for the warning, but not for the end: at 60 minutes it asks again, with Log out in place of Not now.
+    vi.setSystemTime(start + 11 * MINUTE);
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    const over = await screen.findByRole('dialog', { name: 'Sign in again' });
+    expect(within(over).getByText('Your sign-in has run out. Enter your password to carry on. Your changes are kept.')).toBeInTheDocument();
+    expect(within(over).queryByRole('button', { name: 'Not now' })).not.toBeInTheDocument();
+    await userEvent.click(within(over).getByRole('button', { name: 'Log out' }));
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+    expect(fakes.coach.token).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('a request refused past 60 minutes keeps the schedule editor and its edits; the password lets the coach carry on', async () => {
+  fakes.coach.signedInAs('dana@gmail.com');
+  window.location.hash = '#/schedule/weekly';
+  const MORNING = { seq: 1, name: 'Morning ice', startTime: '06:00', endTime: '08:00', lessonMinutes: 30, priceMinor: 5000, maxSkaters: 1,
+    iceType: 'BFSC_FREESTYLE', days: [1, 3], off: {} };
+  let previews = 0;
+  vi.stubGlobal('fetch', vi.fn((url: string) => {
+    if (url === '/api/coach/students') return json(200, { active: [], pending: [] });
+    if (url === '/api/coach/schedule') return json(200, { scheduleVersion: 1, exists: true, templates: [MORNING] });
+    if (url === '/api/coach/schedule/temps') return json(200, []);
+    if (url === '/api/coach/schedule/preview') {
+      previews += 1;
+      return previews === 1 ? json(401, { error: 'SIGN_IN_AGAIN', message: 'Please sign in again.' })
+        : json(200, { cancel: [], reprice: [], kept: [], checkedIn: [], families: 0, big: [] });
+    }
+    return json(200, READY);
+  }));
+  render(<App />);
+
+  await screen.findByRole('heading', { name: 'Edit Morning ice' });
+  await userEvent.clear(screen.getByLabelText(/^Name/));
+  await userEvent.type(screen.getByLabelText(/^Name/), 'Dawn ice');
+  await userEvent.click(screen.getByRole('button', { name: /Review changes/ }));
+
+  const box = await screen.findByRole('dialog', { name: 'Sign in again' });
+  expect(fakes.coach.calls).toEqual([]);   // not signed out
+  await userEvent.type(within(box).getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(within(box).getByRole('button', { name: 'Sign in again' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+  // The refused request isn't resent: back to editing, the edit is still there, and Review works with the new sign-in.
+  await userEvent.click(screen.getAllByRole('button', { name: /Back/ })[0]!);
+  expect(await screen.findByRole('heading', { name: 'Edit Dawn ice' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: /Review changes/ }));
+  expect(await screen.findByRole('button', { name: 'Accept & save' })).toBeInTheDocument();
+  expect(window.location.hash).toBe('#/schedule/weekly');
+});
+
+test('the third wrong password in Sign in again signs the coach out, saying why (I33)', async () => {
+  fakes.coach.signedInAs('dana@gmail.com', Date.now() - 61 * MINUTE);
+  window.location.hash = '#/today';
+  todayServer();
+  render(<App />);
+
+  const box = await screen.findByRole('dialog', { name: 'Sign in again' });
+  for (let i = 0; i < 3; i += 1) {
+    await userEvent.type(within(box).getByLabelText('Password'), 'wrong');
+    await userEvent.click(within(box).getByRole('button', { name: 'Sign in again' }));
+    if (i < 2) await within(box).findByText('That email and password don’t match. Check them and try again.');
+  }
+  expect(await screen.findByText('You were signed out after too many wrong passwords. Your changes weren’t saved.')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+  expect(fakes.coach.token).toBeNull();
+});
+
+// ------------------------------------------------------------------ two-step sign-in (Batch 28a)
+
+test('with two-step sign-in on, Log in asks for the app’s code after the password; a wrong code clears the boxes', async () => {
+  fakes.coach.mfa.add('dana@gmail.com');
+  window.location.hash = '#/login';
+  todayServer();
+  render(<App />);
+  await userEvent.type(await screen.findByLabelText('Login email'), 'dana@gmail.com');
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+
+  expect(await screen.findByRole('heading', { name: 'Enter your sign-in code' })).toBeInTheDocument();
+  expect(screen.getByText('Lost your phone?')).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Ask BladeBook Support' })).toHaveAttribute('href', '#/support'); // Batch 28b
+  expect(fakes.coach.token).toBeNull();
+  await userEvent.type(screen.getByLabelText('Code'), '111111');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByText('That code didn’t work. Type the code the app shows now. Each one only lasts 30 seconds.')).toBeInTheDocument();
+  expect(screen.getByLabelText('Code')).toHaveValue('');
+
+  await userEvent.type(screen.getByLabelText('Code'), MFA_CODE);
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByRole('heading', { name: /, Dana$/ })).toBeInTheDocument();
+  expect(fakes.coach.calls).toEqual(['signIn dana@gmail.com', 'confirmSignInCode 111111', `confirmSignInCode ${MFA_CODE}`]);
+});
+
+test('Back to log in from the code step starts again with the password', async () => {
+  fakes.coach.mfa.add('dana@gmail.com');
+  window.location.hash = '#/login';
+  render(<App />);
+  await userEvent.type(await screen.findByLabelText('Login email'), 'dana@gmail.com');
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Back to log in' }));
+  expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Password')).toHaveValue('');
+});
+
+test('Profile → Account turns two-step sign-in on: the password, the QR code and key, then the app’s first code', async () => {
+  fakes.coach.signedInAs('dana@gmail.com');
+  window.location.hash = '#/profile/account';
+  vi.stubGlobal('fetch', vi.fn((url: string) => url === '/api/coach/students' ? json(200, { active: [], pending: [] }) : json(200, PENDING)));
+  render(<App />);
+  expect(await screen.findByText('Off')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Turn on' }));
+
+  let dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByRole('heading', { name: 'Turn on two-step sign-in' })).toBeInTheDocument();
+  expect(dialog.getByText('You need an authenticator app')).toBeInTheDocument();
+  await userEvent.type(dialog.getByLabelText('Your password'), 'Right-pw1');
+  await userEvent.click(dialog.getByRole('button', { name: 'Continue' }));
+
+  dialog = within(await screen.findByRole('dialog'));
+  expect(await dialog.findByRole('heading', { name: 'Add BladeBook to the app' })).toBeInTheDocument();
+  expect(dialog.getByRole('img', { name: 'QR code to add BladeBook to your authenticator app' })).toBeInTheDocument();
+  expect(dialog.getByRole('link', { name: 'Open in my authenticator app' }).getAttribute('href')).toMatch(/^otpauth:\/\/totp\/BladeBook:/);
+  expect(dialog.getByText('TEST KEY')).toBeInTheDocument();
+  await userEvent.click(dialog.getByRole('button', { name: 'I’ve added it' }));
+
+  expect(dialog.getByRole('heading', { name: 'Type the code the app shows' })).toBeInTheDocument();
+  await userEvent.type(dialog.getByLabelText('Code'), '111111');
+  await userEvent.click(dialog.getByRole('button', { name: 'Turn on' }));
+  expect(await dialog.findByText('That code didn’t match. Check you added BladeBook from this page, then type the newest code.')).toBeInTheDocument();
+  expect(fakes.coach.mfa.has('dana@gmail.com')).toBe(false);
+
+  await userEvent.type(dialog.getByLabelText('Code'), MFA_CODE);
+  await userEvent.click(dialog.getByRole('button', { name: 'Turn on' }));
+  expect(await screen.findByText('Two-step sign-in is on. Next time you log in, you’ll be asked for a code from the app.')).toBeInTheDocument();
+  expect(fakes.coach.mfa.has('dana@gmail.com')).toBe(true);
+  expect(screen.getByText('On')).toBeInTheDocument();
+  // Cognito doesn't record when (owner, 2026-12-07): no date.
+  expect(screen.queryByText(/On since/)).not.toBeInTheDocument();
+  expect(fakes.coach.calls).toEqual(['confirmPassword dana@gmail.com', 'startMfa dana@gmail.com', 'finishMfa 111111', `finishMfa ${MFA_CODE}`]);
+});
+
+test('turning it off asks for the password and a code (owner, 2026-12-07); a wrong code leaves it on', async () => {
+  fakes.coach.signedInAs('dana@gmail.com');
+  fakes.coach.mfa.add('dana@gmail.com');
+  window.location.hash = '#/profile/account';
+  vi.stubGlobal('fetch', vi.fn((url: string) => url === '/api/coach/students' ? json(200, { active: [], pending: [] }) : json(200, PENDING)));
+  render(<App />);
+  expect(await screen.findByText('On')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Turn off' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Turn off two-step sign-in?' }));
+  await userEvent.type(dialog.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.type(dialog.getByLabelText('Code from your authenticator app'), '111111');
+  await userEvent.click(dialog.getByRole('button', { name: 'Turn off' }));
+  expect(await dialog.findByText('That code didn’t work. Type the code the app shows now. Each one only lasts 30 seconds.')).toBeInTheDocument();
+  expect(fakes.coach.mfa.has('dana@gmail.com')).toBe(true);
+
+  await userEvent.type(dialog.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.type(dialog.getByLabelText('Code from your authenticator app'), MFA_CODE);
+  await userEvent.click(dialog.getByRole('button', { name: 'Turn off' }));
+  expect(await screen.findByText('Two-step sign-in is off. You’ll log in with your password only.')).toBeInTheDocument();
+  expect(fakes.coach.mfa.has('dana@gmail.com')).toBe(false);
+  expect(screen.getByText('Off')).toBeInTheDocument();
+});
+
+test('with two-step sign-in on, Stay signed in? asks for the code too; a wrong code isn’t a wrong password', async () => {
+  fakes.coach.signedInAs('dana@gmail.com', Date.now() - 57 * MINUTE);
+  fakes.coach.mfa.add('dana@gmail.com');
+  window.location.hash = '#/today';
+  todayServer();
+  render(<App />);
+  const box = await screen.findByRole('dialog', { name: 'Stay signed in?' });
+  const code = await within(box).findByLabelText('Code from your authenticator app');
+  for (let i = 0; i < 3; i++) {
+    await userEvent.type(within(box).getByLabelText('Password'), 'Right-pw1');
+    await userEvent.type(code, '111111');
+    await userEvent.click(within(box).getByRole('button', { name: 'Stay signed in' }));
+    expect(await within(box).findByText('That code didn’t work. Type the code the app shows now. Each one only lasts 30 seconds.')).toBeInTheDocument();
+  }
+  // Three wrong codes: still signed in (only wrong passwords count, I33).
+  expect(fakes.coach.token).not.toBeNull();
+  await userEvent.type(within(box).getByLabelText('Password'), 'Right-pw1');
+  await userEvent.type(code, MFA_CODE);
+  await userEvent.click(within(box).getByRole('button', { name: 'Stay signed in' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  expect(fakes.coach.calls.at(-1)).toBe(`confirmPassword dana@gmail.com ${MFA_CODE}`);
+});
+
+test('Log in links to BladeBook Support, whose form is sent signed out and ends on sent (Batch 28b)', async () => {
+  window.location.hash = '#/login';
+  const fetch = vi.fn(() => json(202, { status: 'received' }));
+  vi.stubGlobal('fetch', fetch);
+  render(<App />);
+  expect(await screen.findByRole('link', { name: 'BladeBook Support' })).toHaveAttribute('href', '#/support');
+
+  window.location.hash = '#/support';
+  expect(await screen.findByRole('heading', { name: 'BladeBook Support' })).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('link', { name: 'Ask BladeBook Support' }));
+  expect(await screen.findByRole('heading', { name: 'Turn off two-step sign-in' })).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('First name'), 'Dana');
+  await userEvent.type(screen.getByLabelText('Last name'), 'Whitfield');
+  await userEvent.type(screen.getByLabelText('Login email'), 'dana@example.com');
+  await userEvent.type(screen.getByLabelText('How many students do you have?'), '24');
+  await userEvent.type(screen.getByLabelText('One student’s name'), 'Mia Chen');
+  await userEvent.type(screen.getByLabelText('Last 4 digits of your phone number'), '0142');
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+  expect(await screen.findByRole('heading', { name: 'Thanks. We’ve got your request.' })).toBeInTheDocument();
+  expect(window.location.hash).toBe('#/support/sent');
+  expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe('/api/coach/support-tickets');
 });

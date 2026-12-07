@@ -867,6 +867,80 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 
 .bb .bk-share__retry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
 
+/* Family two-step sign-in (Batch 35), copied from the coach's (Batch 28): setup steps, the QR code and the setup key. */
+.bb .mfa-steps { display: flex; gap: 6px 14px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-3); }
+.bb .mfa-steps li { display: flex; align-items: center; gap: 6px; }
+.bb .mfa-steps li span { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-weight: var(--w-bold); background: var(--surface-2); color: var(--text-3); font-size: 11px; }
+.bb .mfa-steps li.is-now { color: var(--text); font-weight: var(--w-bold); }
+.bb .mfa-steps li.is-now span { background: var(--primary); color: var(--on-primary); }
+.bb .mfa-steps li.is-done span { background: var(--primary-soft); color: var(--primary-soft-text); }
+.bb .mfa-need { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-sm); background: var(--primary-tint); color: var(--primary-soft-text); }
+.bb .mfa-need div { display: flex; flex-direction: column; gap: 2px; }
+.bb .mfa-need span { color: var(--text-2); }
+.bb .mfa-scan { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 16px; align-items: start; }
+.bb .mfa-qr { width: 148px; height: 148px; border: 1px solid var(--border); border-radius: var(--r-sm); }
+.bb .mfa-how { margin: 0 0 8px; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.bb .mfa-key { border: 1px solid var(--border); border-radius: var(--r-sm); padding: 10px 14px; }
+.bb .mfa-key summary { cursor: pointer; font-weight: var(--w-bold); color: var(--link); }
+.bb .mfa-key__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 6px; }
+.bb .mfa-key__row code { font-size: 15px; letter-spacing: .04em; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .bb .mfa-scan { grid-template-columns: minmax(0, 1fr); justify-items: center; } }
+.bb .mfa-phone { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.bb .mfa-key .fine { margin: 0; }
+
+/* A coach who is also a parent (Batch 33): the question after a coach logs in on the family website. */
+.bb .os-icon { width: 48px; height: 48px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-soft-text); display: grid; place-items: center; margin-bottom: 14px; }
+.bb .os-list { list-style: none; margin: 4px 0 22px; padding: 0; display: grid; gap: 10px; }
+.bb .os-list li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; }
+.bb .os-list li svg { flex: none; margin-top: 3px; color: var(--primary); }
+.bb .os-btns { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .bb .os-btns { flex-direction: column-reverse; }
+  .bb .os-btns .btn { width: 100%; justify-content: center; }
+}
+
+/* Payments, the family's Pay page (Batch 34). */
+.bb .pay-sec { margin-bottom: 18px; }
+.bb .pay-sec__head > div { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.bb .pay-sec__head .h2 { margin: 0; }
+.bb .pay-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 72px; gap: 12px; align-items: center; padding: 12px 4px; border-top: 1px solid var(--border); }
+.bb .pay-row.is-on { background: var(--primary-tint, var(--primary-soft)); border-radius: 10px; }
+.bb .pay-row__main { display: grid; }
+.bb .pay-row__main small { color: var(--text-3); }
+.bb .pay-row__amt { text-align: right; font-weight: 700; white-space: nowrap; }
+.bb .pay-row--done .pay-row__amt { color: var(--text-3); font-weight: 500; }
+.bb .pay-row__tick input { width: 20px; height: 20px; accent-color: var(--primary); }
+.bb .pay-sec__foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--border); }
+.bb .pay-done { margin-top: 14px; }
+.bb .pay-done summary { cursor: pointer; font-weight: 600; color: var(--text-2); padding: 6px 0; }
+.bb .pay-none { padding: 8px 0; }
+.bb .pay-apps { display: grid; gap: 8px; margin: 14px 0; }
+.bb .pay-app { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; text-align: left; padding: 12px 14px; border: 1px solid var(--border-strong, var(--border)); border-radius: 12px; background: var(--surface, #fff); cursor: pointer; font: inherit; color: var(--text); }
+.bb .pay-app:hover { border-color: var(--primary); }
+.bb .pay-app__name { font-weight: 700; }
+.bb .pay-app__handle { color: var(--text-3); font-size: 13px; grid-row: 2; }
+.bb .pay-app__go { grid-row: 1 / span 2; align-self: center; color: var(--primary); font-weight: 700; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.bb .pay-other { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--border); }
+.bb .pay-other .btn { justify-self: start; }
+.bb .pay-instr { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--text-2); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; margin: 6px 0 10px; }
+@media (max-width: 560px) {
+  .bb .pay-row { grid-template-columns: 24px minmax(0, 1fr) 60px; }
+  .bb .pay-row__status { grid-column: 2; grid-row: 2; }
+}
+.bb .pay-older { background: none; border: 0; padding: 10px 0 0; font: inherit; font-weight: 600; color: var(--primary); cursor: pointer; }
+
+/* BladeBook Support (Batch 28): the FAQ, the form and sent. */
+.bb .sup-stack { display: grid; gap: 16px; }
+.bb .sup-q { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.bb .sup-q:first-child { padding-top: 0; }
+.bb .sup-q:last-child { border-bottom: 0; padding-bottom: 0; }
+.bb .sup-q__q { font-size: 16px; font-weight: 700; margin: 0 0 6px; color: var(--text); }
+.bb .sup-q__a { color: var(--text-2); line-height: 1.5; }
+.bb .sup-q__a .numlist { margin: 6px 0; }
+.bb .sup-cta { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.bb .sup-link { display: block; text-align: center; margin-top: 10px; }
+.bb .sup-note { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 8px; }
+
 html, body { margin: 0; background: #F7F3EC; }
 .demo-bar a { color: inherit; font-weight: 700; }
 </style>
@@ -1951,11 +2025,11 @@ const invsFromMe = () => state.invites.filter(i => i.from === state.me.name);
 const invLink = (id, label, v = 'primary') => `<a class="btn btn--${v} btn--sm" href="${href('invite')}"${actAttr('invOpen', [id])}><span>${label}</span></a>`;
 
 /* ---------- shells ---------- */
-const NAV_ACTIVE = [['Home', 'home'], ['Book a lesson', 'book'], ['My bookings', 'bookings'], ['Profile', 'profile']];
+const NAV_ACTIVE = [['Home', 'home'], ['Book a lesson', 'book'], ['My bookings', 'bookings'], ['Payments', 'payments'], ['Profile', 'profile']];  // Payments: Batch 34 (owner, 2026-12-03)
 const NAV_PENDING = [['Home', 'home'], ['Profile', 'profile']];
 const CLIENT_SECTION = s => ({
   home: 'Home', book: 'Book a lesson', 'book-times': 'Book a lesson', 'book-result': 'Book a lesson',
-  bookings: 'My bookings', recurrence: 'My bookings', payments: 'My bookings',
+  bookings: 'My bookings', recurrence: 'My bookings', payments: 'Payments',
   profile: 'Profile', invite: 'Home',
 }[s] || 'Home');
 
@@ -2065,7 +2139,8 @@ SCREENS.login = () => authShell(card(`
   ${INP('ac-login-email', 'Email', 'auth.email', { type: 'email' })}
   ${INP('ac-login-pw', 'Password', 'auth.pw', { type: 'password', placeholder: '••••••••' })}
   <div class="fine"><a class="link" href="${href('forgot')}">Forgot/change password</a></div>
-  ${B('Log in', 'primary', 'acLogin', { block: true, lg: true })}`),
+  ${B('Log in', 'primary', 'acLogin', { block: true, lg: true })}
+  <a class="link sup-link" href="${href('support')}">BladeBook Support</a>`),
   help('First time here?', `You need a code from your coach to sign up. <a class="link" href="${href('signup')}">Sign up with a coach code</a>.`));
 
 SCREENS.forgot = () => {
@@ -2225,7 +2300,7 @@ SCREENS.home = () => {
         ${acCoachCards()}
         ${card(`<div class="quick">
           ${[['Book a lesson', 'calendar', href('book')], ['My bookings', 'list', href('bookings')], ['Profile', 'user', href('profile')], ['Payments', 'card', href('payments')]]
-            .map(([t, i, h]) => `<a class="quick__item" href="${h}"><span class="quick__icon">${ic(i, 18)}</span><span>${t}</span>${t === 'Payments' ? '<small>Phase 2</small>' : ''}</a>`).join('')}
+            .map(([t, i, h]) => `<a class="quick__item" href="${h}"><span class="quick__icon">${ic(i, 18)}</span><span>${t}</span></a>`).join('')}
         </div>`, { title: 'Go to' })}
       </div>
     </div>`, { width: 'wide' });
@@ -2302,6 +2377,7 @@ SCREENS.profile = () => {
         : `<button type="button" class="addrow" data-act="acAddStart">${ic('plus', 16)}Add a skater</button>`}`,
       { title: 'Skaters', sub: multi || kids.some(k => !acKidCoaches(k).length) ? 'Everyone in your family who skates, and the coaches they’re with.' : `Everyone who takes lessons with Coach ${esc(coachFirst())}.`, pad: false })}
     ${acCoachesCard()}
+    ${famMfaCard()}
     <div class="actions"><div></div><div class="actions__r">${B('Log out', 'ghost', 'acLogout')}${B('Save', 'primary', 'acSave')}</div></div>`);
 };
 
@@ -2344,20 +2420,6 @@ SCREENS.invite = () => {
       : row(`<span class="roundicon roundicon--ok">${ic('check', 16)}</span>${rowTitle('No clashes', `Nothing else is booked for ${kf} at ${inv.series ? 'these times' : 'that time'}.`)}`), { title: 'Clashes', sub: `Checked against ${kf}’s other lessons, with any coach.` })}
     <div class="actions"><div>${B('Decline', 'secondary', 'invDecline')}</div><div class="actions__r">${B('Go ahead', 'primary', 'invGo', { lg: true, iconR: 'arrowR' })}</div></div>
     <p class="fine">Going ahead adds ${kf} to ${inv.series ? `all ${plural(ls.length, 'lesson')}` : 'the lesson'} now.</p>`);
-};
-
-/* ================= Payments (Phase 2) ================= */
-SCREENS.payments = () => {
-  const p = state.profile, unpaid = myLessons().filter(l => isPast(l) && l.pay === 'UNPAID');
-  const total = unpaid.reduce((s, l) => s + l.price, 0);
-  const handles = payShown(p);
-  return shell(`
-    ${pageHead('Payments', 'Lessons Coach ' + esc(coachFirst()) + ' hasn’t marked paid yet.', badge('Phase 2', 'neutral'), crumb('home', 'Home'))}
-    ${banner('info', 'Coming in Phase 2', 'This page isn’t in the first release. BladeBook doesn’t take payments: you pay Coach ' + esc(coachFirst()) + ' directly, and they mark the lesson paid.')}
-    <div class="stats">${stat('Not marked paid', money(total), plural(unpaid.length, 'lesson'), 'card')}${stat('Skaters', String(myActiveKids().length), myActiveKids().map(k => esc(firstName(k.name))).join(' & '), 'users')}${stat('Notice period', `${p.notice} hours`, 'Late cancels may be charged', 'clock')}</div>
-    ${card(unpaid.length ? `<div class="ac-tablewrap"><table class="table"><thead><tr><th>Skater</th><th>Lesson</th><th>Attendance</th><th class="r">Amount</th></tr></thead><tbody>${unpaid.map(l => `<tr><td><span class="cellname">${avatar(initials(nameOf(l)), 'sm')}${esc(nameOf(l))}</span></td><td>${dDow(l.iso)} · ${fmtT(l.t)}</td><td>${statusBadge(l)}</td><td class="r money">${money(l.price)}</td></tr>`).join('')}</tbody></table></div>`
-      : `<div class="pempty"><span class="pempty__icon">${ic('check', 22)}</span><b>All paid</b><span class="muted">Nothing is waiting to be marked paid.</span></div>`, { title: 'Not marked paid', pad: false })}
-    ${card(`<p class="ac-instr">${esc(p.instructions)}</p>${handles.length ? `<div class="ac-contact">${handles.map(([k, v]) => `<span>${ic('card', 14)}${k}${v ? ' ' + esc(v) : ''}</span>`).join('')}</div>` : ''}`, { title: `How to pay Coach ${esc(coachFirst())}` })}`, { width: 'wide' });
 };
 
 /* ================= modals ================= */
@@ -2485,7 +2547,6 @@ PRESETS.push(
   { id: 'ClientProfileNoCoach', file: 'profile-skater-no-coach', group: 'Profile', title: 'Profile — skater not with a coach yet', note: 'New (amended 2026-11-06). After Add skater with “None of my coaches yet”: Lily shows “Not with a coach yet” and her share code. She isn’t in Book a lesson’s skater list, can’t be invited, and shows as Not available among Your skaters when sharing a lesson. She doesn’t make the family “waiting” (item i).', setup: st => { st.screen = 'profile'; Object.assign(acUi(), { adding: true, newName: 'Lily Chen', newMinor: 0, newOrg: 0, newNum: '3407715', newCoaches: [], newNone: true }); ACTIONS.acAddSkater(); } },
   { id: 'ClientProfileAddCoachNewSkater', file: 'profile-add-coach-new-skater', group: 'Profile', title: 'Profile — add a coach for a skater with no coach', note: 'New (ADR-025 d2, amended 2026-11-06). Lily was added with no coach. Grace adds Coach Marcus Lee (6P2D-NB4Y) and Lily appears like any existing skater, with no “Also with” line; Grace ticks her. The hint under the list says how to bring in a skater who isn’t listed. On Send, Lily waits for Coach Marcus alone.', setup: st => { st.screen = 'profile'; Object.assign(acUi(), { adding: true, newName: 'Lily Chen', newMinor: 0, newOrg: 0, newNum: '3407715', newCoaches: [], newNone: true }); ACTIONS.acAddSkater(); st.flash = ''; const lily = st.students.find(k => k.name === 'Lily Chen'); Object.assign(acUi(), { coachAdding: true, coachCode: '6P2D-NB4Y', coachKids: [lily.id] }); } },
   { id: 'ClientProfilePending', file: 'profile-pending', group: 'Profile', title: 'Profile — waiting for approval', note: 'New. The same profile for a family still waiting; this is most of what they can see.', setup: st => { acAsSarah(st); st.screen = 'profile'; } },
-  { id: 'ClientPayments', file: 'payments', group: 'Phase 2', title: 'Payments', note: 'New, Phase 2. Lessons the coach hasn’t marked paid, with the coach’s payment instructions; BladeBook doesn’t take payments.', setup: st => { st.screen = 'payments'; } },
 );
 
 ;
@@ -3218,6 +3279,370 @@ PRESETS.push(
   { id: 'ClientRecurrenceShared', file: 'recurrence-shared', group: 'My bookings', title: 'Change a repeating lesson — shared', note: 'New (B4, owner 2026-11-09; ADR-031 d9). Mia’s Mondays are shared with Ella, who is still invited, so only “Cancel all future lessons” is offered. End it earlier and Make it less frequent come back once no lesson still to come is shared.', setup: st => { bkSel(st, 's1', [['2026-10-19', 570]]); Object.assign(st.ui.book, { repeat: true, every: 1, until: '2026-11-16', share: 'ELL-3HTVP' }); ACTIONS.bkBook(); const a = bkArrangements().find(x => x.sid === 's1' && x.dow === 1 && x.t === 570); ACTIONS.bkRecOpen(a.key); } },
   { id: 'ClientRecurrenceLate', file: 'recurrence-late', group: 'My bookings', title: 'Change a repeating lesson — a late lesson', note: 'New (B9, owner 2026-11-09). It’s Wednesday at 6:00 PM and Grace cancels Mia’s Thursdays with Coach Ben. Tomorrow’s 4:15 PM is less than 24 hours away, so the warning names it and the list marks it late. MVP says “may incur”; nothing is charged.', setup: st => { NOW_MIN = 18 * 60; bkSel(st, 's1', [['2026-10-15', 975, 'ben']]); Object.assign(st.ui.book, { coach: 'ben', repeat: true, every: 1, until: '2026-11-19' }); ACTIONS.bkBook(); const a = bkArrangements().find(x => x.sid === 's1' && x.dow === 4 && x.t === 975); ACTIONS.bkRecOpen(a.key); st.ui.bk.rec.mode = 2; go('recurrence'); } },
   { id: 'ClientRecurrence', file: 'recurrence', group: 'My bookings', title: 'Change a repeating lesson', note: 'Redesigned from Forest ClientRecurrence: Mia’s Wednesdays at 6:30 reduced to every 2 weeks, with every affected date previewed as kept or cancelled.', setup: st => { const a = bkArrangements().find(x => x.sid === 's1' && x.dow === 3 && x.t === 390); ACTIONS.bkRecOpen(a.key); st.ui.bk.rec.mode = 1; st.ui.bk.rec.interval = 2; } },
+);
+
+;
+/* Family two-step sign-in: multi-factor authentication (MFA) with an authenticator app (Batch 35; ADR-MASTER §2, amended
+   2026-12-03). Copied from the coach's (coach/screens-profile-mfa.js, Batch 28): a Signing in card on Profile, the same
+   three setup steps, and turning it off. The code at log-in is client/screens-other-side.js's login-code page, which now
+   serves every family that turns it on.
+
+   Words: "two-step sign-in", not "MFA". It's optional. It belongs to the account in Cognito, so for a family who also
+   coaches it's one setting: turning it on or off here does the same on the coach website. Cognito has no backup codes;
+   a lost phone goes through BladeBook Support (Batch 28). Static designs. */
+
+const FAM_MFA_KEY = 'KRUG S4ZA NBSW Y3DP EBLW 64TM MQQH';
+/** A drawn stand-in for the QR code (the real one encodes otpauth://totp/BladeBook:<login email>?secret=…). */
+function famMfaQr() {
+  const n = 25, cell = 6, finder = (x, y) => (x < 7 && y < 7) || (x >= n - 7 && y < 7) || (x < 7 && y >= n - 7);
+  let rects = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    let on;
+    if (finder(x, y)) { const fx = x < 7 ? x : x - (n - 7), fy = y < 7 ? y : y - (n - 7); on = fx === 0 || fx === 6 || fy === 0 || fy === 6 || (fx >= 2 && fx <= 4 && fy >= 2 && fy <= 4); }
+    else on = (hash('fam' + x * 29 + y * 13) % 100) < 46;
+    if (on) rects += `<rect x="${x * cell}" y="${y * cell}" width="${cell}" height="${cell}"/>`;
+  }
+  return `<svg class="mfa-qr" viewBox="-12 -12 ${n * cell + 24} ${n * cell + 24}" role="img" aria-label="QR code to add BladeBook to your authenticator app"><rect x="-12" y="-12" width="${n * cell + 24}" height="${n * cell + 24}" fill="#fff"/><g fill="#1E292D">${rects}</g></svg>`;
+}
+const famMfaUi = () => (state.ui.famMfa ??= { on: false, step: 0, wrong: false, since: 'Oct 14' });
+
+/* ================= Profile: the Signing in card ================= */
+function famMfaCard() {
+  const u = famMfaUi();
+  return card(row(`<span class="roundicon">${ic('phone', 16)}</span>${rowTitle(`Two-step sign-in ${u.on ? badge('On', 'success', 'check') : badge('Off', 'neutral')}`,
+    u.on ? `On since ${u.since}. When you log in, you type your password and then a code from your authenticator app.`
+      : 'Optional. Ask for a code from an app on your phone as well as your password, so nobody can log in with your password alone.')}`,
+    u.on ? B('Turn off', 'secondary', 'famMfaOffAsk', { sm: true }) : B('Turn on', 'secondary', 'famMfaStart', { sm: true }), { cls: 'row--boxed' }),
+    { title: 'Signing in', sub: `You log in with ${esc(state.me.email)}. To change your password, use Forgot/change password on Log in.` });
+}
+
+/* ================= Turning it on ================= */
+const FAM_MFA_STEPS = ['Check it’s you', 'Add to the app', 'Type a code'];
+const famMfaSteps = i => `<ol class="mfa-steps">${FAM_MFA_STEPS.map((t, k) => `<li class="${k < i ? 'is-done' : k === i ? 'is-now' : ''}"><span>${k < i ? ic('check', 12) : k + 1}</span>${t}</li>`).join('')}</ol>`;
+MODALS.famMfaSetup = () => {
+  const u = famMfaUi();
+  if (u.step === 0) return `
+  ${famMfaSteps(0)}
+  <h2 class="h2">Turn on two-step sign-in</h2>
+  <p class="fine">Each time you log in, you’ll type your password and then a 6-digit code from an app on your phone.</p>
+  <div class="mfa-need">${ic('phone', 18)}<div><b>You need an authenticator app</b><span>Google Authenticator or Microsoft Authenticator are free from your phone’s app store. Install one first.</span></div></div>
+  ${INP('fam-mfa-pw', 'Your password', 'ui.famMfa.pw', { type: 'password', hint: `For ${esc(state.me.email)}` })}
+  <p class="fine">Also a coach on BladeBook? It’s the same setting there: your coach website will ask for the code too.</p>
+  <div class="dialog__actions">${B('Cancel', 'secondary', 'closeModal')}${B('Continue', 'primary', 'famMfaNext', { iconR: 'arrowR' })}</div>`;
+  if (u.step === 1) return `
+  ${famMfaSteps(1)}
+  <h2 class="h2">Add BladeBook to the app</h2>
+  <div class="mfa-scan">${famMfaQr()}<div class="mfa-scan__how">
+    <ol class="mfa-how"><li>Open the authenticator app.</li><li>Tap <b>+</b> or <b>Add account</b>.</li><li>Choose <b>Scan a QR code</b> and point your phone at this code.</li></ol>
+    <div class="mfa-phone"><span class="muted-sm">On your phone now?</span>${B('Open in my authenticator app', 'secondary', '', { sm: true })}</div></div></div>
+  <details class="mfa-key"${u.showKey ? ' open' : ''}><summary>Can’t scan it? Type a key instead</summary>
+    <div class="mfa-key__row"><code class="mono">${FAM_MFA_KEY}</code>${B('Copy', 'ghost', '', { sm: true, icon: 'copy' })}</div>
+    <p class="fine">In the app, choose <b>Enter a setup key</b> and name it BladeBook. The key works like a password, so don’t share it.</p></details>
+  <div class="dialog__actions">${B('Back', 'secondary', 'famMfaBack')}${B('I’ve added it', 'primary', 'famMfaNext', { iconR: 'arrowR' })}</div>`;
+  return `
+  ${famMfaSteps(2)}
+  <h2 class="h2">Type the code the app shows</h2>
+  <p class="fine">The app now lists <b>BladeBook</b> with a 6-digit code. Type it here to finish. The code changes every 30 seconds; any code it shows now works.</p>
+  ${u.wrong ? banner('danger', 'That code didn’t match. Check you added BladeBook from this page, then type the newest code.') : ''}
+  ${codeBoxes(u.wrong ? ['', '', '', '', '', ''] : ['3', '0', '7', '1', '', ''])}
+  <div class="dialog__actions">${B('Back', 'secondary', 'famMfaBack')}${B('Turn on', 'primary', 'famMfaOn')}</div>`;
+};
+
+/* ================= Turning it off ================= */
+MODALS.famMfaOff = () => `
+  <div class="dialog__icon dialog__icon--danger">${ic('lock', 22)}</div>
+  <h2 class="h2">Turn off two-step sign-in?</h2>
+  <p class="fine">You’ll log in with your password only. To confirm, type a code from your authenticator app.</p>
+  ${codeBoxes(['', '', '', '', '', ''])}
+  <p class="fine">Also a coach on BladeBook? This turns it off on your coach website too. Turning it on again gives you a new code to add.</p>
+  <div class="dialog__actions">${B('Keep it on', 'secondary', 'closeModal')}${B('Turn off', 'danger', 'famMfaOffDo')}</div>`;
+
+Object.assign(ACTIONS, {
+  famMfaStart() { Object.assign(famMfaUi(), { step: 0, wrong: false, pw: '', showKey: false }); state.modal = { kind: 'famMfaSetup' }; },
+  famMfaNext() { const u = famMfaUi(); u.step = Math.min(2, u.step + 1); u.wrong = false; },
+  famMfaBack() { const u = famMfaUi(); u.step = Math.max(0, u.step - 1); u.wrong = false; },
+  famMfaOn() { famMfaUi().on = true; state.modal = null; state.flash = 'Two-step sign-in is on. Next time you log in, you’ll be asked for a code from the app.'; },
+  famMfaOffAsk() { state.modal = { kind: 'famMfaOff' }; },
+  famMfaOffDo() { famMfaUi().on = false; state.modal = null; state.flash = 'Two-step sign-in is off. You’ll log in with your password only.'; },
+});
+
+/* ================= presets ================= */
+const famMfaAt = (st, o) => { st.screen = 'profile'; st.ui.famMfa = { on: false, step: 0, wrong: false, since: 'Oct 14', ...o }; };
+PRESETS.push(
+  { id: 'ClientProfileMfaOff', file: 'profile-mfa-off', group: 'Profile', title: 'Profile — two-step sign-in off', note: 'New 2026-12-06 (Batch 35; ADR-MASTER §2, amended 2026-12-03). The Signing in card at the foot of Profile: two-step sign-in is optional for families, as for coaches, and starts off. Static design.', setup: st => famMfaAt(st, {}) },
+  { id: 'ClientMfaSetup1', file: 'mfa-setup-1-password', group: 'Profile', title: 'Turn on two-step sign-in — 1 · check it’s you', note: 'New 2026-12-06 (Batch 35). As the coach’s (Batch 28): what it means, the app needed, and the password. A family who also coaches is told it’s the same setting on the coach website (one Cognito account).', setup: st => { famMfaAt(st, {}); st.modal = { kind: 'famMfaSetup' }; } },
+  { id: 'ClientMfaSetup2', file: 'mfa-setup-2-scan', group: 'Profile', title: 'Turn on two-step sign-in — 2 · add to the app', note: 'New 2026-12-06 (Batch 35). The QR code (a drawn stand-in) from Cognito’s AssociateSoftwareToken, with the key to type instead. Always a new key, so a lost phone’s old code never works again.', setup: st => { famMfaAt(st, { step: 1 }); st.modal = { kind: 'famMfaSetup' }; } },
+  { id: 'ClientMfaSetup3', file: 'mfa-setup-3-code', group: 'Profile', title: 'Turn on two-step sign-in — 3 · type a code', note: 'New 2026-12-06 (Batch 35). The first code proves the app was set up (VerifySoftwareToken); only then is it turned on.', setup: st => { famMfaAt(st, { step: 2 }); st.modal = { kind: 'famMfaSetup' }; } },
+  { id: 'ClientMfaSetupWrong', file: 'mfa-setup-3-wrong', group: 'Profile', title: 'Turn on two-step sign-in — wrong code', note: 'New 2026-12-06 (Batch 35). The code didn’t match, so it stays off.', setup: st => { famMfaAt(st, { step: 2, wrong: true }); st.modal = { kind: 'famMfaSetup' }; } },
+  { id: 'ClientMfaOn', file: 'profile-mfa-on', group: 'Profile', title: 'Profile — two-step sign-in on', note: 'New 2026-12-06 (Batch 35). Back on Profile with the confirmation; the card shows On since today, and Turn off.', setup: st => { famMfaAt(st, { on: true }); st.flash = 'Two-step sign-in is on. Next time you log in, you’ll be asked for a code from the app.'; } },
+  { id: 'ClientMfaOff', file: 'mfa-off', group: 'Profile', title: 'Turn off two-step sign-in', note: 'New 2026-12-06 (Batch 35). Always confirms, with a current code. Lost the phone? That’s BladeBook Support, not this box.', setup: st => { famMfaAt(st, { on: true }); st.modal = { kind: 'famMfaOff' }; } },
+);
+
+;
+/* A coach who is also a parent (Batch 33; FeatureDecriptions/Coach Who Is Also a Parent.md; ADR-023 d10, amended
+   2026-11-30). The family website's half: a coach signs in here with their coach email and password, the family API
+   answers 403, and instead of signing out the website asks whether they're also signing up as a skater.
+   Yes signs in again with the note (Cognito ClientMetadata) so the post-authentication trigger adds the Client group;
+   the website refreshes its token, the family API answers NO_ACCOUNT, and family sign-up opens, signed in.
+   Also here: the code step on the family log-in, for a coach who turned two-step sign-in on (question 6, 2026-11-30).
+   Since Batch 35 (owner, 2026-12-03) any family can turn it on under Profile, so this step serves every family with it on.
+
+   The question only shows after a correct password (and code), so it tells a stranger nothing about which emails
+   belong to coaches. No link to the coach website (owner, 2026-11-26). */
+
+/** Whoever just logged in: the email typed on Log in. */
+const osWho = () => state.auth.email || '';
+const osUi = () => (state.ui.os ??= { again: false, wrong: false, fromCoach: false, refused: false });
+/** A banner above the card in an authShell page, so the existing pages are drawn unchanged beneath it. */
+const osAbove = (html, b) => html.replace('<div class="wcol">', `<div class="wcol">${b}`);
+
+/* ================= The question ================= */
+SCREENS['coach-ask'] = () => authShell(card(`
+  <div class="os-icon">${ic('users', 24)}</div>
+  <h1 class="h1">Are you a coach also signing up for BladeBook as a skater?</h1>
+  <p class="lede">You logged in as <b>${esc(osWho())}</b>, which has a coach account. This website is for families booking lessons.</p>
+  <ul class="os-list">
+    <li>${ic('check', 16)}<span><b>Yes</b>: type your password once more, then add your coach codes and your skaters, like any family.</span></li>
+    <li>${ic('lock', 16)}<span>Same email and password here and on your coach website. Your coach account doesn’t change.</span></li>
+  </ul>
+  <div class="os-btns">${B('No, log out', 'secondary', 'osNo', { lg: true })}${B('Yes, sign up as a skater', 'primary', 'osYes', { lg: true, iconR: 'arrowR' })}</div>`),
+  help('Booking with yourself?', 'Add your own coach code at the next step. Your skater then waits for your approval on the Students page, like any other family’s.'),
+  { ctx: 'For families', right: '' });
+
+/* ================= Yes: sign in again, with the note ================= */
+SCREENS['coach-again'] = () => authShell(card(`
+  <h1 class="h1">Type your password again</h1>
+  <p class="lede">To add a family side to your account, BladeBook logs you in once more.</p>
+  <div class="field"><label class="label" for="os-email">Email</label><input id="os-email" class="ctl" value="${esc(osWho())}" disabled></div>
+  ${INP('os-pw', 'Password', 'ui.os.pw', { type: 'password', placeholder: '••••••••', hint: 'The password you use on your coach website.' })}
+  ${B('Continue', 'primary', 'osAgain', { block: true, lg: true })}
+  <p class="fine center"><a class="link" data-act="osNo">Log out instead</a></p>`),
+  '', { ctx: 'For families', right: '' });
+
+/* ================= The code step on the family log-in (coach accounts with two-step sign-in on) ================= */
+SCREENS['login-code'] = () => {
+  const u = osUi();
+  return authShell(card(`
+  <h1 class="h1">Enter your sign-in code</h1>
+  <p class="lede">Open your authenticator app and type the 6-digit code it shows for <b>BladeBook</b>.</p>
+  ${u.wrong ? banner('danger', 'That code didn’t work. Type the code the app shows now. Each one only lasts 30 seconds.') : ''}
+  <div class="label">Code</div>${codeBoxes(u.wrong ? ['', '', '', '', '', ''] : ['4', '8', '2', '', '', ''])}
+  ${B(u.again ? 'Continue' : 'Log in', 'primary', u.again ? 'osCodeAgain' : 'osCode', { block: true, lg: true })}
+  <p class="fine center">${A_('login', 'Back to log in')}</p>`),
+  help('Why a code?', `Two-step sign-in is on for your account, so BladeBook asks for a code after your password. You turn it on and off under Profile; if you also coach, it’s the same setting on your coach website. Lost your phone? <a class="link" href="${href('support')}">Ask BladeBook Support</a>.`),
+  { right: `Not you? <a class="link" href="${href('login')}">Log in as someone else</a>` });
+};
+
+/* ================= No: logged out, with today's reason ================= */
+const osLogin = SCREENS.login;
+SCREENS.login = () => osUi().refused
+  ? osAbove(osLogin(), banner('info', 'Logged out', 'This sign-in can’t use the family website.'))
+  : osLogin();
+
+/* ================= After Yes: family sign-up, signed in ================= */
+const osSignup = SCREENS.signup;
+SCREENS.signup = () => osUi().fromCoach && (suUi().step || 0) === 0
+  ? osAbove(osSignup().replace(/Already have an account\? <a class="link"[^>]*>Log in<\/a>/, ''), banner('success', 'You can now sign up as a family', 'Add the codes of the coaches your skaters take lessons with, then your details and your skaters. You won’t need a new password.'))
+  : osSignup();
+
+Object.assign(ACTIONS, {
+  osNo() { Object.assign(osUi(), { refused: true, again: false }); state.authed = false; go('login'); },
+  osYes() { Object.assign(osUi(), { again: true, wrong: false }); go('coach-again'); },
+  osAgain() { go('login-code'); },
+  osCode() { osUi().wrong = false; go('coach-ask'); },
+  osCodeAgain() { Object.assign(osUi(), { again: false, fromCoach: true }); suUi(); state.ui.su.step = 0; go('signup'); },
+});
+
+/* ================= presets ================= */
+/** The presets' sample: Coach Dana, logging in on the family website. The pages show whatever email was typed. */
+const osAsDana = st => { st.auth.email = 'dana.whitfield@gmail.com'; };
+PRESETS.push(
+  { id: 'ClientLoginCode', file: 'login-code', group: 'Sign in', title: 'Log in — two-step sign-in code (a coach’s account)', note: 'New 2026-12-03 (Batch 33; question 6, owner 2026-11-30). A coach who turned two-step sign-in on is asked for the code on the family website too, after the password. The same Cognito challenge and wording as the coach website’s (Batch 28). Families without a coach account aren’t offered two-step sign-in and never see this page.', setup: st => { st.authed = false; st.screen = 'login-code'; } },
+  { id: 'ClientLoginCodeWrong', file: 'login-code-wrong', group: 'Sign in', title: 'Log in — wrong code', note: 'New 2026-12-03 (Batch 33). A wrong or out-of-date code: the boxes clear.', setup: st => { st.authed = false; st.screen = 'login-code'; st.ui.os = { wrong: true }; } },
+  { id: 'ClientCoachAsk', file: 'coach-ask', group: 'Sign in', title: 'A coach logs in — are you also signing up as a skater?', note: 'New 2026-12-03 (Batch 33). Coach Dana logged in here with her coach email and password. The family API refused the sign-in (403); instead of logging her out, the website keeps the sign-in and asks. It shows only after a correct password (and code), so it reveals nothing to someone guessing emails. No link to the coach website (owner, 2026-11-26).', setup: st => { osAsDana(st); st.authed = false; st.screen = 'coach-ask'; } },
+  { id: 'ClientCoachAgain', file: 'coach-again', group: 'Sign in', title: 'Yes — type your password again', note: 'New 2026-12-03 (Batch 33). Yes logs in again with a note attached (Cognito’s ClientMetadata), which tells the sign-in trigger to add the family side. The email is the one already signed in and can’t be changed. With two-step sign-in on, the code page follows, with Continue instead of Log in, and the note goes with the code too.', setup: st => { osAsDana(st); st.authed = false; st.screen = 'coach-again'; st.ui.os = { again: true }; } },
+  { id: 'ClientCoachNo', file: 'coach-no', group: 'Sign in', title: 'No — logged out', note: 'New 2026-12-03 (Batch 33). No logs out with today’s reason from the family API.', setup: st => { st.authed = false; st.screen = 'login'; st.ui.os = { refused: true }; } },
+  { id: 'ClientCoachSignup', file: 'signup-from-coach', group: 'Sign up', title: 'After Yes — family sign-up, already logged in', note: 'New 2026-12-03 (Batch 33). The trigger added the family side; the website refreshed its token and the family API answered NO_ACCOUNT, so family sign-up opens, logged in, as it does today for a family who logged in before finishing. Step 2 then shows the email locked and asks no password, and the email-code step is skipped (already verified). The feature note says sign-up opens “at the skaters step”; it starts at coach codes here, since a family’s coach codes and details come before its skaters. The owner may rule otherwise.', setup: st => { osAsDana(st); st.authed = true; acSu(st, { first: 'Dana', last: 'Whitfield', email: st.auth.email }); st.ui.os = { fromCoach: true }; } },
+);
+
+;
+/* Payments: the family's Pay page (Batch 34; FeatureDecriptions/Family Pay Buttons.md, owner 2026-12-03).
+   Replaces the Phase 2 Payments page and joins the top navigation. One section per coach, each with its own total and
+   Pay button. Lessons owed or pending have a checkbox, unticked to start; ticking adds to that coach's total.
+   Pay shows the payment types the coach has turned on: an app opens with the amount filled in, and Cash or Other just
+   saves. Either way each ticked lesson is reported paid (reportedAsPaid, reportedVia, reportedPaidAt); only the
+   coach's confirmation marks it paid. A report can be undone for a month after the lesson, until the coach confirms.
+   Static designs with fixed sample rows (today is Wed, Oct 14). */
+
+/* Sample rows. st: OWED, PENDING (not started yet, or attendance not recorded), REPORTED, PAID, WAIVED. */
+const PAY_ROWS = {
+  dana: [
+    { id: 'd1', who: 'Mia', iso: '2026-10-14', t: 390, price: 50, st: 'OWED', sub: 'Present' },
+    { id: 'd2', who: 'Mia', iso: '2026-10-14', t: 1050, price: 50, st: 'PENDING', sub: 'Later today' },
+    { id: 'd3', who: 'Noah', iso: '2026-10-12', t: 960, price: 50, st: 'PENDING', sub: 'Attendance not recorded yet' },
+    { id: 'd4', who: 'Noah', iso: '2026-10-09', t: 960, price: 50, st: 'OWED', sub: 'Cancelled late' },
+    { id: 'd5', who: 'Mia', iso: '2026-10-07', t: 390, price: 50, st: 'OWED', sub: 'No-show' },
+    { id: 'd6', who: 'Mia', iso: '2026-10-05', t: 390, price: 50, st: 'REPORTED', via: 'Cash App', at: 'Oct 6' },
+    { id: 'd7', who: 'Noah', iso: '2026-10-02', t: 960, price: 50, st: 'PAID' },
+    { id: 'd8', who: 'Mia', iso: '2026-09-30', t: 390, price: 50, st: 'WAIVED' },
+  ],
+  ben: [
+    { id: 'b1', who: 'Noah', iso: '2026-10-10', t: 540, price: 60, st: 'OWED', sub: 'Present' },
+    { id: 'b2', who: 'Mia', iso: '2026-10-03', t: 540, price: 60, st: 'PAID' },
+  ],
+};
+const PAY_COACHES = [
+  { key: 'dana', name: 'Dana', full: 'Dana Whitfield', cur: 'USD', notice: 24,
+    apps: [['Venmo', '@dana-skates'], ['PayPal', 'paypal.me/danaskates'], ['Cash App', '$DanaWhitfield']], cash: true,
+    instructions: 'Please pay within a week of the lesson. Cash is fine at the rink.' },
+  { key: 'ben', name: 'Ben', full: 'Ben Ortiz', cur: 'USD', notice: 48, apps: [['Venmo', '@ben-power']], cash: true,
+    instructions: 'Venmo or cash, by the end of the month.' },
+];
+/* The Canadian-dollar sample: a coach charging CAD. Venmo and Cash App are US-only, so they aren't offered. */
+const PAY_CAD = { key: 'elise', name: 'Élise', full: 'Élise Tremblay', cur: 'CAD', notice: 24,
+  apps: [['PayPal', 'paypal.me/elisetremblay'], ['Venmo', '@elise-t'], ['Cash App', '$EliseT']], cash: true,
+  instructions: 'Interac e-transfer to elise.skates@example.com, PayPal, or cash.' };
+const US_ONLY = ['Venmo', 'Cash App'];
+
+const payUi = () => (state.ui.payPage ??= { ticked: [], reported: [], from: '' });
+const payMoney = (n, cur) => cur === 'CAD' ? `CA$${n}` : money(n);
+const payable = r => r.st === 'OWED' || r.st === 'PENDING';
+const payStatus = r => r.st === 'OWED' ? badge('Owed', 'warning') : r.st === 'PENDING' ? badge('Pending', 'neutral', 'clock')
+  : r.st === 'REPORTED' ? badge('Reported paid', 'primary', 'check') : r.st === 'PAID' ? badge('Paid', 'success', 'check') : badge('Waived', 'neutral');
+const payRowsFor = c => (PAY_ROWS[c.key] || []).map(r => payUi().reported.includes(r.id) ? { ...r, st: 'REPORTED', via: payUi().via, at: 'Oct 14' } : r);
+
+function payRow(r, c) {
+  const ticked = payUi().ticked.includes(r.id);
+  const sub = r.st === 'REPORTED' ? `${esc(r.via)} · ${r.at} · <a class="link" data-act="payUndo" data-arg='${esc(JSON.stringify([r.id]))}'>Undo</a>`
+    : r.st === 'PAID' ? `Coach ${esc(c.name)} marked it paid` : r.st === 'WAIVED' ? `Coach ${esc(c.name)} waived it` : esc(r.sub || '');
+  return `<div class="pay-row${payable(r) ? '' : ' pay-row--done'}${ticked ? ' is-on' : ''}">
+    <span class="pay-row__tick">${payable(r) ? `<input type="checkbox" class="check__input" aria-label="Pay for ${esc(r.who)}’s lesson on ${dDow(r.iso)}"${ticked ? ' checked' : ''} data-act="payTick" data-arg='${esc(JSON.stringify([r.id]))}'>` : ''}</span>
+    <span class="pay-row__main"><b>${esc(r.who)} · ${dDow(r.iso)} · ${fmtT(r.t)}</b><small>${sub}</small></span>
+    <span class="pay-row__status">${payStatus(r)}</span>
+    <span class="pay-row__amt money">${payMoney(r.price, c.cur)}</span>
+  </div>`;
+}
+
+function paySection(c) {
+  const rows = payRowsFor(c), open = rows.filter(payable), done = rows.filter(r => !payable(r));
+  const ticked = open.filter(r => payUi().ticked.includes(r.id)), total = ticked.reduce((s, r) => s + r.price, 0);
+  const owed = rows.filter(r => r.st === 'OWED').reduce((s, r) => s + r.price, 0);
+  return card(`
+    <div class="pay-sec__head"><div>${avatar(initials(c.full), '')}<div><h2 class="h2">Coach ${esc(c.full)}</h2>
+      <small class="muted">Owed ${payMoney(owed, c.cur)}${rows.some(r => r.st === 'PENDING') ? ' · plus pending' : ''} · ${c.notice}-hour notice period</small></div></div></div>
+    ${open.length ? open.map(r => payRow(r, c)).join('') : `<p class="muted pay-none">Nothing to pay Coach ${esc(c.name)}.</p>`}
+    <div class="pay-sec__foot"><span>${ticked.length ? `<b>${plural(ticked.length, 'lesson')} · ${payMoney(total, c.cur)}</b>` : '<span class="muted">Tick the lessons you’re paying for.</span>'}</span>
+      ${B(`Pay Coach ${esc(c.name)}${ticked.length ? ` · ${payMoney(total, c.cur)}` : ''}`, 'primary', 'payOpen', { disabled: !ticked.length, args: [c.key] })}</div>
+    ${done.length ? `<details class="pay-done" open><summary>Reported, paid and waived · last 90 days</summary>${done.map(r => payRow(r, c)).join('')}<button type="button" class="link pay-older">Show older</button></details>` : ''}`, { cls: 'pay-sec' });
+}
+
+SCREENS.payments = () => {
+  const u = payUi();
+  return shell(`
+    ${pageHead('Payments', 'What you owe each coach. You pay them directly; BladeBook only keeps track.')}
+    ${u.from ? banner('info', 'From your reminder email', `Mia’s lesson on Wed, Oct 14 at 6:30 AM is ticked. Tick any others you’re paying Coach Dana for too.`) : ''}
+    ${PAY_COACHES.map(paySection).join('')}
+    <p class="fine">Owed: the lesson happened, or was cancelled inside the notice period. Pending: it hasn’t started yet, or the coach hasn’t recorded attendance. You can pay for either. Lessons from before January 1 last year aren’t listed; ask your coach about those. Reported paid: you told the coach you paid; it shows as paid once they confirm.</p>`, { width: 'wide' });
+};
+
+/* ================= Pay: the payment options ================= */
+MODALS.payOptions = m => {
+  const c = m.cad ? PAY_CAD : PAY_COACHES.find(x => x.key === m.coach);
+  const rows = m.cad ? [{ who: 'Mia', iso: '2026-10-13', price: 55 }, { who: 'Mia', iso: '2026-10-06', price: 55 }] : payRowsFor(c).filter(r => payUi().ticked.includes(r.id));
+  const total = rows.reduce((s, r) => s + r.price, 0), amt = payMoney(total, c.cur);
+  const apps = c.apps.filter(([t]) => c.cur !== 'CAD' || !US_ONLY.includes(t));
+  return `
+  <h2 class="h2">Pay Coach ${esc(c.name)} ${amt}</h2>
+  <p class="fine">${plural(rows.length, 'lesson')}: ${rows.map(r => `${esc(r.who)} ${dShort(r.iso)}`).join(', ')}.</p>
+  <div class="pay-apps">${apps.map(([t, h]) => `<button type="button" class="pay-app" data-act="payApp" data-arg='${esc(JSON.stringify([t]))}'>
+    <span class="pay-app__name">${esc(t)}</span><span class="pay-app__handle mono">${esc(h)}</span><span class="pay-app__go">Open with ${amt} ${ic('arrowR', 14)}</span></button>`).join('')}</div>
+  <div class="pay-other"><div class="label">Paid another way?</div>
+    ${c.cash ? CHK('Cash', !!m.cash, 'payOtherTick', ['cash']) : ''}${CHK('Other', !!m.other, 'payOtherTick', ['other'])}
+    ${B('Save', 'secondary', 'payApp', { args: [m.cash ? 'Cash' : 'Other'], disabled: !m.cash && !m.other })}</div>
+  ${c.instructions ? `<div class="pay-instr">${ic('info', 14)}<span><b>Coach ${esc(c.name)}’s note:</b> ${esc(c.instructions)}</span></div>` : ''}
+  <p class="fine">Choosing one tells Coach ${esc(c.name)} you’ve paid for these lessons. They show as paid once Coach ${esc(c.name)} confirms. You can undo it for a month after each lesson.</p>
+  <div class="dialog__actions">${B('Cancel', 'secondary', 'closeModal')}</div>`;
+};
+
+Object.assign(ACTIONS, {
+  payTick(id) { const u = payUi(); u.ticked = u.ticked.includes(id) ? u.ticked.filter(x => x !== id) : [...u.ticked, id]; },
+  payOpen(coach) { state.modal = { kind: 'payOptions', coach }; },
+  payOtherTick(which) { state.modal[which] = !state.modal[which]; },
+  payApp(via) {
+    const u = payUi(), c = PAY_COACHES.find(x => x.key === state.modal.coach) || PAY_COACHES[0];
+    const ids = payRowsFor(c).filter(r => payable(r) && u.ticked.includes(r.id)).map(r => r.id);
+    u.reported = [...u.reported, ...ids]; u.ticked = u.ticked.filter(x => !ids.includes(x)); u.via = via;
+    state.modal = null;
+    state.flash = `Reported to Coach ${c.name}: ${plural(ids.length, 'lesson')} paid by ${via}.${['Cash', 'Other'].includes(via) ? '' : ` ${via} opened with the amount filled in.`}`;
+  },
+  payUndo(id) { const u = payUi(); u.reported = u.reported.filter(x => x !== id); state.flash = 'Report taken back. The lesson is owed again.'; },
+});
+
+/* ================= presets ================= */
+PRESETS.push(
+  { id: 'ClientPay', file: 'payments', group: 'Payments', title: 'Payments', note: 'New 2026-12-03 (Batch 34; FeatureDecriptions/Family Pay Buttons.md). In the top navigation. One section per coach with its own total and Pay button. Owed and pending lessons have a checkbox, unticked to start; a lesson that hasn’t started is Pending and can be paid in advance (owner, 2026-12-03); a late cancellation is owed. Reported, paid and waived lessons from the last 90 days are listed below, with Show older; lessons from before January 1 last year aren’t listed (owner, 2026-12-03). Static design with fixed sample rows.', setup: st => { st.screen = 'payments'; } },
+  { id: 'ClientPayTicked', file: 'payments-ticked', group: 'Payments', title: 'Payments — lessons ticked', note: 'New 2026-12-03. Two of Coach Dana’s lessons ticked: the total and Pay Coach Dana · $100 appear. Coach Ben’s section is separate.', setup: st => { st.screen = 'payments'; st.ui.payPage = { ticked: ['d1', 'd5'], reported: [] }; } },
+  { id: 'ClientPayOptions', file: 'payments-options', group: 'Payments', title: 'Pay — the payment options', note: 'New 2026-12-03. Every payment type Coach Dana turned on. An app opens with the total filled in (no note added, owner 2026-12-03); Cash and Other are checkboxes that just save. Either way the ticked lessons are reported paid the moment it’s chosen; Coach Dana confirms.', setup: st => { st.screen = 'payments'; st.ui.payPage = { ticked: ['d1', 'd5'], reported: [] }; st.modal = { kind: 'payOptions', coach: 'dana' }; } },
+  { id: 'ClientPayReported', file: 'payments-reported', group: 'Payments', title: 'Payments — reported paid', note: 'New 2026-12-03. After choosing Venmo: both lessons show Reported paid · Venmo · Undo, until Coach Dana confirms or a month after the lesson.', setup: st => { st.screen = 'payments'; st.ui.payPage = { ticked: [], reported: ['d1', 'd5'], via: 'Venmo' }; st.flash = 'Reported to Coach Dana: 2 lessons paid by Venmo. Venmo opened with the amount filled in.'; } },
+  { id: 'ClientPayCad', file: 'payments-options-cad', group: 'Payments', title: 'Pay — a coach charging Canadian dollars', note: 'New 2026-12-03 (owner): Venmo and Cash App work in the US only, so a coach charging CAD offers PayPal, Cash and Other, with their own note. Coach Élise Tremblay is a sample for this page only.', setup: st => { st.screen = 'payments'; st.modal = { kind: 'payOptions', coach: 'elise', cad: true }; } },
+  { id: 'ClientPayFromEmail', file: 'payments-from-email', group: 'Payments', title: 'Payments — opened from the reminder email', note: 'New 2026-12-03 (owner, option b). The payment reminder’s Pay Coach Dana button opens this page after log-in, with that lesson ticked; the family can tick others.', setup: st => { st.screen = 'payments'; st.ui.payPage = { ticked: ['d1'], reported: [], from: 'email' }; } },
+);
+
+;
+/* BladeBook Support on the family website (Batch 28; FeatureDecriptions/Support.md, owner 2026-12-03). Signed out.
+   The same FAQ as the coach website's, in family words, and the family's form (sent to api-client). Since Batch 35 any
+   family can turn on two-step sign-in under Profile.
+   Static designs only: the pages aren't wired up in the demo. */
+
+const supShell = (main, aside = '') => authShell(main, aside, { ctx: 'BladeBook Support', right: `<a class="link" href="${href('login')}">Back to log in</a>` });
+const supQ = (q, a) => `<div class="sup-q"><h3 class="sup-q__q">${q}</h3><div class="sup-q__a">${a}</div></div>`;
+
+/* ================= The FAQ ================= */
+SCREENS.support = () => supShell(`<div class="sup-stack">
+  ${card(`<h1 class="h1">BladeBook Support</h1>
+    <p class="lede">Help with logging in to book lessons.</p>`)}
+  ${card(`
+    ${supQ('I forgot my password', `On Log in, choose <b>Forgot/change password</b>. We email a 6-digit code to the address you log in with; type it with a new password. You don’t need to contact us.`)}
+    ${supQ('My password doesn’t work', 'Check Caps Lock and that it’s the email you log in with. After five wrong passwords, wait a few minutes before trying again. Still stuck? Reset it with <b>Forgot/change password</b>.')}
+    ${supQ('The code email hasn’t come', 'Look in spam for an email from BladeBook. Codes last an hour; you can ask for a new one.')}`, { title: 'Password' })}
+  ${card(`
+    <p class="fine sup-note">${ic('info', 14)} Two-step sign-in is optional: it only asks for a code if you turned it on under Profile. If you’re never asked for a code, this part isn’t for you.</p>
+    ${supQ('My codes don’t work', 'Codes depend on your phone’s clock. In your phone’s settings, set the date and time to automatic, then type the newest code. Each one lasts 30 seconds.')}
+    ${supQ('I lost my phone, got a new one, or deleted the authenticator app', 'Without the app you can’t get a code, and BladeBook has no backup codes. Ask us to turn two-step sign-in off (below). Then log in with your password and turn it on again under Profile with your new phone.')}
+    ${supQ('How turning it off works', `<ol class="numlist">
+      <li>Send the form below.</li>
+      <li>We check your details against your account.</li>
+      <li>We email the address you <b>log in with</b> to ask if the request was yours.</li>
+      <li>Reply within 48 hours and we turn two-step sign-in off and sign you out everywhere. No reply in 48 hours and nothing changes; you’d need to send a new request.</li></ol>
+      <p class="fine">We never ask for your password.</p>`)}`, { title: 'Two-step sign-in' })}
+  ${card(`<div class="sup-cta"><div>${rowTitle('Still can’t log in with two-step sign-in?', 'Ask us to turn it off.')}</div>${B('Ask BladeBook Support', 'primary', '', { href: href('support-form') })}</div>`, { cls: 'card--attn' })}</div>`);
+
+/* ================= The form ================= */
+SCREENS['support-form'] = () => supShell(card(`
+  <h1 class="h1">Turn off two-step sign-in</h1>
+  <p class="lede">Tell us who you are so we can find your account. We’ll only ever reply to the email you log in with.</p>
+  <div class="grid2">${INP('sup-first', 'First name', 'ui.sup.first')}${INP('sup-last', 'Last name', 'ui.sup.last')}</div>
+  ${INP('sup-email', 'Email', 'ui.sup.email', { type: 'email', hint: 'The email you log in to BladeBook with.' })}
+  ${INP('sup-skater', 'A skater’s name', 'ui.sup.skater', { hint: 'Any one of the skaters on your account.' })}
+  <div class="grid2">${INP('sup-count', 'How many skaters do you have?', 'ui.sup.count', { type: 'number' })}${INP('sup-phone', 'Last 4 digits of your phone', 'ui.sup.phone', { mono: true, placeholder: '0110', hint: 'The phone number on your BladeBook profile.' })}</div>
+  ${B('Send', 'primary', '', { block: true, lg: true, href: href('support-sent') })}
+  <p class="fine center">This form is for two-step sign-in only. For a password, use <a class="link" href="${href('forgot')}">Forgot/change password</a>.</p>`),
+  help('Why these questions?', 'They help us check the request is really yours before we email you. Nothing changes on your account until you reply to that email.'));
+
+/* ================= Sent ================= */
+SCREENS['support-sent'] = () => supShell(card(`
+  <div class="mailicon">${ic('mail', 26)}</div>
+  <h1 class="h1 center">Thanks. We’ve got your request.</h1>
+  <p class="lede center">If the details match a BladeBook account, you’ll get an email from <b>BladeBook Support</b> at the address that account logs in with, saying what to do next.</p>
+  <p class="fine center">Reply to it within 48 hours to have two-step sign-in turned off. With no reply, nothing changes and you’d need to send a new request.</p>
+  ${B('Back to log in', 'secondary', '', { block: true, href: href('login') })}`, { cls: 'card--center' }));
+
+/* ================= presets ================= */
+const supForm = st => { st.ui.sup = { first: 'Grace', last: 'Chen', email: 'grace.chen@example.com', skater: 'Mia Chen', count: '2', phone: '0110' }; };
+PRESETS.push(
+  { id: 'ClientSupport', file: 'support', group: 'Sign in', title: 'BladeBook Support', note: 'New 2026-12-03 (Batch 28; FeatureDecriptions/Support.md). Signed out, reached from Log in and (once a coach’s account can log in here, Batch 33) Lost your phone? on the code step. Password problems point to Forgot/change password; two-step sign-in problems end in the form. Static design only.', setup: st => { st.authed = false; st.screen = 'support'; } },
+  { id: 'ClientSupportForm', file: 'support-form', group: 'Sign in', title: 'BladeBook Support — the two-step sign-in form', note: 'New 2026-12-03 (owner). A family gives name, the email they log in with, one skater’s name (no Add another skater, owner 2026-12-03), how many skaters, and the last 4 digits of the phone on file. Sent to api-client, saved as a ticket and emailed to the owner. The firewall rate-limits it. Static design only.', setup: st => { st.authed = false; st.screen = 'support-form'; supForm(st); } },
+  { id: 'ClientSupportSent', file: 'support-sent', group: 'Sign in', title: 'BladeBook Support — sent', note: 'New 2026-12-03 (owner). The same message whether or not the email has an account. The support mailbox’s address is decided later. Static design only.', setup: st => { st.authed = false; st.screen = 'support-sent'; } },
 );
 
 ;boot();

@@ -10,35 +10,45 @@ import { Amplify } from 'aws-amplify';
 import {
   autoSignIn,
   confirmResetPassword,
+  confirmSignIn,
   confirmSignUp,
   fetchAuthSession,
+  fetchMFAPreference,
   resendSignUpCode,
   resetPassword,
+  setUpTOTP,
   signIn,
   signOut,
   signUp,
+  updateMFAPreference,
   updatePassword,
+  verifyTOTPSetup,
 } from 'aws-amplify/auth';
 import { cognitoUserPoolsTokenProvider } from 'aws-amplify/auth/cognito';
 import type { Tokens } from '../api/client';
 import type { Auth, SignInResult } from './index';
 import { loadConfig, type Site } from './config';
-import { failure, toFailure } from './errors';
+import { failure, toCodeFailure, toFailure } from './errors';
 import { TabStorage } from './storage';
 
 const SRP = 'USER_SRP_AUTH' as const;
 
-/** Cognito's next steps that mean a second factor (I32: Batch 28 builds MFA; until then, a plain message). */
-const MFA_STEPS = new Set([
-  'CONFIRM_SIGN_IN_WITH_TOTP_CODE', 'CONTINUE_SIGN_IN_WITH_TOTP_SETUP', 'CONFIRM_SIGN_IN_WITH_SMS_CODE',
+/** The authenticator app's code: BladeBook's one second factor (Batch 28a; ADR-MASTER §2). */
+const TOTP_STEP = 'CONFIRM_SIGN_IN_WITH_TOTP_CODE';
+/** Cognito's other second factors, which BladeBook doesn't turn on: a plain message if one ever appears. */
+const OTHER_MFA_STEPS = new Set([
+  'CONTINUE_SIGN_IN_WITH_TOTP_SETUP', 'CONFIRM_SIGN_IN_WITH_SMS_CODE',
   'CONFIRM_SIGN_IN_WITH_EMAIL_CODE', 'CONTINUE_SIGN_IN_WITH_MFA_SELECTION', 'CONTINUE_SIGN_IN_WITH_MFA_SETUP_SELECTION',
   'CONTINUE_SIGN_IN_WITH_EMAIL_SETUP',
 ]);
+/** The name the authenticator app lists the account under. */
+const APP_NAME = 'BladeBook';
 
 function step(next: { signInStep: string }): SignInResult {
   if (next.signInStep === 'DONE') return 'done';
   if (next.signInStep === 'CONFIRM_SIGN_UP') return 'confirm-email';
-  if (MFA_STEPS.has(next.signInStep)) throw failure('MFA');
+  if (next.signInStep === TOTP_STEP) return 'code';
+  if (OTHER_MFA_STEPS.has(next.signInStep)) throw failure('MFA');
   if (next.signInStep === 'RESET_PASSWORD') throw failure('RESET_REQUIRED');
   throw failure('OTHER');
 }
@@ -88,7 +98,7 @@ export function cognitoAuth(site: Site): Auth {
   };
   const idToken = async (forceRefresh = false): Promise<string | null> => (await tokens(forceRefresh))?.id ?? null;
 
-  return {
+  const auth: Auth = {
     ready,
     idToken: () => idToken(),
     tokens: () => tokens(),
@@ -136,14 +146,24 @@ export function cognitoAuth(site: Site): Auth {
       await call(() => updatePassword({ oldPassword, newPassword }));
     },
 
-    async confirmPassword(email, password) {
-      // Signing in again (ADR-023 d4): staged, so a wrong password leaves this tab signed in as it was.
+    async confirmPassword(email, password, code) {
+      // Signing in again (ADR-023 d4): staged, so a wrong password or code leaves this tab signed in as it was. With
+      // two-step sign-in on, the box took the code with the password (one box, both answers; Batch 28a).
       await ready();
       staging = true;
       storage.stage();
       try {
         const r = await signIn({ username: email.trim(), password, options: { authFlowType: SRP } });
-        step(r.nextStep);
+        if (step(r.nextStep) === 'code') {
+          if (!code) throw failure('WRONG_MFA_CODE');
+          let done;
+          try {
+            done = await confirmSignIn({ challengeResponse: code.trim() });
+          } catch (e) {
+            throw toCodeFailure(e);
+          }
+          if (step(done.nextStep) !== 'done') throw failure('OTHER');
+        }
         storage.commit();
       } catch (e) {
         storage.discard();
@@ -152,6 +172,41 @@ export function cognitoAuth(site: Site): Auth {
         staging = false;
       }
       await idToken();
+    },
+
+    async confirmSignInCode(code) {
+      await ready();
+      try {
+        const r = await confirmSignIn({ challengeResponse: code.trim() });
+        if (step(r.nextStep) !== 'done') throw failure('OTHER');
+      } catch (e) {
+        throw toCodeFailure(e);
+      }
+    },
+
+    async mfaOn() {
+      return call(async () => ((await fetchMFAPreference()).enabled ?? []).includes('TOTP'));
+    },
+
+    async startMfa(email) {
+      return call(async () => {
+        const t = await setUpTOTP();
+        return { key: t.sharedSecret, uri: t.getSetupUri(APP_NAME, email.trim()).toString() };
+      });
+    },
+
+    async finishMfa(code) {
+      await ready();
+      try {
+        await verifyTOTPSetup({ code: code.trim() });
+      } catch (e) {
+        throw toCodeFailure(e, true);
+      }
+      await call(() => updateMFAPreference({ totp: 'PREFERRED' }));
+    },
+
+    async turnOffMfa() {
+      await call(() => updateMFAPreference({ totp: 'DISABLED' }));
     },
 
     async signOut() {
@@ -164,4 +219,5 @@ export function cognitoAuth(site: Site): Auth {
       await storage.clear();
     },
   };
+  return auth;
 }

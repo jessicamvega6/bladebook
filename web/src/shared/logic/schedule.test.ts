@@ -6,7 +6,7 @@ import { describe, expect, test } from 'vitest';
 import cases from '../../../../schedule-cases.json';
 import {
   addDays, dateRange, datesBetween, forDate, formatMoney, lessonsOn, oddCentsWarning, parseMoney, problems, range, slots, specialProblems,
-  templateBlocks, tempProblems, weekStart, type Template,
+  onlyIn, runsText, templateBlocks, tempProblems, TIME_OFF_STARTED, weekStart, type Template,
 } from './schedule';
 
 type RawTemplate = Record<string, unknown>;
@@ -115,6 +115,28 @@ describe('time off and special schedules', () => {
     expect(tempProblems('TIME_OFF', '', '2026-10-13', '2026-10-15', [], '2026-10-14', null, null)).toEqual(['The first day off can’t be in the past.']);
     expect(tempProblems('SPECIAL', '', '2026-10-12', '2026-10-15', [], '2026-10-14', 'c', '2026-10-12')).toEqual([]);
     expect(tempProblems('SPECIAL', '', '2026-11-01', '2026-12-02', [], '2026-10-14', null, null)).toEqual(['A special schedule can be at most 31 days.']);
+  });
+
+  test('editing time off: a started one keeps its first day, and its last day can’t move before today (G-30), as the server says', () => {
+    // Started Oct 12, today Oct 14: the first day stays; the last day may come in, but not before today.
+    expect(tempProblems('TIME_OFF', '', '2026-10-12', '2026-10-14', [], '2026-10-14', 'fb', '2026-10-12')).toEqual([]);
+    expect(tempProblems('TIME_OFF', '', '2026-10-15', '2026-10-20', [], '2026-10-14', 'fb', '2026-10-12')).toEqual([TIME_OFF_STARTED]);
+    expect(tempProblems('TIME_OFF', '', '2026-10-12', '2026-10-13', [], '2026-10-14', 'fb', '2026-10-12')).toEqual(['The last day can’t be before today.']);
+    // Starting today counts as started.
+    expect(tempProblems('TIME_OFF', '', '2026-10-15', '2026-10-16', [], '2026-10-14', 'fb', '2026-10-14')).toEqual([TIME_OFF_STARTED]);
+    // Not started: both ends move freely; new time off and special schedules are unchanged.
+    expect(tempProblems('TIME_OFF', '', '2026-10-20', '2026-10-21', [], '2026-10-14', 'tg', '2026-11-22')).toEqual([]);
+    expect(tempProblems('SPECIAL', '', '2026-10-15', '2026-10-16', [], '2026-10-14', 'c', '2026-10-12')).toEqual([]);
+  });
+
+  test('onlyIn gives the dates from today on in one range and not the other, as runs', () => {
+    const tg = { sd: '2026-11-22', ed: '2026-11-28' };
+    expect(onlyIn({ sd: '2026-11-20', ed: '2026-11-26' }, tg, '2026-10-14')).toEqual([['2026-11-20', '2026-11-21']]);
+    expect(onlyIn(tg, { sd: '2026-11-20', ed: '2026-11-26' }, '2026-10-14')).toEqual([['2026-11-27', '2026-11-28']]);
+    expect(onlyIn(tg, { sd: '2026-11-24', ed: '2026-11-25' }, '2026-10-14')).toEqual([['2026-11-22', '2026-11-23'], ['2026-11-26', '2026-11-28']]);
+    expect(onlyIn(tg, { sd: '2026-11-24', ed: '2026-11-25' }, '2026-11-23')).toEqual([['2026-11-23', '2026-11-23'], ['2026-11-26', '2026-11-28']]);
+    expect(onlyIn(tg, tg, '2026-10-14')).toEqual([]);
+    expect(runsText([['2026-11-20', '2026-11-20'], ['2026-11-27', '2026-11-28']])).toBe('Nov 20 and Nov 27 – 28');
   });
 
   test('a special schedule’s blocks are checked once for every date, and a time off on one date stays on that date', () => {

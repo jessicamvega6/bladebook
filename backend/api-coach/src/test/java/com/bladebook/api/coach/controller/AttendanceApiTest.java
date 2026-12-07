@@ -120,7 +120,7 @@ class AttendanceApiTest {
         email = "coach-" + UUID.randomUUID() + "@example.com";
         token = stub.coachToken(email);
         String code = call("POST", "/api/coach/signup", token, "{\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"useLoginEmail\":true,"
-                + "\"coachTimezone\":\"America/Chicago\",\"currency\":\"USD\",\"paymentTypes\":[]}").body().get("coachCode").asString();
+                + "\"phone\":\"(205) 555-0142\",\"coachTimezone\":\"America/Chicago\",\"currency\":\"USD\",\"paymentTypes\":[]}").body().get("coachCode").asString();
         // The coach's ID is the token's subject, as Cognito's would be.
         String coachId = JSON.readTree(java.util.Base64.getUrlDecoder().decode(token.split("\\.")[1])).get("sub").asString();
         dana = new AccessContext(coachId);

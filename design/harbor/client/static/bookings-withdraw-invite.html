@@ -867,6 +867,80 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 
 .bb .bk-share__retry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
 
+/* Family two-step sign-in (Batch 35), copied from the coach's (Batch 28): setup steps, the QR code and the setup key. */
+.bb .mfa-steps { display: flex; gap: 6px 14px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-3); }
+.bb .mfa-steps li { display: flex; align-items: center; gap: 6px; }
+.bb .mfa-steps li span { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-weight: var(--w-bold); background: var(--surface-2); color: var(--text-3); font-size: 11px; }
+.bb .mfa-steps li.is-now { color: var(--text); font-weight: var(--w-bold); }
+.bb .mfa-steps li.is-now span { background: var(--primary); color: var(--on-primary); }
+.bb .mfa-steps li.is-done span { background: var(--primary-soft); color: var(--primary-soft-text); }
+.bb .mfa-need { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-sm); background: var(--primary-tint); color: var(--primary-soft-text); }
+.bb .mfa-need div { display: flex; flex-direction: column; gap: 2px; }
+.bb .mfa-need span { color: var(--text-2); }
+.bb .mfa-scan { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 16px; align-items: start; }
+.bb .mfa-qr { width: 148px; height: 148px; border: 1px solid var(--border); border-radius: var(--r-sm); }
+.bb .mfa-how { margin: 0 0 8px; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.bb .mfa-key { border: 1px solid var(--border); border-radius: var(--r-sm); padding: 10px 14px; }
+.bb .mfa-key summary { cursor: pointer; font-weight: var(--w-bold); color: var(--link); }
+.bb .mfa-key__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0 6px; }
+.bb .mfa-key__row code { font-size: 15px; letter-spacing: .04em; overflow-wrap: anywhere; }
+@media (max-width: 520px) { .bb .mfa-scan { grid-template-columns: minmax(0, 1fr); justify-items: center; } }
+.bb .mfa-phone { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.bb .mfa-key .fine { margin: 0; }
+
+/* A coach who is also a parent (Batch 33): the question after a coach logs in on the family website. */
+.bb .os-icon { width: 48px; height: 48px; border-radius: 50%; background: var(--primary-soft); color: var(--primary-soft-text); display: grid; place-items: center; margin-bottom: 14px; }
+.bb .os-list { list-style: none; margin: 4px 0 22px; padding: 0; display: grid; gap: 10px; }
+.bb .os-list li { display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; }
+.bb .os-list li svg { flex: none; margin-top: 3px; color: var(--primary); }
+.bb .os-btns { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 560px) {
+  .bb .os-btns { flex-direction: column-reverse; }
+  .bb .os-btns .btn { width: 100%; justify-content: center; }
+}
+
+/* Payments, the family's Pay page (Batch 34). */
+.bb .pay-sec { margin-bottom: 18px; }
+.bb .pay-sec__head > div { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.bb .pay-sec__head .h2 { margin: 0; }
+.bb .pay-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 72px; gap: 12px; align-items: center; padding: 12px 4px; border-top: 1px solid var(--border); }
+.bb .pay-row.is-on { background: var(--primary-tint, var(--primary-soft)); border-radius: 10px; }
+.bb .pay-row__main { display: grid; }
+.bb .pay-row__main small { color: var(--text-3); }
+.bb .pay-row__amt { text-align: right; font-weight: 700; white-space: nowrap; }
+.bb .pay-row--done .pay-row__amt { color: var(--text-3); font-weight: 500; }
+.bb .pay-row__tick input { width: 20px; height: 20px; accent-color: var(--primary); }
+.bb .pay-sec__foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--border); }
+.bb .pay-done { margin-top: 14px; }
+.bb .pay-done summary { cursor: pointer; font-weight: 600; color: var(--text-2); padding: 6px 0; }
+.bb .pay-none { padding: 8px 0; }
+.bb .pay-apps { display: grid; gap: 8px; margin: 14px 0; }
+.bb .pay-app { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; text-align: left; padding: 12px 14px; border: 1px solid var(--border-strong, var(--border)); border-radius: 12px; background: var(--surface, #fff); cursor: pointer; font: inherit; color: var(--text); }
+.bb .pay-app:hover { border-color: var(--primary); }
+.bb .pay-app__name { font-weight: 700; }
+.bb .pay-app__handle { color: var(--text-3); font-size: 13px; grid-row: 2; }
+.bb .pay-app__go { grid-row: 1 / span 2; align-self: center; color: var(--primary); font-weight: 700; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.bb .pay-other { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--border); }
+.bb .pay-other .btn { justify-self: start; }
+.bb .pay-instr { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--text-2); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; margin: 6px 0 10px; }
+@media (max-width: 560px) {
+  .bb .pay-row { grid-template-columns: 24px minmax(0, 1fr) 60px; }
+  .bb .pay-row__status { grid-column: 2; grid-row: 2; }
+}
+.bb .pay-older { background: none; border: 0; padding: 10px 0 0; font: inherit; font-weight: 600; color: var(--primary); cursor: pointer; }
+
+/* BladeBook Support (Batch 28): the FAQ, the form and sent. */
+.bb .sup-stack { display: grid; gap: 16px; }
+.bb .sup-q { padding: 14px 0; border-bottom: 1px solid var(--border); }
+.bb .sup-q:first-child { padding-top: 0; }
+.bb .sup-q:last-child { border-bottom: 0; padding-bottom: 0; }
+.bb .sup-q__q { font-size: 16px; font-weight: 700; margin: 0 0 6px; color: var(--text); }
+.bb .sup-q__a { color: var(--text-2); line-height: 1.5; }
+.bb .sup-q__a .numlist { margin: 6px 0; }
+.bb .sup-cta { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.bb .sup-link { display: block; text-align: center; margin-top: 10px; }
+.bb .sup-note { display: flex; gap: 6px; align-items: flex-start; margin: 0 0 8px; }
+
 
 :root { --sp-bg: #E9E3D8; --sp-text: #1E292D; --sp-text-2: #46524F; --sp-line: #D2C7B5; --sp-link: #0E6C68; }
 html, body { margin: 0; background: var(--sp-bg); }
@@ -883,7 +957,7 @@ html, body { margin: 0; background: var(--sp-bg); }
 <header class="sp-bar"><span>BladeBook client website · Harbor · Shared lessons</span><b>Withdraw an invitation</b><span class="sp-bar__note">New. Family A can withdraw an invitation Family B hasn’t answered. Mia’s lessons stay booked as private lessons.</span><nav class="sp-bar__nav"><a href="bookings-shared.html">← My bookings — shared lessons</a><a href="index.html">All pages</a><a href="invite.html">Invitation to share a lesson →</a></nav></header>
 <div class="sp-page"><div class="bb" data-layout="top"><div class="app app--family">
     <header class="nav"><a class="brand" href="home.html"><span class="brand__mark"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 3v9.2c0 1.6 1 2.7 2.7 3.2l5.6 1.7"/><path d="M4 20h16"/><path d="M6.5 20v-2"/><path d="M17.5 20v-2.3"/></svg></span><span class="brand__name">BladeBook</span></a>
-      <nav class="nav__items" aria-label="Main"><a class="nav__item" href="home.html"><span>Home</span></a><a class="nav__item" href="book-calendar.html"><span>Book a lesson</span></a><a class="nav__item is-active" href="bookings.html" aria-current="page"><span>My bookings</span></a><a class="nav__item" href="profile.html"><span>Profile</span></a></nav>
+      <nav class="nav__items" aria-label="Main"><a class="nav__item" href="home.html"><span>Home</span></a><a class="nav__item" href="book-calendar.html"><span>Book a lesson</span></a><a class="nav__item is-active" href="bookings.html" aria-current="page"><span>My bookings</span></a><a class="nav__item" href="payments.html"><span>Payments</span></a><a class="nav__item" href="profile.html"><span>Profile</span></a></nav>
       <a class="nav__user" href="profile.html"><span class="avatar avatar--sm">GC</span><span class="nav__user-text"><b>Grace Chen</b><small>Guardian · 3 coaches</small></span></a></header>
     <main class="main"><div class="page page--narrow">
     <div class="phead"><div class="phead__text"><h1 class="h1">My bookings</h1><p class="lede">Lessons with all your coaches</p></div><div class="phead__actions"><a class="btn btn--primary" href="book-calendar.html"><svg class="ic " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Book a lesson</span></a></div></div>

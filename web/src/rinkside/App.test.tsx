@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { fakes } from '../test/fakeAuth';
+import { fakes, MFA_CODE } from '../test/fakeAuth';
 import type { RinkDay, RinkLesson, RinkSkater } from './api';
 import { App } from './App';
 
@@ -52,6 +52,51 @@ test('signed out, the log-in says what the page does, and logging in shows today
   await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
   expect(await screen.findByText('Mia C.')).toBeInTheDocument();
   expect(fakes.coach.calls).toContain('signIn dana@gmail.com');
+});
+
+test('with two-step sign-in on, the log-in asks for the app’s code, then shows today (Batch 28a)', async () => {
+  fakes.coach.mfa.add('dana@gmail.com');
+  server();
+  render(<App />);
+  await userEvent.type(await screen.findByLabelText('Login email'), 'dana@gmail.com');
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByRole('heading', { name: 'Enter your sign-in code' })).toBeInTheDocument();
+  expect(screen.getByText(/copy the 6-digit code for/)).toBeInTheDocument();
+  // Batch 28b: Lost your phone? opens the coach website's Support page in its own tab.
+  const lost = screen.getByRole('link', { name: 'Ask BladeBook Support' });
+  expect(lost).toHaveAttribute('href', '/coach/#/support');
+  expect(lost).toHaveAttribute('target', '_blank');
+  await userEvent.type(screen.getByLabelText('Code'), '111111');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByText('That code didn’t work. Type the code the app shows now. Each one only lasts 30 seconds.')).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Code'), MFA_CODE);
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByText('Mia C.')).toBeInTheDocument();
+});
+
+test('a page whose offline copy was cleared logs in again, then says it’s saved for no signal; Got it puts it away (G-32)', async () => {
+  // Safari's clearing took the sign-in too; the service worker saved the copy again while the log-in showed.
+  server();
+  render(<App />);
+  await screen.findByRole('heading', { name: 'BladeBook at the rink' });
+  act(() => { sessionStorage.setItem('bb-rinkside-fresh-copy', '1'); window.dispatchEvent(new Event('bb-rinkside-fresh-copy')); });
+  await userEvent.type(screen.getByLabelText('Login email'), 'dana@gmail.com');
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  const banner = (await screen.findByText('Saved for use without signal')).closest('.pbanner') as HTMLElement;
+  expect(banner).toHaveTextContent('Safari clears it after a week without a visit, which also logs you out, so open it with signal before you leave for the rink.');
+  await userEvent.click(within(banner).getByRole('button', { name: 'Got it' }));
+  expect(screen.queryByText('Saved for use without signal')).not.toBeInTheDocument();
+  expect(sessionStorage.getItem('bb-rinkside-fresh-copy')).toBeNull();
+});
+
+test('an everyday visit, its copy already there, says nothing about it', async () => {
+  signedIn();
+  server();
+  render(<App />);
+  await screen.findByText('Mia C.');
+  expect(screen.queryByText('Saved for use without signal')).not.toBeInTheDocument();
 });
 
 test('today shows each lesson: recorded, under way with buttons, later with its start time, and held', async () => {
@@ -290,4 +335,12 @@ test('logging out with check-ins waiting warns, keeps them, and the log-in page 
   await userEvent.click(within(warn).getByRole('button', { name: 'Log out' }));
   expect(await screen.findByText('1 check-in waiting on this phone')).toBeInTheDocument();
   expect(screen.getByText('Saved before you logged out. They send after you log in.')).toBeInTheDocument();
+});
+
+test('the log-in links to the coach website\'s BladeBook Support, in its own tab (Batch 28b)', async () => {
+  server();
+  render(<App />);
+  const link = await screen.findByRole('link', { name: 'BladeBook Support' });
+  expect(link).toHaveAttribute('href', '/coach/#/support');
+  expect(link).toHaveAttribute('target', '_blank');
 });

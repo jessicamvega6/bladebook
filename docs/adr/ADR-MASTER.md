@@ -101,8 +101,8 @@ bladebook/
   it, runs it report-only in dev until a click-through of every page reports nothing, then enforces
   it. Anything new from another site needs the policy changed on purpose. *Built 2026-11-20 (17c), with
   `manifest-src`, `worker-src` and `frame-src 'none'` spelled out too (`infra/lib/website.ts`). Production
-  enforces it; dev runs it report-only. The three sign-in screens reported nothing; the signed-in pages
-  are clicked through once Batch 18's real sign-in works on AWS, and dev then enforces it. The font is
+  enforces it; dev ran it report-only. The three sign-in screens reported nothing (2026-11-20), then every
+  signed-in page of both websites and rinkside (2026-12-03, Batch 30c, G-49), and dev enforces it too. The font is
   `@fontsource/figtree` (pinned), imported by `web/src/shared/styles/fonts.css`.*
 - **Scheduler rules** are one per job, pinned to the launch timezone (`America/Chicago`, Central; owner, 2026-11-17, I7) with
   Scheduler's IANA timezone support. A second timezone is one more rule per job; the data
@@ -348,7 +348,7 @@ archiver reads them.
 | `firstName`, `lastName` | Required |
 | `loginEmail` | The Cognito username |
 | `businessEmail` | Optional; stored as `loginEmail` when blank. **A different address must be confirmed by a link** (BladeBook's own email, not Cognito's) before it is used; the link opens a page the coach confirms on, so a mail scanner can't confirm it. The link carries a random token that works once and lasts 3 days; Resend issues a new one and the old one stops working (owner, 2026-11-12). Each pending address is held on the profile in `pendingBusinessEmails` (address → `tokenHash`, the token's SHA-256 hash, and `expiresAt`); the coach signs in to confirm, through `api-coach` like every coach route (ADR-016, 2026-11-12). **The `CODE#` item is written only once the coach has a confirmed business email**, or at once if the coach uses the login email, so no family email is sent without a confirmed `Reply-To` (ADR-016, 2026-11-06). On a change, the current confirmed address stays in use until the new one is confirmed, and then becomes `businessEmail` (*amended 2026-11-16, Batch 14; the owner kept this over the design's "choose it and Save", G-41*). The other confirmed addresses are kept in `confirmedBusinessEmails`, and every change to the list is conditioned on `businessEmailsVersion`, so a link works once (ADR-016, 2026-11-16). The address list and what the coach is told are product (`FeatureDecriptions/Coach Sign Up` and `FeatureDecriptions/C_Coach Profile.md`, "Business email"). |
-| `phone` | |
+| `phone` | **Required** at sign-up and can't be cleared (owner, 2026-12-03; ADR-016). Shown to families only while `displayPhoneToClients` is on |
 | `coachTimezone` | IANA, required |
 | `currency` | `USD` \| `CAD`, default `USD`; not changeable in MVP |
 | `requiredNoticeHours` | Default **24**; not on the sign-up form; not editable in MVP |
@@ -1199,7 +1199,11 @@ happens (§18).
 
 - **A no-show keeps its seat**, `UNPAID`, until the coach marks it paid or waived. It is owed at
   its **share of the lesson price**.
-- **The missed-lesson fee is 0 in MVP** and nothing is charged for a late cancellation.
+- **The missed-lesson fee is 0 in MVP** ~~and nothing is charged for a late cancellation~~. *Amended 2026-12-06
+  (owner; ADR-015): from Batch 36 a family's late cancellation may be charged at the skater's seat price, at the
+  coach's discretion: it's unpaid on the coach's Payments page (and the family's, Batch 34) until marked paid or waived.
+  The wording stays "may incur". In-time cancellations of any kind, and time off, are never charged. Every
+  cancellation, late or not, is listed on the Lessons page's Cancelled tab, apart from its Attendance tab.*
 - Chargeable from Phase 2: a line is charged only when `cancelledBy = CLIENT` **and**
   `noticeHours < requiredNoticeHours` **and** `missedLessonFeeMinor > 0`, from any screen; a
   no-show is charged too. In a shared lesson the leaver owes their share of the fee.
@@ -1449,7 +1453,9 @@ never sent.
 - **The coach website warns before 60 minutes run out** and keeps unsaved work, above all in the
   schedule editor.
 - MFA is available to coaches. *Built in Batch 28, after a design (owner, 2026-11-20, I32); Batch 18 signs in without
-  it.*
+  it.* *Built 2026-12-07 (Batch 28a): turning it on and off in Profile → Account, and the code at every log-in and
+  sign-in again; turning it off asks for the password and a code (owner, 2026-12-07).* *Amended 2026-12-03 (owner): **families too**, optional as for coaches, by authenticator app. Built in Batch 35,
+  after Batch 28, from the same setup and code steps; lost phones go through BladeBook Support.*
 - **A family's login email can't be changed**, and a family changes its password through "Forgot/change password" on
   the log-in page; only the coach's Profile → Account has Change password (owner, 2026-11-20, I32).
 - Queued rinkside check-ins wait across a sign-out and send after the next sign-in **by the same
@@ -1589,6 +1595,7 @@ same coach (held by `LinkedSkater` and the ownership condition).
 | Rate, client sign-up, coach-code lookup, share-code lookup and `/share-check` | **20 per 5 minutes** per address |
 | Rate, Cognito sign-up and sign-in | **10 per 5 minutes** per address, scoped down to Cognito requests (e.g. on `x-amzn-cognito-operation-name`) |
 | Rate, `/health` | Its own rule; number set when built |
+| Rate, BladeBook Support's form (both APIs) | **10 per 10 minutes** per address, its own counter. *Owner, 2026-12-07: 5 per 5 minutes; AWS WAF can't count below 10, so built as the same rate over 10 minutes (Batch 28b).* |
 
 - The account-takeover-prevention managed rule group is not used.
 - **Production runs every rule in count mode for the first two weeks after launch**, then, after

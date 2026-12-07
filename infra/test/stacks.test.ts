@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { SUPPORT_TICKET_ATTRIBUTES } from '../lib/tenant-roles.ts';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { Match } from 'aws-cdk-lib/assertions';
@@ -116,20 +117,20 @@ describe('websites', () => {
     assert.equal(robotsHeaders(dev.app).length, 2);
     assert.equal(robotsHeaders(prod.app).length, 0);
   });
-  test('a strict Content Security Policy: report-only in dev until every page is clicked through, enforced in production (I17)', () => {
+  test('a strict Content Security Policy, enforced in dev and production; report-only stays available (I17, G-49)', () => {
     const policies = (t: typeof dev.app) => Object.values(t.findResources('AWS::CloudFront::ResponseHeadersPolicy'))
       .map((r) => r.Properties.ResponseHeadersPolicyConfig);
-    for (const p of policies(prod.app)) {
+    for (const p of [...policies(prod.app), ...policies(dev.app)]) {
       assert.equal(p.SecurityHeadersConfig.ContentSecurityPolicy.ContentSecurityPolicy, contentSecurityPolicy('us-east-1'));
       assert.equal(p.SecurityHeadersConfig.ContentSecurityPolicy.Override, true);
+      assert.ok(!(p.CustomHeadersConfig?.Items ?? []).some((i: { Header: string }) => i.Header === 'Content-Security-Policy-Report-Only'));
     }
-    for (const p of policies(dev.app)) {
+    const reporting = build({ ...testDev, csp: 'report-only' }).app;
+    for (const p of policies(reporting)) {
       assert.equal(p.SecurityHeadersConfig.ContentSecurityPolicy, undefined);
       const h = p.CustomHeadersConfig.Items.find((i: { Header: string }) => i.Header === 'Content-Security-Policy-Report-Only');
       assert.equal(h.Value, contentSecurityPolicy('us-east-1'));
     }
-    const enforced = build({ ...testDev, csp: 'enforce' }).app;
-    for (const p of policies(enforced)) assert.ok(p.SecurityHeadersConfig.ContentSecurityPolicy);
     const csp = contentSecurityPolicy('us-east-1');
     assert.equal(csp, "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
       + "connect-src 'self' https://cognito-idp.us-east-1.amazonaws.com; manifest-src 'self'; worker-src 'self'; frame-src 'none'; "
@@ -192,22 +193,31 @@ describe('firewall (ADR-019)', () => {
     dev.app.resourceCountIs('AWS::WAFv2::WebACL', 0);
   });
   const prodAcl = Object.values(prod.app.findResources('AWS::WAFv2::WebACL'))[0]?.Properties;
-  test('production: the origin rule, three managed groups and five rate rules, counting at first', () => {
+  test('production: the origin rule, three managed groups and six rate rules, counting at first', () => {
     const rules = prodAcl.Rules as Array<Record<string, any>>;
-    assert.equal(rules.length, 9);
+    assert.equal(rules.length, 10);
     const limits = Object.fromEntries(
       rules.filter((r) => r.Statement.RateBasedStatement).map((r) => [r.Name, r.Statement.RateBasedStatement.Limit]),
     );
     assert.deepEqual(limits, { 'rate-all-api': 1000, 'rate-all-cognito': 1000, 'rate-public-lookups': 20,
-      'rate-cognito-auth': 10, 'rate-health': 100 });
+      'rate-cognito-auth': 10, 'rate-health': 100, 'rate-support': 10 });
     for (const r of rules) {
       if (r.Statement.ManagedRuleGroupStatement) assert.deepEqual(r.OverrideAction, { Count: {} });
       else assert.deepEqual(r.Action, { Count: {} });
     }
   });
   const rule = (name: string) => (prodAcl.Rules as Array<Record<string, any>>).find((r) => r.Name === name)!;
+  test('the support form has its own counter: 10 per address every 10 minutes, the owner\'s 5 per 5 (Batch 28b)', () => {
+    const r = rule('rate-support').Statement.RateBasedStatement;
+    assert.equal(r.EvaluationWindowSec, 600);
+    assert.match(JSON.stringify(r.ScopeDownStatement), /\/support-tickets/);
+    assert.ok(!JSON.stringify(rule('rate-public-lookups')).includes('support-tickets'));
+    for (const r2 of (prodAcl.Rules as Array<Record<string, any>>)) {
+      if (r2.Name !== 'rate-support' && r2.Statement.RateBasedStatement) assert.equal(r2.Statement.RateBasedStatement.EvaluationWindowSec, 300, r2.Name);
+    }
+  });
   test('the API\'s rate rules count the visitor\'s address from CloudFront\'s header; Cognito\'s the connecting address', () => {
-    for (const name of ['rate-all-api', 'rate-public-lookups', 'rate-health']) {
+    for (const name of ['rate-all-api', 'rate-public-lookups', 'rate-health', 'rate-support']) {
       const r = rule(name).Statement.RateBasedStatement;
       assert.equal(r.AggregateKeyType, 'FORWARDED_IP', name);
       assert.deepEqual(r.ForwardedIPConfig, { HeaderName: 'x-bladebook-viewer-ip', FallbackBehavior: 'NO_MATCH' }, name);
@@ -455,8 +465,9 @@ describe('the gate tests\' role (ADR-021 d7, ADR-022 d9, I11)', () => {
     const statements = Object.values(dev.app.findResources('AWS::IAM::Policy'))
       .filter((p) => JSON.stringify(p.Properties.Roles).includes(id))
       .flatMap((p) => p.Properties.PolicyDocument.Statement as { Action: string[] }[]);
+    // The tenant roles with tags and a source identity; support-ticket-writer untagged (Batch 28b).
     assert.deepEqual(statements.flatMap((st) => [st.Action].flat()).sort(),
-      ['sts:AssumeRole', 'sts:SetSourceIdentity', 'sts:TagSession']);
+      ['sts:AssumeRole', 'sts:AssumeRole', 'sts:SetSourceIdentity', 'sts:TagSession']);
     assert.ok(!JSON.stringify(role(dev.app)[0]![1].Properties).includes('dynamodb'));
   });
 });
@@ -494,7 +505,9 @@ describe('the database gate (ADR-MASTER §16, ADR-022)', () => {
           assert.deepEqual(a, ['logs:CreateLogStream', 'logs:PutLogEvents']);
           assert.match(JSON.stringify(s.Resource), /DataAccessLog/);
         } else if (a[0]!.startsWith('ses:')) {
-          assert.equal(fn, 'api-coach:'); // its one template: the email tests below
+          // its templates: the email tests below
+        } else if (JSON.stringify(s.Resource).includes('SupportTicketWriter')) {
+          assert.deepEqual(a, ['sts:AssumeRole']); // untagged, before sign-in (Batch 28b)
         } else {
           assert.deepEqual(a, ['sts:AssumeRole', 'sts:SetSourceIdentity', 'sts:TagSession']);
         }
@@ -549,6 +562,31 @@ describe('the database gate (ADR-MASTER §16, ADR-022)', () => {
     assert.deepEqual(actions(statements[0]!), ['dynamodb:GetItem']);
     assert.equal(statements[0]!.Condition!.StringEquals!['dynamodb:Select'], 'SPECIFIC_ATTRIBUTES');
   });
+
+  test('support-ticket-writer: untagged, both APIs and the gate tests only, one PutItem in SUPPORT of a ticket\'s attributes', () => {
+    const [, role] = byDescription('support-ticket-writer:');
+    const trust = role.Properties.AssumeRolePolicyDocument.Statement;
+    assert.equal(trust.length, 1);
+    assert.equal(trust[0].Action, 'sts:AssumeRole');
+    const who = JSON.stringify(trust[0].Principal);
+    assert.match(who, /ApiCoachRole/);
+    assert.match(who, /ApiClientRole/);
+    assert.match(who, /GateTestRole/);
+    const statements = inline('support-ticket-writer:');
+    assert.equal(statements.length, 1);
+    const s = statements[0]!;
+    assert.deepEqual(actions(s), ['dynamodb:PutItem']);
+    assert.deepEqual(s.Condition!['ForAllValues:StringEquals']!['dynamodb:LeadingKeys'], ['SUPPORT']);
+    assert.deepEqual(s.Condition!['ForAllValues:StringEquals']!['dynamodb:Attributes'], [...SUPPORT_TICKET_ATTRIBUTES]);
+    assert.deepEqual(s.Condition!.StringEqualsIfExists, { 'dynamodb:ReturnValues': 'NONE' });
+    assert.ok(!JSON.stringify(s.Resource).includes('index'));
+  });
+
+  test('no tenant role can reach the SUPPORT partition', () => {
+    for (const start of ['coach-tenant:', 'client-tenant:', 'code-lookup:']) {
+      assert.ok(!JSON.stringify(inline(start)).includes('SUPPORT'), start);
+    }
+  });
 });
 
 describe('US only, and the visitor\'s address for the firewall (ADR-019, I1)', () => {
@@ -589,12 +627,13 @@ describe('US only, and the visitor\'s address for the firewall (ADR-019, I1)', (
 });
 
 describe('the API (ADR-MASTER §1, §17)', () => {
-  test('only the health checks and the coach-code lookup are public; every other route needs Cognito', () => {
+  test('only the health checks, the coach-code lookup and the support form are public; every other route needs Cognito', () => {
     const methods = Object.values(dev.app.findResources('AWS::ApiGateway::Method'));
     const open = methods.filter((m) => m.Properties.AuthorizationType === 'NONE');
     const signedIn = methods.filter((m) => m.Properties.AuthorizationType === 'COGNITO_USER_POOLS');
-    assert.equal(open.length, 3);
-    assert.ok(open.every((m) => m.Properties.HttpMethod === 'GET'));
+    // health on both, the coach-code lookup, and BladeBook Support's form on both (Batch 28b)
+    assert.equal(open.length, 5);
+    assert.deepEqual(open.map((m) => m.Properties.HttpMethod).sort(), ['GET', 'GET', 'GET', 'POST', 'POST']);
     assert.equal(signedIn.length, 2);
     assert.ok(signedIn.every((m) => m.Properties.HttpMethod === 'ANY'));
     assert.equal(open.length + signedIn.length, methods.length);
@@ -636,30 +675,44 @@ describe('email (ADR-MASTER §13; §2, I9)', () => {
     const loaded = Object.values(dev.app.findResources('AWS::SES::Template')).map((t) => t.Properties.Template.TemplateName);
     assert.deepEqual(loaded.sort(), names);
   });
-  test('api-coach may send the business-email confirmation only, from the sending address only', () => {
+  test('api-coach may send the business-email confirmation and the support ticket only, from the sending address only', () => {
     const [s, ...more] = ses(policies(dev.app, /ApiCoachRole/));
     assert.equal(more.length, 0);
     assert.equal(s.Action, 'ses:SendTemplatedEmail');
     assert.deepEqual(s.Condition, { StringEquals: { 'ses:FromAddress': 'lessons@dev.bladebook.org' } });
     const templates = JSON.stringify(s.Resource).match(/:template\/[\w-]+/g);
-    assert.deepEqual(templates, [':template/business-email-confirmation']);
+    assert.deepEqual(templates, [':template/business-email-confirmation', ':template/support-ticket']);
     assert.ok(!JSON.stringify(s.Resource).includes('template/*'));
   });
-  test('api-client and the tenant roles may send no email', () => {
-    for (const role of [/ApiClientRole/, /CoachTenant/, /ClientTenant/, /CodeLookup/]) {
+  test('api-client may send the support ticket only, from the sending address only (Batch 28b)', () => {
+    const [s, ...more] = ses(policies(dev.app, /ApiClientRole/));
+    assert.equal(more.length, 0);
+    assert.deepEqual(s.Condition, { StringEquals: { 'ses:FromAddress': 'lessons@dev.bladebook.org' } });
+    assert.deepEqual(JSON.stringify(s.Resource).match(/:template\/[\w-]+/g), [':template/support-ticket']);
+  });
+  test('the tenant roles may send no email', () => {
+    for (const role of [/CoachTenant/, /ClientTenant/, /CodeLookup/, /SupportTicketWriter/]) {
       assert.deepEqual(ses(policies(dev.app, role)), [], role.source);
     }
     for (const r of Object.values(dev.app.findResources('AWS::IAM::Role'))) {
       assert.ok(!JSON.stringify(r.Properties.Policies ?? []).includes('ses:'));
     }
   });
-  test('api-coach is told the sending addresses, in each environment its own', () => {
+  test('both APIs are told the sending addresses, in each environment its own', () => {
     // Production can't be built without an email domain (2026-11-21); the tests stand one in until Batch 29.
     for (const [t, domain] of [[dev.app, 'dev.bladebook.org'], [prod.app, 'bladebook.org']] as const) {
-      const coach = Object.values(t.findResources('AWS::Lambda::Function'))
-        .find((f) => String(f.Properties.FunctionName).endsWith('-api-coach'))!;
-      assert.equal(coach.Properties.Environment.Variables.BLADEBOOK_MAIL_FROM, `lessons@${domain}`);
-      assert.equal(coach.Properties.Environment.Variables.BLADEBOOK_MAIL_NOREPLY, `no-reply@${domain}`);
+      for (const name of ['-api-coach', '-api-client']) {
+        const fn = Object.values(t.findResources('AWS::Lambda::Function'))
+          .find((f) => String(f.Properties.FunctionName).endsWith(name))!;
+        assert.equal(fn.Properties.Environment.Variables.BLADEBOOK_MAIL_FROM, `lessons@${domain}`, name);
+        assert.equal(fn.Properties.Environment.Variables.BLADEBOOK_MAIL_NOREPLY, `no-reply@${domain}`, name);
+        assert.match(JSON.stringify(fn.Properties.Environment.Variables.BLADEBOOK_ROLES_SUPPORTTICKETWRITER), /SupportTicketWriter/, name);
+      }
+    }
+  });
+  test('the support mailbox is a deploy-time setting: in no template unless given', () => {
+    for (const fn of Object.values(dev.app.findResources('AWS::Lambda::Function'))) {
+      assert.equal(fn.Properties.Environment?.Variables?.BLADEBOOK_SUPPORT_MAILBOX, undefined);
     }
   });
 });

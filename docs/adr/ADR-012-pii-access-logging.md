@@ -87,6 +87,21 @@ lines straight to the access-log group** with CloudWatch Logs' `PutLogEvents`:
   (mixes all ordinary logs into it). Deferring the separation until launch was also weighed: no real data is
   exposed before launch, but it builds the path twice and risks slipping past launch.
 
+**Amended — 2026-12-03.** *Decided by the owner* (BladeBook Support, `FeatureDecriptions/Support.md`, Batch 28).
+**The support admin role (owner, 2026-12-03).** One IAM role, `<prefix>-support-admin`, that only the owner can
+take on: its trust policy names the owner's own AWS sign-in and nothing else (no function, API or other person), and
+requires MFA to assume it. Everything the two support runbooks do runs under it:
+  - Support tickets: read, create, update and delete items whose partition key is `SUPPORT`.
+  - The identity checks: read only (`GetItem`, `Query`) on `CLIENT#…` and `COACH#…` items.
+  - Cognito: find the account and its groups, turn two-step sign-in off, sign out every session.
+  - The archive bucket: write, read and restore objects under `support-tickets/` only.
+**Every change it makes is logged with who made it:** a CloudTrail trail records each write to the table by this role
+(`PutItem`, `UpdateItem`, `DeleteItem`, and batch or transaction writes) as a data event, plus its Cognito and S3
+changes, each naming the owner's session, the time and the item's key. The trail writes to a log bucket the role can't
+write to or delete from, with log-file validation on, so a change can't be hidden afterwards. Reads by the role aren't
+logged (the owner asked for modifications). *Only this role's writes: the owner ruled 2026-12-07 that CloudTrail
+doesn't also log the app's own table writes (Open-Pending §1).*
+
 ---
 
 ## Context

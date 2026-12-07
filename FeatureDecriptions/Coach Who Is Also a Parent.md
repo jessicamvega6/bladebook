@@ -21,7 +21,7 @@ What the design says today:
     token from the other website's. So even with one account in both groups, the coach signs in on each website
     separately, and each sign-in works only on its own side.
   MFA (multi-factor authentication, a code as well as the password) is offered to coaches, not required
-    (owner, 2026-10-23). Families don't have it.
+    (owner, 2026-10-23). ~~Families don't have it.~~ *Families can turn it on too (owner, 2026-12-03; Batch 35).*
   Sessions: 60 minutes on both websites, 4 hours on the rinkside page (ADR-023 d6).
 
 Questions for the owner:
@@ -70,8 +70,9 @@ Questions for the owner:
      *Decided by the owner, 2026-11-30: yes, and that's fine.* A coach who turned MFA on is asked for the code on
      the family website too, including the sign-in that adds the family side. MFA belongs to the account in
      Cognito, so this is also how it would behave anyway. The family log-in therefore needs the code step that
-     Batch 28 builds for the coach website, before this feature ships. Families without a coach account still
-     aren't offered MFA.
+     Batch 28 builds for the coach website, before this feature ships. ~~Families without a coach account still
+     aren't offered MFA.~~ *Since 2026-12-03 every family can turn it on (Batch 35), so the family log-in's code step
+     serves them all.*
   7. Emails: the coach gets the morning email ~~and daily report~~ *and weekly unpaid reminder (the daily report is Phase 2, 2026-11-11)* at their login email; the family side sends
      confirmations and reminders to the same address. ~~Is one inbox for both fine, or should the family emails
      go elsewhere?~~
@@ -117,7 +118,9 @@ Adding the family side (decided by the owner, 2026-11-30):
     app client signed in through (coach → Coach, family → Client), the same rule as post-confirmation. Adding a
     group the account already has changes nothing, and either group is open to anyone who signs up.* The account comes from Cognito's event,
     never from anything typed. The website then refreshes its token, the family API answers NO_ACCOUNT, and
-    today's family registration opens at the skaters step; the skater waits for approval like any other.
+    today's family registration opens ~~at the skaters step~~ *at its first step, coach codes, already logged in: the
+    email is locked, no password is asked and the email-code step is skipped (owner, 2026-12-03, as drawn in Harbor's
+    signup-from-coach)*; the skater waits for approval like any other.
   Why a trigger: it keeps the Cognito admin permission (cognito-idp:AdminAddUserToGroup) inside a function only
     Cognito can call, as its post-confirmation job does (ADR-023 d10; one function since 2026-11-30). An API route holding that permission
     was the kind of route set aside on 2026-11-18 (the stuck-account repair).

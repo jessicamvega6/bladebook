@@ -141,11 +141,11 @@ const invsFromMe = () => state.invites.filter(i => i.from === state.me.name);
 const invLink = (id, label, v = 'primary') => `<a class="btn btn--${v} btn--sm" href="${href('invite')}"${actAttr('invOpen', [id])}><span>${label}</span></a>`;
 
 /* ---------- shells ---------- */
-const NAV_ACTIVE = [['Home', 'home'], ['Book a lesson', 'book'], ['My bookings', 'bookings'], ['Profile', 'profile']];
+const NAV_ACTIVE = [['Home', 'home'], ['Book a lesson', 'book'], ['My bookings', 'bookings'], ['Payments', 'payments'], ['Profile', 'profile']];  // Payments: Batch 34 (owner, 2026-12-03)
 const NAV_PENDING = [['Home', 'home'], ['Profile', 'profile']];
 const CLIENT_SECTION = s => ({
   home: 'Home', book: 'Book a lesson', 'book-times': 'Book a lesson', 'book-result': 'Book a lesson',
-  bookings: 'My bookings', recurrence: 'My bookings', payments: 'My bookings',
+  bookings: 'My bookings', recurrence: 'My bookings', payments: 'Payments',
   profile: 'Profile', invite: 'Home',
 }[s] || 'Home');
 

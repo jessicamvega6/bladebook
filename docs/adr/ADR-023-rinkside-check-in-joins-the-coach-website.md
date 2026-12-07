@@ -96,7 +96,8 @@ real user pool with real passwords, and the local APIs accept that pool's tokens
 Batch 18:
 - **A coach's MFA code is its own batch, designed first** (Batch 28): turning MFA on with an authenticator app, its
   code at log-in and before a schedule save. Until then the forms don't ask for a code; if Cognito asks anyway, the
-  form says so plainly and stops.
+  form says so plainly and stops. *Built 2026-12-07 (Batch 28a) on the coach website and its rinkside page. The
+  family website's log-in still says so plainly and stops until Batch 33 (owner, 2026-12-07).*
 - **A family's login email can't be changed.** The family Profile shows it read-only, so `UpdateUserAttributes` and
   the changed-email code aren't used on the family website.
 - **A family changes its password through forgot password,** linked from the log-in page as "Forgot/change
@@ -335,6 +336,17 @@ last 15 minutes.
   sign-in is more than 60 minutes old. The longer window applies only to the rinkside routes.
 - **The website must not lose unsaved work to the 60-minute limit** (product rule — see
   `FeatureDecriptions/Non Functional Requirements.md`, "Staying signed in").
+  *Amended — 2026-12-01 (owner, Batch 20 Q1–Q5):* on the **coach website only** (not the family
+  website, not the rinkside page), the website reads `auth_time` from the ID token and, **5
+  minutes before** the 60 run out, opens a box asking for the password to stay signed in
+  (*Not now* closes it). Staying signed in can't be one click, since only a password entry
+  resets `auth_time`; the box reuses decision 4's *Confirm it's you* password step, wrong-password
+  limit included (three in a row sign the coach out, I33). **At 60 minutes**, or when a request
+  is refused with "sign in again" while a page is open, the website **keeps the page and its
+  unsaved edits** and opens the same box (*Log out* in it still signs out); the refused request
+  isn't resent, so the coach presses Save again. A sign-in already past 60 minutes when the
+  website opens still goes to Log in, as before. Built from this wording, with the *Confirm it's
+  you* box's look; there is no Harbor design for it.
 - **A token taken from the phone works on the rinkside routes for up to 4 hours:** today's
   lessons, attendance, contact reveal and cancellation. Everything else needs a sign-in from the
   last 60 minutes, and a schedule save one from the last 15.

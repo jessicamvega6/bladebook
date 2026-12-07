@@ -11,15 +11,18 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../shared/api/client';
-import { coachAuth, emailFromToken } from '../shared/auth';
+import { coachAuth, emailFromToken, signedInAt } from '../shared/auth';
 import { Banner } from '../shared/components/harbor';
+import { CHECK_EVERY_MS, minutesLeft, signInStage } from '../shared/logic/signInClock';
 import { coachApi, financesApi, lessonsApi, paymentsApi, scheduleApi, studentApi, todayApi, type Profile, type StudentsDto } from './api';
+import { SIGNED_OUT_WRONG_PASSWORDS, StaySignedIn, forgetMfa } from './components/PasswordAgain';
 import { CoachShell } from './components/Shells';
 import { Calendar, type CalendarRoute } from './pages/Calendar';
-import { Forgot, Login, SignupAccount, SignupVerify, signupEmail } from './pages/SignIn';
+import { CoachSupport, Forgot, Login, SignupAccount, SignupVerify, signupEmail } from './pages/SignIn';
+import { isSupportRoute, SUPPORT_SENT } from '../shared/components/Support';
 import { ProfileAccount, ProfileBusinessEmail, ProfileDetails, ProfilePayments, ProfileVisibility } from './pages/Profile';
 import { ConfirmEmail } from './pages/ConfirmEmail';
-import { ChooseDates, DeleteDates, ScheduleEditor, ScheduleHub, SIGNED_OUT_WRONG_PASSWORDS, TimeOffForm, type Saved } from './pages/Schedule';
+import { ChooseDates, DeleteDates, ScheduleEditor, ScheduleHub, TimeOffForm, type Saved } from './pages/Schedule';
 import { SaveStatus } from './pages/ScheduleReview';
 import { Lessons } from './pages/Lessons';
 import { Payments } from './pages/Payments';
@@ -104,12 +107,16 @@ export function App() {
   const studentsApi = useMemo(() => (token ? studentApi(auth.tokens) : null), [token]);
   const [students, setStudents] = useState<StudentsDto | null>(null);
   const [studentsError, setStudentsError] = useState('');
+  // A request refused with SIGN_IN_AGAIN while a page was open: Sign in again shows over it (below).
+  const [refused, setRefused] = useState(false);
   // Log in shows once the tab's sign-in is gone, so a page opened next can't find it. The last coach's profile and
   // students go with it: the next sign-in (another coach, or a family's account turned away) starts from Loading,
   // never from the page the last coach left.
   const signOut = useCallback(async () => {
+    forgetMfa();
     await auth.signOut();
     setToken(null);
+    setRefused(false);
     setLoad({ state: 'loading' });
     setStudents(null);
     setStudentsError('');
@@ -118,7 +125,32 @@ export function App() {
   const keepNote = useRef(false);
   useEffect(() => { if (route !== '#/schedule') setFlash(''); if (keepNote.current) keepNote.current = false; else setNote(''); }, [route]);
 
+  // The 60-minute sign-in (ADR-023 d6, amended 2026-12-01; Batch 20). The clock is read from the token's auth_time
+  // every 30 seconds and when the tab comes back into view. In the last 5 minutes *Stay signed in?* asks for the
+  // password; past 60, or when a request is refused with SIGN_IN_AGAIN while a page is open, *Sign in again* asks,
+  // and the page stays, unsaved edits and all. A box closed with Not now stays closed for that stage of that sign-in.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!token) return;
+    const tick = () => setNow(Date.now());
+    const onShow = () => { if (document.visibilityState === 'visible') tick(); };
+    const timer = window.setInterval(tick, CHECK_EVERY_MS);
+    document.addEventListener('visibilitychange', onShow);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', onShow); };
+  }, [token]);
+  const since = useMemo(() => (token ? signedInAt(token) : null), [token]);
+  const [closed, setClosed] = useState('');
+  const pageOpen = useRef(false);
+  pageOpen.current = !!token && load.state === 'ready';
+  const stage = since === null ? 'fine' : signInStage(since, now);
+  const boxStage = !pageOpen.current ? null : refused ? 'over'
+    : stage !== 'fine' && closed !== `${since}:${stage}` ? stage : null;
+
   const handleError = useCallback((e: unknown) => {
+    if (e instanceof ApiError && e.status === 401 && e.code === 'SIGN_IN_AGAIN' && pageOpen.current) {
+      setRefused(true);
+      return;
+    }
     if (e instanceof ApiError && e.status === 401) {
       void signOut();
       setNoticeOk(false);
@@ -167,6 +199,9 @@ export function App() {
   let page;
   if (token === undefined) {
     page = <div className="app"><main className="main"><Loading page /></main></div>;
+  } else if (isSupportRoute(route)) {
+    // BladeBook Support (Batch 28b): signed out, since the person asking can't log in; the same pages if they can.
+    page = <CoachSupport route={route} onSent={() => go(SUPPORT_SENT)} />;
   } else if (!token || !api || !schedules || !studentsApi || !lessons || !payments || !finances || !todays) {
     // Signed out: BladeBook's own forms, talking to Cognito (ADR-023 d11). A business-email link opened while signed
     // out comes back to its confirm page after sign-in (ADR-016, 2026-11-12).
@@ -250,8 +285,13 @@ export function App() {
       );
     } else if (route === '#/schedule/dates') {
       page = <CoachShell profile={profile} waiting={students?.pending.length} section="Schedule"><ChooseDates /></CoachShell>;
-    } else if (route === '#/schedule/time-off') {
-      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Schedule"><TimeOffForm api={schedules} profile={profile} onError={handleError} onToken={setToken} onSaved={afterSave} /></CoachShell>;
+    } else if (route === '#/schedule/time-off' || route.startsWith('#/schedule/time-off/')) {
+      const id = route.startsWith('#/schedule/time-off/') ? route.slice('#/schedule/time-off/'.length) : undefined;
+      page = (
+        <CoachShell profile={profile} waiting={students?.pending.length} section="Schedule">
+          <TimeOffForm key={route} api={schedules} profile={profile} tempId={id} onError={handleError} onToken={setToken} onSaved={afterSave} />
+        </CoachShell>
+      );
     } else if (route === '#/schedule/status') {
       page = (
         <CoachShell profile={profile} waiting={students?.pending.length} section="Schedule">
@@ -282,7 +322,7 @@ export function App() {
     } else if (route === '#/profile/visibility') {
       page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileVisibility api={api} profile={profile} onChange={setProfile} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
     } else if (route === '#/profile/account') {
-      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileAccount profile={profile} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
+      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileAccount profile={profile} onError={handleError} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
     } else if (route === '#/profile/payments') {
       page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfilePayments api={api} profile={profile} onChange={setProfile} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
     } else {
@@ -290,9 +330,18 @@ export function App() {
     }
   }
 
+  const stay = boxStage && load.state === 'ready' && since !== null && (
+    <StaySignedIn key={`${since}:${boxStage}`} email={load.profile.loginEmail} stage={boxStage} minutes={minutesLeft(since, now)}
+      onSignedIn={() => { setRefused(false); setNow(Date.now()); void auth.idToken().then(setToken); }}
+      onClose={() => { setRefused(false); setClosed(`${since}:${boxStage}`); }}
+      onLogOut={() => { void signOut().then(() => go('#/login')); }}
+      onSignedOut={handleError} />
+  );
+
   return (
     <div className="bb" data-layout="top">
       {page}
+      {stay}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 // The database gate (ADR-MASTER §16; ADR-021, ADR-022, ADR-024, ADR-033). Neither API function's own role can touch the
 // table: per request, `api-coach` assumes `coach-tenant` tagged with the coach's `sub`, and `api-client` assumes
 // `client-tenant` tagged with the family's `sub` (and, for its second session, the coach and its standing with them), or
-// `code-lookup` before sign-in. Each policy limits the session to its own partition by `dynamodb:LeadingKeys`.
+// `code-lookup` before sign-in; either API assumes `support-ticket-writer` for BladeBook Support's form. Each policy limits the session to its own partition by `dynamodb:LeadingKeys`.
 //
 // The database gate tests (docs/runbooks/database-gate-tests.sh) run against these very roles in dev (I11), through
 // `<prefix>-gate-test`, which only dev's tenant roles trust. Change a statement here, then re-run them (ADR-022 d9).
@@ -31,6 +31,11 @@ export const CODE_ATTRIBUTES: readonly string[] = allowlist.coachCode;
 /** A `SKATERCODE#` item's fields: the skater's ID and display name (ADR-MASTER §16, ADR-026). */
 export const SKATER_CODE_ATTRIBUTES: readonly string[] = allowlist.skaterCode;
 
+/** A BladeBook Support ticket's attributes (Batch 28b), from the one copy core's SupportRepository also reads. */
+export const SUPPORT_TICKET_ATTRIBUTES: readonly string[] = (JSON.parse(readFileSync(
+  join(dirname(fileURLToPath(import.meta.url)), '../../backend/core/src/main/resources/bladebook/support-ticket-attributes.json'), 'utf8',
+)) as { attributes: string[] }).attributes;
+
 const ITEM_WRITES = ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:ConditionCheckItem'];
 
 export interface TenantRolesProps {
@@ -47,6 +52,8 @@ export class TenantRoles extends Construct {
   readonly coachTenant: iam.Role;
   readonly clientTenant: iam.Role;
   readonly codeLookup: iam.Role;
+  /** Before sign-in, for BladeBook Support's form on either API: put a new `SUPPORT` item, nothing else (Batch 28b). */
+  readonly supportTicketWriter: iam.Role;
   /** Dev only: `<prefix>-gate-test`, which the owner signs into to run the gate tests. */
   readonly gateTest?: iam.Role;
 
@@ -59,7 +66,8 @@ export class TenantRoles extends Construct {
         description,
         managedPolicies: [iam.ManagedPolicy.fromAwsManagedPolicyName('service-role/AWSLambdaBasicExecutionRole')],
       });
-    this.apiCoachRole = lambdaRole('ApiCoachRole', 'api-coach: no DynamoDB actions; assumes coach-tenant per request.');
+    this.apiCoachRole = lambdaRole('ApiCoachRole',
+      'api-coach: no DynamoDB actions; assumes coach-tenant per request and support-ticket-writer signed out.');
     this.apiClientRole = lambdaRole('ApiClientRole',
       'api-client: no DynamoDB actions; assumes client-tenant per request and code-lookup before sign-in.');
     // Dev only (I11): the owner signs into it (anyone in this account who may assume roles) and it can do nothing but
@@ -149,10 +157,36 @@ export class TenantRoles extends Construct {
       Statement: [{ Effect: 'Allow', Principal: { AWS: [this.apiClientRole, ...gate].map((r) => r.roleArn) }, Action: 'sts:AssumeRole' }],
     }, [codeRead('CoachCodeRead', 'CODE#', CODE_ATTRIBUTES)]);
 
+    // ------------------------------------------------------------------------------------------ support-ticket-writer
+    // Batch 28b (owner, 2026-12-03): both signed-out support routes. Untagged, like code-lookup. It may only put an item
+    // in the SUPPORT partition, holding a ticket's attributes and returning nothing: no read, update or delete. That the
+    // put is of a new item (attribute_not_exists) is the code's condition; IAM can't require one. Neither tenant role
+    // reaches SUPPORT: each is held to its own partitions above.
+    this.supportTicketWriter = this.tenantRole('SupportTicketWriter',
+      'support-ticket-writer: before sign-in, put a new BladeBook Support ticket and nothing else.', {
+        Version: '2012-10-17',
+        Statement: [{
+          Effect: 'Allow',
+          Principal: { AWS: [this.apiCoachRole, this.apiClientRole, ...gate].map((r) => r.roleArn) },
+          Action: 'sts:AssumeRole',
+        }],
+      }, [new iam.PolicyStatement({
+        sid: 'PutNewTicketOnly',
+        actions: ['dynamodb:PutItem'],
+        resources: [table],
+        conditions: {
+          'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['SUPPORT'], 'dynamodb:Attributes': [...SUPPORT_TICKET_ATTRIBUTES] },
+          StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
+        },
+      })]);
+
     // ----------------------------------------------------------------------------- the API roles may assume them
     this.apiCoachRole.addToPrincipalPolicy(assume([this.coachTenant]));
+    this.apiCoachRole.addToPrincipalPolicy(assumeUntagged([this.supportTicketWriter]));
     this.apiClientRole.addToPrincipalPolicy(assume([this.clientTenant, this.codeLookup]));
+    this.apiClientRole.addToPrincipalPolicy(assumeUntagged([this.supportTicketWriter]));
     this.gateTest?.addToPrincipalPolicy(assume([this.coachTenant, this.clientTenant, this.codeLookup]));
+    this.gateTest?.addToPrincipalPolicy(assumeUntagged([this.supportTicketWriter]));
 
     for (const role of [this.apiCoachRole, this.apiClientRole]) {
       Validations.of(role).acknowledge({
@@ -197,6 +231,11 @@ function trust(callers: iam.IRole[], keys: string[], required: string): object {
       { Effect: 'Allow', Principal: principal, Action: 'sts:SetSourceIdentity' },
     ],
   };
+}
+
+/** An untagged session with no source identity: before sign-in there's nobody to name. */
+function assumeUntagged(roles: iam.IRole[]): iam.PolicyStatement {
+  return new iam.PolicyStatement({ actions: ['sts:AssumeRole'], resources: roles.map((r) => r.roleArn) });
 }
 
 function assume(roles: iam.IRole[]): iam.PolicyStatement {

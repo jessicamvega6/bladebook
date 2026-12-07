@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { fakes } from '../../test/fakeAuth';
+import { fakes, MFA_CODE } from '../../test/fakeAuth';
 import { scheduleApi, type PreviewDto, type Profile, type ScheduleDto, type TempDto, type TemplateDto } from '../api';
 import { ChooseDates, DeleteDates, ScheduleEditor, ScheduleHub, TimeOffForm, WeeklyEditor } from './Schedule';
 
@@ -172,6 +172,30 @@ test('a save past 15 minutes asks for the password again, keeps the edits and re
   expect(fakes.coach.calls).toEqual([`confirmPassword ${PROFILE.loginEmail}`, `confirmPassword ${PROFILE.loginEmail}`]);
 });
 
+test('with two-step sign-in on, Confirm it’s you asks for the password and the code in one box (Batch 28a)', async () => {
+  fakes.coach.signedInAs(PROFILE.loginEmail);
+  fakes.coach.mfa.add(PROFILE.loginEmail);
+  serve({ scheduleVersion: 1, exists: true, templates: [MORNING] }, (body, auth) => (auth === 'Bearer old'
+    ? json(401, { error: 'SIGN_IN_TO_SAVE', message: 'Enter your password again to save your schedule.' })
+    : json(200, { ...body, scheduleVersion: 2, exists: true })));
+  const props = editor();
+  await screen.findByRole('heading', { name: 'Edit Morning ice' });
+  await userEvent.click(screen.getByRole('button', { name: /Review changes/ }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Accept & save' }));
+
+  const dialog = await screen.findByRole('dialog', { name: 'Confirm it’s you' });
+  const code = await within(dialog).findByLabelText('Code from your authenticator app');
+  expect(within(dialog).getByText('The app shows a new code every 30 seconds. Any code it shows now works.')).toBeInTheDocument();
+  await userEvent.type(within(dialog).getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in again and save' }));
+  expect(within(dialog).getByText('Type the 6-digit code from your authenticator app.')).toBeInTheDocument();
+
+  await userEvent.type(code, MFA_CODE);
+  await userEvent.click(screen.getByRole('button', { name: 'Sign in again and save' }));
+  await waitFor(() => expect(props.onSaved).toHaveBeenCalled());
+  expect(fakes.coach.calls).toEqual([`confirmPassword ${PROFILE.loginEmail} ${MFA_CODE}`]);
+});
+
 test('the third wrong password signs the coach out, unsaved; the box always warns, never singling out the last try (I33)', async () => {
   const auths: string[] = [];
   serve({ scheduleVersion: 1, exists: true, templates: [MORNING] }, (_body, auth) => {
@@ -289,9 +313,9 @@ test('the hub offers to build the week and to add dates, and lists time off and 
   expect(list).toHaveTextContent('Holiday camp weekSpecial schedule');
   expect(list).toHaveTextContent('Dec 21 – 27');
   expect(list).toHaveTextContent('Thanksgiving breakNo lessons');
-  // Only a special schedule has Edit, as drawn; both can be deleted (owner, 2026-11-12).
-  expect(within(list).getAllByRole('link', { name: 'Edit' })).toHaveLength(1);
-  expect(within(list).getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '#/schedule/special/camp');
+  // Both can be edited (time off since Batch 21, G-30) and deleted (owner, 2026-11-12).
+  const edits = within(list).getAllByRole('link', { name: 'Edit' });
+  expect(edits.map((a) => a.getAttribute('href'))).toEqual(['#/schedule/special/camp', '#/schedule/time-off/tg']);
   expect(within(list).getByRole('link', { name: 'Delete Thanksgiving break' })).toHaveAttribute('href', '#/schedule/delete/tg');
   expect(within(list).getByRole('link', { name: 'Delete Holiday camp week' })).toHaveAttribute('href', '#/schedule/delete/camp');
 });
@@ -370,6 +394,69 @@ describe('time off', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Accept & email 1 family' }));
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
     expect(saved).toEqual({ tempId: null, kind: 'TIME_OFF', name: 'Fall break', startDate: '2026-10-26', endDate: '2026-10-27', templates: [] });
+  });
+
+  const editForm = (tempId: string, onSaved = vi.fn()) =>
+    render(<TimeOffForm api={scheduleApi('t')} profile={PROFILE} tempId={tempId} onSaved={onSaved} onToken={vi.fn()} onError={vi.fn()} />);
+
+  test('editing opens with the saved name and dates, and review stays off until something changes (G-30)', async () => {
+    serve({ scheduleVersion: 1, exists: true, templates: [MORNING] }, undefined, { temps: [THANKSGIVING] });
+    editForm('tg');
+    expect(await screen.findByRole('heading', { name: 'Edit Thanksgiving break' })).toBeInTheDocument();
+    expect(screen.getByText('Now Nov 22 – 28')).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Name/)).toHaveValue('Thanksgiving break');
+    expect(screen.getByLabelText('First day off')).toHaveValue('2026-11-22');
+    expect(screen.getByLabelText('Last day off')).toHaveValue('2026-11-28');
+    expect(screen.getByText('Nothing has changed yet')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Review changes/ })).toBeDisabled();
+    expect(screen.getByRole('link', { name: /Your schedule/ })).toHaveAttribute('href', '#/schedule');
+    // Its own dates never count as an overlap.
+    expect(screen.queryByText(/overlap/)).not.toBeInTheDocument();
+  });
+
+  test('moved dates: only the added dates count, the dates given back are listed, and the save puts the same time off', async () => {
+    let sent: { body: TempDto; method: string } | undefined;
+    serve({ scheduleVersion: 1, exists: true, templates: [MORNING] }, undefined, {
+      temps: [THANKSGIVING], preview: { ...NOTHING, cancel: [IMPACT('2026-11-20', '06:00', 'Mia C.', 5000)], families: 1 },
+      onTemp: (body, method) => { sent = { body, method }; return json(200, body); },
+    });
+    const onSaved = vi.fn();
+    editForm('tg', onSaved);
+    await screen.findByRole('heading', { name: 'Edit Thanksgiving break' });
+
+    fireEvent.change(screen.getByLabelText('First day off'), { target: { value: '2026-11-20' } });
+    fireEvent.change(screen.getByLabelText('Last day off'), { target: { value: '2026-11-26' } });
+    expect(await screen.findByText('1 booked lesson will be cancelled')).toBeInTheDocument();
+    expect(screen.getByText(/On the dates you’ve added \(Nov 20 – 21\)\./)).toBeInTheDocument();
+    expect(screen.getByText('Nov 27 – 28 go back to your weekly schedule')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Review changes/ }));
+
+    expect(await screen.findByText('Thanksgiving break · no lessons Nov 20 – 26 · was Nov 22 – 28')).toBeInTheDocument();
+    const back = screen.getByRole('heading', { name: 'Dates given back' }).closest('section')!;
+    expect(back).toHaveTextContent('Nov 27 – 28');
+    expect(back).toHaveTextContent('Open to book');
+    await userEvent.click(screen.getByRole('button', { name: 'Accept & email 1 family' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ lessons: 1, families: 1 })));
+    expect(sent).toEqual({ method: 'PUT', body: { tempId: 'tg', kind: 'TIME_OFF', name: 'Thanksgiving break', startDate: '2026-11-20', endDate: '2026-11-26', templates: [] } });
+  });
+
+  test('time off that has started keeps its first day, and its last day can’t move before today', async () => {
+    const FALL: TempDto = { tempId: 'fb', kind: 'TIME_OFF', name: 'Fall break', displayName: 'Fall break', startDate: '2026-10-12', endDate: '2026-10-20', templates: [] };
+    serve({ scheduleVersion: 1, exists: true, templates: [MORNING] }, undefined, { temps: [FALL] });
+    editForm('fb');
+    await screen.findByRole('heading', { name: 'Edit Fall break' });
+    const first = screen.getByLabelText('First day off');
+    expect(first).toHaveAttribute('readonly');
+    expect(screen.getByText('Already started, so the first day stays.')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Last day off'), { target: { value: '2026-10-13' } });
+    expect(screen.getByText('The last day can’t be before today.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Review changes/ })).toBeDisabled();
+
+    // Shortened to today: the days after it go back; the past days are never counted.
+    fireEvent.change(screen.getByLabelText('Last day off'), { target: { value: '2026-10-14' } });
+    expect(await screen.findByText('Oct 15 – 20 go back to your weekly schedule')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Review changes/ })).toBeEnabled();
   });
 });
 

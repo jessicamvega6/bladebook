@@ -1,0 +1,23 @@
+{
+  "$comment": "ZAP alerts judged false positives (ADR-032, amended 2026-12-03, D2). Each names ZAP's rule ID, a regex over the alert's URL (never every URL), the reason, and optionally the passes it applies to. Read by infra/scripts/zap-scan.ts; checked by infra/test/zap-plan.test.ts.",
+  "falsePositives": [
+    {
+      "ruleId": 40018,
+      "url": "https://app\\.dev\\.bladebook\\.org/api/coach/(payments/undo|schedule/preview|schedule/temps(/preview|/[^/]+)?)",
+      "reason": "SQL injection: there is no SQL anywhere (DynamoDB key access only, no PartiQL). Batch 30c scan 2026-12-06 (be85de3): every request to these routes was rejected (400 validation, 401 sign in again to save, 415, 503 under load), never a 200; ZAP compared two rejections with different fixed messages. Owner agreed 2026-12-07.",
+      "passes": ["coach"]
+    },
+    {
+      "ruleId": 40018,
+      "url": "https://family\\.dev\\.bladebook\\.org/api/client/bookings/invite",
+      "reason": "SQL injection: there is no SQL anywhere (DynamoDB key access only, no PartiQL). Batch 30c scan 2026-12-06 (be85de3): 979 of 997 replies were the fixed 400 validation message, the rest 503, 415 or 405; nothing was returned. Owner agreed 2026-12-07.",
+      "passes": ["family"]
+    },
+    {
+      "ruleId": 10096,
+      "url": "https://family\\.dev\\.bladebook\\.org/api/client/me",
+      "reason": "Timestamp disclosure: the 10-digit value is the test family's phone number, not a timestamp. Batch 30c scan 2026-12-06. Owner agreed 2026-12-07.",
+      "passes": ["family"]
+    }
+  ]
+}

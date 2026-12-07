@@ -10,7 +10,9 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { AuthFailure, coachAuth } from '../../shared/auth';
 import { CodeInput, passwordOk, PasswordRules } from '../../shared/components/auth';
 import { Banner, Button, Card, Field, Help, Icon } from '../../shared/components/harbor';
+import { SUPPORT, SUPPORT_FORM, SUPPORT_FORM_HELP, SUPPORT_SENT, SupportFaq, SupportForm, SupportLink, SupportSent } from '../../shared/components/Support';
 import { WizardShell } from '../components/Shells';
+import { forgetMfa } from '../components/PasswordAgain';
 
 export interface SignupNames { firstName: string; lastName: string }
 
@@ -57,7 +59,26 @@ const SIGNUP_LINK = <>New to BladeBook? <a className="link" href="#/signup">Crea
 const LOGIN_LINK = <>Remembered it? <a className="link" href="#/login">Log in</a></>;
 const HAVE_ACCOUNT = <>Already have an account? <a className="link" href="#/login">Log in</a></>;
 
-/** Log in (design: login). After five wrong passwords Cognito makes the coach wait a few minutes. */
+/** *Lost your phone?* beside the code step (design: login-code), linking to BladeBook Support (Batch 28b). */
+export const LOST_PHONE = (
+  <Help title="Lost your phone?">
+    Without the app you can’t log in. <a className="link" href={SUPPORT}>Ask BladeBook Support</a>: once they’ve checked it’s you, they turn two-step sign-in off so you can log in with your password and set it up again.
+  </Help>
+);
+
+/** BladeBook Support's three signed-out pages on the coach website (Batch 28b; design: screens-support). */
+export function CoachSupport({ route, onSent }: { route: string; onSent: () => void }) {
+  const back = <a className="link" href="#/login">Back to log in</a>;
+  if (route === SUPPORT_FORM) {
+    return <WizardShell ctx="BladeBook Support" right={back} aside={SUPPORT_FORM_HELP}><SupportForm side="coach" onSent={onSent} /></WizardShell>;
+  }
+  if (route === SUPPORT_SENT) {
+    return <WizardShell ctx="BladeBook Support" right={back}><SupportSent side="coach" /></WizardShell>;
+  }
+  return <WizardShell ctx="BladeBook Support" right={back}><SupportFaq side="coach" /></WizardShell>;
+}
+
+/** Log in (design: login, login-code). After five wrong passwords Cognito makes the coach wait a few minutes. */
 export function Login({ notice, noticeTone = 'info', onSignedIn, onVerify }: {
   /** Shown above the fields: green after a password change or a verified email, otherwise information (design: login). */
   notice?: string; noticeTone?: 'success' | 'info'; onSignedIn: () => void; onVerify: (email: string) => void;
@@ -66,6 +87,9 @@ export function Login({ notice, noticeTone = 'info', onSignedIn, onVerify }: {
   const [pw, setPw] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Two-step sign-in is on: the password was right, and Cognito wants the app's code (Batch 28a). */
+  const [codeStep, setCodeStep] = useState(false);
+  const [code, setCode] = useState('');
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!email.trim() || !pw) { setError('Enter your login email and password.'); return; }
@@ -77,7 +101,11 @@ export function Login({ notice, noticeTone = 'info', onSignedIn, onVerify }: {
         keep(EMAIL_KEY, email.trim());
         await coachAuth().resendSignUpCode(email).catch(() => undefined);
         onVerify(email.trim());
+      } else if (next === 'code') {
+        setCode('');
+        setCodeStep(true);
       } else {
+        forgetMfa();
         onSignedIn();
       }
     } catch (err) {
@@ -87,6 +115,39 @@ export function Login({ notice, noticeTone = 'info', onSignedIn, onVerify }: {
       setBusy(false);
     }
   };
+  const backToPassword = (why = '') => { setCodeStep(false); setCode(''); setPw(''); setError(why); };
+  const submitCode = async (e: FormEvent) => {
+    e.preventDefault();
+    if (code.length !== 6) { setError('Type the 6-digit code from your authenticator app.'); return; }
+    setBusy(true);
+    setError('');
+    try {
+      await coachAuth().confirmSignInCode(code);
+      forgetMfa();
+      onSignedIn();
+    } catch (err) {
+      if (err instanceof AuthFailure && err.code === 'SIGN_IN_EXPIRED') backToPassword(err.message);
+      else { setError(message(err)); setCode(''); }
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (codeStep) {
+    return (
+      <WizardShell ctx="For coaches" right={<>Not you? <a className="link" href="#/login" onClick={(e) => { e.preventDefault(); backToPassword(); }}>Log in as someone else</a></>} aside={LOST_PHONE}>
+        <Card>
+          <form onSubmit={submitCode} noValidate>
+            <h1 className="h1">Enter your sign-in code</h1>
+            <p className="lede">Open your authenticator app and type the 6-digit code it shows for <b>BladeBook</b>.</p>
+            {error && <Banner tone="danger">{error}</Banner>}
+            <CodeInput value={code} onChange={setCode} />
+            <Button type="submit" block lg disabled={busy}>Log in</Button>
+            <p className="fine center"><button type="button" className="link" onClick={() => backToPassword()}>Back to log in</button></p>
+          </form>
+        </Card>
+      </WizardShell>
+    );
+  }
   return (
     <WizardShell ctx="For coaches" right={SIGNUP_LINK} aside={RINK_HELP}>
       <Card>
@@ -99,6 +160,7 @@ export function Login({ notice, noticeTone = 'info', onSignedIn, onVerify }: {
           <div className="fine"><a className="link" href="#/forgot">Forgot your password?</a></div>
           <Button type="submit" block lg disabled={busy}>Log in</Button>
           <p className="fine center">Sign-in is handled by Amazon Cognito. After five wrong passwords, wait a few minutes before trying again.</p>
+          <SupportLink />
         </form>
       </Card>
     </WizardShell>

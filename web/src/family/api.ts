@@ -101,6 +101,8 @@ export interface BookingPage {
   times: TimeDto[]; familyLessons: FamilyLesson[];
   /** The coach's time off and special schedules in the window (G-24). Optional: older answers have none. */
   specials?: Array<{ kind: 'TIME_OFF' | 'SPECIAL'; name: string; startDate: string; endDate: string }>;
+  /** The skater's lessons with every coach, from today to the end of stored seats, for the clash warning (Batch 19). */
+  skaterLessons?: FamilyLesson[];
 }
 
 export type Outcome = 'BOOKED' | 'ALREADY_BOOKED' | 'UNAVAILABLE';

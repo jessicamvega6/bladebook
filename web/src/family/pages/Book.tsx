@@ -18,8 +18,8 @@ import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
 import { ApiError } from '../../shared/api/client';
 import { Avatar, Badge, Banner, Button, Card, Check, Dialog, Help, Icon, Row, Seg } from '../../shared/components/harbor';
 import {
-  UNAVAILABLE, blockLabel, blockRuns, byCoach, clamp, duration, everyLabel, inWindow, maxUntil, newKey, occurrences, plural, samePick,
-  untilError, type Repeat,
+  UNAVAILABLE, blockLabel, blockRuns, byCoach, clamp, clashList, clashWith, duration, everyLabel, inWindow, maxUntil, newKey, occurrences,
+  plural, samePick, untilError, type Held, type Repeat,
   slotState, sortPicks, windowMonths, type Pick,
 } from '../../shared/logic/booking';
 import { firstName, joinNames } from '../../shared/logic/names';
@@ -190,18 +190,20 @@ export function Book({ family, api, route, onError }: {
   }
   if (!page) return <><Head title="Book a lesson" actions={pickers} /><Loading /></>;
 
+  // The skater's lessons with every coach, for the clash warning (ADR-025 d5; Batch 19). Older answers have none.
+  const held: Held[] = page.skaterLessons ?? [];
   const panel = (
-    <PicksPanel picks={picks} onRemove={remove} onContinue={() => setConfirming(true)} />
+    <PicksPanel picks={picks} held={held} onRemove={remove} onContinue={() => setConfirming(true)} />
   );
   const body = r.view === 'month'
     ? <MonthPage page={page} kid={kid} month={month && windowMonths(page.windowFirst, page.windowLast).includes(month) ? month : null}
         onMonth={setMonth} pickers={pickers} kept={kept} multiCoach={activeCoaches(kid).length > 1} />
-    : <DayPage page={page} kid={kid} coachId={coachId} picks={picks} date={r.date!}
+    : <DayPage page={page} kid={kid} coachId={coachId} picks={picks} held={held} date={r.date!}
         pickers={pickers} kept={kept} panel={panel} onToggle={toggle} />;
   return (
     <>
       {body}
-      {confirming && <ConfirmDialog kid={kid} picks={picks} repeat={repeat} onRepeat={setRepeat} sending={sending} windowLast={page.windowLast} onBack={() => setConfirming(false)} onBook={book}
+      {confirming && <ConfirmDialog kid={kid} picks={picks} held={held} repeat={repeat} onRepeat={setRepeat} sending={sending} windowLast={page.windowLast} onBack={() => setConfirming(false)} onBook={book}
         shareBox={picks.some((p) => p.shareable) ? (() => {
           const can = picks.filter((p) => p.shareable), first = can[0]!;
           const only = can.length < picks.length ? ` Only ${can.map((p) => `${DAYS[dayOfWeek(p.date)]} ${formatTime(p.startTime)}`).join(' and ')} can be shared.` : '';
@@ -377,8 +379,8 @@ function MonthPage({ page, kid, month, onMonth, pickers, kept, multiCoach }: {
 
 // ------------------------------------------------------- 2 · Pick your times
 
-function DayPage({ page, kid, coachId, picks, date, pickers, kept, panel, onToggle }: {
-  page: BookingPage; kid: Skater; coachId: string; picks: Pick[]; date: string; pickers: ReactNode;
+function DayPage({ page, kid, coachId, picks, held, date, pickers, kept, panel, onToggle }: {
+  page: BookingPage; kid: Skater; coachId: string; picks: Pick[]; held: Held[]; date: string; pickers: ReactNode;
   kept: ReactNode; panel: ReactNode; onToggle: (t: TimeDto) => void;
 }) {
   const { windowFirst: first, windowLast: last } = page;
@@ -430,10 +432,15 @@ function DayPage({ page, kid, coachId, picks, date, pickers, kept, panel, onTogg
               <div className="tl__col">{run.map((t) => {
                 const mine = own(t), st = slotState(t, picked(t), !!mine);
                 const label = st === 'yours' ? `${firstName(mine!.studentName)}’s lesson` : st === 'taken' ? 'Taken' : st === 'past' ? 'Past' : formatMoney(t.priceMinor);
-                const cls = `slot slot--${t.durationMinutes} ${st === 'picked' ? 'slot--mine' : st === 'taken' || st === 'past' ? 'slot--taken' : st === 'yours' ? 'slot--taken bk-yours' : 'slot--open'}`;
+                // Overlaps the skater's lesson or pick with another coach: warned about, never refused (ADR-025 d5).
+                const cl = (st === 'open' || st === 'picked') ? clashWith(coachId, t.date, t.startTime, t.durationMinutes, held, picks) : null;
+                const cls = `slot slot--${t.durationMinutes} ${st === 'picked' ? 'slot--mine' : st === 'taken' || st === 'past' ? 'slot--taken' : st === 'yours' ? 'slot--taken bk-yours' : 'slot--open'}${cl ? ' bk-clash' : ''}`;
                 const inner = <>
                   <span className="slot__time">{formatTime(t.startTime)}<small> – {formatTime(t.endTime)}</small></span>
-                  <span className="slot__len">{t.durationMinutes} min</span>
+                  {cl
+                    ? <span className="slot__len bk-clash__note" title={`Overlaps ${cl.booked ? 'lesson' : 'your pick'} with Coach ${cl.coachFirstName} at ${formatTime(cl.startTime)}`}>
+                        <Icon name="alert" size={12} />Overlaps {cl.coachFirstName} {formatTime(cl.startTime)}</span>
+                    : <span className="slot__len">{t.durationMinutes} min</span>}
                   <span className="slot__price">{label}</span>
                   <span className="slot__mark">{st === 'picked' ? <Icon name="check" size={14} /> : st === 'yours' ? <Icon name="check" size={12} /> : null}</span>
                 </>;
@@ -474,7 +481,7 @@ function DayPage({ page, kid, coachId, picks, date, pickers, kept, panel, onTogg
 }
 
 /** Your picks: grouped by coach when there's more than one, each with its own total; never one total across coaches. */
-function PicksPanel({ picks, onRemove, onContinue }: { picks: Pick[]; onRemove: (p: Pick) => void; onContinue: () => void }) {
+function PicksPanel({ picks, held, onRemove, onContinue }: { picks: Pick[]; held: Held[]; onRemove: (p: Pick) => void; onContinue: () => void }) {
   if (!picks.length) {
     return <><p className="fine">No times picked yet.</p><Button block lg iconRight="arrowR" disabled>Continue</Button></>;
   }
@@ -485,13 +492,17 @@ function PicksPanel({ picks, onRemove, onContinue }: { picks: Pick[]; onRemove: 
       {groups.map((g) => (
         <div key={g.coachId}>
           {multi && <div className="bk-pickcoach"><b>Coach {g.coachFirstName}</b><span>{formatMoney(g.picks.reduce((s, p) => s + p.priceMinor, 0))}</span></div>}
-          <div className="picks">{g.picks.map((p) => (
-            <div key={p.coachId + p.date + p.startTime} className="pick">
-              <div className="pick__when"><b>{dayLabel(p.date)} · {formatTime(p.startTime)}</b><small>{p.durationMinutes} min</small></div>
+          <div className="picks">{g.picks.map((p) => {
+            const cl = clashWith(p.coachId, p.date, p.startTime, p.durationMinutes, held, picks);
+            return (
+            <div key={p.coachId + p.date + p.startTime} className={`pick${cl ? ' bk-pick--clash' : ''}`}>
+              <div className="pick__when"><b>{dayLabel(p.date)} · {formatTime(p.startTime)}</b>
+                <small>{p.durationMinutes} min{cl && <> · <Icon name="alert" size={11} />overlaps</>}</small></div>
               <span className="pick__price">{formatMoney(p.priceMinor)}</span>
               <button type="button" className="iconbtn iconbtn--sm" aria-label={`Remove ${dayLabel(p.date)} ${formatTime(p.startTime)}`} onClick={() => onRemove(p)}><Icon name="x" size={14} /></button>
             </div>
-          ))}</div>
+            );
+          })}</div>
         </div>
       ))}
       <div className="total">
@@ -505,8 +516,8 @@ function PicksPanel({ picks, onRemove, onContinue }: { picks: Pick[]; onRemove: 
 
 // ------------------------------------------------------------ 3 · Confirm
 
-function ConfirmDialog({ kid, picks, repeat, onRepeat, sending, windowLast, onBack, onBook, shareBox = null, shareReady = true }: {
-  kid: Skater; picks: Pick[]; repeat: Repeat; onRepeat: (r: Repeat) => void; sending: boolean; windowLast: string; onBack: () => void; onBook: () => void;
+function ConfirmDialog({ kid, picks, held, repeat, onRepeat, sending, windowLast, onBack, onBook, shareBox = null, shareReady = true }: {
+  kid: Skater; picks: Pick[]; held: Held[]; repeat: Repeat; onRepeat: (r: Repeat) => void; sending: boolean; windowLast: string; onBack: () => void; onBook: () => void;
   /** The share box, on picks that can be shared (Batch 11); Book stays off until {@code shareReady}. */
   shareBox?: ReactNode; shareReady?: boolean;
 }) {
@@ -516,6 +527,9 @@ function ConfirmDialog({ kid, picks, repeat, onRepeat, sending, windowLast, onBa
   const total = (ps: Pick[]) => formatMoney(ps.reduce((s, p) => s + p.priceMinor, 0));
   const err = untilError(picks, repeat);
   const occ = err ? [] : occurrences(picks, repeat);
+  // Every clashing date, none left out (B7); booking anyway is allowed (ADR-025 d5).
+  const clashes = clashList(occ, held);
+  const count = plural(occ.length || picks.length, 'lesson');
   const first = picks.map((p) => p.date).sort()[0]!;
   const toggleRepeat = () => onRepeat({ ...repeat, on: !repeat.on, until: repeat.until || addDays(first, 91) });
   return (
@@ -550,6 +564,18 @@ function ConfirmDialog({ kid, picks, repeat, onRepeat, sending, windowLast, onBa
           Changes to {multi ? 'your coaches’ schedules' : `Coach ${groups[0]!.coachFirstName}’s schedule`} may affect some or all of these lessons.
         </Banner>
       )}
+      {clashes.length > 0 && (
+        <div className="bk-clashes">
+          <Banner tone="warning" title={`${plural(clashes.length, 'clash', 'clashes')} with ${kf}’s other lessons`}>
+            {kf} can’t be in two places at once. You can still book, for example back-to-back lessons at the same rink.
+          </Banner>
+          <div className="listbox">{clashes.map((c) => (
+            <Row key={c.date + c.a.coachFirstName + c.a.startTime} lead={<span className="roundicon roundicon--warn"><Icon name="alert" size={16} /></span>}
+              title={dDow(c.date)}
+              sub={`${formatTime(c.a.startTime)} with Coach ${c.a.coachFirstName} overlaps ${c.b.booked ? 'the lesson' : 'your pick'} at ${formatTime(c.b.startTime)} with Coach ${c.b.coachFirstName}`} />
+          ))}</div>
+        </div>
+      )}
       {shareBox}
       <div className="summary">
         <div>
@@ -563,7 +589,7 @@ function ConfirmDialog({ kid, picks, repeat, onRepeat, sending, windowLast, onBa
       </div>
       <div className="dialog__actions">
         <Button variant="secondary" onClick={onBack} disabled={sending}>Back</Button>
-        <Button onClick={onBook} disabled={sending || !!err || !occ.length || !shareReady}>{sending ? 'Booking…' : `Book ${plural(occ.length || picks.length, 'lesson')}`}</Button>
+        <Button onClick={onBook} disabled={sending || !!err || !occ.length || !shareReady}>{sending ? 'Booking…' : clashes.length ? `Book anyway · ${count}` : `Book ${count}`}</Button>
       </div>
     </Dialog>
   );

@@ -80,7 +80,8 @@ SCREENS.login = () => authShell(card(`
   ${INP('ac-login-email', 'Email', 'auth.email', { type: 'email' })}
   ${INP('ac-login-pw', 'Password', 'auth.pw', { type: 'password', placeholder: '••••••••' })}
   <div class="fine"><a class="link" href="${href('forgot')}">Forgot/change password</a></div>
-  ${B('Log in', 'primary', 'acLogin', { block: true, lg: true })}`),
+  ${B('Log in', 'primary', 'acLogin', { block: true, lg: true })}
+  <a class="link sup-link" href="${href('support')}">BladeBook Support</a>`),
   help('First time here?', `You need a code from your coach to sign up. <a class="link" href="${href('signup')}">Sign up with a coach code</a>.`));
 
 SCREENS.forgot = () => {
@@ -240,7 +241,7 @@ SCREENS.home = () => {
         ${acCoachCards()}
         ${card(`<div class="quick">
           ${[['Book a lesson', 'calendar', href('book')], ['My bookings', 'list', href('bookings')], ['Profile', 'user', href('profile')], ['Payments', 'card', href('payments')]]
-            .map(([t, i, h]) => `<a class="quick__item" href="${h}"><span class="quick__icon">${ic(i, 18)}</span><span>${t}</span>${t === 'Payments' ? '<small>Phase 2</small>' : ''}</a>`).join('')}
+            .map(([t, i, h]) => `<a class="quick__item" href="${h}"><span class="quick__icon">${ic(i, 18)}</span><span>${t}</span></a>`).join('')}
         </div>`, { title: 'Go to' })}
       </div>
     </div>`, { width: 'wide' });
@@ -317,6 +318,7 @@ SCREENS.profile = () => {
         : `<button type="button" class="addrow" data-act="acAddStart">${ic('plus', 16)}Add a skater</button>`}`,
       { title: 'Skaters', sub: multi || kids.some(k => !acKidCoaches(k).length) ? 'Everyone in your family who skates, and the coaches they’re with.' : `Everyone who takes lessons with Coach ${esc(coachFirst())}.`, pad: false })}
     ${acCoachesCard()}
+    ${famMfaCard()}
     <div class="actions"><div></div><div class="actions__r">${B('Log out', 'ghost', 'acLogout')}${B('Save', 'primary', 'acSave')}</div></div>`);
 };
 
@@ -359,20 +361,6 @@ SCREENS.invite = () => {
       : row(`<span class="roundicon roundicon--ok">${ic('check', 16)}</span>${rowTitle('No clashes', `Nothing else is booked for ${kf} at ${inv.series ? 'these times' : 'that time'}.`)}`), { title: 'Clashes', sub: `Checked against ${kf}’s other lessons, with any coach.` })}
     <div class="actions"><div>${B('Decline', 'secondary', 'invDecline')}</div><div class="actions__r">${B('Go ahead', 'primary', 'invGo', { lg: true, iconR: 'arrowR' })}</div></div>
     <p class="fine">Going ahead adds ${kf} to ${inv.series ? `all ${plural(ls.length, 'lesson')}` : 'the lesson'} now.</p>`);
-};
-
-/* ================= Payments (Phase 2) ================= */
-SCREENS.payments = () => {
-  const p = state.profile, unpaid = myLessons().filter(l => isPast(l) && l.pay === 'UNPAID');
-  const total = unpaid.reduce((s, l) => s + l.price, 0);
-  const handles = payShown(p);
-  return shell(`
-    ${pageHead('Payments', 'Lessons Coach ' + esc(coachFirst()) + ' hasn’t marked paid yet.', badge('Phase 2', 'neutral'), crumb('home', 'Home'))}
-    ${banner('info', 'Coming in Phase 2', 'This page isn’t in the first release. BladeBook doesn’t take payments: you pay Coach ' + esc(coachFirst()) + ' directly, and they mark the lesson paid.')}
-    <div class="stats">${stat('Not marked paid', money(total), plural(unpaid.length, 'lesson'), 'card')}${stat('Skaters', String(myActiveKids().length), myActiveKids().map(k => esc(firstName(k.name))).join(' & '), 'users')}${stat('Notice period', `${p.notice} hours`, 'Late cancels may be charged', 'clock')}</div>
-    ${card(unpaid.length ? `<div class="ac-tablewrap"><table class="table"><thead><tr><th>Skater</th><th>Lesson</th><th>Attendance</th><th class="r">Amount</th></tr></thead><tbody>${unpaid.map(l => `<tr><td><span class="cellname">${avatar(initials(nameOf(l)), 'sm')}${esc(nameOf(l))}</span></td><td>${dDow(l.iso)} · ${fmtT(l.t)}</td><td>${statusBadge(l)}</td><td class="r money">${money(l.price)}</td></tr>`).join('')}</tbody></table></div>`
-      : `<div class="pempty"><span class="pempty__icon">${ic('check', 22)}</span><b>All paid</b><span class="muted">Nothing is waiting to be marked paid.</span></div>`, { title: 'Not marked paid', pad: false })}
-    ${card(`<p class="ac-instr">${esc(p.instructions)}</p>${handles.length ? `<div class="ac-contact">${handles.map(([k, v]) => `<span>${ic('card', 14)}${k}${v ? ' ' + esc(v) : ''}</span>`).join('')}</div>` : ''}`, { title: `How to pay Coach ${esc(coachFirst())}` })}`, { width: 'wide' });
 };
 
 /* ================= modals ================= */
@@ -500,5 +488,4 @@ PRESETS.push(
   { id: 'ClientProfileNoCoach', file: 'profile-skater-no-coach', group: 'Profile', title: 'Profile — skater not with a coach yet', note: 'New (amended 2026-11-06). After Add skater with “None of my coaches yet”: Lily shows “Not with a coach yet” and her share code. She isn’t in Book a lesson’s skater list, can’t be invited, and shows as Not available among Your skaters when sharing a lesson. She doesn’t make the family “waiting” (item i).', setup: st => { st.screen = 'profile'; Object.assign(acUi(), { adding: true, newName: 'Lily Chen', newMinor: 0, newOrg: 0, newNum: '3407715', newCoaches: [], newNone: true }); ACTIONS.acAddSkater(); } },
   { id: 'ClientProfileAddCoachNewSkater', file: 'profile-add-coach-new-skater', group: 'Profile', title: 'Profile — add a coach for a skater with no coach', note: 'New (ADR-025 d2, amended 2026-11-06). Lily was added with no coach. Grace adds Coach Marcus Lee (6P2D-NB4Y) and Lily appears like any existing skater, with no “Also with” line; Grace ticks her. The hint under the list says how to bring in a skater who isn’t listed. On Send, Lily waits for Coach Marcus alone.', setup: st => { st.screen = 'profile'; Object.assign(acUi(), { adding: true, newName: 'Lily Chen', newMinor: 0, newOrg: 0, newNum: '3407715', newCoaches: [], newNone: true }); ACTIONS.acAddSkater(); st.flash = ''; const lily = st.students.find(k => k.name === 'Lily Chen'); Object.assign(acUi(), { coachAdding: true, coachCode: '6P2D-NB4Y', coachKids: [lily.id] }); } },
   { id: 'ClientProfilePending', file: 'profile-pending', group: 'Profile', title: 'Profile — waiting for approval', note: 'New. The same profile for a family still waiting; this is most of what they can see.', setup: st => { acAsSarah(st); st.screen = 'profile'; } },
-  { id: 'ClientPayments', file: 'payments', group: 'Phase 2', title: 'Payments', note: 'New, Phase 2. Lessons the coach hasn’t marked paid, with the coach’s payment instructions; BladeBook doesn’t take payments.', setup: st => { st.screen = 'payments'; } },
 );

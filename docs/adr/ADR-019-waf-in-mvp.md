@@ -155,6 +155,7 @@ BladeBook's volume that is cents a month.
 | **Rate-based rule, everything** | Blocks a single address sending **more than 1,000 requests in 5 minutes** — about 3 a second sustained. Generous because a rink's or school's Wi-Fi can put many families behind one address. |
 | **Rate-based rule, client sign-up and coach-code lookup** *(since 2026-10-20 also the share-code lookup and `/share-check`)* | **20 requests per 5 minutes** per address. A family enters a code once or twice; at 20, guessing even a small share of the roughly 28 million five-character codes would take one address years. |
 | **Rate-based rule, Cognito sign-up and sign-in** | **10 requests per 5 minutes** per address, on the user pool's association |
+| **Rate-based rule, BladeBook Support's form** *(added 2026-12-07, Batch 28b)* | **10 requests per 10 minutes** per address, its own counter. The owner ruled 5 per 5 minutes; AWS WAF's lowest limit is 10, so the window is 10 minutes for the same rate. A real person sends one. |
 
 *Numbers decided by the owner, 2026-09-30.* Each counts requests per source address over a
 5-minute window.
