@@ -82,6 +82,11 @@ Account:
   Password: "Change password" opens a form for the current and new password (handled by Cognito; the form is
     BladeBook's own and sends both straight to Cognito, ADR-023 d11, 2026-11-09). The
     rinkside app stays signed in until its session runs out.
+  Two-step sign-in: *built 2026-12-07 (Batch 28a; design: screens-profile-mfa).* Off or On, with Turn on or Turn off.
+    Turn on: the password, then a QR code (and a key to type instead) for an authenticator app, then the app's first
+    code; only that code turns it on. Turn off: the password and a current code (owner, 2026-12-07). It doesn't say
+    when it was turned on: Cognito doesn't record that (owner, 2026-12-07). Once on, Log in, the rinkside page's log-in,
+    Stay signed in? and Confirm it's you all ask for the code. A lost phone goes through BladeBook Support (Batch 28b).
   Rinkside page: a note that it uses the same email and password ~~and can only see today's lessons~~ *and shows today's lessons,
     attendance and cancelling (owner, 2026-11-09, R9)*.
   Log out.

@@ -96,7 +96,8 @@ real user pool with real passwords, and the local APIs accept that pool's tokens
 Batch 18:
 - **A coach's MFA code is its own batch, designed first** (Batch 28): turning MFA on with an authenticator app, its
   code at log-in and before a schedule save. Until then the forms don't ask for a code; if Cognito asks anyway, the
-  form says so plainly and stops.
+  form says so plainly and stops. *Built 2026-12-07 (Batch 28a) on the coach website and its rinkside page. The
+  family website's log-in still says so plainly and stops until Batch 33 (owner, 2026-12-07).*
 - **A family's login email can't be changed.** The family Profile shows it read-only, so `UpdateUserAttributes` and
   the changed-email code aren't used on the family website.
 - **A family changes its password through forgot password,** linked from the log-in page as "Forgot/change

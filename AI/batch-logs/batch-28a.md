@@ -27,3 +27,27 @@ website and the rinkside page, and the code in the *Confirm it's you* box before
      is also a parent and turns it on couldn't log in to the family website until it takes the code. Nobody can be
      both until Batch 33, which builds the family code step; it must ship in the same release as Batch 33's
      coach-and-family accounts.
+- **Built, 2026-12-07:**
+  - **The sign-in layer** (`web/src/shared/auth/`): `signIn` answers `'code'` when Cognito asks for the app's code
+    (its TOTP step); `confirmSignInCode` sends it. `confirmPassword` takes the code too, still staged, so a wrong
+    password or code leaves the tab signed in as it was. `mfaOn`, `startMfa` (Cognito's `AssociateSoftwareToken`
+    through Amplify's `setUpTOTP`: always a new key), `finishMfa` (`verifyTOTPSetup`, then the preference on) and
+    `turnOffMfa`. New messages: a wrong code, a wrong first code, and *That took too long. Log in again.* when the 3
+    minutes after the password run out. Any other second factor still gets the plain message.
+  - **Log in** (`coach/pages/SignIn.tsx`) and **the rinkside page's log-in** (`rinkside/App.tsx`): the code step, as
+    designed (`login-code`, `signin-code`), with *Back to log in* and *Lost your phone?*.
+  - **Profile → Account** (`coach/components/TwoStep.tsx`): the row in Signing in, the three-step *Turn on* with a
+    real QR code (`qrcode-generator` 2.0.4, MIT, no dependencies, pinned; drawn as an SVG path, nothing injected) and
+    the key in groups of four with Copy, and *Turn off* asking for the password and a code. Both password checks go
+    through the website's wrong-password count (I33).
+  - **Stay signed in?** and the schedule save's **Confirm it's you** ask for the code under the password when it's
+    on (design: `reauthBox`). A wrong code isn't counted as a wrong password.
+  - **The family Log in** says *This account uses two-step sign-in, which this page can't take yet. Contact BladeBook
+    support.* and drops the half-finished sign-in (ruling 4).
+  - `Field` takes `inputMode`, so a code field opens the number keypad.
+- **Not linked yet:** *Lost your phone?* names BladeBook Support without a link; 28b builds the Support page and links
+  it.
+- **Checked:** the website's 399 tests (16 in the sign-in layer, 5 new on the coach website, 1 on the schedule save, 1
+  on the rinkside page, 1 on the family Log in) and typecheck; the production build. Not yet tried against dev's real
+  Cognito: turning it on with a real authenticator app, logging in with the code on the website and the rinkside page,
+  signing in again before a save, and turning it off.
