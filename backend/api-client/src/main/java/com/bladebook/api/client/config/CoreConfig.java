@@ -1,5 +1,9 @@
 package com.bladebook.api.client.config;
 
+import com.bladebook.core.service.SesMailer;
+import com.bladebook.core.service.Mailer;
+import com.bladebook.core.service.SupportService;
+import com.bladebook.core.data.SupportRepository;
 import com.bladebook.core.data.BookingRepository;
 import com.bladebook.core.data.CancellationRepository;
 import com.bladebook.core.data.ClientLinks;
@@ -43,8 +47,9 @@ public class CoreConfig {
     @Bean
     @Profile("!local")
     TenantClients awsTenantClients(@Value("${bladebook.roles.client-tenant}") String clientTenant,
-                                   @Value("${bladebook.roles.code-lookup}") String codeLookup) {
-        return TenantClients.aws(new TenantClients.Roles(null, clientTenant, codeLookup));
+                                   @Value("${bladebook.roles.code-lookup}") String codeLookup,
+                                   @Value("${bladebook.roles.support-ticket-writer}") String ticketWriter) {
+        return TenantClients.aws(new TenantClients.Roles(null, clientTenant, codeLookup, ticketWriter));
     }
 
     @Bean
@@ -157,5 +162,32 @@ public class CoreConfig {
     @Bean
     FamilySyncService familySyncService(TenantClients clients, @Value("${bladebook.table}") String table) {
         return new FamilySyncService(new SyncRepository(clients, table));
+    }
+
+    @Bean
+    SupportRepository supportRepository(TenantClients clients, @Value("${bladebook.table}") String table) {
+        return new SupportRepository(clients, table);
+    }
+
+    /**
+     * BladeBook Support's form (Batch 28b) on AWS: a family's ticket, emailed through SES to the support mailbox, a
+     * deploy-time setting. This is the one email api-client sends itself; its role may send {@code support-ticket} only.
+     * Without a sending address (no email domain yet) the ticket is saved and not emailed.
+     */
+    @Bean
+    @Profile("!local")
+    SupportService supportService(SupportRepository tickets, Clock clock,
+                                  @Value("${bladebook.mail.from:}") String from, @Value("${bladebook.mail.no-reply:}") String noReply,
+                                  @Value("${bladebook.support.mailbox:}") String mailbox) {
+        Mailer mailer = from.isBlank() ? Mailer.none("api-client") : SesMailer.aws(new SesMailer.Senders(from, noReply));
+        return new SupportService(tickets, mailer, mailbox, clock, () -> UUID.randomUUID().toString());
+    }
+
+    /** Locally: into the local outbox (SC-21), never sent. */
+    @Bean
+    @Profile("local")
+    SupportService localSupportService(SupportRepository tickets, Mailer outbox, Clock clock,
+                                       @Value("${bladebook.support.mailbox:}") String mailbox) {
+        return new SupportService(tickets, outbox, mailbox, clock, () -> UUID.randomUUID().toString());
     }
 }

@@ -23,7 +23,7 @@ class TenantClientsAwsTest {
 
     private static final TenantClients.Roles ROLES = new TenantClients.Roles(
             "arn:aws:iam::111111111111:role/coach-tenant", "arn:aws:iam::111111111111:role/client-tenant",
-            "arn:aws:iam::111111111111:role/code-lookup");
+            "arn:aws:iam::111111111111:role/code-lookup", "arn:aws:iam::111111111111:role/support-ticket-writer");
     private static final String COACH = "11111111-aaaa-4bbb-8ccc-000000000001";
     private static final String FAMILY = "22222222-aaaa-4bbb-8ccc-000000000002";
 
@@ -96,6 +96,17 @@ class TenantClientsAwsTest {
     }
 
     @Test
+    void theTicketWriterIsUntaggedWithNoSourceIdentity() {
+        TenantClients clients = TenantClients.aws(ROLES, new FakeSts());
+        clients.forTicketWriter();
+        AssumeRoleRequest r = clients.sessions().requests().get(0);
+        assertThat(r.roleArn()).isEqualTo(ROLES.supportTicketWriter());
+        assertThat(r.roleSessionName()).isEqualTo("support-ticket-writer");
+        assertThat(r.hasTags()).isFalse();
+        assertThat(r.sourceIdentity()).isNull();
+    }
+
+    @Test
     void aSessionIsReusedForTheSameTagsAndNotForOthers() {
         TenantClients clients = TenantClients.aws(ROLES, new FakeSts());
         DynamoDbClient a = clients.clientFor(new AccessContext(COACH));
@@ -120,6 +131,7 @@ class TenantClientsAwsTest {
         TenantClients coachOnly = TenantClients.aws(new TenantClients.Roles(ROLES.coachTenant(), null, null), new FakeSts());
         assertThatThrownBy(() -> coachOnly.clientFor(new ClientContext(FAMILY))).isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(coachOnly::forCodeLookup).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(coachOnly::forTicketWriter).isInstanceOf(IllegalStateException.class);
     }
 
     @Test

@@ -18,7 +18,8 @@ import { coachApi, financesApi, lessonsApi, paymentsApi, scheduleApi, studentApi
 import { SIGNED_OUT_WRONG_PASSWORDS, StaySignedIn, forgetMfa } from './components/PasswordAgain';
 import { CoachShell } from './components/Shells';
 import { Calendar, type CalendarRoute } from './pages/Calendar';
-import { Forgot, Login, SignupAccount, SignupVerify, signupEmail } from './pages/SignIn';
+import { CoachSupport, Forgot, Login, SignupAccount, SignupVerify, signupEmail } from './pages/SignIn';
+import { isSupportRoute, SUPPORT_SENT } from '../shared/components/Support';
 import { ProfileAccount, ProfileBusinessEmail, ProfileDetails, ProfilePayments, ProfileVisibility } from './pages/Profile';
 import { ConfirmEmail } from './pages/ConfirmEmail';
 import { ChooseDates, DeleteDates, ScheduleEditor, ScheduleHub, TimeOffForm, type Saved } from './pages/Schedule';
@@ -198,6 +199,9 @@ export function App() {
   let page;
   if (token === undefined) {
     page = <div className="app"><main className="main"><Loading page /></main></div>;
+  } else if (isSupportRoute(route)) {
+    // BladeBook Support (Batch 28b): signed out, since the person asking can't log in; the same pages if they can.
+    page = <CoachSupport route={route} onSent={() => go(SUPPORT_SENT)} />;
   } else if (!token || !api || !schedules || !studentsApi || !lessons || !payments || !finances || !todays) {
     // Signed out: BladeBook's own forms, talking to Cognito (ADR-023 d11). A business-email link opened while signed
     // out comes back to its confirm page after sign-in (ADR-016, 2026-11-12).

@@ -53,7 +53,8 @@ class OpenApiDocumentTest {
     static final Path FILE = Path.of("..", "..", "docs", "api", "api-client.openapi.yaml");
 
     /** The routes SecurityConfig opens without a sign-in, by method and path. */
-    static final Set<String> PUBLIC = Set.of("GET /api/client/health", "GET /api/client/coach-codes/{code}");
+    static final Set<String> PUBLIC = Set.of("GET /api/client/health", "GET /api/client/coach-codes/{code}",
+            "POST /api/client/support-tickets");
 
     static final String DESCRIPTION = """
             BladeBook's family API (api-client), used by the family website. Generated from the code by a test and \

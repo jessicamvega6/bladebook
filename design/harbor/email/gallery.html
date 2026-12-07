@@ -115,7 +115,7 @@ pre.code { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px
 <script>
 (() => {
   const EMAILS = JSON.parse(document.getElementById('emails').textContent);
-  const GROUPS = [['families', 'To families'], ['shared', 'Shared lessons'], ['coach', 'To the coach'], ['cognito', 'Sent by Cognito']];
+  const GROUPS = [['families', 'To families'], ['shared', 'Shared lessons'], ['coach', 'To the coach'], ['support', 'To BladeBook Support'], ['cognito', 'Sent by Cognito']];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const store = { get(k, d) { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
   let mode = store.get('bb-email-mode', 'email'), width = store.get('bb-email-width', 'desktop'), srcPart = 'html';

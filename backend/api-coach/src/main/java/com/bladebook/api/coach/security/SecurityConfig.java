@@ -19,7 +19,7 @@ import java.time.Clock;
 import java.time.Duration;
 
 /**
- * Every api-coach route needs a verified coach token except {@code /api/coach/health}, and, in the
+ * Every api-coach route needs a verified coach token except {@code /api/coach/health}, BladeBook Support's form, and, in the
  * local profile only, the token stub. Bearer tokens only: no cookies, no sessions, so no CSRF token.
  */
 @Configuration
@@ -53,6 +53,8 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> {
                     a.requestMatchers(HttpMethod.GET, "/api/coach/health").permitAll();
+                    // BladeBook Support's form (Batch 28b): signed out, since the person can't log in.
+                    a.requestMatchers(HttpMethod.POST, "/api/coach/support-tickets").permitAll();
                     a.anyRequest().authenticated();
                 })
                 .oauth2ResourceServer(o -> o.jwt(j -> { }))

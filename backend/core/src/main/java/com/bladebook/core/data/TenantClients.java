@@ -27,7 +27,7 @@ import java.util.function.Supplier;
  * <p><b>On AWS</b> ({@link #aws}) the API functions' own roles hold no DynamoDB actions. Each client here is a session of a
  * tenant role, assumed with the caller's tags: {@code coach-tenant} tagged {@code coachId}; {@code client-tenant} tagged
  * {@code clientId}, and for a request about one coach also {@code coachId} and {@code linkStatus}; {@code code-lookup}
- * untagged, before sign-in. Every session has the person's {@code sub} as its source identity and lasts an hour. Sessions
+ * untagged, before sign-in; {@code support-ticket-writer} untagged, for a support ticket (Batch 28b). Every session has the person's {@code sub} as its source identity and lasts an hour. Sessions
  * are cached per tags in the container and renewed five minutes before they expire.
  *
  * <p><b>Local mode</b> ({@link #local}) plays the family roles' policies ({@link LocalFamilyPolicy}), so a read AWS would
@@ -44,7 +44,12 @@ public final class TenantClients {
     static final Duration RENEW_BEFORE = Duration.ofMinutes(5);
 
     /** The tenant roles' ARNs, from the function's environment. A function that doesn't use a role leaves it null. */
-    public record Roles(String coachTenant, String clientTenant, String codeLookup) {
+    public record Roles(String coachTenant, String clientTenant, String codeLookup, String supportTicketWriter) {
+
+        /** A function with no signed-out support route. */
+        public Roles(String coachTenant, String clientTenant, String codeLookup) {
+            this(coachTenant, clientTenant, codeLookup, null);
+        }
     }
 
     private final LocalStream local;
@@ -174,6 +179,18 @@ public final class TenantClients {
         }
         refuseInConsumer();
         return sessions.get(sessions.roles.codeLookup(), "code-lookup", null, List.of());
+    }
+
+    /**
+     * Before sign-in, for a BladeBook Support ticket (Batch 28b): {@code support-ticket-writer}, untagged, which can only
+     * put a new item in the {@code SUPPORT} partition.
+     */
+    public DynamoDbClient forTicketWriter() {
+        if (local != null) {
+            return new LocalTicketWriterPolicy(local);
+        }
+        refuseInConsumer();
+        return sessions.get(sessions.roles.supportTicketWriter(), "support-ticket-writer", null, List.of());
     }
 
     /** The event consumers and scheduled jobs: their own execution roles, which IAM limits per function (section 2). */

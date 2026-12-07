@@ -28,11 +28,14 @@ export function addEnvironment(app: App, given: EnvConfig): EnvStacks {
   // I26: where pages go. Deploy-time settings, never in the repo.
   const pagePhone = app.node.tryGetContext('pagePhone') as string | undefined;
   const pageEmail = app.node.tryGetContext('pageEmail') as string | undefined;
+  // Batch 28b: where BladeBook Support tickets are emailed. A deploy-time setting, never in the repo (public).
+  const supportMailbox = app.node.tryGetContext('supportMailbox') as string | undefined;
   const appStack = new AppStack(app, `${prefix}-app`, {
     env,
     cfg,
     ...(pagePhone ? { pagePhone } : {}),
     ...(pageEmail ? { pageEmail } : {}),
+    ...(supportMailbox ? { supportMailbox } : {}),
     userPool: identity.userPool,
     coachAppClient: identity.coachClient,
     familyAppClient: identity.familyClient,

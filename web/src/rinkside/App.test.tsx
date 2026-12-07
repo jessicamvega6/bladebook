@@ -63,6 +63,10 @@ test('with two-step sign-in on, the log-in asks for the app’s code, then shows
   await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
   expect(await screen.findByRole('heading', { name: 'Enter your sign-in code' })).toBeInTheDocument();
   expect(screen.getByText(/copy the 6-digit code for/)).toBeInTheDocument();
+  // Batch 28b: Lost your phone? opens the coach website's Support page in its own tab.
+  const lost = screen.getByRole('link', { name: 'Ask BladeBook Support' });
+  expect(lost).toHaveAttribute('href', '/coach/#/support');
+  expect(lost).toHaveAttribute('target', '_blank');
   await userEvent.type(screen.getByLabelText('Code'), '111111');
   await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
   expect(await screen.findByText('That code didn’t work. Type the code the app shows now. Each one only lasts 30 seconds.')).toBeInTheDocument();
@@ -331,4 +335,12 @@ test('logging out with check-ins waiting warns, keeps them, and the log-in page 
   await userEvent.click(within(warn).getByRole('button', { name: 'Log out' }));
   expect(await screen.findByText('1 check-in waiting on this phone')).toBeInTheDocument();
   expect(screen.getByText('Saved before you logged out. They send after you log in.')).toBeInTheDocument();
+});
+
+test('the log-in links to the coach website\'s BladeBook Support, in its own tab (Batch 28b)', async () => {
+  server();
+  render(<App />);
+  const link = await screen.findByRole('link', { name: 'BladeBook Support' });
+  expect(link).toHaveAttribute('href', '/coach/#/support');
+  expect(link).toHaveAttribute('target', '_blank');
 });

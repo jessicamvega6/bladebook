@@ -9,6 +9,7 @@ import { useState, type FormEvent } from 'react';
 import { authFailure, familyAuth } from '../../shared/auth';
 import { CodeInput, passwordOk, PasswordRules } from '../../shared/components/auth';
 import { Banner, Button, Card, Field, Help } from '../../shared/components/harbor';
+import { SUPPORT_FORM, SUPPORT_FORM_HELP, SUPPORT_SENT, SupportFaq, SupportForm, SupportLink, SupportSent } from '../../shared/components/Support';
 import { AuthShell } from '../components/Shells';
 
 const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
@@ -68,10 +69,23 @@ export function Login({ onSignedIn, onVerify, notice, noticeTone = 'info' }: {
           <Field label="Password" type="password" reveal value={pw} onChange={setPw} autoComplete="current-password" placeholder="••••••••" />
           <div className="fine"><a className="link" href="#/forgot">Forgot/change password</a></div>
           <Button type="submit" block lg disabled={busy}>Log in</Button>
+          <SupportLink />
         </form>
       </Card>
     </AuthShell>
   );
+}
+
+/** BladeBook Support's three signed-out pages on the family website (Batch 28b; design: client screens-support). */
+export function FamilySupport({ route, onSent }: { route: string; onSent: () => void }) {
+  const back = <a className="link" href="#/login">Back to log in</a>;
+  if (route === SUPPORT_FORM) {
+    return <AuthShell ctx="BladeBook Support" right={back} aside={SUPPORT_FORM_HELP}><SupportForm side="family" onSent={onSent} /></AuthShell>;
+  }
+  if (route === SUPPORT_SENT) {
+    return <AuthShell ctx="BladeBook Support" right={back}><SupportSent side="family" /></AuthShell>;
+  }
+  return <AuthShell ctx="BladeBook Support" right={back}><SupportFaq side="family" /></AuthShell>;
 }
 
 /** Two steps on one page: email a code, then the code and a new password. "Email me a code" answers the same either way. */

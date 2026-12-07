@@ -164,12 +164,14 @@ jobs:
           TEST_MAILBOX: ${{ secrets.TEST_MAILBOX }}
           PAGE_PHONE: ${{ secrets.PAGE_PHONE }}
           PAGE_EMAIL: ${{ secrets.PAGE_EMAIL }}
+          SUPPORT_MAILBOX: ${{ secrets.SUPPORT_MAILBOX }}
         run: |
           set -euo pipefail
           context=()
           if [ -n "$TEST_MAILBOX" ]; then context+=(-c "testMailbox=$TEST_MAILBOX"); fi
           if [ -n "$PAGE_PHONE" ]; then context+=(-c "pagePhone=$PAGE_PHONE"); fi
           if [ -n "$PAGE_EMAIL" ]; then context+=(-c "pageEmail=$PAGE_EMAIL"); fi
+          if [ -n "$SUPPORT_MAILBOX" ]; then context+=(-c "supportMailbox=$SUPPORT_MAILBOX"); fi
           # --app skips cdk.json's Maven and website builds: the archives and websites are the tag's, fetched above.
           # shellcheck disable=SC2086
           npx cdk deploy $STACKS --app 'node bin/bladebook.ts' "${context[@]}" \

@@ -10,6 +10,7 @@ import { useState, type FormEvent, type ReactNode } from 'react';
 import { AuthFailure, coachAuth } from '../../shared/auth';
 import { CodeInput, passwordOk, PasswordRules } from '../../shared/components/auth';
 import { Banner, Button, Card, Field, Help, Icon } from '../../shared/components/harbor';
+import { SUPPORT, SUPPORT_FORM, SUPPORT_FORM_HELP, SUPPORT_SENT, SupportFaq, SupportForm, SupportLink, SupportSent } from '../../shared/components/Support';
 import { WizardShell } from '../components/Shells';
 import { forgetMfa } from '../components/PasswordAgain';
 
@@ -58,15 +59,24 @@ const SIGNUP_LINK = <>New to BladeBook? <a className="link" href="#/signup">Crea
 const LOGIN_LINK = <>Remembered it? <a className="link" href="#/login">Log in</a></>;
 const HAVE_ACCOUNT = <>Already have an account? <a className="link" href="#/login">Log in</a></>;
 
-/**
- * *Lost your phone?* beside the code step (design: login-code). Batch 28b links it to the BladeBook Support page; until
- * then it names Support without a link.
- */
+/** *Lost your phone?* beside the code step (design: login-code), linking to BladeBook Support (Batch 28b). */
 export const LOST_PHONE = (
   <Help title="Lost your phone?">
-    Without the app you can’t log in. Contact BladeBook Support: once they’ve checked it’s you, they turn two-step sign-in off so you can log in with your password and set it up again.
+    Without the app you can’t log in. <a className="link" href={SUPPORT}>Ask BladeBook Support</a>: once they’ve checked it’s you, they turn two-step sign-in off so you can log in with your password and set it up again.
   </Help>
 );
+
+/** BladeBook Support's three signed-out pages on the coach website (Batch 28b; design: screens-support). */
+export function CoachSupport({ route, onSent }: { route: string; onSent: () => void }) {
+  const back = <a className="link" href="#/login">Back to log in</a>;
+  if (route === SUPPORT_FORM) {
+    return <WizardShell ctx="BladeBook Support" right={back} aside={SUPPORT_FORM_HELP}><SupportForm side="coach" onSent={onSent} /></WizardShell>;
+  }
+  if (route === SUPPORT_SENT) {
+    return <WizardShell ctx="BladeBook Support" right={back}><SupportSent side="coach" /></WizardShell>;
+  }
+  return <WizardShell ctx="BladeBook Support" right={back}><SupportFaq side="coach" /></WizardShell>;
+}
 
 /** Log in (design: login, login-code). After five wrong passwords Cognito makes the coach wait a few minutes. */
 export function Login({ notice, noticeTone = 'info', onSignedIn, onVerify }: {
@@ -150,6 +160,7 @@ export function Login({ notice, noticeTone = 'info', onSignedIn, onVerify }: {
           <div className="fine"><a className="link" href="#/forgot">Forgot your password?</a></div>
           <Button type="submit" block lg disabled={busy}>Log in</Button>
           <p className="fine center">Sign-in is handled by Amazon Cognito. After five wrong passwords, wait a few minutes before trying again.</p>
+          <SupportLink />
         </form>
       </Card>
     </WizardShell>

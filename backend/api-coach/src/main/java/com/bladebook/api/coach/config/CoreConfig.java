@@ -1,5 +1,8 @@
 package com.bladebook.api.coach.config;
 
+import java.util.UUID;
+import com.bladebook.core.service.SupportService;
+import com.bladebook.core.data.SupportRepository;
 import com.bladebook.core.data.AttendanceRepository;
 import com.bladebook.core.data.CancellationRepository;
 import com.bladebook.core.data.PaymentRepository;
@@ -47,8 +50,9 @@ public class CoreConfig {
      */
     @Bean
     @Profile("!local")
-    TenantClients awsTenantClients(@Value("${bladebook.roles.coach-tenant}") String coachTenant) {
-        return TenantClients.aws(new TenantClients.Roles(coachTenant, null, null));
+    TenantClients awsTenantClients(@Value("${bladebook.roles.coach-tenant}") String coachTenant,
+                                   @Value("${bladebook.roles.support-ticket-writer}") String ticketWriter) {
+        return TenantClients.aws(new TenantClients.Roles(coachTenant, null, null, ticketWriter));
     }
 
     @Bean
@@ -168,5 +172,20 @@ public class CoreConfig {
     @Bean
     StudentLinkService studentLinkService(TenantClients clients, @Value("${bladebook.table}") String table, Clock clock) {
         return new StudentLinkService(new SyncRepository(clients, table), clock);
+    }
+
+    @Bean
+    SupportRepository supportRepository(TenantClients clients, @Value("${bladebook.table}") String table) {
+        return new SupportRepository(clients, table);
+    }
+
+    /**
+     * BladeBook Support's form (Batch 28b): a coach's ticket, emailed through this function's mailer (SES on AWS, whose
+     * role may send {@code support-ticket} too; the local outbox locally) to the support mailbox, a deploy-time setting.
+     */
+    @Bean
+    SupportService supportService(SupportRepository tickets, Mailer mailer, Clock clock,
+                                  @Value("${bladebook.support.mailbox:}") String mailbox) {
+        return new SupportService(tickets, mailer, mailbox, clock, () -> UUID.randomUUID().toString());
     }
 }

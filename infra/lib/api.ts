@@ -51,8 +51,13 @@ export interface ApiProps {
   readonly familyAppClientId: string;
   readonly coachSiteUrl: string;
   readonly familySiteUrl: string;
-  /** The sending addresses for `api-coach`'s one email; unset until the environment has an email domain. */
+  /**
+   * The sending addresses for the emails the APIs send themselves (`api-coach`'s business-email confirmation, and either
+   * API's support ticket); unset until the environment has an email domain.
+   */
   readonly mail?: { readonly from: string; readonly noReply: string };
+  /** BladeBook Support (Batch 28b): where tickets are emailed. A deploy-time setting, never in the repository. */
+  readonly supportMailbox?: string;
   /** The personal-data access log (ADR-MASTER §18): each function writes its lines straight to it (I12). */
   readonly accessLog: logs.ILogGroup;
   readonly removalPolicy: RemovalPolicy;
@@ -121,15 +126,26 @@ export class Api extends Construct {
       }));
       return f;
     };
+    // BladeBook Support's form (Batch 28b): both APIs save a ticket through support-ticket-writer and email it to the
+    // support mailbox, a deploy-time setting (never in the repository); without one, tickets are saved but not emailed.
+    const mail: Record<string, string> = props.mail
+      ? { BLADEBOOK_MAIL_FROM: props.mail.from, BLADEBOOK_MAIL_NOREPLY: props.mail.noReply } : {};
+    const support: Record<string, string> = {
+      BLADEBOOK_ROLES_SUPPORTTICKETWRITER: props.tenants.supportTicketWriter.roleArn,
+      ...(props.supportMailbox ? { BLADEBOOK_SUPPORT_MAILBOX: props.supportMailbox } : {}),
+    };
     this.apiCoach = fn('api-coach', props.tenants.apiCoachRole, {
       BLADEBOOK_AUTH_COACHAPPCLIENTID: props.coachAppClientId,
-      ...(props.mail ? { BLADEBOOK_MAIL_FROM: props.mail.from, BLADEBOOK_MAIL_NOREPLY: props.mail.noReply } : {}),
+      ...mail,
       BLADEBOOK_ROLES_COACHTENANT: props.tenants.coachTenant.roleArn,
+      ...support,
     });
     this.apiClient = fn('api-client', props.tenants.apiClientRole, {
       BLADEBOOK_AUTH_CLIENTAPPCLIENTID: props.familyAppClientId,
+      ...mail,
       BLADEBOOK_ROLES_CLIENTTENANT: props.tenants.clientTenant.roleArn,
       BLADEBOOK_ROLES_CODELOOKUP: props.tenants.codeLookup.roleArn,
+      ...support,
     });
 
     // ------------------------------------------------------------------------------------------------- REST API
@@ -171,26 +187,29 @@ export class Api extends Construct {
     const open: apigw.MethodOptions = { authorizationType: apigw.AuthorizationType.NONE };
 
     const root = this.restApi.root.addResource('api');
-    const route = (fnc: lambda.Function, base: string, publicGets: string[]) => {
+    const route = (fnc: lambda.Function, base: string, publicGets: string[], publicPosts: string[]) => {
       const integration = new apigw.LambdaIntegration(fnc, { proxy: true });
       const r = root.addResource(base);
       r.addResource('{proxy+}').addMethod('ANY', integration, signedIn);
-      for (const path of publicGets) {
+      const at = (path: string): apigw.IResource => {
         let res: apigw.IResource = r;
         for (const part of path.split('/')) res = res.getResource(part) ?? res.addResource(part);
-        res.addMethod('GET', integration, open);
-      }
+        return res;
+      };
+      for (const path of publicGets) at(path).addMethod('GET', integration, open);
+      for (const path of publicPosts) at(path).addMethod('POST', integration, open);
     };
-    route(this.apiCoach, 'coach', ['health']);
-    // The coach-code lookup is the one public data route (before sign-in; code-lookup role; rate-limited, ADR-019).
-    route(this.apiClient, 'client', ['health', 'coach-codes/{code}']);
+    // BladeBook Support's form is each API's one public write (Batch 28b; support-ticket-writer; rate-limited).
+    route(this.apiCoach, 'coach', ['health'], ['support-tickets']);
+    // The coach-code lookup is the one public read of data (before sign-in; code-lookup role; rate-limited, ADR-019).
+    route(this.apiClient, 'client', ['health', 'coach-codes/{code}'], ['support-tickets']);
 
     Validations.of(this.restApi).acknowledge(
       { id: 'AwsSolutions-APIG2', reason: 'Requests are validated by the Spring controllers (one place for the rules, tested locally).' },
       { id: 'AwsSolutions-APIG3', reason: 'The firewall is attached to this stage by the Firewall construct when enabled (ADR-019); off in dev.' },
       { id: 'AwsSolutions-APIG6', reason: 'Execution logging needs an account-wide CloudWatch role; access logs and the functions\' own logs cover it.' },
-      { id: 'AwsSolutions-APIG4', reason: 'Only health checks and the rate-limited coach-code lookup are public (ADR-019, ADR-022 d7).' },
-      { id: 'AwsSolutions-COG4', reason: 'Only health checks and the rate-limited coach-code lookup have no Cognito authorizer.' },
+      { id: 'AwsSolutions-APIG4', reason: 'Only health checks, the rate-limited coach-code lookup and the rate-limited support form are public (ADR-019, ADR-022 d7, Batch 28b).' },
+      { id: 'AwsSolutions-COG4', reason: 'Only health checks, the rate-limited coach-code lookup and the rate-limited support form have no Cognito authorizer.' },
     );
     Validations.of(this.restApi).acknowledge({
       id: 'AwsSolutions-IAM4[Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AmazonAPIGatewayPushToCloudWatchLogs]',

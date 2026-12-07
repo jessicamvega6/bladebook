@@ -123,13 +123,15 @@ const HEADERS = {
   family: { mark: '{{coachInitials}}', name: 'Coach {{coachName}}', sub: 'via BladeBook' },
   coach: { mark: 'BB', name: 'BladeBook', sub: 'For coaches' },
   cognito: { mark: 'BB', name: 'BladeBook', sub: 'Your account' },
+  support: { mark: 'BB', name: 'BladeBook', sub: 'Support' },
 };
 const FOOTERS = {
   family: ['Questions? Reply to this email and it goes straight to Coach {{coachFirst}}.', 'BladeBook sends lesson emails for Coach {{coachName}}. You get them because you have a BladeBook account with Coach {{coachFirst}}.'],
   coach: ['This is an automatic email from BladeBook. Replies to it aren’t read.', 'You get it because you coach on BladeBook.'],
   cognito: ['This is an automatic email from BladeBook. Replies to it aren’t read.'],
+  support: ['This is an automatic email from the BladeBook Support form. Replies to it aren’t read.'],
 };
-const audienceOf = t => t.group === 'coach' ? 'coach' : t.group === 'cognito' ? 'cognito' : 'family';
+const audienceOf = t => ['coach', 'cognito', 'support'].includes(t.group) ? t.group : 'family';
 
 function layoutHtml(t) {
   const a = audienceOf(t), h = HEADERS[a];

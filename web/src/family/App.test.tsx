@@ -139,3 +139,23 @@ test('a waiting family going to #/bookings gets Home', async () => {
   render(<App />);
   expect(await screen.findByRole('heading', { name: 'Welcome, Sarah' })).toBeInTheDocument();
 });
+
+test('Log in links to BladeBook Support; its form goes to api-client and ends on sent (Batch 28b)', async () => {
+  const fetch = vi.fn(() => json(202, { status: 'received' }));
+  vi.stubGlobal('fetch', fetch);
+  render(<App />);
+  expect(await screen.findByRole('link', { name: 'BladeBook Support' })).toHaveAttribute('href', '#/support');
+
+  window.location.hash = '#/support/form';
+  expect(await screen.findByRole('heading', { name: 'Turn off two-step sign-in' })).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('First name'), 'Grace');
+  await userEvent.type(screen.getByLabelText('Last name'), 'Chen');
+  await userEvent.type(screen.getByLabelText('Email'), 'grace@example.com');
+  await userEvent.type(screen.getByLabelText('A skater’s name'), 'Mia Chen');
+  await userEvent.type(screen.getByLabelText('How many skaters do you have?'), '2');
+  await userEvent.type(screen.getByLabelText('Last 4 digits of your phone'), '0110');
+  await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+  expect(await screen.findByRole('heading', { name: 'Thanks. We’ve got your request.' })).toBeInTheDocument();
+  expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe('/api/client/support-tickets');
+});
