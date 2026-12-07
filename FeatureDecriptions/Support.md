@@ -1,6 +1,7 @@
 BladeBook Support
 (Decided by the owner 2026-12-03. Built in Batch 28, the coach's two-step sign-in. Runbook:
-docs/runbooks/mfa-support.md.)
+docs/runbooks/mfa-support.md.) *Built 2026-12-07 (Batch 28b): the pages, the form, the ticket, its email, the
+ticket-writer role and the firewall rule. The support-admin role and its change log are Batch 28c.*
 
 Why it exists: two-step sign-in (multi-factor authentication, MFA) uses a code from an authenticator app, and Cognito
 has no backup codes. Someone who loses their phone can't log in until BladeBook support turns two-step sign-in off.
@@ -51,9 +52,10 @@ Keeping tickets (owner, 2026-12-03; ADR-017)
   in S3 Glacier Deep Archive (docs/runbooks/support-ticket-archive.md), which deletes them from the table.
   Open tickets are never moved.
 
-The ticket item (proposed; Batch 28 may rename it)
+The ticket item (built 2026-12-07, Batch 28b)
   PK SUPPORT, SK TICKET#<createdAt>#<ticketId>: one partition, so the open or closed ones are one Query.
-  ticketId, createdAt, side (FAMILY or COACH), the form's fields as typed, ticketStatus (OPEN or CLOSED),
+  ticketId, createdAt, side (FAMILY or COACH), the form's fields as typed (firstName, lastName, loginEmail,
+  memberName, memberCount, phoneLast4: one student or skater and how many), ticketStatus (OPEN or CLOSED),
   emailedAt (when the owner emailed the login address), closedAt, outcome (TURNED_OFF, DETAILS_DIDNT_MATCH,
   NO_REPLY, NO_ACCOUNT, NOT_MFA). No expiresAt.
 
@@ -84,7 +86,8 @@ logged (the owner asked for modifications). *Only this role's writes: the owner 
 doesn't also log the app's own table writes.*
 
 Spam: the firewall's rate limit on the form, as on the coach-code lookup (owner, 2026-12-03). *Its own rule: 5 sends
-per address every 5 minutes, apart from the lookups' shared 20 (owner, 2026-12-07).*
+per address every 5 minutes, apart from the lookups' shared 20 (owner, 2026-12-07).* *Built as 10 per 10 minutes, the
+same rate: AWS WAF can't count below 10 (Batch 28b).*
 
 The email to the owner (owner, 2026-12-07): an SES template like every other email (`support-ticket`), holding the
 ticket's full details, sent only to the support mailbox.
