@@ -30,6 +30,10 @@ The offline copy was cleared:
   plainly and reloads the copy, so it works without signal again. A cleared page can't open with no signal at all;
   the advice above, to open the page with signal before leaving for the rink, covers this.
   *(from ADR-014's amendment of 2026-10-13, decided by the owner; moved 2026-11-08)*
+  *Built 2026-12-07 (Batch 25), as designed 2026-11-23: after log-in, Today says "Saved for use without signal":
+    it's saved on this phone now, so it works at the rink with no signal; Safari clears it after a week without a
+    visit, which also logs you out, so open it with signal before you leave for the rink. "Got it" puts it away. A
+    first visit shows the same words, which are true for both, so the page never has to tell the two apart.*
 
 Couldn't be sent:
   When signal returns, saved check-ins are sent. The server turns one down outright only when its time doesn't fit
