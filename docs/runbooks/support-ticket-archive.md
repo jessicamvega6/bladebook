@@ -2,11 +2,23 @@
 
 *Decided by the owner 2026-12-03 (ADR-017, amended; `FeatureDecriptions/Support.md`). Built with Batch 28.*
 
+## The quick way
+
+```sh
+aws sso login --sso-session bladebook
+docs/runbooks/support-ticket.sh archive          # BB_ENV=prod for production
+```
+
+It does steps 2 to 6 below as `support-admin`, stops before deleting anything if a ticket didn't arrive in Deep
+Archive, and deletes its copies on this computer. `support-ticket.sh restore <ticketId> <year>` and `restore-status`
+do *Getting a ticket back*. The steps below are what it runs, for reference.
+
 ## The role
 
-Run every command here as the **support admin role** (`<prefix>-support-admin`), which only the owner can
-take on, with MFA. Set `<profile>` to an AWS CLI profile that assumes it. CloudTrail logs every change it makes,
-with who made it (ADR-012, amended 2026-12-03).
+Run every command here as the **support admin role** (`<prefix>-support-admin`), which only the owner's IAM Identity
+Center sign-in can take on (Identity Center asks for MFA). Set `<profile>` to an AWS CLI profile that assumes it;
+`support-ticket.sh` takes it on for you. CloudTrail logs every change it makes, with who made it (ADR-012, amended
+2026-12-03): dev's trail is `bladebook-dev-support-changes` (Batch 28c); production's goes to the central log bucket.
 
 ## When
 

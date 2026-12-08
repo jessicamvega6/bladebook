@@ -30,12 +30,15 @@ export function addEnvironment(app: App, given: EnvConfig): EnvStacks {
   const pageEmail = app.node.tryGetContext('pageEmail') as string | undefined;
   // Batch 28b: where BladeBook Support tickets are emailed. A deploy-time setting, never in the repo (public).
   const supportMailbox = app.node.tryGetContext('supportMailbox') as string | undefined;
+  // Batch 28c: the owner's IAM Identity Center permission set, whose sessions may take on support-admin.
+  const supportAdminPermissionSet = app.node.tryGetContext('supportAdminPermissionSet') as string | undefined;
   const appStack = new AppStack(app, `${prefix}-app`, {
     env,
     cfg,
     ...(pagePhone ? { pagePhone } : {}),
     ...(pageEmail ? { pageEmail } : {}),
     ...(supportMailbox ? { supportMailbox } : {}),
+    ...(supportAdminPermissionSet ? { supportAdminPermissionSet } : {}),
     userPool: identity.userPool,
     coachAppClient: identity.coachClient,
     familyAppClient: identity.familyClient,

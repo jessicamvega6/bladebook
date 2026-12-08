@@ -20,6 +20,7 @@ import { Api } from './api.ts';
 import { Consumers } from './consumers.ts';
 import { Jobs } from './jobs.ts';
 import { Email } from './email.ts';
+import { SupportAdmin } from './support-admin.ts';
 import { BladebookTable, SupportTable } from './table.ts';
 import { TenantRoles } from './tenant-roles.ts';
 import { siteFiles, Website } from './website.ts';
@@ -36,6 +37,8 @@ export interface AppStackProps extends StackProps {
   readonly pageEmail?: string;
   /** BladeBook Support (Batch 28b): where tickets are emailed. A deploy-time setting, never in the repository. */
   readonly supportMailbox?: string;
+  /** Batch 28c: the IAM Identity Center permission set whose sessions may take on support-admin. Deploy-time. */
+  readonly supportAdminPermissionSet?: string;
 }
 
 export class AppStack extends Stack {
@@ -45,6 +48,7 @@ export class AppStack extends Stack {
   readonly firewall?: Firewall;
   readonly table: BladebookTable;
   readonly supportTable: SupportTable;
+  readonly supportAdmin?: SupportAdmin;
   readonly tenants: TenantRoles;
   readonly email?: Email;
   readonly api: Api;
@@ -206,6 +210,22 @@ export class AppStack extends Stack {
     new CfnOutput(this, 'ClientTenantRoleArn', { value: this.tenants.clientTenant.roleArn });
     new CfnOutput(this, 'CodeLookupRoleArn', { value: this.tenants.codeLookup.roleArn });
     new CfnOutput(this, 'SupportTicketWriterRoleArn', { value: this.tenants.supportTicketWriter.roleArn });
+
+    // BladeBook Support's operator role and its change log (Batch 28c). Dev only for now: its own trail, deleted with
+    // it (owner, 2026-12-08). Production's waits for the central log bucket.
+    if (cfg.supportTrail === 'own') {
+      this.supportAdmin = new SupportAdmin(this, 'SupportAdmin', {
+        prefix,
+        table: this.table.table,
+        supportTable: this.supportTable.table,
+        userPool: props.userPool,
+        archive: this.data.archive,
+        ...(props.supportAdminPermissionSet ? { permissionSet: props.supportAdminPermissionSet } : {}),
+      });
+      if (this.supportAdmin.role) new CfnOutput(this, 'SupportAdminRoleArn', { value: this.supportAdmin.role.roleArn });
+      new CfnOutput(this, 'ArchiveBucketName', { value: this.data.archive.bucketName });
+      new CfnOutput(this, 'UserPoolId', { value: props.userPool.userPoolId });
+    }
     if (this.tenants.gateTest) new CfnOutput(this, 'GateTestRoleArn', { value: this.tenants.gateTest.roleArn });
     new CfnOutput(this, 'CoachSiteUrl', { value: `https://${cfg.sites.coach.host}/` });
     new CfnOutput(this, 'FamilySiteUrl', { value: `https://${cfg.sites.family.host}/` });
