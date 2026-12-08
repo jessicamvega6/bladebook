@@ -11,17 +11,26 @@ ticket itself; there's nothing to fill in. `BB_ENV=prod` for production.
 
 ```sh
 aws sso login --sso-session bladebook
-docs/runbooks/support-ticket.sh list                  # the open tickets and their IDs
-docs/runbooks/support-ticket.sh check    <ticketId>   # steps 1-2: the account, two-step sign-in, the details
-docs/runbooks/support-ticket.sh emailed  <ticketId>   # step 3, after you've emailed the login address
-docs/runbooks/support-ticket.sh turn-off <ticketId>   # step 4, on a reply within 48 hours (asks you to type yes)
-docs/runbooks/support-ticket.sh close    <ticketId> NO_REPLY   # step 5, any other outcome
+docs/runbooks/support-ticket.sh list
+docs/runbooks/support-ticket.sh check    <ticketId>
+docs/runbooks/support-ticket.sh emailed  <ticketId>
+docs/runbooks/support-ticket.sh turn-off <ticketId>
+docs/runbooks/support-ticket.sh close    <ticketId> <OUTCOME>
 ```
 
-`check` prints each detail from the ticket beside the account's, and says what to do next. It notes on the ticket
-when you read the account's records (`detailsCheckedAt`). `turn-off` refuses if the email went more than 48 hours
-ago, and closes the ticket as `TURNED_OFF` once Cognito confirms. Writing the email itself is still yours (step 3).
-The steps below are what the script runs, for reference.
+| Command | Step | What it does |
+|---|---|---|
+| `aws sso login --sso-session bladebook` | — | Signs you in through IAM Identity Center (it asks for your multi-factor authentication (MFA) code) and opens a browser to confirm. Lasts the session's length; run it again when a command says you're not signed in. Changes nothing. |
+| `list` | — | Takes on `support-admin` (every command does: the script reads the stack's outputs to find the role, the support table, the main table and the user pool), then lists every **open** ticket, oldest first: its ID, when it was sent, the side (`COACH` or `FAMILY`), when you emailed the login address (`-` if not yet), and the login email typed in the form. Reads only. Copy the ticket ID from here into the commands below. |
+| `check <ticketId>` | 1–2 | **Step 1:** finds the Cognito account whose login email is the ticket's, and shows its ID, groups and real login email. If there's no account, it says to close as `NO_ACCOUNT`; if two-step sign-in isn't on, it says to close as `NOT_MFA` (point them to *Forgot password*). **Step 2:** reads that one account's records in the main table and prints a row per detail, the ticket's value beside the account's with `yes` or `NO`: the name, one skater's or student's name, how many (a coach's count may fall between active and active-plus-waiting), and the phone's last 4 digits (skipped when none is on file). It warns if the account's side isn't the ticket's. Then writes `detailsCheckedAt` on the ticket, and says what to do next. Changes nothing in Cognito. |
+| `emailed <ticketId>` | 3 | Run it **after** you've sent the email yourself, from the support mailbox to the login email `check` showed. Writes `emailedAt` (now) on the ticket, which starts the 48 hours. Sends nothing itself. |
+| `turn-off <ticketId>` | 4 | Only on a reply from that login email. Refuses if `emailed` wasn't run, or the email went more than 48 hours ago. Shows the account and asks you to type `yes`; anything else changes nothing. Then turns off two-step sign-in in Cognito, signs the account out of every session, checks Cognito no longer lists it (if it still does, it stops and leaves the ticket open), and closes the ticket as `TURNED_OFF`. Prints what to reply. |
+| `close <ticketId> <OUTCOME>` | 5 | Closes the ticket without touching the account: sets `ticketStatus` to `CLOSED`, with `closedAt` and the outcome. `<OUTCOME>` is `DETAILS_DIDNT_MATCH`, `NO_REPLY`, `NO_ACCOUNT` or `NOT_MFA` (`TURNED_OFF` is `turn-off`'s alone). Fails if the ticket is already closed. |
+
+Every command that writes (`check`, `emailed`, `turn-off`, `close`) does so only while the ticket is still open, and
+each write is in the `support-changes` trail under your name. Writing the email itself is still yours (step 3). Closed
+tickets wait in the table until `support-ticket.sh archive` (`support-ticket-archive.md`). The steps below are what
+the script runs, for reference.
 
 ## The role
 
