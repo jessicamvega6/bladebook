@@ -69,6 +69,12 @@ export interface EnvConfig {
    * through `<prefix>-gate-test`, a role the owner signs into, which the tenant roles trust. Dev only.
    */
   readonly gateTest: boolean;
+  /**
+   * Batch 28c: where support-admin's change log goes. `own`: a trail and log bucket in this environment's app stack,
+   * deleted with it (dev; owner, 2026-12-08). Undefined: neither the trail nor support-admin yet (production, until the
+   * central log bucket in the data-loading stack exists; ADR-027 d4, d9).
+   */
+  readonly supportTrail?: 'own';
 }
 
 const productName = 'BladeBook';
@@ -103,6 +109,7 @@ export const dev: EnvConfig = {
   testAccounts: { coaches: 3, clients: 10 },
   seedImport: true,
   gateTest: true,
+  supportTrail: 'own',
 };
 
 export const prod: EnvConfig = {

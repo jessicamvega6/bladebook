@@ -165,6 +165,7 @@ jobs:
           PAGE_PHONE: ${{ secrets.PAGE_PHONE }}
           PAGE_EMAIL: ${{ secrets.PAGE_EMAIL }}
           SUPPORT_MAILBOX: ${{ secrets.SUPPORT_MAILBOX }}
+          SUPPORT_ADMIN_PERMISSION_SET: ${{ secrets.SUPPORT_ADMIN_PERMISSION_SET }}
         run: |
           set -euo pipefail
           context=()
@@ -172,6 +173,7 @@ jobs:
           if [ -n "$PAGE_PHONE" ]; then context+=(-c "pagePhone=$PAGE_PHONE"); fi
           if [ -n "$PAGE_EMAIL" ]; then context+=(-c "pageEmail=$PAGE_EMAIL"); fi
           if [ -n "$SUPPORT_MAILBOX" ]; then context+=(-c "supportMailbox=$SUPPORT_MAILBOX"); fi
+          if [ -n "$SUPPORT_ADMIN_PERMISSION_SET" ]; then context+=(-c "supportAdminPermissionSet=$SUPPORT_ADMIN_PERMISSION_SET"); fi
           # --app skips cdk.json's Maven and website builds: the archives and websites are the tag's, fetched above.
           # shellcheck disable=SC2086
           npx cdk deploy $STACKS --app 'node bin/bladebook.ts' "${context[@]}" \

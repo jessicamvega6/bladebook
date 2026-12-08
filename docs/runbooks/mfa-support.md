@@ -1,14 +1,34 @@
 # A support ticket: turn off two-step sign-in
 
 *Decided by the owner 2026-12-03 (`FeatureDecriptions/Support.md`). Built in Batch 28.* *The form, the ticket and
-its email are built (Batch 28b, 2026-12-07). The support admin role this runbook runs as is Batch 28c: until it's
-built, don't use this runbook.*
+its email are built (Batch 28b, 2026-12-07); the support admin role and dev's trail in Batch 28c (2026-12-08).
+Production has neither until the central log bucket exists: until then, use this on dev only.*
+
+## The quick way
+
+Sign in once, then let `support-ticket.sh` do each step as `support-admin`. It finds the pool, the tables and the
+ticket itself; there's nothing to fill in. `BB_ENV=prod` for production.
+
+```sh
+aws sso login --sso-session bladebook
+docs/runbooks/support-ticket.sh list                  # the open tickets and their IDs
+docs/runbooks/support-ticket.sh check    <ticketId>   # steps 1-2: the account, two-step sign-in, the details
+docs/runbooks/support-ticket.sh emailed  <ticketId>   # step 3, after you've emailed the login address
+docs/runbooks/support-ticket.sh turn-off <ticketId>   # step 4, on a reply within 48 hours (asks you to type yes)
+docs/runbooks/support-ticket.sh close    <ticketId> NO_REPLY   # step 5, any other outcome
+```
+
+`check` prints each detail from the ticket beside the account's, and says what to do next. It notes on the ticket
+when you read the account's records (`detailsCheckedAt`). `turn-off` refuses if the email went more than 48 hours
+ago, and closes the ticket as `TURNED_OFF` once Cognito confirms. Writing the email itself is still yours (step 3).
+The steps below are what the script runs, for reference.
 
 ## The role
 
-Run every command here as the **support admin role** (`<prefix>-support-admin`), which only the owner can
-take on, with MFA. Set `<profile>` to an AWS CLI profile that assumes it. CloudTrail logs every change it makes,
-with who made it (ADR-012, amended 2026-12-03).
+Run every command here as the **support admin role** (`<prefix>-support-admin`), which only the owner's IAM Identity
+Center sign-in can take on (Identity Center asks for MFA). Set `<profile>` to an AWS CLI profile that assumes it;
+`support-ticket.sh` takes it on for you. CloudTrail logs every change it makes, with who made it (ADR-012, amended
+2026-12-03): dev's trail is `bladebook-dev-support-changes` (Batch 28c); production's goes to the central log bucket.
 
 ## When
 

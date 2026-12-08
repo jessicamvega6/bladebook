@@ -56,7 +56,7 @@ The ticket item (built 2026-12-07, Batch 28b)
   PK SUPPORT, SK TICKET#<createdAt>#<ticketId>: one partition, so the open or closed ones are one Query.
   ticketId, createdAt, side (FAMILY or COACH), the form's fields as typed (firstName, lastName, loginEmail,
   memberName, memberCount, phoneLast4: one student or skater and how many), ticketStatus (OPEN or CLOSED),
-  emailedAt (when the owner emailed the login address), closedAt, outcome (TURNED_OFF, DETAILS_DIDNT_MATCH,
+  detailsCheckedAt (when the owner read the account's records, Batch 28c), emailedAt (when the owner emailed the login address), closedAt, outcome (TURNED_OFF, DETAILS_DIDNT_MATCH,
   NO_REPLY, NO_ACCOUNT, NOT_MFA). No expiresAt.
   *Ruled 2026-12-07 (owner), built in Batch 28c: tickets move to a table of their own, `bladebook-<env>-support`,
   so the main table's backups leave them out entirely. It has its own point-in-time recovery (35 days), apart from

@@ -51,7 +51,8 @@ describe('data survives in production, not in dev (ADR-027 d4)', () => {
         assert.equal(res.DeletionPolicy, 'Delete', `${id} must be deleted with dev`);
       }
     }
-    dev.app.resourceCountIs('Custom::S3AutoDeleteObjects', 5);
+    // Six: the data buckets, the website buckets, and support-admin's log bucket (Batch 28c).
+    dev.app.resourceCountIs('Custom::S3AutoDeleteObjects', 6);
   });
 });
 
