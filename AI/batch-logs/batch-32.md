@@ -61,5 +61,9 @@ Found by surveying the code against the row. Each waits on the owner's ruling un
   5-minute periods, no custom metrics. The alarm `<prefix>-api-5xx` (`infra/lib/alarms.ts`, `THRESHOLDS.api5xx`) pages
   on 5 or more of the REST API's 5xx in each of 2 running 5-minute periods, missing data not breaching. Tests: *the
   dashboard shows the API…* and *the API's 5xx pages…*; `api-5xx` added to production's list of paging alarms.
-  `infra/README.md` lists it. **Still to check on dev:** deploy with `-c alarms=on`, force five or more 500s in each of
-  two 5-minute periods, see them on the dashboard and the page arrive; then deploy again without it.
+  `infra/README.md` lists it.
+- **Checked on dev, 32a, 2026-12-08:** deployed by hand with `-c alarms=on` (and `--exclusively`, so the identity
+  stack wasn't touched). The 5xx were forced by pointing `bladebook-dev-api-coach`'s handler at a class that doesn't
+  exist (21:13–21:15 UTC), then putting it back; `/api/coach/health` answered 200 again at 21:15:44. Eight 502s in each
+  of the 21:10 and 21:15 periods; `bladebook-dev-api-5xx` went to ALARM at 21:20:43 ("2 out of the last 2 datapoints
+  [8.0, 8.0]") and published to `bladebook-dev-pages` successfully. Dev is then deployed again without the alarms.
