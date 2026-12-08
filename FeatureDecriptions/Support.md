@@ -97,6 +97,9 @@ ticket's full details, sent only to the support mailbox.
 
 Where the change log goes (owner, 2026-12-07): the central log bucket ADR-027 decision 4 plans in production's
 data-loading stack, built first; not a trail of each account's own.
+*Amended for dev (owner, 2026-12-08): dev gets a trail and log bucket of its own now, in dev's app stack, so
+support-admin can be used on dev before the production account exists. They are deleted when dev is torn down.
+Production still writes to the central log bucket.*
 
 Open (owner):
   1. ~~What a coach gives on the form.~~ *Decided 2026-12-03, above.*

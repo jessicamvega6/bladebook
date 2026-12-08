@@ -33,3 +33,8 @@ The two support runbooks (`docs/runbooks/mfa-support.md`, `docs/runbooks/support
   - **The runbooks:** `support-ticket-archive.md` and `mfa-support.md` read and close tickets in the support table.
   - **Dev's old tickets:** any ticket sent on dev before this deploy stays in `bladebook-dev`'s `SUPPORT` partition;
     they're test data, deleted by hand.
+- **Ruled by the owner, 2026-12-08:**
+  3. **Dev gets its own trail now.** A CloudTrail trail and log bucket in dev's app stack, so `support-admin` exists on
+     dev today and the support runbooks run without stand-ins. Both are deleted when dev is torn down. Production's
+     trail still writes to the central log bucket in the data-loading stack (ADR-027 decision 9), built once the
+     production account exists. This amends ruling 2 for dev only.
