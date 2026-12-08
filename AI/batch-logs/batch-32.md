@@ -14,7 +14,7 @@ error body, and *(ref …)* at the end of the coach website's server-error messa
 
 ## Conflicts found before building (2026-12-08)
 
-Found by surveying the code against the row. Each waits on the owner's ruling, except where ruled below.
+Found by surveying the code against the row. Each waits on the owner's ruling until ruled below.
 
 1. Split into 32a (the dashboard and the 5xx alarm, infrastructure only) and 32b (the correlation ID).
 2. Dev has no dashboard or alarms without `-c alarms=on` (`infra/lib/config.ts:105`, `infra/lib/app-stack.ts:151`).
@@ -35,6 +35,16 @@ Found by surveying the code against the row. Each waits on the owner's ruling, e
      `-c alarms=on` in dev.** A dashboard is free (3 per account, 50 metrics each; about 32 after this batch), so dev
      keeps one to look at while testing. The Pages panel shows the paging alarms' state, so it's there only when the
      alarms are.
+  4. **Every error body the app writes carries `requestId`**: `ApiExceptionHandler`'s, the token filters' 401s,
+     `LiveSessionFilter`'s 503 and `OriginCheck`'s 403. **API Gateway's own error responses** (502, 504, 429, its own
+     401) are set to include `$context.requestId`. The firewall's 403 can't carry it.
+  5. **One JSON log format for all three ways the code logs** (core's `java.util.logging`, the APIs' SLF4J, the
+     consumers' and jobs' Lambda logger). The two alarms' metric filters change to match the JSON `message` field;
+     the EMF lines are left exactly as they are. **The denylist is enforced by a unit test** that fails if a log line
+     contains a denylisted field name.
+  6. **Scheduled jobs use `<function>:<Lambda request ID>`**, as the row says. **The operator commands are left out**
+     (they don't exist as code yet): gap G-51 in the root `README.md`.
+  7. **The rinkside page shows *(ref …)* too**, like the coach website; it uses the same shared error code.
 - **Built, ruling 2, 2026-12-08:** the dashboard moves out of `Alarms` into its own construct, `MorningDashboard`
   (`infra/lib/dashboard.ts`), which `AppStack` always builds; `fnMetric` is exported from `alarms.ts` for it. Test:
   *the morning dashboard is always built; its Pages panel only when the alarms are on* (`infra/test/stacks.test.ts`).
