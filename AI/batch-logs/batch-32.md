@@ -31,10 +31,16 @@ Found by surveying the code against the row. Each waits on the owner's ruling un
 ## Log
 
 - **Ruled by the owner, 2026-12-08:**
+  1. **Split: 32a**, the dashboard's API panels and the 5xx alarm (infrastructure only), **then 32b**, the correlation
+     ID: `requestId` on every write, JSON logs, `requestId` in error bodies, *(ref …)*, and the event rules.
   2. **The morning dashboard is built in every environment, alarms on or not; only the alarms stay behind
      `-c alarms=on` in dev.** A dashboard is free (3 per account, 50 metrics each; about 32 after this batch), so dev
      keeps one to look at while testing. The Pages panel shows the paging alarms' state, so it's there only when the
      alarms are.
+  3. **The extra firings are accepted.** With a `requestId` on every write, an unchanged save makes a stream record, so
+     `FamilyChanged`, `ScheduleChanged`, `LessonBooked` and `SharedLessonChanged` can fire again; no pattern compares
+     old and new (EventBridge can't), and each consumer's re-read and guard keep it safe. 32b's check widens: saving
+     the same thing twice runs every affected consumer safely, not only `consumer-family-sync`.
   4. **Every error body the app writes carries `requestId`**: `ApiExceptionHandler`'s, the token filters' 401s,
      `LiveSessionFilter`'s 503 and `OriginCheck`'s 403. **API Gateway's own error responses** (502, 504, 429, its own
      401) are set to include `$context.requestId`. The firewall's 403 can't carry it.
