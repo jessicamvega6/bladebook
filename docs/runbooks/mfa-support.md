@@ -46,29 +46,40 @@ manual steps, the block below does. CloudTrail logs every change it makes, with 
 ## Before the manual steps: set these once
 
 Paste this whole block into the terminal you'll use. It signs you in, looks up the pool and table names from the app
-stack, and takes on `support-admin`, so every command below can be pasted as it is. Change only the first line.
+stack, and takes on `support-admin`, so every command below can be pasted as it is. Change only the first line:
+`BB_ENV=dev`, or `BB_ENV=prod` for production.
+
+What it does, in order:
+
+- `aws sso login` opens a browser and asks for your MFA code.
+- It reads four names from the app stack's outputs: `POOL` (the Cognito user pool), `TABLE` (the main table:
+  accounts, skaters, students), `SUPPORT_TABLE` (the support tickets) and `ROLE` (`support-admin`), and prints them.
+- It takes on `support-admin` with a session named after you, so the trail shows who did it.
+- The last line prints who you now are: it should end in `support-admin/<you>`.
+
+The blocks in this runbook have no `#` comments on purpose: zsh in a terminal doesn't treat `#` as a comment unless
+`interactive_comments` is set, so a pasted comment fails with `command not found: #`.
 
 ```sh
-BB_ENV=dev                                   # dev, or prod for production
-aws sso login --sso-session bladebook        # opens a browser; asks for your MFA code
+BB_ENV=dev
+aws sso login --sso-session bladebook
 
 STACK=bladebook-$BB_ENV-app
 out() { aws cloudformation describe-stacks --stack-name "$STACK" --profile "bladebook-$BB_ENV" \
   --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
-POOL=$(out UserPoolId)                # the Cognito user pool
-TABLE=$(out TableName)                # the main table (accounts, skaters, students)
-SUPPORT_TABLE=$(out SupportTableName) # the support tickets
-ROLE=$(out SupportAdminRoleArn)       # support-admin
+POOL=$(out UserPoolId)
+TABLE=$(out TableName)
+SUPPORT_TABLE=$(out SupportTableName)
+ROLE=$(out SupportAdminRoleArn)
 echo "pool=$POOL table=$TABLE support=$SUPPORT_TABLE role=$ROLE"
 
-# Take on support-admin; the session is named after you, so the trail shows who did it.
 ME=$(aws sts get-caller-identity --profile "bladebook-$BB_ENV" --query Arn --output text | sed 's#.*/##')
 read -r AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN <<<"$(aws sts assume-role --role-arn "$ROLE" \
   --role-session-name "$ME" --profile "bladebook-$BB_ENV" \
   --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text)"
 export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_REGION=us-east-1
 unset AWS_PROFILE
-aws sts get-caller-identity --query Arn --output text   # should end in support-admin/<you>
+aws sts get-caller-identity --query Arn --output text
 ```
 
 - If the `echo` line shows a blank, the stack or profile name is wrong (production has no `support-admin` yet: see
@@ -76,11 +87,13 @@ aws sts get-caller-identity --query Arn --output text   # should end in support-
 - The role lasts **1 hour**. If a command later says `ExpiredToken`, paste the block again.
 - When you're done, close that terminal, so nothing else you run there acts as `support-admin`.
 
-Then set the ticket's values, from the ticket email (or `support-ticket.sh list`):
+Then set the ticket's values, from the ticket email (or `support-ticket.sh list`): `TICKET_ID` is the "Ticket ID"
+in the email, and `EMAIL` is the login email typed in the form. Replace the text between the quotes, keeping the
+quotes.
 
 ```sh
-TICKET_ID='paste-the-ticket-ID'        # "Ticket ID" in the ticket email
-EMAIL='paste-the-login-email'          # the login email typed in the form, from the ticket email
+TICKET_ID='paste-the-ticket-ID'
+EMAIL='paste-the-login-email'
 ```
 
 Step 1 sets `SUB` (the account's ID) for you; step 5 sets the ticket's table key.
@@ -106,12 +119,13 @@ aws cognito-idp list-users --user-pool-id "$POOL" --filter "email = \"$EMAIL\""
 No account (`"Users": []`): reply to nobody, close the ticket (`NO_ACCOUNT`). The person was already told the same
 thing either way.
 
-Otherwise save the account's `sub` (its user ID) and check two-step sign-in is actually on:
+Otherwise save the account's `sub` (its user ID) and check two-step sign-in is actually on. The `echo` should print a
+long ID with dashes; `None` means there's no account.
 
 ```sh
 SUB=$(aws cognito-idp list-users --user-pool-id "$POOL" --filter "email = \"$EMAIL\"" \
   --query "Users[0].Attributes[?Name=='sub'].Value | [0]" --output text)
-echo "$SUB"                            # a long ID with dashes; "None" means no account
+echo "$SUB"
 aws cognito-idp admin-get-user --user-pool-id "$POOL" --username "$SUB"
 aws cognito-idp admin-list-groups-for-user --user-pool-id "$POOL" --username "$SUB"
 ```
@@ -185,15 +199,17 @@ Set `ticketStatus` to `CLOSED`, with `closedAt` and the `outcome`: `TURNED_OFF`,
 `NO_ACCOUNT` or `NOT_MFA`.
 
 The ticket is in the support table (`$SUPPORT_TABLE`, set above), not the main one (Batch 28c). Its table key isn't
-the ticket ID, so look it up first, then set `OUTCOME` to one of the five above:
+the ticket ID, so look it up first. If the `echo` prints `None`, the ticket ID is wrong. Before pasting, change
+`NO_REPLY` on the `OUTCOME` line to the real outcome: `TURNED_OFF`, `DETAILS_DIDNT_MATCH`, `NO_REPLY`, `NO_ACCOUNT`
+or `NOT_MFA`.
 
 ```sh
 TICKET_SK=$(aws dynamodb query --table-name "$SUPPORT_TABLE" --key-condition-expression 'PK = :pk' \
   --filter-expression 'ticketId = :id' \
   --expression-attribute-values "{\":pk\":{\"S\":\"SUPPORT\"},\":id\":{\"S\":\"$TICKET_ID\"}}" \
   --query 'Items[0].SK.S' --output text)
-echo "$TICKET_SK"                      # "None" means the ticket ID is wrong
-OUTCOME=NO_REPLY                       # TURNED_OFF, DETAILS_DIDNT_MATCH, NO_REPLY, NO_ACCOUNT or NOT_MFA
+echo "$TICKET_SK"
+OUTCOME=NO_REPLY
 NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 
 aws dynamodb update-item --table-name "$SUPPORT_TABLE" \
