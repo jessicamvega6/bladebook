@@ -1,4 +1,5 @@
-// The alarms (ADR-MASTER §16, §19; ADR-010 d4, ADR-024): what pages the owner, and the morning dashboard for the rest.
+// The alarms (ADR-MASTER §16, §19; ADR-010 d4, ADR-024): what pages the owner. The rest is on the morning dashboard
+// (`dashboard.ts`), which is built even when the alarms aren't (owner, 2026-12-08; Batch 32).
 //
 // - One paging topic. Pages go to the owner's phone by text; until the account can send US texts, it also emails the
 //   owner (owner, 2026-11-18, I26). The phone and the address are deploy-time settings, never in the repo.
@@ -39,6 +40,11 @@ export const THRESHOLDS = {
 /** The completion and finding metrics the jobs report (core.events.ScheduledRuns), by function. */
 const NAMESPACE = 'BladeBook';
 
+/** One of the metrics core reports for a function (core.events.ScheduledRuns), summed over `period`. */
+export const fnMetric = (fn: lambda.IFunction, metric: string, period: Duration) =>
+  new cloudwatch.Metric({ namespace: NAMESPACE, metricName: metric, dimensionsMap: { Function: fn.functionName },
+    statistic: 'Sum', period });
+
 /** What core's Sending logs when SES refuses an email (backend/core/.../service/Sending.java). Keep the two the same. */
 export const EMAIL_REFUSED_LINE = 'email refused by SES, not retried';
 
@@ -68,7 +74,6 @@ export interface AlarmsProps {
 
 export class Alarms extends Construct {
   readonly topic: sns.Topic;
-  readonly dashboard: cloudwatch.Dashboard;
   /** Every alarm that pages, by name. */
   readonly paging = new Map<string, cloudwatch.Alarm>();
 
@@ -99,9 +104,6 @@ export class Alarms extends Construct {
       reason: 'Alarm pages carry no personal data (metric names and counts); CloudWatch alarms can\'t publish to a topic under the AWS-managed SNS key.',
     });
     const page = new actions.SnsAction(this.topic);
-    const fnMetric = (fn: lambda.IFunction, metric: string, period: Duration) =>
-      new cloudwatch.Metric({ namespace: NAMESPACE, metricName: metric, dimensionsMap: { Function: fn.functionName },
-        statistic: 'Sum', period });
     const alarm = (name: string, metric: cloudwatch.IMetric, o: {
       threshold: number; op: cloudwatch.ComparisonOperator; periods?: number; missing?: cloudwatch.TreatMissingData;
       description: string;
@@ -254,23 +256,5 @@ export class Alarms extends Construct {
       check('up-site', props.upCheck.siteHost, '/');
       check('up-api', props.upCheck.apiHost, '/api/coach/health');
     }
-
-    // ----------------------------------------------------------------------- the morning dashboard (§19)
-    this.dashboard = new cloudwatch.Dashboard(this, 'Dashboard', { dashboardName: `${props.prefix}-morning` });
-    const queues = [...props.consumerDeadLetters, ...props.jobDeadLetters].map(([name, q]) =>
-      q.metricApproximateNumberOfMessagesVisible({ label: name, period: Duration.hours(1), statistic: 'Maximum' }));
-    this.dashboard.addWidgets(
-      new cloudwatch.AlarmStatusWidget({ title: 'Pages', alarms: [...this.paging.values()], width: 24 }),
-      new cloudwatch.GraphWidget({ title: 'Dead-letter queues', left: queues, width: 12 }),
-      new cloudwatch.GraphWidget({ title: 'Jobs completed', width: 12, left: [
-        fnMetric(job('sched-lesson-roller'), 'LessonRollerCompleted', Duration.days(1)),
-        fnMetric(job('sched-lesson-roller'), 'YearCloseCompleted', Duration.days(1)),
-        fnMetric(drift, 'DriftCheckCompleted', Duration.days(1)),
-      ] }),
-      new cloudwatch.GraphWidget({ title: 'Drift check: re-prices outstanding', width: 12,
-        left: [fnMetric(drift, 'DriftOutstandingReprices', Duration.days(1))] }),
-      new cloudwatch.GraphWidget({ title: 'Consumer errors', width: 12,
-        left: [...props.consumers].map(([name, fn]) => fn.metricErrors({ label: name, period: Duration.hours(1) })) }),
-    );
   }
 }

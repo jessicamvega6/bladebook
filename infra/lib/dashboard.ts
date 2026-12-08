@@ -1,0 +1,54 @@
+// The morning dashboard (ADR-MASTER §19): what doesn't page, for a look each morning. Built in every environment, alarms
+// on or not (owner, 2026-12-08; Batch 32): a dashboard is free (3 per account), so dev keeps one to look at while
+// testing. The Pages panel shows the paging alarms' state, so it's there only when the alarms are (`alarms.ts`).
+
+import { Duration } from 'aws-cdk-lib';
+import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
+import type * as lambda from 'aws-cdk-lib/aws-lambda';
+import type * as sqs from 'aws-cdk-lib/aws-sqs';
+import { Construct } from 'constructs';
+import { fnMetric } from './alarms.ts';
+
+export interface MorningDashboardProps {
+  readonly prefix: string;
+  readonly consumers: ReadonlyMap<string, lambda.IFunction>;
+  readonly consumerDeadLetters: ReadonlyMap<string, sqs.IQueue>;
+  readonly jobs: ReadonlyMap<string, lambda.IFunction>;
+  readonly jobDeadLetters: ReadonlyMap<string, sqs.IQueue>;
+  /** The paging alarms, when they're on; none, no Pages panel. */
+  readonly pages?: readonly cloudwatch.IAlarm[];
+}
+
+export class MorningDashboard extends Construct {
+  readonly dashboard: cloudwatch.Dashboard;
+
+  constructor(scope: Construct, id: string, props: MorningDashboardProps) {
+    super(scope, id);
+    const job = (name: string) => {
+      const fn = props.jobs.get(name);
+      if (!fn) throw new Error(`no ${name}`);
+      return fn;
+    };
+    const roller = job('sched-lesson-roller');
+    const drift = job('sched-drift-check');
+    const queues = [...props.consumerDeadLetters, ...props.jobDeadLetters].map(([name, q]) =>
+      q.metricApproximateNumberOfMessagesVisible({ label: name, period: Duration.hours(1), statistic: 'Maximum' }));
+
+    this.dashboard = new cloudwatch.Dashboard(this, 'Dashboard', { dashboardName: `${props.prefix}-morning` });
+    if (props.pages?.length) {
+      this.dashboard.addWidgets(new cloudwatch.AlarmStatusWidget({ title: 'Pages', alarms: [...props.pages], width: 24 }));
+    }
+    this.dashboard.addWidgets(
+      new cloudwatch.GraphWidget({ title: 'Dead-letter queues', left: queues, width: 12 }),
+      new cloudwatch.GraphWidget({ title: 'Jobs completed', width: 12, left: [
+        fnMetric(roller, 'LessonRollerCompleted', Duration.days(1)),
+        fnMetric(roller, 'YearCloseCompleted', Duration.days(1)),
+        fnMetric(drift, 'DriftCheckCompleted', Duration.days(1)),
+      ] }),
+      new cloudwatch.GraphWidget({ title: 'Drift check: re-prices outstanding', width: 12,
+        left: [fnMetric(drift, 'DriftOutstandingReprices', Duration.days(1))] }),
+      new cloudwatch.GraphWidget({ title: 'Consumer errors', width: 12,
+        left: [...props.consumers].map(([name, fn]) => fn.metricErrors({ label: name, period: Duration.hours(1) })) }),
+    );
+  }
+}

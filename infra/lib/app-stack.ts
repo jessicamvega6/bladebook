@@ -16,6 +16,7 @@ import type { EnvConfig } from './config.ts';
 import { DataBuckets } from './data-buckets.ts';
 import { Firewall } from './firewall.ts';
 import { Alarms } from './alarms.ts';
+import { MorningDashboard } from './dashboard.ts';
 import { Api } from './api.ts';
 import { Consumers } from './consumers.ts';
 import { Jobs } from './jobs.ts';
@@ -55,6 +56,7 @@ export class AppStack extends Stack {
   readonly consumers: Consumers;
   readonly jobs: Jobs;
   readonly alarms?: Alarms;
+  readonly morning: MorningDashboard;
 
   constructor(scope: Construct, id: string, props: AppStackProps) {
     super(scope, id, props);
@@ -147,7 +149,7 @@ export class AppStack extends Stack {
       removalPolicy,
     });
 
-    // What pages the owner, and the morning dashboard (ADR-MASTER §16, §19; I25, I26).
+    // What pages the owner (ADR-MASTER §16, §19; I25, I26): production always, dev only with `-c alarms=on`.
     if (cfg.alarms) {
       this.alarms = new Alarms(this, 'Alarms', {
         prefix,
@@ -167,6 +169,16 @@ export class AppStack extends Stack {
         ...(cfg.retainData ? { upCheck: { siteHost: cfg.sites.coach.host, apiHost: cfg.sites.coach.host } } : {}),
       });
     }
+
+    // The morning dashboard, in every environment (owner, 2026-12-08; Batch 32); its Pages panel only with the alarms.
+    this.morning = new MorningDashboard(this, 'Morning', {
+      prefix,
+      consumers: this.consumers.functions,
+      consumerDeadLetters: this.consumers.deadLetters,
+      jobs: this.jobs.functions,
+      jobDeadLetters: this.jobs.deadLetters,
+      ...(this.alarms ? { pages: [...this.alarms.paging.values()] } : {}),
+    });
 
     this.coachSite = new Website(this, 'CoachSite', {
       site: cfg.sites.coach,

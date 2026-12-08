@@ -294,7 +294,9 @@ Change any of these in `lib/` and its test together.
   - and, in production, the up-check: two Route 53 health checks from US locations only.
 
   Everything else is on the `<prefix>-morning` dashboard, the year close included: it doesn't page, and a
-  missed one is run by hand (I28).
+  missed one is run by hand (I28). The dashboard is built in every environment, alarms on or not (owner,
+  2026-12-08; Batch 32; `lib/dashboard.ts`): dashboards are free up to 3 per account. Its Pages panel, the
+  paging alarms' state, is there only when the alarms are.
 - **`auth-post-confirmation` (identity stack):** adds `Coach` or `Client` by the app client a new account
   confirmed through, never by anything the person typed (ADR-023 d10). The pool names it by the ARN its
   fixed name gives, so the function can hold both clients' IDs without a dependency loop. One permission,

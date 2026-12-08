@@ -1055,6 +1055,20 @@ describe('the alarms (ADR-MASTER §16, §19; I25, I26)', () => {
     on.app.resourceCountIs('AWS::Route53::HealthCheck', 0); // the up-check is production's (I26)
     assert.throws(() => build(testProd, { alarms: 'off' }), /permanently/);
   });
+  test('the morning dashboard is always built; its Pages panel only when the alarms are on (owner, 2026-12-08; Batch 32)', () => {
+    const body = (t: typeof prod.app) => {
+      const boards = Object.values(t.findResources('AWS::CloudWatch::Dashboard'));
+      assert.equal(boards.length, 1);
+      return JSON.stringify(boards[0]!.Properties.DashboardBody);
+    };
+    dev.app.hasResourceProperties('AWS::CloudWatch::Dashboard', { DashboardName: 'bladebook-dev-morning' });
+    dev.app.resourceCountIs('AWS::SNS::Topic', 0);
+    assert.ok(!body(dev.app).includes('\\"title\\":\\"Pages\\"'), 'dev without alarms shows no Pages panel');
+    assert.ok(body(dev.app).includes('Consumer errors'));
+    assert.ok(body(build(testDev, { alarms: 'on' }).app).includes('\\"title\\":\\"Pages\\"'));
+    prod.app.hasResourceProperties('AWS::CloudWatch::Dashboard', { DashboardName: 'bladebook-prod-morning' });
+    assert.ok(body(prod.app).includes('\\"title\\":\\"Pages\\"'));
+  });
   test('production pages on what §19 lists, each through the one paging topic', () => {
     assert.deepEqual(alarmNames(prod.app), [
       'archiver-behind', 'change-notifier-queue', 'day-reminder-missed', 'drift-check-missed', 'drift-finish-failed',
