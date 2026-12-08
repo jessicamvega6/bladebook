@@ -55,3 +55,11 @@ Found by surveying the code against the row. Each waits on the owner's ruling un
   (`infra/lib/dashboard.ts`), which `AppStack` always builds; `fnMetric` is exported from `alarms.ts` for it. Test:
   *the morning dashboard is always built; its Pages panel only when the alarms are on* (`infra/test/stacks.test.ts`).
   `infra/README.md` says so.
+- **Built, 32a, 2026-12-08:** the morning dashboard gets four API panels (`infra/lib/dashboard.ts`): *API errors* (the
+  REST API's 4xx and 5xx; one REST API serves both websites, so it can't split them), *API requests*, *API latency*
+  (p50 and p99) and *Errors and throttles by API* (`api-coach` and `api-client`). All are metrics AWS already records,
+  5-minute periods, no custom metrics. The alarm `<prefix>-api-5xx` (`infra/lib/alarms.ts`, `THRESHOLDS.api5xx`) pages
+  on 5 or more of the REST API's 5xx in each of 2 running 5-minute periods, missing data not breaching. Tests: *the
+  dashboard shows the API…* and *the API's 5xx pages…*; `api-5xx` added to production's list of paging alarms.
+  `infra/README.md` lists it. **Still to check on dev:** deploy with `-c alarms=on`, force five or more 500s in each of
+  two 5-minute periods, see them on the dashboard and the page arrive; then deploy again without it.

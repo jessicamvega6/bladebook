@@ -1069,9 +1069,32 @@ describe('the alarms (ADR-MASTER §16, §19; I25, I26)', () => {
     prod.app.hasResourceProperties('AWS::CloudWatch::Dashboard', { DashboardName: 'bladebook-prod-morning' });
     assert.ok(body(prod.app).includes('\\"title\\":\\"Pages\\"'));
   });
+  test('the dashboard shows the API: its 4xx, 5xx, requests and latency, and each API\'s errors and throttles (Batch 32a)', () => {
+    const board = JSON.stringify(Object.values(dev.app.findResources('AWS::CloudWatch::Dashboard'))[0]!.Properties.DashboardBody);
+    for (const m of ['5XXError', '4XXError', 'Count', 'Latency', 'p50', 'p99', 'Throttles', 'AWS/ApiGateway']) {
+      assert.ok(board.includes(m), `the dashboard is missing ${m}`);
+    }
+    for (const title of ['API errors (one REST API, both websites)', 'API requests', 'API latency', 'Errors and throttles by API']) {
+      assert.ok(board.includes(title), `the dashboard has no "${title}" panel`);
+    }
+  });
+  test('the API\'s 5xx pages: 5 or more in each of 2 running 5-minute periods, missing data not breaching (Batch 32a)', () => {
+    prod.app.hasResourceProperties('AWS::CloudWatch::Alarm', {
+      AlarmName: 'bladebook-prod-api-5xx',
+      Namespace: 'AWS/ApiGateway',
+      MetricName: '5XXError',
+      Statistic: 'Sum',
+      Period: 300,
+      Threshold: 5,
+      ComparisonOperator: 'GreaterThanOrEqualToThreshold',
+      EvaluationPeriods: 2,
+      DatapointsToAlarm: 2,
+      TreatMissingData: 'notBreaching',
+    });
+  });
   test('production pages on what §19 lists, each through the one paging topic', () => {
     assert.deepEqual(alarmNames(prod.app), [
-      'archiver-behind', 'change-notifier-queue', 'day-reminder-missed', 'drift-check-missed', 'drift-finish-failed',
+      'api-5xx', 'archiver-behind', 'change-notifier-queue', 'day-reminder-missed', 'drift-check-missed', 'drift-finish-failed',
       'drift-missed-cancellation', 'email-refused', 'never-linked-a-day', 'never-linked-one-family', 'pipe-failing', 'pipe-queue',
       'post-confirmation-errors',
       'roller-missed', 'schedule-change-queue', 'ses-bounces', 'ses-complaints', 'session-check-unavailable', 'sweep-missed',

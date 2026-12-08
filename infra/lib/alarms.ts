@@ -10,6 +10,7 @@
 //   only, so the US-only rule lets it in.
 
 import { Duration, Stack, Validations } from 'aws-cdk-lib';
+import type * as apigw from 'aws-cdk-lib/aws-apigateway';
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as actions from 'aws-cdk-lib/aws-cloudwatch-actions';
@@ -33,6 +34,8 @@ export const THRESHOLDS = {
   sesComplaintRate: 0.0008,
   /** Signed-in requests refused in 5 minutes because Cognito couldn't say whether the session is live (503). */
   sessionCheckUnavailable: 5,
+  /** The API's 5xx in each of 2 running 5-minute periods (owner, 2026-11-30; ADR-010 d4, amended; Batch 32a). */
+  api5xx: 5,
   /** Stream records waiting this long mean the Pipe or the archiver has stalled. */
   iteratorAgeMs: 15 * 60 * 1000,
 } as const;
@@ -64,6 +67,8 @@ export interface AlarmsProps {
   readonly pipeDeadLetters: sqs.IQueue;
   readonly ttlArchiver: lambda.IFunction;
   readonly accessLog: logs.ILogGroup;
+  /** The one REST API both websites call (Batch 32a: its 5xx pages). */
+  readonly restApi: apigw.RestApi;
   /** `api-coach` and `api-client`: each asks Cognito on every signed-in request (ADR-023, amended 2026-11-25). */
   readonly apis: readonly lambda.IFunction[];
   /** `auth-post-confirmation`, in the identity stack: by name, so no cross-stack reference. */
@@ -210,6 +215,12 @@ export class Alarms extends Construct {
     });
     alarm('session-check-unavailable', sessionChecks[0]!.metric({ statistic: 'Sum', period: Duration.minutes(5) }),
       { threshold: THRESHOLDS.sessionCheckUnavailable, op: AT_LEAST, description: 'Cognito couldn\'t answer 5 or more session checks in 5 minutes, so those requests got 503 (ADR-023, amended 2026-11-25). Check Cognito\'s health and its GetUser request quota.' });
+
+    // ---------------------------------------------------------------- the API's server errors (Batch 32a)
+    // One REST API serves both websites, so its 5xx counts both. One bad request, or a cold start's timeout, doesn't
+    // page; 5 or more in each of 2 running 5-minute periods does (owner, 2026-11-30; ADR-010 d4, amended).
+    alarm('api-5xx', props.restApi.metricServerError({ statistic: 'Sum', period: Duration.minutes(5) }),
+      { threshold: THRESHOLDS.api5xx, op: AT_LEAST, periods: 2, description: 'The API answered 5 or more requests with a 5xx in each of 2 running 5-minute periods (ADR-010 d4). Look at the morning dashboard\'s API panels and the API functions\' logs.' });
 
     // ------------------------------------------------------------------- never-linked families (§16; I12)
     const neverLinked = new logs.MetricFilter(this, 'NeverLinked', {

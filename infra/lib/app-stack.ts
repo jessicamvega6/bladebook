@@ -163,6 +163,7 @@ export class AppStack extends Stack {
         pipeDeadLetters: this.consumers.pipeDeadLetters,
         ttlArchiver: this.consumers.ttlArchiver,
         accessLog: this.data.accessLog,
+        restApi: this.api.restApi,
         apis: [this.api.apiCoach, this.api.apiClient],
         postConfirmationName: `${prefix}-auth-post-confirmation`,
         // Production only (I26): in dev, switching alarms on proves them; the up-check costs per check.
@@ -177,6 +178,8 @@ export class AppStack extends Stack {
       consumerDeadLetters: this.consumers.deadLetters,
       jobs: this.jobs.functions,
       jobDeadLetters: this.jobs.deadLetters,
+      restApi: this.api.restApi,
+      apis: new Map([['api-coach', this.api.apiCoach], ['api-client', this.api.apiClient]]),
       ...(this.alarms ? { pages: [...this.alarms.paging.values()] } : {}),
     });
 
