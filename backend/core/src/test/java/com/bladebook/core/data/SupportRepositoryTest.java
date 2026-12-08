@@ -29,7 +29,7 @@ class SupportRepositoryTest {
     @BeforeEach
     void setUp() {
         f = DynamoDbLocal.freshTable();
-        tickets = new SupportRepository(f.clients, f.table);
+        tickets = new SupportRepository(f.clients, f.supportTable);
     }
 
     private static SupportTicket ticket(String id) {
@@ -41,7 +41,7 @@ class SupportRepositoryTest {
     void aTicketIsSavedOpenWithWhatWasTyped() {
         tickets.save(ticket("t-1"));
 
-        Map<String, AttributeValue> item = f.clients.forSetup().getItem(GetItemRequest.builder().tableName(f.table)
+        Map<String, AttributeValue> item = f.clients.forSetup().getItem(GetItemRequest.builder().tableName(f.supportTable)
                 .key(Map.of("PK", AttributeValue.fromS("SUPPORT"), "SK", AttributeValue.fromS("TICKET#2026-12-07T19:05:00Z#t-1")))
                 .build()).item();
         assertThat(item.get("ticketStatus").s()).isEqualTo("OPEN");
@@ -55,6 +55,16 @@ class SupportRepositoryTest {
     }
 
     @Test
+    void theTicketIsInTheSupportTableAndNotTheMainOne() { // its own table, apart from the main table's backups (Batch 28c)
+        tickets.save(ticket("t-1"));
+
+        QueryRequest.Builder support = QueryRequest.builder().keyConditionExpression("PK = :p")
+                .expressionAttributeValues(Map.of(":p", AttributeValue.fromS("SUPPORT")));
+        assertThat(f.clients.forSetup().query(support.tableName(f.supportTable).build()).items()).hasSize(1);
+        assertThat(f.clients.forSetup().query(support.tableName(f.table).build()).items()).isEmpty();
+    }
+
+    @Test
     void anExistingTicketIsNeverOverwritten() {
         tickets.save(ticket("t-1"));
         assertThatThrownBy(() -> tickets.save(ticket("t-1"))).isInstanceOf(ConditionalCheckFailedException.class);
@@ -63,7 +73,7 @@ class SupportRepositoryTest {
     @Test
     void theWriterCanPutNothingOutsideSupport() {
         DynamoDbClient writer = f.clients.forTicketWriter();
-        assertThatThrownBy(() -> writer.putItem(PutItemRequest.builder().tableName(f.table)
+        assertThatThrownBy(() -> writer.putItem(PutItemRequest.builder().tableName(f.supportTable)
                 .item(Map.of("PK", AttributeValue.fromS("COACH#x"), "SK", AttributeValue.fromS("PROFILE"))).build()))
                 .isInstanceOf(DynamoDbException.class).hasMessageContaining("support-ticket-writer");
     }
@@ -71,11 +81,11 @@ class SupportRepositoryTest {
     @Test
     void theWriterCanPutNoOtherAttributeAndGetNothingBack() {
         DynamoDbClient writer = f.clients.forTicketWriter();
-        assertThatThrownBy(() -> writer.putItem(PutItemRequest.builder().tableName(f.table)
+        assertThatThrownBy(() -> writer.putItem(PutItemRequest.builder().tableName(f.supportTable)
                 .item(Map.of("PK", AttributeValue.fromS("SUPPORT"), "SK", AttributeValue.fromS("TICKET#x"),
                         "ticketStatus", AttributeValue.fromS("CLOSED"), "outcome", AttributeValue.fromS("TURNED_OFF"))).build()))
                 .isInstanceOf(DynamoDbException.class);
-        assertThatThrownBy(() -> writer.putItem(PutItemRequest.builder().tableName(f.table)
+        assertThatThrownBy(() -> writer.putItem(PutItemRequest.builder().tableName(f.supportTable)
                 .item(Map.of("PK", AttributeValue.fromS("SUPPORT"), "SK", AttributeValue.fromS("TICKET#x")))
                 .returnValues(ReturnValue.ALL_OLD).build()))
                 .isInstanceOf(DynamoDbException.class);
@@ -85,10 +95,10 @@ class SupportRepositoryTest {
     void theWriterCanReadNothing() {
         tickets.save(ticket("t-1"));
         DynamoDbClient writer = f.clients.forTicketWriter();
-        assertThatThrownBy(() -> writer.query(QueryRequest.builder().tableName(f.table)
+        assertThatThrownBy(() -> writer.query(QueryRequest.builder().tableName(f.supportTable)
                 .keyConditionExpression("PK = :p").expressionAttributeValues(Map.of(":p", AttributeValue.fromS("SUPPORT")))
                 .build())).isInstanceOf(UnsupportedOperationException.class);
-        assertThatThrownBy(() -> writer.getItem(GetItemRequest.builder().tableName(f.table)
+        assertThatThrownBy(() -> writer.getItem(GetItemRequest.builder().tableName(f.supportTable)
                 .key(Map.of("PK", AttributeValue.fromS("SUPPORT"), "SK", AttributeValue.fromS("TICKET#x"))).build()))
                 .isInstanceOf(UnsupportedOperationException.class);
     }

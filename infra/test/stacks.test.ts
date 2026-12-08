@@ -365,9 +365,11 @@ describe('the data denies (ADR-032, I13)', () => {
 });
 
 describe('the table (ADR-MASTER §3, §20)', () => {
-  const table = (b: typeof dev) => Object.values(b.app.findResources('AWS::DynamoDB::Table'))[0]!;
+  const tables = (b: typeof dev) => Object.values(b.app.findResources('AWS::DynamoDB::Table'));
+  const table = (b: typeof dev) => tables(b).find((t) => !String(t.Properties.TableName).endsWith('-support'))!;
   test('one table: PK and SK, on demand, stream with both images, TTL on expiresAt, recovery on', () => {
-    dev.app.resourceCountIs('AWS::DynamoDB::Table', 1);
+    // The other is BladeBook Support's own table (Batch 28c), below.
+    dev.app.resourceCountIs('AWS::DynamoDB::Table', 2);
     dev.app.hasResourceProperties('AWS::DynamoDB::Table', {
       TableName: 'bladebook-dev',
       KeySchema: [{ AttributeName: 'PK', KeyType: 'HASH' }, { AttributeName: 'SK', KeyType: 'RANGE' }],
@@ -402,6 +404,37 @@ describe('the table (ADR-MASTER §3, §20)', () => {
     assert.equal(src.InputFormat, 'DYNAMODB_JSON');
     assert.equal(src.InputCompressionType, 'GZIP');
     assert.equal(src.S3BucketSource.S3KeyPrefix, 'seed/current/');
+  });
+});
+
+describe('BladeBook Support\'s own table (Batch 28c; owner, 2026-12-07)', () => {
+  const support = (b: typeof dev) =>
+    Object.values(b.app.findResources('AWS::DynamoDB::Table')).find((t) => String(t.Properties.TableName).endsWith('-support'))!;
+  test('its own table: PK and SK, on demand, its own recovery; no stream, indexes, TTL or import', () => {
+    const p = support(dev).Properties;
+    assert.equal(p.TableName, 'bladebook-dev-support');
+    assert.deepEqual(p.KeySchema, [{ AttributeName: 'PK', KeyType: 'HASH' }, { AttributeName: 'SK', KeyType: 'RANGE' }]);
+    assert.equal(p.BillingMode, 'PAY_PER_REQUEST');
+    assert.deepEqual(p.PointInTimeRecoverySpecification, { PointInTimeRecoveryEnabled: true });
+    // No stream: a ticket never reaches the event bus.
+    for (const absent of ['StreamSpecification', 'GlobalSecondaryIndexes', 'TimeToLiveSpecification', 'ImportSourceSpecification']) {
+      assert.equal(p[absent], undefined, absent);
+    }
+  });
+  test('production keeps it with deletion protection; dev deletes it', () => {
+    assert.equal(support(prod).DeletionPolicy, 'Retain');
+    assert.equal(support(prod).Properties.DeletionProtectionEnabled, true);
+    assert.equal(support(dev).DeletionPolicy, 'Delete');
+  });
+  test('both APIs are told its name', () => {
+    for (const name of ['api-coach', 'api-client']) {
+      const [, fn] = Object.entries(dev.app.findResources('AWS::Lambda::Function'))
+        .find(([, f]) => f.Properties.FunctionName === `bladebook-dev-${name}`)!;
+      assert.match(JSON.stringify(fn.Properties.Environment.Variables.BLADEBOOK_SUPPORT_TABLE), /SupportTable/, name);
+    }
+  });
+  test('its name is a stack output, for the gate tests and the support runbooks', () => {
+    dev.app.hasOutput('SupportTableName', {});
   });
 });
 
@@ -580,6 +613,15 @@ describe('the database gate (ADR-MASTER §16, ADR-022)', () => {
     assert.deepEqual(s.Condition!['ForAllValues:StringEquals']!['dynamodb:Attributes'], [...SUPPORT_TICKET_ATTRIBUTES]);
     assert.deepEqual(s.Condition!.StringEqualsIfExists, { 'dynamodb:ReturnValues': 'NONE' });
     assert.ok(!JSON.stringify(s.Resource).includes('index'));
+    // The support table only, never the main one (Batch 28c).
+    assert.match(JSON.stringify(s.Resource), /SupportTable/);
+    assert.ok(!/TableTable|"Table[0-9A-F]/.test(JSON.stringify(s.Resource)), JSON.stringify(s.Resource));
+  });
+
+  test('no tenant role can reach the support table (Batch 28c)', () => {
+    for (const start of ['coach-tenant:', 'client-tenant:', 'code-lookup:']) {
+      assert.ok(!JSON.stringify(inline(start)).includes('SupportTable'), start);
+    }
   });
 
   test('no tenant role can reach the SUPPORT partition', () => {

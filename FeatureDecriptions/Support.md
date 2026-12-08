@@ -58,13 +58,16 @@ The ticket item (built 2026-12-07, Batch 28b)
   memberName, memberCount, phoneLast4: one student or skater and how many), ticketStatus (OPEN or CLOSED),
   emailedAt (when the owner emailed the login address), closedAt, outcome (TURNED_OFF, DETAILS_DIDNT_MATCH,
   NO_REPLY, NO_ACCOUNT, NOT_MFA). No expiresAt.
+  *Ruled 2026-12-07 (owner), built in Batch 28c: tickets move to a table of their own, `bladebook-<env>-support`,
+  so the main table's backups leave them out entirely. It has its own point-in-time recovery (35 days), apart from
+  the main table's. Same keys and fields as above.*
 
 Both websites (owner, 2026-12-03)
   The coach website and the family website each have their own Support page and form. A coach's ticket (coach
   website or rinkside page) goes to api-coach; a family's goes to api-client. Both save it the same way, marked
   with its side, and email the owner. The signed-out route can only create a ticket, never read one.
   **Needed (owner, 2026-12-03): a ticket-writer role**, `<prefix>-support-ticket-writer`, used only by the two
-  signed-out support routes, like the coach-code lookup's role. It may only `PutItem` a new item whose partition key is
+  signed-out support routes, like the coach-code lookup's role. It may only `PutItem`, in the support table (Batch 28c), a new item whose partition key is
   `SUPPORT` (`attribute_not_exists(PK)`): no read, update or delete, and no other key. Neither API's tenant roles can
   touch `SUPPORT` items.
   Designs (static, 2026-12-03): design/harbor/coach/screens-support.* and design/harbor/client/screens-support.*
@@ -74,7 +77,7 @@ Who can handle tickets (owner, 2026-12-03)
 One IAM role, `<prefix>-support-admin`, that only the owner can
 take on: its trust policy names the owner's own AWS sign-in and nothing else (no function, API or other person), and
 requires MFA to assume it. Everything the two support runbooks do runs under it:
-  - Support tickets: read, create, update and delete items whose partition key is `SUPPORT`.
+  - Support tickets: read, create, update and delete items whose partition key is `SUPPORT`, in the support table (its own table since Batch 28c).
   - The identity checks: read only (`GetItem`, `Query`) on `CLIENT#…` and `COACH#…` items.
   - Cognito: find the account and its groups, turn two-step sign-in off, sign out every session.
   - The archive bucket: write, read and restore objects under `support-tickets/` only.

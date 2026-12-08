@@ -40,6 +40,8 @@ const ITEM_WRITES = ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Delete
 
 export interface TenantRolesProps {
   readonly table: dynamodb.ITable;
+  /** BladeBook Support's own table (Batch 28c): `support-ticket-writer` may write there and nowhere else. */
+  readonly supportTable: dynamodb.ITable;
   /** Dev only (I11): the gate tests' role, which the tenant roles trust as they trust the APIs. */
   readonly gateTest?: { readonly prefix: string };
 }
@@ -159,9 +161,10 @@ export class TenantRoles extends Construct {
 
     // ------------------------------------------------------------------------------------------ support-ticket-writer
     // Batch 28b (owner, 2026-12-03): both signed-out support routes. Untagged, like code-lookup. It may only put an item
-    // in the SUPPORT partition, holding a ticket's attributes and returning nothing: no read, update or delete. That the
-    // put is of a new item (attribute_not_exists) is the code's condition; IAM can't require one. Neither tenant role
-    // reaches SUPPORT: each is held to its own partitions above.
+    // in the SUPPORT partition of the support table (its own table since Batch 28c), holding a ticket's attributes and
+    // returning nothing: no read, update or delete, and nothing in the main table. That the put is of a new item
+    // (attribute_not_exists) is the code's condition; IAM can't require one. Neither tenant role reaches the support
+    // table: each is held to the main table above.
     this.supportTicketWriter = this.tenantRole('SupportTicketWriter',
       'support-ticket-writer: before sign-in, put a new BladeBook Support ticket and nothing else.', {
         Version: '2012-10-17',
@@ -173,7 +176,7 @@ export class TenantRoles extends Construct {
       }, [new iam.PolicyStatement({
         sid: 'PutNewTicketOnly',
         actions: ['dynamodb:PutItem'],
-        resources: [table],
+        resources: [props.supportTable.tableArn],
         conditions: {
           'ForAllValues:StringEquals': { 'dynamodb:LeadingKeys': ['SUPPORT'], 'dynamodb:Attributes': [...SUPPORT_TICKET_ATTRIBUTES] },
           StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },

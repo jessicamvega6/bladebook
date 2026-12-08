@@ -73,6 +73,23 @@ public final class LocalTable {
     }
 
     /**
+     * Creates BladeBook Support's own table if it's missing (Batch 28c; on AWS, {@code infra/lib/table.ts}'s
+     * {@code SupportTable}): the same {@code PK} and {@code SK} as the main table, no indexes. Safe to run every start.
+     */
+    public static void ensureSupport(DynamoDbClient db, String table) {
+        try {
+            db.createTable(CreateTableRequest.builder()
+                    .tableName(table)
+                    .billingMode(BillingMode.PAY_PER_REQUEST)
+                    .attributeDefinitions(attr("PK"), attr("SK"))
+                    .keySchema(key("PK", KeyType.HASH), key("SK", KeyType.RANGE))
+                    .build());
+        } catch (ResourceInUseException alreadyThere) {
+            // made on an earlier start
+        }
+    }
+
+    /**
      * Seats written before Batch 13 have no GSI2 or GSI3 keys, so the 7am job and the unpaid reminder wouldn't see them:
      * each seat that will happen ({@code BOOKED}, {@code CHECKED_IN}, {@code NO_SHOW}) gets GSI2, and each still unpaid gets
      * GSI3. A seat with no GSI2 was booked before emails existed, so it's also marked {@code confirmationSent} (and

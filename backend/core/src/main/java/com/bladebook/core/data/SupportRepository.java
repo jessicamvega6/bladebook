@@ -16,9 +16,10 @@ import java.util.Map;
 
 /**
  * Saves a BladeBook Support ticket (Batch 28b; {@code FeatureDecriptions/Support.md}): {@code SUPPORT /
- * TICKET#<createdAt>#<ticketId>}, one partition, so the open or closed ones are one Query for the owner. It goes through
- * {@code support-ticket-writer}, which may only put a new item in {@code SUPPORT} holding these attributes, and never read,
- * change or delete one. Nothing in the app reads a ticket: the owner does, as {@code support-admin} (Batch 28c).
+ * TICKET#<createdAt>#<ticketId>}, one partition, so the open or closed ones are one Query for the owner. Tickets are in
+ * a table of their own, apart from the main table and its backups (owner, 2026-12-07; Batch 28c). It goes through
+ * {@code support-ticket-writer}, which may only put a new item in {@code SUPPORT} of that table holding these attributes,
+ * and never read, change or delete one. Nothing in the app reads a ticket: the owner does, as {@code support-admin}.
  */
 public final class SupportRepository {
 
@@ -33,6 +34,7 @@ public final class SupportRepository {
     private final TenantClients clients;
     private final String table;
 
+    /** {@code table} is the support table ({@code bladebook.support.table}), not the main one. */
     public SupportRepository(TenantClients clients, String table) {
         this.clients = clients;
         this.table = table;

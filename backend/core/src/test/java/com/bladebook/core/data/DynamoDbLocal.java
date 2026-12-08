@@ -29,21 +29,26 @@ public final class DynamoDbLocal {
         return URI.create("http://localhost:" + CONTAINER.getMappedPort(PORT));
     }
 
-    /** Local clients and a newly made table with a unique name. */
+    /** Local clients and a newly made table with a unique name, and a support table beside it (Batch 28c). */
     public static Fixture freshTable() {
         TenantClients clients = TenantClients.local(endpoint());
         String table = "bladebook-test-" + UUID.randomUUID();
         LocalTable.ensure(clients.forSetup(), table);
-        return new Fixture(clients, table);
+        String supportTable = table + "-support";
+        LocalTable.ensureSupport(clients.forSetup(), supportTable);
+        return new Fixture(clients, table, supportTable);
     }
 
     public static final class Fixture {
         public final TenantClients clients;
         public final String table;
+        /** BladeBook Support's own table (Batch 28c). */
+        public final String supportTable;
 
-        Fixture(TenantClients clients, String table) {
+        Fixture(TenantClients clients, String table, String supportTable) {
             this.clients = clients;
             this.table = table;
+            this.supportTable = supportTable;
         }
     }
 }

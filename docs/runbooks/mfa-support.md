@@ -104,8 +104,10 @@ the lost phone's code no longer works.
 Set `ticketStatus` to `CLOSED`, with `closedAt` and the `outcome`: `TURNED_OFF`, `DETAILS_DIDNT_MATCH`, `NO_REPLY`,
 `NO_ACCOUNT` or `NOT_MFA`.
 
+The ticket is in the support table (the app stack's `SupportTableName` output), not the main one (Batch 28c).
+
 ```sh
-aws dynamodb update-item --table-name <table> --key '{"PK":{"S":"SUPPORT"},"SK":{"S":"<ticket SK>"}}' \
+aws dynamodb update-item --table-name <support table> --key '{"PK":{"S":"SUPPORT"},"SK":{"S":"<ticket SK>"}}' \
   --update-expression 'SET ticketStatus = :c, closedAt = :t, outcome = :o' --condition-expression 'ticketStatus = :open' \
   --expression-attribute-values '{":c":{"S":"CLOSED"},":open":{"S":"OPEN"},":t":{"S":"<now, ISO 8601>"},":o":{"S":"<outcome>"}}' \
   --profile <profile>

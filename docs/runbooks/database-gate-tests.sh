@@ -26,6 +26,7 @@ aws sts get-caller-identity >/dev/null 2>&1 || die "not signed in to AWS. Run 'a
 
 output() { aws cloudformation describe-stacks --stack-name "$STACK" --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
 TABLE=$(output TableName);                   [ -n "$TABLE" ] && [ "$TABLE" != None ] || die "no TableName output on $STACK"
+SUPPORT_TABLE=$(output SupportTableName);    [ -n "$SUPPORT_TABLE" ] && [ "$SUPPORT_TABLE" != None ] || die "no SupportTableName output on $STACK (Batch 28c)"
 COACH_ROLE=$(output CoachTenantRoleArn)
 CLIENT_ROLE=$(output ClientTenantRoleArn)
 LOOKUP_ROLE=$(output CodeLookupRoleArn)
@@ -107,6 +108,9 @@ check() { # id expected description command…
 
 ddb() { local c="$1"; shift; as "$c" dynamodb "$@" --table-name "$TABLE" --output json; }
 q()  { local c="$1" pk="$2"; shift 2; ddb "$c" query --key-condition-expression "PK = :pk" --expression-attribute-values "$(pkval "$pk")" "$@"; }
+# The same against BladeBook Support's own table (Batch 28c).
+sddb() { local c="$1"; shift; as "$c" dynamodb "$@" --table-name "$SUPPORT_TABLE" --output json; }
+sq()  { local c="$1" pk="$2"; shift 2; sddb "$c" query --key-condition-expression "PK = :pk" --expression-attribute-values "$(pkval "$pk")" "$@"; }
 qp() { # creds pk sk-prefix attrs  (query with begins_with and a projection)
   ddb "$1" query --key-condition-expression "PK = :pk AND begins_with(SK, :sk)" \
     --expression-attribute-values "$(pkskval "$2" "$3")" \
@@ -141,18 +145,23 @@ LESSON_FIELDS="PK,SK,lessonDate,startTime,startsAtUtc,durationMinutes,priceMinor
 
 WRITTEN=""
 wrote() { WRITTEN="${WRITTEN} $1|$2"; }
-clean_written() {
-  local k
-  for k in $WRITTEN; do aws dynamodb delete-item --table-name "$TABLE" --key "$(key "${k%%|*}" "${k#*|}")" >/dev/null 2>&1; done
+clean_written() { # each key in both tables: a check may have written it in either
+  local k t
+  for k in $WRITTEN; do
+    for t in "$TABLE" "$SUPPORT_TABLE"; do aws dynamodb delete-item --table-name "$t" --key "$(key "${k%%|*}" "${k#*|}")" >/dev/null 2>&1; done
+  done
 }
-clean() { # an interrupted run's leftovers: TEST# items in any partition, and CODE#GATE… claims
-  local items
-  items=$(aws dynamodb scan --table-name "$TABLE" --output json --projection-expression "PK, SK" \
-    --filter-expression "begins_with(SK, :t) OR begins_with(PK, :g)" \
-    --expression-attribute-values '{":t":{"S":"TEST#"},":g":{"S":"CODE#GATE"}}' | jq -c '.Items[]')
-  [ -z "$items" ] && { echo "Nothing to clean."; return; }
-  while read -r k; do aws dynamodb delete-item --table-name "$TABLE" --key "$k" >/dev/null; done <<<"$items"
-  echo "Deleted $(wc -l <<<"$items" | tr -d ' ') leftover item(s)."
+clean() { # an interrupted run's leftovers: TEST# items in any partition of either table, and CODE#GATE… claims
+  local items t n=0
+  for t in "$TABLE" "$SUPPORT_TABLE"; do
+    items=$(aws dynamodb scan --table-name "$t" --output json --projection-expression "PK, SK" \
+      --filter-expression "begins_with(SK, :t) OR begins_with(PK, :g)" \
+      --expression-attribute-values '{":t":{"S":"TEST#"},":g":{"S":"CODE#GATE"}}' | jq -c '.Items[]')
+    [ -z "$items" ] && continue
+    while read -r k; do aws dynamodb delete-item --table-name "$t" --key "$k" >/dev/null; done <<<"$items"
+    n=$((n + $(wc -l <<<"$items" | tr -d ' ')))
+  done
+  [ "$n" -eq 0 ] && echo "Nothing to clean." || echo "Deleted $n leftover item(s)."
 }
 
 # ---------------------------------------------------------------- the checks
@@ -316,25 +325,27 @@ run_tests() {
   check i30-b  DENY  "The same through the first session (no coach tag)" transact "$FIRST" "$tx"
 
   echo | tee -a "$RESULTS"
-  echo "== Batch 28b · support-ticket-writer: a new SUPPORT item, nothing else; no tenant role reaches SUPPORT ==" | tee -a "$RESULTS"
+  echo "== Batch 28b/28c · support-ticket-writer: a new SUPPORT item in the support table, nothing else; no tenant role reaches it ==" | tee -a "$RESULTS"
   local ticket extra
   ticket=$(jq -nc --arg r "$RUN" '{PK:{S:"SUPPORT"}, SK:{S:("TEST#28b-"+$r)}, ticketId:{S:"gate"}, ticketStatus:{S:"OPEN"}}')
   extra=$(jq -nc --arg r "$RUN" '{PK:{S:"SUPPORT"}, SK:{S:("TEST#28b-x-"+$r)}, ticketStatus:{S:"CLOSED"}, outcome:{S:"TURNED_OFF"}}')
   wrote SUPPORT "TEST#28b-$RUN"; wrote SUPPORT "TEST#28b-x-$RUN"; wrote SUPPORT "TEST#28b-c-$RUN"; wrote SUPPORT "TEST#28b-f-$RUN"
-  check 28b-1a ALLOW "writer: put a new ticket"                ddb "$WRITER" put-item --item "$ticket" --condition-expression "attribute_not_exists(PK)"
-  check 28b-1b DENY  "writer: put a ticket with an outcome"   ddb "$WRITER" put-item --item "$extra"
-  check 28b-1c DENY  "writer: put returning the old item"     ddb "$WRITER" put-item --item "$ticket" --return-values ALL_OLD
-  check 28b-1d DENY  "writer: put in coach A's partition"     ddb "$WRITER" put-item --item "$(key "$COACH_A" "TEST#28b-$RUN")"
-  check 28b-1e DENY  "writer: get a ticket"                   ddb "$WRITER" get-item --key "$(key SUPPORT "TEST#28b-$RUN")"
-  check 28b-1f DENY  "writer: query SUPPORT"                  q "$WRITER" SUPPORT
-  check 28b-1g DENY  "writer: close a ticket"                 ddb "$WRITER" update-item --key "$(key SUPPORT "TEST#28b-$RUN")" \
+  check 28b-1a ALLOW "writer: put a new ticket"                sddb "$WRITER" put-item --item "$ticket" --condition-expression "attribute_not_exists(PK)"
+  check 28b-1b DENY  "writer: put a ticket with an outcome"   sddb "$WRITER" put-item --item "$extra"
+  check 28b-1c DENY  "writer: put returning the old item"     sddb "$WRITER" put-item --item "$ticket" --return-values ALL_OLD
+  check 28b-1d DENY  "writer: put in coach A's partition"     sddb "$WRITER" put-item --item "$(key "$COACH_A" "TEST#28b-$RUN")"
+  check 28b-1e DENY  "writer: get a ticket"                   sddb "$WRITER" get-item --key "$(key SUPPORT "TEST#28b-$RUN")"
+  check 28b-1f DENY  "writer: query SUPPORT"                  sq "$WRITER" SUPPORT
+  check 28b-1g DENY  "writer: close a ticket"                 sddb "$WRITER" update-item --key "$(key SUPPORT "TEST#28b-$RUN")" \
     --update-expression "SET ticketStatus = :c" --expression-attribute-values '{":c":{"S":"CLOSED"}}'
-  check 28b-1h DENY  "writer: delete a ticket"                ddb "$WRITER" delete-item --key "$(key SUPPORT "TEST#28b-$RUN")"
-  check 28b-2a DENY  "coach-tenant: put in SUPPORT"           ddb "$COACH" put-item --item "$(key SUPPORT "TEST#28b-c-$RUN")"
-  check 28b-2b DENY  "coach-tenant: query SUPPORT"            q "$COACH" SUPPORT
-  check 28b-2c DENY  "client-tenant: put in SUPPORT"          ddb "$ACTIVE" put-item --item "$(key SUPPORT "TEST#28b-f-$RUN")"
-  check 28b-2d DENY  "client-tenant: query SUPPORT"           q "$ACTIVE" SUPPORT
-  check 28b-2e DENY  "code-lookup: get a ticket"              gp "$LOOKUP" SUPPORT "TEST#28b-$RUN" "ticketStatus"
+  check 28b-1h DENY  "writer: delete a ticket"                sddb "$WRITER" delete-item --key "$(key SUPPORT "TEST#28b-$RUN")"
+  check 28c-1i DENY  "writer: put a ticket in the main table" ddb "$WRITER" put-item --item "$ticket"
+  check 28b-2a DENY  "coach-tenant: put in the support table"  sddb "$COACH" put-item --item "$(key SUPPORT "TEST#28b-c-$RUN")"
+  check 28b-2b DENY  "coach-tenant: query the support table"   sq "$COACH" SUPPORT
+  check 28b-2c DENY  "client-tenant: put in the support table" sddb "$ACTIVE" put-item --item "$(key SUPPORT "TEST#28b-f-$RUN")"
+  check 28b-2d DENY  "client-tenant: query the support table"  sq "$ACTIVE" SUPPORT
+  check 28b-2e DENY  "code-lookup: get a ticket"              sddb "$LOOKUP" get-item --key "$(key SUPPORT "TEST#28b-$RUN")" \
+    --projection-expression ticketStatus
 
   summary
 }
