@@ -18,6 +18,10 @@ docs/runbooks/support-ticket.sh turn-off <ticketId>
 docs/runbooks/support-ticket.sh close    <ticketId> <OUTCOME>
 ```
 
+Replace `<ticketId>` with the ticket's ID, angle brackets and all (the shell can't run a line with them left in). The
+ID is in the ticket email, and in the first column of `list`. `<OUTCOME>` is one of the words in the table below,
+e.g. `docs/runbooks/support-ticket.sh close 3f2a9c1e-… NO_REPLY`.
+
 | Command | Step | What it does |
 |---|---|---|
 | `aws sso login --sso-session bladebook` | — | Signs you in through IAM Identity Center (it asks for your multi-factor authentication (MFA) code) and opens a browser to confirm. Lasts the session's length; run it again when a command says you're not signed in. Changes nothing. |
@@ -34,10 +38,52 @@ the script runs, for reference.
 
 ## The role
 
-Run every command here as the **support admin role** (`<prefix>-support-admin`), which only the owner's IAM Identity
-Center sign-in can take on (Identity Center asks for MFA). Set `<profile>` to an AWS CLI profile that assumes it;
-`support-ticket.sh` takes it on for you. CloudTrail logs every change it makes, with who made it (ADR-012, amended
+Run every command here as the **support admin role** (`bladebook-<env>-support-admin`), which only the owner's IAM
+Identity Center sign-in can take on (Identity Center asks for MFA). `support-ticket.sh` takes it on for you; for the
+manual steps, the block below does. CloudTrail logs every change it makes, with who made it (ADR-012, amended
 2026-12-03): dev's trail is `bladebook-dev-support-changes` (Batch 28c); production's goes to the central log bucket.
+
+## Before the manual steps: set these once
+
+Paste this whole block into the terminal you'll use. It signs you in, looks up the pool and table names from the app
+stack, and takes on `support-admin`, so every command below can be pasted as it is. Change only the first line.
+
+```sh
+BB_ENV=dev                                   # dev, or prod for production
+aws sso login --sso-session bladebook        # opens a browser; asks for your MFA code
+
+STACK=bladebook-$BB_ENV-app
+out() { aws cloudformation describe-stacks --stack-name "$STACK" --profile "bladebook-$BB_ENV" \
+  --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+POOL=$(out UserPoolId)                # the Cognito user pool
+TABLE=$(out TableName)                # the main table (accounts, skaters, students)
+SUPPORT_TABLE=$(out SupportTableName) # the support tickets
+ROLE=$(out SupportAdminRoleArn)       # support-admin
+echo "pool=$POOL table=$TABLE support=$SUPPORT_TABLE role=$ROLE"
+
+# Take on support-admin; the session is named after you, so the trail shows who did it.
+ME=$(aws sts get-caller-identity --profile "bladebook-$BB_ENV" --query Arn --output text | sed 's#.*/##')
+read -r AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN <<<"$(aws sts assume-role --role-arn "$ROLE" \
+  --role-session-name "$ME" --profile "bladebook-$BB_ENV" \
+  --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' --output text)"
+export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN AWS_REGION=us-east-1
+unset AWS_PROFILE
+aws sts get-caller-identity --query Arn --output text   # should end in support-admin/<you>
+```
+
+- If the `echo` line shows a blank, the stack or profile name is wrong (production has no `support-admin` yet: see
+  the note at the top).
+- The role lasts **1 hour**. If a command later says `ExpiredToken`, paste the block again.
+- When you're done, close that terminal, so nothing else you run there acts as `support-admin`.
+
+Then set the ticket's values, from the ticket email (or `support-ticket.sh list`):
+
+```sh
+TICKET_ID='paste-the-ticket-ID'        # "Ticket ID" in the ticket email
+EMAIL='paste-the-login-email'          # the login email typed in the form, from the ticket email
+```
+
+Step 1 sets `SUB` (the account's ID) for you; step 5 sets the ticket's table key.
 
 ## When
 
@@ -51,19 +97,23 @@ known to coaches, other families and people at the rink. The proof is a reply fr
 
 ## 1. Find the account
 
-Search by the email in the ticket. Use the production pool (or dev's when testing).
+Search by the email in the ticket (`$EMAIL`, set above).
 
 ```sh
-aws cognito-idp list-users --user-pool-id <pool> --filter 'email = "<email from ticket>"' --profile <profile>
+aws cognito-idp list-users --user-pool-id "$POOL" --filter "email = \"$EMAIL\""
 ```
 
-No account: reply to nobody, close the ticket. The person was already told the same thing either way.
+No account (`"Users": []`): reply to nobody, close the ticket (`NO_ACCOUNT`). The person was already told the same
+thing either way.
 
-From the result note the `sub` (the user's ID) and check two-step sign-in is actually on:
+Otherwise save the account's `sub` (its user ID) and check two-step sign-in is actually on:
 
 ```sh
-aws cognito-idp admin-get-user --user-pool-id <pool> --username <sub> --profile <profile>
-aws cognito-idp admin-list-groups-for-user --user-pool-id <pool> --username <sub> --profile <profile>
+SUB=$(aws cognito-idp list-users --user-pool-id "$POOL" --filter "email = \"$EMAIL\"" \
+  --query "Users[0].Attributes[?Name=='sub'].Value | [0]" --output text)
+echo "$SUB"                            # a long ID with dashes; "None" means no account
+aws cognito-idp admin-get-user --user-pool-id "$POOL" --username "$SUB"
+aws cognito-idp admin-list-groups-for-user --user-pool-id "$POOL" --username "$SUB"
 ```
 
 `UserMFASettingList` should list `SOFTWARE_TOKEN_MFA`. If it doesn't, two-step sign-in isn't the problem: point them
@@ -71,16 +121,16 @@ to *Forgot password* instead.
 
 ## 2. Check the details
 
-Read the account's records in the table (the app stack's `TableName` output). These are reads of personal data by
-hand: read only this account's items, and note on the ticket that you did. (How such reads are logged is still open:
-`FeatureDecriptions/Support.md`, Open 2.)
+Read the account's records in the main table (`$TABLE`, set above). These are reads of personal data by hand: read
+only this account's items, and note on the ticket that you did. (How such reads are logged is still open:
+`FeatureDecriptions/Support.md`, Open 2.) The group from step 1 says which kind of account it is.
 
 **A family** (group `Client`): `CLIENT#<sub>` / `PROFILE` has `clientName` and `clientPhone`; its `SKATER#…` items
 have each `studentName`.
 
 ```sh
-aws dynamodb query --table-name <table> --key-condition-expression 'PK = :pk' \
-  --expression-attribute-values '{":pk":{"S":"CLIENT#<sub>"}}' --profile <profile>
+aws dynamodb query --table-name "$TABLE" --key-condition-expression 'PK = :pk' \
+  --expression-attribute-values "{\":pk\":{\"S\":\"CLIENT#$SUB\"}}"
 ```
 
 Check: the name, at least one skater's name, the number of skaters (count the `SKATER#` items), and the last 4 digits
@@ -90,11 +140,11 @@ of `clientPhone`.
 items have each `studentName` and `studentStatus`.
 
 ```sh
-aws dynamodb query --table-name <table> --key-condition-expression 'PK = :pk AND begins_with(SK, :s)' \
-  --expression-attribute-values '{":pk":{"S":"COACH#<sub>"},":s":{"S":"STUDENT#"}}' \
-  --projection-expression 'studentName, studentStatus' --profile <profile>
-aws dynamodb get-item --table-name <table> --key '{"PK":{"S":"COACH#<sub>"},"SK":{"S":"PROFILE"}}' \
-  --projection-expression 'firstName, lastName, phone' --profile <profile>
+aws dynamodb query --table-name "$TABLE" --key-condition-expression 'PK = :pk AND begins_with(SK, :s)' \
+  --expression-attribute-values "{\":pk\":{\"S\":\"COACH#$SUB\"},\":s\":{\"S\":\"STUDENT#\"}}" \
+  --projection-expression 'studentName, studentStatus'
+aws dynamodb get-item --table-name "$TABLE" --key "{\"PK\":{\"S\":\"COACH#$SUB\"},\"SK\":{\"S\":\"PROFILE\"}}" \
+  --projection-expression 'firstName, lastName, phone'
 ```
 
 Check: the name, one student's name, the number of students (count the `ACTIVE` ones; allow for a waiting one or
@@ -117,12 +167,13 @@ phone that's still signed in (up to 4 hours on the rinkside page) is cut off at 
 with Cognito on every request, Batch 31).
 
 ```sh
-aws cognito-idp admin-set-user-mfa-preference --user-pool-id <pool> --username <sub> \
-  --software-token-mfa-settings Enabled=false,PreferredMfa=false --profile <profile>
-aws cognito-idp admin-user-global-sign-out --user-pool-id <pool> --username <sub> --profile <profile>
+aws cognito-idp admin-set-user-mfa-preference --user-pool-id "$POOL" --username "$SUB" \
+  --software-token-mfa-settings Enabled=false,PreferredMfa=false
+aws cognito-idp admin-user-global-sign-out --user-pool-id "$POOL" --username "$SUB"
+aws cognito-idp admin-get-user --user-pool-id "$POOL" --username "$SUB" --query UserMFASettingList
 ```
 
-Check `admin-get-user` no longer lists `SOFTWARE_TOKEN_MFA`, then reply: they can log in with their password, and can
+The last command must no longer show `SOFTWARE_TOKEN_MFA` (`null` or `[]` is right). Then reply: they can log in with their password, and can
 turn two-step sign-in on again under Profile → Account. Turning it on sets it up from scratch with a new QR code, so
 the lost phone's code no longer works.
 
@@ -133,13 +184,24 @@ the lost phone's code no longer works.
 Set `ticketStatus` to `CLOSED`, with `closedAt` and the `outcome`: `TURNED_OFF`, `DETAILS_DIDNT_MATCH`, `NO_REPLY`,
 `NO_ACCOUNT` or `NOT_MFA`.
 
-The ticket is in the support table (the app stack's `SupportTableName` output), not the main one (Batch 28c).
+The ticket is in the support table (`$SUPPORT_TABLE`, set above), not the main one (Batch 28c). Its table key isn't
+the ticket ID, so look it up first, then set `OUTCOME` to one of the five above:
 
 ```sh
-aws dynamodb update-item --table-name <support table> --key '{"PK":{"S":"SUPPORT"},"SK":{"S":"<ticket SK>"}}' \
+TICKET_SK=$(aws dynamodb query --table-name "$SUPPORT_TABLE" --key-condition-expression 'PK = :pk' \
+  --filter-expression 'ticketId = :id' \
+  --expression-attribute-values "{\":pk\":{\"S\":\"SUPPORT\"},\":id\":{\"S\":\"$TICKET_ID\"}}" \
+  --query 'Items[0].SK.S' --output text)
+echo "$TICKET_SK"                      # "None" means the ticket ID is wrong
+OUTCOME=NO_REPLY                       # TURNED_OFF, DETAILS_DIDNT_MATCH, NO_REPLY, NO_ACCOUNT or NOT_MFA
+NOW=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+
+aws dynamodb update-item --table-name "$SUPPORT_TABLE" \
+  --key "{\"PK\":{\"S\":\"SUPPORT\"},\"SK\":{\"S\":\"$TICKET_SK\"}}" \
   --update-expression 'SET ticketStatus = :c, closedAt = :t, outcome = :o' --condition-expression 'ticketStatus = :open' \
-  --expression-attribute-values '{":c":{"S":"CLOSED"},":open":{"S":"OPEN"},":t":{"S":"<now, ISO 8601>"},":o":{"S":"<outcome>"}}' \
-  --profile <profile>
+  --expression-attribute-values "{\":c\":{\"S\":\"CLOSED\"},\":open\":{\"S\":\"OPEN\"},\":t\":{\"S\":\"$NOW\"},\":o\":{\"S\":\"$OUTCOME\"}}"
 ```
+
+`ConditionalCheckFailedException` means the ticket was already closed.
 
 Closed tickets stay in the table until you move them to the archive by hand: `support-ticket-archive.md`.
