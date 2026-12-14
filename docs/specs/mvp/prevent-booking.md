@@ -56,6 +56,18 @@ confirming payment lifts the block.
 - **Then** one days field is shown for both, so the block and the fee always use the same number of days
 *(source: Prevent Booking.md d22, d23)*
 
+**1.5 Switched off, the block has no days**
+- **Given** Dana's block is on at 3 days and her late-payment fee is off
+- **When** she switches the block off
+- **Then** the block shows no days while it is off
+*(source: Prevent Booking.md d26)*
+
+**1.6 Switching the block back on, with the fee off, starts at the preset**
+- **Given** Dana's block and late-payment fee are both off
+- **When** she switches the block on
+- **Then** its days start at 1, which she can change
+*(source: Prevent Booking.md d22, d26)*
+
 ## 2. When a family is blocked
 
 **2.1 An attended lesson unpaid past the days blocks the whole family**

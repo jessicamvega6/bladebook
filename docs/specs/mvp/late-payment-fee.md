@@ -44,18 +44,37 @@ payment-reminder email. BladeBook still never moves money.
 - **And** BladeBook applies no minimum or maximum of its own to either value
 *(source: Late-Payment Fee.md d2, d3, d15, d17)*
 
-**1.3 With the block also on, one days field serves both**
+**1.3 Switching the fee on with the block on: one shared field, at the block's days**
 - **Given** Dana's late-payment fee is off and her booking block is on, at 1 day
 - **When** she switches the late-payment fee on in her profile
-- **Then** her profile shows one days field for both settings
-*(source: Prevent Booking.md d22, d23)*
+- **Then** her profile shows one days field for both settings, showing 1
+- **And** the fee's amount is blank, for her to fill in
+*(source: Prevent Booking.md d22, d23, d26; Late-Payment Fee.md d26)*
 
-**1.4 Switching one off splits the field, keeping the value**
+**1.4 Switching the block off leaves the fee's days, and the block with none**
 - **Given** Dana's fee and block share one days field, set to 7
 - **When** she switches the booking block off
 - **Then** the late-payment fee keeps its own days field, set to 7
-- **And** the block's own days value is also kept at 7
-*(source: Prevent Booking.md d23)*
+- **And** the block shows no days while it is off
+*(source: Prevent Booking.md d23, d26)*
+
+**1.5 Switching the block back on takes the fee's days**
+- **Given** Dana's late-payment fee is on at 7 days and her booking block is off
+- **When** she switches the booking block on
+- **Then** her profile shows one days field for both settings, showing 7
+*(source: Prevent Booking.md d26)*
+
+**1.6 Switched off, the fee has no amount or days**
+- **Given** Dana's late-payment fee is on at $10.00 and 7 days, and her booking block is off
+- **When** she switches the late-payment fee off
+- **Then** the fee shows no amount and no days while it is off
+*(source: Late-Payment Fee.md d26)*
+
+**1.7 Switching the fee back on, with the block off, starts blank**
+- **Given** Dana's late-payment fee and booking block are both off
+- **When** she switches the late-payment fee on
+- **Then** its amount and days are both blank, for her to fill in
+*(source: Late-Payment Fee.md d26)*
 
 ## 2. When a fee is added
 
@@ -257,18 +276,16 @@ payment-reminder email. BladeBook still never moves money.
 ## Open questions
 1. **The exact moment a line becomes late:** to the minute at the lesson's end plus the days, or at a set time
    of day (a nightly run, in the coach's time zone). The reminder's date wording works either way.
-2. **Which value the shared days field shows** when the second switch is turned on and the two values differ
-   (scenario 1.3: the block at 1 day, the fee's last value 7).
-3. **What the amount and days accept:** whether $0.00, 0 days or a blank is refused, and that the amount is in
+2. **What the amount and days accept:** whether $0.00, 0 days or a blank is refused, and that the amount is in
    the coach's sign-up currency.
-4. **Waiving the lesson after its fee was added:** whether the fee stays owed, as for paying it (d12).
-5. **Attendance recorded late:** a lesson with no attendance gets no fee (2.5); if Dana marks it checked in or
+3. **Waiving the lesson after its fee was added:** whether the fee stays owed, as for paying it (d12).
+4. **Attendance recorded late:** a lesson with no attendance gets no fee (2.5); if Dana marks it checked in or
    absent after the days have passed, whether the fee is added at once.
-6. **A family's report of payment before the days pass** (Family Pay Buttons): whether the fee is still added
+5. **A family's report of payment before the days pass** (Family Pay Buttons): whether the fee is still added
    while the coach hasn't confirmed.
-7. **No advance warning email for no-shows and late cancellations:** in the MVP the payment reminder goes out
+6. **No advance warning email for no-shows and late cancellations:** in the MVP the payment reminder goes out
    only after a check-in (`CheckInRecorded`), so those families get no dated warning.
-8. **How fee lines appear on the family's Pay page**, and whether the family can report one paid.
-9. **How a fee line is listed on Payments and in the weekly unpaid reminder** (label wording; the note's own
+7. **How fee lines appear on the family's Pay page**, and whether the family can report one paid.
+8. **How a fee line is listed on Payments and in the weekly unpaid reminder** (label wording; the note's own
    section says this is open), and whether *Undo* applies to a paid fee line.
-10. **The fee line's record:** its key, fields, and retention (Time to Live (TTL)), for the ADR.
+9. **The fee line's record:** its key, fields, and retention (Time to Live (TTL)), for the ADR.

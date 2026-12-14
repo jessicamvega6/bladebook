@@ -59,13 +59,18 @@ Decided by the owner, 2026-12-14:
       own number of days, preset to 1 day, which the coach can change. If both blocking and the late-payment fee
       are on, they must use the same number of days, so their times never differ.
   23. With both on, sign-up and the profile show one shared days field for both. Turning either off splits it back
-      into two, each keeping the shared value.
+      into two, each keeping the shared value. (Changed by decision 26: a switched-off setting has no days.)
   24. Wording when blocking is on and the late-payment fee is off:
       booking page: "Booking with Dana pauses for lessons unpaid 1 day after they end."
       reminder email: "If this is still unpaid on Tue, Dec 15, booking with Dana will pause until it's paid."
       (When both are on, Late-Payment Fee.md decisions 21 and 22 apply; when only the fee is on, its decision 24.)
   25. Decision 7 stands after the split: an unpaid late-payment fee counts toward the blocking balance like any
       other unpaid line.
+  26. A switched-off setting has no days (and a switched-off late-payment fee no amount). Turning one off while
+      both are on leaves only the other's days field, keeping the number. Switching back on:
+      the block, with the fee on: the shared field shows the fee's days.
+      the block, with the fee off: its days start at the preset 1 day (decision 22).
+      the fee: its amount starts blank; its days follow the block's if the block is on, otherwise start blank.
 
 Who or what is stopped from booking:
   Every skater in the family, with the coach they owe (decision 4).

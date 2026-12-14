@@ -55,6 +55,8 @@ Decided by the owner, 2026-12-14:
   25. The late-payment fee and blocking are separate settings, each with its own switch and days (Prevent
       Booking.md, decision 22). When both are on they must use the same number of days, so decisions 21 and 22's
       one-date sentences still hold.
+  26. Switched off, the fee has no amount and no days. Switched back on, its amount starts blank and its days
+      follow the block's if the block is on, otherwise start blank (Prevent Booking.md, decision 26).
 
 What it's charged for:
   An attended lesson, no-show or charged late cancellation left unpaid more than the coach's chosen number of days
