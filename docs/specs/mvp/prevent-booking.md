@@ -240,7 +240,7 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **Then** the Rossi family can book with Dana again
 *(source: Prevent Booking.md d6, d30)*
 
-**5.2 The block stays until the whole balance is $0**
+**5.2 The block stays until the whole overdue balance is $0**
 - **Given** the Rossi family is blocked by two unpaid lessons, Mia's on Monday 2026-12-14 and Ava's on Monday
   2026-12-14 at 17:00, both past their days
 - **When** Dana marks Mia's lesson paid
