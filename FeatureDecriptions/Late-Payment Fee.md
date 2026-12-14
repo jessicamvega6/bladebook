@@ -69,6 +69,22 @@ Decided by the owner, 2026-12-14:
       own late-payment fee column.
   31. That column is titled "Late Payment fee" (owner, 2026-12-14; first "Late fee totals", changed the same day
       so it isn't confused with the weekly reminder's "late fee", decision 10).
+  Answers to the spec's open questions (owner, 2026-12-14; docs/specs/mvp/late-payment-fee.md):
+  32. Fees are added by a run at a set time, 2am Central Time (CT) each day, not to the minute. A line whose end
+      plus the coach's days has passed by the run gets its fee then.
+  33. An amount of $0.00, 0 days, or either left blank is refused. The amount is in the coach's sign-up
+      currency. (Narrows decision 15: still no maximum.)
+  34. Waiving the fee alone asks the coach to confirm and can't be undone, like waiving a lesson.
+  35. Attendance recorded late: if the coach records attendance after the days have passed and the lesson is
+      still unpaid, the fee is added at once, not at the next run.
+  36. A family's own report of payment (Family Pay Buttons.md) doesn't stop the fee: until the coach confirms,
+      the fee is still added.
+  37. No-shows and late cancellations get no dated warning email in the MVP (the payment reminder goes only after
+      a check-in). That's fine: the booking page warns every family.
+  38. The weekly unpaid reminder shows a lesson with its fee split out, as Payments does (decision 29).
+  39. Undo on a lesson paid with its fee sets everything back to how it was: owed again, fee included.
+  40. The fee is stored on the seat (and on a chargeable cancellation line), amending ADR-031 decision 7 for
+      this one value, as the spec's question 9 suggested. This is a data-model change, so it needs an ADR.
 
 What it's charged for:
   An attended lesson, no-show or charged late cancellation left unpaid more than the coach's chosen number of days
@@ -84,8 +100,9 @@ What the family is told, and when:
   Warned in advance on the booking page and in the payment-reminder email (decisions 6, 13). No email when it's added.
 
 On the coach's Payments page, reminders and the financial page:
-  Added to the lesson's cost and paid with it (decision 27), waivable (decision 7). Counted in gross with its own column (decision 8). How it's listed on
-  Payments and in the weekly unpaid reminder is open.
+  Added to the lesson's cost and paid with it (decision 27), and shown split out on Payments, the Pay page and
+  the weekly unpaid reminder (decisions 29, 38). The fee alone can be waived (decisions 28, 34). Counted in gross,
+  with its own "Late Payment fee" column (decisions 30, 31).
 
 Phase:
   MVP (decision 5).
