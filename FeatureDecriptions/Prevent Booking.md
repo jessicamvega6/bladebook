@@ -49,6 +49,8 @@ Decided by the owner, 2026-12-14:
       lesson is still unpaid by a given date, a late-payment fee is added and booking with the coach pauses.
   20. Once the coach can book for a family (Phase 2, coach-books-for-family.md), they can book for a blocked
       family, after a warning that names what the family owes and asks them to confirm.
+  21. Wording, the blocked family's message: "Booking with Dana is paused until your balance is paid." with a
+      Go to Payments button. (The coach's name filled in.)
 
 Who or what is stopped from booking:
   Every skater in the family, with the coach they owe (decision 4).
@@ -71,4 +73,4 @@ Phase:
   MVP (decision 8).
 
 Open:
-  - The message's wording.
+  (none)

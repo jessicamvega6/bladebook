@@ -41,6 +41,13 @@ Decided by the owner, 2026-12-14:
       its line can carry the end time: see Open).
   20. Changing the amount or days, or switching the fee off, never touches fees already charged. Only later fees
       follow the new setting; the coach can waive old ones by hand.
+  21. Wording, booking page: "Lessons unpaid 7 days after they end have a $10 late-payment fee, and booking with
+      Dana pauses until they're paid." (The coach's days, amount and name filled in.)
+  22. Wording, payment-reminder email: "If this is still unpaid on Mon, Dec 21, a $10 late-payment fee will be
+      added and booking with Dana will pause until it's paid." (The date is the lesson's end plus the coach's days.)
+  23. A charged late cancellation's end time is worked out from its CANCELLED# line's lessonDate, startTime and
+      durationMinutes (architecture.md §5), so decision 19 needs no new field. (Found in the data model, not a
+      ruling.)
 
 What it's charged for:
   An attended lesson, no-show or charged late cancellation left unpaid more than the coach's chosen number of days
@@ -63,6 +70,5 @@ Phase:
   MVP (decision 5).
 
 Open:
-  - The warning's wording on the booking page and in the payment-reminder email. The reminder also says booking
-    pauses on the same date (Prevent Booking.md, decision 19).
-  - Whether a CANCELLED# line keeps the lesson's end time (or start and length) so decision 19 can count from it.
+  - Decisions 21 and 22 mention the booking pause. When the coach has the block switched off, is that clause
+    left out? (Assumed yes; not yet confirmed.)
