@@ -248,13 +248,13 @@ payment-reminder email. BladeBook still never moves money.
 - **Given** Dana marked Mia's lesson paid at $60.00 ($50.00 + $10.00 late-payment fee) on Monday 2026-12-28
 - **When** Dana opens the financial page for 2026
 - **Then** December 2026's gross includes the full $60.00
-- **And** the breakdown shows the $10.00 in its own column, *"Late fee totals"*
+- **And** the breakdown shows the $10.00 in its own column, *"Late Payment fee"*
 *(source: Late-Payment Fee.md d8, d30, d31)*
 
 **6.2 A fee waived alone doesn't count in gross**
 - **Given** Dana waived the fee alone on Mia's lesson, then marked the lesson paid at $50.00
 - **When** Dana opens the financial page for 2026
-- **Then** gross includes $50.00 for it, and *Late fee totals* nothing
+- **Then** gross includes $50.00 for it, and the *Late Payment fee* column nothing
 *(source: Late-Payment Fee.md d28; ADR-030 d2)*
 
 ## 7. Rules that must always hold
