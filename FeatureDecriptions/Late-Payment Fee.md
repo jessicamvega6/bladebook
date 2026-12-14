@@ -28,8 +28,9 @@ Decided by the owner, 2026-12-14:
   10. Its name is the late-payment fee, everywhere. "Late fee" stays the weekly unpaid reminder's label for a
       charged late cancellation (ADR-018). This file was renamed from "Late Fees.md" for it.
   11. Each late-payment fee is its own line on Payments, marked paid or waived on its own, apart from its lesson.
+      (Replaced by decision 27.)
   12. Paying the lesson after its fee was added doesn't clear the fee: it stays owed until the coach marks it paid
-      or waived.
+      or waived. (Replaced by decision 27.)
   13. Families are warned on the booking page and in the payment-reminder email.
   14. Sign-up has no default: the coach must choose on or off.
   15. BladeBook sets no range on the amount or the time: each coach chooses their own.
@@ -57,6 +58,9 @@ Decided by the owner, 2026-12-14:
       one-date sentences still hold.
   26. Switched off, the fee has no amount and no days. Switched back on, its amount starts blank and its days
       follow the block's if the block is on, otherwise start blank (Prevent Booking.md, decision 26).
+  27. The fee is added to the late lesson's cost, and the two are paid together, not as separate lines (owner,
+      2026-12-14, replacing decisions 11 and 12, which said what the owner typed but not what was meant). A $50
+      lesson that goes late is owed as $60, and marking it paid settles both.
 
 What it's charged for:
   An attended lesson, no-show or charged late cancellation left unpaid more than the coach's chosen number of days
@@ -72,7 +76,7 @@ What the family is told, and when:
   Warned in advance on the booking page and in the payment-reminder email (decisions 6, 13). No email when it's added.
 
 On the coach's Payments page, reminders and the financial page:
-  Its own line on Payments (decision 11), waivable (decision 7). Counted in gross with its own column (decision 8). How it's listed on
+  Added to the lesson's cost and paid with it (decision 27), waivable (decision 7). Counted in gross with its own column (decision 8). How it's listed on
   Payments and in the weekly unpaid reminder is open.
 
 Phase:
