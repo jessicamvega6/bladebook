@@ -74,6 +74,8 @@ Decided by the owner, 2026-12-14:
       "Unpaid balances will pause booking with Dana." (owner, 2026-12-14; first "Booking with Dana is paused until
       your balance is paid", changed the same day because every family sees it, and that line read as if they
       were already blocked; it is decision 21's blocked message).
+  29. When the coach chooses Cancel for a blocked family, the family is sent a cancellation email for the
+      cancelled lessons (owner, 2026-12-14). What it says is below, once decided.
   26. A switched-off setting has no days (and a switched-off late-payment fee no amount). Turning one off while
       both are on leaves only the other's days field, keeping the number. Switching back on:
       the block, with the fee on: the shared field shows the fee's days.
