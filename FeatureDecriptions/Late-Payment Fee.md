@@ -67,6 +67,7 @@ Decided by the owner, 2026-12-14:
       "$60.00 ($50.00 + $10.00 late-payment fee)".
   30. Decision 8 stands: gross includes the whole $60 once paid, and the financial breakdown shows the $10 in its
       own late-payment fee column.
+  31. That column is titled "Late fee totals" (owner, 2026-12-14).
 
 What it's charged for:
   An attended lesson, no-show or charged late cancellation left unpaid more than the coach's chosen number of days
