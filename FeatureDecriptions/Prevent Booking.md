@@ -71,7 +71,9 @@ Decided by the owner, 2026-12-14:
       and 41), not to the minute. Attendance recorded late on a lesson already past its days blocks at once, as it
       adds the fee at once (Late-Payment Fee.md, decision 35).
   28. Booking-page wording when blocking is on and the late-payment fee is off, replacing decision 24's:
-      "Booking with Dana is paused until your balance is paid" (owner, 2026-12-14).
+      "Unpaid balances will pause booking with Dana." (owner, 2026-12-14; first "Booking with Dana is paused until
+      your balance is paid", changed the same day because every family sees it, and that line read as if they
+      were already blocked; it is decision 21's blocked message).
   26. A switched-off setting has no days (and a switched-off late-payment fee no amount). Turning one off while
       both are on leaves only the other's days field, keeping the number. Switching back on:
       the block, with the fee on: the shared field shows the fee's days.
