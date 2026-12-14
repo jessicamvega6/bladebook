@@ -208,14 +208,24 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **And** the banner is no longer shown
 *(source: Prevent Booking.md d2, d17)*
 
-**4.4 Cancel: upcoming lessons are cancelled**
+**4.4 Cancel asks first, and says it can't be undone**
 - **Given** the Rossi family is blocked and Dana is shown the keep-or-cancel question
 - **When** Dana chooses *Cancel*
-- **Then** the Rossi family's upcoming lessons with Dana, Mia's Thursday 2026-12-17 lesson included, are cancelled
-- **And** the banner is no longer shown
-*(source: Prevent Booking.md d2)*
+- **Then** she is asked to confirm, and told the cancellation can't be undone (wording not yet fixed)
+- **And** nothing is cancelled until she confirms
+*(source: Prevent Booking.md d40)*
 
-**4.5 The family is emailed the cancelled lessons and the reason**
+**4.5 Cancel: upcoming lessons are cancelled, uncharged, and the series ends**
+- **Given** the Rossi family is blocked, and Mia has a weekly Thursday series with Dana
+- **When** Dana chooses *Cancel* and confirms
+- **Then** the Rossi family's upcoming lessons with Dana, Mia's Thursday 2026-12-17 lesson included, are cancelled
+  as cancelled for an unpaid balance (`cancelledBy = UNPAIDBALANCE`)
+- **And** none of them is charged
+- **And** Mia's weekly series is ended, so it adds no more lessons
+- **And** the banner is no longer shown
+*(source: Prevent Booking.md d2, d40)*
+
+**4.6 The family is emailed the cancelled lessons and the reason**
 - **Given** Mia's lessons on Thursdays 2026-12-17 and 2026-12-24 at 17:00 are booked with Dana
 - **When** Dana chooses *Cancel* for the blocked Rossi family
 - **Then** the Rossi family is sent one email saying Dana cancelled their lessons because of an unpaid balance
@@ -225,7 +235,7 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **And** nothing is sent to Dana
 *(source: Prevent Booking.md d29; Email templates Needed:, "Lessons cancelled for an unpaid balance")*
 
-**4.6 No answer: lessons are kept and the question stays**
+**4.7 No answer: lessons are kept and the question stays**
 - **Given** the Rossi family has been blocked since Wednesday 2026-12-16 and Dana hasn't answered
 - **When** Thursday 2026-12-17 17:00 arrives
 - **Then** Mia's lesson goes ahead as booked
@@ -329,6 +339,8 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
   shows it. *(Prevent Booking.md d36; ADR-035 d5)*
 - **A block stops new bookings only.** Upcoming lessons and series change only when the coach chooses
   *Cancel*; nothing is cancelled without the coach saying so. *(Prevent Booking.md d2, d11, d17)*
+- **Lessons cancelled for an unpaid balance are never charged**, and are recorded as `cancelledBy =
+  UNPAIDBALANCE`, not as the coach's own cancellation. *(Prevent Booking.md d40)*
 - **What counts:** unpaid attended lessons, unpaid no-shows and owed late cancellations, each with any
   late-payment fee added to it. Lessons with no attendance recorded never count. *(Prevent Booking.md d7, d25)*
 - **Blocks start only at the 02:00 CT daily run** (every coach, whatever their time zone), or at once when
@@ -339,9 +351,6 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
   payment-reminder email. *(Prevent Booking.md d19)*
 
 ## Open questions
-1. **What *Cancel* does:** whether it cancels as a coach cancellation (`cancelledBy = COACH`, never charged), how
-   far ahead it reaches, and whether it ends recurring series. *On hold: being decided in a separate session
-   (d31).* (What the family is sent: d29, scenario 4.5.)
-2. **The coach's email and the Payments banner:** their wording.
-3. **A block brought back by *Undo* (d39):** whether the coach is asked keep-or-cancel again, as for a new block
+1. **The coach's email, the Payments banner and *Cancel*'s confirmation:** their wording.
+2. **A block brought back by *Undo* (d39):** whether the coach is asked keep-or-cancel again, as for a new block
    (d33), or their earlier answer comes back with it.

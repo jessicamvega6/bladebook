@@ -16,6 +16,11 @@ email goes to the coach's `businessEmail` if set, otherwise `loginEmail` (decisi
 **Amended — 2026-12-14, latest.** *Decided by the owner* (Prevent Booking.md d39): *Undo* on the payment that
 brought a family's overdue balance to $0 brings the block back at once (decision 5, "Undo").
 
+**Amended — 2026-12-14, what *Cancel* writes.** *Decided by the owner* (Prevent Booking.md d40): *Cancel* writes
+a change batch with a new `cancelledBy` value, `UNPAIDBALANCE`, never chargeable, and ends the family's
+recurring series with the coach (decision 4a). This amends [ADR-009](ADR-009-cancellation.md)'s `cancelledBy`
+values. The Open question on it is settled.
+
 *Numbering:* ADR-034 was used by a draft that was never adopted ("Business emails are unique", see ADR-016's
 amendment of 2026-11-30), so this record is ADR-035.
 
@@ -119,7 +124,16 @@ run (Late-Payment Fee.md d35, Prevent Booking.md d27).
 The block is per family and per coach, and a booking names a skater, so the marker sits where a booking already
 looks: **`bookingBlockedAt` on each `COACH#<coachId>/STUDENT#<studentId>` item** of the blocked family's
 skaters. With it, `bookingBlockAnswer` (`KEEP`) records the coach's answer to the keep-or-cancel question, so
-the Payments banner shows only while a blocked family has no answer. (What *Cancel* writes is on hold; see Open.)
+the Payments banner shows only while a blocked family has no answer.
+
+### 4a. What *Cancel* writes
+
+After the coach confirms (the page says it can't be undone), `api-coach` cancels the blocked family's upcoming
+lessons with the coach through one change batch, as every cancellation does (ADR-009): a `CHANGEBATCH#` header
+and one `CANCELLED#` line per seat, with **`cancelledBy = UNPAIDBALANCE`**. Such lines are **never chargeable**,
+whatever their notice (Prevent Booking.md d40). The family's `RECURRENCE#` headers with the coach are set to
+`recurrenceStatus = ENDED`, so their series add no more lessons. The family is sent the one "Lessons cancelled
+for an unpaid balance" email (Prevent Booking.md d29); the coach is sent nothing.
 
 `consumer-student-link` already mirrors each `STUDENT#` item onto the family's own link item
 (`CLIENT#<sub>/STUDENT#<coachId>#<studentId>`, ADR-021 d6). It mirrors `bookingBlockedAt` too, so the family's
@@ -200,9 +214,6 @@ nothing about the item; the share-check answers `bookable: false`; `client-tenan
 
 - **A block brought back by *Undo*:** whether `bookingBlockAnswer` is cleared (the coach is asked again) or
   restored with it.
-
-- **What *Cancel* writes** for a blocked family's upcoming lessons: on hold, being decided in a separate session
-  (Prevent Booking.md d31).
 
 ## Revisit if
 

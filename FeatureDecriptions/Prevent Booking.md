@@ -87,7 +87,7 @@ Decided by the owner, 2026-12-14:
       waived. (Narrowed by decision 37: only overdue lines count.) A waived line isn't owed, so waiving counts toward it. (Read with decision 6: only the coach's
       marking lifts it, never the family's report.)
   31. What Cancel does (coach cancellation or not, how far ahead, recurring series) is being decided in a
-      separate session. On hold until then.
+      separate session. On hold until then. (Settled by decision 40.)
   32. If the block lifts before the coach answers the keep-or-cancel question, the Payments banner goes away.
   33. A family blocked again later is a new block: the coach is asked keep-or-cancel again, every time.
   34. Shared lessons: when a family books a shared lesson inviting a skater whose family is blocked with that
@@ -106,6 +106,11 @@ Decided by the owner, 2026-12-14:
       (owner, 2026-12-14).
   39. Undo on the payment that brought the overdue balance to $0 brings the block back at once, not at the next
       run (owner, 2026-12-14), as Undo sets everything back to how it was (Late-Payment Fee.md, decision 39).
+  40. What Cancel does (owner, 2026-12-14, settling decision 31):
+      - The lessons are recorded with a new cancelledBy, UNPAIDBALANCE: not the coach's ordinary cancellation.
+        They are never charged.
+      - It ends the family's recurring series with the coach, not only their booked lessons.
+      - The coach is asked to confirm first, and told it can't be undone.
   26. A switched-off setting has no days (and a switched-off late-payment fee no amount). Turning one off while
       both are on leaves only the other's days field, keeping the number. Switching back on:
       the block, with the fee on: the shared field shows the fee's days.
