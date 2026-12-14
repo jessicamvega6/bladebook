@@ -1,0 +1,240 @@
+# Spec: Prevent booking — pausing booking for an overdue balance (MVP)
+
+**Status:** Draft — 2026-12-14
+**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–25, all owner, 2026-12-14; 12, 13 and 16
+replaced by 22), `FeatureDecriptions/Late-Payment Fee.md` (decisions 19, 21, 22, 24, 25),
+`FeatureDecriptions/Family Pay Buttons.md` (reported as paid; the Payments page), ADR-003 (decision 4),
+ADR-033 (accepted skaters)
+**Depends on:** Minimum Viable Product (MVP) coach sign-up and profile; booking and recurring series; attendance
+on the rinkside page; the coach's Payments page with mark paid; the family website's Payments page (Family Pay
+Buttons); the late-payment fee (`late-payment-fee.md`)
+**Out of scope:** a coach booking for a blocked family (Phase 2; Prevent Booking.md d20 and
+`../phase-2/coach-books-for-family.md`); the late-payment fee itself (`late-payment-fee.md`); how the block is
+checked when a booking is written (to be decided in an ADR (Architecture Decision Record)).
+
+## Summary
+A coach's booking block, on by default, stops a family from making new bookings with that coach once anything
+they owe the coach is older than the coach's chosen number of days. Every skater in the family is blocked, with
+that coach only. The coach is asked whether to keep or cancel the family's upcoming lessons. Only the coach
+confirming payment lifts the block.
+
+## Assumed in every example
+- Coach Dana Park teaches in US dollars (USD), time zone `America/Chicago`.
+- Dana's booking block is **on**, after **1 day** (the preset). Her late-payment fee is **off**. A scenario that
+  changes this says so.
+- The Rossi family has two skaters, Mia R. and Ava R., both Dana's accepted skaters. Mia is also coached by
+  Coach Sam Lee.
+- "Mia's lesson" is a private 30-minute lesson on **Monday 2026-12-14, 16:00–16:30**, at $50.00. Its end plus
+  1 day is **Tuesday 2026-12-15 16:30**.
+- Mia has a weekly series with Dana on Thursdays at 17:00; her next lesson in it is Thursday 2026-12-17.
+- "Paid" means Dana has marked it paid (`paymentStatus = PAID`). A family's own report doesn't count.
+
+## 1. Setting the block
+
+**1.1 Sign-up asks about the block, on by default at 1 day**
+- **Given** a new coach is signing up
+- **When** they reach the booking block setting
+- **Then** it is shown switched on, with its days preset to 1
+- **And** they can switch it off or change the days before finishing
+*(source: Prevent Booking.md d5, d22)*
+
+**1.2 The coach changes the days on her profile**
+- **Given** Dana's block is on at 1 day and her late-payment fee is off
+- **When** she changes the block's days to 3 on her profile
+- **Then** her block is stored as on, 3 days
+*(source: Prevent Booking.md d22)*
+
+**1.3 The block works with the late-payment fee off**
+- **Given** Dana's late-payment fee is off
+- **When** she opens her profile
+- **Then** the booking block's switch and days are shown and can be changed
+*(source: Prevent Booking.md d22, replacing d13 and d16)*
+
+**1.4 With both on, the block and the fee share one days field**
+- **Given** Dana's block is on and she switches her late-payment fee on
+- **When** she looks at her profile
+- **Then** one days field is shown for both, so the block and the fee always use the same number of days
+*(source: Prevent Booking.md d22, d23)*
+
+## 2. When a family is blocked
+
+**2.1 An attended lesson unpaid past the days blocks the whole family**
+- **Given** Mia was checked in to her lesson and it is still unpaid
+- **When** Tuesday 2026-12-15 16:30 passes
+- **Then** the Rossi family is blocked from booking with Dana, for both Mia and Ava
+- **And** nothing is sent to the Rossi family
+*(source: Prevent Booking.md d1, d4, d7, d15, d19, d22)*
+
+**2.2 A lesson paid in time doesn't block**
+- **Given** Dana marked Mia's lesson paid on Tuesday 2026-12-15 at 09:00
+- **When** Tuesday 2026-12-15 16:30 passes
+- **Then** the Rossi family is not blocked
+*(source: Prevent Booking.md d1, d6)*
+
+**2.3 An unpaid no-show blocks**
+- **Given** Dana marked Mia absent for her lesson, and the no-show is still unpaid
+- **When** Tuesday 2026-12-15 16:30 passes
+- **Then** the Rossi family is blocked from booking with Dana
+*(source: Prevent Booking.md d7)*
+
+**2.4 An owed late cancellation blocks, counted from the lesson's end**
+- **Given** the Rossi family cancelled Mia's lesson late on Monday 2026-12-14 at 10:00, and the cancellation
+  line is still unpaid
+- **When** Tuesday 2026-12-15 16:30 passes
+- **Then** the Rossi family is blocked from booking with Dana
+- **And** they were not blocked at Tuesday 2026-12-15 10:00 (1 day after the cancellation)
+*(source: Prevent Booking.md d7, d15; Late-Payment Fee.md d19, d23)*
+
+**2.5 A lesson with no attendance recorded doesn't block**
+- **Given** Dana has recorded no attendance for Mia's lesson
+- **When** Tuesday 2026-12-15 16:30 passes
+- **Then** the Rossi family is not blocked
+*(source: Prevent Booking.md d7)*
+
+**2.6 A family's own report of payment doesn't stop the block**
+- **Given** the Rossi family reported Mia's lesson paid with Venmo on Tuesday 2026-12-15 at 10:00, and Dana
+  hasn't confirmed it
+- **When** Tuesday 2026-12-15 16:30 passes
+- **Then** the Rossi family is blocked from booking with Dana
+*(source: Prevent Booking.md d6; Family Pay Buttons.md, "Reported, not paid")*
+
+**2.7 With the block off, nobody is blocked**
+- **Given** Dana's block is off, and Mia's lesson was checked in and is still unpaid
+- **When** Tuesday 2026-12-15 16:30 passes
+- **Then** the Rossi family is not blocked
+*(source: Prevent Booking.md d5, d22)*
+
+**2.8 Other coaches are unaffected**
+- **Given** the Rossi family is blocked with Dana
+- **When** the Rossi family books a lesson for Mia with Coach Sam Lee
+- **Then** the booking is made as normal
+*(source: Prevent Booking.md d4)*
+
+## 3. What the blocked family sees
+
+**3.1 Trying to book is refused, with a message and no amount**
+- **Given** the Rossi family is blocked with Dana
+- **When** they try to book an open lesson time with Dana for Ava
+- **Then** the booking isn't made
+- **And** they see: *"Booking with Dana is paused until your balance is paid."* with a *Go to Payments* button
+- **And** no amount is shown in the message
+*(source: Prevent Booking.md d4, d10, d18, d21)*
+
+**3.2 The button opens what they owe**
+- **Given** the Rossi family sees the paused-booking message
+- **When** they choose *Go to Payments*
+- **Then** the family website's Payments page opens, listing what they owe Dana
+*(source: Prevent Booking.md d10; Family Pay Buttons.md)*
+
+**3.3 The booking page warns of the pause, with the fee off**
+- **Given** Dana's block is on at 1 day and her late-payment fee is off
+- **When** the Rossi family opens Dana's booking page
+- **Then** it reads: *"Booking with Dana pauses for lessons unpaid 1 day after they end."*
+*(source: Prevent Booking.md d24)*
+
+**3.4 The payment reminder warns of the date, with the fee off**
+- **Given** Dana's block is on at 1 day and her late-payment fee is off
+- **When** Dana checks Mia in to her lesson
+- **Then** the Rossi family's payment-reminder email reads: *"If this is still unpaid on Tue, Dec 15, booking
+  with Dana will pause until it's paid."*
+*(source: Prevent Booking.md d19, d24)*
+
+With the late-payment fee also on, the wording is `late-payment-fee.md` scenarios 5.1 and 5.3.
+
+## 4. The coach's keep-or-cancel question
+
+**4.1 The coach is emailed when a family is blocked**
+- **Given** Mia's lesson is still unpaid
+- **When** the Rossi family becomes blocked at Tuesday 2026-12-15 16:30
+- **Then** Dana is emailed, naming the Rossi family and their upcoming lessons with her, and asking whether to
+  keep or cancel them (wording not yet fixed)
+*(source: Prevent Booking.md d2, d9)*
+
+**4.2 The coach sees a banner on Payments**
+- **Given** the Rossi family is blocked and Dana hasn't answered the keep-or-cancel question
+- **When** Dana opens Payments
+- **Then** a banner names the Rossi family and asks whether to keep or cancel their upcoming lessons (wording
+  not yet fixed)
+*(source: Prevent Booking.md d9)*
+
+**4.3 Keep: lessons and series carry on**
+- **Given** the Rossi family is blocked and Dana is shown the keep-or-cancel question
+- **When** Dana chooses *Keep*
+- **Then** Mia's Thursday 2026-12-17 lesson stays booked
+- **And** her weekly series keeps adding lessons as normal
+- **And** the banner is no longer shown
+*(source: Prevent Booking.md d2, d17)*
+
+**4.4 Cancel: upcoming lessons are cancelled**
+- **Given** the Rossi family is blocked and Dana is shown the keep-or-cancel question
+- **When** Dana chooses *Cancel*
+- **Then** the Rossi family's upcoming lessons with Dana, Mia's Thursday 2026-12-17 lesson included, are cancelled
+- **And** the banner is no longer shown
+*(source: Prevent Booking.md d2)*
+
+**4.5 No answer: lessons are kept and the question stays**
+- **Given** the Rossi family has been blocked since Tuesday 2026-12-15 and Dana hasn't answered
+- **When** Thursday 2026-12-17 17:00 arrives
+- **Then** Mia's lesson goes ahead as booked
+- **And** the banner is still shown on Payments
+*(source: Prevent Booking.md d11)*
+
+## 5. Lifting the block
+
+**5.1 The coach confirming payment lifts it**
+- **Given** the Rossi family is blocked only by Mia's unpaid lesson
+- **When** Dana marks Mia's lesson paid
+- **Then** the Rossi family can book with Dana again
+*(source: Prevent Booking.md d6)*
+
+**5.2 A family's report doesn't lift it**
+- **Given** the Rossi family is blocked only by Mia's unpaid lesson
+- **When** the Rossi family reports it paid with Venmo on the Payments page
+- **Then** the Rossi family is still blocked from booking with Dana
+*(source: Prevent Booking.md d6)*
+
+**5.3 Switching the block off leaves existing blocks in force**
+- **Given** the Rossi family is blocked with Dana
+- **When** Dana switches her block off
+- **Then** the Rossi family is still blocked until Dana confirms payment
+*(source: Prevent Booking.md d14)*
+
+**5.4 After switching off, no new family is blocked**
+- **Given** Dana switched her block off on Monday 2026-12-14 at 18:00, and the Tran family's lesson that day is
+  still unpaid
+- **When** Tuesday 2026-12-15 16:30 passes
+- **Then** the Tran family is not blocked
+*(source: Prevent Booking.md d14)*
+
+## 6. Rules that must always hold
+- **A block is per family and per coach.** It covers every skater in the family, with the coach owed, and no
+  other coach. *(Prevent Booking.md d4)*
+- **Only the coach's confirmation of payment lifts a block.** Nothing the family does lifts it, and switching
+  the block off doesn't either. *(Prevent Booking.md d6, d14; ADR-003 d4)*
+- **A block stops new bookings only.** Upcoming lessons and series change only when the coach chooses
+  *Cancel*; nothing is cancelled without the coach saying so. *(Prevent Booking.md d2, d11, d17)*
+- **What counts:** unpaid attended lessons, unpaid no-shows, owed late cancellations and unpaid late-payment
+  fees. Lessons with no attendance recorded never count. *(Prevent Booking.md d7, d25)*
+- **The days count from the lesson's end**, and with the late-payment fee on they are the fee's days.
+  *(Prevent Booking.md d15, d22)*
+- **Nothing is sent to the family when a block starts.** The only advance warning is the booking page and the
+  payment-reminder email. *(Prevent Booking.md d19)*
+
+## Open questions
+1. **The exact moment a family becomes blocked:** to the minute at the lesson's end plus the days, or at a set
+   time of day (a nightly run, in the coach's time zone).
+2. **How old an unpaid late-payment fee must be to block** (d25): from the lesson's end, or the coach's days
+   after the fee was added. This decides whether a family that pays the lesson but not the fee stays blocked.
+3. **Several overdue lines:** whether every overdue line must be confirmed paid before the block lifts, and
+   whether waiving a line counts as settling it.
+4. **What *Cancel* does:** whether it cancels as a coach cancellation (`cancelledBy = COACH`, never charged), how
+   far ahead it reaches, whether it ends recurring series, and what the family is sent.
+5. **A block lifted before the coach answers:** whether the email's question and the banner go away.
+6. **Being blocked again later:** whether the coach is asked again each time.
+7. **Shared lessons:** whether joining a shared lesson or accepting a shared-lesson invitation counts as a new
+   booking and is refused.
+8. **Where the refusal is enforced:** when a booking is written (the server), not only on the page, so a page
+   left open can't book. For the ADR.
+9. **No advance warning email for no-shows and late cancellations:** in the MVP the payment reminder goes out
+   only after a check-in.
+10. **The coach's email and the Payments banner:** their wording.

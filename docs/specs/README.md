@@ -16,6 +16,9 @@ spec, or raise the disagreement with the owner.
 Specs started on 2026-11-16, for Phase 2 (`docs/specs/phase-2/`). The feature notes are unchanged
 for now.
 
+Minimum Viable Product (MVP) features decided after that have their specs in `docs/specs/mvp/`, starting
+2026-12-14 with the late-payment fee and prevent booking.
+
 ## Shape of a spec
 
 One file per feature, named in kebab-case, for example `missed-lesson-fee.md`.
