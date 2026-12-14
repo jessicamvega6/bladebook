@@ -429,6 +429,7 @@ Phase 2 adds `SKATE_CANADA` and `HOCKEY_CANADA`.
 | `CLIENT` | A client cancelled their own booking, or shortened / ended a recurrence. |
 | `COACH` | The coach cancelled from the week view. |
 | `SCHEDULE_CHANGE` | Nobody cancelled these directly — a schedule save made them impossible. |
+| `UNPAID_BALANCE` | The coach chose *Cancel* for a family blocked from booking: every lesson of theirs not yet started, and their recurring series ended. Never chargeable (ADR-035 decision 4a). |
 | `NO_ANSWER` | The hourly deadline sweep cancelled it because the staying family in a shared lesson didn't answer by `answerBy`. Never chargeable (ADR-031 decision 14). *Older records only: no longer written since 2026-11-23 (I36).* |
 
 ### `CHANGE_BATCH.batchSource` — *what kind* of action produced the batch
