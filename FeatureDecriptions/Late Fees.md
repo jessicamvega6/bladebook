@@ -16,9 +16,11 @@ Decided by the owner, 2026-12-14:
      stays as it is.
   2. One on/off switch and one amount per coach, applying to all of the coach's lessons. Set at coach sign-up and
      changeable on the coach's profile.
+  3. The coach also sets how many days after the lesson an unpaid lesson becomes late.
+  4. The fee is charged once per late lesson. It doesn't repeat however long the lesson stays unpaid.
 
 What it's charged for:
-  A lesson left unpaid past a limit (the limit is still to be decided).
+  A lesson left unpaid more than the coach's chosen number of days after it (decision 3), once (decision 4).
 
 Where the coach turns it on and sets it:
   Coach sign-up and the coach's profile (decision 2).

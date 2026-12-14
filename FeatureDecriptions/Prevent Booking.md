@@ -11,16 +11,18 @@ Related, already decided (read before changing anything here):
   Rink registration number expiry: settled 2026-10-16 (Kim), docs/Open-Pending.md.
 
 Decided by the owner, 2026-12-14:
-  1. Booking is stopped automatically when a family's unpaid lessons pass a limit (the limit is still to be
-     decided). Not a hand-set block, not a coach-wide pause.
+  1. Booking is stopped automatically when a family's unpaid lessons pass a limit. Not a hand-set block, not a
+     coach-wide pause.
   2. When a family is blocked, the coach chooses whether their already-booked lessons (including recurring
      series) are kept or cancelled.
+  3. The limit: any outstanding balance owed to the coach that is more than 24 hours old blocks booking.
+  4. The whole family is blocked, with that coach only. Their booking with other coaches is unaffected.
 
 Who or what is stopped from booking:
-  (to be decided)
+  Every skater in the family, with the coach they owe (decision 4).
 
-What turns it on (the coach by hand, or a rule such as unpaid lessons):
-  (to be decided)
+What turns it on:
+  An outstanding balance to that coach more than 24 hours old (decision 3).
 
 What it stops, and what it leaves alone (new bookings, existing bookings, recurring series):
   (to be decided)
