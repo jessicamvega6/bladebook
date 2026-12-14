@@ -62,5 +62,6 @@ Phase:
   MVP (decision 5).
 
 Open:
-  - The warning's wording on the booking page and in the payment-reminder email.
+  - The warning's wording on the booking page and in the payment-reminder email. The reminder also says booking
+    pauses on the same date (Prevent Booking.md, decision 19).
   - Whether a CANCELLED# line keeps the lesson's end time (or start and length) so decision 19 can count from it.
