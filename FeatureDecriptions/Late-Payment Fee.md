@@ -36,7 +36,8 @@ Decided by the owner, 2026-12-14:
   16. A late-payment fee never gets a late-payment fee of its own.
   17. Confirmed after a check: one fee per late line (decision 4), not one per family balance. The time is set in
       days. The lines that can become late are attended lessons, no-shows and charged late cancellations.
-  18. The same number of days also sets when booking is blocked (Prevent Booking.md, decision 12).
+  18. The same number of days also sets when booking is blocked (Prevent Booking.md, decision 12). (Replaced by
+      decision 25.)
   19. The days count from the lesson's end time, for every kind of line, a charged late cancellation included (if
       its line can carry the end time: see Open).
   20. Changing the amount or days, or switching the fee off, never touches fees already charged. Only later fees
@@ -51,6 +52,9 @@ Decided by the owner, 2026-12-14:
   24. When the coach has blocking switched off, the booking-pause clause is dropped from both messages:
       booking page: "Lessons unpaid 7 days after they end have a $10 late-payment fee."
       reminder email: "If this is still unpaid on Mon, Dec 21, a $10 late-payment fee will be added."
+  25. The late-payment fee and blocking are separate settings, each with its own switch and days (Prevent
+      Booking.md, decision 22). When both are on they must use the same number of days, so decisions 21 and 22's
+      one-date sentences still hold.
 
 What it's charged for:
   An attended lesson, no-show or charged late cancellation left unpaid more than the coach's chosen number of days

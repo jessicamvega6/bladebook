@@ -16,10 +16,11 @@ Decided by the owner, 2026-12-14:
   2. When a family is blocked, the coach chooses whether their already-booked lessons (including recurring
      series) are kept or cancelled.
   3. The limit: any outstanding balance owed to the coach that is more than 24 hours old blocks booking.
-     (Changed by decision 12: the time is the coach's late-payment days.)
+     (Changed by decision 12, then by decision 22: the time is the coach's own blocking days.)
   4. The whole family is blocked, with that coach only. Their booking with other coaches is unaffected.
   5. The coach has an on/off switch for it, on by default, at sign-up and on the profile beside the late-payment
-     fee. (Refined by decision 16: it appears only once the fee is on.)
+     fee. (Refined by decision 16, which decision 22 replaced: the switch is shown and asked at sign-up whether
+     or not the fee is on.)
   6. Only the coach confirming payment lifts the block. A family's "reported as paid" (Family Pay Buttons.md)
      does not.
   7. What counts toward the balance: owed lessons (attended, unpaid), no-shows and charged late cancellations,
@@ -34,13 +35,15 @@ Decided by the owner, 2026-12-14:
   11. If the coach never answers the keep-or-cancel question, the family's upcoming lessons are kept. Nothing is
       cancelled without the coach saying so; the banner stays until they answer.
   12. The time isn't a fixed 24 hours: it's the same number of days the coach sets for the late-payment fee
-      (Late-Payment Fee.md, decision 18). One setting drives both.
-  13. The block can only be on while the late-payment fee is on, since it has no days of its own.
+      (Late-Payment Fee.md, decision 18). One setting drives both. (Replaced by decision 22.)
+  13. The block can only be on while the late-payment fee is on, since it has no days of its own. (Replaced by
+      decision 22.)
   14. Turning the block switch off doesn't lift blocks already in force: those families stay blocked until the
       coach confirms payment. Only new blocks stop.
   15. The time counts from the lesson's end, as for the fee (Late-Payment Fee.md, decision 19).
   16. The two switches together: the block switch appears only once the late-payment fee is on, and starts on
       (decision 5). Turning the fee off turns the block off too; blocks already in force stay (decision 14).
+      (Replaced by decision 22.)
   17. If the coach keeps a blocked family's lessons, their recurring series carry on adding lessons as normal.
       Only new bookings are stopped.
   18. The family's message doesn't show the amount owed: it says booking with the coach is paused until the
@@ -51,12 +54,16 @@ Decided by the owner, 2026-12-14:
       family, after a warning that names what the family owes and asks them to confirm.
   21. Wording, the blocked family's message: "Booking with Dana is paused until your balance is paid." with a
       Go to Payments button. (The coach's name filled in.)
+  22. Blocking and the late-payment fee are separate settings (owner, 2026-12-14, replacing decisions 12, 13 and
+      16). Blocking has its own switch, on by default, asked at sign-up and changeable on the profile. It has its
+      own number of days, preset to 1 day, which the coach can change. If both blocking and the late-payment fee
+      are on, they must use the same number of days, so their times never differ.
 
 Who or what is stopped from booking:
   Every skater in the family, with the coach they owe (decision 4).
 
 What turns it on:
-  An outstanding balance to that coach older than the coach's late-payment days (decisions 3, 12).
+  An outstanding balance to that coach older than the coach's blocking days (decisions 3, 22).
 
 What it stops, and what it leaves alone (new bookings, existing bookings, recurring series):
   New bookings with that coach are stopped. Upcoming lessons and series are kept or cancelled as the coach chooses
