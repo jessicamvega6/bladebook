@@ -95,6 +95,10 @@ Decided by the owner, 2026-12-14:
       "Problem with booking for Mia R. Please have them reach out to Coach Dana." (the skater's display name and
       the coach's first name filled in).
   35. No dated warning email for no-shows and late cancellations in the MVP is fine: the booking page warns.
+  36. The block is enforced when a booking is written, not only on the page: a marker on the family's student
+      records with the coach, checked inside every booking transaction, as Claude suggested (owner, 2026-12-14).
+      Details: docs/adr/ADR-035-late-payment-fee-and-booking-block.md, decisions 4 and 5. The share-check
+      answers a blocked invited skater with decision 34's message as soon as the code is entered.
   26. A switched-off setting has no days (and a switched-off late-payment fee no amount). Turning one off while
       both are on leaves only the other's days field, keeping the number. Switching back on:
       the block, with the fee on: the shared field shows the fee's days.

@@ -84,7 +84,8 @@ Decided by the owner, 2026-12-14:
   38. The weekly unpaid reminder shows a lesson with its fee split out, as Payments does (decision 29).
   39. Undo on a lesson paid with its fee sets everything back to how it was: owed again, fee included.
   40. The fee is stored on the seat (and on a chargeable cancellation line), amending ADR-031 decision 7 for
-      this one value, as the spec's question 9 suggested. This is a data-model change, so it needs an ADR.
+      this one value, as the spec's question 9 suggested. This is a data-model change, so it needs an ADR:
+      written as docs/adr/ADR-035-late-payment-fee-and-booking-block.md, decisions 1 to 3.
   41. The 2am run is in Central Time for every coach, whatever their own time zone (3am Eastern, midnight
       Pacific).
 

@@ -1,16 +1,16 @@
 # Spec: Prevent booking — pausing booking for an overdue balance (MVP)
 
 **Status:** Draft — 2026-12-14
-**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–35, all owner, 2026-12-14; 12, 13 and 16
+**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–36, all owner, 2026-12-14; 12, 13 and 16
 replaced by 22), `FeatureDecriptions/Late-Payment Fee.md` (decisions 19, 21, 22, 24, 25),
 `FeatureDecriptions/Family Pay Buttons.md` (reported as paid; the Payments page), ADR-003 (decision 4),
-ADR-033 (accepted skaters)
+ADR-033 (accepted skaters), ADR-035 (decisions 4 and 5)
 **Depends on:** Minimum Viable Product (MVP) coach sign-up and profile; booking and recurring series; attendance
 on the rinkside page; the coach's Payments page with mark paid; the family website's Payments page (Family Pay
 Buttons); the late-payment fee (`late-payment-fee.md`)
 **Out of scope:** a coach booking for a blocked family (Phase 2; Prevent Booking.md d20 and
 `../phase-2/coach-books-for-family.md`); the late-payment fee itself (`late-payment-fee.md`); how the block is
-checked when a booking is written (to be decided in an ADR (Architecture Decision Record)).
+stored and checked, which is ADR-035 (Architecture Decision Record).
 
 ## Summary
 A coach's booking block, on by default, stops a family from making new bookings with that coach once anything
@@ -169,6 +169,21 @@ confirming payment lifts the block.
 
 With the late-payment fee also on, the wording is `late-payment-fee.md` scenarios 5.1 and 5.3.
 
+**3.5 A booking page left open when the block starts can't book**
+- **Given** the Rossi family opened Dana's booking page on Tuesday 2026-12-15 at 23:00, before they were blocked
+- **And** the 02:00 CT run on Wednesday 2026-12-16 has blocked them
+- **When** they choose a time for Ava on that page at 02:30
+- **Then** the booking isn't made
+- **And** they see: *"Booking with Dana is paused until your balance is paid."* with a *Go to Payments* button
+*(source: Prevent Booking.md d36; ADR-035 d5)*
+
+**3.6 A weekly series is refused for every date**
+- **Given** the Rossi family is blocked with Dana
+- **When** they try to book Ava into a weekly series on Fridays at 16:00
+- **Then** no date in the series is booked
+- **And** they see the paused-booking message once, not once per date
+*(source: Prevent Booking.md d4, d36; ADR-035 d5)*
+
 ## 4. The coach's keep-or-cancel question
 
 **4.1 The coach is emailed when a family is blocked**
@@ -280,6 +295,14 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **And** nothing tells the Tran family about the Rossi family's balance or block
 *(source: Prevent Booking.md d34)*
 
+**6.2 The share code tells them at once, giving nothing away**
+- **Given** the Rossi family is blocked with Dana, and the Tran family is booking a shared lesson with Dana for Leo
+- **When** the Tran family enters Mia R.'s share code
+- **Then** they see: *"Problem with booking for Mia R. Please have them reach out to Coach Dana."*, before they
+  choose a time
+- **And** nothing tells the Tran family about the Rossi family's balance or block
+*(source: Prevent Booking.md d34, d36; ADR-035 d5)*
+
 ## 7. Rules that must always hold
 - **A block is per family and per coach.** It covers every skater in the family, with the coach owed, and no
   other coach. *(Prevent Booking.md d4)*
@@ -287,6 +310,8 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
   waived. Nothing the family does lifts it, and switching the block off doesn't either. *(Prevent Booking.md
   d6, d14, d30; ADR-003 d4)*
 - **Another family is never told why a booking with a blocked skater failed.** *(Prevent Booking.md d34)*
+- **The block is enforced where a booking is written**, inside the booking's own transaction; the page only
+  shows it. *(Prevent Booking.md d36; ADR-035 d5)*
 - **A block stops new bookings only.** Upcoming lessons and series change only when the coach chooses
   *Cancel*; nothing is cancelled without the coach saying so. *(Prevent Booking.md d2, d11, d17)*
 - **What counts:** unpaid attended lessons, unpaid no-shows and owed late cancellations, each with any
@@ -304,6 +329,7 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
    (d31).* (What the family is sent: d29, scenario 4.5.)
 2. **Lines not yet overdue:** whether a balance of $0 (d30) also needs lessons that aren't yet past their days
    paid, such as last night's lesson, before the block lifts.
-3. **Where the refusal is enforced:** when a booking is written (the server), not only on the page, so a page
-   left open can't book. For the ADR.
-4. **The coach's email and the Payments banner:** their wording.
+3. **The coach's email and the Payments banner:** their wording, and which of the coach's addresses the email
+   goes to. *(ADR-035 Open)*
+4. ***Undo* on the payment that brought the balance to $0:** whether the block returns at once or at the next
+   run. *(ADR-035 Open)*

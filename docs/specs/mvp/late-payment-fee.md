@@ -5,13 +5,13 @@
 `FeatureDecriptions/Prevent Booking.md` (decisions 22–24), `FeatureDecriptions/Coach Payment Section on Dashboard.md`
 (Waive, R7), `FeatureDecriptions/Family Pay Buttons.md` (what's owed; reported as paid),
 `FeatureDecriptions/Email templates Needed:` ("Payment reminder"), ADR-003 (decision 4), ADR-030 (decision 2),
-ADR-MASTER §3 Events, `docs/architecture.md` §5 (`CANCELLED_LESSON`)
+ADR-MASTER §3 Events, `docs/architecture.md` §5 (`CANCELLED_LESSON`), ADR-035 (decisions 1–3)
 **Depends on:** Minimum Viable Product (MVP) coach sign-up and profile; attendance on the rinkside page; the
 coach's Payments page with mark paid and waive; the payment-reminder email; the financial page; Family Pay
 Buttons (a late cancellation owes its seat price)
 **Out of scope:** stopping a family from booking (`prevent-booking.md`); the missed-lesson fee, which is a
-different charge (`../phase-2/missed-lesson-fee.md`); the data model and the job that adds the fee (to be
-decided in an ADR (Architecture Decision Record)).
+different charge (`../phase-2/missed-lesson-fee.md`); the data model and the run that adds the fee, which
+are ADR-035 (Architecture Decision Record).
 
 ## Summary
 A coach can switch on a **late-payment fee**: one amount, added once to each lesson still unpaid a
@@ -136,7 +136,13 @@ payment-reminder email. BladeBook still never moves money.
 - **Then** it is still owed as $60.00; no second fee is added
 *(source: Late-Payment Fee.md d4, d16)*
 
-**2.8 Each late lesson gets its own fee, on its own date**
+**2.8 A run that repeats adds the fee once**
+- **Given** the 02:00 CT run on Tuesday 2026-12-22 added the fee to Mia's lesson, now owed as $60.00
+- **When** the run is repeated at 02:20 the same night, after a failure
+- **Then** Mia's lesson is still owed as $60.00
+*(source: Late-Payment Fee.md d4; ADR-035 d3)*
+
+**2.9 Each late lesson gets its own fee, on its own date**
 - **Given** Mia attended lessons on Monday 2026-12-14 and Wednesday 2026-12-16, 16:00–16:30, both still unpaid
   at $50.00
 - **When** the 02:00 CT run on Tuesday 2026-12-22 happens
@@ -144,7 +150,7 @@ payment-reminder email. BladeBook still never moves money.
 - **And** the Wednesday lesson is still owed as $50.00, because its 7 days aren't up
 *(source: Late-Payment Fee.md d3, d4, d19, d27)*
 
-**2.9 The next lesson's fee follows on its own date**
+**2.10 The next lesson's fee follows on its own date**
 - **Given** Mia's Monday 2026-12-14 lesson has been owed as $60.00 since the run on Tuesday 2026-12-22, and her
   Wednesday 2026-12-16 lesson is still unpaid at $50.00
 - **When** the 02:00 CT run on Thursday 2026-12-24 happens
@@ -152,32 +158,32 @@ payment-reminder email. BladeBook still never moves money.
 - **And** the Monday lesson is still owed as $60.00, so the Rossi family owes $120.00 for the two
 *(source: Late-Payment Fee.md d3, d4, d19, d27)*
 
-**2.10 In a shared lesson each late family's seat has the full fee added**
+**2.11 In a shared lesson each late family's seat has the full fee added**
 - **Given** Mia and Leo shared Mia's lesson ($25.00 each), both were checked in, and neither family has paid
 - **When** the 02:00 CT run on Tuesday 2026-12-22 happens
 - **Then** Mia's seat is owed as $35.00 and Leo's seat is owed as $35.00
 *(source: Late-Payment Fee.md d9, d27)*
 
-**2.11 In a shared lesson a family that paid gets no fee**
+**2.12 In a shared lesson a family that paid gets no fee**
 - **Given** Mia and Leo shared Mia's lesson, Dana marked Leo's seat paid, and Mia's seat is still unpaid
 - **When** the 02:00 CT run on Tuesday 2026-12-22 happens
 - **Then** Mia's seat is owed as $35.00, and Leo's stays paid at $25.00
 *(source: Late-Payment Fee.md d9, d17, d27)*
 
-**2.12 Nothing is added between runs**
+**2.13 Nothing is added between runs**
 - **Given** Mia was checked in to her lesson and it is still unpaid
 - **When** Monday 2026-12-21 16:30 passes (her 7 days are up)
 - **Then** Mia's lesson is still owed as $50.00 until the 02:00 CT run on Tuesday 2026-12-22
 *(source: Late-Payment Fee.md d32)*
 
-**2.13 A family's report of payment doesn't stop the fee**
+**2.14 A family's report of payment doesn't stop the fee**
 - **Given** the Rossi family reported Mia's lesson paid with Venmo on Saturday 2026-12-19, and Dana hasn't
   confirmed it
 - **When** the 02:00 CT run on Tuesday 2026-12-22 happens
 - **Then** Mia's lesson is owed as $60.00
 *(source: Late-Payment Fee.md d36; Family Pay Buttons.md, "Reported, not paid")*
 
-**2.14 With the fee switched off, nothing is added**
+**2.15 With the fee switched off, nothing is added**
 - **Given** Dana's late-payment fee is off, and Mia's lesson was checked in and is still unpaid
 - **When** the 02:00 CT run on Tuesday 2026-12-22 happens
 - **Then** Mia's lesson is still owed as $50.00
@@ -332,24 +338,10 @@ payment-reminder email. BladeBook still never moves money.
   already past its days. *(Late-Payment Fee.md d32, d35, d41)*
 - **The fee is stored on the seat or chargeable cancellation line** as `latePaymentFeeMinor`, copied from the
   coach's setting when added; the share of the price is still never stored. *(Late-Payment Fee.md d40;
-  ADR-031 d7, to be amended)*
+  ADR-031 d7 as amended by ADR-035 d1)*
 
 ## Open questions
 1. **The control for waiving the fee alone:** its wording on Payments (d34 fixes only that it asks first and
    is final).
-2. **The ADR (Architecture Decision Record) for storing the fee** (d40): it amends ADR-031 d7 and adds the
-   fields to `docs/architecture.md` §5. Its design, as the owner accepted it on 2026-12-14:
-   - **Fields** on `SEAT#` and on a chargeable `CANCELLED#` line: `latePaymentFeeMinor` (copied from the
-     coach's setting when added), `latePaymentFeeAddedAt`, and `latePaymentFeeWaivedAt` +
-     `latePaymentFeeWaivedBy` (waiving the fee alone keeps a record rather than deleting it).
-   - **What's owed** = the share, still worked out (`priceMinor ÷ shareCount`), plus `latePaymentFeeMinor`
-     unless waived.
-   - **Adding it** is one conditional update: only while `paymentStatus = UNPAID` and no `latePaymentFeeMinor`
-     exists, so it's once only (d4) even if the run repeats, and it can't race the coach marking paid.
-   - **Finding late seats** needs no new index: GSI3 sorts a coach's unpaid seats by date (`UNPAID#<date>#…`),
-     so the 02:00 run reads those dated up to today minus the coach's days.
-   - **Rejected:** stamping the fee on each lesson time when it's made (lesson times are made about 15 months
-     ahead, against d20 and scenario 4.3), and a separate fee item linked to the seat (two items to keep in
-     step, the separate line d27 turned down).
-   - **The amended d7 would read:** "No share of the price is ever copied onto a seat; the late-payment fee,
-     which can't be worked out, is stored on the seat when it's added."
+2. **Storing the fee** is decided in ADR-035 (decisions 1–3): `latePaymentFeeMinor` and its companions on the
+   seat and owed cancellation line, added by `sched-late-payment` at 02:00 CT with a conditional update.
