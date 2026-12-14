@@ -225,8 +225,8 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
   the block off doesn't either. *(Prevent Booking.md d6, d14; ADR-003 d4)*
 - **A block stops new bookings only.** Upcoming lessons and series change only when the coach chooses
   *Cancel*; nothing is cancelled without the coach saying so. *(Prevent Booking.md d2, d11, d17)*
-- **What counts:** unpaid attended lessons, unpaid no-shows, owed late cancellations and unpaid late-payment
-  fees. Lessons with no attendance recorded never count. *(Prevent Booking.md d7, d25)*
+- **What counts:** unpaid attended lessons, unpaid no-shows and owed late cancellations, each with any
+  late-payment fee added to it. Lessons with no attendance recorded never count. *(Prevent Booking.md d7, d25)*
 - **The days count from the lesson's end**, and with the late-payment fee on they are the fee's days.
   *(Prevent Booking.md d15, d22)*
 - **Nothing is sent to the family when a block starts.** The only advance warning is the booking page and the
@@ -235,18 +235,16 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 ## Open questions
 1. **The exact moment a family becomes blocked:** to the minute at the lesson's end plus the days, or at a set
    time of day (a nightly run, in the coach's time zone).
-2. **How old an unpaid late-payment fee must be to block** (d25): from the lesson's end, or the coach's days
-   after the fee was added. This decides whether a family that pays the lesson but not the fee stays blocked.
-3. **Several overdue lines:** whether every overdue line must be confirmed paid before the block lifts, and
+2. **Several overdue lines:** whether every overdue line must be confirmed paid before the block lifts, and
    whether waiving a line counts as settling it.
-4. **What *Cancel* does:** whether it cancels as a coach cancellation (`cancelledBy = COACH`, never charged), how
+3. **What *Cancel* does:** whether it cancels as a coach cancellation (`cancelledBy = COACH`, never charged), how
    far ahead it reaches, whether it ends recurring series, and what the family is sent.
-5. **A block lifted before the coach answers:** whether the email's question and the banner go away.
-6. **Being blocked again later:** whether the coach is asked again each time.
-7. **Shared lessons:** whether joining a shared lesson or accepting a shared-lesson invitation counts as a new
+4. **A block lifted before the coach answers:** whether the email's question and the banner go away.
+5. **Being blocked again later:** whether the coach is asked again each time.
+6. **Shared lessons:** whether joining a shared lesson or accepting a shared-lesson invitation counts as a new
    booking and is refused.
-8. **Where the refusal is enforced:** when a booking is written (the server), not only on the page, so a page
+7. **Where the refusal is enforced:** when a booking is written (the server), not only on the page, so a page
    left open can't book. For the ADR.
-9. **No advance warning email for no-shows and late cancellations:** in the MVP the payment reminder goes out
+8. **No advance warning email for no-shows and late cancellations:** in the MVP the payment reminder goes out
    only after a check-in.
-10. **The coach's email and the Payments banner:** their wording.
+9. **The coach's email and the Payments banner:** their wording.

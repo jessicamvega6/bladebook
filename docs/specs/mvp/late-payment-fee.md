@@ -1,7 +1,7 @@
 # Spec: Late-payment fee (MVP)
 
 **Status:** Draft — 2026-12-14
-**Sources:** `FeatureDecriptions/Late-Payment Fee.md` (decisions 1–25, all owner, 2026-12-14),
+**Sources:** `FeatureDecriptions/Late-Payment Fee.md` (decisions 1–30, all owner, 2026-12-14; 11 and 12 replaced by 27),
 `FeatureDecriptions/Prevent Booking.md` (decisions 22–24), `FeatureDecriptions/Coach Payment Section on Dashboard.md`
 (Waive, R7), `FeatureDecriptions/Family Pay Buttons.md` (what's owed; reported as paid),
 `FeatureDecriptions/Email templates Needed:` ("Payment reminder"), ADR-003 (decision 4), ADR-030 (decision 2),
@@ -14,9 +14,9 @@ different charge (`../phase-2/missed-lesson-fee.md`); the data model and the job
 decided in an ADR (Architecture Decision Record)).
 
 ## Summary
-A coach can switch on a **late-payment fee**: one amount, charged once on each lesson line still unpaid a
-coach-chosen number of days after the lesson ended. Each fee is its own line on the coach's Payments page,
-marked paid or waived on its own. Families are warned in advance on the booking page and in the
+A coach can switch on a **late-payment fee**: one amount, added once to each lesson still unpaid a
+coach-chosen number of days after it ended. The lesson and its fee are then owed as one amount and paid
+together, though the coach can waive the fee alone. Families are warned in advance on the booking page and in the
 payment-reminder email. BladeBook still never moves money.
 
 ## Assumed in every example
@@ -78,136 +78,132 @@ payment-reminder email. BladeBook still never moves money.
 
 ## 2. When a fee is added
 
-**2.1 An attended lesson still unpaid after the days gets one fee**
-- **Given** Mia was checked in to her lesson and it is still unpaid
+**2.1 An attended lesson still unpaid after the days has the fee added to it**
+- **Given** Mia was checked in to her lesson and it is still unpaid at $50.00
 - **When** Monday 2026-12-21 16:30 passes
-- **Then** a $10.00 late-payment fee line is added for the Rossi family, linked to Mia's lesson, unpaid
-- **And** Mia's lesson stays unpaid at $50.00, unchanged
+- **Then** Mia's lesson is owed as $60.00 ($50.00 plus the $10.00 late-payment fee), still unpaid
+- **And** no separate line is added
 - **And** nothing is sent to the Rossi family
-*(source: Late-Payment Fee.md d3, d4, d6, d11, d17, d19)*
+*(source: Late-Payment Fee.md d3, d4, d6, d17, d19, d27)*
 
 **2.2 A lesson paid in time gets no fee**
 - **Given** Dana marked Mia's lesson paid on Friday 2026-12-18
 - **When** Monday 2026-12-21 16:30 passes
-- **Then** no late-payment fee line is added
+- **Then** no fee is added, and the lesson stays paid at $50.00
 *(source: Late-Payment Fee.md d1, d3)*
 
-**2.3 A no-show still unpaid after the days gets one fee**
-- **Given** Dana marked Mia absent for her lesson, and the no-show is still unpaid
+**2.3 A no-show still unpaid after the days has the fee added to it**
+- **Given** Dana marked Mia absent for her lesson, and the no-show is still unpaid at $50.00
 - **When** Monday 2026-12-21 16:30 passes
-- **Then** a $10.00 late-payment fee line is added for the Rossi family, linked to the no-show
-*(source: Late-Payment Fee.md d17, d19)*
+- **Then** the no-show is owed as $60.00, still unpaid
+*(source: Late-Payment Fee.md d17, d19, d27)*
 
 **2.4 An owed late cancellation counts from the lesson's end, not the cancellation**
 - **Given** the Rossi family cancelled Mia's lesson late on Monday 2026-12-14 at 10:00, and the cancellation
-  line is still unpaid
+  line is still unpaid at $50.00
 - **When** Monday 2026-12-21 16:30 passes (the lesson's end, worked out from the line's `lessonDate`,
   `startTime` and `durationMinutes`, plus 7 days)
-- **Then** a $10.00 late-payment fee line is added for the Rossi family, linked to the cancellation line
-- **And** no fee had been added at Monday 2026-12-21 10:00 (7 days after the cancellation)
-*(source: Late-Payment Fee.md d17, d19, d23; Family Pay Buttons.md, "What's owed")*
+- **Then** the cancellation line is owed as $60.00, still unpaid
+- **And** it was still owed as $50.00 at Monday 2026-12-21 10:00 (7 days after the cancellation)
+*(source: Late-Payment Fee.md d17, d19, d23, d27; Family Pay Buttons.md, "What's owed")*
 
 **2.5 A lesson with no attendance recorded gets no fee**
 - **Given** Dana has recorded no attendance for Mia's lesson
 - **When** Monday 2026-12-21 16:30 passes
-- **Then** no late-payment fee line is added
+- **Then** no fee is added
 *(source: Late-Payment Fee.md d17)*
 
 **2.6 The fee is added once and never again**
-- **Given** a late-payment fee was added for Mia's lesson on Monday 2026-12-21, and the lesson is still unpaid
+- **Given** Mia's lesson has been owed as $60.00 since Monday 2026-12-21, still unpaid
 - **When** Monday 2026-12-28 16:30 passes
-- **Then** no second fee is added for Mia's lesson
-*(source: Late-Payment Fee.md d4)*
+- **Then** it is still owed as $60.00; no second fee is added
+*(source: Late-Payment Fee.md d4, d16)*
 
-**2.7 A fee never gets a fee of its own**
-- **Given** the late-payment fee line for Mia's lesson has been unpaid since Monday 2026-12-21
-- **When** Monday 2026-12-28 16:30 passes
-- **Then** no late-payment fee is added for that fee line
-*(source: Late-Payment Fee.md d16)*
-
-**2.8 Each late line gets its own fee**
+**2.7 Each late lesson has its own fee**
 - **Given** Mia attended lessons on Monday 2026-12-14 and Wednesday 2026-12-16, 16:00–16:30, both still unpaid
+  at $50.00
 - **When** Wednesday 2026-12-23 16:30 passes
-- **Then** the Rossi family has two late-payment fee lines, $10.00 each, one for each lesson
-*(source: Late-Payment Fee.md d4, d17)*
+- **Then** each lesson is owed as $60.00, $120.00 in all
+*(source: Late-Payment Fee.md d4, d17, d27)*
 
-**2.9 In a shared lesson each late family pays the full fee**
+**2.8 In a shared lesson each late family's seat has the full fee added**
 - **Given** Mia and Leo shared Mia's lesson ($25.00 each), both were checked in, and neither family has paid
 - **When** Monday 2026-12-21 16:30 passes
-- **Then** the Rossi family has a $10.00 late-payment fee line and the Tran family has a $10.00 late-payment fee line
-*(source: Late-Payment Fee.md d9)*
+- **Then** Mia's seat is owed as $35.00 and Leo's seat is owed as $35.00
+*(source: Late-Payment Fee.md d9, d27)*
 
-**2.10 In a shared lesson a family that paid gets no fee**
+**2.9 In a shared lesson a family that paid gets no fee**
 - **Given** Mia and Leo shared Mia's lesson, Dana marked Leo's seat paid, and Mia's seat is still unpaid
 - **When** Monday 2026-12-21 16:30 passes
-- **Then** only the Rossi family gets a $10.00 late-payment fee line
-*(source: Late-Payment Fee.md d9, d17)*
+- **Then** Mia's seat is owed as $35.00, and Leo's stays paid at $25.00
+*(source: Late-Payment Fee.md d9, d17, d27)*
 
-**2.11 With the fee switched off, nothing is added**
+**2.10 With the fee switched off, nothing is added**
 - **Given** Dana's late-payment fee is off, and Mia's lesson was checked in and is still unpaid
 - **When** Monday 2026-12-21 16:30 passes
-- **Then** no late-payment fee line is added
+- **Then** Mia's lesson is still owed as $50.00
 *(source: Late-Payment Fee.md d2)*
 
 ## 3. Paying and waiving
 
-**3.1 The fee is its own line on Payments**
-- **Given** the Rossi family's $10.00 late-payment fee line for Mia's lesson is unpaid
+**3.1 Payments shows the lesson and its fee as one amount, split out**
+- **Given** Mia's lesson is owed as $60.00 with its late-payment fee
 - **When** Dana opens Payments with *Unpaid* selected
-- **Then** she sees the fee as its own line, apart from Mia's $50.00 lesson line (label wording not yet fixed)
-*(source: Late-Payment Fee.md d11)*
+- **Then** Mia's lesson is listed once, as *"$60.00 ($50.00 + $10.00 late-payment fee)"*
+*(source: Late-Payment Fee.md d27, d29)*
 
-**3.2 Paying the lesson leaves the fee owed**
-- **Given** Mia's lesson and its late-payment fee line are both unpaid
+**3.2 The family's Pay page shows it the same way**
+- **Given** Mia's lesson is owed as $60.00 with its late-payment fee
+- **When** the Rossi family opens Payments on the family website
+- **Then** Mia's lesson is listed as *"$60.00 ($50.00 + $10.00 late-payment fee)"*
+- **And** ticking it adds $60.00 to the total
+*(source: Late-Payment Fee.md d29; Family Pay Buttons.md)*
+
+**3.3 Marking the lesson paid settles the fee with it**
+- **Given** Mia's lesson is owed as $60.00 with its late-payment fee
 - **When** Dana marks Mia's lesson paid
-- **Then** the fee line stays unpaid
-*(source: Late-Payment Fee.md d12)*
+- **Then** the lesson is paid, fee included, and nothing is left owed for it
+*(source: Late-Payment Fee.md d27)*
 
-**3.3 The coach marks the fee paid on its own**
-- **Given** Mia's lesson and its late-payment fee line are both unpaid
-- **When** Dana marks the fee line paid
-- **Then** the fee line is paid and Mia's lesson stays unpaid
-*(source: Late-Payment Fee.md d11)*
+**3.4 The coach can remove the fee alone**
+- **Given** Mia's lesson is owed as $60.00 with its late-payment fee
+- **When** Dana waives the late-payment fee alone (control wording not yet fixed)
+- **Then** Mia's lesson is owed as $50.00, still unpaid
+*(source: Late-Payment Fee.md d7, d28)*
 
-**3.4 The coach waives the fee, after confirming**
-- **Given** the late-payment fee line for Mia's lesson is unpaid
-- **When** Dana chooses *Waive* on it
-- **Then** she is asked to confirm first, as for any lesson, and told it can't be undone
-*(source: Late-Payment Fee.md d7; Coach Payment Section on Dashboard.md, R7)*
-
-**3.5 A waived fee leaves its lesson unchanged**
-- **Given** Dana is asked to confirm waiving the late-payment fee line for Mia's lesson
-- **When** she confirms
-- **Then** the fee line is waived, and Mia's lesson stays unpaid
-*(source: Late-Payment Fee.md d7, d11)*
+**3.5 Waiving the lesson waives the whole amount**
+- **Given** Mia's lesson is owed as $60.00 with its late-payment fee, and Dana has chosen *Waive* on it
+- **When** she confirms *"Waive this lesson? … This can't be undone."*
+- **Then** the lesson is waived, fee included, and nothing is left owed for it
+*(source: Late-Payment Fee.md d28; Coach Payment Section on Dashboard.md, R7)*
 
 ## 4. Changing the settings
 
-**4.1 Switching off leaves charged fees in place**
-- **Given** the Rossi family has an unpaid $10.00 late-payment fee line for Mia's lesson
+**4.1 Switching off leaves fees already added in place**
+- **Given** Mia's lesson is owed as $60.00 with its late-payment fee
 - **When** Dana switches her late-payment fee off
-- **Then** the fee line stays, unpaid, at $10.00
+- **Then** Mia's lesson is still owed as $60.00
 *(source: Late-Payment Fee.md d20)*
 
 **4.2 After switching off, no new fee is added**
 - **Given** Dana switched her late-payment fee off on Friday 2026-12-18, and Mia's lesson is still unpaid
 - **When** Monday 2026-12-21 16:30 passes
-- **Then** no late-payment fee line is added
+- **Then** Mia's lesson is still owed as $50.00
 *(source: Late-Payment Fee.md d2, d20)*
 
 **4.3 A new amount applies only to later fees**
-- **Given** the Rossi family has a $10.00 fee line for Mia's lesson of Monday 2026-12-14, and Mia's lesson of
-  Wednesday 2026-12-16 is still unpaid
+- **Given** Mia's lesson of Monday 2026-12-14 is owed as $60.00 with its fee, and her lesson of Wednesday
+  2026-12-16 is still unpaid at $50.00
 - **When** Dana changes the amount to $15.00 on Friday 2026-12-18
-- **Then** the existing fee line stays at $10.00
-- **And** the fee added at Wednesday 2026-12-23 16:30 for the Wednesday lesson is $15.00
-*(source: Late-Payment Fee.md d20)*
+- **Then** the Monday lesson is still owed as $60.00
+- **And** at Wednesday 2026-12-23 16:30 the Wednesday lesson becomes owed as $65.00
+*(source: Late-Payment Fee.md d20, d27)*
 
 **4.4 New days apply only to lessons not yet charged**
-- **Given** the Rossi family has a fee line for Mia's lesson of Monday 2026-12-14, and her lesson of Friday
-  2026-12-18, 16:00–16:30, is still unpaid with no fee
+- **Given** Mia's lesson of Monday 2026-12-14 is owed as $60.00 with its fee, and her lesson of Friday
+  2026-12-18, 16:00–16:30, is still unpaid at $50.00
 - **When** Dana changes the days from 7 to 14 on Monday 2026-12-21
-- **Then** the existing fee line stays
+- **Then** the Monday lesson is still owed as $60.00
 - **And** the Friday lesson's fee is added at Friday 2027-01-01 16:30, not Friday 2026-12-25 16:30
 *(source: Late-Payment Fee.md d20)*
 
@@ -248,27 +244,28 @@ payment-reminder email. BladeBook still never moves money.
 
 ## 6. The financial page
 
-**6.1 A paid fee counts in gross, in its own column**
-- **Given** Dana marked the Rossi family's $10.00 late-payment fee line paid on Monday 2026-12-28
+**6.1 A paid lesson's fee counts in gross, in its own column**
+- **Given** Dana marked Mia's lesson paid at $60.00 ($50.00 + $10.00 late-payment fee) on Monday 2026-12-28
 - **When** Dana opens the financial page for 2026
-- **Then** December 2026's gross includes the $10.00
-- **And** the breakdown shows it in a late-payment fee column of its own (column title not yet fixed)
-*(source: Late-Payment Fee.md d8)*
+- **Then** December 2026's gross includes the full $60.00
+- **And** the breakdown shows the $10.00 in a late-payment fee column of its own (column title not yet fixed)
+*(source: Late-Payment Fee.md d8, d30)*
 
-**6.2 A waived fee doesn't count in gross**
-- **Given** Dana waived the Rossi family's late-payment fee line
+**6.2 A fee waived alone doesn't count in gross**
+- **Given** Dana waived the fee alone on Mia's lesson, then marked the lesson paid at $50.00
 - **When** Dana opens the financial page for 2026
-- **Then** gross doesn't include it
-*(source: Late-Payment Fee.md d7; ADR-030 d2)*
+- **Then** gross includes $50.00 for it, and the late-payment fee column nothing
+*(source: Late-Payment Fee.md d28; ADR-030 d2)*
 
 ## 7. Rules that must always hold
-- **Only the coach sets a fee line's `paymentStatus`.** A family's report of payment never marks a lesson or a
-  fee paid. *(ADR-003 d4; Family Pay Buttons.md)*
-- **At most one late-payment fee per lesson line, and none on a fee line.** *(Late-Payment Fee.md d4, d16)*
-- **A fee line, once added, keeps its amount.** Later setting changes never alter it; only the coach's paid or
+- **Only the coach sets `paymentStatus`.** A family's report of payment never marks a lesson paid.
+  *(ADR-003 d4; Family Pay Buttons.md)*
+- **At most one late-payment fee per lesson, seat or cancellation line**, never added twice. *(Late-Payment
+  Fee.md d4, d16)*
+- **A fee, once added, keeps its amount.** Later setting changes never alter it; only the coach's paid or
   waive does. *(Late-Payment Fee.md d20)*
-- **The fee and its lesson are settled apart.** Settling one never settles the other. *(Late-Payment Fee.md
-  d11, d12)*
+- **The lesson and its fee are paid together**, never one without the other. The coach may waive the fee
+  alone; waiving the lesson waives both. *(Late-Payment Fee.md d27, d28)*
 - **It is never the missed-lesson fee**, and the weekly unpaid reminder's "late fee" label still means a
   charged late cancellation. *(Late-Payment Fee.md d1, d10)*
 - **Nothing is sent when a fee is added.** *(Late-Payment Fee.md d6)*
@@ -278,14 +275,15 @@ payment-reminder email. BladeBook still never moves money.
    of day (a nightly run, in the coach's time zone). The reminder's date wording works either way.
 2. **What the amount and days accept:** whether $0.00, 0 days or a blank is refused, and that the amount is in
    the coach's sign-up currency.
-3. **Waiving the lesson after its fee was added:** whether the fee stays owed, as for paying it (d12).
+3. **Waiving the fee alone:** whether it asks to confirm and can't be undone, like waiving a lesson, and the
+   control's wording.
 4. **Attendance recorded late:** a lesson with no attendance gets no fee (2.5); if Dana marks it checked in or
    absent after the days have passed, whether the fee is added at once.
 5. **A family's report of payment before the days pass** (Family Pay Buttons): whether the fee is still added
    while the coach hasn't confirmed.
 6. **No advance warning email for no-shows and late cancellations:** in the MVP the payment reminder goes out
    only after a check-in (`CheckInRecorded`), so those families get no dated warning.
-7. **How fee lines appear on the family's Pay page**, and whether the family can report one paid.
-8. **How a fee line is listed on Payments and in the weekly unpaid reminder** (label wording; the note's own
-   section says this is open), and whether *Undo* applies to a paid fee line.
-9. **The fee line's record:** its key, fields, and retention (Time to Live (TTL)), for the ADR.
+7. **The weekly unpaid reminder:** whether it shows the lesson's combined amount split out, as Payments does.
+8. ***Undo* on a lesson paid with its fee:** whether undoing it brings back $60.00 owed.
+9. **Where the fee is stored:** on the seat or cancellation line, which ADR-031 d7 ("no amount is ever copied
+   onto a seat") doesn't yet allow. For the ADR.

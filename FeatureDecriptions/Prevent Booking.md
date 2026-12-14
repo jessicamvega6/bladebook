@@ -65,7 +65,8 @@ Decided by the owner, 2026-12-14:
       reminder email: "If this is still unpaid on Tue, Dec 15, booking with Dana will pause until it's paid."
       (When both are on, Late-Payment Fee.md decisions 21 and 22 apply; when only the fee is on, its decision 24.)
   25. Decision 7 stands after the split: an unpaid late-payment fee counts toward the blocking balance like any
-      other unpaid line.
+      other unpaid line. (Since Late-Payment Fee.md decision 27 the fee is part of its lesson's amount, so it
+      counts with its lesson rather than as a line of its own.)
   26. A switched-off setting has no days (and a switched-off late-payment fee no amount). Turning one off while
       both are on leaves only the other's days field, keeping the number. Switching back on:
       the block, with the fee on: the shared field shows the fee's days.
