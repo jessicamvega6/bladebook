@@ -17,7 +17,7 @@ email goes to the coach's `businessEmail` if set, otherwise `loginEmail` (decisi
 brought a family's overdue balance to $0 brings the block back at once (decision 5, "Undo").
 
 **Amended — 2026-12-14, what *Cancel* writes.** *Decided by the owner* (Prevent Booking.md d40): *Cancel* writes
-a change batch with a new `cancelledBy` value, `UNPAIDBALANCE`, never chargeable, and ends the family's
+a change batch with a new `cancelledBy` value, `UNPAID_BALANCE`, never chargeable, and ends the family's
 recurring series with the coach (decision 4a). This amends [ADR-009](ADR-009-cancellation.md)'s `cancelledBy`
 values. The Open question on it is settled.
 
@@ -123,22 +123,23 @@ run (Late-Payment Fee.md d35, Prevent Booking.md d27).
 
 The block is per family and per coach, and a booking names a skater, so the marker sits where a booking already
 looks: **`bookingBlockedAt` on each `COACH#<coachId>/STUDENT#<studentId>` item** of the blocked family's
-skaters. With it, `bookingBlockAnswer` (`KEEP`) records the coach's answer to the keep-or-cancel question, so
+skaters. With it, `bookingBlockAnswer` (`KEEP` or `CANCEL`) records the coach's answer to the keep-or-cancel question, so
 the Payments banner shows only while a blocked family has no answer.
-
-### 4a. What *Cancel* writes
-
-After the coach confirms (the page says it can't be undone), `api-coach` cancels the blocked family's upcoming
-lessons with the coach through one change batch, as every cancellation does (ADR-009): a `CHANGEBATCH#` header
-and one `CANCELLED#` line per seat, with **`cancelledBy = UNPAIDBALANCE`**. Such lines are **never chargeable**,
-whatever their notice (Prevent Booking.md d40). The family's `RECURRENCE#` headers with the coach are set to
-`recurrenceStatus = ENDED`, so their series add no more lessons. The family is sent the one "Lessons cancelled
-for an unpaid balance" email (Prevent Booking.md d29); the coach is sent nothing.
 
 `consumer-student-link` already mirrors each `STUDENT#` item onto the family's own link item
 (`CLIENT#<sub>/STUDENT#<coachId>#<studentId>`, ADR-021 d6). It mirrors `bookingBlockedAt` too, so the family's
 booking page can show "Booking with Dana is paused until your balance is paid." before they try. **The page
 only shows the block; the transaction enforces it.**
+
+### 4a. What *Cancel* writes
+
+After the coach confirms (the page says it can't be undone), `api-coach` cancels every lesson the blocked family
+has with the coach that hasn't started yet, one later the same day included (unlike a family's own series
+cancel, ADR-009 d4), through one change batch, as every cancellation does (ADR-009): a `CHANGEBATCH#` header
+and one `CANCELLED#` line per seat, with **`cancelledBy = UNPAID_BALANCE`**. Such lines are **never chargeable**,
+whatever their notice (Prevent Booking.md d40). The family's `RECURRENCE#` headers with the coach are set to
+`recurrenceStatus = ENDED`, so their series add no more lessons. The family is sent the one "Lessons cancelled
+for an unpaid balance" email (Prevent Booking.md d29); the coach is sent nothing.
 
 ### 5. The booking transaction checks it
 

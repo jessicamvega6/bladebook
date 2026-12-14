@@ -217,9 +217,9 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 
 **4.5 Cancel: upcoming lessons are cancelled, uncharged, and the series ends**
 - **Given** the Rossi family is blocked, and Mia has a weekly Thursday series with Dana
-- **When** Dana chooses *Cancel* and confirms
-- **Then** the Rossi family's upcoming lessons with Dana, Mia's Thursday 2026-12-17 lesson included, are cancelled
-  as cancelled for an unpaid balance (`cancelledBy = UNPAIDBALANCE`)
+- **When** Dana chooses *Cancel* and confirms on Thursday 2026-12-17 at 10:00
+- **Then** every Rossi family lesson with Dana not yet started is cancelled, Mia's 17:00 lesson that same day
+  included, as cancelled for an unpaid balance (`cancelledBy = UNPAID_BALANCE`)
 - **And** none of them is charged
 - **And** Mia's weekly series is ended, so it adds no more lessons
 - **And** the banner is no longer shown
@@ -340,7 +340,7 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **A block stops new bookings only.** Upcoming lessons and series change only when the coach chooses
   *Cancel*; nothing is cancelled without the coach saying so. *(Prevent Booking.md d2, d11, d17)*
 - **Lessons cancelled for an unpaid balance are never charged**, and are recorded as `cancelledBy =
-  UNPAIDBALANCE`, not as the coach's own cancellation. *(Prevent Booking.md d40)*
+  UNPAID_BALANCE`, not as the coach's own cancellation. *(Prevent Booking.md d40)*
 - **What counts:** unpaid attended lessons, unpaid no-shows and owed late cancellations, each with any
   late-payment fee added to it. Lessons with no attendance recorded never count. *(Prevent Booking.md d7, d25)*
 - **Blocks start only at the 02:00 CT daily run** (every coach, whatever their time zone), or at once when

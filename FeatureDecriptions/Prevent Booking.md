@@ -107,9 +107,11 @@ Decided by the owner, 2026-12-14:
   39. Undo on the payment that brought the overdue balance to $0 brings the block back at once, not at the next
       run (owner, 2026-12-14), as Undo sets everything back to how it was (Late-Payment Fee.md, decision 39).
   40. What Cancel does (owner, 2026-12-14, settling decision 31):
-      - The lessons are recorded with a new cancelledBy, UNPAIDBALANCE: not the coach's ordinary cancellation.
+      - The lessons are recorded with a new cancelledBy, UNPAID_BALANCE: not the coach's ordinary cancellation.
         They are never charged.
       - It ends the family's recurring series with the coach, not only their booked lessons.
+      - It cancels every lesson not yet started, a lesson later the same day included (unlike a family
+        cancelling their own series, which leaves today's lesson, ADR-009 d4).
       - The coach is asked to confirm first, and told it can't be undone.
   26. A switched-off setting has no days (and a switched-off late-payment fee no amount). Turning one off while
       both are on leaves only the other's days field, keeping the number. Switching back on:
