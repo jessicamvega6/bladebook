@@ -1,8 +1,8 @@
 # Spec: Prevent booking — pausing booking for an overdue balance (MVP)
 
 **Status:** Draft — 2026-12-14
-**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–39, all owner, 2026-12-14; 12, 13 and 16
-replaced by 22), `FeatureDecriptions/Late-Payment Fee.md` (decisions 19, 21, 22, 24, 25),
+**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–42, all owner,
+2026-12-14), `FeatureDecriptions/Late-Payment Fee.md` (decisions 19, 21, 22, 24, 25),
 `FeatureDecriptions/Family Pay Buttons.md` (reported as paid; the Payments page), ADR-003 (decision 4),
 ADR-033 (accepted skaters), ADR-035 (decisions 4 and 5)
 **Depends on:** Minimum Viable Product (MVP) coach sign-up and profile; booking and recurring series; attendance
@@ -50,7 +50,7 @@ confirming payment lifts the block.
 - **Given** Dana's late-payment fee is off
 - **When** she opens her profile
 - **Then** the booking block's switch and days are shown and can be changed
-*(source: Prevent Booking.md d22, replacing d13 and d16)*
+*(source: Prevent Booking.md d22)*
 
 **1.4 With both on, the block and the fee share one days field**
 - **Given** Dana's block is on and she switches her late-payment fee on

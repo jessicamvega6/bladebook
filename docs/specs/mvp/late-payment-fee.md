@@ -1,7 +1,7 @@
 # Spec: Late-payment fee (MVP)
 
 **Status:** Draft — 2026-12-14
-**Sources:** `FeatureDecriptions/Late-Payment Fee.md` (decisions 1–41, all owner, 2026-12-14; 11 and 12 replaced by 27),
+**Sources:** `FeatureDecriptions/Late-Payment Fee.md` (decisions 1–42, all owner, 2026-12-14),
 `FeatureDecriptions/Prevent Booking.md` (decisions 22–24), `FeatureDecriptions/Coach Payment Section on Dashboard.md`
 (Waive, R7), `FeatureDecriptions/Family Pay Buttons.md` (what's owed; reported as paid),
 `FeatureDecriptions/Email templates Needed:` ("Payment reminder"), ADR-003 (decision 4), ADR-030 (decision 2),

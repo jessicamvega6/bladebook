@@ -4,27 +4,7 @@
 
 **Accepted** — 2026-12-14. *Decided by the owner*, who accepted both designs as Claude suggested them on
 2026-12-14 (`FeatureDecriptions/Late-Payment Fee.md` decision 40; `FeatureDecriptions/Prevent Booking.md`
-decision 36).
-
-**Amended — 2026-12-14, later.** *Decided by the owner* (Prevent Booking.md d37): only **overdue** lines
-count toward the $0 that lifts a block. Decision 3's backstop and decision 5's lifting sum read "overdue
-balance"; the Open question on it is settled.
-
-**Amended — 2026-12-14, later still.** *Decided by the owner* (Prevent Booking.md d38): the keep-or-cancel
-email goes to the coach's `businessEmail` if set, otherwise `loginEmail` (decision 3).
-
-**Amended — 2026-12-14, latest.** *Decided by the owner* (Prevent Booking.md d39): *Undo* on the payment that
-brought a family's overdue balance to $0 brings the block back at once (decision 5, "Undo").
-
-**Amended — 2026-12-14, what *Cancel* writes.** *Decided by the owner* (Prevent Booking.md d40): *Cancel* writes
-a change batch with a new `cancelledBy` value, `UNPAID_BALANCE`, never chargeable, and ends the family's
-recurring series with the coach (decision 4a). This amends [ADR-009](ADR-009-cancellation.md)'s `cancelledBy`
-values. The Open question on it is settled.
-
-**Amended — 2026-12-14, *Undo* keeps the answer.** *Decided by the owner* (Prevent Booking.md d41): a block
-brought back by *Undo* keeps the coach's earlier `bookingBlockAnswer`, so lifting no longer clears it; a new
-block clears it (decisions 3 and 5). After a *Cancel* answer, lifting and *Undo* both tell the coach the lessons
-can't be brought back. The last Open question is settled.
+decision 36), with the rulings that followed the same day (Prevent Booking.md decisions 37–41).
 
 *Numbering:* ADR-034 was used by a draft that was never adopted ("Business emails are unique", see ADR-016's
 amendment of 2026-11-30), so this record is ADR-035.
@@ -37,7 +17,8 @@ Booking.md`, `docs/specs/mvp/late-payment-fee.md` and `docs/specs/mvp/prevent-bo
 more condition in the booking transaction); [ADR-033](ADR-033-invite-only-accepted-skaters.md) decisions 2 and
 2a (the condition and the share-check answer); [ADR-022](ADR-022-client-isolation-at-the-database.md) decision
 6 (one more attribute on the family's read allowlist); [ADR-021](ADR-021-tenant-isolation-at-the-database.md)
-decision 7 and [ADR-013](ADR-013-testing-requirement.md) decision 4 (gate tests).
+decision 7 and [ADR-013](ADR-013-testing-requirement.md) decision 4 (gate tests); and
+[ADR-009](ADR-009-cancellation.md)'s `cancelledBy` values (`UNPAID_BALANCE`, decision 4a).
 
 ## Context
 
@@ -51,7 +32,7 @@ The owner decided two MVP features on 2026-12-14:
 - **A booking block.** On by default, with its own days (shared with the fee's when both are on). Once anything
   the family owes the coach is past those days, every skater in the family is stopped from making new bookings
   with that coach. It starts at the same 2am run, lifts only when the coach's marking brings the family's
-  balance to $0, and a shared-lesson booking that invites a blocked family's skater is refused with a general
+  overdue balance to $0, and a shared-lesson booking that invites a blocked family's skater is refused with a general
   message that tells the inviting family nothing.
 
 Two things in the current design don't fit:
@@ -156,7 +137,7 @@ skater's or sibling's `STUDENT#` item (`studentStatus = ACTIVE`) gains the same 
 - **A page left open, or a direct call, can't book**: the condition and the writes succeed or fail together, so
   a block that starts mid-booking still applies.
 - **Attribution.** The transaction's cancellation reasons say which condition failed. A failure on the booking
-  skater's own item returns the blocked message. A failure on an invited skater's item returns decision 34's
+  skater's own item returns the blocked message. A failure on an invited skater's item returns Prevent Booking.md decision 34's
   general message, "Problem with booking for Mia R. Please have them reach out to Coach Dana.", and as ADR-033
   d2 already does, nothing about the item.
 - **Repeating bookings** stay one transaction per date (ADR-006 d4). Once blocked, every remaining date fails
