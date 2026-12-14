@@ -341,7 +341,7 @@ payment-reminder email. BladeBook still never moves money.
   coach's setting when added; the share of the price is still never stored. *(Late-Payment Fee.md d40;
   ADR-031 d7 as amended by ADR-035 d1)*
 
-## Open questions
+## Decisions
 1. **The control for waiving the fee alone:** a *Waive $10 fee* link beside the amount, with a confirmation
    (Late-Payment Fee.md d42; scenario 3.4).
 2. **Storing the fee** is decided in ADR-035 (decisions 1–3): `latePaymentFeeMinor` and its companions on the

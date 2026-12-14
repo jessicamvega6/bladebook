@@ -33,7 +33,7 @@ confirming payment lifts the block.
 
 ## 1. Setting the block
 
-**1.1 Sign-up asks about the block, on by default at 1 day**
+**1.1 Sign-up asks about the booking block, on by default at 1 day**
 - **Given** a new coach is signing up
 - **When** they reach the booking block setting
 - **Then** it is shown switched on, with its days preset to 1
