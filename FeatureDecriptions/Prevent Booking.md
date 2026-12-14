@@ -21,13 +21,15 @@ Decided by the owner, 2026-12-14:
   6. Only the coach confirming payment lifts the block. A family's "reported as paid" (Family Pay Buttons.md)
      does not.
   7. What counts toward the balance: owed lessons (attended, unpaid), no-shows and charged late cancellations,
-     and late fees (Late Fees.md). Pending lessons (past, no attendance recorded) don't count.
+     and late-payment fees (Late-Payment Fee.md). Pending lessons (past, no attendance recorded) don't count.
   8. MVP, not Phase 2. (Pulls work into the Minimum Viable Product, so it needs an ADR and a plan entry.)
   9. When a family becomes blocked, the coach is asked to keep or cancel their upcoming lessons in two places: an
      email naming the family and their upcoming lessons, and a banner on the Payments page, which stays until the
      coach answers.
   10. A blocked family trying to book sees a short message that booking is closed and a button to the Payments page
       showing what's owed.
+  11. If the coach never answers the keep-or-cancel question, the family's upcoming lessons are kept. Nothing is
+      cancelled without the coach saying so; the banner stays until they answer.
 
 Who or what is stopped from booking:
   Every skater in the family, with the coach they owe (decision 4).
@@ -50,7 +52,6 @@ Phase:
   MVP (decision 8).
 
 Open:
-  - What happens to upcoming lessons if the coach never answers the keep-or-cancel question.
   - Does "keep" keep recurring series making new lessons while the family stays blocked?
   - Does turning the switch off lift blocks already in force?
   - The message's wording, and whether it names the amount owed.
