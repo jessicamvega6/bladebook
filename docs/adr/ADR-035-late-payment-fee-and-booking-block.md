@@ -21,6 +21,11 @@ a change batch with a new `cancelledBy` value, `UNPAID_BALANCE`, never chargeabl
 recurring series with the coach (decision 4a). This amends [ADR-009](ADR-009-cancellation.md)'s `cancelledBy`
 values. The Open question on it is settled.
 
+**Amended — 2026-12-14, *Undo* keeps the answer.** *Decided by the owner* (Prevent Booking.md d41): a block
+brought back by *Undo* keeps the coach's earlier `bookingBlockAnswer`, so lifting no longer clears it; a new
+block clears it (decisions 3 and 5). After a *Cancel* answer, lifting and *Undo* both tell the coach the lessons
+can't be brought back. The last Open question is settled.
+
 *Numbering:* ADR-034 was used by a draft that was never adopted ("Business emails are unique", see ADR-016's
 amendment of 2026-11-30), so this record is ADR-035.
 
@@ -107,7 +112,8 @@ A new scheduled Lambda, on an EventBridge Scheduler cron at **02:00 `America/Chi
    `durationMinutes`.
 3. **Block.** For each family with a line past `bookingBlockDays`, with the block on, it sets
    `bookingBlockedAt` on the `STUDENT#` item of **every skater in that family with that coach** (decision 4),
-   if not already set, and emails the coach the keep-or-cancel question, to their `businessEmail` if set,
+   if not already set, removing any `bookingBlockAnswer` left from an earlier block, since a new block asks
+   again (Prevent Booking.md d33), and emails the coach the keep-or-cancel question, to their `businessEmail` if set,
    otherwise their `loginEmail` (Prevent Booking.md d38).
 4. **Backstop.** It clears `bookingBlockedAt` from any family whose overdue balance with the coach is now $0
    (see decision 5's note on the index).
@@ -116,8 +122,8 @@ A failed line is logged and retried by the next run; the run itself shows on the
 night and pages after two, like the other daily jobs (ADR-010).
 
 **Late attendance.** When the coach records attendance on a line already past its days, `api-coach` writes the
-fee in the same transaction as the attendance, and sets `bookingBlockedAt` the same way, without waiting for the
-run (Late-Payment Fee.md d35, Prevent Booking.md d27).
+fee in the same transaction as the attendance, and sets `bookingBlockedAt` the same way (removing any earlier
+answer), without waiting for the run (Late-Payment Fee.md d35, Prevent Booking.md d27).
 
 ### 4. The block is a marker on the family's student records
 
@@ -162,19 +168,22 @@ skater's or sibling's `STUDENT#` item (`studentStatus = ACTIVE`) gains the same 
 **Lifting.** When the coach marks a line paid or waived, `api-coach` works out the family's remaining
 **overdue** balance with that coach from GSI3 (filtered on `clientId`, counting only lines whose lesson end plus
 `bookingBlockDays` has passed), leaving out the line it has just written, since the index may not show that
-write yet. Lines not yet overdue don't count (Prevent Booking.md d37). At $0, it clears `bookingBlockedAt` and `bookingBlockAnswer` from the family's
-`STUDENT#` items. Another line marked moments earlier may also lag; the 2am run's backstop corrects that by the
+write yet. Lines not yet overdue don't count (Prevent Booking.md d37). At $0, it clears `bookingBlockedAt` from the family's
+`STUDENT#` items and **keeps `bookingBlockAnswer`**, so *Undo* can bring the block back with it (Prevent Booking.md
+d41). If that answer is `CANCEL`, the Payments response tells the coach the cancelled lessons can't be brought
+back and to reach out to the family about rebooking the series. Another line marked moments earlier may also lag; the 2am run's backstop corrects that by the
 next morning.
 
 **Undo.** *Undo* returns a paid line to `UNPAID` (ADR-003). If that line is overdue and the coach's block is on,
 `api-coach` sets `bookingBlockedAt` on the family's `STUDENT#` items in the same transaction, so the block is
-back at once rather than at the next run (Prevent Booking.md d39).
+back at once rather than at the next run (Prevent Booking.md d39). It leaves `bookingBlockAnswer` as it was, so
+the coach isn't asked again; if it is `CANCEL`, the coach is told again the lessons can't be brought back (d41).
 
 ### 6. Permissions
 
 - **`sched-late-payment`**: `Scan` on GSI3; `GetItem` on `PROFILE`; `Query` on `STUDENT#` items by coach;
   `UpdateItem` on `SEAT#` and `CANCELLED#` limited by `dynamodb:Attributes` to the fee attributes, and on
-  `STUDENT#` limited to `bookingBlockedAt`; SES send to coaches.
+  `STUDENT#` limited to `bookingBlockedAt` and `bookingBlockAnswer` (removed on a new block); SES send to coaches.
 - **`api-coach`**: its existing writes to seats and `STUDENT#` items, plus the fee and block attributes above.
 - **`client-tenant`** (ADR-022 d6): the read allowlist gains `bookingBlockedAt` on `STUDENT#` items (by key
   only, for the share-check) and on the family's own link item. It gains no write.
@@ -213,8 +222,7 @@ nothing about the item; the share-check answers `bookable: false`; `client-tenan
 
 ## Open
 
-- **A block brought back by *Undo*:** whether `bookingBlockAnswer` is cleared (the coach is asked again) or
-  restored with it.
+None.
 
 ## Revisit if
 

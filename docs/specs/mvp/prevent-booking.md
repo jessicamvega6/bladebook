@@ -272,6 +272,28 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
   without waiting for the next run
 *(source: Prevent Booking.md d39; Late-Payment Fee.md d39; ADR-035 d5)*
 
+**5.4a *Undo* keeps the coach's earlier answer**
+- **Given** the Rossi family was blocked, Dana chose *Keep*, and her marking Mia's lesson paid lifted the block
+- **When** Dana chooses *Undo* on Mia's lesson
+- **Then** the Rossi family is blocked again, and Dana isn't asked keep-or-cancel again: no email, no banner
+*(source: Prevent Booking.md d41)*
+
+**5.4b After *Cancel*, lifting the block says the lessons don't come back**
+- **Given** the Rossi family was blocked and Dana chose *Cancel*, cancelling Mia's weekly series
+- **When** Dana marks the family's last overdue lesson paid, lifting the block
+- **Then** Dana is told the cancelled lessons can't be brought back, and to reach out to the Rossi family about
+  rebooking the series (wording not yet fixed)
+- **And** the cancelled lessons stay cancelled
+*(source: Prevent Booking.md d41)*
+
+**5.4c After *Cancel*, *Undo* says it again**
+- **Given** the situation in 5.4b, after Dana marked the lesson paid
+- **When** Dana chooses *Undo* on it
+- **Then** the Rossi family is blocked again, with Dana's earlier *Cancel* answer kept, so she isn't asked again
+- **And** Dana is told again that the cancelled lessons can't be brought back, and to reach out to the Rossi
+  family about rebooking the series
+*(source: Prevent Booking.md d39, d41)*
+
 **5.5 Waiving the last owed line lifts it**
 - **Given** the Rossi family is blocked only by Ava's unpaid lesson
 - **When** Dana waives Ava's lesson and confirms
@@ -351,6 +373,5 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
   payment-reminder email. *(Prevent Booking.md d19)*
 
 ## Open questions
-1. **The coach's email, the Payments banner and *Cancel*'s confirmation:** their wording.
-2. **A block brought back by *Undo* (d39):** whether the coach is asked keep-or-cancel again, as for a new block
-   (d33), or their earlier answer comes back with it.
+1. **The coach's email, the Payments banner, *Cancel*'s confirmation and the "lessons can't be brought back"
+   note (d41):** their wording.

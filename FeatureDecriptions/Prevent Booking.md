@@ -112,6 +112,11 @@ Decided by the owner, 2026-12-14:
       - It ends the family's recurring series with the coach, not only their booked lessons.
       - It cancels every lesson not yet started, a lesson later the same day included (unlike a family
         cancelling their own series, which leaves today's lesson, ADR-009 d4).
+  41. A block brought back by Undo (decision 39) keeps the coach's earlier keep-or-cancel answer: the coach isn't
+      asked again (owner, 2026-12-14). Decision 33 still holds for a new block. If the earlier answer was Cancel,
+      the coach is told the cancelled lessons can't be brought back and to reach out to the family about
+      rebooking the series. They're told this twice: when their payment or waive lifts the block, and again
+      when Undo brings it back (wording not fixed).
       - The coach is asked to confirm first, and told it can't be undone.
   26. A switched-off setting has no days (and a switched-off late-payment fee no amount). Turning one off while
       both are on leaves only the other's days field, keeping the number. Switching back on:
