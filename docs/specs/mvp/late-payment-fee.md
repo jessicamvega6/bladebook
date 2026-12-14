@@ -1,7 +1,7 @@
 # Spec: Late-payment fee (MVP)
 
 **Status:** Draft — 2026-12-14
-**Sources:** `FeatureDecriptions/Late-Payment Fee.md` (decisions 1–40, all owner, 2026-12-14; 11 and 12 replaced by 27),
+**Sources:** `FeatureDecriptions/Late-Payment Fee.md` (decisions 1–41, all owner, 2026-12-14; 11 and 12 replaced by 27),
 `FeatureDecriptions/Prevent Booking.md` (decisions 22–24), `FeatureDecriptions/Coach Payment Section on Dashboard.md`
 (Waive, R7), `FeatureDecriptions/Family Pay Buttons.md` (what's owed; reported as paid),
 `FeatureDecriptions/Email templates Needed:` ("Payment reminder"), ADR-003 (decision 4), ADR-030 (decision 2),
@@ -328,8 +328,8 @@ payment-reminder email. BladeBook still never moves money.
 - **It is never the missed-lesson fee**, and the weekly unpaid reminder's "late fee" label still means a
   charged late cancellation. *(Late-Payment Fee.md d1, d10)*
 - **Nothing is sent when a fee is added.** *(Late-Payment Fee.md d6)*
-- **Fees are added only by the 02:00 CT daily run**, or at once when attendance is recorded late on a lesson
-  already past its days. *(Late-Payment Fee.md d32, d35)*
+- **Fees are added only by the 02:00 CT daily run** (every coach, whatever their time zone), or at once when attendance is recorded late on a lesson
+  already past its days. *(Late-Payment Fee.md d32, d35, d41)*
 - **The fee is stored on the seat or chargeable cancellation line** as `latePaymentFeeMinor`, copied from the
   coach's setting when added; the share of the price is still never stored. *(Late-Payment Fee.md d40;
   ADR-031 d7, to be amended)*
