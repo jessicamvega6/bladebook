@@ -36,6 +36,10 @@ Decided by the owner, 2026-12-14:
   17. Confirmed after a check: one fee per late line (decision 4), not one per family balance. The time is set in
       days. The lines that can become late are attended lessons, no-shows and charged late cancellations.
   18. The same number of days also sets when booking is blocked (Prevent Booking.md, decision 12).
+  19. The days count from the lesson's end time, for every kind of line, a charged late cancellation included (if
+      its line can carry the end time: see Open).
+  20. Changing the amount or days, or switching the fee off, never touches fees already charged. Only later fees
+      follow the new setting; the coach can waive old ones by hand.
 
 What it's charged for:
   An attended lesson, no-show or charged late cancellation left unpaid more than the coach's chosen number of days
@@ -59,4 +63,4 @@ Phase:
 
 Open:
   - The warning's wording on the booking page and in the payment-reminder email.
-  - What happens to fees already charged when the coach turns the switch off or changes the amount or days.
+  - Whether a CANCELLED# line keeps the lesson's end time (or start and length) so decision 19 can count from it.
