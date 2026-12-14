@@ -49,6 +49,7 @@ payment-reminder email. BladeBook still never moves money.
 - **When** she switches the late-payment fee on in her profile
 - **Then** her profile shows one days field for both settings, showing 1
 - **And** the fee's amount is blank, for her to fill in
+- **And** they can't finish until they fill in amount.
 *(source: Prevent Booking.md d22, d23, d26; Late-Payment Fee.md d26)*
 
 **1.4 Switching the block off leaves the fee's days, and the block with none**
@@ -74,6 +75,7 @@ payment-reminder email. BladeBook still never moves money.
 - **Given** Dana's late-payment fee and booking block are both off
 - **When** she switches the late-payment fee on
 - **Then** its amount and days are both blank, for her to fill in
+- **And** they can't finish until they fill both in
 *(source: Late-Payment Fee.md d26)*
 
 ## 2. When a fee is added
@@ -83,7 +85,7 @@ payment-reminder email. BladeBook still never moves money.
 - **When** Monday 2026-12-21 16:30 passes
 - **Then** Mia's lesson is owed as $60.00 ($50.00 plus the $10.00 late-payment fee), still unpaid
 - **And** no separate line is added
-- **And** nothing is sent to the Rossi family
+- **And** no email is sent to the Rossi family
 *(source: Late-Payment Fee.md d3, d4, d6, d17, d19, d27)*
 
 **2.2 A lesson paid in time gets no fee**
@@ -119,26 +121,35 @@ payment-reminder email. BladeBook still never moves money.
 - **Then** it is still owed as $60.00; no second fee is added
 *(source: Late-Payment Fee.md d4, d16)*
 
-**2.7 Each late lesson has its own fee**
+**2.7 Each late lesson gets its own fee, on its own date**
 - **Given** Mia attended lessons on Monday 2026-12-14 and Wednesday 2026-12-16, 16:00–16:30, both still unpaid
   at $50.00
-- **When** Wednesday 2026-12-23 16:30 passes
-- **Then** each lesson is owed as $60.00, $120.00 in all
-*(source: Late-Payment Fee.md d4, d17, d27)*
+- **When** Monday 2026-12-21 16:30 passes
+- **Then** the Monday lesson is owed as $60.00
+- **And** the Wednesday lesson is still owed as $50.00, because its 7 days aren't up
+*(source: Late-Payment Fee.md d3, d4, d19, d27)*
 
-**2.8 In a shared lesson each late family's seat has the full fee added**
+**2.8 The next lesson's fee follows on its own date**
+- **Given** Mia's Monday 2026-12-14 lesson has been owed as $60.00 since Monday 2026-12-21, and her Wednesday
+  2026-12-16 lesson is still unpaid at $50.00
+- **When** Wednesday 2026-12-23 16:30 passes
+- **Then** the Wednesday lesson is owed as $60.00
+- **And** the Monday lesson is still owed as $60.00, so the Rossi family owes $120.00 for the two
+*(source: Late-Payment Fee.md d3, d4, d19, d27)*
+
+**2.9 In a shared lesson each late family's seat has the full fee added**
 - **Given** Mia and Leo shared Mia's lesson ($25.00 each), both were checked in, and neither family has paid
 - **When** Monday 2026-12-21 16:30 passes
 - **Then** Mia's seat is owed as $35.00 and Leo's seat is owed as $35.00
 *(source: Late-Payment Fee.md d9, d27)*
 
-**2.9 In a shared lesson a family that paid gets no fee**
+**2.10 In a shared lesson a family that paid gets no fee**
 - **Given** Mia and Leo shared Mia's lesson, Dana marked Leo's seat paid, and Mia's seat is still unpaid
 - **When** Monday 2026-12-21 16:30 passes
 - **Then** Mia's seat is owed as $35.00, and Leo's stays paid at $25.00
 *(source: Late-Payment Fee.md d9, d17, d27)*
 
-**2.10 With the fee switched off, nothing is added**
+**2.11 With the fee switched off, nothing is added**
 - **Given** Dana's late-payment fee is off, and Mia's lesson was checked in and is still unpaid
 - **When** Monday 2026-12-21 16:30 passes
 - **Then** Mia's lesson is still owed as $50.00
