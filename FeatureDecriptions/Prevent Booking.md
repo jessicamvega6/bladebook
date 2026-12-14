@@ -82,6 +82,19 @@ Decided by the owner, 2026-12-14:
       - Its button goes to the family website's Payments page, not to booking, since the family can't book
         while blocked.
       - The coach is sent nothing; they made the choice on screen.
+  Answers to the spec's open questions (owner, 2026-12-14; docs/specs/mvp/prevent-booking.md):
+  30. The block lifts when the family's balance with the coach is $0: everything decision 7 counts is paid or
+      waived. A waived line isn't owed, so waiving counts toward it. (Read with decision 6: only the coach's
+      marking lifts it, never the family's report.)
+  31. What Cancel does (coach cancellation or not, how far ahead, recurring series) is being decided in a
+      separate session. On hold until then.
+  32. If the block lifts before the coach answers the keep-or-cancel question, the Payments banner goes away.
+  33. A family blocked again later is a new block: the coach is asked keep-or-cancel again, every time.
+  34. Shared lessons: when a family books a shared lesson inviting a skater whose family is blocked with that
+      coach, the booking is refused, and the inviting family sees a general message that gives nothing away:
+      "Problem with booking for Mia R. Please have them reach out to Coach Dana." (the skater's display name and
+      the coach's first name filled in).
+  35. No dated warning email for no-shows and late cancellations in the MVP is fine: the booking page warns.
   26. A switched-off setting has no days (and a switched-off late-payment fee no amount). Turning one off while
       both are on leaves only the other's days field, keeping the number. Switching back on:
       the block, with the fee on: the shared field shows the fee's days.

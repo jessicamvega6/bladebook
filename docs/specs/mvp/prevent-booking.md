@@ -1,7 +1,7 @@
 # Spec: Prevent booking — pausing booking for an overdue balance (MVP)
 
 **Status:** Draft — 2026-12-14
-**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–29, all owner, 2026-12-14; 12, 13 and 16
+**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–35, all owner, 2026-12-14; 12, 13 and 16
 replaced by 22), `FeatureDecriptions/Late-Payment Fee.md` (decisions 19, 21, 22, 24, 25),
 `FeatureDecriptions/Family Pay Buttons.md` (reported as paid; the Payments page), ADR-003 (decision 4),
 ADR-033 (accepted skaters)
@@ -223,32 +223,70 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **Given** the Rossi family is blocked only by Mia's unpaid lesson
 - **When** Dana marks Mia's lesson paid
 - **Then** the Rossi family can book with Dana again
-*(source: Prevent Booking.md d6)*
+*(source: Prevent Booking.md d6, d30)*
 
-**5.2 A family's report doesn't lift it**
+**5.2 The block stays until the whole balance is $0**
+- **Given** the Rossi family is blocked by two unpaid lessons, Mia's on Monday 2026-12-14 and Ava's on Monday
+  2026-12-14 at 17:00, both past their days
+- **When** Dana marks Mia's lesson paid
+- **Then** the Rossi family is still blocked from booking with Dana, because Ava's lesson is still owed
+*(source: Prevent Booking.md d30)*
+
+**5.3 Waiving the last owed line lifts it**
+- **Given** the Rossi family is blocked only by Ava's unpaid lesson
+- **When** Dana waives Ava's lesson and confirms
+- **Then** the Rossi family can book with Dana again
+*(source: Prevent Booking.md d30)*
+
+**5.4 A block lifted before the coach answers takes the banner with it**
+- **Given** the Rossi family is blocked, and Dana hasn't answered the keep-or-cancel question
+- **When** Dana marks the family's last owed lesson paid
+- **Then** the keep-or-cancel banner is no longer shown on Payments
+- **And** the Rossi family's upcoming lessons stay as they are
+*(source: Prevent Booking.md d11, d32)*
+
+**5.5 A later block asks the coach again**
+- **Given** the Rossi family was blocked in December, Dana chose *Keep*, and the block lifted when they paid
+- **When** the Rossi family is blocked again at the 02:00 CT run on Wednesday 2027-01-13
+- **Then** Dana is emailed and shown the banner again, asking whether to keep or cancel their upcoming lessons
+*(source: Prevent Booking.md d9, d33)*
+
+**5.6 A family's report doesn't lift it**
 - **Given** the Rossi family is blocked only by Mia's unpaid lesson
 - **When** the Rossi family reports it paid with Venmo on the Payments page
 - **Then** the Rossi family is still blocked from booking with Dana
 *(source: Prevent Booking.md d6)*
 
-**5.3 Switching the block off leaves existing blocks in force**
+**5.7 Switching the block off leaves existing blocks in force**
 - **Given** the Rossi family is blocked with Dana
 - **When** Dana switches her block off
 - **Then** the Rossi family is still blocked until Dana confirms payment
 *(source: Prevent Booking.md d14)*
 
-**5.4 After switching off, no new family is blocked**
+**5.8 After switching off, no new family is blocked**
 - **Given** Dana switched her block off on Monday 2026-12-14 at 18:00, and the Tran family's lesson that day is
   still unpaid
 - **When** the 02:00 CT run on Wednesday 2026-12-16 happens
 - **Then** the Tran family is not blocked
 *(source: Prevent Booking.md d14)*
 
-## 6. Rules that must always hold
+## 6. Shared lessons
+
+**6.1 Inviting a skater whose family is blocked is refused, giving nothing away**
+- **Given** the Rossi family is blocked with Dana, and the Tran family has Mia R.'s share code
+- **When** the Tran family tries to book a shared lesson with Dana for Leo, inviting Mia
+- **Then** the booking isn't made
+- **And** the Tran family sees: *"Problem with booking for Mia R. Please have them reach out to Coach Dana."*
+- **And** nothing tells the Tran family about the Rossi family's balance or block
+*(source: Prevent Booking.md d34)*
+
+## 7. Rules that must always hold
 - **A block is per family and per coach.** It covers every skater in the family, with the coach owed, and no
   other coach. *(Prevent Booking.md d4)*
-- **Only the coach's confirmation of payment lifts a block.** Nothing the family does lifts it, and switching
-  the block off doesn't either. *(Prevent Booking.md d6, d14; ADR-003 d4)*
+- **A block lifts only when the family's balance with the coach is $0**, through the coach marking lines paid or
+  waived. Nothing the family does lifts it, and switching the block off doesn't either. *(Prevent Booking.md
+  d6, d14, d30; ADR-003 d4)*
+- **Another family is never told why a booking with a blocked skater failed.** *(Prevent Booking.md d34)*
 - **A block stops new bookings only.** Upcoming lessons and series change only when the coach chooses
   *Cancel*; nothing is cancelled without the coach saying so. *(Prevent Booking.md d2, d11, d17)*
 - **What counts:** unpaid attended lessons, unpaid no-shows and owed late cancellations, each with any
@@ -261,16 +299,11 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
   payment-reminder email. *(Prevent Booking.md d19)*
 
 ## Open questions
-1. **Several overdue lines:** whether every overdue line must be confirmed paid before the block lifts, and
-   whether waiving a line counts as settling it.
-2. **What *Cancel* does:** whether it cancels as a coach cancellation (`cancelledBy = COACH`, never charged), how
-   far ahead it reaches, and whether it ends recurring series. (What the family is sent: d29, scenario 4.5.)
-3. **A block lifted before the coach answers:** whether the email's question and the banner go away.
-4. **Being blocked again later:** whether the coach is asked again each time.
-5. **Shared lessons:** whether joining a shared lesson or accepting a shared-lesson invitation counts as a new
-   booking and is refused.
-6. **Where the refusal is enforced:** when a booking is written (the server), not only on the page, so a page
+1. **What *Cancel* does:** whether it cancels as a coach cancellation (`cancelledBy = COACH`, never charged), how
+   far ahead it reaches, and whether it ends recurring series. *On hold: being decided in a separate session
+   (d31).* (What the family is sent: d29, scenario 4.5.)
+2. **Lines not yet overdue:** whether a balance of $0 (d30) also needs lessons that aren't yet past their days
+   paid, such as last night's lesson, before the block lifts.
+3. **Where the refusal is enforced:** when a booking is written (the server), not only on the page, so a page
    left open can't book. For the ADR.
-7. **No advance warning email for no-shows and late cancellations:** in the MVP the payment reminder goes out
-   only after a check-in.
-8. **The coach's email and the Payments banner:** their wording.
+4. **The coach's email and the Payments banner:** their wording.
