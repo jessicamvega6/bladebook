@@ -6,6 +6,10 @@
 2026-12-14 (`FeatureDecriptions/Late-Payment Fee.md` decision 40; `FeatureDecriptions/Prevent Booking.md`
 decision 36).
 
+**Amended — 2026-12-14, later.** *Decided by the owner* (Prevent Booking.md d37): only **overdue** lines
+count toward the $0 that lifts a block. Decision 3's backstop and decision 5's lifting sum read "overdue
+balance"; the Open question on it is settled.
+
 *Numbering:* ADR-034 was used by a draft that was never adopted ("Business emails are unique", see ADR-016's
 amendment of 2026-11-30), so this record is ADR-035.
 
@@ -93,8 +97,8 @@ A new scheduled Lambda, on an EventBridge Scheduler cron at **02:00 `America/Chi
 3. **Block.** For each family with a line past `bookingBlockDays`, with the block on, it sets
    `bookingBlockedAt` on the `STUDENT#` item of **every skater in that family with that coach** (decision 4),
    if not already set, and emails the coach the keep-or-cancel question.
-4. **Backstop.** It clears `bookingBlockedAt` from any family whose balance with the coach is now $0 (see
-   decision 5's note on the index).
+4. **Backstop.** It clears `bookingBlockedAt` from any family whose overdue balance with the coach is now $0
+   (see decision 5's note on the index).
 
 A failed line is logged and retried by the next run; the run itself shows on the dashboard after one missed
 night and pages after two, like the other daily jobs (ADR-010).
@@ -133,9 +137,10 @@ skater's or sibling's `STUDENT#` item (`studentStatus = ACTIVE`) gains the same 
   `{ displayName, onCoachRoster, bookable }`. `bookable: false` shows the same general message, so the inviting
   family learns it as soon as the code is entered, and learns nothing more.
 
-**Lifting.** When the coach marks a line paid or waived, `api-coach` works out the family's remaining balance
-with that coach from GSI3 (filtered on `clientId`), leaving out the line it has just written, since the index
-may not show that write yet. At $0, it clears `bookingBlockedAt` and `bookingBlockAnswer` from the family's
+**Lifting.** When the coach marks a line paid or waived, `api-coach` works out the family's remaining
+**overdue** balance with that coach from GSI3 (filtered on `clientId`, counting only lines whose lesson end plus
+`bookingBlockDays` has passed), leaving out the line it has just written, since the index may not show that
+write yet. Lines not yet overdue don't count (Prevent Booking.md d37). At $0, it clears `bookingBlockedAt` and `bookingBlockAnswer` from the family's
 `STUDENT#` items. Another line marked moments earlier may also lag; the 2am run's backstop corrects that by the
 next morning.
 
@@ -184,8 +189,6 @@ nothing about the item; the share-check answers `bookable: false`; `client-tenan
 
 - **What *Cancel* writes** for a blocked family's upcoming lessons: on hold, being decided in a separate session
   (Prevent Booking.md d31).
-- **Whether lines not yet overdue count toward the $0 that lifts a block** (prevent-booking spec, open question
-  2). It changes decision 5's lifting sum only.
 - **_Undo_ on a payment that had brought the balance to $0:** whether the block returns at once or at the next
   run.
 - **Which of the coach's addresses** the keep-or-cancel email goes to.

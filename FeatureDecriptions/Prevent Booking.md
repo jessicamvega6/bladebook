@@ -84,7 +84,7 @@ Decided by the owner, 2026-12-14:
       - The coach is sent nothing; they made the choice on screen.
   Answers to the spec's open questions (owner, 2026-12-14; docs/specs/mvp/prevent-booking.md):
   30. The block lifts when the family's balance with the coach is $0: everything decision 7 counts is paid or
-      waived. A waived line isn't owed, so waiving counts toward it. (Read with decision 6: only the coach's
+      waived. (Narrowed by decision 37: only overdue lines count.) A waived line isn't owed, so waiving counts toward it. (Read with decision 6: only the coach's
       marking lifts it, never the family's report.)
   31. What Cancel does (coach cancellation or not, how far ahead, recurring series) is being decided in a
       separate session. On hold until then.
@@ -99,6 +99,9 @@ Decided by the owner, 2026-12-14:
       records with the coach, checked inside every booking transaction, as Claude suggested (owner, 2026-12-14).
       Details: docs/adr/ADR-035-late-payment-fee-and-booking-block.md, decisions 4 and 5. The share-check
       answers a blocked invited skater with decision 34's message as soon as the code is entered.
+  37. Only overdue lines count toward the $0 that lifts a block (owner, 2026-12-14). A line not yet past the
+      coach's days, such as last night's lesson, doesn't keep a family blocked; it can block them again later
+      only if it becomes overdue.
   26. A switched-off setting has no days (and a switched-off late-payment fee no amount). Turning one off while
       both are on leaves only the other's days field, keeping the number. Switching back on:
       the block, with the fee on: the shared field shows the fee's days.
