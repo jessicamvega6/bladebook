@@ -1,6 +1,6 @@
 # BladeBook — Implementation Plan
 
-**Last checked:** 2026-11-23, against `main` after PR #68.
+**Last checked:** 2026-12-14, against `main` after PR #130.
 **Sources:** `docs/adr/ADR-MASTER.md` (current through ADR-033) and the ADRs it cites, the Harbor screen designs in
 `design/harbor/`, `docs/architecture.md` §10 (MVP features 1–16), `docs/Blockers-Before-Coding.md`, and the feature
 notes in `FeatureDecriptions/`.
@@ -102,7 +102,7 @@ the decisions still in force. When a batch merges, update §2 and §4 here, and 
 ## 4. What's left to build, in order
 
 Batch numbers are names, not order. The rows below are the build order (owner, 2026-11-12, 2026-11-13 and 2026-11-16).
-**Ready now:** 32, 33, 36 and 24 (28c built and merged 2026-12-07 and 2026-12-08, #126 and #127: dev has the support table, its own trail and `support-admin`; production's part waits on the production account; 21 built 2026-12-07, #119; 28a and 28b merged 2026-12-07, #121 and #123; 25's notice built 2026-12-07, its iPhone check the owner's) (owner, 2026-11-30: the ready
+**Ready now:** 32, 33, 36, 24 and 35 (*32a, the dashboard's API panels and the 5xx alarm, is open as PR #131; 32b, the correlation ID, follows it. 35 added 2026-12-14: its only wait, Batch 28, has merged and its design was drawn 2026-12-06;* 28c built and merged 2026-12-07 and 2026-12-08, #126 and #127: dev has the support table, its own trail and `support-admin`; production's part waits on the production account; 21 built 2026-12-07, #119; 28a and 28b merged 2026-12-07, #121 and #123; 25's notice built 2026-12-07, its iPhone check the owner's) (owner, 2026-11-30: the ready
 batches go after 30c, whose scans are done; its firewall-on run is the very last thing before launch, owner 2026-12-07; 33 stays after 28, since coaches with MFA turned on need it). *36 (cancelled lessons on the coach's
 Lessons and Payments pages) added to the ready list 2026-12-06 (owner): designed that day, nothing blocks it, and it comes before 34.* *24 (the rest of repeating bookings) added after 36
 (owner, 2026-12-06): its Harbor screen was already drawn, and the day-view interval was dropped.* *38 (the late-payment fee) and 39 (the booking block) added 2026-12-14 (owner, ADR-035): they wait on a Harbor design and come after 34, since the family's Pay page shows the fee and the blocked family's button opens it; 39 needs 38's 2am run.* 21, 25 and 28's Harbor designs were
