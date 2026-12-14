@@ -13,6 +13,9 @@ balance"; the Open question on it is settled.
 **Amended — 2026-12-14, later still.** *Decided by the owner* (Prevent Booking.md d38): the keep-or-cancel
 email goes to the coach's `businessEmail` if set, otherwise `loginEmail` (decision 3).
 
+**Amended — 2026-12-14, latest.** *Decided by the owner* (Prevent Booking.md d39): *Undo* on the payment that
+brought a family's overdue balance to $0 brings the block back at once (decision 5, "Undo").
+
 *Numbering:* ADR-034 was used by a draft that was never adopted ("Business emails are unique", see ADR-016's
 amendment of 2026-11-30), so this record is ADR-035.
 
@@ -148,6 +151,10 @@ write yet. Lines not yet overdue don't count (Prevent Booking.md d37). At $0, it
 `STUDENT#` items. Another line marked moments earlier may also lag; the 2am run's backstop corrects that by the
 next morning.
 
+**Undo.** *Undo* returns a paid line to `UNPAID` (ADR-003). If that line is overdue and the coach's block is on,
+`api-coach` sets `bookingBlockedAt` on the family's `STUDENT#` items in the same transaction, so the block is
+back at once rather than at the next run (Prevent Booking.md d39).
+
 ### 6. Permissions
 
 - **`sched-late-payment`**: `Scan` on GSI3; `GetItem` on `PROFILE`; `Query` on `STUDENT#` items by coach;
@@ -191,10 +198,11 @@ nothing about the item; the share-check answers `bookable: false`; `client-tenan
 
 ## Open
 
+- **A block brought back by *Undo*:** whether `bookingBlockAnswer` is cleared (the coach is asked again) or
+  restored with it.
+
 - **What *Cancel* writes** for a blocked family's upcoming lessons: on hold, being decided in a separate session
   (Prevent Booking.md d31).
-- **_Undo_ on a payment that had brought the balance to $0:** whether the block returns at once or at the next
-  run.
 
 ## Revisit if
 

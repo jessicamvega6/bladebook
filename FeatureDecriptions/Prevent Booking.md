@@ -104,6 +104,8 @@ Decided by the owner, 2026-12-14:
       only if it becomes overdue.
   38. The coach's keep-or-cancel email goes to their businessEmail if it's set, otherwise to their login email
       (owner, 2026-12-14).
+  39. Undo on the payment that brought the overdue balance to $0 brings the block back at once, not at the next
+      run (owner, 2026-12-14), as Undo sets everything back to how it was (Late-Payment Fee.md, decision 39).
   26. A switched-off setting has no days (and a switched-off late-payment fee no amount). Turning one off while
       both are on leaves only the other's days field, keeping the number. Switching back on:
       the block, with the fee on: the shared field shows the fee's days.

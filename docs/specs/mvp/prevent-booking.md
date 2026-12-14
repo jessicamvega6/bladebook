@@ -1,7 +1,7 @@
 # Spec: Prevent booking — pausing booking for an overdue balance (MVP)
 
 **Status:** Draft — 2026-12-14
-**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–38, all owner, 2026-12-14; 12, 13 and 16
+**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–39, all owner, 2026-12-14; 12, 13 and 16
 replaced by 22), `FeatureDecriptions/Late-Payment Fee.md` (decisions 19, 21, 22, 24, 25),
 `FeatureDecriptions/Family Pay Buttons.md` (reported as paid; the Payments page), ADR-003 (decision 4),
 ADR-033 (accepted skaters), ADR-035 (decisions 4 and 5)
@@ -255,38 +255,45 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **And** if Ava's lesson is still unpaid at the 02:00 CT run on Thursday 2026-12-17, they are blocked again
 *(source: Prevent Booking.md d30, d33, d37)*
 
-**5.4 Waiving the last owed line lifts it**
+**5.4 *Undo* on the payment that lifted it brings the block back at once**
+- **Given** the Rossi family was blocked only by Mia's lesson, and Dana marked it paid, lifting the block
+- **When** Dana chooses *Undo* on Mia's lesson
+- **Then** Mia's lesson is unpaid again, and the Rossi family is blocked from booking with Dana straight away,
+  without waiting for the next run
+*(source: Prevent Booking.md d39; Late-Payment Fee.md d39; ADR-035 d5)*
+
+**5.5 Waiving the last owed line lifts it**
 - **Given** the Rossi family is blocked only by Ava's unpaid lesson
 - **When** Dana waives Ava's lesson and confirms
 - **Then** the Rossi family can book with Dana again
 *(source: Prevent Booking.md d30)*
 
-**5.5 A block lifted before the coach answers takes the banner with it**
+**5.6 A block lifted before the coach answers takes the banner with it**
 - **Given** the Rossi family is blocked, and Dana hasn't answered the keep-or-cancel question
 - **When** Dana marks the family's last owed lesson paid
 - **Then** the keep-or-cancel banner is no longer shown on Payments
 - **And** the Rossi family's upcoming lessons stay as they are
 *(source: Prevent Booking.md d11, d32)*
 
-**5.6 A later block asks the coach again**
+**5.7 A later block asks the coach again**
 - **Given** the Rossi family was blocked in December, Dana chose *Keep*, and the block lifted when they paid
 - **When** the Rossi family is blocked again at the 02:00 CT run on Wednesday 2027-01-13
 - **Then** Dana is emailed and shown the banner again, asking whether to keep or cancel their upcoming lessons
 *(source: Prevent Booking.md d9, d33)*
 
-**5.7 A family's report doesn't lift it**
+**5.8 A family's report doesn't lift it**
 - **Given** the Rossi family is blocked only by Mia's unpaid lesson
 - **When** the Rossi family reports it paid with Venmo on the Payments page
 - **Then** the Rossi family is still blocked from booking with Dana
 *(source: Prevent Booking.md d6)*
 
-**5.8 Switching the block off leaves existing blocks in force**
+**5.9 Switching the block off leaves existing blocks in force**
 - **Given** the Rossi family is blocked with Dana
 - **When** Dana switches her block off
 - **Then** the Rossi family is still blocked until Dana confirms payment
 *(source: Prevent Booking.md d14)*
 
-**5.9 After switching off, no new family is blocked**
+**5.10 After switching off, no new family is blocked**
 - **Given** Dana switched her block off on Monday 2026-12-14 at 18:00, and the Tran family's lesson that day is
   still unpaid
 - **When** the 02:00 CT run on Wednesday 2026-12-16 happens
@@ -336,5 +343,5 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
    far ahead it reaches, and whether it ends recurring series. *On hold: being decided in a separate session
    (d31).* (What the family is sent: d29, scenario 4.5.)
 2. **The coach's email and the Payments banner:** their wording.
-3. ***Undo* on the payment that brought the balance to $0:** whether the block returns at once or at the next
-   run. *(ADR-035 Open)*
+3. **A block brought back by *Undo* (d39):** whether the coach is asked keep-or-cancel again, as for a new block
+   (d33), or their earlier answer comes back with it.
