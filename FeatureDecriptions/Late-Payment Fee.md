@@ -48,6 +48,9 @@ Decided by the owner, 2026-12-14:
   23. A charged late cancellation's end time is worked out from its CANCELLED# line's lessonDate, startTime and
       durationMinutes (architecture.md §5), so decision 19 needs no new field. (Found in the data model, not a
       ruling.)
+  24. When the coach has blocking switched off, the booking-pause clause is dropped from both messages:
+      booking page: "Lessons unpaid 7 days after they end have a $10 late-payment fee."
+      reminder email: "If this is still unpaid on Mon, Dec 21, a $10 late-payment fee will be added."
 
 What it's charged for:
   An attended lesson, no-show or charged late cancellation left unpaid more than the coach's chosen number of days
@@ -70,5 +73,4 @@ Phase:
   MVP (decision 5).
 
 Open:
-  - Decisions 21 and 22 mention the booking pause. When the coach has the block switched off, is that clause
-    left out? (Assumed yes; not yet confirmed.)
+  (none)
