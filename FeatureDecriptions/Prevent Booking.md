@@ -16,6 +16,7 @@ Decided by the owner, 2026-12-14:
   2. When a family is blocked, the coach chooses whether their already-booked lessons (including recurring
      series) are kept or cancelled.
   3. The limit: any outstanding balance owed to the coach that is more than 24 hours old blocks booking.
+     (Changed by decision 12: the time is the coach's late-payment days.)
   4. The whole family is blocked, with that coach only. Their booking with other coaches is unaffected.
   5. The coach has an on/off switch for it, on by default, at sign-up and on the profile beside the late fee.
   6. Only the coach confirming payment lifts the block. A family's "reported as paid" (Family Pay Buttons.md)
@@ -30,12 +31,14 @@ Decided by the owner, 2026-12-14:
       showing what's owed.
   11. If the coach never answers the keep-or-cancel question, the family's upcoming lessons are kept. Nothing is
       cancelled without the coach saying so; the banner stays until they answer.
+  12. The time isn't a fixed 24 hours: it's the same number of days the coach sets for the late-payment fee
+      (Late-Payment Fee.md, decision 18). One setting drives both.
 
 Who or what is stopped from booking:
   Every skater in the family, with the coach they owe (decision 4).
 
 What turns it on:
-  An outstanding balance to that coach more than 24 hours old (decision 3).
+  An outstanding balance to that coach older than the coach's late-payment days (decisions 3, 12).
 
 What it stops, and what it leaves alone (new bookings, existing bookings, recurring series):
   New bookings with that coach are stopped. Upcoming lessons and series are kept or cancelled as the coach chooses
@@ -55,6 +58,7 @@ Open:
   - Does "keep" keep recurring series making new lessons while the family stays blocked?
   - Does turning the switch off lift blocks already in force?
   - The message's wording, and whether it names the amount owed.
-  - Is the 24 hours counted from the lesson's end, from when attendance was marked, or from the late fee?
+  - Is the time counted from the lesson's end, or from when attendance was marked?
+  - Which days are used when the coach has the late-payment fee switched off but the block on?
   - Does the coach booking for a blocked family (coach-books-for-family) still work?
   - Does the family get an email when they become blocked?
