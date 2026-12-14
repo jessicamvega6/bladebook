@@ -29,6 +29,10 @@ Decided by the owner, 2026-12-14:
   11. Each late-payment fee is its own line on Payments, marked paid or waived on its own, apart from its lesson.
   12. Paying the lesson after its fee was added doesn't clear the fee: it stays owed until the coach marks it paid
       or waived.
+  13. Families are warned on the booking page and in the payment-reminder email.
+  14. Sign-up has no default: the coach must choose on or off.
+  15. BladeBook sets no range on the amount or the time: each coach chooses their own.
+  16. A late-payment fee never gets a late-payment fee of its own.
 
 What it's charged for:
   A lesson left unpaid more than the coach's chosen number of days after it (decision 3), once (decision 4).
@@ -40,7 +44,7 @@ How much, and how it's worked out:
   The coach's one amount, in full, once per late lesson, for every late family in a shared lesson (decisions 2, 4, 9).
 
 What the family is told, and when:
-  Warned in advance of the fee and the days (decision 6); where exactly is open. No email when it's added.
+  Warned in advance on the booking page and in the payment-reminder email (decisions 6, 13). No email when it's added.
 
 On the coach's Payments page, reminders and the financial page:
   Its own line on Payments (decision 11), waivable (decision 7). Counted in gross with its own column (decision 8). How it's listed on
@@ -50,8 +54,5 @@ Phase:
   MVP (decision 5).
 
 Open:
-  - Where families are warned (booking page, payment reminder, Pay page) and the wording.
-  - Defaults at sign-up: is the switch off or on, and what amount and days are offered?
-  - Allowed range for the days and the amount.
+  - The warning's wording on the booking page and in the payment-reminder email.
   - What happens to fees already charged when the coach turns the switch off or changes the amount or days.
-  - Which lessons can become late: attended ones, no-shows and late-cancelled seats, or the missed-lesson fee too?
