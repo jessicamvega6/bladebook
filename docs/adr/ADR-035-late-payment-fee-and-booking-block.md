@@ -10,6 +10,9 @@ decision 36).
 count toward the $0 that lifts a block. Decision 3's backstop and decision 5's lifting sum read "overdue
 balance"; the Open question on it is settled.
 
+**Amended — 2026-12-14, later still.** *Decided by the owner* (Prevent Booking.md d38): the keep-or-cancel
+email goes to the coach's `businessEmail` if set, otherwise `loginEmail` (decision 3).
+
 *Numbering:* ADR-034 was used by a draft that was never adopted ("Business emails are unique", see ADR-016's
 amendment of 2026-11-30), so this record is ADR-035.
 
@@ -96,7 +99,8 @@ A new scheduled Lambda, on an EventBridge Scheduler cron at **02:00 `America/Chi
    `durationMinutes`.
 3. **Block.** For each family with a line past `bookingBlockDays`, with the block on, it sets
    `bookingBlockedAt` on the `STUDENT#` item of **every skater in that family with that coach** (decision 4),
-   if not already set, and emails the coach the keep-or-cancel question.
+   if not already set, and emails the coach the keep-or-cancel question, to their `businessEmail` if set,
+   otherwise their `loginEmail` (Prevent Booking.md d38).
 4. **Backstop.** It clears `bookingBlockedAt` from any family whose overdue balance with the coach is now $0
    (see decision 5's note on the index).
 
@@ -191,7 +195,6 @@ nothing about the item; the share-check answers `bookable: false`; `client-tenan
   (Prevent Booking.md d31).
 - **_Undo_ on a payment that had brought the balance to $0:** whether the block returns at once or at the next
   run.
-- **Which of the coach's addresses** the keep-or-cancel email goes to.
 
 ## Revisit if
 

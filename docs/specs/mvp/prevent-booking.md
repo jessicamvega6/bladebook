@@ -1,7 +1,7 @@
 # Spec: Prevent booking — pausing booking for an overdue balance (MVP)
 
 **Status:** Draft — 2026-12-14
-**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–37, all owner, 2026-12-14; 12, 13 and 16
+**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–38, all owner, 2026-12-14; 12, 13 and 16
 replaced by 22), `FeatureDecriptions/Late-Payment Fee.md` (decisions 19, 21, 22, 24, 25),
 `FeatureDecriptions/Family Pay Buttons.md` (reported as paid; the Payments page), ADR-003 (decision 4),
 ADR-033 (accepted skaters), ADR-035 (decisions 4 and 5)
@@ -189,9 +189,9 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 **4.1 The coach is emailed when a family is blocked**
 - **Given** Mia's lesson is still unpaid
 - **When** the Rossi family becomes blocked at the 02:00 CT run on Wednesday 2026-12-16
-- **Then** Dana is emailed, naming the Rossi family and their upcoming lessons with her, and asking whether to
-  keep or cancel them (wording not yet fixed)
-*(source: Prevent Booking.md d2, d9)*
+- **Then** Dana is emailed at her business email (or her login email, if she has set none), naming the Rossi
+  family and their upcoming lessons with her, and asking whether to keep or cancel them (wording not yet fixed)
+*(source: Prevent Booking.md d2, d9, d38)*
 
 **4.2 The coach sees a banner on Payments**
 - **Given** the Rossi family is blocked and Dana hasn't answered the keep-or-cancel question
@@ -335,7 +335,6 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 1. **What *Cancel* does:** whether it cancels as a coach cancellation (`cancelledBy = COACH`, never charged), how
    far ahead it reaches, and whether it ends recurring series. *On hold: being decided in a separate session
    (d31).* (What the family is sent: d29, scenario 4.5.)
-2. **The coach's email and the Payments banner:** their wording, and which of the coach's addresses the email
-   goes to. *(ADR-035 Open)*
+2. **The coach's email and the Payments banner:** their wording.
 3. ***Undo* on the payment that brought the balance to $0:** whether the block returns at once or at the next
    run. *(ADR-035 Open)*

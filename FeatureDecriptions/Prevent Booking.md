@@ -102,6 +102,8 @@ Decided by the owner, 2026-12-14:
   37. Only overdue lines count toward the $0 that lifts a block (owner, 2026-12-14). A line not yet past the
       coach's days, such as last night's lesson, doesn't keep a family blocked; it can block them again later
       only if it becomes overdue.
+  38. The coach's keep-or-cancel email goes to their businessEmail if it's set, otherwise to their login email
+      (owner, 2026-12-14).
   26. A switched-off setting has no days (and a switched-off late-payment fee no amount). Turning one off while
       both are on leaves only the other's days field, keeping the number. Switching back on:
       the block, with the fee on: the shared field shows the fee's days.
