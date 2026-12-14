@@ -61,7 +61,7 @@ Decided by the owner, 2026-12-14:
   23. With both on, sign-up and the profile show one shared days field for both. Turning either off splits it back
       into two, each keeping the shared value. (Changed by decision 26: a switched-off setting has no days.)
   24. Wording when blocking is on and the late-payment fee is off:
-      booking page: "Booking with Dana pauses for lessons unpaid 1 day after they end."
+      booking page: "Booking with Dana pauses for lessons unpaid 1 day after they end." (Changed by decision 28.)
       reminder email: "If this is still unpaid on Tue, Dec 15, booking with Dana will pause until it's paid."
       (When both are on, Late-Payment Fee.md decisions 21 and 22 apply; when only the fee is on, its decision 24.)
   25. Decision 7 stands after the split: an unpaid late-payment fee counts toward the blocking balance like any
@@ -70,6 +70,8 @@ Decided by the owner, 2026-12-14:
   27. A block starts at the same 2am Central Time run as the late-payment fee (Late-Payment Fee.md, decisions 32
       and 41), not to the minute. Attendance recorded late on a lesson already past its days blocks at once, as it
       adds the fee at once (Late-Payment Fee.md, decision 35).
+  28. Booking-page wording when blocking is on and the late-payment fee is off, replacing decision 24's:
+      "Booking with Dana is paused until your balance is paid" (owner, 2026-12-14).
   26. A switched-off setting has no days (and a switched-off late-payment fee no amount). Turning one off while
       both are on leaves only the other's days field, keeping the number. Switching back on:
       the block, with the fee on: the shared field shows the fee's days.

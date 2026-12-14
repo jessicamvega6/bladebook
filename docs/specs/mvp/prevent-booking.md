@@ -157,8 +157,8 @@ confirming payment lifts the block.
 **3.3 The booking page warns of the pause, with the fee off**
 - **Given** Dana's block is on at 1 day and her late-payment fee is off
 - **When** the Rossi family opens Dana's booking page
-- **Then** it reads: *"Booking with Dana pauses for lessons unpaid 1 day after they end."*
-*(source: Prevent Booking.md d24)*
+- **Then** it reads: *"Booking with Dana is paused until your balance is paid"*
+*(source: Prevent Booking.md d24, d28)*
 
 **3.4 The payment reminder warns of the date, with the fee off**
 - **Given** Dana's block is on at 1 day and her late-payment fee is off
