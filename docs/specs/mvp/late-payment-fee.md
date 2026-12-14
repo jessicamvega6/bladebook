@@ -298,3 +298,26 @@ payment-reminder email. BladeBook still never moves money.
 8. ***Undo* on a lesson paid with its fee:** whether undoing it brings back $60.00 owed.
 9. **Where the fee is stored:** on the seat or cancellation line, which ADR-031 d7 ("no amount is ever copied
    onto a seat") doesn't yet allow. For the ADR.
+   *Suggestion (Claude, 2026-12-14; not yet decided):* store it on the seat and amend d7 for this one value.
+   - **Why d7 doesn't fit:** d7 holds because a share can always be worked out from the lesson time. The fee
+     can't: it belongs to one family's seat, not the lesson time (2.10); it's fixed when added, not when the
+     lesson is made, so later setting changes don't reach it (d20); and it can be waived alone (d28).
+   - **Fields** on `SEAT#` and on a chargeable `CANCELLED#` line: `latePaymentFeeMinor` (copied from the coach's
+     setting when added), `latePaymentFeeAddedAt`, and `latePaymentFeeWaivedAt` + `latePaymentFeeWaivedBy`
+     (waiving the fee alone keeps a record rather than deleting it).
+   - **What's owed** = the share, still worked out (`priceMinor ÷ shareCount`), plus `latePaymentFeeMinor`
+     unless waived. The share is still never stored.
+   - **Adding it** is one conditional update: only while `paymentStatus = UNPAID` and no `latePaymentFeeMinor`
+     exists. That makes it once only (d4) even if the job runs twice, and it can't race the coach marking paid.
+   - **Finding late seats** needs no new index: GSI3 sorts a coach's unpaid seats by date
+     (`UNPAID#<date>#…`), so the job reads those dated up to today minus the coach's days.
+   - **What follows:** one `paymentStatus` settles both (d27); *Undo* of a paid lesson brings back the full
+     amount (question 8); the *Late Payment fee* column sums the fee on paid seats whose fee wasn't waived
+     (d30, d31); prevent booking needs no change.
+   - **Rejected:** stamping the fee on each lesson time when it's made, like the missed-lesson fee, because
+     lesson times are made about 15 months ahead and would keep an old fee, against d20 and scenario 4.3; and a
+     separate fee item linked to the seat, which is two items to keep in step on every paid, waive, undo and
+     cancellation, the separate line d27 turned down.
+   - **The ADR would** amend ADR-031 d7 to "No share of the price is ever copied onto a seat; the late-payment
+     fee, which can't be worked out, is stored on the seat when it's added", and add the fields to
+     `docs/architecture.md` §5.
