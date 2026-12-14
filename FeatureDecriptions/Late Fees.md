@@ -19,6 +19,11 @@ Decided by the owner, 2026-12-14:
   3. The coach also sets how many days after the lesson an unpaid lesson becomes late.
   4. The fee is charged once per late lesson. It doesn't repeat however long the lesson stays unpaid.
   5. MVP, not Phase 2. (Pulls work into the Minimum Viable Product, so it needs an ADR and a plan entry.)
+  6. Families are warned in advance: the fee and the number of days before it applies are shown to them before
+     it's charged. No email is sent when a fee is added.
+  7. The coach can waive a late fee on Payments, as for any lesson.
+  8. A paid late fee counts in gross on the financial page, with its own column in the breakdown.
+  9. Shared lessons: each late family pays the full fee, not a share. It's a charge for that family's lateness.
 
 What it's charged for:
   A lesson left unpaid more than the coach's chosen number of days after it (decision 3), once (decision 4).
@@ -27,16 +32,26 @@ Where the coach turns it on and sets it:
   Coach sign-up and the coach's profile (decision 2).
 
 How much, and how it's worked out:
-  (to be decided)
+  The coach's one amount, in full, once per late lesson, for every late family in a shared lesson (decisions 2, 4, 9).
 
 What the family is told, and when:
-  (to be decided)
+  Warned in advance of the fee and the days (decision 6); where exactly is open. No email when it's added.
 
 On the coach's Payments page, reminders and the financial page:
-  (to be decided)
+  Waivable on Payments (decision 7). Counted in gross with its own column (decision 8). How it's listed on
+  Payments and in the weekly unpaid reminder is open.
 
 Phase:
   MVP (decision 5).
 
 Open:
-  (filled in from the interview)
+  - Naming: the weekly unpaid reminder already labels a charged late cancellation "a late fee" (ADR-018;
+    missed-lesson-fee spec 7.5). One of the two needs another name, and docs/glossary.md an entry.
+  - Where families are warned (booking page, payment reminder, Pay page) and the wording.
+  - Defaults at sign-up: is the switch off or on, and what amount and days are offered?
+  - Allowed range for the days and the amount.
+  - Is a late fee its own payable line, or added to the lesson's amount? (Each needs paying and waiving on its own
+    if it's a line.)
+  - What happens to fees already charged when the coach turns the switch off or changes the amount or days.
+  - If the lesson is paid after the fee is added, is the fee still owed?
+  - Which lessons can become late: attended ones, no-shows and late-cancelled seats, or the missed-lesson fee too?

@@ -23,6 +23,11 @@ Decided by the owner, 2026-12-14:
   7. What counts toward the balance: owed lessons (attended, unpaid), no-shows and charged late cancellations,
      and late fees (Late Fees.md). Pending lessons (past, no attendance recorded) don't count.
   8. MVP, not Phase 2. (Pulls work into the Minimum Viable Product, so it needs an ADR and a plan entry.)
+  9. When a family becomes blocked, the coach is asked to keep or cancel their upcoming lessons in two places: an
+     email naming the family and their upcoming lessons, and a banner on the Payments page, which stays until the
+     coach answers.
+  10. A blocked family trying to book sees a short message that booking is closed and a button to the Payments page
+      showing what's owed.
 
 Who or what is stopped from booking:
   Every skater in the family, with the coach they owe (decision 4).
@@ -31,16 +36,24 @@ What turns it on:
   An outstanding balance to that coach more than 24 hours old (decision 3).
 
 What it stops, and what it leaves alone (new bookings, existing bookings, recurring series):
-  (to be decided)
+  New bookings with that coach are stopped. Upcoming lessons and series are kept or cancelled as the coach chooses
+  (decision 2).
 
 What the family sees:
-  (to be decided)
+  A booking-closed message and a button to Payments (decision 10).
 
 What the coach sees, and how it's lifted:
-  (to be decided)
+  An email and a Payments banner asking keep or cancel (decision 9). Lifted only when the coach confirms payment
+  (decision 6).
 
 Phase:
   MVP (decision 8).
 
 Open:
-  (filled in from the interview)
+  - What happens to upcoming lessons if the coach never answers the keep-or-cancel question.
+  - Does "keep" keep recurring series making new lessons while the family stays blocked?
+  - Does turning the switch off lift blocks already in force?
+  - The message's wording, and whether it names the amount owed.
+  - Is the 24 hours counted from the lesson's end, from when attendance was marked, or from the late fee?
+  - Does the coach booking for a blocked family (coach-books-for-family) still work?
+  - Does the family get an email when they become blocked?
