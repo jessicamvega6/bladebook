@@ -18,12 +18,14 @@ Decided by the owner, 2026-12-14:
   3. The limit: any outstanding balance owed to the coach that is more than 24 hours old blocks booking.
      (Changed by decision 12: the time is the coach's late-payment days.)
   4. The whole family is blocked, with that coach only. Their booking with other coaches is unaffected.
-  5. The coach has an on/off switch for it, on by default, at sign-up and on the profile beside the late fee.
+  5. The coach has an on/off switch for it, on by default, at sign-up and on the profile beside the late-payment
+     fee. (Refined by decision 16: it appears only once the fee is on.)
   6. Only the coach confirming payment lifts the block. A family's "reported as paid" (Family Pay Buttons.md)
      does not.
   7. What counts toward the balance: owed lessons (attended, unpaid), no-shows and charged late cancellations,
      and late-payment fees (Late-Payment Fee.md). Pending lessons (past, no attendance recorded) don't count.
-  8. MVP, not Phase 2. (Pulls work into the Minimum Viable Product, so it needs an ADR and a plan entry.)
+  8. MVP, not Phase 2. (Pulls work into the Minimum Viable Product: it needs a plan entry, and an ADR for its code and data-model
+     parts only.)
   9. When a family becomes blocked, the coach is asked to keep or cancel their upcoming lessons in two places: an
      email naming the family and their upcoming lessons, and a banner on the Payments page, which stays until the
      coach answers.

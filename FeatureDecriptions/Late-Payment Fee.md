@@ -18,7 +18,8 @@ Decided by the owner, 2026-12-14:
      changeable on the coach's profile.
   3. The coach also sets how many days after the lesson an unpaid lesson becomes late.
   4. The fee is charged once per late lesson. It doesn't repeat however long the lesson stays unpaid.
-  5. MVP, not Phase 2. (Pulls work into the Minimum Viable Product, so it needs an ADR and a plan entry.)
+  5. MVP, not Phase 2. (Pulls work into the Minimum Viable Product: it needs a plan entry, and an ADR for its code and data-model
+     parts only.)
   6. Families are warned in advance: the fee and the number of days before it applies are shown to them before
      it's charged. No email is sent when a fee is added.
   7. The coach can waive a late fee on Payments, as for any lesson.
