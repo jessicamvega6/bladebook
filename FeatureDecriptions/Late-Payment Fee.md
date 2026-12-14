@@ -61,6 +61,12 @@ Decided by the owner, 2026-12-14:
   27. The fee is added to the late lesson's cost, and the two are paid together, not as separate lines (owner,
       2026-12-14, replacing decisions 11 and 12, which said what the owner typed but not what was meant). A $50
       lesson that goes late is owed as $60, and marking it paid settles both.
+  28. The coach can waive the fee alone, leaving the lesson owed at its own price ($60 back to $50). Waiving the
+      lesson waives the whole amount. (Decision 7, read with decision 27.)
+  29. The combined amount is shown split out, on the coach's Payments page and the family's Pay page:
+      "$60.00 ($50.00 + $10.00 late-payment fee)".
+  30. Decision 8 stands: gross includes the whole $60 once paid, and the financial breakdown shows the $10 in its
+      own late-payment fee column.
 
 What it's charged for:
   An attended lesson, no-show or charged late cancellation left unpaid more than the coach's chosen number of days
