@@ -96,8 +96,8 @@ confirming payment lifts the block.
   line is still unpaid
 - **When** the 02:00 CT run on Wednesday 2026-12-16 happens
 - **Then** the Rossi family is blocked from booking with Dana
-- **And** they were not blocked by the run on Tuesday 2026-12-15 (1 day after the cancellation had passed at
-  10:00 on Tuesday, but the lesson's end plus 1 day hadn't)
+- **And** the 1 day is counted from the lesson's end (16:30, worked out from the line's `lessonDate`,
+  `startTime` and `durationMinutes`), not from the 10:00 cancellation
 *(source: Prevent Booking.md d7, d15; Late-Payment Fee.md d19, d23)*
 
 **2.5 A lesson with no attendance recorded doesn't block**
