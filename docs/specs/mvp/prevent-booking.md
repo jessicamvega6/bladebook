@@ -190,15 +190,19 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **Given** Mia's lesson is still unpaid
 - **When** the Rossi family becomes blocked at the 02:00 CT run on Wednesday 2026-12-16
 - **Then** Dana is emailed at her business email (or her login email, if she has set none), naming the Rossi
-  family and their upcoming lessons with her, and asking whether to keep or cancel them (wording not yet fixed)
-*(source: Prevent Booking.md d2, d9, d38)*
+  family and their upcoming lessons with her, and asking whether to keep or cancel them
+- **And** its subject is *"Rossi family: booking paused for an unpaid balance"*, it lists *"Thu, Dec 17, 5:00 PM —
+  Mia R. (weekly)"*, ends *"Do you want to keep these lessons or cancel them? If you don't choose, they stay
+  booked."*, and its button *"Choose on Payments"* opens Payments
+- **And** it doesn't show the amount owed
+*(source: Prevent Booking.md d2, d9, d38, d42)*
 
 **4.2 The coach sees a banner on Payments**
 - **Given** the Rossi family is blocked and Dana hasn't answered the keep-or-cancel question
 - **When** Dana opens Payments
-- **Then** a banner names the Rossi family and asks whether to keep or cancel their upcoming lessons (wording
-  not yet fixed)
-*(source: Prevent Booking.md d9)*
+- **Then** a banner reads *"Rossi family: booking paused for an unpaid balance. Keep or cancel their 2 upcoming
+  lessons?"*, with *Keep lessons* and *Cancel lessons* buttons
+*(source: Prevent Booking.md d9, d42)*
 
 **4.3 Keep: lessons and series carry on**
 - **Given** the Rossi family is blocked and Dana is shown the keep-or-cancel question
@@ -211,9 +215,11 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 **4.4 Cancel asks first, and says it can't be undone**
 - **Given** the Rossi family is blocked and Dana is shown the keep-or-cancel question
 - **When** Dana chooses *Cancel*
-- **Then** she is asked to confirm, and told the cancellation can't be undone (wording not yet fixed)
+- **Then** she is asked: *"Cancel the Rossi family's lessons? This cancels all their upcoming lessons with you,
+  including any later today. Any recurring lessons will end and need to be booked again. They won't be charged,
+  and they'll get an email saying why. This can't be undone."*, with *Cancel lessons* and *Go back*
 - **And** nothing is cancelled until she confirms
-*(source: Prevent Booking.md d40)*
+*(source: Prevent Booking.md d40, d42)*
 
 **4.5 Cancel: upcoming lessons are cancelled, uncharged, and the series ends**
 - **Given** the Rossi family is blocked, and Mia has a weekly Thursday series with Dana
@@ -228,12 +234,14 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 **4.6 The family is emailed the cancelled lessons and the reason**
 - **Given** Mia's lessons on Thursdays 2026-12-17 and 2026-12-24 at 17:00 are booked with Dana
 - **When** Dana chooses *Cancel* for the blocked Rossi family
-- **Then** the Rossi family is sent one email saying Dana cancelled their lessons because of an unpaid balance
-  (wording not yet fixed)
-- **And** it lists Thursday 2026-12-17 17:00 and Thursday 2026-12-24 17:00
-- **And** its button opens the family website's Payments page
+- **Then** the Rossi family is sent one email, subject *"Your lessons with Dana have been cancelled"*, saying
+  *"Dana has cancelled your upcoming lessons because of an unpaid balance:"*
+- **And** it lists *"Thu, Dec 17, 5:00 PM — Mia R."* and *"Thu, Dec 24, 5:00 PM — Mia R."*
+- **And** it says *"Any recurring lessons have ended and will need to be booked again. You won't be charged for
+  these cancellations."* and *"Once your balance is paid, you can book with Dana again."*, without the amount
+- **And** its *Go to Payments* button opens the family website's Payments page
 - **And** nothing is sent to Dana
-*(source: Prevent Booking.md d29; Email templates Needed:, "Lessons cancelled for an unpaid balance")*
+*(source: Prevent Booking.md d29, d42; Email templates Needed:, "Lessons cancelled for an unpaid balance")*
 
 **4.7 No answer: lessons are kept and the question stays**
 - **Given** the Rossi family has been blocked since Wednesday 2026-12-16 and Dana hasn't answered
@@ -281,18 +289,18 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 **5.4b After *Cancel*, lifting the block says the lessons don't come back**
 - **Given** the Rossi family was blocked and Dana chose *Cancel*, cancelling Mia's weekly series
 - **When** Dana marks the family's last overdue lesson paid, lifting the block
-- **Then** Dana is told the cancelled lessons can't be brought back, and to reach out to the Rossi family about
-  rebooking the series (wording not yet fixed)
+- **Then** Dana is told: *"The Rossi family can book again. The lessons you cancelled can't be brought back. Any
+  recurring lessons will need to be booked again."*
 - **And** the cancelled lessons stay cancelled
-*(source: Prevent Booking.md d41)*
+*(source: Prevent Booking.md d41, d42)*
 
 **5.4c After *Cancel*, *Undo* says it again**
 - **Given** the situation in 5.4b, after Dana marked the lesson paid
 - **When** Dana chooses *Undo* on it
 - **Then** the Rossi family is blocked again, with Dana's earlier *Cancel* answer kept, so she isn't asked again
-- **And** Dana is told again that the cancelled lessons can't be brought back, and to reach out to the Rossi
-  family about rebooking the series
-*(source: Prevent Booking.md d39, d41)*
+- **And** Dana is told: *"The Rossi family's booking is paused again. Undo doesn't bring back the lessons you
+  cancelled. Any recurring lessons will need to be booked again."*
+*(source: Prevent Booking.md d39, d41, d42)*
 
 **5.5 Waiving the last owed line lifts it**
 - **Given** the Rossi family is blocked only by Ava's unpaid lesson
@@ -373,5 +381,4 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
   payment-reminder email. *(Prevent Booking.md d19)*
 
 ## Open questions
-1. **The coach's email, the Payments banner, *Cancel*'s confirmation and the "lessons can't be brought back"
-   note (d41):** their wording.
+None.

@@ -88,6 +88,12 @@ Decided by the owner, 2026-12-14:
       written as docs/adr/ADR-035-late-payment-fee-and-booking-block.md, decisions 1 to 3.
   41. The 2am run is in Central Time for every coach, whatever their own time zone (3am Eastern, midnight
       Pacific).
+  42. Wording, waiving the fee alone (owner, 2026-12-14, as Claude suggested; settles the wording left open by
+      decision 34). A link beside the split-out amount on Payments: "Waive $10 fee". Its confirmation:
+        "Waive the $10.00 late-payment fee?
+        Mia's lesson will still be owed at $50.00.
+        This can't be undone."
+        Buttons: "Waive fee" and "Go back".
 
 What it's charged for:
   An attended lesson, no-show or charged late cancellation left unpaid more than the coach's chosen number of days

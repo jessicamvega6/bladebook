@@ -112,12 +112,49 @@ Decided by the owner, 2026-12-14:
       - It ends the family's recurring series with the coach, not only their booked lessons.
       - It cancels every lesson not yet started, a lesson later the same day included (unlike a family
         cancelling their own series, which leaves today's lesson, ADR-009 d4).
+      - The coach is asked to confirm first, and told it can't be undone.
   41. A block brought back by Undo (decision 39) keeps the coach's earlier keep-or-cancel answer: the coach isn't
       asked again (owner, 2026-12-14). Decision 33 still holds for a new block. If the earlier answer was Cancel,
       the coach is told the cancelled lessons can't be brought back and to reach out to the family about
-      rebooking the series. They're told this twice: when their payment or waive lifts the block, and again
-      when Undo brings it back (wording not fixed).
-      - The coach is asked to confirm first, and told it can't be undone.
+      rebooking. They're told this twice: when their payment or waive lifts the block, and again
+      when Undo brings it back (wording in decision 42).
+  42. Wording, the coach's side and the family's cancellation email (owner, 2026-12-14, as Claude suggested; the
+      family's and skaters' names, dates and counts filled in). Recurring lessons are spoken of generally, never
+      by skater or "weekly series".
+      Keep-or-cancel email (decision 9), to the coach:
+        Subject: "Rossi family: booking paused for an unpaid balance"
+        "The Rossi family has a balance more than 1 day overdue, so they can't book new lessons with you until
+        it's paid.
+        They still have these lessons booked:
+        - Thu, Dec 17, 5:00 PM — Mia R. (weekly)
+        - Thu, Dec 24, 5:00 PM — Mia R. (weekly)
+        Do you want to keep these lessons or cancel them? If you don't choose, they stay booked."
+        Button: "Choose on Payments". No amount shown.
+      Payments banner (decision 9):
+        "Rossi family: booking paused for an unpaid balance. Keep or cancel their 2 upcoming lessons?"
+        Buttons: "Keep lessons" and "Cancel lessons".
+      Cancel's confirmation (decision 40):
+        "Cancel the Rossi family's lessons?
+        This cancels all their upcoming lessons with you, including any later today. Any recurring lessons will
+        end and need to be booked again. They won't be charged, and they'll get an email saying why.
+        This can't be undone."
+        Buttons: "Cancel lessons" and "Go back".
+      After a Cancel answer, when the coach's payment or waive lifts the block (decision 41):
+        "The Rossi family can book again. The lessons you cancelled can't be brought back. Any recurring lessons
+        will need to be booked again."
+      After a Cancel answer, when Undo brings the block back (decision 41):
+        "The Rossi family's booking is paused again. Undo doesn't bring back the lessons you cancelled. Any
+        recurring lessons will need to be booked again."
+      Lessons cancelled for an unpaid balance (decision 29), to the family:
+        Subject: "Your lessons with Dana have been cancelled" (the reason stays out of the subject, so an inbox
+        preview doesn't show it)
+        "Dana has cancelled your upcoming lessons because of an unpaid balance:
+        - Thu, Dec 17, 5:00 PM — Mia R.
+        - Thu, Dec 24, 5:00 PM — Mia R.
+        Any recurring lessons have ended and will need to be booked again. You won't be charged for these
+        cancellations.
+        Once your balance is paid, you can book with Dana again."
+        Button: "Go to Payments". No amount shown (as decision 18).
   26. A switched-off setting has no days (and a switched-off late-payment fee no amount). Turning one off while
       both are on leaves only the other's days field, keeping the number. Switching back on:
       the block, with the fee on: the shared field shows the fee's days.

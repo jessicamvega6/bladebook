@@ -212,9 +212,10 @@ payment-reminder email. BladeBook still never moves money.
 
 **3.4 Waiving the fee alone asks first**
 - **Given** Mia's lesson is owed as $60.00 with its late-payment fee
-- **When** Dana chooses to waive the late-payment fee alone (control wording not yet fixed)
-- **Then** she is asked to confirm first, and told it can't be undone
-*(source: Late-Payment Fee.md d28, d34)*
+- **When** Dana chooses *Waive $10 fee* beside Mia's lesson on Payments
+- **Then** she is asked: *"Waive the $10.00 late-payment fee? Mia's lesson will still be owed at $50.00. This
+  can't be undone."*, with *Waive fee* and *Go back*
+*(source: Late-Payment Fee.md d28, d34, d42)*
 
 **3.5 A fee waived alone leaves the lesson owed at its price, for good**
 - **Given** Dana has been asked to confirm waiving the late-payment fee alone on Mia's lesson
@@ -341,7 +342,7 @@ payment-reminder email. BladeBook still never moves money.
   ADR-031 d7 as amended by ADR-035 d1)*
 
 ## Open questions
-1. **The control for waiving the fee alone:** its wording on Payments (d34 fixes only that it asks first and
-   is final).
+1. **The control for waiving the fee alone:** a *Waive $10 fee* link beside the amount, with a confirmation
+   (Late-Payment Fee.md d42; scenario 3.4).
 2. **Storing the fee** is decided in ADR-035 (decisions 1–3): `latePaymentFeeMinor` and its companions on the
    seat and owed cancellation line, added by `sched-late-payment` at 02:00 CT with a conditional update.
