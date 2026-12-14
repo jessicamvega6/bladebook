@@ -1,7 +1,7 @@
 # Spec: Prevent booking — pausing booking for an overdue balance (MVP)
 
 **Status:** Draft — 2026-12-14
-**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–27, all owner, 2026-12-14; 12, 13 and 16
+**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–29, all owner, 2026-12-14; 12, 13 and 16
 replaced by 22), `FeatureDecriptions/Late-Payment Fee.md` (decisions 19, 21, 22, 24, 25),
 `FeatureDecriptions/Family Pay Buttons.md` (reported as paid; the Payments page), ADR-003 (decision 4),
 ADR-033 (accepted skaters)
@@ -200,7 +200,17 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **And** the banner is no longer shown
 *(source: Prevent Booking.md d2)*
 
-**4.5 No answer: lessons are kept and the question stays**
+**4.5 The family is emailed the cancelled lessons and the reason**
+- **Given** Mia's lessons on Thursdays 2026-12-17 and 2026-12-24 at 17:00 are booked with Dana
+- **When** Dana chooses *Cancel* for the blocked Rossi family
+- **Then** the Rossi family is sent one email saying Dana cancelled their lessons because of an unpaid balance
+  (wording not yet fixed)
+- **And** it lists Thursday 2026-12-17 17:00 and Thursday 2026-12-24 17:00
+- **And** its button opens the family website's Payments page
+- **And** nothing is sent to Dana
+*(source: Prevent Booking.md d29; Email templates Needed:, "Lessons cancelled for an unpaid balance")*
+
+**4.6 No answer: lessons are kept and the question stays**
 - **Given** the Rossi family has been blocked since Wednesday 2026-12-16 and Dana hasn't answered
 - **When** Thursday 2026-12-17 17:00 arrives
 - **Then** Mia's lesson goes ahead as booked
@@ -254,7 +264,7 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 1. **Several overdue lines:** whether every overdue line must be confirmed paid before the block lifts, and
    whether waiving a line counts as settling it.
 2. **What *Cancel* does:** whether it cancels as a coach cancellation (`cancelledBy = COACH`, never charged), how
-   far ahead it reaches, whether it ends recurring series, and what the family is sent.
+   far ahead it reaches, and whether it ends recurring series. (What the family is sent: d29, scenario 4.5.)
 3. **A block lifted before the coach answers:** whether the email's question and the banner go away.
 4. **Being blocked again later:** whether the coach is asked again each time.
 5. **Shared lessons:** whether joining a shared lesson or accepting a shared-lesson invitation counts as a new

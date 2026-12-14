@@ -63,6 +63,10 @@ Payment reminder — to the family, after a lesson is checked in. Includes the c
   Coach <first name> directly. BladeBook doesn't handle payments." No "Thanks for <skater>'s lesson". The footer's
   "Questions? Reply…" line covers replies, so the body doesn't repeat it.
 Schedule change — to the family, when a schedule save cancels or re-prices their lessons. Always sent.
+Lessons cancelled for an unpaid balance — to the family, when their coach chooses Cancel for a family blocked from
+  booking (Prevent Booking.md, decision 29; MVP, owner 2026-12-14). Its own email, not "Cancelation from Coach": it
+  names the reason, an unpaid balance. One per family, listing every cancelled lesson's date and time. Its button
+  goes to the family website's Payments page, not to booking. Nothing is sent to the coach. Wording not yet fixed.
 Daily report — to the coach, every evening at 9 PM. *Phase 2 (owner, 2026-11-11)*: not sent in MVP. The wording below
   stands for when it ships. Until then, an unrecorded lesson shows as *Not recorded* on Payments and the lesson
   list, and as "attendance not recorded" in the weekly unpaid reminder.

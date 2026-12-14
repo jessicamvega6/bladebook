@@ -75,7 +75,13 @@ Decided by the owner, 2026-12-14:
       your balance is paid", changed the same day because every family sees it, and that line read as if they
       were already blocked; it is decision 21's blocked message).
   29. When the coach chooses Cancel for a blocked family, the family is sent a cancellation email for the
-      cancelled lessons (owner, 2026-12-14). What it says is below, once decided.
+      cancelled lessons (owner, 2026-12-14). Decided the same day:
+      - Its own email, not the ordinary "cancellation from coach" one: it names the reason, an unpaid balance
+        (wording not fixed).
+      - One email per family, listing every cancelled lesson's date and time.
+      - Its button goes to the family website's Payments page, not to booking, since the family can't book
+        while blocked.
+      - The coach is sent nothing; they made the choice on screen.
   26. A switched-off setting has no days (and a switched-off late-payment fee no amount). Turning one off while
       both are on leaves only the other's days field, keeping the number. Switching back on:
       the block, with the fee on: the shared field shows the fee's days.
