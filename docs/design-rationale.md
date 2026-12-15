@@ -308,7 +308,7 @@ BladeBook is a **modular monolith in code**, **deployed as serverless functions*
 
 ### Payment tracking, not payment processing
 
-**What it is.** Prices are integers in cents, stamped on ~~bookings~~ *lesson times; each skater's share is worked out from the lesson's price (`priceMinor ÷ shareCount`); nothing is stored on the seat; odd cents go to the skaters who joined first (changed 2026-10-13, ADR-031 decision 7)*. Coaches mark lessons paid or waived; families get a reminder with the amount and the coach's payment instructions.
+**What it is.** Prices are integers in cents, stamped on ~~bookings~~ *lesson times; each skater's share is worked out from the lesson's price (`priceMinor ÷ shareCount`); nothing is stored on the seat~~ *no share is stored on the seat; only the late-payment fee is, when added (ADR-035 d1, 2026-12-14)*; odd cents go to the skaters who joined first (changed 2026-10-13, ADR-031 decision 7)*. Coaches mark lessons paid or waived; families get a reminder with the amount and the coach's payment instructions.
 
 **Why.** No payment processor means no card-data scope, no webhooks and no refunds in MVP. A weekly email tells the coach about lessons left unpaid too long.
 
@@ -327,6 +327,21 @@ BladeBook is a **modular monolith in code**, **deployed as serverless functions*
 - *Separate rules for no-shows and late cancellations* — Reopens that loophole.
 
 *Full reasoning:* ADR-015
+
+### Late-payment fee and booking block
+
+**What it is.** A coach can switch on a late-payment fee (one amount, added once to a lesson still unpaid a set number of days after it ends) and a booking block (a family with an overdue balance can't book with that coach until the coach's marking brings it to $0). A nightly run at 2am Central Time adds fees and starts blocks. The fee is stored on the seat; the block is a `bookingBlockedAt` marker on the family's student records, checked inside every booking transaction (added 2026-12-14, ADR-035).
+
+**Why.** The fee can't be worked out like a share: it belongs to one family's seat, is fixed when added, and can be waived alone. A block checked only on the page isn't a block: a page left open or a direct call would still book, so the refusal is made where the booking is written. The marker sits on the student record because a booking, and a shared booking's invited skater, are already checked there by key.
+
+**Turned down:**
+- *Stamping the fee on each lesson time when it's made* — lesson times are made about 15 months ahead, so they'd keep an old fee.
+- *A separate fee item linked to the seat* — two items to keep in step on every mark paid, waive, *Undo* and cancellation.
+- *Adding up the family's unpaid lines at booking time* — the unpaid index can't be read inside a transaction and may lag.
+- *One block item per family per coach* — checking it would need the invited skater's family ID, which the inviting family must never see.
+- *Checking on the page only* — a page left open, or a direct call, would book.
+
+*Full reasoning:* ADR-035
 
 ---
 
@@ -371,7 +386,7 @@ BladeBook is a **modular monolith in code**, **deployed as serverless functions*
 
 ### Guards, dead-letter queues and dead man's switches
 
-**What it is.** Every consumer has a duplicate-send guard and a dead-letter queue with a stated replay policy (the two scheduled jobs from ADR-031 have none, by design). Scheduled jobs alarm when they *don't* run. Alerts go by text to the owner, and by email too until US texts are approved (I26, 2026-11-18).
+**What it is.** Every consumer has a duplicate-send guard and a dead-letter queue with a stated replay policy (the scheduled jobs from ADR-031 and ADR-035 have none, by design: a failed line is retried by the next run). Scheduled jobs alarm when they *don't* run. Alerts go by text to the owner, and by email too until US texts are approved (I26, 2026-11-18).
 
 **Why.** Retries must be safe, and a job that silently doesn't fire produces no error to alarm on. Alerting through email would fail exactly when email is the problem.
 

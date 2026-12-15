@@ -11,6 +11,8 @@ Coaches need one place to see their figures for taxes. Fees paid to the rink are
 
 The page shows:
   Year to date (YTD) total gross: the money the coach has received this calendar year: lessons marked paid plus missed-lesson fees collected.
+    *Added 2026-12-14 (owner; Late-Payment Fee.md d8, d30, d31):* plus late-payment fees paid, which the breakdown
+      also shows in their own "Late Payment fee" column.
   Year to date (YTD) rink fees: the rink fees for this calendar year, calculated by BladeBook (see Q_Rink-Fees.md).
   *Decided by the owner, 2026-10-12:* the page shows year-to-date gross and year-to-date rink fees for the calendar
     year, the tax year for individuals in both the US and Canada. Amounts are in the coach's currency (ADR-016).
@@ -32,6 +34,7 @@ Background from Kim (see docs/Talking with Kim:.md.md):
 
 Decided 2026-10-12 by the owner:
   Gross is money received: lessons marked paid, plus missed-lesson fees actually collected.
+    *Added 2026-12-14 (owner; Late-Payment Fee.md d8, d30):* and late-payment fees paid with their lessons.
     Waived and unpaid lessons are left out. The year is the calendar year.
     Past years on screen are Phase 2.
   A paid lesson counts in the year and month of the lesson date, not when it was marked paid (except a closed
@@ -50,8 +53,12 @@ Decided 2026-10-12 by the owner:
 What counts as gross (decided by the owner, 2026-10-12):
   Gross counts lessons marked paid, at the skater's share of the lesson price (the full price for a private
     lesson), and missed-lesson fees actually collected. In MVP that is a no-show marked paid, at its full lesson
-    price — the skater's share (the full price, unless the lesson is shared) (ADR-015 decision 4). Charging a
-    late cancellation is Phase 2, and its collected fee joins gross then.
+    price — the skater's share (the full price, unless the lesson is shared) (ADR-015 decision 4). ~~Charging a
+    late cancellation is Phase 2, and its collected fee joins gross then.~~
+    *Changed 2026-12-06 (owner; Batch 36; ADR-015 amended 2026-12-06):* charging a late cancellation is MVP; one
+    marked paid counts in gross at its seat price.
+    *Added 2026-12-14 (owner; Late-Payment Fee.md d8, d30, d31):* a paid lesson's late-payment fee counts in gross
+    with it (the whole $60 once paid), and the $10 also shows in the breakdown's "Late Payment fee" column.
   Gross leaves out waived and unpaid lessons. A lesson counts once it is marked paid; if a coach undoes that, it
     drops out again.
   A paid lesson counts in the year, and month, of the lesson date, not the date it was marked paid. ~~A December
@@ -130,7 +137,9 @@ Export (decided by the owner, 2026-10-12):
     also says how much of its gross was paid for lessons in earlier years. *2026-11-16:* and how much was taken
     off for earlier years' lessons marked unpaid. The columns (2026 download; renamed 2026-11-25): Month, Paid
     lessons, Gross received, Paid in 2026 for 2025 lessons, Taken off in 2026 for 2025 lessons marked unpaid
-    (amounts in the coach's currency). It has
+    (amounts in the coach's currency).
+    *Added 2026-12-14 (owner; Late-Payment Fee.md d43):* a sixth column, "Late Payment fee": the month's paid
+      late-payment fees, already included in Gross received. It has
     no skater names and no personal data. It covers what a tax preparer needs and lets the coach keep their own
     copy before records age out.
   Phase 2: past years on screen.

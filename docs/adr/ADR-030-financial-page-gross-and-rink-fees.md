@@ -78,6 +78,8 @@ no-show, or when marked paid or waived. A paid seat always has `amountMinor`, so
 
 ---
 
+**Amended — 2026-12-14.** *Decided by the owner.* [ADR-035](ADR-035-late-payment-fee-and-booking-block.md): gross includes paid late-payment fees, as part of each paid line; the page's breakdown gains a "Late Payment fee" column, and the summary download a sixth column, *Late Payment fee*: each month's paid late-payment fees, already included in *Gross received* (Late-Payment Fee.md d8, d30, d31, d43).
+
 ## Context
 
 From talking with Kim on 2026-10-07 (`Talking with Kim:.md.md`): a coach needs one place to see

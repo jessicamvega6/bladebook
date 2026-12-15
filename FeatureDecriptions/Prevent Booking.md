@@ -146,6 +146,15 @@ Decided by the owner, 2026-12-14:
         cancellations.
         Once your balance is paid, you can book with Dana again."
         Button: "Go to Payments". No amount shown (as decision 18).
+  43. Undo brings a block back only when it's Undo on the payment or waive that lifted it (decision 39). Undo on
+      any other line leaves it to the next 2am run, which treats it as a new block and asks keep-or-cancel
+      again (decision 33).
+  44. If the 2am run lifts a block on its own (catching up on a payment the coach marked moments before), no
+      "lessons can't be brought back" note is shown, and no Undo brings that block back.
+  45. Cancel and shared lessons: the blocked skater leaves the lesson under the ordinary leave rules (ADR-031
+      decision 8); the other family keeps their place.
+  46. When attendance recorded late blocks a family at once (decision 27), the Payments banner shows at once and
+      the coach's keep-or-cancel email goes at the next 2am run.
 
 Who or what is stopped from booking:
   Every skater in the family, with the coach they owe (decision 4).

@@ -449,6 +449,7 @@ saving a temp that wipes out a week is `SCHEDULE_CHANGE` + `DATE_OVERRIDE`.
 | `LESSON` | A single lesson was cancelled on its own — by the coach, or by a client from My Bookings. |
 | `DAY` | The coach cancelled everything remaining on one day |
 | `WEEK` | The coach cancelled a whole Sun–Sat week  |
+| `UNPAID_BALANCE` | The coach chose *Cancel* for a family blocked from booking (with `cancelledBy = UNPAID_BALANCE`; ADR-035 decision 4a). |
 | `RECURRENCE` | A client moved a recurrence's end date earlier, reduced its frequency, or cancelled all future lessons in it. An occurrence inside the late-cancellation threshold is charged like any late client cancellation (ADR-015 decision 1a); `source` itself plays no part in whether a line is charged. |
 
 ### `executionStatus` — whether the cancellation has been carried out

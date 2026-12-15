@@ -6,6 +6,9 @@ Decided by the owner, 2026-12-03:
   Where: pay buttons in the payment-reminder email, and a Pay button on the family website.
   What's owed: each lesson's seat price (the skater's share), unless the lesson was cancelled outside the notice
     period. So a late cancellation owes its seat price too.
+    *Added 2026-12-14 (owner; Late-Payment Fee.md d27, d29, d36; Prevent Booking.md d6):* a late lesson's amount
+      includes any late-payment fee, shown split out: "$60.00 ($50.00 + $10.00 late-payment fee)". A family's report
+      of payment neither stops the fee being added nor lifts a booking block; only the coach's marking does.
   The Pay page: the family's unpaid lessons up to and including today, each with a checkbox. Ticking one adds it
     to the total.
   Pay: shows the payment options the coach has turned on. Choosing one

@@ -170,7 +170,7 @@ what its single-item actions allow.
 | `sched-unpaid-reminder` | `Scan` on GSI3; `GetItem`, `Query` and `UpdateItem` in the coach's partition (the `Query` lists a lesson's seats, for a shared lesson's split, (owner, 2026-11-18, I23)). Reads its threshold with `ssm:GetParameter` on that one parameter | **GSI3** (scanned) | `ses:SendEmail` |
 | `sched-drift-check` | `Query` on GSI2 and the table, `GetItem` — **read-only** | **GSI2** | `lambda:InvokeFunction` on `consumer-schedule-change` only (to finish a stuck batch, 2026-11-17). ~~`sns:Publish` to the operator alert topic only;~~ CloudWatch metrics, written as log lines (no permission needed): it pages through the alarms on them, like every other job (owner, 2026-11-18, I25) |
 | `sched-lesson-roller` (with `sched-year-close`, its second rule) | `Scan` of the table limited by `dynamodb:Attributes` to `PK` and `SK` (with `Select = SPECIFIC_ATTRIBUTES`), to list the coaches; `GetItem`, `Query` and `PutItem` on the table. **No `UpdateItem` or `DeleteItem`**: it only adds lesson times and saves `CLOSEDYEAR#` items, each under an `attribute_not_exists` condition. *Written 2026-11-17 (owner; Blocker 24).* | none | CloudWatch metrics (its completion metric) |
-| `sched-late-payment` | `Scan` on GSI3; `GetItem` on the coach's `PROFILE`; `Query` on `STUDENT#` items by coach; `UpdateItem` on `SEAT#` and `CANCELLED#` items limited by `dynamodb:Attributes` to the late-payment fee attributes (§7), and on `STUDENT#` items limited to `bookingBlockedAt` and `bookingBlockAnswer` (removed on a new block). *ADR-035 d6 (2026-12-14).* | **GSI3** (scanned) | `ses:SendEmail` to coaches (the keep-or-cancel email) |
+| `sched-late-payment` | `Scan` on GSI3; `GetItem` on the coach's `PROFILE`; `Query` on `STUDENT#` items by coach; `UpdateItem` on `SEAT#` and `CANCELLED#` items limited by `dynamodb:Attributes` to the late-payment fee attributes (§7), and on `STUDENT#` items limited to `bookingBlockedAt`, `bookingBlockEmailedAt`, and `bookingBlockAnswer` and `bookingBlockLiftedBy` (removed on a new block). *ADR-035 d6 (2026-12-14).* | **GSI3** (scanned) | `ses:SendEmail` to coaches (the keep-or-cancel email) |
 | `sched-deadline-sweep` | `Query` on GSI4 only; `GetItem`, `PutItem`, `UpdateItem` and `DeleteItem` on the table. **No `Query` or `Scan` of the table itself.** It deletes an expired invited seat or the staying seat on a no-answer, writes `SEATEND#`, `CHANGEBATCH#` and `CANCELLED#` items, and updates the lesson time and the deadline. *Since I36 (2026-11-23) it deletes only expired invited seats and writes no `CHANGEBATCH#` or `CANCELLED#` items.* One of three functions whose execution role can delete in any coach's partition (with `consumer-schedule-change` and `consumer-student-link`). *Written 2026-11-17 (owner; Blocker 24).* | **GSI4** (only this function) | none: it sends no email; its emails come from `consumer-invite` and `consumer-change-notifier` (owner, 2026-10-20) |
 | `auth-post-confirmation` | **None** | none | `cognito-idp:AdminAddUserToGroup` on this user pool only. Cognito calls it synchronously, so it has no dead-letter queue. ~~If it fails, confirmation fails and the person tries again (ADR-023 d10).~~ *Cognito confirms the account first, so a failure leaves it confirmed with no group, and the person can't retry (found in dev, 2026-11-18). Its errors page the owner, who adds the group by hand (`docs/runbooks/stuck-account.md`; owner, 2026-11-18, I27).* *Serves both triggers since 2026-11-30.* |
 
@@ -227,7 +227,7 @@ ADR-016, ADR-017, ADR-020, ADR-022, ADR-025, ADR-026, ADR-029, ADR-031, ADR-033,
 | Temporary schedule header | `COACH#<coachId>` | `SCHEDULE#TEMP#<tempId>` | `scheduleName`, `startDate`, `endDate` |
 | Date override | `COACH#<coachId>` | `SCHEDULE#DATE#<yyyy-mm-dd>` | `blocks`, `tempId` |
 | Schedule-change lease | `COACH#<coachId>` | `SCHEDULE#APPLYING` | `holder`, `leasedAt`, `rerun`: one run of the schedule change at a time (§9, "Execution"; 2026-11-23). Present only while a run holds it |
-| Coach's skater record | `COACH#<coachId>` | `STUDENT#<studentId>` | `clientId`, `studentStatus`, `studentName`, contact copies (`clientName`, `clientEmail`, `clientPhone`), `skatingOrg`, `registrationNumber`, `bookingBlockedAt` (the family is blocked from booking with this coach; set on every skater in the family) and `bookingBlockAnswer` (the coach's keep-or-cancel answer; ADR-035 d4) |
+| Coach's skater record | `COACH#<coachId>` | `STUDENT#<studentId>` | `clientId`, `studentStatus`, `studentName`, contact copies (`clientName`, `clientEmail`, `clientPhone`), `skatingOrg`, `registrationNumber`, `bookingBlockedAt` (the family is blocked from booking with this coach; set on every skater in the family) and `bookingBlockAnswer` (the coach's keep-or-cancel answer), `bookingBlockEmailedAt` (the coach has been emailed about this block) and `bookingBlockLiftedBy` (the line whose marking lifted it, for *Undo*) (ADR-035 d4) |
 | Lesson time | `COACH#<coachId>` | `LESSON#<date>#<startTime>` | `lessonStatus`, `lessonDate`, `startTime`, `startsAtUtc`, `coachTz`, `durationMinutes`, `priceMinor`, `currency`, `missedLessonFeeMinor`, `requiredNoticeHours`, `maxSkaters`, `seatsTaken`, `shareCount`, `joinOrder`, `blockSeq`, `iceType`, `scheduleVersion`, `pendingLeave`, `dueAt`/`dueKind` |
 | Seat | `COACH#<coachId>` | `SEAT#<date>#<startTime>#<studentId>` | See §7 |
 | Ended invitation | `COACH#<coachId>` | `SEATEND#<date>#<startTime>#<studentId>#<isoTs>` | `seatOutcome`, `endedAt`, `endedBy` (the family or `SWEEP`; the coach from Phase 2), `studentId`, `studentName`, `clientId`, `inviteId` |
@@ -254,7 +254,7 @@ the skater is. The coach's `STUDENT#` record holds copies.
 |---|---|---|---|
 | **GSI1** | `GSI1PK = CLIENT#<clientId>`, `GSI1SK = SEAT#<date>#<startTime>` | A family's seats, across every coach | `api-client` |
 | **GSI2** | `GSI2PK = DATE#<date>`, `GSI2SK = COACH#<coachId>#<startTime>` | Every `BOOKED`, `CHECKED_IN` or `NO_SHOW` seat by local date | `sched-day-reminder`, `sched-drift-check` (and `sched-daily-report` from Phase 2) |
-| **GSI3** (sparse) | `GSI3PK = COACH#<coachId>`, `GSI3SK = UNPAID#<date>#<studentId>` | Seats (and, from Phase 2, chargeable cancellation lines) while `UNPAID` | `api-coach` (including, since ADR-035 d5, its read of a family's overdue balance to lift a booking block), `sched-unpaid-reminder`, `sched-late-payment` (nightly scan; ADR-035 d3) |
+| **GSI3** (sparse) | `GSI3PK = COACH#<coachId>`, `GSI3SK = UNPAID#<date>#<studentId>` | Seats (and, ~~from Phase 2~~ *since Batch 36, 2026-12-06*, chargeable cancellation lines) while `UNPAID` | `api-coach` (including, since ADR-035 d5, its read of a family's overdue balance to lift a booking block), `sched-unpaid-reminder`, `sched-late-payment` (nightly scan; ADR-035 d3) |
 | **GSI4** (sparse) | `GSI4PK = DUE`, `GSI4SK = <dueAtUtc>#<coachId>#<itemKey>` | Records with a pending deadline | `sched-deadline-sweep` only |
 
 **Every index projects all attributes** (`ALL`), as the local table does. The family reads its own
@@ -275,7 +275,7 @@ GSI1 keys only from `consumer-invite` (§8).
 | `paymentStatus` | `UNPAID` \| `PAID` \| `WAIVED` |
 | `paidVia` | `CASH` \| `CASHAPP` \| `VENMO` \| `PAYPAL` \| `OTHER` |
 | `cancelledBy` | `CLIENT` \| `COACH` \| `SCHEDULE_CHANGE` \| `UNPAID_BALANCE` (never chargeable; ADR-035 d4a) \| `NO_ANSWER` (older records only; no longer written, 2026-11-23, I36) |
-| `batchSource` | `DEFAULT` \| `DATE_OVERRIDE` \| `LESSON` \| `DAY` \| `WEEK` \| `RECURRENCE` \| `RECONCILE` |
+| `batchSource` | `DEFAULT` \| `DATE_OVERRIDE` \| `LESSON` \| `DAY` \| `WEEK` \| `RECURRENCE` \| `RECONCILE` \| `UNPAID_BALANCE` (the coach's *Cancel* for a blocked family; ADR-035 d4a) |
 | `planStatus` | `WRITING` \| `COMPLETE` |
 | `executionStatus` | `PLANNED` \| `EXECUTED` \| `SKIPPED` |
 | `skippedReason` | `BOOKING_GONE` \| `NO_LONGER_NEEDED` \| `LESSON_PASSED` \| `CHECKED_IN` (2026-11-21) |
@@ -1124,9 +1124,10 @@ product: see `FeatureDecriptions/cancelation.md`, `FeatureDecriptions/C_Client M
   d40). When the coach answers the keep-or-cancel question with *Cancel*, after a confirmation that says it
   can't be undone, `api-coach` cancels every lesson the family has with the coach that hasn't started yet, one
   later the same day included (unlike a family's own series cancel, which leaves today's), through one change
-  batch: a `CHANGEBATCH#` header and one `CANCELLED#` line per seat, **`cancelledBy = UNPAID_BALANCE`**. Such
-  lines are **never chargeable**, whatever their notice.   It writes nothing to the family's `RECURRENCE#` headers, since only the family's side touches them (ADR-022 d5). Every date of a series is booked when it's made, so cancelling every future seat ends it, and the series drops off the family's My bookings as one with no lessons left. The family gets one "Lessons
-  cancelled for an unpaid balance" email (§13); the coach is sent nothing.
+  batch: a `CHANGEBATCH#` header and one `CANCELLED#` line per seat, **`cancelledBy = UNPAID_BALANCE`**,
+  **`batchSource = UNPAID_BALANCE`**. Such lines are **never chargeable**, whatever their notice. It writes nothing to the family's `RECURRENCE#` headers, since only the family's side touches them (ADR-022 d5). Every date of a series is booked when it's made, so cancelling every future seat ends it, and the series drops off the family's My bookings as one with no lessons left. The family gets one "Lessons
+  cancelled for an unpaid balance" email (§13); the coach is sent nothing. In a shared lesson the blocked
+  family's seat goes as an ordinary leave (ADR-031 d8); the other family keeps their place.
 
 ---
 
@@ -1225,9 +1226,10 @@ happens (§18).
   (`paymentStatus = UNPAID`, fee present and not waived), confirmed first, with no undo.
 - **Lifting a booking block** (ADR-035 d5): when the coach marks a line paid or waived, `api-coach` works out
   the family's remaining **overdue** balance with the coach from GSI3 (filtered on `clientId`, leaving out the
-  line just written). At $0 it clears `bookingBlockedAt` from the family's `STUDENT#` items and keeps
-  `bookingBlockAnswer`. *Undo* on an overdue line, with the block on, sets `bookingBlockedAt` again in the
-  same transaction. The 02:00 run's backstop corrects any lag by the next morning.
+  line just written). At $0 it clears `bookingBlockedAt` from the family's `STUDENT#` items, records the line in
+  `bookingBlockLiftedBy` and keeps `bookingBlockAnswer`. Only *Undo* on that line sets `bookingBlockedAt` again,
+  in the same transaction; any other *Undo* leaves it to the next run, as a new block. The 02:00 run's backstop
+  corrects any lag by the next morning, silently, and can't be undone into a block.
 - **`paymentStatus`:** `UNPAID` → `PAID` (**mark as paid**, records `paidAt`, `markedPaidBy`) or
   `WAIVED` (**mark as waived**, records `waivedAt`, `waivedBy`). Only the coach sets it. Waiving
   carries no amount.
@@ -1256,7 +1258,7 @@ happens (§18).
   coach's discretion: it's unpaid on the coach's Payments page (and the family's, Batch 34) until marked paid or waived.
   The wording stays "may incur". In-time cancellations of any kind, and time off, are never charged. Every
   cancellation, late or not, is listed on the Lessons page's Cancelled tab, apart from its Attendance tab.*
-- Chargeable from Phase 2: a line is charged only when `cancelledBy = CLIENT` **and**
+- Chargeable ~~from Phase 2~~ *since Batch 36 (2026-12-06; ADR-015 amended), at the coach's discretion*: a line is charged only when `cancelledBy = CLIENT` **and**
   `noticeHours < requiredNoticeHours` **and** `missedLessonFeeMinor > 0`, from any screen; a
   no-show is charged too. In a shared lesson the leaver owes their share of the fee.
 
@@ -1312,6 +1314,8 @@ happens (§18).
   earlier years' lessons (2026-11-13) and, since 2026-11-16, one for the part taken off for earlier years' lessons
   marked unpaid. Five columns: *Month*, *Paid lessons*, *Gross received* (net of undos), *Of which for lessons in
   earlier years* (late payments only, never negative), *Taken off for earlier years' lessons marked unpaid* (positive).
+  *Amended 2026-12-14 (ADR-035 d1): a sixth column, *Late Payment fee*, each month's paid late-payment fees,
+  already included in *Gross received*.*
   **No names or personal data.**
   Reads live data only, filtered on `expiresAt`; a closed year's comes from its saved figures (2026-11-16).
 - This year's figures are a range query on the coach's `SEAT#<date>` items (this year's and last
@@ -1799,8 +1803,8 @@ times and seats in that window.
   morning's run catches up, since it's safe to run twice). ~~It pages if no run has completed by
   **January 7**, its last day.~~ *It doesn't page: the dashboard shows each January morning's run, and a
   missed year close is run by hand, since it's safe to repeat (owner, 2026-11-18, I28).*
-  **`sched-late-payment`** shows on the dashboard after one missed night and pages after **two**, like the
-  other daily jobs (ADR-035 d3, ADR-010).
+  **`sched-late-payment`** shows on the dashboard after one missed night and pages after **two** (ADR-035 d3,
+  ADR-010). It has no dead-letter queue: the next night retries a failed line.
 - **What pages:** SES bounce rate approaching 5% or complaint rate approaching 0.1%; *the first email SES refuses, or any email with no sending address (2026-11-21: either usually means every email is refused, and neither is a bounce)*; the
   notifier's and the schedule-change consumer's queue depth above 0; a batch the drift check
   couldn't finish (§19); a lesson that should have been cancelled and wasn't; the 7am reminder not firing; the
@@ -2140,8 +2144,9 @@ technical.*
   price-change texts, the family's opt-in and its confirmation → `FeatureDecriptions/Client Sign Up`, `FeatureDecriptions/SMS Messages.md`.
 - The *"just booked"* email for a booking cancelled by a save made after its preview → `FeatureDecriptions/Schedule Creater.md`.
 - Late-cancellation and no-show **charges**, the MF field in the editor, a definite fee amount at
-  booking and in confirmations, the `NoShowRecorded` payment reminder, chargeable `CANCELLED#`
-  lines with payment fields and GSI3 entries.
+  booking and in confirmations, the `NoShowRecorded` payment reminder~~, chargeable `CANCELLED#`
+  lines with payment fields and GSI3 entries~~ *(chargeable `CANCELLED#` lines are MVP since Batch 36,
+  2026-12-06; ADR-015 amended)*.
 - **An invitation ended by the coach's cancel:** record it (a `SEATEND#` line) and tell the
   invited family. In MVP the invited seat is deleted with no record or email (Ending an
   invitation, 2026-11-08).

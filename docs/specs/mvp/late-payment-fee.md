@@ -1,7 +1,7 @@
 # Spec: Late-payment fee (MVP)
 
 **Status:** Draft — 2026-12-14
-**Sources:** `FeatureDecriptions/Late-Payment Fee.md` (decisions 1–42, all owner, 2026-12-14),
+**Sources:** `FeatureDecriptions/Late-Payment Fee.md` (decisions 1–43, all owner, 2026-12-14),
 `FeatureDecriptions/Prevent Booking.md` (decisions 22–24), `FeatureDecriptions/Coach Payment Section on Dashboard.md`
 (Waive, R7), `FeatureDecriptions/Family Pay Buttons.md` (what's owed; reported as paid),
 `FeatureDecriptions/Email templates Needed:` ("Payment reminder"), ADR-003 (decision 4), ADR-030 (decision 2),
@@ -322,6 +322,12 @@ payment-reminder email. BladeBook still never moves money.
 - **When** Dana opens the financial page for 2026
 - **Then** gross includes $50.00 for it, and the *Late Payment fee* column nothing
 *(source: Late-Payment Fee.md d28; ADR-030 d2)*
+
+**6.3 The download has a Late Payment fee column**
+- **Given** Dana marked Mia's lesson of December 2026 paid at $60.00 ($50.00 + $10.00 late-payment fee)
+- **When** Dana downloads the summary CSV for 2026
+- **Then** December's *Gross received* includes $60.00 for it, and its *Late Payment fee* column $10.00
+*(source: Late-Payment Fee.md d43; ADR-035 d1)*
 
 ## 7. Rules that must always hold
 - **Only the coach sets `paymentStatus`.** A family's report of payment never marks a lesson paid.

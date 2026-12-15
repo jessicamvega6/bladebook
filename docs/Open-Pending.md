@@ -933,6 +933,11 @@ environment, and dev is built on demand and destroyed when done (ADR-027).*
 
 ## 13. Documentation housekeeping
 
+- **To-do: Finish carrying ADR-035 (late-payment fee and booking block, 2026-12-14) through the docs.**
+  The text is done (doc-audit, 2026-12-14). Still to do: the diagrams (`/diagram-sync`: the §3 system
+  diagram and consumers, the §4 entity diagram, the §6.1 booking, §6.3 attendance and §6.9 share-check
+  sequences, ADR-031's storage diagram, the C4 map), and an implementation-plan entry for both features
+  (`AI/implementation-plan.md`).
 - **To-do: Clear stale text inside ADRs** — each is a leftover, not a live question:
   - ADR-003 Status still says whether a no-show is owed is unresolved.
   - ADR-009 Open still carries "cancellation in the rinkside app widens ADR-014's question"

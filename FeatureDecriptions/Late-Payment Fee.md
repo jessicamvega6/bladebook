@@ -88,6 +88,8 @@ Decided by the owner, 2026-12-14:
         Mia's lesson will still be owed at $50.00.
         This can't be undone."
         Buttons: "Waive fee" and "Go back".
+  43. The financial page's summary CSV download gets a sixth column, "Late Payment fee": each month's paid
+      late-payment fees, already included in "Gross received", matching the page (decision 31).
 
 What it's charged for:
   An attended lesson, no-show or charged late cancellation left unpaid more than the coach's chosen number of days

@@ -43,6 +43,10 @@ Coach Sign Up:
         "Check your handles before you save. BladeBook doesn't verify payment handles and isn't responsible for
         payments sent to an incorrect one." It shows whether or not any type is switched on. The profile's Payments
         tab has the same warning (see C_Coach Profile.md).
+    *Added 2026-12-14 (owner; Late-Payment Fee.md d2, d14, d33; Prevent Booking.md d5, d22, d23, d26):* the payment step
+        also asks for the late-payment fee (on/off, no default: the coach must choose; an amount and days, $0.00, 0 days
+        or blank refused) and booking block (on/off, on by default; days preset to 1). With both on, one shared days
+        field serves both.
 
     Step 5, all set: where families will reach the coach, the coach code with a Copy button, and "Build your teaching
     week" (opens the weekly schedule editor) or "go to your dashboard".

@@ -62,6 +62,11 @@ Payment reminder — to the family, after a lesson is checked in. Includes the c
   with Coach <first name> on <date> at <time>. Here's what's owed:", then the amount, then how to pay; ends "Already paid? You don't need to do anything." and "You pay
   Coach <first name> directly. BladeBook doesn't handle payments." No "Thanks for <skater>'s lesson". The footer's
   "Questions? Reply…" line covers replies, so the body doesn't repeat it.
+  *Added 2026-12-14 (owner; Late-Payment Fee.md d22, d24; Prevent Booking.md d24):* a warning sentence, by the coach's
+  settings (date = lesson end plus the coach's days). Both on: "If this is still unpaid on Mon, Dec 21, a $10
+  late-payment fee will be added and booking with Dana will pause until it's paid." Fee only: "If this is still unpaid
+  on Mon, Dec 21, a $10 late-payment fee will be added." Block only: "If this is still unpaid on Tue, Dec 15, booking
+  with Dana will pause until it's paid."
 Schedule change — to the family, when a schedule save cancels or re-prices their lessons. Always sent.
 Lessons cancelled for an unpaid balance — to the family, when their coach chooses Cancel for a family blocked from
   booking (Prevent Booking.md, decision 29; MVP, owner 2026-12-14). Its own email, not "Cancelation from Coach": it
@@ -99,7 +104,10 @@ Unpaid lessons — to the coach, weekly on Monday morning.
   ~~its full lesson price~~ what that skater owes (their share; the full price unless the lesson is shared;
   owner, 2026-11-12, R10c), labelled as a no-show, matching the dashboard. *(Corrected 2026-09-30: this first
   said a no-show "is not charged" in MVP, which misstated the rule.)*
-  Phase 2: chargeable late cancellations are listed too, labelled as late fees.
+  ~~Phase 2:~~ Chargeable late cancellations are listed too, labelled as late fees. *(MVP since 2026-12-06: owner;
+  Batch 36; ADR-015 amended.)*
+  *Added 2026-12-14 (owner; Late-Payment Fee.md d38):* a lesson with a late-payment fee is listed with it split out,
+  as on Payments: "$60.00 ($50.00 + $10.00 late-payment fee)".
   ~~Each lesson is listed once, when it crosses the threshold. Whether it should be listed again is open (ADR-018).~~
   A lesson is listed every Monday until it is marked paid or waived (owner, 2026-11-12; ADR-018 amendment).
   *(from ADR-018 §1 and §4, moved 2026-11-08)*

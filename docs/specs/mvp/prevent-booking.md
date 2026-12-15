@@ -1,7 +1,7 @@
 # Spec: Prevent booking — pausing booking for an overdue balance (MVP)
 
 **Status:** Draft — 2026-12-14
-**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–42, all owner,
+**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–46, all owner,
 2026-12-14), `FeatureDecriptions/Late-Payment Fee.md` (decisions 19, 21, 22, 24, 25),
 `FeatureDecriptions/Family Pay Buttons.md` (reported as paid; the Payments page), ADR-003 (decision 4),
 ADR-033 (accepted skaters), ADR-035 (decisions 4 and 5)
@@ -111,7 +111,9 @@ confirming payment lifts the block.
   lesson is unpaid
 - **When** Dana marks Mia checked in on Wednesday 2026-12-16 at 09:00
 - **Then** the Rossi family is blocked from booking with Dana straight away, without waiting for the next run
-*(source: Prevent Booking.md d27; Late-Payment Fee.md d35)*
+- **And** the keep-or-cancel banner shows on Payments at once, and Dana is emailed at the 02:00 CT run on
+  Thursday 2026-12-17
+*(source: Prevent Booking.md d27, d46; Late-Payment Fee.md d35)*
 
 **2.7 A family's own report of payment doesn't stop the block**
 - **Given** the Rossi family reported Mia's lesson paid with Venmo on Tuesday 2026-12-15 at 10:00, and Dana
@@ -232,6 +234,13 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **And** the banner is no longer shown
 *(source: Prevent Booking.md d2, d40)*
 
+**4.5a Cancel in a shared lesson leaves the other family's place**
+- **Given** the Rossi family is blocked, and Mia shares Thursday 2026-12-17 17:00 with the Tran family's Leo
+- **When** Dana chooses *Cancel* and confirms
+- **Then** Mia's place in that lesson is cancelled under the ordinary leave rules
+- **And** Leo's place stays booked
+*(source: Prevent Booking.md d45; ADR-031 d8)*
+
 **4.6 The family is emailed the cancelled lessons and the reason**
 - **Given** Mia's lessons on Thursdays 2026-12-17 and 2026-12-24 at 17:00 are booked with Dana
 - **When** Dana chooses *Cancel* for the blocked Rossi family
@@ -302,6 +311,21 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **And** Dana is told: *"The Rossi family's booking is paused again. Undo doesn't bring back the lessons you
   cancelled. Any recurring lessons will need to be booked again."*
 *(source: Prevent Booking.md d39, d41, d42)*
+
+**5.4d *Undo* on a different line doesn't bring the block back**
+- **Given** the Rossi family was blocked by Mia's lesson, and Dana's marking it paid lifted the block
+- **And** Dana later marked Ava's overdue lesson paid
+- **When** Dana chooses *Undo* on Ava's lesson
+- **Then** Ava's lesson is unpaid again, and the Rossi family can still book until the next 02:00 CT run
+- **And** that run blocks them as a new block, and Dana is asked keep-or-cancel again
+*(source: Prevent Booking.md d33, d43; ADR-035 d5)*
+
+**5.4e A block lifted by the nightly run shows no note and can't be undone back**
+- **Given** the Rossi family was blocked, Dana chose *Cancel*, and the 02:00 CT run lifted the block because a
+  payment Dana marked moments before hadn't yet reached the index
+- **Then** no "lessons can't be brought back" note is shown for that lift
+- **And** no *Undo* brings that block back
+*(source: Prevent Booking.md d44; ADR-035 d3)*
 
 **5.5 Waiving the last owed line lifts it**
 - **Given** the Rossi family is blocked only by Ava's unpaid lesson
