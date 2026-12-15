@@ -36,7 +36,7 @@ Decided by the owner, 2026-12-14:
   14. Turning the block switch off doesn't lift blocks already in force: those families stay blocked until their
       overdue balance is $0 (decision 30). Only new blocks stop.
   15. The time counts from the lesson's end, as for the fee (Late-Payment Fee.md, decision 19).
-  17. If the coach keeps a blocked family's lessons, their recurring series carry on adding lessons as normal.
+  17. If the coach keeps a blocked family's lessons, their recurring series stay booked as normal.
       Only new bookings are stopped.
   18. The family's message doesn't show the amount owed: it says booking with the coach is paused until the
       balance is paid, with a button to Payments (wording: decision 21).
@@ -101,7 +101,7 @@ Decided by the owner, 2026-12-14:
   40. What Cancel does:
       - The lessons are recorded with a new cancelledBy, UNPAID_BALANCE: not the coach's ordinary cancellation.
         They are never charged.
-      - It ends the family's recurring series with the coach, not only their booked lessons.
+      - It ends the family's recurring series with the coach, by cancelling every future lesson in them.
       - It cancels every lesson not yet started, a lesson later the same day included (unlike a family
         cancelling their own series, which leaves today's lesson, ADR-009 d4).
       - The coach is asked to confirm first, and told it can't be undone.

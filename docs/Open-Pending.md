@@ -1,6 +1,6 @@
 # BladeBook — Open & Pending
 
-**As of:** ~~2026-10-24~~ ~~2026-11-12~~ ~~2026-11-13~~ 2026-11-30
+**As of:** ~~2026-10-24~~ ~~2026-11-12~~ ~~2026-11-13~~ ~~2026-11-30~~ 2026-12-14
 **Purpose:** Everything not yet decided or done, in one place. Questions for a coach are
 collected in `Items to ask Kim About.md`. Each bullet is a pointer, not the
 full argument; the source in parentheses has the detail. When an item is settled, record it in

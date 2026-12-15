@@ -152,6 +152,8 @@ role's policy (`LocalFamilyPolicy`), which is how this was found.
 
 ---
 
+**Amended — 2026-12-14.** [ADR-035](ADR-035-late-payment-fee-and-booking-block.md): decision 6's read allowlist gains **`bookingBlockedAt`** on `STUDENT#` items, by key only, read with `studentStatus` for the share-check. It gains no write.
+
 ## Context
 
 A client — an adult student or a minor's parent or guardian — must be able to:

@@ -208,7 +208,7 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **Given** the Rossi family is blocked and Dana is shown the keep-or-cancel question
 - **When** Dana chooses *Keep*
 - **Then** Mia's Thursday 2026-12-17 lesson stays booked
-- **And** her weekly series keeps adding lessons as normal
+- **And** the rest of her weekly series stays booked
 - **And** the banner is no longer shown
 *(source: Prevent Booking.md d2, d17)*
 
@@ -227,7 +227,8 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **Then** every Rossi family lesson with Dana not yet started is cancelled, Mia's 17:00 lesson that same day
   included, as cancelled for an unpaid balance (`cancelledBy = UNPAID_BALANCE`)
 - **And** none of them is charged
-- **And** Mia's weekly series is ended, so it adds no more lessons
+- **And** no lesson of Mia's weekly series remains booked, so it no longer shows under Repeating lessons on the
+  family's My bookings
 - **And** the banner is no longer shown
 *(source: Prevent Booking.md d2, d40)*
 

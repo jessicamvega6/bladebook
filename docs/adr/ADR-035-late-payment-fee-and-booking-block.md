@@ -17,7 +17,8 @@ Booking.md`, `docs/specs/mvp/late-payment-fee.md` and `docs/specs/mvp/prevent-bo
 more condition in the booking transaction); [ADR-033](ADR-033-invite-only-accepted-skaters.md) decisions 2 and
 2a (the condition and the share-check answer); [ADR-022](ADR-022-client-isolation-at-the-database.md) decision
 6 (one more attribute on the family's read allowlist); [ADR-021](ADR-021-tenant-isolation-at-the-database.md)
-decision 7 and [ADR-013](ADR-013-testing-requirement.md) decision 4 (gate tests); and
+decisions 6 (`consumer-student-link` mirrors one more attribute) and 7, and [ADR-013](ADR-013-testing-requirement.md)
+decision 4 (gate tests); [ADR-001](ADR-001-backend-stack.md) (one more function, `sched-late-payment`); and
 [ADR-009](ADR-009-cancellation.md)'s `cancelledBy` values (`UNPAID_BALANCE`, decision 4a).
 
 ## Context
@@ -124,8 +125,7 @@ After the coach confirms (the page says it can't be undone), `api-coach` cancels
 has with the coach that hasn't started yet, one later the same day included (unlike a family's own series
 cancel, ADR-009 d4), through one change batch, as every cancellation does (ADR-009): a `CHANGEBATCH#` header
 and one `CANCELLED#` line per seat, with **`cancelledBy = UNPAID_BALANCE`**. Such lines are **never chargeable**,
-whatever their notice (Prevent Booking.md d40). The family's `RECURRENCE#` headers with the coach are set to
-`recurrenceStatus = ENDED`, so their series add no more lessons. The family is sent the one "Lessons cancelled
+whatever their notice (Prevent Booking.md d40). *Cancel* writes nothing to the family's `RECURRENCE#` headers, since only the family's side touches them (ADR-022 d5). Every date of a series is booked when it's made, so cancelling every future seat ends it, and the series drops off the family's My bookings as one with no lessons left. The family is sent the one "Lessons cancelled
 for an unpaid balance" email (Prevent Booking.md d29); the coach is sent nothing.
 
 ### 5. The booking transaction checks it
