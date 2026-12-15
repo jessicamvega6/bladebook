@@ -17,3 +17,10 @@ web/dist-sites/
 
 # ZAP scan reports (Batch 30c): a map of what is weak; they stay on the owner's machine (ADR-032)
 .zap-reports/
+
+# Exported Claude conversation about hosting costs; kept on the owner's machine
+/financials.txt
+
+# Claude Code worktrees and Codex hook settings: local tooling, not project files
+.claude/worktrees/
+.codex/

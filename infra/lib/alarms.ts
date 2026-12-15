@@ -1,4 +1,5 @@
-// The alarms (ADR-MASTER §16, §19; ADR-010 d4, ADR-024): what pages the owner, and the morning dashboard for the rest.
+// The alarms (ADR-MASTER §16, §19; ADR-010 d4, ADR-024): what pages the owner. The rest is on the morning dashboard
+// (`dashboard.ts`), which is built even when the alarms aren't (owner, 2026-12-08; Batch 32).
 //
 // - One paging topic. Pages go to the owner's phone by text; until the account can send US texts, it also emails the
 //   owner (owner, 2026-11-18, I26). The phone and the address are deploy-time settings, never in the repo.
@@ -9,6 +10,7 @@
 //   only, so the US-only rule lets it in.
 
 import { Duration, Stack, Validations } from 'aws-cdk-lib';
+import type * as apigw from 'aws-cdk-lib/aws-apigateway';
 import * as cloudwatch from 'aws-cdk-lib/aws-cloudwatch';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as actions from 'aws-cdk-lib/aws-cloudwatch-actions';
@@ -32,12 +34,19 @@ export const THRESHOLDS = {
   sesComplaintRate: 0.0008,
   /** Signed-in requests refused in 5 minutes because Cognito couldn't say whether the session is live (503). */
   sessionCheckUnavailable: 5,
+  /** The API's 5xx in each of 2 running 5-minute periods (owner, 2026-11-30; ADR-010 d4, amended; Batch 32a). */
+  api5xx: 5,
   /** Stream records waiting this long mean the Pipe or the archiver has stalled. */
   iteratorAgeMs: 15 * 60 * 1000,
 } as const;
 
 /** The completion and finding metrics the jobs report (core.events.ScheduledRuns), by function. */
 const NAMESPACE = 'BladeBook';
+
+/** One of the metrics core reports for a function (core.events.ScheduledRuns), summed over `period`. */
+export const fnMetric = (fn: lambda.IFunction, metric: string, period: Duration) =>
+  new cloudwatch.Metric({ namespace: NAMESPACE, metricName: metric, dimensionsMap: { Function: fn.functionName },
+    statistic: 'Sum', period });
 
 /** What core's Sending logs when SES refuses an email (backend/core/.../service/Sending.java). Keep the two the same. */
 export const EMAIL_REFUSED_LINE = 'email refused by SES, not retried';
@@ -58,6 +67,8 @@ export interface AlarmsProps {
   readonly pipeDeadLetters: sqs.IQueue;
   readonly ttlArchiver: lambda.IFunction;
   readonly accessLog: logs.ILogGroup;
+  /** The one REST API both websites call (Batch 32a: its 5xx pages). */
+  readonly restApi: apigw.RestApi;
   /** `api-coach` and `api-client`: each asks Cognito on every signed-in request (ADR-023, amended 2026-11-25). */
   readonly apis: readonly lambda.IFunction[];
   /** `auth-post-confirmation`, in the identity stack: by name, so no cross-stack reference. */
@@ -68,7 +79,6 @@ export interface AlarmsProps {
 
 export class Alarms extends Construct {
   readonly topic: sns.Topic;
-  readonly dashboard: cloudwatch.Dashboard;
   /** Every alarm that pages, by name. */
   readonly paging = new Map<string, cloudwatch.Alarm>();
 
@@ -99,9 +109,6 @@ export class Alarms extends Construct {
       reason: 'Alarm pages carry no personal data (metric names and counts); CloudWatch alarms can\'t publish to a topic under the AWS-managed SNS key.',
     });
     const page = new actions.SnsAction(this.topic);
-    const fnMetric = (fn: lambda.IFunction, metric: string, period: Duration) =>
-      new cloudwatch.Metric({ namespace: NAMESPACE, metricName: metric, dimensionsMap: { Function: fn.functionName },
-        statistic: 'Sum', period });
     const alarm = (name: string, metric: cloudwatch.IMetric, o: {
       threshold: number; op: cloudwatch.ComparisonOperator; periods?: number; missing?: cloudwatch.TreatMissingData;
       description: string;
@@ -209,6 +216,12 @@ export class Alarms extends Construct {
     alarm('session-check-unavailable', sessionChecks[0]!.metric({ statistic: 'Sum', period: Duration.minutes(5) }),
       { threshold: THRESHOLDS.sessionCheckUnavailable, op: AT_LEAST, description: 'Cognito couldn\'t answer 5 or more session checks in 5 minutes, so those requests got 503 (ADR-023, amended 2026-11-25). Check Cognito\'s health and its GetUser request quota.' });
 
+    // ---------------------------------------------------------------- the API's server errors (Batch 32a)
+    // One REST API serves both websites, so its 5xx counts both. One bad request, or a cold start's timeout, doesn't
+    // page; 5 or more in each of 2 running 5-minute periods does (owner, 2026-11-30; ADR-010 d4, amended).
+    alarm('api-5xx', props.restApi.metricServerError({ statistic: 'Sum', period: Duration.minutes(5) }),
+      { threshold: THRESHOLDS.api5xx, op: AT_LEAST, periods: 2, description: 'The API answered 5 or more requests with a 5xx in each of 2 running 5-minute periods (ADR-010 d4). Look at the morning dashboard\'s API panels and the API functions\' logs.' });
+
     // ------------------------------------------------------------------- never-linked families (§16; I12)
     const neverLinked = new logs.MetricFilter(this, 'NeverLinked', {
       logGroup: props.accessLog,
@@ -254,23 +267,5 @@ export class Alarms extends Construct {
       check('up-site', props.upCheck.siteHost, '/');
       check('up-api', props.upCheck.apiHost, '/api/coach/health');
     }
-
-    // ----------------------------------------------------------------------- the morning dashboard (§19)
-    this.dashboard = new cloudwatch.Dashboard(this, 'Dashboard', { dashboardName: `${props.prefix}-morning` });
-    const queues = [...props.consumerDeadLetters, ...props.jobDeadLetters].map(([name, q]) =>
-      q.metricApproximateNumberOfMessagesVisible({ label: name, period: Duration.hours(1), statistic: 'Maximum' }));
-    this.dashboard.addWidgets(
-      new cloudwatch.AlarmStatusWidget({ title: 'Pages', alarms: [...this.paging.values()], width: 24 }),
-      new cloudwatch.GraphWidget({ title: 'Dead-letter queues', left: queues, width: 12 }),
-      new cloudwatch.GraphWidget({ title: 'Jobs completed', width: 12, left: [
-        fnMetric(job('sched-lesson-roller'), 'LessonRollerCompleted', Duration.days(1)),
-        fnMetric(job('sched-lesson-roller'), 'YearCloseCompleted', Duration.days(1)),
-        fnMetric(drift, 'DriftCheckCompleted', Duration.days(1)),
-      ] }),
-      new cloudwatch.GraphWidget({ title: 'Drift check: re-prices outstanding', width: 12,
-        left: [fnMetric(drift, 'DriftOutstandingReprices', Duration.days(1))] }),
-      new cloudwatch.GraphWidget({ title: 'Consumer errors', width: 12,
-        left: [...props.consumers].map(([name, fn]) => fn.metricErrors({ label: name, period: Duration.hours(1) })) }),
-    );
   }
 }
