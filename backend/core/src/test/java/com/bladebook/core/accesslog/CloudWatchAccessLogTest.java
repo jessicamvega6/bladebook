@@ -24,14 +24,14 @@ class CloudWatchAccessLogTest {
 
     private final CloudWatchLogsClient logs = new CloudWatchLogsClient() {
         @Override
-        public CreateLogStreamResponse createLogStream(CreateLogStreamRequest r) {
-            calls.add(r);
+        public CreateLogStreamResponse createLogStream(CreateLogStreamRequest request) {
+            calls.add(request);
             return CreateLogStreamResponse.builder().build();
         }
 
         @Override
-        public PutLogEventsResponse putLogEvents(PutLogEventsRequest r) {
-            calls.add(r);
+        public PutLogEventsResponse putLogEvents(PutLogEventsRequest request) {
+            calls.add(request);
             return answer;
         }
 
@@ -60,7 +60,7 @@ class CloudWatchAccessLogTest {
         PutLogEventsRequest put = (PutLogEventsRequest) calls.get(1);
         assertThat(put.logGroupName()).isEqualTo("/bladebook-dev/access-log");
         assertThat(put.logStreamName()).isEqualTo("2026-11-17/api-coach/x");
-        assertThat(put.logEvents()).extracting(e -> e.timestamp())
+        assertThat(put.logEvents()).extracting(event -> event.timestamp())
                 .containsExactly(Instant.parse("2026-11-17T12:00:01Z").toEpochMilli(), Instant.parse("2026-11-17T12:00:02Z").toEpochMilli());
     }
 

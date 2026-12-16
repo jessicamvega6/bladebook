@@ -52,20 +52,20 @@ public final class CloudWatchAccessLog implements AccessLog.Sink {
         if (!created) {
             try {
                 logs.createLogStream(CreateLogStreamRequest.builder().logGroupName(group).logStreamName(stream).build());
-            } catch (ResourceAlreadyExistsException e) {
+            } catch (ResourceAlreadyExistsException error) {
                 // made by an earlier attempt
             }
             created = true;
         }
         // CloudWatch wants a batch in time order.
         List<InputLogEvent> events = lines.stream()
-                .sorted((a, b) -> a.at().compareTo(b.at()))
-                .map(l -> InputLogEvent.builder().timestamp(l.at().toEpochMilli()).message(l.json()).build())
+                .sorted((first, second) -> first.at().compareTo(second.at()))
+                .map(line -> InputLogEvent.builder().timestamp(line.at().toEpochMilli()).message(line.json()).build())
                 .toList();
-        PutLogEventsResponse r = logs.putLogEvents(PutLogEventsRequest.builder()
+        PutLogEventsResponse response = logs.putLogEvents(PutLogEventsRequest.builder()
                 .logGroupName(group).logStreamName(stream).logEvents(events).build());
-        if (r.rejectedLogEventsInfo() != null) {
-            throw new IllegalStateException("CloudWatch refused access-log lines: " + r.rejectedLogEventsInfo());
+        if (response.rejectedLogEventsInfo() != null) {
+            throw new IllegalStateException("CloudWatch refused access-log lines: " + response.rejectedLogEventsInfo());
         }
     }
 }
