@@ -63,7 +63,7 @@ function lpReminderWarning(first, o) {
 /** The fee and block settings, bound to `base` (auth.lpf at sign-up, profile.lpf on the profile). */
 function lpFields(base, signup) {
   const o = getPath(base), err = (state.ui.lpErr || {})[base] || {}, cur = state.profile.currency, pre = signup ? 'su-lp' : 'pf-lp';
-  const feeSub = 'Added once to a lesson that’s still unpaid after the number of days you set below. The family pays it with the lesson; you can waive the fee alone.';
+  const feeSub = 'Added once to a lesson that’s still unpaid after the number of days you set below. The family pays it with the lesson.';
   const feeCtl = signup
     ? `<div class="fieldset lp-choose${err.fee ? ' field--error' : ''}"><div class="label">Late-payment fee</div>
         ${SEG(['Charge a late-payment fee', 'No late-payment fee'], o.fee === true ? 0 : o.fee === false ? 1 : -1, 'lpFeePick', [base], { block: true })}
