@@ -867,6 +867,9 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 
 .bb .bk-share__retry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
 
+/* Batch 38: a late-payment fee, split out under the lesson. */
+.bb .pay-row__main .pay-fee { display: inline-flex; align-items: center; gap: 4px; color: var(--warning-text, var(--text-2)); font-weight: 600; }
+
 /* Family two-step sign-in (Batch 35), copied from the coach's (Batch 28): setup steps, the QR code and the setup key. */
 .bb .mfa-steps { display: flex; gap: 6px 14px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-3); }
 .bb .mfa-steps li { display: flex; align-items: center; gap: 6px; }
@@ -954,10 +957,10 @@ html, body { margin: 0; background: var(--sp-bg); }
 </style>
 </head>
 <body>
-<header class="sp-bar"><span>BladeBook client website · Harbor · My bookings</span><b>My bookings</b><span class="sp-bar__note">Redesigned from Forest ClientMyBookings: upcoming lessons by date with Cancel on each, a filter per skater, the repeating series with Change, and recent attendance. Mia’s Friday 8:30 is shared with Zoe O., waiting for Zoe’s family to answer (ADR-026): Grace sees only Zoe’s display name and the status, and can withdraw the invitation.</span><nav class="sp-bar__nav"><a href="book-result-resubmit.html">← 4 · Result after resubmitting</a><a href="index.html">All pages</a><a href="bookings-cancel.html">Cancel a lesson →</a></nav></header>
+<header class="sp-bar"><span>BladeBook client website · Harbor · My bookings</span><b>My bookings</b><span class="sp-bar__note">Redesigned from Forest ClientMyBookings: upcoming lessons by date with Cancel on each, a filter per skater, the repeating series with Change, and recent attendance. Mia’s Friday 8:30 is shared with Zoe O., waiting for Zoe’s family to answer (ADR-026): Grace sees only Zoe’s display name and the status, and can withdraw the invitation.</span><nav class="sp-bar__nav"><a href="book-calendar-late-fee-no-block.html">← 1 · Pick a day — late-payment fee, booking not paused</a><a href="index.html">All pages</a><a href="bookings-cancel.html">Cancel a lesson →</a></nav></header>
 <div class="sp-page"><div class="bb" data-layout="top"><div class="app app--family">
     <header class="nav"><a class="brand" href="home.html"><span class="brand__mark"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 3v9.2c0 1.6 1 2.7 2.7 3.2l5.6 1.7"/><path d="M4 20h16"/><path d="M6.5 20v-2"/><path d="M17.5 20v-2.3"/></svg></span><span class="brand__name">BladeBook</span></a>
-      <nav class="nav__items" aria-label="Main"><a class="nav__item" href="home.html"><span>Home</span></a><a class="nav__item" href="book-calendar.html"><span>Book a lesson</span></a><a class="nav__item is-active" href="bookings.html" aria-current="page"><span>My bookings</span></a><a class="nav__item" href="payments.html"><span>Payments</span></a><a class="nav__item" href="profile.html"><span>Profile</span></a></nav>
+      <nav class="nav__items" aria-label="Main"><a class="nav__item" href="home.html"><span>Home</span></a><a class="nav__item" href="book-calendar.html"><span>Book a lesson</span></a><a class="nav__item is-active" href="bookings.html" aria-current="page"><span>My bookings</span></a><a class="nav__item" href="payments-late-fee.html"><span>Payments</span></a><a class="nav__item" href="profile.html"><span>Profile</span></a></nav>
       <a class="nav__user" href="profile.html"><span class="avatar avatar--sm">GC</span><span class="nav__user-text"><b>Grace Chen</b><small>Guardian · 3 coaches</small></span></a></header>
     <main class="main"><div class="page page--narrow">
     <div class="phead"><div class="phead__text"><h1 class="h1">My bookings</h1><p class="lede">Lessons with all your coaches</p></div><div class="phead__actions"><a class="btn btn--primary" href="book-calendar.html"><svg class="ic " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Book a lesson</span></a></div></div>

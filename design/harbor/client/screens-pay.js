@@ -37,11 +37,13 @@ const PAY_CAD = { key: 'elise', name: 'Élise', full: 'Élise Tremblay', cur: 'C
 const US_ONLY = ['Venmo', 'Cash App'];
 
 const payUi = () => (state.ui.payPage ??= { ticked: [], reported: [], from: '' });
-const payMoney = (n, cur) => cur === 'CAD' ? `CA$${n}` : money(n);
+const payMoney = (n, cur) => cur === 'CAD' ? `CA$${n}` : n % 1 ? money2(n) : money(n);
 const payable = r => r.st === 'OWED' || r.st === 'PENDING';
 const payStatus = r => r.st === 'OWED' ? badge('Owed', 'warning') : r.st === 'PENDING' ? badge('Pending', 'neutral', 'clock')
   : r.st === 'REPORTED' ? badge('Reported paid', 'primary', 'check') : r.st === 'PAID' ? badge('Paid', 'success', 'check') : badge('Waived', 'neutral');
-const payRowsFor = c => (PAY_ROWS[c.key] || []).map(r => payUi().reported.includes(r.id) ? { ...r, st: 'REPORTED', via: payUi().via, at: 'Oct 14' } : r);
+const payRowsFor = c => payLateRows(c, PAY_ROWS[c.key] || []).map(r => payUi().reported.includes(r.id) ? { ...r, st: 'REPORTED', via: payUi().via, at: 'Oct 14' } : r);
+/** What a lesson is owed at: its price plus any late-payment fee (Batch 38; Late-Payment Fee.md d27). */
+const payAmt = r => r.price + (r.fee || 0);
 
 function payRow(r, c) {
   const ticked = payUi().ticked.includes(r.id);
@@ -49,16 +51,16 @@ function payRow(r, c) {
     : r.st === 'PAID' ? `Coach ${esc(c.name)} marked it paid` : r.st === 'WAIVED' ? `Coach ${esc(c.name)} waived it` : esc(r.sub || '');
   return `<div class="pay-row${payable(r) ? '' : ' pay-row--done'}${ticked ? ' is-on' : ''}">
     <span class="pay-row__tick">${payable(r) ? `<input type="checkbox" class="check__input" aria-label="Pay for ${esc(r.who)}’s lesson on ${dDow(r.iso)}"${ticked ? ' checked' : ''} data-act="payTick" data-arg='${esc(JSON.stringify([r.id]))}'>` : ''}</span>
-    <span class="pay-row__main"><b>${esc(r.who)} · ${dDow(r.iso)} · ${fmtT(r.t)}</b><small>${sub}</small></span>
+    <span class="pay-row__main"><b>${esc(r.who)} · ${dDow(r.iso)} · ${fmtT(r.t)}</b><small>${sub}</small>${payFeeLine(r, c)}</span>
     <span class="pay-row__status">${payStatus(r)}</span>
-    <span class="pay-row__amt money">${payMoney(r.price, c.cur)}</span>
+    <span class="pay-row__amt money">${payAmtCell(r, c)}</span>
   </div>`;
 }
 
 function paySection(c) {
   const rows = payRowsFor(c), open = rows.filter(payable), done = rows.filter(r => !payable(r));
-  const ticked = open.filter(r => payUi().ticked.includes(r.id)), total = ticked.reduce((s, r) => s + r.price, 0);
-  const owed = rows.filter(r => r.st === 'OWED').reduce((s, r) => s + r.price, 0);
+  const ticked = open.filter(r => payUi().ticked.includes(r.id)), total = ticked.reduce((s, r) => s + payAmt(r), 0);
+  const owed = rows.filter(r => r.st === 'OWED').reduce((s, r) => s + payAmt(r), 0);
   return card(`
     <div class="pay-sec__head"><div>${avatar(initials(c.full), '')}<div><h2 class="h2">Coach ${esc(c.full)}</h2>
       <small class="muted">Owed ${payMoney(owed, c.cur)}${rows.some(r => r.st === 'PENDING') ? ' · plus pending' : ''} · ${c.notice}-hour notice period</small></div></div></div>
@@ -81,7 +83,7 @@ SCREENS.payments = () => {
 MODALS.payOptions = m => {
   const c = m.cad ? PAY_CAD : PAY_COACHES.find(x => x.key === m.coach);
   const rows = m.cad ? [{ who: 'Mia', iso: '2026-10-13', price: 55 }, { who: 'Mia', iso: '2026-10-06', price: 55 }] : payRowsFor(c).filter(r => payUi().ticked.includes(r.id));
-  const total = rows.reduce((s, r) => s + r.price, 0), amt = payMoney(total, c.cur);
+  const total = rows.reduce((s, r) => s + payAmt(r), 0), amt = payMoney(total, c.cur);
   const apps = c.apps.filter(([t]) => c.cur !== 'CAD' || !US_ONLY.includes(t));
   return `
   <h2 class="h2">Pay Coach ${esc(c.name)} ${amt}</h2>

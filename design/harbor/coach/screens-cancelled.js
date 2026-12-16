@@ -13,7 +13,7 @@ const CANCEL_PAGE = 50;
 const cancelsIn = (from, to) => (state.cancels || []).filter(c => c.iso >= from && c.iso <= to);
 /** A family's late cancellation, shaped like a Payments row (the lesson it was has gone). */
 const mpLateCancels = (from, to) => cancelsIn(from, to).filter(c => c.late)
-  .map(c => ({ id: c.id, k: -1, sid: c.sid, status: 'LATE_CANCEL', pay: c.pay, paidBy: c.paidBy, price: c.price, iso: c.iso, t: c.t, len: c.len, lesson: null, lateCancel: c }));
+  .map(c => ({ id: c.id, k: -1, sid: c.sid, status: 'LATE_CANCEL', pay: c.pay, paidBy: c.paidBy, price: c.price, fee: c.fee, feeWaived: c.feeWaived, iso: c.iso, t: c.t, len: c.len, lesson: null, lateCancel: c }));
 const lateCancelSub = c => `<small class="mp-sub">Cancelled ${esc(c.at)} · ${esc(c.notice)} notice</small>`;
 
 /** Attendance | Cancelled, beside the date range. */

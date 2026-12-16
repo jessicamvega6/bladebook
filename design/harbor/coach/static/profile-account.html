@@ -885,6 +885,18 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
   .bb .os-btns .btn { width: 100%; justify-content: center; }
 }
 
+/* Batch 38: the late-payment fee settings, its split amount and waive link on Payments. */
+.bb .lp-fields { display: flex; flex-direction: column; gap: 14px; }
+.bb .lp-signup .lp-fields { margin-top: 6px; }
+.bb .lp-preview { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px; background: var(--primary-tint); border: 1px solid var(--primary-border); font-size: 14px; color: var(--text); }
+.bb .lp-preview__label { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--primary-soft-text); }
+.bb .lp-preview p { margin: 0; }
+.bb .lp-preview p small { display: block; color: var(--text-3); font-size: 12px; }
+.bb .lp-preview--none { flex-direction: row; align-items: center; background: var(--surface-2); border-color: var(--border); color: var(--text-2); }
+.bb td.money .mp-sub { font-weight: 400; white-space: nowrap; }
+.bb .lp-waive { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; }
+.bb .lp-head { margin: 10px 0 2px; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+
 /* Two-step sign-in (Batch 28): setup steps, the QR code and the setup key. */
 .bb .mfa-steps { display: flex; gap: 6px 14px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-3); }
 .bb .mfa-steps li { display: flex; align-items: center; gap: 6px; }
@@ -958,7 +970,7 @@ html, body { margin: 0; background: var(--sp-bg); }
 </style>
 </head>
 <body>
-<header class="sp-bar"><span>BladeBook coach website · Harbor · Profile</span><b>Profile — account</b><span class="sp-bar__note">New: login email, password change through Cognito, the rinkside app, and Log out.</span><nav class="sp-bar__nav"><a href="profile-payments-verify.html">← Profile — switching a payment type back on</a><a href="index.html">All pages</a><a href="profile-account-mfa-on.html">Profile — account, two-step sign-in on →</a></nav></header>
+<header class="sp-bar"><span>BladeBook coach website · Harbor · Profile</span><b>Profile — account</b><span class="sp-bar__note">New: login email, password change through Cognito, the rinkside app, and Log out.</span><nav class="sp-bar__nav"><a href="profile-payments-verify.html">← Profile — switching a payment type back on</a><a href="index.html">All pages</a><a href="profile-payments-late-fee-only.html">Profile — late-payment fee on, booking not paused →</a></nav></header>
 <div class="sp-page"><div class="bb" data-layout="top"><div class="app app--coach">
     <header class="nav"><a class="brand" href="today-code-pending.html"><span class="brand__mark"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 3v9.2c0 1.6 1 2.7 2.7 3.2l5.6 1.7"/><path d="M4 20h16"/><path d="M6.5 20v-2"/><path d="M17.5 20v-2.3"/></svg></span><span class="brand__name">BladeBook</span></a>
       <nav class="nav__items" aria-label="Main"><a class="nav__item" href="today-code-pending.html"><span>Today</span></a><a class="nav__item" href="calendar-week.html"><span>Calendar</span></a><a class="nav__item" href="schedule-hub.html"><span>Schedule</span></a><a class="nav__item" href="students.html"><span>Students</span><span class="navcount">3</span></a><a class="nav__item" href="lessons-cancelled.html"><span>Lessons</span></a><a class="nav__item" href="payments-late-cancel.html"><span>Payments</span></a><a class="nav__item is-active" href="profile-details.html" aria-current="page"><span>Profile</span></a></nav>
