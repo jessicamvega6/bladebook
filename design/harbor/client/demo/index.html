@@ -867,6 +867,9 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 
 .bb .bk-share__retry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
 
+/* Batch 38: a late-payment fee, split out under the lesson. */
+.bb .pay-row__main .pay-fee { display: inline-flex; align-items: center; gap: 4px; color: var(--warning-text, var(--text-2)); font-weight: 600; }
+
 /* Family two-step sign-in (Batch 35), copied from the coach's (Batch 28): setup steps, the QR code and the setup key. */
 .bb .mfa-steps { display: flex; gap: 6px 14px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-3); }
 .bb .mfa-steps li { display: flex; align-items: center; gap: 6px; }
@@ -1754,7 +1757,26 @@ function freshProfile() {
     payKept: { onCashapp: true },   // types switched off with a handle kept: switching back on asks the coach to verify it
     sport: 'Figure skating', rinkPlan: 'percent',   // rink terms: one reading of Q_Rink-Fees.md (15% of gross, or $500 a month)
     emails: [{ addr: 'lessons@danawhitfieldskating.com', note: 'Current · confirmed' }, { addr: 'dana.whitfield@gmail.com', note: 'Your login email · verified' }],
+    // Late payments (Batch 38, ADR-035; Late-Payment Fee.md, Prevent Booking.md d22–d26): the fee and the booking block
+    // are separate switches; with both on they share one days field. Amounts and days are strings, as typed.
+    lpf: { fee: true, amt: '10', feeDays: '7', block: true, blockDays: '7' },
   };
+}
+
+/* ================= late payments (Batch 38) ================= */
+/** Money with cents, for late-payment amounts: "$60.00" (Late-Payment Fee.md d29). */
+const money2 = n => '$' + Number(n).toFixed(2);
+/** "$10" for a whole amount, "$10.50" otherwise, as the families' warnings write it (d21). */
+const moneyShort = n => Number(n) % 1 ? money2(n) : '$' + Number(n);
+/** "$60.00 ($50.00 + $10.00 late-payment fee)" (d29). */
+const feeSplit = (price, fee) => `${money2(price + fee)} (${money2(price)} + ${money2(fee)} late-payment fee)`;
+/** What families are told on the booking page, or '' when neither setting is on (Late-Payment Fee.md d21, d24;
+    Prevent Booking.md d28). first is the coach's first name. */
+function latePayWarning(first, lpf) {
+  if (!lpf) return '';
+  const fee = lpf.fee && +lpf.amt > 0 && +lpf.feeDays > 0, block = lpf.block && +(lpf.fee ? lpf.feeDays : lpf.blockDays) > 0;
+  if (fee) return `Lessons unpaid ${plural(+lpf.feeDays, 'day')} after they end have a ${moneyShort(lpf.amt)} late-payment fee${block ? `, and booking with ${first} pauses until they’re paid` : ''}.`;
+  return block ? `Unpaid balances will pause booking with ${first}.` : '';
 }
 
 
@@ -2586,7 +2608,7 @@ const bkNotice = l => coachById(lcoach(l)).notice || NOTICE_H;
 /** After a family cancels: the coach is told only when a lesson was inside the notice period (ADR-009 d9, owner 2026-10-12). */
 const bkToldLate = (lessons, coach) => lessons.some(l => bkInsideNotice(l)) ? ` Coach ${coachById(coach).first} has been told, because it’s a late cancellation.` : '';
 /** The selected coach's cancellation notice period, shown on both booking pages (owner, 2026-10-13). */
-const bkNoticeHelp = c => help(`Cancelling with Coach ${esc(c.first)}`, `Coach ${esc(c.first)} asks for ${c.notice || NOTICE_H} hours’ notice. Cancelling later than that may be charged.`);
+const bkNoticeHelp = c => help(`Cancelling with Coach ${esc(c.first)}`, `Coach ${esc(c.first)} asks for ${c.notice || NOTICE_H} hours’ notice. Cancelling later than that may be charged.`) + bkLatePayHelp(c);
 const bkInsideNotice = l => { const m = bkMinutesUntil(l.iso, l.t); return m > 0 && m < bkNotice(l) * 60; };
 const bkSortT = list => list.slice().sort((a, b) => (a.iso + String(a.t).padStart(4, '0')).localeCompare(b.iso + String(b.t).padStart(4, '0')));
 /** Picks grouped by coach, in the family's coach order. */
@@ -3282,6 +3304,35 @@ PRESETS.push(
 );
 
 ;
+/* The late-payment fee on the family website (Batch 38; FeatureDecriptions/Late-Payment Fee.md, owner 2026-12-14;
+   spec docs/specs/mvp/late-payment-fee.md §3.2 and §5).
+   - Booking pages: the coach's warning, beside the cancellation notice, in the owner's words (d21; d24 with the block
+     off). A coach with neither switched on shows nothing (scenario 5.5): Coach Ben, here.
+   - Payments: a late lesson is owed as one amount, shown split out, "$60.00 ($50.00 + $10.00 late-payment fee)"
+     (d29); ticking it adds the whole amount. A family's own report doesn't stop the fee (d36), so a reported lesson can
+     carry one too. No email is sent when a fee is added (d6).
+   Static designs (today is Wed, Oct 14): a lesson that ended by Oct 6 and is still unpaid has its fee. */
+
+/** The coach's late-payment warning for the booking pages, or '' when the coach has neither setting on. */
+const bkLatePayHelp = c => { const w = latePayWarning(c.first, c.lpf); return w ? help(`Paying Coach ${esc(c.first)}`, esc(w)) : ''; };
+
+/** The Pay page's amount: split out when a late-payment fee was added. */
+const payAmtCell = (r, c) => r.fee ? money2(payAmt(r)) : payMoney(r.price, c.cur);
+/** Under the lesson: "$60.00 ($50.00 + $10.00 late-payment fee)" (d29). */
+const payFeeLine = (r, c) => r.fee ? `<small class="pay-fee">${ic('clock', 12)} ${feeSplit(r.price, r.fee)}</small>` : '';
+/** With ui.payPage.lateFees, Coach Dana's late lessons carry their fee: Mia's Oct 5 lesson, reported paid but not yet
+    confirmed (d36), and Noah's Sep 28 lesson. */
+const payLateRows = (c, rows) => !payUi().lateFees || c.key !== 'dana' ? rows
+  : [...rows.map(r => r.id === 'd6' ? { ...r, fee: 10 } : r), { id: 'd9', who: 'Noah', iso: '2026-09-28', t: 960, price: 50, st: 'OWED', sub: 'Present', fee: 10 }];
+
+PRESETS.push(
+  { id: 'ClientBookLateFee', file: 'book-calendar-late-fee', group: 'Book a lesson', title: '1 · Pick a day — Coach Dana’s late-payment fee', note: 'New 2026-12-16 (Batch 38; Late-Payment Fee.md d13, d21, scenario 5.1). Coach Dana has the fee and the booking pause on, at $10 and 7 days, so every family is told beside the cancellation notice: “Lessons unpaid 7 days after they end have a $10 late-payment fee, and booking with Dana pauses until they’re paid.” Coach Ben has neither, so his pages say nothing (5.5).', setup: st => { st.screen = 'book'; } },
+  { id: 'ClientBookLateFeeNoBlock', file: 'book-calendar-late-fee-no-block', group: 'Book a lesson', title: '1 · Pick a day — late-payment fee, booking not paused', note: 'New 2026-12-16 (Batch 38; d24, scenario 5.2). With the booking pause off, the warning drops its last clause: “Lessons unpaid 7 days after they end have a $10 late-payment fee.”', setup: st => { st.screen = 'book'; st.profile.lpf = { ...st.profile.lpf, block: false, blockDays: '' }; } },
+  { id: 'ClientPayLateFee', file: 'payments-late-fee', group: 'Payments', title: 'Payments — a lesson with a late-payment fee', note: 'New 2026-12-16 (Batch 38; d27, d29, d36, scenario 3.2). Noah’s Sep 28 lesson was still unpaid 7 days after it ended, so it’s owed as $60.00, shown split out. Mia’s Oct 5 lesson has its fee too: the family reported it paid, but Coach Dana hadn’t confirmed it by then. No email is sent when a fee is added.', setup: st => { st.screen = 'payments'; st.ui.payPage = { ticked: [], reported: [], lateFees: true }; } },
+  { id: 'ClientPayLateFeeTicked', file: 'payments-late-fee-ticked', group: 'Payments', title: 'Payments — a late lesson ticked', note: 'New 2026-12-16 (Batch 38; scenario 3.2). Ticking Noah’s late lesson adds its whole $60.00 to the total: the lesson and its fee are paid together.', setup: st => { st.screen = 'payments'; st.ui.payPage = { ticked: ['d9', 'd1'], reported: [], lateFees: true }; } },
+);
+
+;
 /* Family two-step sign-in: multi-factor authentication (MFA) with an authenticator app (Batch 35; ADR-MASTER §2, amended
    2026-12-03). Copied from the coach's (coach/screens-profile-mfa.js, Batch 28): a Signing in card on Profile, the same
    three setup steps, and turning it off. The code at log-in is client/screens-other-side.js's login-code page, which now
@@ -3505,11 +3556,13 @@ const PAY_CAD = { key: 'elise', name: 'Élise', full: 'Élise Tremblay', cur: 'C
 const US_ONLY = ['Venmo', 'Cash App'];
 
 const payUi = () => (state.ui.payPage ??= { ticked: [], reported: [], from: '' });
-const payMoney = (n, cur) => cur === 'CAD' ? `CA$${n}` : money(n);
+const payMoney = (n, cur) => cur === 'CAD' ? `CA$${n}` : n % 1 ? money2(n) : money(n);
 const payable = r => r.st === 'OWED' || r.st === 'PENDING';
 const payStatus = r => r.st === 'OWED' ? badge('Owed', 'warning') : r.st === 'PENDING' ? badge('Pending', 'neutral', 'clock')
   : r.st === 'REPORTED' ? badge('Reported paid', 'primary', 'check') : r.st === 'PAID' ? badge('Paid', 'success', 'check') : badge('Waived', 'neutral');
-const payRowsFor = c => (PAY_ROWS[c.key] || []).map(r => payUi().reported.includes(r.id) ? { ...r, st: 'REPORTED', via: payUi().via, at: 'Oct 14' } : r);
+const payRowsFor = c => payLateRows(c, PAY_ROWS[c.key] || []).map(r => payUi().reported.includes(r.id) ? { ...r, st: 'REPORTED', via: payUi().via, at: 'Oct 14' } : r);
+/** What a lesson is owed at: its price plus any late-payment fee (Batch 38; Late-Payment Fee.md d27). */
+const payAmt = r => r.price + (r.fee || 0);
 
 function payRow(r, c) {
   const ticked = payUi().ticked.includes(r.id);
@@ -3517,16 +3570,16 @@ function payRow(r, c) {
     : r.st === 'PAID' ? `Coach ${esc(c.name)} marked it paid` : r.st === 'WAIVED' ? `Coach ${esc(c.name)} waived it` : esc(r.sub || '');
   return `<div class="pay-row${payable(r) ? '' : ' pay-row--done'}${ticked ? ' is-on' : ''}">
     <span class="pay-row__tick">${payable(r) ? `<input type="checkbox" class="check__input" aria-label="Pay for ${esc(r.who)}’s lesson on ${dDow(r.iso)}"${ticked ? ' checked' : ''} data-act="payTick" data-arg='${esc(JSON.stringify([r.id]))}'>` : ''}</span>
-    <span class="pay-row__main"><b>${esc(r.who)} · ${dDow(r.iso)} · ${fmtT(r.t)}</b><small>${sub}</small></span>
+    <span class="pay-row__main"><b>${esc(r.who)} · ${dDow(r.iso)} · ${fmtT(r.t)}</b><small>${sub}</small>${payFeeLine(r, c)}</span>
     <span class="pay-row__status">${payStatus(r)}</span>
-    <span class="pay-row__amt money">${payMoney(r.price, c.cur)}</span>
+    <span class="pay-row__amt money">${payAmtCell(r, c)}</span>
   </div>`;
 }
 
 function paySection(c) {
   const rows = payRowsFor(c), open = rows.filter(payable), done = rows.filter(r => !payable(r));
-  const ticked = open.filter(r => payUi().ticked.includes(r.id)), total = ticked.reduce((s, r) => s + r.price, 0);
-  const owed = rows.filter(r => r.st === 'OWED').reduce((s, r) => s + r.price, 0);
+  const ticked = open.filter(r => payUi().ticked.includes(r.id)), total = ticked.reduce((s, r) => s + payAmt(r), 0);
+  const owed = rows.filter(r => r.st === 'OWED').reduce((s, r) => s + payAmt(r), 0);
   return card(`
     <div class="pay-sec__head"><div>${avatar(initials(c.full), '')}<div><h2 class="h2">Coach ${esc(c.full)}</h2>
       <small class="muted">Owed ${payMoney(owed, c.cur)}${rows.some(r => r.st === 'PENDING') ? ' · plus pending' : ''} · ${c.notice}-hour notice period</small></div></div></div>
@@ -3549,7 +3602,7 @@ SCREENS.payments = () => {
 MODALS.payOptions = m => {
   const c = m.cad ? PAY_CAD : PAY_COACHES.find(x => x.key === m.coach);
   const rows = m.cad ? [{ who: 'Mia', iso: '2026-10-13', price: 55 }, { who: 'Mia', iso: '2026-10-06', price: 55 }] : payRowsFor(c).filter(r => payUi().ticked.includes(r.id));
-  const total = rows.reduce((s, r) => s + r.price, 0), amt = payMoney(total, c.cur);
+  const total = rows.reduce((s, r) => s + payAmt(r), 0), amt = payMoney(total, c.cur);
   const apps = c.apps.filter(([t]) => c.cur !== 'CAD' || !US_ONLY.includes(t));
   return `
   <h2 class="h2">Pay Coach ${esc(c.name)} ${amt}</h2>

@@ -183,7 +183,26 @@ function freshProfile() {
     payKept: { onCashapp: true },   // types switched off with a handle kept: switching back on asks the coach to verify it
     sport: 'Figure skating', rinkPlan: 'percent',   // rink terms: one reading of Q_Rink-Fees.md (15% of gross, or $500 a month)
     emails: [{ addr: 'lessons@danawhitfieldskating.com', note: 'Current · confirmed' }, { addr: 'dana.whitfield@gmail.com', note: 'Your login email · verified' }],
+    // Late payments (Batch 38, ADR-035; Late-Payment Fee.md, Prevent Booking.md d22–d26): the fee and the booking block
+    // are separate switches; with both on they share one days field. Amounts and days are strings, as typed.
+    lpf: { fee: true, amt: '10', feeDays: '7', block: true, blockDays: '7' },
   };
+}
+
+/* ================= late payments (Batch 38) ================= */
+/** Money with cents, for late-payment amounts: "$60.00" (Late-Payment Fee.md d29). */
+const money2 = n => '$' + Number(n).toFixed(2);
+/** "$10" for a whole amount, "$10.50" otherwise, as the families' warnings write it (d21). */
+const moneyShort = n => Number(n) % 1 ? money2(n) : '$' + Number(n);
+/** "$60.00 ($50.00 + $10.00 late-payment fee)" (d29). */
+const feeSplit = (price, fee) => `${money2(price + fee)} (${money2(price)} + ${money2(fee)} late-payment fee)`;
+/** What families are told on the booking page, or '' when neither setting is on (Late-Payment Fee.md d21, d24;
+    Prevent Booking.md d28). first is the coach's first name. */
+function latePayWarning(first, lpf) {
+  if (!lpf) return '';
+  const fee = lpf.fee && +lpf.amt > 0 && +lpf.feeDays > 0, block = lpf.block && +(lpf.fee ? lpf.feeDays : lpf.blockDays) > 0;
+  if (fee) return `Lessons unpaid ${plural(+lpf.feeDays, 'day')} after they end have a ${moneyShort(lpf.amt)} late-payment fee${block ? `, and booking with ${first} pauses until they’re paid` : ''}.`;
+  return block ? `Unpaid balances will pause booking with ${first}.` : '';
 }
 
 

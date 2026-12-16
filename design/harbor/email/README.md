@@ -26,7 +26,9 @@ Edit `templates.mjs`, then rebuild. Don't edit `ses/` or `static/` by hand.
 An email marked `designOnly: true` is drawn in the gallery (labelled *Design only, not deployed*) but never
 written to `ses/`, so `infra/lib/email.ts` doesn't deploy it. Use it for the next version of an email whose data the
 backend doesn't send yet: `payment-reminder-batch34` is the payment reminder with Batch 34's Pay button, which needs
-`payUrl`.
+`payUrl`. Batch 38 adds three: `payment-reminder-batch38` and `payment-reminder-batch38-no-block`, that reminder
+with the late-payment fee warned in advance (`lateWarning`, `feeOn`, `blockOn`, `lateFee`, `lateDate`), and
+`coach-unpaid-weekly-batch38`, the weekly list with each fee split out (`feeSplit`).
 
 ## The emails
 
