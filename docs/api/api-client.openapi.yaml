@@ -662,7 +662,7 @@ components:
             $ref: "#/components/schemas/InvitationDateDto"
         inviteId:
           type: string
-        invitedByName:
+        inviterName:
           type: string
         inviterSkater:
           type: string
