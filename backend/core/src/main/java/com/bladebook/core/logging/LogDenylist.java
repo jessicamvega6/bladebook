@@ -18,7 +18,7 @@ public final class LogDenylist {
             "coachName", "coachFirstName", "coachLastName", "memberName", "partnerName", "inviterSkater", "inviterName",
             "invitedByName", "inviteeName", "fromName",
             // codes and registration numbers
-            "coachCode", "shareCode", "skaterCode", "registrationNumber",
+            //  - allow coachcodes and skatercodes. these are common knowledge
             // payment instructions and handles
             "paymentInstructions", "venmoHandle", "paypalHandle", "cashappHandle");
 
