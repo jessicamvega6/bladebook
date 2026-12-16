@@ -135,9 +135,9 @@ public final class EventConsumers {
                 if (event != Event.ScheduleChanged) {
                     throw new IllegalArgumentException("only consumer-schedule-change reconciles");
                 }
-                return reconcile(coach, requestId);
+                return reconcile(coach);
             }
-            return handle(event, r, requestId);
+            return runRecord(event, r);
         } finally {
             RequestIds.end();
         }
@@ -158,8 +158,8 @@ public final class EventConsumers {
         return n.has(RequestIdStamp.ATTRIBUTE) ? n.get(RequestIdStamp.ATTRIBUTE).asString() : null;
     }
 
-    private Outcome handle(Event event, TableRecord r, String requestId) {
-        AccessLog.begin(requestId, null);
+    private Outcome runRecord(Event event, TableRecord r) {
+        AccessLog.begin(RequestIds.current(), null); // the correlation ID, so one query finds the request's lines too
         RuntimeException failure = null;
         try {
             Outcome o;
@@ -204,9 +204,9 @@ public final class EventConsumers {
      * command (ADR-MASTER section 19): settles the coach's stuck batches, then writes any difference as a {@code RECONCILE}
      * batch. Its access-log line is the schedule change's.
      */
-    Outcome reconcile(String coachId, String requestId) {
+    Outcome reconcile(String coachId) {
         AccessContext ctx = new AccessContext(coachId);
-        AccessLog.begin(requestId, null);
+        AccessLog.begin(RequestIds.current(), null);
         AccessLog.Ids ids = new AccessLog.Ids().add("coachId", coachId);
         RuntimeException failure = null;
         try {

@@ -115,7 +115,8 @@ class EventConsumersTest {
                 record("REMOVE", "COACH#" + coachId, "STUDENT#s1", null, student(coachId, "PENDING")), "req-9"))
                 .hasMessageContaining("not accepted");
         // Marked failed: it may have read these fields before failing, or none of them (2026-11-23).
-        assertThat(log.only("StudentChanged:failed").requestId()).isEqualTo("req-9");
+        // A removal carries no requestId, so the line has the run's own correlation ID (Batch 32b).
+        assertThat(log.only("StudentChanged:failed").requestId()).isEqualTo("bladebook-dev-consumer-student-link:req-9");
     }
 
     @Test
@@ -180,7 +181,7 @@ class EventConsumersTest {
         AccessLog.Line line = log.only("StudentChanged");
         assertThat(line.role()).isEqualTo("consumer");
         assertThat(line.actor()).isEqualTo("bladebook-dev-consumer-student-link");
-        assertThat(line.requestId()).isEqualTo("req-1");
+        assertThat(line.requestId()).isEqualTo("bladebook-dev-consumer-student-link:req-1"); // a removal: the run's own ID
         assertThat(line.ids()).isEqualTo(Map.of("coachId", java.util.Set.of(coachId), "studentId", java.util.Set.of("s1"),
                 "clientId", java.util.Set.of("f1")));
         assertThat(line.fields()).containsExactly("clientEmail", "clientName", "studentName");
@@ -296,6 +297,7 @@ class EventConsumersTest {
         var link = f.clients.forSetup().getItem(b -> b.tableName(f.table).consistentRead(true).key(Map.of(
                 "PK", AttributeValue.fromS("CLIENT#f1"), "SK", AttributeValue.fromS("STUDENT#" + coachId + "#s1")))).item();
         assertThat(link.get("requestId").s()).isEqualTo("api-req-7");
+        assertThat(log.only("StudentChanged").requestId()).isEqualTo("api-req-7"); // the access log line too
         assertThat(RequestIds.current()).isNull(); // ended with the run
     }
 
