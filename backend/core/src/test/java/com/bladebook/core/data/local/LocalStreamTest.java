@@ -24,38 +24,39 @@ class LocalStreamTest {
 
     @Test
     void offItRecordsNothing() {
-        LocalStream s = f.clients.localStream();
-        f.clients.forSetup().putItem(b -> b.tableName(f.table).item(item("COACH#a", "X")));
-        assertThat(s.drain()).isEmpty();
+        LocalStream stream = f.clients.localStream();
+        f.clients.forSetup().putItem(request -> request.tableName(f.table).item(item("COACH#a", "X")));
+        assertThat(stream.drain()).isEmpty();
     }
 
     @Test
     void onItRecordsEachWriteOnceInOrder() {
-        LocalStream s = f.clients.localStream();
-        s.switchOn();
+        LocalStream stream = f.clients.localStream();
+        stream.switchOn();
         var db = f.clients.forSetup();
-        db.putItem(b -> b.tableName(f.table).item(item("COACH#a", "ONE")));
-        db.updateItem(b -> b.tableName(f.table).key(item("COACH#a", "ONE")).updateExpression("SET x = :x")
+        db.putItem(request -> request.tableName(f.table).item(item("COACH#a", "ONE")));
+        db.updateItem(request -> request.tableName(f.table).key(item("COACH#a", "ONE")).updateExpression("SET x = :x")
                 .expressionAttributeValues(Map.of(":x", AttributeValue.fromS("y"))));
-        db.transactWriteItems(b -> b.transactItems(TransactWriteItem.builder().put(Put.builder().tableName(f.table).item(item("COACH#a", "TWO")).build()).build()));
-        db.deleteItem(b -> b.tableName(f.table).key(item("COACH#a", "TWO")));
-        assertThat(s.drain()).containsExactly(new LocalStream.Key("COACH#a", "ONE"), new LocalStream.Key("COACH#a", "TWO"));
-        assertThat(s.drain()).isEmpty();
+        db.transactWriteItems(request -> request.transactItems(TransactWriteItem.builder().put(Put.builder().tableName(f.table).item(item("COACH#a", "TWO")).build()).build()));
+        db.deleteItem(request -> request.tableName(f.table).key(item("COACH#a", "TWO")));
+        assertThat(stream.drain()).containsExactly(new LocalStream.Key("COACH#a", "ONE"), new LocalStream.Key("COACH#a", "TWO"));
+        assertThat(stream.drain()).isEmpty();
     }
 
     @Test
     void aRefusedWriteIsntRecorded() {
-        LocalStream s = f.clients.localStream();
-        s.switchOn();
-        assertThatThrownBy(() -> f.clients.forSetup().putItem(b -> b.tableName(f.table).item(item("COACH#a", "ONE"))
+        LocalStream stream = f.clients.localStream();
+        stream.switchOn();
+        assertThatThrownBy(() -> f.clients.forSetup().putItem(request -> request.tableName(f.table).item(item("COACH#a", "ONE"))
                 .conditionExpression("attribute_exists(PK)"))).isInstanceOf(ConditionalCheckFailedException.class);
-        assertThat(s.drain()).isEmpty();
+        assertThat(stream.drain()).isEmpty();
     }
 
     @Test
     void readsPassStraightThrough() {
-        f.clients.forSetup().putItem(b -> b.tableName(f.table).item(item("COACH#a", "ONE")));
-        assertThat(f.clients.forSetup().getItem(b -> b.tableName(f.table).key(item("COACH#a", "ONE"))).item()).containsKey("PK");
+        f.clients.forSetup().putItem(request -> request.tableName(f.table).item(item("COACH#a", "ONE")));
+        assertThat(f.clients.forSetup().getItem(request -> request.tableName(f.table).key(item("COACH#a", "ONE"))).item())
+                .containsKey("PK");
     }
 
     @Test
@@ -66,23 +67,23 @@ class LocalStreamTest {
         seat.put("startTime", AttributeValue.fromS("06:00"));
         seat.put("studentId", AttributeValue.fromS("s1"));
         seat.put("seatStatus", AttributeValue.fromS("CHECKED_IN"));
-        db.putItem(b -> b.tableName(f.table).item(seat));
+        db.putItem(request -> request.tableName(f.table).item(seat));
         Map<String, AttributeValue> paid = new java.util.HashMap<>(seat);
         paid.put("SK", AttributeValue.fromS("SEAT#2026-11-16#06:30#s2"));
         paid.put("startTime", AttributeValue.fromS("06:30"));
         paid.put("studentId", AttributeValue.fromS("s2"));
         paid.put("seatStatus", AttributeValue.fromS("BOOKED"));
         paid.put("paymentStatus", AttributeValue.fromS("PAID"));
-        db.putItem(b -> b.tableName(f.table).item(paid));
+        db.putItem(request -> request.tableName(f.table).item(paid));
 
         assertThat(LocalTable.backfillSeatIndexes(db, f.table)).isEqualTo(2);
-        var a = db.getItem(b -> b.tableName(f.table).key(item("COACH#c1", "SEAT#2026-11-16#06:00#s1"))).item();
-        assertThat(a.get("GSI2PK").s()).isEqualTo("DATE#2026-11-16");
-        assertThat(a.get("GSI2SK").s()).isEqualTo("COACH#c1#06:00");
-        assertThat(a.get("GSI3SK").s()).isEqualTo("UNPAID#2026-11-16#s1");
-        assertThat(a).containsKeys("confirmationSent", "paymentReminderSent");
-        var b2 = db.getItem(b -> b.tableName(f.table).key(item("COACH#c1", "SEAT#2026-11-16#06:30#s2"))).item();
-        assertThat(b2).containsKey("GSI2PK").doesNotContainKey("GSI3PK").doesNotContainKey("paymentReminderSent");
+        var checkedIn = db.getItem(request -> request.tableName(f.table).key(item("COACH#c1", "SEAT#2026-11-16#06:00#s1"))).item();
+        assertThat(checkedIn.get("GSI2PK").s()).isEqualTo("DATE#2026-11-16");
+        assertThat(checkedIn.get("GSI2SK").s()).isEqualTo("COACH#c1#06:00");
+        assertThat(checkedIn.get("GSI3SK").s()).isEqualTo("UNPAID#2026-11-16#s1");
+        assertThat(checkedIn).containsKeys("confirmationSent", "paymentReminderSent");
+        var paidSeat = db.getItem(request -> request.tableName(f.table).key(item("COACH#c1", "SEAT#2026-11-16#06:30#s2"))).item();
+        assertThat(paidSeat).containsKey("GSI2PK").doesNotContainKey("GSI3PK").doesNotContainKey("paymentReminderSent");
         assertThat(LocalTable.backfillSeatIndexes(db, f.table)).isZero(); // safe every start
     }
 }
