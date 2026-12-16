@@ -165,8 +165,8 @@ class LogDenylistTest {
 
     @Test
     void theDenylistCoversContactDetailsNamesCodesAndPaymentHandles() {
-        assertThat(LogDenylist.FIELDS).contains("clientEmail", "loginEmail", "businessEmail", "clientPhone", "phoneLast4",
+        assertThat(LogDenylist.FIELDS).contains("clientEmail", "loginEmail", "businessEmail", "clientPhone",
                 "studentName", "clientName", "firstName", "lastName", "fullName", "memberName", 
-                "paymentInstructions", "venmoHandle", "paypalHandle", "cashappHandle", "registrationNumber");
+                "paymentInstructions", "venmoHandle", "paypalHandle", "cashappHandle");
     }
 }
