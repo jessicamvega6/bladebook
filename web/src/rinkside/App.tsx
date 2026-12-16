@@ -40,15 +40,17 @@ type Sheet =
   | { kind: 'contact'; l: RinkLesson; s: RinkSkater; contact: Contact | null; error: string }
   | { kind: 'cancel'; l: RinkLesson; hold: boolean; error: string; busy: boolean };
 
-const recorded = (s: RinkSkater) => s.status === 'CHECKED_IN' || s.status === 'NO_SHOW';
-const names = (l: RinkLesson) => (l.skaters.length ? l.skaters.map((s) => s.shortName).join(' and ') : 'Held');
+const recorded = (skater: RinkSkater) => skater.status === 'CHECKED_IN' || skater.status === 'NO_SHOW';
+const names = (lesson: RinkLesson) =>
+  (lesson.skaters.length ? lesson.skaters.map((skater) => skater.shortName).join(' and ') : 'Held');
 const tapTime = (iso: string | null, tz: string) => (iso ? new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: tz }) : '');
 const dDow = (date: string) => `${DAYS[dayOfWeek(date)]}, ${shortDate(date)}`;
 const nowClockOf = (iso: string) => new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 const nowClock = () => nowClockOf(new Date().toISOString());
-const isNetwork = (e: unknown) => e instanceof ApiError && e.status === 0;
+const isNetwork = (failure: unknown) => failure instanceof ApiError && failure.status === 0;
 const lessonKey = (date: string, startTime: string) => `${date}#${startTime}`;
-const seatKey = (q: { date: string; startTime: string; studentId: string }) => `${q.date}#${q.startTime}#${q.studentId}`;
+const seatKey = (seat: { date: string; startTime: string; studentId: string }) =>
+  `${seat.date}#${seat.startTime}#${seat.studentId}`;
 
 /** Signal, as the browser knows it; a request that can't reach BladeBook also counts as none. */
 function useOnline(): [boolean, (on: boolean) => void] {
@@ -81,7 +83,7 @@ export function App() {
   const [notice, setNotice] = useState('');
   useEffect(() => {
     let live = true;
-    auth.idToken().then((t) => { if (live) setToken(t); }).catch(() => { if (live) setToken(null); });
+    auth.idToken().then((signedInToken) => { if (live) setToken(signedInToken); }).catch(() => { if (live) setToken(null); });
     return () => { live = false; };
   }, []);
   const api = useMemo(() => (token ? rinkApi(auth.tokens) : null), [token]);
@@ -119,8 +121,8 @@ function SignIn({ notice, onSignedIn }: { notice: string; onSignedIn: () => Prom
       if (next === 'confirm-email') setError('Finish signing up on the BladeBook website first: verify your email there.');
       else if (next === 'code') { setCode(''); setCodeStep(true); }
       else await onSignedIn();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'That didn’t work. Try again.');
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : 'That didn’t work. Try again.');
       setPw('');
     } finally {
       setBusy(false);
@@ -134,9 +136,9 @@ function SignIn({ notice, onSignedIn }: { notice: string; onSignedIn: () => Prom
     try {
       await auth.confirmSignInCode(code);
       await onSignedIn();
-    } catch (e) {
-      if (e instanceof AuthFailure && e.code === 'SIGN_IN_EXPIRED') backToPassword(e.message);
-      else { setError(e instanceof Error ? e.message : 'That didn’t work. Try again.'); setCode(''); }
+    } catch (failure) {
+      if (failure instanceof AuthFailure && failure.code === 'SIGN_IN_EXPIRED') backToPassword(failure.message);
+      else { setError(failure instanceof Error ? failure.message : 'That didn’t work. Try again.'); setCode(''); }
     } finally {
       setBusy(false);
     }
@@ -150,8 +152,8 @@ function SignIn({ notice, onSignedIn }: { notice: string; onSignedIn: () => Prom
             <h1 className="h1">Enter your sign-in code</h1>
             <p className="lede">Open your authenticator app, copy the 6-digit code for <b>BladeBook</b>, then come back here.</p>
             {error && <div className="pbanner pbanner--danger"><Icon name="alert" size={18} /><div><b>{error}</b></div></div>}
-            <form onSubmit={(e) => { e.preventDefault(); void submitCode(); }} noValidate>
-              <CodeInput value={code} onChange={(v) => { setCode(v); setError(''); }} />
+            <form onSubmit={(event) => { event.preventDefault(); void submitCode(); }} noValidate>
+              <CodeInput value={code} onChange={(entered) => { setCode(entered); setError(''); }} />
               <Button type="submit" block lg disabled={busy}>Log in</Button>
             </form>
             <p className="fine center"><button type="button" className="link" onClick={() => backToPassword()}>Back to log in</button></p>
@@ -171,15 +173,15 @@ function SignIn({ notice, onSignedIn }: { notice: string; onSignedIn: () => Prom
           {notice && <Banner tone="warning">{notice}</Banner>}
           {waiting > 0 && <div className="pbanner pbanner--warn"><Icon name="clock" size={18} /><div><b>{plural(waiting, 'check-in')} waiting on this phone</b>
             <span>Saved before you logged out. They send after you log in.</span></div></div>}
-          <form onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate>
+          <form onSubmit={(event) => { event.preventDefault(); void submit(); }} noValidate>
             <div className="field"><label className="label" htmlFor="rk-email">Login email</label>
-              <input id="rk-email" type="email" className="ctl" value={email} autoComplete="username" onChange={(e) => { setEmail(e.target.value); setError(''); }} /></div>
+              <input id="rk-email" type="email" className="ctl" value={email} autoComplete="username" onChange={(event) => { setEmail(event.target.value); setError(''); }} /></div>
             <div className="field"><label className="label" htmlFor="rk-pw">Password</label>
               <div className="ctl-reveal">
                 <input id="rk-pw" type={pwShown ? 'text' : 'password'} className="ctl" placeholder="••••••••" autoComplete="current-password" value={pw}
-                  onChange={(e) => { setPw(e.target.value); setError(''); }} />
+                  onChange={(event) => { setPw(event.target.value); setError(''); }} />
                 <button type="button" className="ctl-reveal__btn" aria-controls="rk-pw" aria-pressed={pwShown}
-                  aria-label={pwShown ? 'Hide password' : 'Show password'} onClick={() => setPwShown((v) => !v)}>{pwShown ? 'Hide' : 'Show'}</button>
+                  aria-label={pwShown ? 'Hide password' : 'Show password'} onClick={() => setPwShown((wasShown) => !wasShown)}>{pwShown ? 'Hide' : 'Show'}</button>
               </div>
               {error && <div className="hint hint--error"><Icon name="alert" size={14} />{error}</div>}</div>
             <Button type="submit" block lg disabled={busy}>Log in</Button>
@@ -214,16 +216,16 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
   const [fresh, setFresh] = useState(freshCopy);
   useEffect(() => onFreshCopy(() => setFresh(freshCopy())), []);
 
-  useEffect(() => { if (!online) setSince((x) => x || nowClock()); else setSince(''); }, [online]);
+  useEffect(() => { if (!online) setSince((previous) => previous || nowClock()); else setSince(''); }, [online]);
 
-  const fail = useCallback((e: unknown) => {
-    if (e instanceof ApiError && e.status === 401) { onSignOut('You’ve been logged in for a while. Please log in again.'); return; }
-    setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+  const fail = useCallback((failure: unknown) => {
+    if (failure instanceof ApiError && failure.status === 401) { onSignOut('You’ve been logged in for a while. Please log in again.'); return; }
+    setError(failure instanceof Error ? failure.message : 'Something went wrong. Try again.');
   }, [onSignOut]);
   /** Without signal: what's on screen stays; otherwise the phone's copy, if it's today's. */
   const fromPhone = useCallback(() => {
     const copy = savedDay(email);
-    setDay((d) => d ?? (copy && copy.today === todayIn(copy.coachTimezone) ? copy : null));
+    setDay((current) => current ?? (copy && copy.today === todayIn(copy.coachTimezone) ? copy : null));
     setNotLoaded(!(copy && copy.today === todayIn(copy.coachTimezone)));
   }, [email]);
   // The phone's copy follows every tap, so a reload with no signal shows what was recorded.
@@ -232,41 +234,46 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
   const load = useCallback(async () => {
     if (!online) { fromPhone(); return; }
     try {
-      const d = await api.today();
-      setDay(d); setError(''); setNotLoaded(false); setSyncedAt(nowClock());
-    } catch (e) {
-      if (isNetwork(e)) { setOnline(false); fromPhone(); } else fail(e);
+      const loaded = await api.today();
+      setDay(loaded); setError(''); setNotLoaded(false); setSyncedAt(nowClock());
+    } catch (failure) {
+      if (isNetwork(failure)) { setOnline(false); fromPhone(); } else fail(failure);
     }
   }, [api, email, online, fail, setOnline, fromPhone]);
   useEffect(() => { void load(); }, [load]);
 
-  const mark = (l: RinkLesson, studentId: string, change: Partial<RinkSkater>) =>
-    setDay((d) => d && { ...d, lessons: d.lessons.map((x) => (x.date === l.date && x.startTime === l.startTime
-      ? { ...x, skaters: x.skaters.map((k) => (k.studentId === studentId ? { ...k, ...change } : k)) } : x)) });
-  const keep = (q: Queued) => { enqueue(q); setSaved(new Set(queuedFor(email).map(seatKey))); };
+  const mark = (lesson: RinkLesson, studentId: string, change: Partial<RinkSkater>) =>
+    setDay((current) => current && {
+      ...current,
+      lessons: current.lessons.map((shown) => (shown.date === lesson.date && shown.startTime === lesson.startTime
+        ? { ...shown, skaters: shown.skaters.map((seat) => (seat.studentId === studentId ? { ...seat, ...change } : seat)) }
+        : shown)),
+    });
+  const keep = (entry: Queued) => { enqueue(entry); setSaved(new Set(queuedFor(email).map(seatKey))); };
 
   /**
    * Sends one check-in and says how it went. 'offline' (no signal) and 'failed' (BladeBook couldn't take it just now,
    * already reported) leave it queued; only 'offline' means there's no signal. A check-in the server turns down (a
    * wrong clock, a lesson it can't find) is 'refused' and goes to Not sent. A lapsed sign-in is thrown.
    */
-  const send = useCallback(async (q: Queued): Promise<RinkSkater | 'cancelled' | 'refused' | 'offline' | 'failed'> => {
-    const l = { date: q.date, startTime: q.startTime } as RinkLesson;
+  const send = useCallback(async (entry: Queued): Promise<RinkSkater | 'cancelled' | 'refused' | 'offline' | 'failed'> => {
+    const lesson = { date: entry.date, startTime: entry.startTime } as RinkLesson;
     try {
-      return await api.record(l, q.studentId, q.outcome, q.outcomeAt);
-    } catch (e) {
-      if (isNetwork(e)) return 'offline';
-      if (e instanceof ApiError && e.status === 409) {
+      return await api.record(lesson, entry.studentId, entry.outcome, entry.outcomeAt);
+    } catch (failure) {
+      if (isNetwork(failure)) return 'offline';
+      if (failure instanceof ApiError && failure.status === 409) {
         // A family's cancellation is its own reason, not a failure: reported, then cleared (R4).
-        setFamilyCancelled((m) => ({ ...m, [lessonKey(q.date, q.startTime)]: e.message }));
+        setFamilyCancelled((previous) => ({ ...previous, [lessonKey(entry.date, entry.startTime)]: failure.message }));
         return 'cancelled';
       }
-      if (e instanceof ApiError && e.status >= 400 && e.status < 500 && ![401, 408, 429].includes(e.status)) {
-        addUnsent({ ...q, reason: e.message, refusedAt: Date.now() });
+      if (failure instanceof ApiError && failure.status >= 400 && failure.status < 500
+        && ![401, 408, 429].includes(failure.status)) {
+        addUnsent({ ...entry, reason: failure.message, refusedAt: Date.now() });
         return 'refused';
       }
-      if (e instanceof ApiError && e.status === 401) throw e;
-      fail(e);
+      if (failure instanceof ApiError && failure.status === 401) throw failure;
+      fail(failure);
       return 'failed';
     }
   }, [api, fail]);
@@ -278,14 +285,17 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
     if (!mine.length || syncing.current) return;
     syncing.current = true;
     let sent = 0, cancelled = 0;
-    for (const q of mine) {
-      const r = await send(q).catch((e: unknown) => { fail(e); return 'stop' as const; });
-      if (r === 'offline') { setOnline(false); break; }
-      if (r === 'stop') break;
-      if (r === 'failed') continue;    // stays queued for the next try; the rest still go
-      dequeue(q);
-      if (r === 'cancelled') cancelled++;
-      else if (typeof r === 'object') { sent++; mark({ date: q.date, startTime: q.startTime } as RinkLesson, q.studentId, r); }
+    for (const entry of mine) {
+      const result = await send(entry).catch((failure: unknown) => { fail(failure); return 'stop' as const; });
+      if (result === 'offline') { setOnline(false); break; }
+      if (result === 'stop') break;
+      if (result === 'failed') continue;    // stays queued for the next try; the rest still go
+      dequeue(entry);
+      if (result === 'cancelled') cancelled++;
+      else if (typeof result === 'object') {
+        sent++;
+        mark({ date: entry.date, startTime: entry.startTime } as RinkLesson, entry.studentId, result);
+      }
     }
     syncing.current = false;
     setSaved(new Set(queuedFor(email).map(seatKey)));
@@ -297,29 +307,29 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
   }, [email, send, fail, setOnline]);
   useEffect(() => { if (online) void sync(); }, [online, sync]);
 
-  const record = async (l: RinkLesson, s: RinkSkater, outcome: 'CHECKED_IN' | 'NO_SHOW') => {
+  const record = async (lesson: RinkLesson, skater: RinkSkater, outcome: 'CHECKED_IN' | 'NO_SHOW') => {
     setToast('');
-    const q: Queued = { coach: email, date: l.date, startTime: l.startTime, studentId: s.studentId, shortName: s.shortName, outcome,
+    const entry: Queued = { coach: email, date: lesson.date, startTime: lesson.startTime, studentId: skater.studentId, shortName: skater.shortName, outcome,
       outcomeAt: new Date().toISOString() };
-    mark(l, s.studentId, { status: outcome, outcomeAt: q.outcomeAt });
-    if (!online) { keep(q); return; }
-    const r = await send(q).catch((e: unknown) => { fail(e); return 'failed' as const; });
-    if (r === 'offline') { setOnline(false); keep(q); return; }
-    if (r === 'failed') { keep(q); return; }
+    mark(lesson, skater.studentId, { status: outcome, outcomeAt: entry.outcomeAt });
+    if (!online) { keep(entry); return; }
+    const result = await send(entry).catch((failure: unknown) => { fail(failure); return 'failed' as const; });
+    if (result === 'offline') { setOnline(false); keep(entry); return; }
+    if (result === 'failed') { keep(entry); return; }
     void sync();    // it went through, so anything a server error left waiting goes too
-    if (r === 'refused') { mark(l, s.studentId, { status: s.status, outcomeAt: s.outcomeAt }); setNotSent(unsent()); setToast('That couldn’t be recorded. See Not sent.'); }
-    if (r === 'cancelled') setToast('The family had cancelled that lesson.');
-    if (typeof r === 'object') mark(l, s.studentId, r);
+    if (result === 'refused') { mark(lesson, skater.studentId, { status: skater.status, outcomeAt: skater.outcomeAt }); setNotSent(unsent()); setToast('That couldn’t be recorded. See Not sent.'); }
+    if (result === 'cancelled') setToast('The family had cancelled that lesson.');
+    if (typeof result === 'object') mark(lesson, skater.studentId, result);
   };
-  const openContact = async (l: RinkLesson, s: RinkSkater) => {
-    setSheet({ kind: 'contact', l, s, contact: null, error: '' });
+  const openContact = async (lesson: RinkLesson, skater: RinkSkater) => {
+    setSheet({ kind: 'contact', l: lesson, s: skater, contact: null, error: '' });
     if (!online) return;
     try {
-      const contact = await api.contact(s.studentId);
-      setSheet((x) => (x?.kind === 'contact' && x.s === s ? { ...x, contact } : x));
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 401) fail(e);
-      else setSheet((x) => (x?.kind === 'contact' && x.s === s ? { ...x, error: e instanceof Error ? e.message : 'Couldn’t load the contact details.' } : x));
+      const contact = await api.contact(skater.studentId);
+      setSheet((current) => (current?.kind === 'contact' && current.s === skater ? { ...current, contact } : current));
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 401) fail(failure);
+      else setSheet((current) => (current?.kind === 'contact' && current.s === skater ? { ...current, error: failure instanceof Error ? failure.message : 'Couldn’t load the contact details.' } : current));
     }
   };
   const cancel = async () => {
@@ -331,9 +341,9 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
       setSheet(null);
       setToast(`${l.skaters.length > 1 ? `The shared ${formatTime(l.startTime)} lesson is cancelled. Both families` : `${names(l)}’s ${formatTime(l.startTime)} lesson cancelled. The family`} will be emailed.${hold ? ' The time stays closed.' : ''}`);
       void load();
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) setSheet({ ...sheet, busy: false, error: e.message });
-      else { setSheet(null); fail(e); }
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 409) setSheet({ ...sheet, busy: false, error: failure.message });
+      else { setSheet(null); fail(failure); }
     }
   };
 
@@ -342,40 +352,41 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
   const [weekSheet, setWeekSheet] = useState<WeekSheet | null>(null);
   const loadWeek = useCallback(async () => {
     try {
-      const w = await api.week();
-      setWeek(w); setError('');
-    } catch (e) {
-      if (isNetwork(e)) setOnline(false); else fail(e);
+      const loadedWeek = await api.week();
+      setWeek(loadedWeek); setError('');
+    } catch (failure) {
+      if (isNetwork(failure)) setOnline(false); else fail(failure);
     }
   }, [api, fail, setOnline]);
   useEffect(() => { if (tab === 'week' && online) void loadWeek(); }, [tab, online, loadWeek]);
   useEffect(() => { if (tab !== 'week') setWeekSheet(null); }, [tab]);
 
-  const left = (r: CancelResult) => (r.skipped ? ` ${plural(r.skipped, 'lesson')} had already started or gone, so ${r.skipped === 1 ? 'it was' : 'they were'} left alone.` : '');
-  const cancelled = (r: CancelResult) => `${plural(r.cancelled, 'lesson')} cancelled${r.held ? `, ${r.held} held closed` : ''}.`;
-  const emailed = (n: number) => (n ? ` ${plural(n, 'family', 'families')} will be emailed.` : '');
+  const left = (result: CancelResult) => (result.skipped ? ` ${plural(result.skipped, 'lesson')} had already started or gone, so ${result.skipped === 1 ? 'it was' : 'they were'} left alone.` : '');
+  const cancelled = (result: CancelResult) =>
+    `${plural(result.cancelled, 'lesson')} cancelled${result.held ? `, ${result.held} held closed` : ''}.`;
+  const emailed = (count: number) => (count ? ` ${plural(count, 'family', 'families')} will be emailed.` : '');
   /** The Week tab's cancels: a refusal (nothing left) stays in the sheet; anything else closes it. */
-  const weekCancel = async (send: () => Promise<CancelResult>, said: (r: CancelResult) => string) => {
+  const weekCancel = async (send: () => Promise<CancelResult>, said: (result: CancelResult) => string) => {
     if (!weekSheet) return;
     setWeekSheet({ ...weekSheet, busy: true, error: '' });
     setToast('');
     try {
-      const r = await send();
+      const result = await send();
       setWeekSheet(null);
-      setToast(`${said(r)}${emailed(r.families)}${left(r)}`);
+      setToast(`${said(result)}${emailed(result.families)}${left(result)}`);
       void loadWeek(); void load();
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) { setWeekSheet({ ...weekSheet, busy: false, error: e.message }); void loadWeek(); return; }
+    } catch (failure) {
+      if (failure instanceof ApiError && failure.status === 409) { setWeekSheet({ ...weekSheet, busy: false, error: failure.message }); void loadWeek(); return; }
       setWeekSheet(null);
-      if (isNetwork(e)) setOnline(false); else fail(e);
+      if (isNetwork(failure)) setOnline(false); else fail(failure);
     }
   };
 
   const now = day ? toMinutes(day.now) : 0;
-  const isStarted = (l: RinkLesson) => toMinutes(l.startTime) <= now;
-  const all = day ? day.lessons.flatMap((l) => l.skaters) : [];
+  const isStarted = (lesson: RinkLesson) => toMinutes(lesson.startTime) <= now;
+  const all = day ? day.lessons.flatMap((lesson) => lesson.skaters) : [];
   const done = all.filter(recorded).length;
-  const next = day?.lessons.find((l) => l.skaters.length && !l.skaters.every(recorded) && toMinutes(l.startTime) + l.durationMinutes > now);
+  const next = day?.lessons.find((lesson) => lesson.skaters.length && !lesson.skaters.every(recorded) && toMinutes(lesson.startTime) + lesson.durationMinutes > now);
   const sub = day ? `${DAYS[dayOfWeek(day.today)]}, ${MONTHS[Number(day.today.slice(5, 7)) - 1]} ${Number(day.today.slice(8))} · ${RINK}` : RINK;
 
   return (
@@ -404,7 +415,7 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
           !online ? <WeekOffline />
             : !week ? <Loading text="Loading this week’s lessons…" />
               : <WeekTab week={week} sheet={weekSheet} onSheet={setWeekSheet}
-                  onCancelLesson={(l, hold) => void weekCancel(() => api.cancelLesson(l, hold), cancelled)}
+                  onCancelLesson={(lesson, hold) => void weekCancel(() => api.cancelLesson(lesson, hold), cancelled)}
                   onCancelDay={(ls) => void weekCancel(() => api.cancelDay(ls), cancelled)}
                   onCancelAll={() => void weekCancel(() => api.cancelWeek(week.weekStart), cancelled)} />
         ) : tab === 'account' ? (
@@ -417,7 +428,7 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
             <Button variant="secondary" block lg icon="arrowL" onClick={() => (queuedFor(email).length ? setSheet({ kind: 'signout' }) : onSignOut())}>Log out</Button>
           </>
         ) : tab === 'unsent' ? (
-          <NotSentList list={notSent} onDone={(u) => { removeUnsent(u); setNotSent(unsent()); }} />
+          <NotSentList list={notSent} onDone={(entry) => { removeUnsent(entry); setNotSent(unsent()); }} />
         ) : notLoaded && !day ? (
           <div className="pempty"><span className="pempty__icon"><Icon name="wifiOff" size={28} /></span><h2 className="h2">Today’s lessons haven’t loaded</h2>
             <p>This phone hasn’t had signal since you opened the app. Open it once with signal before you leave for the rink, and today’s lessons are saved for when there’s none.</p>
@@ -432,13 +443,14 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
             {notSent.length > 0 && <a className="pbanner pbanner--danger rk-bannerlink" href="#/unsent"><Icon name="alert" size={18} /><div><b>{plural(notSent.length, 'check-in')} couldn’t be sent</b><span>See why <Icon name="arrowR" size={13} /></span></div></a>}
             {!day.lessons.length && <div className="pempty"><span className="pempty__icon"><Icon name="calendar" size={28} /></span><h2 className="h2">No lessons today</h2></div>}
             <div className="rk-cards">
-              {day.lessons.map((l) => (
-                familyCancelled[lessonKey(l.date, l.startTime)]
-                  ? <article key={l.startTime} className="rl rl--cancelled"><div className="rl__head"><span className="rl__time num">{formatTime(l.startTime)}</span>
-                      <span className="rl__name"><s>{names(l)}</s></span><span className="badge badge--neutral">Cancelled</span></div>
-                      <div className="rl__meta">{familyCancelled[lessonKey(l.date, l.startTime)]} Nothing more to do.</div></article>
-                  : <LessonCard key={l.startTime} l={l} now={now} tz={day.coachTimezone} saved={saved} onRecord={(s, o) => void record(l, s, o)}
-                      onName={(s) => void openContact(l, s)} onMore={() => setSheet({ kind: 'more', l })} />
+              {day.lessons.map((lesson) => (
+                familyCancelled[lessonKey(lesson.date, lesson.startTime)]
+                  ? <article key={lesson.startTime} className="rl rl--cancelled"><div className="rl__head"><span className="rl__time num">{formatTime(lesson.startTime)}</span>
+                      <span className="rl__name"><s>{names(lesson)}</s></span><span className="badge badge--neutral">Cancelled</span></div>
+                      <div className="rl__meta">{familyCancelled[lessonKey(lesson.date, lesson.startTime)]} Nothing more to do.</div></article>
+                  : <LessonCard key={lesson.startTime} l={lesson} now={now} tz={day.coachTimezone} saved={saved} onRecord={(skater, outcome) => void record(lesson, skater, outcome)}
+                      onName={(skater) => void openContact(lesson, skater)}
+                      onMore={() => setSheet({ kind: 'more', l: lesson })} />
               ))}
             </div>
             <p className="phone__hint">{online ? 'Tap a name for the family’s contact details.' : <><Icon name="lock" size={13} /> Contact details and cancelling need a connection.</>}</p>
@@ -466,9 +478,9 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
             <div className="sheet" role="dialog" aria-modal="true" aria-label="More"><span className="sheet__grab" />
               <h2 className="h2">{sheet.l.skaters.length > 1 ? names(sheet.l) : sheet.l.skaters[0]?.fullName} · {formatTime(sheet.l.startTime)}</h2>
               <div className="rk-menu">
-                {sheet.l.skaters.map((s) => (
-                  <button key={s.studentId} type="button" className="rk-menu__item" disabled={!online} onClick={() => void openContact(sheet.l, s)}>
-                    <Icon name="phone" size={18} /><span>{sheet.l.skaters.length > 1 ? `${s.shortName}’s family` : 'Contact details'}<small>{online ? s.familyName ?? s.fullName : 'Needs a connection'}</small></span><Icon name="chevR" size={16} />
+                {sheet.l.skaters.map((skater) => (
+                  <button key={skater.studentId} type="button" className="rk-menu__item" disabled={!online} onClick={() => void openContact(sheet.l, skater)}>
+                    <Icon name="phone" size={18} /><span>{sheet.l.skaters.length > 1 ? `${skater.shortName}’s family` : 'Contact details'}<small>{online ? skater.familyName ?? skater.fullName : 'Needs a connection'}</small></span><Icon name="chevR" size={16} />
                   </button>
                 ))}
                 <button type="button" className="rk-menu__item rk-menu__item--danger" disabled={!online || isStarted(sheet.l)}
@@ -483,12 +495,12 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
           {sheet.kind === 'cancel' && (
             <div className="sheet" role="dialog" aria-modal="true" aria-label="Cancel lesson"><span className="sheet__grab" />
               <h2 className="h2">Cancel {names(sheet.l)} · {sheet.l.date === day.today ? 'Today, ' : ''}{dDow(sheet.l.date)} · {formatTime(sheet.l.startTime)}?</h2>
-              <p className="fine">{sheet.l.skaters.length > 1 ? 'It’s a shared lesson, so both skaters are cancelled. ' : ''}{[...new Set(sheet.l.skaters.map((s) => s.familyName ?? s.fullName))].join(' and ')} will be emailed. This can’t be undone.</p>
+              <p className="fine">{sheet.l.skaters.length > 1 ? 'It’s a shared lesson, so both skaters are cancelled. ' : ''}{[...new Set(sheet.l.skaters.map((skater) => skater.familyName ?? skater.fullName))].join(' and ')} will be emailed. This can’t be undone.</p>
               <div className="fieldset"><div className="label" id="rk-after">After cancelling</div>
                 <div className="seg seg--block" role="group" aria-labelledby="rk-after">
-                  {['Release for rebooking', 'Hold it closed'].map((o, i) => (
-                    <button key={o} type="button" className={`seg__opt${sheet.hold === (i === 1) ? ' is-on' : ''}`} aria-pressed={sheet.hold === (i === 1)}
-                      onClick={() => setSheet({ ...sheet, hold: i === 1 })}>{o}</button>
+                  {['Release for rebooking', 'Hold it closed'].map((option, index) => (
+                    <button key={option} type="button" className={`seg__opt${sheet.hold === (index === 1) ? ' is-on' : ''}`} aria-pressed={sheet.hold === (index === 1)}
+                      onClick={() => setSheet({ ...sheet, hold: index === 1 })}>{option}</button>
                   ))}
                 </div>
                 <div className="hint">{sheet.hold ? 'A held time stays closed for good. Nobody can book it.' : 'Another family can book this time.'}</div></div>
@@ -505,8 +517,9 @@ function Signed({ api, email, onSignOut }: { api: RinkApi; email: string; onSign
 
 /** One lesson (design: lessonCard): held, or each skater with Present / No-show, or what was recorded. */
 function LessonCard({ l, now, tz, saved, onRecord, onName, onMore }: {
-  l: RinkLesson; now: number; tz: string; saved: Set<string>; onRecord: (s: RinkSkater, o: 'CHECKED_IN' | 'NO_SHOW') => void;
-  onName: (s: RinkSkater) => void; onMore: () => void;
+  l: RinkLesson; now: number; tz: string; saved: Set<string>;
+  onRecord: (skater: RinkSkater, outcome: 'CHECKED_IN' | 'NO_SHOW') => void;
+  onName: (skater: RinkSkater) => void; onMore: () => void;
 }) {
   const time = <span className="rl__time num">{formatTime(l.startTime)}</span>;
   const len = <span className="rl__len">{l.durationMinutes} min</span>;
@@ -521,42 +534,45 @@ function LessonCard({ l, now, tz, saved, onRecord, onName, onMore }: {
   const shared = l.skaters.length > 1;
   const more = (sm = false) => <button type="button" className={`rbtn rbtn--more${sm ? ' rbtn--sm' : ''}`} aria-label={`More for ${names(l)}`} onClick={onMore}><Icon name="more" size={18} /></button>;
   const laterRow = <div className="rk-later"><Icon name="clock" size={16} />Starts at {formatTime(l.startTime)}</div>;
-  const foot = (s: RinkSkater, withMore: boolean) => {
-    if (recorded(s)) {
-      const ok = s.status === 'CHECKED_IN';
-      return <div className={`rl__done ${ok ? 'rl__done--ok' : 'rl__done--no'}`}><Icon name={ok ? 'check' : 'x'} size={16} />{ok ? 'Present' : 'No-show'}{s.outcomeAt ? ` · ${tapTime(s.outcomeAt, tz)}` : ''}
-        {saved.has(seatKey({ date: l.date, startTime: l.startTime, studentId: s.studentId })) && <span className="rl__saved"><Icon name="clock" size={13} />Saved on phone</span>}</div>;
+  const foot = (skater: RinkSkater, withMore: boolean) => {
+    if (recorded(skater)) {
+      const ok = skater.status === 'CHECKED_IN';
+      return <div className={`rl__done ${ok ? 'rl__done--ok' : 'rl__done--no'}`}><Icon name={ok ? 'check' : 'x'} size={16} />{ok ? 'Present' : 'No-show'}{skater.outcomeAt ? ` · ${tapTime(skater.outcomeAt, tz)}` : ''}
+        {saved.has(seatKey({ date: l.date, startTime: l.startTime, studentId: skater.studentId })) && <span className="rl__saved"><Icon name="clock" size={13} />Saved on phone</span>}</div>;
     }
-    const label = (what: string) => (shared ? `${s.shortName}: ${what}` : undefined);
+    const label = (what: string) => (shared ? `${skater.shortName}: ${what}` : undefined);
     return (
       <div className="rl__btns">
-        <button type="button" className="rbtn rbtn--present" aria-label={label('Present')} onClick={() => onRecord(s, 'CHECKED_IN')}><Icon name="check" size={18} />Present</button>
-        <button type="button" className="rbtn rbtn--noshow" aria-label={label('No-show')} onClick={() => onRecord(s, 'NO_SHOW')}>No-show</button>
+        <button type="button" className="rbtn rbtn--present" aria-label={label('Present')} onClick={() => onRecord(skater, 'CHECKED_IN')}><Icon name="check" size={18} />Present</button>
+        <button type="button" className="rbtn rbtn--noshow" aria-label={label('No-show')} onClick={() => onRecord(skater, 'NO_SHOW')}>No-show</button>
         {withMore && more()}
       </div>
     );
   };
-  const nameBtn = (s: RinkSkater) => <button type="button" className="rl__name rk-namebtn" onClick={() => onName(s)}>{s.shortName}</button>;
+  const nameBtn = (skater: RinkSkater) => <button type="button" className="rl__name rk-namebtn" onClick={() => onName(skater)}>{skater.shortName}</button>;
   if (shared) {
     return (
       <article className={`rl rk-shared${inProgress ? ' rl--now' : ''}`}>
         <div className="rl__head">{time}<span className="rk-shared__tag"><Icon name="users" size={14} />Shared · {plural(l.skaters.length, 'skater')}</span>{len}{!allDone && more(true)}</div>
-        {l.skaters.map((s) => <div key={s.studentId} className="rk-seat">{nameBtn(s)}{!later && foot(s, false)}</div>)}
+        {l.skaters.map((skater) => (
+          <div key={skater.studentId} className="rk-seat">{nameBtn(skater)}{!later && foot(skater, false)}</div>
+        ))}
         {later && <div className="rl__btns">{laterRow}</div>}
       </article>
     );
   }
-  const s = l.skaters[0]!;
+  const soloSkater = l.skaters[0]!;
   return (
     <article className={`rl${inProgress ? ' rl--now' : ''}`}>
-      <div className="rl__head">{time}{nameBtn(s)}{len}</div>
-      {recorded(s) ? foot(s, false) : later ? <div className="rl__btns">{laterRow}{more()}</div> : foot(s, true)}
+      <div className="rl__head">{time}{nameBtn(soloSkater)}{len}</div>
+      {recorded(soloSkater) ? foot(soloSkater, false)
+        : later ? <div className="rl__btns">{laterRow}{more()}</div> : foot(soloSkater, true)}
     </article>
   );
 }
 
 function ContactSheet({ sheet, online, onClose, onCopied }: { sheet: Extract<Sheet, { kind: 'contact' }>; online: boolean; onClose: () => void; onCopied: (what: string) => void }) {
-  const c = sheet.contact;
+  const contact = sheet.contact;
   if (!online) {
     return (
       <div className="sheet" role="dialog" aria-modal="true" aria-label="Contact details"><span className="sheet__grab" />
@@ -575,14 +591,14 @@ function ContactSheet({ sheet, online, onClose, onCopied }: { sheet: Extract<She
   return (
     <div className="sheet" role="dialog" aria-modal="true" aria-label="Contact details"><span className="sheet__grab" />
       {sheet.error ? <><h2 className="h2">{sheet.s.fullName}</h2><Banner tone="danger">{sheet.error}</Banner></>
-        : !c ? <Loading /> : (
+        : !contact ? <Loading /> : (
           <>
-            <h2 className="h2">{c.studentName}</h2>
-            <p className="fine">{c.relationship === 'SELF' ? 'Books for themselves' : `${c.clientName} · guardian`}{c.isMinor ? ' · minor' : ''}</p>
+            <h2 className="h2">{contact.studentName}</h2>
+            <p className="fine">{contact.relationship === 'SELF' ? 'Books for themselves' : `${contact.clientName} · guardian`}{contact.isMinor ? ' · minor' : ''}</p>
             <div className="rk-contact">
-              {line('user', c.relationship === 'SELF' ? 'Name' : 'Guardian', c.clientName, 'the name')}
-              {line('phone', 'Phone', c.phone, 'the phone number')}
-              {line('mail', 'Email', c.email, 'the email address')}
+              {line('user', contact.relationship === 'SELF' ? 'Name' : 'Guardian', contact.clientName, 'the name')}
+              {line('phone', 'Phone', contact.phone, 'the phone number')}
+              {line('mail', 'Email', contact.email, 'the email address')}
             </div>
             <p className="fine"><Icon name="lock" size={13} /> Shown for this tap only. Not saved on this phone.</p>
           </>
@@ -594,7 +610,7 @@ function ContactSheet({ sheet, online, onClose, onCopied }: { sheet: Extract<She
 
 /** Not sent (R3; design/harbor/rinkside screens-rink.js "unsent"): what BladeBook turned down, with Record on the website
  * and Done; each leaves the phone after 7 days. */
-function NotSentList({ list, onDone }: { list: Unsent[]; onDone: (u: Unsent) => void }) {
+function NotSentList({ list, onDone }: { list: Unsent[]; onDone: (entry: Unsent) => void }) {
   if (!list.length) {
     return <div className="pempty"><span className="pempty__icon"><Icon name="check" size={28} /></span><h2 className="h2">Everything was sent</h2>
       <p>Check-ins that can’t be sent show up here, with the reason.</p>
@@ -604,15 +620,15 @@ function NotSentList({ list, onDone }: { list: Unsent[]; onDone: (u: Unsent) => 
     <>
       <div className="pbanner pbanner--danger"><Icon name="alert" size={18} /><div><b>{plural(list.length, 'check-in')} couldn’t be sent</b>
         <span>Record each one on the website, then tap Done. Each is removed from this phone after 7 days.</span></div></div>
-      {list.map((u) => (
-        <article key={seatKey(u)} className="rl rl--issue">
-          <div className="rl__head"><span className="rl__name">{u.shortName}</span><span className="badge badge--warning">Not sent</span></div>
-          <div className="rl__meta">{dDow(u.date)} · {formatTime(u.startTime)}<br />Recorded <b>{u.outcome === 'NO_SHOW' ? 'No-show' : 'Present'}</b> at {nowClockOf(u.outcomeAt)}, by the phone’s clock</div>
-          <p className="rk-reason">{u.reason}</p>
-          {goesTomorrow(u) && <p className="fine">Will be removed tomorrow.</p>}
+      {list.map((entry) => (
+        <article key={seatKey(entry)} className="rl rl--issue">
+          <div className="rl__head"><span className="rl__name">{entry.shortName}</span><span className="badge badge--warning">Not sent</span></div>
+          <div className="rl__meta">{dDow(entry.date)} · {formatTime(entry.startTime)}<br />Recorded <b>{entry.outcome === 'NO_SHOW' ? 'No-show' : 'Present'}</b> at {nowClockOf(entry.outcomeAt)}, by the phone’s clock</div>
+          <p className="rk-reason">{entry.reason}</p>
+          {goesTomorrow(entry) && <p className="fine">Will be removed tomorrow.</p>}
           <div className="rl__btns">
             <a className="btn btn--secondary btn--sm" href={`${COACH_HOME}#/lessons`} target="_blank" rel="noreferrer"><span>Record on the website</span></a>
-            <button type="button" className="btn btn--primary btn--sm" onClick={() => onDone(u)}><span>Done</span></button>
+            <button type="button" className="btn btn--primary btn--sm" onClick={() => onDone(entry)}><span>Done</span></button>
           </div>
         </article>
       ))}

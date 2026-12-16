@@ -26,28 +26,31 @@ export function rinkApi(token: TokenSource) {
   return {
     today: () => apiFetch<RinkDay>('/api/coach/rinkside/today', { token }),
     /** {@code outcomeAt}: the tap time on this phone. A repeat answers with what was recorded first. */
-    record: (l: RinkLesson, studentId: string, outcome: 'CHECKED_IN' | 'NO_SHOW', outcomeAt: string) =>
+    record: (lesson: RinkLesson, studentId: string, outcome: 'CHECKED_IN' | 'NO_SHOW', outcomeAt: string) =>
       apiFetch<RinkSkater>('/api/coach/rinkside/attendance', {
-        method: 'POST', token, idempotent: true, body: { date: l.date, startTime: l.startTime, studentId, outcome, outcomeAt },
+        method: 'POST', token, idempotent: true,
+        body: { date: lesson.date, startTime: lesson.startTime, studentId, outcome, outcomeAt },
       }),
     /** Fetched for one tap; never stored on the phone. */
     contact: (studentId: string) => apiFetch<Contact>(`/api/coach/rinkside/contact/${encodeURIComponent(studentId)}`, { token }),
-    cancel: (l: RinkLesson, after: 'RELEASE' | 'HOLD') =>
+    cancel: (lesson: RinkLesson, after: 'RELEASE' | 'HOLD') =>
       apiFetch<{ cancelled: number }>('/api/coach/rinkside/cancel', {
-        method: 'POST', token, body: { scope: 'LESSON', picks: [{ date: l.date, startTime: l.startTime, after }] },
+        method: 'POST', token, body: { scope: 'LESSON', picks: [{ date: lesson.date, startTime: lesson.startTime, after }] },
       }),
     /** Read with signal only: the phone keeps today's lessons and nothing else (R5). */
     week: () => apiFetch<RinkWeek>('/api/coach/rinkside/week', { token }),
     /** The Week tab's cancels (owner, 2026-11-16: only a lesson, a whole day or the week). One lesson, released or held. */
-    cancelLesson: (l: { date: string; startTime: string }, hold: boolean) =>
+    cancelLesson: (lesson: { date: string; startTime: string }, hold: boolean) =>
       apiFetch<CancelResult>('/api/coach/rinkside/cancel', {
-        method: 'POST', token, body: { scope: 'LESSON', picks: [{ date: l.date, startTime: l.startTime, after: hold ? 'HOLD' : 'RELEASE' }] },
+        method: 'POST', token, body: {
+          scope: 'LESSON', picks: [{ date: lesson.date, startTime: lesson.startTime, after: hold ? 'HOLD' : 'RELEASE' }],
+        },
       }),
     /** A whole day: time off called "Cancelled" for that day, no release-or-hold (owner, 2026-11-18, I24). */
     cancelDay: (lessons: Array<{ date: string; startTime: string }>) =>
       apiFetch<CancelResult>('/api/coach/rinkside/cancel', {
         method: 'POST', token,
-        body: { scope: 'DAY', picks: lessons.map((p) => ({ date: p.date, startTime: p.startTime })) },
+        body: { scope: 'DAY', picks: lessons.map((lesson) => ({ date: lesson.date, startTime: lesson.startTime })) },
       }),
     /** Cancel rest of week: sends only its Sunday; the server makes the rest of it, from now on, time off (I24). */
     cancelWeek: (weekStart: string) =>
