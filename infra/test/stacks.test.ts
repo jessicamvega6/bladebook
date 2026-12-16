@@ -683,6 +683,15 @@ describe('the API (ADR-MASTER §1, §17)', () => {
     assert.ok(signedIn.every((m) => m.Properties.HttpMethod === 'ANY'));
     assert.equal(open.length + signedIn.length, methods.length);
   });
+  test("API Gateway's own errors carry the request's ID too, as the functions' do (ADR-010 d8, Batch 32b)", () => {
+    const responses = Object.values(dev.app.findResources('AWS::ApiGateway::GatewayResponse'));
+    assert.deepEqual(responses.map((r) => r.Properties.ResponseType).sort(), ['DEFAULT_4XX', 'DEFAULT_5XX']);
+    for (const r of responses) {
+      const body = r.Properties.ResponseTemplates['application/json'];
+      assert.equal(body, '{"message":$context.error.messageString,"requestId":"$context.requestId"}');
+      // No error code: the websites read it as unexpected, so the coach website shows its reference.
+    }
+  });
   test('both functions: Java 17 on Amazon Linux 2023, arm64, their own roles, the origin secret by ARN', () => {
     const fns = Object.values(dev.app.findResources('AWS::Lambda::Function'))
       .filter((f) => String(f.Properties.FunctionName ?? '').match(/-api-(coach|client)$/));

@@ -94,6 +94,8 @@ class SupportApiTest {
                 """.formatted(email));
 
         assertThat(r.statusCode()).isEqualTo(400);
+
+        assertThat(r.body()).contains("\"requestId\":\"local-"); // Batch 32b
         assertThat(r.body()).contains("\"field\":\"phoneLast4\"");
         assertThat(ticketsFor(email)).isEmpty();
         assertThat(emailsAbout(email)).isEmpty();

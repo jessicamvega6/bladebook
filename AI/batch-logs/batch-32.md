@@ -101,3 +101,17 @@ Found by surveying the code against the row. Each waits on the owner's ruling un
     counts. Open-Pending section 9's to-do is done.
   - **Alarms**: `email-refused` and `session-check-unavailable` now match the JSON `message` field
     (`{ $.message = "<line>*" }`).
+- **Built, 32b part 4, 2026-12-16** (branch `feature/batch-32b-error-bodies`): `requestId` in every error body.
+  - **The APIs:** a new `RequestIdFilter` starts the request's correlation ID first of all, so even `OriginCheck`'s 403
+    has it; `AccessLogging` reads it from there. Every error body is written by `ErrorBody` (`error`, `message`,
+    `field` when one is to blame, `requestId`): the exception handler, the token filters' 401 and 403, the
+    live-session 401 and 503, and `OriginCheck`'s 403, whose body now has `error: FORBIDDEN` too.
+  - **API Gateway's own errors** (`DEFAULT_4XX`, `DEFAULT_5XX`: a throttle, the authorizer's 401, a function that
+    failed or timed out) carry `$context.requestId`, with no error code (`infra/lib/api.ts`).
+  - **The websites:** `ApiError` keeps `requestId`. The coach website and the rinkside page call `showReferences(true)`
+    as they start, so a server error's (5xx) or an unexpected error's (no code) message ends with *(ref 7f3a2c1d)*.
+    A validation message gets none, and the family website shows none (ADR-010 d8).
+  - Tests: `ErrorBodyTest` and `RequestIdFilterTest` in both APIs; the origin check, live-session and support API
+    tests check the body's `requestId`; five reference tests in `client.test.ts`; *API Gateway's own errors carry the
+    request's ID too* in `infra/test/stacks.test.ts`. 1,333 backend, 161 infra and 413 website tests pass.
+  - Still to do in 32b: the repeated-save check and the dev checks.

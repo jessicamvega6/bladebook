@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import software.amazon.awssdk.awscore.exception.AwsServiceException;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -69,13 +68,7 @@ public class ApiExceptionHandler {
     }
 
     private static ResponseEntity<Map<String, String>> body(HttpStatus status, String error, String message, String field) {
-        Map<String, String> m = new LinkedHashMap<>();
-        m.put("error", error);
-        m.put("message", message);
-        if (field != null) {
-            m.put("field", field);
-        }
-        return ResponseEntity.status(status).body(m);
+        return ResponseEntity.status(status).body(ErrorBody.of(error, message, field)); // with the request's ID (Batch 32b)
     }
 
     private static AwsServiceException awsCause(Throwable e) {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
-import { ACCESS_HEADER, ApiError, apiFetch } from './client';
+import { ACCESS_HEADER, ApiError, apiFetch, showReferences } from './client';
 
 function respond(status: number, body: unknown = {}) {
   return new Response(status === 204 ? null : JSON.stringify(body), {
@@ -8,7 +8,10 @@ function respond(status: number, body: unknown = {}) {
   });
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  showReferences(false);
+});
 
 describe('apiFetch', () => {
   test('sends the token and returns the JSON body', async () => {
@@ -134,5 +137,49 @@ describe('apiFetch', () => {
     vi.stubGlobal('fetch', fetchMock);
     await expect(apiFetch('/api/client/me/contact', { method: 'PUT', body: {} })).rejects.toBeInstanceOf(ApiError);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the reference on a failure (ADR-010 d8, Batch 32b)', () => {
+  const ID = '7f3a2c1d-9e8b-4a6f-b1c2-0d3e4f5a6b7c';
+
+  async function failWith(status: number, body: unknown): Promise<ApiError> {
+    vi.stubGlobal('fetch', vi.fn().mockImplementation(async () => respond(status, body)));
+    return apiFetch('/api/coach/x', { method: 'POST' }).then(
+      () => { throw new Error('expected a failure'); },
+      (error: ApiError) => error,
+    );
+  }
+
+  test('every failure keeps the request ID its body carried', async () => {
+    const error = await failWith(400, { error: 'INVALID', message: 'Check the name.', field: 'firstName', requestId: ID });
+    expect(error.requestId).toBe(ID);
+    expect(error.message).toBe('Check the name.');
+  });
+
+  test('where references are shown, a server error ends with the first 8 characters of its ID', async () => {
+    showReferences(true);
+    const error = await failWith(500, { error: 'SERVER', message: 'Something went wrong on our side. Try again.', requestId: ID });
+    expect(error.message).toBe('Something went wrong on our side. Try again. (ref 7f3a2c1d)');
+  });
+
+  test('an unexpected failure, one with no code BladeBook gave it, ends with one too', async () => {
+    showReferences(true);
+    const error = await failWith(403, { message: 'Forbidden', requestId: ID });
+    expect(error.code).toBe('UNKNOWN');
+    expect(error.message).toBe('Forbidden (ref 7f3a2c1d)');
+  });
+
+  test('a message about something the coach can fix gets none', async () => {
+    showReferences(true);
+    const error = await failWith(400, { error: 'INVALID', message: 'Check the name.', requestId: ID });
+    expect(error.message).toBe('Check the name.');
+  });
+
+  test('the family website, which shows none, and a failure with no ID, get none', async () => {
+    expect((await failWith(500, { error: 'SERVER', message: 'Something went wrong.', requestId: ID })).message)
+      .toBe('Something went wrong.');
+    showReferences(true);
+    expect((await failWith(502, { message: 'Internal server error' })).message).toBe('Internal server error');
   });
 });

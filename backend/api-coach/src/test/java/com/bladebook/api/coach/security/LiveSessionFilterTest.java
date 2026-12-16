@@ -143,6 +143,7 @@ class LiveSessionFilterTest {
         Res r = call("GET", SOME_ROUTE, stub.coachToken(newEmail()), null);
         assertThat(r.status()).isEqualTo(401);
         assertThat(r.body()).contains("\"SIGNED_OUT\"");
+        assertThat(r.body()).contains("\"requestId\":\"local-"); // Batch 32b
     }
 
     @Test
