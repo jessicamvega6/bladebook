@@ -1,5 +1,6 @@
 package com.bladebook.core.data;
 
+import com.bladebook.core.accesslog.RequestIds;
 import com.bladebook.core.domain.SupportTicket;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,7 +40,12 @@ class SupportRepositoryTest {
 
     @Test
     void aTicketIsSavedOpenWithWhatWasTyped() {
-        tickets.save(ticket("t-1"));
+        RequestIds.begin("req-1"); // a ticket is always saved during a request (Batch 32b)
+        try {
+            tickets.save(ticket("t-1"));
+        } finally {
+            RequestIds.end();
+        }
 
         Map<String, AttributeValue> item = f.clients.forSetup().getItem(GetItemRequest.builder().tableName(f.supportTable)
                 .key(Map.of("PK", AttributeValue.fromS("SUPPORT"), "SK", AttributeValue.fromS("TICKET#2026-12-07T19:05:00Z#t-1")))
@@ -50,6 +56,7 @@ class SupportRepositoryTest {
         assertThat(item.get("memberName").s()).isEqualTo("Mia Chen");
         assertThat(item.get("memberCount").n()).isEqualTo("2");
         assertThat(item.get("phoneLast4").s()).isEqualTo("0110");
+        assertThat(item.get("requestId").s()).isEqualTo("req-1");
         assertThat(item.keySet()).containsExactlyInAnyOrderElementsOf(SupportRepository.ATTRIBUTES);
         assertThat(item).doesNotContainKey("expiresAt"); // a ticket has no expiry (ADR-017)
     }

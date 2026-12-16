@@ -1,5 +1,8 @@
-package com.bladebook.core.data;
+package com.bladebook.core.data.local;
 
+import com.bladebook.core.accesslog.RequestIds;
+import com.bladebook.core.data.RequestIdStamp;
+import com.bladebook.core.data.SupportRepository;
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -13,19 +16,21 @@ import java.util.Map;
 /**
  * Local mode's stand-in for {@code support-ticket-writer}'s IAM policy (Batch 28b; {@code infra/lib/tenant-roles.ts}), so
  * a write AWS would refuse fails locally and in tests too: a {@code PutItem} in the {@code SUPPORT} partition, of
- * {@link SupportRepository#ATTRIBUTES} only, returning nothing. Every other call, reads included, isn't overridden, so
+ * {@link SupportRepository#ATTRIBUTES} only (checked with its {@code requestId} added, as AWS sees it), returning nothing. Every other call, reads included, isn't overridden, so
  * the SDK's default refuses it.
  */
-final class LocalTicketWriterPolicy implements DynamoDbClient {
+public final class LocalTicketWriterPolicy implements DynamoDbClient {
 
     private final DynamoDbClient db;
 
-    LocalTicketWriterPolicy(DynamoDbClient db) {
+    public LocalTicketWriterPolicy(DynamoDbClient db) {
         this.db = db;
     }
 
     @Override
-    public PutItemResponse putItem(PutItemRequest r) {
+    public PutItemResponse putItem(PutItemRequest request) {
+        // AWS checks the item as it arrives, requestId added (Batch 32b), so this checks the same.
+        PutItemRequest r = (PutItemRequest) RequestIdStamp.stamp(request, RequestIds.current());
         Map<String, AttributeValue> item = r.item();
         AttributeValue pk = item.get("PK");
         if (pk == null || !SupportRepository.PARTITION.equals(pk.s())) {

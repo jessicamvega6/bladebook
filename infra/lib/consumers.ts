@@ -138,7 +138,8 @@ const CLIENT = 'CLIENT#';
  * email guards (owner, 2026-11-18). No PutItem or DeleteItem.
  */
 export const INVITE_ATTRIBUTES = ['PK', 'SK', 'partnerName', 'partnerStatus', 'invitedClientId', 'GSI1PK', 'GSI1SK',
-  'choiceAnswerBy', 'freedPlace', 'inviteEmailSent', 'joinedEmailSent', 'joinedHostEmailSent', 'emailSent'];
+  'choiceAnswerBy', 'freedPlace', 'inviteEmailSent', 'joinedEmailSent', 'joinedHostEmailSent', 'emailSent',
+  'requestId']; // Batch 32b: the triggering record's correlation ID
 
 /**
  * ADR-MASTER §2's role table, written from what each consumer's code calls (owner, 2026-11-18): the actions it uses,

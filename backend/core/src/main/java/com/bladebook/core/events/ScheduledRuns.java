@@ -1,7 +1,7 @@
 package com.bladebook.core.events;
 
-import com.bladebook.core.data.AccessLog;
-import com.bladebook.core.data.CloudWatchAccessLog;
+import com.bladebook.core.accesslog.AccessLog;
+import com.bladebook.core.accesslog.CloudWatchAccessLog;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.FinancialRepository;
 import com.bladebook.core.data.NotifyRepository;
