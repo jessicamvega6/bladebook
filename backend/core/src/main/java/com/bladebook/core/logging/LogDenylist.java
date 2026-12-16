@@ -15,7 +15,7 @@ public final class LogDenylist {
             "clientPhone", "phoneLast4",
             // names
             "studentName", "leftStudentName", "clientName", "familyName", "firstName", "lastName", "fullName", "displayName",
-            "coachName", "coachFirstName", "coachLastName", "memberName", "partnerName", "hostName", "inviterName",
+            "coachName", "coachFirstName", "coachLastName", "memberName", "partnerName", "inviterSkater", "inviterName",
             "invitedByName", "inviteeName", "fromName",
             // codes and registration numbers
             "coachCode", "shareCode", "skaterCode", "registrationNumber",
