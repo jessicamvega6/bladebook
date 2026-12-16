@@ -43,7 +43,6 @@ is one skater's place in a lesson time. Acronyms are defined in [glossary.md](..
 21. [Environments: production and dev](#21-environments-production-and-dev)
 22. [Testing](#22-testing)
 23. [Continuous integration and deployment](#23-continuous-integration-and-deployment)
-24. [Not in MVP](#24-not-in-mvp)
 25. [Still undecided](#25-still-undecided)
 26. [Source map](#26-source-map)
 
@@ -2134,85 +2133,6 @@ database-gate tests; reproducing an incident (masked build).
      coach and family and signed out; firewall off, then on once. Before launch and before any release that changes
      sign-in, the database gate, the firewall or a route's access checks. Run from the owner's machine; reports
      never committed or put in a public run log. High and critical findings are fixed before that release.
-
----
-
-## 24. Not in MVP
-
-**Phase 2**
-
-*Product scope items point to the feature file that holds them (2026-11-08); the rest are
-technical.*
-
-- SMS to families: day-of and payment reminders, the cancellation digest, shared-lesson and
-  price-change texts, the family's opt-in and its confirmation → `FeatureDecriptions/Client Sign Up`, `FeatureDecriptions/SMS Messages.md`.
-- The *"just booked"* email for a booking cancelled by a save made after its preview → `FeatureDecriptions/Schedule Creater.md`.
-- The **missed-lesson fee** (`missedLessonFeeMinor`): the MF field in the editor, a definite fee amount at
-  booking and in confirmations, and the `NoShowRecorded` fee reminder. ~~Late-cancellation and no-show
-  **charges**, chargeable `CANCELLED#` lines with payment fields and GSI3 entries~~ *(Changed 2026-12-16:
-  a family's late cancellation is charged at the skater's seat price in MVP since Batch 36, 2026-12-06,
-  ADR-015 amended, and a no-show already stays unpaid at the seat price. What the fee adds to those
-  is open in `docs/specs/phase-2/missed-lesson-fee.md`.)*
-- **An invitation ended by the coach's cancel:** record it (a `SEATEND#` line) and tell the
-  invited family. In MVP the invited seat is deleted with no record or email (Ending an
-  invitation, 2026-11-08).
-- Editing `requiredNoticeHours`, so notice periods differ by coach, with the confirm pop-up's
-  *"Coaches can have different cancellation notice periods."* (ADR-025 d, 2026-11-08).
-- Personal prices (`priceMinorOverride`) and discounts.
-- A manual *send payment reminder* action, with `paymentReminderCount` and `lastPaymentReminderAt`
-  and a rate limit → `FeatureDecriptions/Coach Payment Section on Dashboard.md`.
-- ~~The coach's view of cancellations after the fact (owner, 2026-11-12; gap G-29), alongside the family's below.~~
-  *(MVP since Batch 36, 2026-12-06: the Cancelled tab on the coach's Lessons page; ADR-015 amended.)*
-- Families seeing their own ~~unpaid history and~~ cancellation history → ~~`FeatureDecriptions/C_Client Payments.md`,~~
-  `FeatureDecriptions/cancelation.md`. *(Unpaid history is MVP since 2026-12-03: the family Payments page,
-  Batch 34, `FeatureDecriptions/Family Pay Buttons.md`.)*
-- "Also coached by" for coaches (`otherCoaches`, with a one-off backfill) and the disclosure line
-  when adding a coach → `FeatureDecriptions/ClientProfileView`.
-- Removing a skater (from one coach or all) and what the family sees → `FeatureDecriptions/ClientProfileView`.
-- Coach profile photos (upload, bucket, resize, display before sign-in) → `FeatureDecriptions/C_Coach Profile.md`.
-- Skate Canada and Hockey Canada numbers → `FeatureDecriptions/Client Sign Up`.
-- The rink-number download (owner, 2026-11-09) → `FeatureDecriptions/Coach Dashboard on website.md`, Student List.
-- Financial page: rink fees (owner, 2026-11-12; the calculation is undecided, `docs/Q_Rink-Fees.md`),
-  past years on screen and a per-lesson export with names → `FeatureDecriptions/Coach Financial Page.md`.
-- Rink selection in the schedule builder → `FeatureDecriptions/Schedule Creater.md`.
-- A coach booking for a family → `FeatureDecriptions/Bookings:`.
-- Recurrence extension.
-- Changing a coach's currency → `FeatureDecriptions/C_Coach Profile.md`, `FeatureDecriptions/Lesson Pricing.md`.
-- Applying saved, named schedule templates → `FeatureDecriptions/Schedule Creater.md`.
-- Coach-selectable themes.
-- The **approval email** to a family when a coach approves their skater, sent by
-  `consumer-student-link` (ADR-002, 2026-11-06) → `FeatureDecriptions/Client Sign Up`, "Coach approval".
-- Distinct cancellation email templates by reason → `FeatureDecriptions/Email templates Needed:`.
-- The **end-of-day report** (`sched-daily-report`, ~9 PM): the day's checked-in, no-show and
-  not-recorded lessons, emailed to the coach's login email and archived to the reports bucket at
-  `coach=*/date=*/`. Writes nothing to the table; a snapshot (ADR-014 d7). Its seventeenth
-  function, IAM row, GSI2 use and re-run-for-that-date rule return with it (owner, 2026-11-11)
-  → `FeatureDecriptions/Email templates Needed:`, "Daily report".
-- A switch to turn off the coach's morning email → `FeatureDecriptions/Email templates Needed:`.
-- A scheduled production canary.
-- Real delivery confirmation (SES event destinations, bounces and complaints).
-- The build deleting the masked file as soon as it has been imported.
-- The consent-link roster join for shared lessons: inviting a skater new to the coach,
-  `AWAITING_COACH` seats, the warning and its 9pm timing, the banners, the late-confirmation rule,
-  `INVITER_LEFT`, the coach's Accept joining seats, and their emails. Answer review gap G16 first,
-  for example with rotatable share codes (ADR-033). Product side → `FeatureDecriptions/Schedule lesson split`.
-- Deleting a skater's data on request (erasure): choosing between the two drafts in `docs/deletion/`,
-  reaching the table, the archive, the monthly backups and every coach the skater had, plus the
-  erased-ID list a restore re-applies (owner, 2026-10-20).
-- **Closing an account** (owner, 2026-11-30): MVP has no way for a coach or a family to close
-  their account. Designed with it: what closing one side does to the other for an account that is
-  both a coach and a family (question 8 in `FeatureDecriptions/Coach Who Is Also a Parent.md`).
-- In-app payments; waitlists and packages; coach analytics; multi-timezone scheduling (one rule per
-  timezone).
-
-**Phase 3**
-
-- Changing a coach's time zone (owner, 2026-11-12; gap G-13): how it treats lesson times already made is decided then.
-- A reminder to renew a skating membership or update the number → `FeatureDecriptions/Client Sign Up`.
-- Travel time between rinks in the clash check → `FeatureDecriptions/Bookings:`.
-
-**Later, undesigned:** licensed coach sign-up (a licence number issued on purchase) →
-`FeatureDecriptions/Coach Sign Up`.
 
 ---
 
