@@ -67,3 +67,19 @@ Found by surveying the code against the row. Each waits on the owner's ruling un
   exist (21:13–21:15 UTC), then putting it back; `/api/coach/health` answered 200 again at 21:15:44. Eight 502s in each
   of the 21:10 and 21:15 periods; `bladebook-dev-api-5xx` went to ALARM at 21:20:43 ("2 out of the last 2 datapoints
   [8.0, 8.0]") and published to `bladebook-dev-pages` successfully. Dev is then deployed again without the alarms.
+- **Built, 32b part 1, 2026-12-16** (branch `feature/batch-32b`):
+  - **`requestId` on every item written.** `RequestIds` (`core.accesslog`) holds the work's correlation ID;
+    `RequestIdStamp`, an SDK interceptor on every client `TenantClients` builds, writes it as `requestId` on each put,
+    update, transaction and batch write. Deletes and condition checks write no item and are left alone, as is any
+    write made outside a request. Tests: `RequestIdsTest`, `RequestIdStampTest`, `RequestIdOnItemsTest` (DynamoDB
+    Local), and every AWS-mode client carrying the stamp (`TenantClientsAwsTest`).
+  - **`core.data` reorganised (owner, 2026-12-16, Option 1):** the access log (`AccessLog`, `CloudWatchAccessLog`)
+    moves to `core.accesslog`, the local stand-ins (`LocalStream`, `LocalFamilyPolicy`, `LocalTicketWriterPolicy`) to
+    `core.data.local`. `core.data` keeps the repositories and what they need, so only `core.data` can make a
+    `LinkedCoach` or `LinkedSkater` (ADR-022 d2, ADR-024 d1) and that stays a compile error. `LocalTable` stays in
+    `core.data`: the repositories use its index names. `ADR-MASTER.md` now says `core.accesslog.AccessLog`.
+  - **IAM:** `requestId` is allowed on the two writes whose policies list their attributes:
+    `support-ticket-writer` (`support-ticket-attributes.json`) and `consumer-invite` (`INVITE_ATTRIBUTES`).
+    `LocalTicketWriterPolicy` checks a ticket with its `requestId` added, as AWS sees it.
+  - **Still to come in 32b:** starting the ID in each API request, consumer and scheduled job; JSON logs and the
+    denylist test; `requestId` in every error body and *(ref …)*; the repeated-save check; the dev checks.
