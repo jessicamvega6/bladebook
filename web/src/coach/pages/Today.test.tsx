@@ -32,10 +32,12 @@ const DAY: TodayDto = {
   nextLessonDate: null, week: { count: 15, amounts: { USD: 73000 } }, unpaid: { count: 13, amounts: { USD: 68000 } },
 };
 
-const api = (d: TodayDto | Error): TodayApi => ({ today: vi.fn(() => (d instanceof Error ? Promise.reject(d) : Promise.resolve(d))) });
+const api = (answer: TodayDto | Error): TodayApi => ({
+  today: vi.fn(() => (answer instanceof Error ? Promise.reject(answer) : Promise.resolve(answer))),
+});
 
-function show(d: TodayDto | Error, pending: StudentDto[] | undefined = [], onError = vi.fn()) {
-  render(<Today profile={PROFILE} api={api(d)} onUseLogin={vi.fn()} onError={onError} busy={false} pending={pending} />);
+function show(answer: TodayDto | Error, pending: StudentDto[] | undefined = [], onError = vi.fn()) {
+  render(<Today profile={PROFILE} api={api(answer)} onUseLogin={vi.fn()} onError={onError} busy={false} pending={pending} />);
   return onError;
 }
 
@@ -60,7 +62,7 @@ test('today’s lessons: who, length and share, attendance per skater, the next 
   expect(rows[0]).toHaveTextContent('6:00 AM');
   expect(within(rows[0] as HTMLElement).getByText('Sam Rivera & Leo Martin')).toBeInTheDocument();
   expect(rows[0]).toHaveTextContent('30 min · $25 + $25 · shared lesson');
-  expect([...rows[0]!.querySelectorAll('.sh-badge')].map((b) => b.textContent)).toEqual(['SamAttended', 'LeoAttended']);
+  expect([...rows[0]!.querySelectorAll('.sh-badge')].map((badge) => badge.textContent)).toEqual(['SamAttended', 'LeoAttended']);
   expect(rows[0]).toHaveClass('row--muted');
 
   expect(rows[1]).toHaveTextContent('Mia Chen30 min · $50No-show');
@@ -129,7 +131,7 @@ test('new families waiting for approval are listed with a way to review them', a
 test('go to: a link to every page, and Email templates shown as Phase 2', async () => {
   show(DAY);
   const card = (await screen.findByRole('heading', { name: 'Go to' })).closest('section')!;
-  const links = within(card).getAllByRole('link').map((a) => `${a.textContent} ${a.getAttribute('href')}`);
+  const links = within(card).getAllByRole('link').map((link) => `${link.textContent} ${link.getAttribute('href')}`);
   expect(links).toEqual([
     'Edit weekly schedule #/schedule/weekly', 'Time off or special schedule #/schedule', 'Month #/calendar/month/2026-10-14',
     'Week #/calendar', 'Students #/students', 'Payments #/payments', 'Financial summary #/finances', 'Profile #/profile',

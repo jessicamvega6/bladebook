@@ -20,7 +20,8 @@ const VIA: Record<PaidVia, string> = { CASH: 'Cash', CASHAPP: 'Cash App', VENMO:
 /** The most a coach can type for what Other was (the API refuses more). */
 const MAX_OTHER = 40;
 /** How they paid, with what Other was when the coach said: "Other: Zelle". */
-const viaText = (r: PaymentRowDto) => (r.paidVia === 'OTHER' && r.paidViaOther ? `Other: ${r.paidViaOther}` : r.paidVia ? VIA[r.paidVia] : '');
+const viaText = (row: PaymentRowDto) =>
+  (row.paidVia === 'OTHER' && row.paidViaOther ? `Other: ${row.paidViaOther}` : row.paidVia ? VIA[row.paidVia] : '');
 const ATTEND: Record<PaymentRowDto['attendance'], [string, string, string?]> = {
   CHECKED_IN: ['Attended', 'success', 'check'], NO_SHOW: ['No-show', 'danger', 'x'], BOOKED: ['Booked', 'neutral'],
   NOT_RECORDED: ['Not recorded', 'warning', 'alert'],
@@ -30,7 +31,7 @@ const PAY: Record<PaymentRowDto['status'], [string, string, string?]> = {
 };
 const dDow = (date: string) => `${DAYS[dayOfWeek(date)]}, ${shortDate(date)}`;
 const dFull = (date: string) => `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8))}, ${date.slice(0, 4)}`;
-const keyOf = (r: PaymentRowDto) => `${r.date}#${r.startTime}#${r.studentId}`;
+const keyOf = (row: PaymentRowDto) => `${row.date}#${row.startTime}#${row.studentId}`;
 
 function Empty({ icon, title, body }: { icon: string; title: string; body: string }) {
   return <div className="mp-empty"><span className="mp-empty__icon"><Icon name={icon} size={22} /></span><b>{title}</b><span className="muted">{body}</span></div>;
@@ -43,7 +44,7 @@ function Stat({ label, value, sub, icon }: { label: string; value: string; sub: 
 type Modal = { kind: 'paid'; r: PaymentRowDto; edit: boolean; via: PaidVia | null; other: string } | { kind: 'waive'; r: PaymentRowDto }
   | { kind: 'undo'; r: PaymentRowDto };
 
-export function Payments({ api, onError }: { api: PaymentsApi; onError: (e: unknown) => void }) {
+export function Payments({ api, onError }: { api: PaymentsApi; onError: (error: unknown) => void }) {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [all, setAll] = useState(false);
@@ -58,7 +59,7 @@ export function Payments({ api, onError }: { api: PaymentsApi; onError: (e: unkn
   useEffect(() => {
     if (!ready) { setData(null); return; }
     let live = true;
-    api.list(from, to).then((d) => live && setData(d)).catch((e: unknown) => live && onError(e));
+    api.list(from, to).then((payments) => live && setData(payments)).catch((error: unknown) => live && onError(error));
     return () => { live = false; };
   }, [api, from, to, ready, reload, onError]);
 
@@ -69,13 +70,13 @@ export function Payments({ api, onError }: { api: PaymentsApi; onError: (e: unkn
       const after = await run();
       setModal(null);
       setFlash(message(after));
-      setReload((n) => n + 1);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) {
+      setReload((count) => count + 1);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
         setModal(null);
-        setFailed(e.message);
-        setReload((n) => n + 1);
-      } else onError(e);
+        setFailed(error.message);
+        setReload((count) => count + 1);
+      } else onError(error);
     }
   };
 
@@ -91,11 +92,11 @@ export function Payments({ api, onError }: { api: PaymentsApi; onError: (e: unkn
   const bar = (
     <div className="filters mp-filters">
       <div className="field"><label className="label" htmlFor="pay-from">From</label>
-        <input id="pay-from" type="date" className="ctl" value={from} onChange={(e) => setFrom(e.target.value)} /></div>
+        <input id="pay-from" type="date" className="ctl" value={from} onChange={(event) => setFrom(event.target.value)} /></div>
       <div className={`field${rangeError ? ' field--error' : ''}`}><label className="label" htmlFor="pay-to">To</label>
-        <input id="pay-to" type="date" className={`ctl${rangeError ? ' is-error' : ''}`} value={to} onChange={(e) => setTo(e.target.value)} />
+        <input id="pay-to" type="date" className={`ctl${rangeError ? ' is-error' : ''}`} value={to} onChange={(event) => setTo(event.target.value)} />
         {rangeError && <div className="hint hint--error"><Icon name="alert" size={14} />{rangeError}</div>}</div>
-      {ready && <Seg label="Show" options={['Unpaid', 'All']} selected={all ? 1 : 0} onSelect={(i) => setAll(i === 1)} />}
+      {ready && <Seg label="Show" options={['Unpaid', 'All']} selected={all ? 1 : 0} onSelect={(index) => setAll(index === 1)} />}
     </div>
   );
   if (!ready || !data) {
@@ -103,33 +104,34 @@ export function Payments({ api, onError }: { api: PaymentsApi; onError: (e: unkn
   }
 
   const cur = data.currency;
-  const money = (m: Record<string, number>) => formatMoney(m[cur] ?? 0);
-  const t = data.totals;
-  const list = all ? data.rows : data.rows.filter((r) => r.status === 'UNPAID');
-  const undo = (r: PaymentRowDto) => void act(() => api.undo(r), () => `${r.fullName}, ${shortDate(r.date)}: back to unpaid.`);
+  const money = (amounts: Record<string, number>) => formatMoney(amounts[cur] ?? 0);
+  const totals = data.totals;
+  const list = all ? data.rows : data.rows.filter((row) => row.status === 'UNPAID');
+  const undo = (row: PaymentRowDto) =>
+    void act(() => api.undo(row), () => `${row.fullName}, ${shortDate(row.date)}: back to unpaid.`);
   const oldest = `Lessons from before January 1, ${data.thisYear - 1} can be viewed but not changed.`;
-  const rows = list.map((r) => {
-    const [at, atone, aicon] = ATTEND[r.attendance];
-    const [pt, ptone, picon] = PAY[r.status];
-    const acts = r.status === 'UNPAID'
-      ? <><Button variant="ghost" sm onClick={() => setModal({ kind: 'waive', r })}>Waive</Button>
-          {!r.viewOnly && <Button variant="secondary" sm icon="check" onClick={() => setModal({ kind: 'paid', r, edit: false, via: null, other: '' })}>Mark paid</Button>}</>
+  const rows = list.map((row) => {
+    const [at, atone, aicon] = ATTEND[row.attendance];
+    const [pt, ptone, picon] = PAY[row.status];
+    const acts = row.status === 'UNPAID'
+      ? <><Button variant="ghost" sm onClick={() => setModal({ kind: 'waive', r: row })}>Waive</Button>
+          {!row.viewOnly && <Button variant="secondary" sm icon="check" onClick={() => setModal({ kind: 'paid', r: row, edit: false, via: null, other: '' })}>Mark paid</Button>}</>
       // Waived is final (R7): no Undo. Paid can still be undone, unless it's from before last year.
-      : r.status === 'WAIVED' ? <span className="muted">Final</span>
-        : r.viewOnly ? <span className="muted" title={oldest}>View only</span>
-        : <Button variant="ghost" sm icon="undo" onClick={() => (r.closedYear != null ? setModal({ kind: 'undo', r }) : undo(r))}>Undo</Button>;
+      : row.status === 'WAIVED' ? <span className="muted">Final</span>
+        : row.viewOnly ? <span className="muted" title={oldest}>View only</span>
+        : <Button variant="ghost" sm icon="undo" onClick={() => (row.closedYear != null ? setModal({ kind: 'undo', r: row }) : undo(row))}>Undo</Button>;
     return (
-      <tr key={keyOf(r)} className={r.attendance === 'NOT_RECORDED' ? 'mp-attn' : undefined}>
-        <td><span className="cellname"><Avatar name={r.fullName} size="sm" /><span>{r.fullName}
-          {r.relationship === 'GUARDIAN' && r.familyName && <small className="mp-sub">{r.familyName}</small>}
-          {r.sharedWith.length > 0 && <small className="mp-sub"><Icon name="users" size={12} /> Shared with {r.sharedWith.join(', ')}</small>}</span></span></td>
-        <td className="num">{dDow(r.date)} · {formatTime(r.startTime)}</td>
+      <tr key={keyOf(row)} className={row.attendance === 'NOT_RECORDED' ? 'mp-attn' : undefined}>
+        <td><span className="cellname"><Avatar name={row.fullName} size="sm" /><span>{row.fullName}
+          {row.relationship === 'GUARDIAN' && row.familyName && <small className="mp-sub">{row.familyName}</small>}
+          {row.sharedWith.length > 0 && <small className="mp-sub"><Icon name="users" size={12} /> Shared with {row.sharedWith.join(', ')}</small>}</span></span></td>
+        <td className="num">{dDow(row.date)} · {formatTime(row.startTime)}</td>
         <td><Badge tone={atone} icon={aicon}>{at}</Badge></td>
-        <td className="r money">{formatMoney(r.amountMinor)}</td>
+        <td className="r money">{formatMoney(row.amountMinor)}</td>
         <td><Badge tone={ptone} icon={picon}>{pt}</Badge>
-          {r.status === 'PAID' && r.viewOnly && r.paidVia && <small className="mp-how">{viaText(r)}</small>}
-          {r.status === 'PAID' && !r.viewOnly && <small className="mp-how">{r.paidVia ? `${viaText(r)} · ` : ''}
-            <a className="link" href="#" onClick={(e) => { e.preventDefault(); setModal({ kind: 'paid', r, edit: true, via: r.paidVia, other: r.paidViaOther ?? '' }); }}>{r.paidVia ? 'Change' : 'Add how they paid'}</a></small>}</td>
+          {row.status === 'PAID' && row.viewOnly && row.paidVia && <small className="mp-how">{viaText(row)}</small>}
+          {row.status === 'PAID' && !row.viewOnly && <small className="mp-how">{row.paidVia ? `${viaText(row)} · ` : ''}
+            <a className="link" href="#" onClick={(event) => { event.preventDefault(); setModal({ kind: 'paid', r: row, edit: true, via: row.paidVia, other: row.paidViaOther ?? '' }); }}>{row.paidVia ? 'Change' : 'Add how they paid'}</a></small>}</td>
         <td className="r"><span className="cellbtns">{acts}</span></td>
       </tr>
     );
@@ -141,10 +143,10 @@ export function Payments({ api, onError }: { api: PaymentsApi; onError: (e: unkn
       {failed && <Banner tone="danger">{failed}</Banner>}
       {head}{bar}
       <div className="stats">
-        <Stat label="Unpaid" value={money(t.unpaid)} sub={plural(t.unpaidCount, 'lesson')} icon="card" />
-        <Stat label="No-shows" value={String(t.noShows)} sub={`${money(t.noShowsUnpaid)} unpaid`} icon="x" />
-        <Stat label="Not recorded" value={String(t.notRecorded)} sub={t.notRecorded ? <a className="link" href="#/lessons">Check attendance</a> : 'All recorded'} icon="alert" />
-        <Stat label="Paid" value={money(t.paid)} sub={plural(t.paidCount, 'lesson')} icon="check" />
+        <Stat label="Unpaid" value={money(totals.unpaid)} sub={plural(totals.unpaidCount, 'lesson')} icon="card" />
+        <Stat label="No-shows" value={String(totals.noShows)} sub={`${money(totals.noShowsUnpaid)} unpaid`} icon="x" />
+        <Stat label="Not recorded" value={String(totals.notRecorded)} sub={totals.notRecorded ? <a className="link" href="#/lessons">Check attendance</a> : 'All recorded'} icon="alert" />
+        <Stat label="Paid" value={money(totals.paid)} sub={plural(totals.paidCount, 'lesson')} icon="check" />
       </div>
       <Card title={all ? 'All lessons' : 'Unpaid lessons'} sub={`${dFull(from)} – ${dFull(to)}`} flush>
         {list.length ? (
@@ -158,10 +160,10 @@ export function Payments({ api, onError }: { api: PaymentsApi; onError: (e: unkn
       </Card>
       {modal?.kind === 'paid' && <PaidDialog m={modal} choices={data.choices} onPick={(via) => setModal({ ...modal, via })}
         onOther={(other) => setModal({ ...modal, other })} onClose={() => setModal(null)}
-        onSave={() => void act(() => api.markPaid(modal.r, modal.via, modal.other), (a) => `${a.fullName}, ${shortDate(a.date)}: ${modal.edit
-          ? (a.paidVia ? `paid by ${viaText(a)}.` : 'how they paid cleared.') : `marked paid${a.paidVia ? ` by ${viaText(a)}` : ''}.`}`)} />}
+        onSave={() => void act(() => api.markPaid(modal.r, modal.via, modal.other), (after) => `${after.fullName}, ${shortDate(after.date)}: ${modal.edit
+          ? (after.paidVia ? `paid by ${viaText(after)}.` : 'how they paid cleared.') : `marked paid${after.paidVia ? ` by ${viaText(after)}` : ''}.`}`)} />}
       {modal?.kind === 'waive' && <WaiveDialog r={modal.r} onClose={() => setModal(null)}
-        onWaive={() => void act(() => api.waive(modal.r), (a) => `${a.fullName}, ${shortDate(a.date)}: waived.`)} />}
+        onWaive={() => void act(() => api.waive(modal.r), (after) => `${after.fullName}, ${shortDate(after.date)}: waived.`)} />}
       {modal?.kind === 'undo' && <UndoClosedDialog r={modal.r} thisYear={data.thisYear} onClose={() => setModal(null)} onUndo={() => undo(modal.r)} />}
     </>
   );
@@ -180,7 +182,8 @@ function PaidDialog({ m, choices, onPick, onOther, onClose, onSave }: {
       <h2 className="h2" id={id}>{m.edit ? 'How did they pay?' : 'Mark paid'}</h2>
       <div className="dialog__what"><b>{m.r.fullName}</b><span>{dDow(m.r.date)} · {formatTime(m.r.startTime)} · {formatMoney(m.r.amountMinor)}</span></div>
       <div className="fieldset mp-how-pick"><div className="label">How did they pay? <span className="label__opt">Optional</span></div>
-        <Seg label="How did they pay?" options={opts.map((v) => VIA[v])} selected={on} onSelect={(i) => onPick(opts[i] === m.via ? null : opts[i]!)} />
+        <Seg label="How did they pay?" options={opts.map((via) => VIA[via])} selected={on}
+          onSelect={(index) => onPick(opts[index] === m.via ? null : opts[index]!)} />
         {/* One span, so the link flows with the sentence: .hint is a flex row and would make it its own column. */}
         <div className="hint"><span>For your records only; families don’t see it. These are the payment types on your <a className="link" href="#/profile/payments">profile</a>, plus Other.{on >= 0 ? ' Pick it again to clear it.' : ''}</span></div></div>
       {m.via === 'OTHER' && <Field label="What did they use?" optional value={m.other} onChange={onOther} maxLength={MAX_OTHER}

@@ -23,16 +23,18 @@ import { Loading } from '../../shared/components/Loading';
 export type CalendarRoute = { view: 'month' | 'week' | 'day'; date: string };
 
 const href = (view: CalendarRoute['view'], date: string) => `#/calendar/${view}/${date}`;
-const isPast = (cal: CalendarDto, date: string, l: LessonDto) =>
-  date < cal.today || (date === cal.today && toMinutes(l.startTime) + l.durationMinutes <= toMinutes(cal.now));
-const isBooked = (l: LessonDto) => l.lessonStatus === 'BOOKED';
-const isOpen = (cal: CalendarDto, date: string, l: LessonDto) => l.lessonStatus === 'OPEN' && !isPast(cal, date, l);
+const isPast = (cal: CalendarDto, date: string, lesson: LessonDto) =>
+  date < cal.today || (date === cal.today && toMinutes(lesson.startTime) + lesson.durationMinutes <= toMinutes(cal.now));
+const isBooked = (lesson: LessonDto) => lesson.lessonStatus === 'BOOKED';
+const isOpen = (cal: CalendarDto, date: string, lesson: LessonDto) =>
+  lesson.lessonStatus === 'OPEN' && !isPast(cal, date, lesson);
 /** Started: past its start time. Nothing that has started can be cancelled (ADR-MASTER section 10). */
-const isStarted = (cal: CalendarDto, date: string, l: LessonDto) =>
-  date < cal.today || (date === cal.today && toMinutes(l.startTime) <= toMinutes(cal.now));
-const cancellable = (cal: CalendarDto, date: string, l: LessonDto) => isBooked(l) && !isStarted(cal, date, l);
+const isStarted = (cal: CalendarDto, date: string, lesson: LessonDto) =>
+  date < cal.today || (date === cal.today && toMinutes(lesson.startTime) <= toMinutes(cal.now));
+const cancellable = (cal: CalendarDto, date: string, lesson: LessonDto) => isBooked(lesson) && !isStarted(cal, date, lesson);
 /** A shared lesson names both skaters: "Sam R. & Leo M." (design: whoIn). */
-const whoIn = (l: LessonDto, full = false) => l.skaters.map((s) => (full ? s.fullName : s.shortName)).join(' & ') || 'Booked';
+const whoIn = (lesson: LessonDto, full = false) =>
+  lesson.skaters.map((skater) => (full ? skater.fullName : skater.shortName)).join(' & ') || 'Booked';
 
 /** The dates a view needs: a month grid (whole weeks), a week, or one day. */
 function span({ view, date }: CalendarRoute): [string, string] {
@@ -41,7 +43,7 @@ function span({ view, date }: CalendarRoute): [string, string] {
   return [weekStart(date), addDays(weekStart(monthEnd(date)), 6)];
 }
 
-export function Calendar({ api, route, onError }: { api: ScheduleApi; route: CalendarRoute; onError: (e: unknown) => void }) {
+export function Calendar({ api, route, onError }: { api: ScheduleApi; route: CalendarRoute; onError: (error: unknown) => void }) {
   const [cal, setCal] = useState<{ key: string; data: CalendarDto } | null>(null);
   const [from, to] = span(route);
   const key = `${from}/${to}`;
@@ -52,15 +54,17 @@ export function Calendar({ api, route, onError }: { api: ScheduleApi; route: Cal
   const [reload, setReload] = useState(0);
   useEffect(() => {
     let live = true;
-    api.calendar(from, to).then((data) => live && setCal({ key, data })).catch((e: unknown) => live && onError(e));
+    api.calendar(from, to).then((data) => live && setCal({ key, data })).catch((error: unknown) => live && onError(error));
     return () => { live = false; };
   }, [api, from, to, key, onError, reload]);
 
   const views = (
     <div className="seg" role="group" aria-label="Calendar view">
-      {(['month', 'week', 'day'] as const).map((v) => (
-        <a key={v} className={`seg__opt${route.view === v ? ' is-on' : ''}`} aria-current={route.view === v ? 'page' : undefined}
-          href={href(v, v === 'month' ? `${route.date.slice(0, 8)}01` : route.date)}>{v[0].toUpperCase() + v.slice(1)}</a>
+      {(['month', 'week', 'day'] as const).map((view) => (
+        <a key={view} className={`seg__opt${route.view === view ? ' is-on' : ''}`}
+          aria-current={route.view === view ? 'page' : undefined}
+          href={href(view, view === 'month' ? `${route.date.slice(0, 8)}01` : route.date)}>
+          {view[0].toUpperCase() + view.slice(1)}</a>
       ))}
     </div>
   );
@@ -73,9 +77,13 @@ export function Calendar({ api, route, onError }: { api: ScheduleApi; route: Cal
   const plan = cancel?.on === routeKey ? cancel.plan : null;
   if (plan) {
     return <CancelPreview plan={plan} api={api} onBack={() => setCancel(null)} onError={onError}
-      onDone={(r) => { setCancel(null); setFlash({ on: routeKey, text: doneMessage(r) }); setReload((n) => n + 1); }} />;
+      onDone={(result) => {
+        setCancel(null);
+        setFlash({ on: routeKey, text: doneMessage(result) });
+        setReload((count) => count + 1);
+      }} />;
   }
-  const start = (p: CancelPlan) => { setFlash(null); setCancel({ on: routeKey, plan: p }); };
+  const start = (cancelPlan: CancelPlan) => { setFlash(null); setCancel({ on: routeKey, plan: cancelPlan }); };
   const done = flash?.on === routeKey && <Banner tone="success">{flash.text}</Banner>;
   const prompt = !data.hasSchedule && (
     <Banner tone="info" title="You haven’t built your repeating weekly schedule yet">
@@ -91,10 +99,11 @@ interface ViewProps { data: CalendarDto; views: ReactNode; prompt: ReactNode }
 
 /** Booked lessons on a date that haven't started: what Cancel day takes. */
 const futureOn = (data: CalendarDto, date: string, lessons: LessonDto[]) =>
-  lessons.filter((l) => cancellable(data, date, l)).map((l) => ({ date, l }));
+  lessons.filter((lesson) => cancellable(data, date, lesson)).map((lesson) => ({ date, l: lesson }));
 /** Open times on a date that haven't started: what Cancel day's time off closes. */
 const openOn = (data: CalendarDto, date: string, lessons: LessonDto[]) =>
-  lessons.filter((l) => l.lessonStatus === 'OPEN' && !isStarted(data, date, l)).map((l) => ({ date, l }));
+  lessons.filter((lesson) => lesson.lessonStatus === 'OPEN' && !isStarted(data, date, lesson))
+    .map((lesson) => ({ date, l: lesson }));
 const dayPlan = (scope: 'LESSON' | 'DAY', backLabel: string, lessons: CancelPlan['lessons'], open: CancelPlan['open'] = []): CancelPlan =>
   ({ scope, backLabel, lessons, open });
 
@@ -130,24 +139,30 @@ function Month({ data, first, views, prompt }: ViewProps & { first: string }) {
   const last = monthEnd(first);
   const month = Number(first.slice(5, 7)) - 1, year = first.slice(0, 4);
   let booked = 0, open = 0;
-  const weeks = data.days.reduce<CalendarDto['days'][]>((w, d, i) => { if (i % 7 === 0) w.push([]); w[w.length - 1].push(d); return w; }, []);
-  const rows = weeks.map((week, i) => {
+  const weeks = data.days.reduce<CalendarDto['days'][]>((grouped, day, index) => {
+    if (index % 7 === 0) grouped.push([]);
+    grouped[grouped.length - 1].push(day);
+    return grouped;
+  }, []);
+  const rows = weeks.map((week, index) => {
     const ws = week[0].date, from = ws < first ? first : ws, to = addDays(ws, 6) > last ? last : addDays(ws, 6);
     const now = ws <= data.today && data.today <= addDays(ws, 6);
     return [
-      <a key={`w${ws}`} className={`cal-wk${now ? ' is-now' : ''}`} href={href('week', from)}><b>Week {i + 1}</b><small>{shortDate(from)} – {shortDate(to)}</small></a>,
+      <a key={`w${ws}`} className={`cal-wk${now ? ' is-now' : ''}`} href={href('week', from)}><b>Week {index + 1}</b><small>{shortDate(from)} – {shortDate(to)}</small></a>,
       ...week.map(({ date, lessons, special }) => {
         const inMonth = date >= first && date <= last;
-        const b = lessons.filter(isBooked).length, o = lessons.filter((l) => isOpen(data, date, l)).length;
-        if (inMonth) { booked += b; open += o; }
+        const bookedHere = lessons.filter(isBooked).length;
+        const openHere = lessons.filter((lesson) => isOpen(data, date, lesson)).length;
+        if (inMonth) { booked += bookedHere; open += openHere; }
         const cls = `cal-day${lessons.length ? '' : ' cal-day--off'}${inMonth ? '' : ' cal-day--out'}${date === data.today ? ' is-today' : ''}${date < data.today ? ' cal-day--past' : ''}`;
         return (
-          <a key={date} className={cls} href={href('day', date)} aria-label={`${longDate(date)}: ${b} booked, ${o} open`}>
+          <a key={date} className={cls} href={href('day', date)}
+            aria-label={`${longDate(date)}: ${bookedHere} booked, ${openHere} open`}>
             <span className="cal-day__num">{Number(date.slice(8))}{date === data.today && <em>Today</em>}</span>
             <span className="cal-day__meta">
               {special && <span className={`cal-chip cal-chip--${special.kind === 'TIME_OFF' ? 'off' : 'special'}`}>{special.kind === 'TIME_OFF' ? 'Time off' : special.name}</span>}
               {lessons.length
-                ? <>{b > 0 && <span className="cal-chip">{b} booked</span>}{o > 0 && <span className="cal-chip cal-chip--open">{o} open</span>}</>
+                ? <>{bookedHere > 0 && <span className="cal-chip">{bookedHere} booked</span>}{openHere > 0 && <span className="cal-chip cal-chip--open">{openHere} open</span>}</>
                 : !special && <span className="cal-day__none">No lessons</span>}
             </span>
           </a>
@@ -167,7 +182,7 @@ function Month({ data, first, views, prompt }: ViewProps & { first: string }) {
           <a className="btn btn--secondary btn--sm" href={href('month', `${data.today.slice(0, 8)}01`)}><span>Today</span></a>
         </div>
         <div className="cal-scroll"><div className="cal-month">
-          <span className="cal-month__h" />{DAYS.map((d) => <span key={d} className="cal-month__h">{d}</span>)}
+          <span className="cal-month__h" />{DAYS.map((dayName) => <span key={dayName} className="cal-month__h">{dayName}</span>)}
           {rows}
         </div></div>
         <div className="legend">
@@ -183,7 +198,9 @@ function Month({ data, first, views, prompt }: ViewProps & { first: string }) {
 
 // ------------------------------------------------------------------- week
 
-function Week({ data, start, views, prompt, onCancel }: ViewProps & { start: string; onCancel: (p: CancelPlan) => void }) {
+function Week({ data, start, views, prompt, onCancel }: ViewProps & {
+  start: string; onCancel: (cancelPlan: CancelPlan) => void;
+}) {
   const end = addDays(start, 6);
   const thisWeek = start === weekStart(data.today);
   const back = `Week of ${shortDate(start)}`;
@@ -198,17 +215,20 @@ function Week({ data, start, views, prompt, onCancel }: ViewProps & { start: str
         </a>
         {special?.kind === 'SPECIAL' && <div className="cal-colnote">{special.name}</div>}
         <div className="week__body">
-          {lessons.length ? lessons.map((l) => {
-            const kind = l.lessonStatus === 'OPEN' ? 'open' : l.lessonStatus === 'HELD' ? 'held' : '';
-            const cls = `wl${kind ? ` wl--${kind}` : ''}${isPast(data, date, l) ? ' wl--past' : ''}`;
+          {lessons.length ? lessons.map((lesson) => {
+            const kind = lesson.lessonStatus === 'OPEN' ? 'open' : lesson.lessonStatus === 'HELD' ? 'held' : '';
+            const cls = `wl${kind ? ` wl--${kind}` : ''}${isPast(data, date, lesson) ? ' wl--past' : ''}`;
             const inner = <>
-              <span className="wl__t">{formatTime(l.startTime)}{l.durationMinutes !== 30 ? ` · ${l.durationMinutes}m` : ''}</span>
-              <span className="wl__n">{l.lessonStatus === 'OPEN' ? 'Open' : l.lessonStatus === 'HELD' ? 'Held' : whoIn(l)}</span>
+              <span className="wl__t">{formatTime(lesson.startTime)}
+                {lesson.durationMinutes !== 30 ? ` · ${lesson.durationMinutes}m` : ''}</span>
+              <span className="wl__n">
+                {lesson.lessonStatus === 'OPEN' ? 'Open' : lesson.lessonStatus === 'HELD' ? 'Held' : whoIn(lesson)}</span>
             </>;
-            return cancellable(data, date, l)
-              ? <button key={l.startTime} type="button" className={`${cls} cal-wl`} title={`Cancel ${whoIn(l, true)}’s lesson`}
-                  onClick={() => onCancel(dayPlan('LESSON', back, [{ date, l }]))}>{inner}</button>
-              : <div key={l.startTime} className={cls}>{inner}</div>;
+            return cancellable(data, date, lesson)
+              ? <button key={lesson.startTime} type="button" className={`${cls} cal-wl`}
+                  title={`Cancel ${whoIn(lesson, true)}’s lesson`}
+                  onClick={() => onCancel(dayPlan('LESSON', back, [{ date, l: lesson }]))}>{inner}</button>
+              : <div key={lesson.startTime} className={cls}>{inner}</div>;
           }) : <div className="week__empty">{special?.kind === 'TIME_OFF' ? <>Time off<br /><small>{special.name}</small></> : 'No lessons'}</div>}
         </div>
         {fut.length + openLeft.length > 0 && <button type="button" className="week__cancel" onClick={() => onCancel(dayPlan('DAY', back, fut, openLeft))}>Cancel day</button>}
@@ -217,7 +237,7 @@ function Week({ data, start, views, prompt, onCancel }: ViewProps & { start: str
   });
   const now = data.now;
   const rest = restOfWeek(data, start);
-  const dates = [...rest.lessons, ...rest.open].map((x) => x.date).sort();
+  const dates = [...rest.lessons, ...rest.open].map((pick) => pick.date).sort();
   const restBtn = dates.length > 0 && (
     <button type="button" className="btn btn--danger-outline" onClick={() => onCancel(rest)}>
       <Icon name="calOff" /><span>Cancel rest of week: {calRange(dates[0]!, dates[dates.length - 1]!)} ({plural(rest.lessons.length, 'lesson')}, {plural(rest.open.length, 'open time')})</span>
@@ -246,13 +266,13 @@ function Week({ data, start, views, prompt, onCancel }: ViewProps & { start: str
 
 // -------------------------------------------------------------------- day
 
-function Day({ data, date, views, prompt, onCancel }: ViewProps & { date: string; onCancel: (p: CancelPlan) => void }) {
+function Day({ data, date, views, prompt, onCancel }: ViewProps & { date: string; onCancel: (cancelPlan: CancelPlan) => void }) {
   const lessons = data.days[0]?.lessons ?? [];
   const special = data.days[0]?.special ?? null;
   const fut = futureOn(data, date, lessons);
   const openLeft = openOn(data, date, lessons);
   const back = longDate(date);
-  const booked = lessons.filter(isBooked).length, open = lessons.filter((l) => isOpen(data, date, l)).length;
+  const booked = lessons.filter(isBooked).length, open = lessons.filter((lesson) => isOpen(data, date, lesson)).length;
   const lede = lessons.length
     ? `${plural(booked, 'lesson')} booked · ${plural(open, 'open time')}${date === data.today ? ` · it’s ${formatTime(data.now)}` : ''}`
     : date === data.today ? 'Today' : '';
@@ -268,20 +288,22 @@ function Day({ data, date, views, prompt, onCancel }: ViewProps & { date: string
           {fut.length + openLeft.length > 0 && <button type="button" className="btn btn--danger-outline btn--sm" onClick={() => onCancel(dayPlan('DAY', back, fut, openLeft))}>
             <Icon name="calOff" size={14} /><span>Cancel this day</span></button>}</header>}
         <div className="card__body" style={{ padding: 0 }}>
-          {lessons.length ? lessons.map((l) => (
-            <div key={l.startTime} className={`row${isPast(data, date, l) ? ' row--muted' : ''}`}>
+          {lessons.length ? lessons.map((lesson) => (
+            <div key={lesson.startTime} className={`row${isPast(data, date, lesson) ? ' row--muted' : ''}`}>
               <div className="row__main">
-                <span className="cal-slot__t num">{formatTime(l.startTime)}</span>
-                {l.lessonStatus === 'OPEN'
+                <span className="cal-slot__t num">{formatTime(lesson.startTime)}</span>
+                {lesson.lessonStatus === 'OPEN'
                   ? <><span className="roundicon"><Icon name="plus" size={14} /></span><div><div className="row__title">Open</div><div className="row__sub">Families can book this time</div></div></>
-                  : l.lessonStatus === 'HELD'
+                  : lesson.lessonStatus === 'HELD'
                     ? <><span className="roundicon roundicon--warn"><Icon name="lock" size={14} /></span><div><div className="row__title">Held</div><div className="row__sub">You kept this time closed</div></div></>
-                    : <><Avatar name={whoIn(l, true)} size="sm" /><div><div className="row__title">{whoIn(l, true)}</div>
-                        {(l.skaters.some((s) => s.familyName) || l.skaters.some((s) => s.repeatsEveryWeeks)) && <div className="row__sub">{[...new Set(l.skaters.map((s) => s.familyName).filter(Boolean))].join(' · ')}{l.skaters.find((s) => s.repeatsEveryWeeks) ? ` · ${repeatsText(l.skaters.find((s) => s.repeatsEveryWeeks)!.repeatsEveryWeeks!)}` : ''}</div>}</div></>}
+                    : <><Avatar name={whoIn(lesson, true)} size="sm" />
+                      <div><div className="row__title">{whoIn(lesson, true)}</div>
+                        {(lesson.skaters.some((skater) => skater.familyName) || lesson.skaters.some((skater) => skater.repeatsEveryWeeks)) && <div className="row__sub">{[...new Set(lesson.skaters.map((skater) => skater.familyName).filter(Boolean))].join(' · ')}{lesson.skaters.find((skater) => skater.repeatsEveryWeeks) ? ` · ${repeatsText(lesson.skaters.find((skater) => skater.repeatsEveryWeeks)!.repeatsEveryWeeks!)}` : ''}</div>}</div></>}
               </div>
-              <div className="row__side"><span className="muted num">{l.durationMinutes} min · {formatMoney(l.priceMinor)}</span>
-                {cancellable(data, date, l) && <button type="button" className="btn btn--ghost btn--sm"
-                  onClick={() => onCancel(dayPlan('LESSON', back, [{ date, l }]))}><span>Cancel</span></button>}</div>
+              <div className="row__side">
+                <span className="muted num">{lesson.durationMinutes} min · {formatMoney(lesson.priceMinor)}</span>
+                {cancellable(data, date, lesson) && <button type="button" className="btn btn--ghost btn--sm"
+                  onClick={() => onCancel(dayPlan('LESSON', back, [{ date, l: lesson }]))}><span>Cancel</span></button>}</div>
             </div>
           )) : special?.kind === 'TIME_OFF' ? (
             <div className="pempty">

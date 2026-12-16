@@ -24,11 +24,11 @@ const NOTHING: PreviewDto = { cancel: [], reprice: [], kept: [], checkedIn: [], 
 
 function serve(schedule: ScheduleDto, onPut?: (body: { scheduleVersion: number; templates: TemplateDto[] }, auth: string) => Promise<Response>,
   extra: { preview?: PreviewDto; temps?: TempDto[]; onTemp?: (body: TempDto, method: string) => Promise<Response> } = {}) {
-  const f = vi.fn((url: string, init?: RequestInit) => {
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     if (url === '/api/coach/schedule/preview' || url === '/api/coach/schedule/temps/preview') return json(200, extra.preview ?? NOTHING);
     if (url === '/api/coach/schedule/temps' && (!init?.method || init.method === 'GET')) return json(200, extra.temps ?? []);
     if (url.startsWith('/api/coach/schedule/temps/') && (!init?.method || init.method === 'GET')) {
-      return json(200, (extra.temps ?? []).find((t) => url.endsWith(`/${t.tempId}`)) ?? {});
+      return json(200, (extra.temps ?? []).find((temp) => url.endsWith(`/${temp.tempId}`)) ?? {});
     }
     if (url.startsWith('/api/coach/schedule/temps') && extra.onTemp) return extra.onTemp(JSON.parse(init!.body as string), init!.method!);
     if (url === '/api/coach/schedule' && (!init?.method || init.method === 'GET')) return json(200, schedule);
@@ -37,8 +37,8 @@ function serve(schedule: ScheduleDto, onPut?: (body: { scheduleVersion: number; 
     }
     return json(500, {});
   });
-  vi.stubGlobal('fetch', f);
-  return f;
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
 }
 
 beforeEach(() => sessionStorage.clear());
@@ -68,7 +68,7 @@ test('times run 12:00 AM to 11:45 PM in quarter hours (S3)', async () => {
   serve({ scheduleVersion: 0, exists: false, templates: [] });
   editor();
   const starts = await screen.findByLabelText('Starts');
-  const options = within(starts).getAllByRole('option').map((o) => o.textContent);
+  const options = within(starts).getAllByRole('option').map((option) => option.textContent);
   expect(options[0]).toBe('12:00 AM');
   expect(options[options.length - 1]).toBe('11:45 PM');
   expect(options).toHaveLength(96); // no blank choice
@@ -118,7 +118,7 @@ test('a saved block with no end opens ending at 7:00 PM, and clicking a slot wit
   editor();
   await screen.findByRole('heading', { name: 'Edit Morning ice' });
 
-  const monday = screen.getAllByRole('button', { name: /^Mon .* on$/ }).map((b) => b.textContent);
+  const monday = screen.getAllByRole('button', { name: /^Mon .* on$/ }).map((button) => button.textContent);
   expect(monday).toEqual(['6:00 PM', '6:30 PM']);
 
   await userEvent.click(screen.getByRole('button', { name: 'Mon 6:30 PM on' }));
@@ -210,7 +210,7 @@ test('the third wrong password signs the coach out, unsaved; the box always warn
   const dialog = await screen.findByRole('dialog', { name: 'Confirm it’s you' });
   const warning = 'Warning: several wrong passwords will sign you out, and your changes won’t be saved.';
 
-  for (let i = 1; i <= 2; i++) {
+  for (let attempt = 1; attempt <= 2; attempt++) {
     expect(within(dialog).getByText(warning)).toBeInTheDocument();
     await userEvent.type(within(dialog).getByLabelText('Password'), 'wrong');
     await userEvent.click(screen.getByRole('button', { name: 'Sign in again and save' }));
@@ -315,7 +315,7 @@ test('the hub offers to build the week and to add dates, and lists time off and 
   expect(list).toHaveTextContent('Thanksgiving breakNo lessons');
   // Both can be edited (time off since Batch 21, G-30) and deleted (owner, 2026-11-12).
   const edits = within(list).getAllByRole('link', { name: 'Edit' });
-  expect(edits.map((a) => a.getAttribute('href'))).toEqual(['#/schedule/special/camp', '#/schedule/time-off/tg']);
+  expect(edits.map((link) => link.getAttribute('href'))).toEqual(['#/schedule/special/camp', '#/schedule/time-off/tg']);
   expect(within(list).getByRole('link', { name: 'Delete Thanksgiving break' })).toHaveAttribute('href', '#/schedule/delete/tg');
   expect(within(list).getByRole('link', { name: 'Delete Holiday camp week' })).toHaveAttribute('href', '#/schedule/delete/camp');
 });
@@ -486,10 +486,10 @@ test('a special schedule shows one column per date and switches a time off on th
 
 test('deleting a special schedule reviews what it cancels, then deletes it', async () => {
   const deleted: string[] = [];
-  const f = serve({ scheduleVersion: 1, exists: true, templates: [MORNING] }, undefined, {
+  const fetchMock = serve({ scheduleVersion: 1, exists: true, templates: [MORNING] }, undefined, {
     temps: [CAMP],
   });
-  f.mockImplementation(((url: string, init?: RequestInit) => {
+  fetchMock.mockImplementation(((url: string, init?: RequestInit) => {
     if (url === '/api/coach/schedule/temps/camp/delete-preview') {
       return json(200, { ...NOTHING, cancel: [IMPACT('2026-12-22', '10:00', 'Noah C.', 8000)], families: 1 });
     }

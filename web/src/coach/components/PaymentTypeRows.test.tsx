@@ -15,11 +15,11 @@ function Harness({ start = allTypes(), kept = [] as PaymentTypeName[] }) {
   );
 }
 const state = () => JSON.parse(screen.getByTestId('state').textContent!) as PaymentType[];
-const of = (t: PaymentTypeName) => state().find((p) => p.type === t)!;
+const of = (typeName: PaymentTypeName) => state().find((paymentType) => paymentType.type === typeName)!;
 
 test('every type starts off', () => {
   render(<Harness />);
-  for (const s of screen.getAllByRole('switch')) expect(s).toHaveAttribute('aria-checked', 'false');
+  for (const toggle of screen.getAllByRole('switch')) expect(toggle).toHaveAttribute('aria-checked', 'false');
 });
 
 test('cash switches on with no handle', async () => {

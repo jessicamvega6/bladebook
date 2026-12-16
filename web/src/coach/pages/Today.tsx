@@ -27,7 +27,7 @@ const ATTEND: Record<TodaySkaterDto['attendance'], [string, string, string?]> = 
 /** Waiting skaters grouped by family, in sign-up order. */
 function byFamily(pending: StudentDto[]): StudentDto[][] {
   const by = new Map<string, StudentDto[]>();
-  for (const s of pending) by.set(s.familyId, [...(by.get(s.familyId) ?? []), s]);
+  for (const student of pending) by.set(student.familyId, [...(by.get(student.familyId) ?? []), student]);
   return [...by.values()];
 }
 
@@ -45,20 +45,20 @@ function LessonRow({ l, started }: { l: TodayLessonDto; started: boolean }) {
   const shared = l.skaters.length > 1;
   const sub = l.held
     ? `${l.durationMinutes} min · not bookable`
-    : `${l.durationMinutes} min · ${l.skaters.map((s) => formatMoney(s.amountMinor)).join(' + ')}${shared ? ' · shared lesson' : ''}`;
+    : `${l.durationMinutes} min · ${l.skaters.map((skater) => formatMoney(skater.amountMinor)).join(' + ')}${shared ? ' · shared lesson' : ''}`;
   return (
     <div className={`row${started && !l.next ? ' row--muted' : ''}`}>
       <div className="row__main">
         <span className="tlist__t num">{formatTime(l.startTime)}</span>
         {l.held ? <span className="roundicon"><Icon name="lock" size={14} /></span> : <Avatar name={l.skaters[0]!.name} size="sm" />}
-        <div className="row__title">{l.held ? 'Held slot' : l.skaters.map((s) => s.name).join(' & ')}</div>
+        <div className="row__title">{l.held ? 'Held slot' : l.skaters.map((skater) => skater.name).join(' & ')}</div>
         <div className="row__sub">{sub}</div>
       </div>
       {(l.next || !l.held) && (
         <div className="row__side">
           {l.next && <Badge tone="primary">Next</Badge>}
           {!l.held && (shared
-            ? l.skaters.map((s) => <span key={s.studentId} className="sh-badge"><small>{s.name.split(' ')[0]}</small><AttendBadge s={s} /></span>)
+            ? l.skaters.map((skater) => <span key={skater.studentId} className="sh-badge"><small>{skater.name.split(' ')[0]}</small><AttendBadge s={skater} /></span>)
             : <AttendBadge s={l.skaters[0]!} />)}
         </div>
       )}
@@ -74,7 +74,7 @@ const goTo = (today: string): [string, string, string][] => [
 ];
 
 export function Today({ profile, api, onUseLogin, onResend, onError, note, busy, pending }: {
-  profile: Profile; api: TodayApi; onUseLogin: () => void; onResend?: () => void; onError: (e: unknown) => void;
+  profile: Profile; api: TodayApi; onUseLogin: () => void; onResend?: () => void; onError: (error: unknown) => void;
   note?: string; busy: boolean; pending?: StudentDto[];
 }) {
   const [data, setData] = useState<TodayDto | null>(null);
@@ -83,11 +83,11 @@ export function Today({ profile, api, onUseLogin, onResend, onError, note, busy,
   useEffect(() => {
     let live = true;
     api.today()
-      .then((d) => { if (live) { setData(d); setFailed(''); } })
-      .catch((e: unknown) => {
+      .then((day) => { if (live) { setData(day); setFailed(''); } })
+      .catch((error: unknown) => {
         if (!live) return;
-        if (e instanceof ApiError && e.status === 401) onError(e);
-        else setFailed(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+        if (error instanceof ApiError && error.status === 401) onError(error);
+        else setFailed(error instanceof Error ? error.message : 'Something went wrong. Try again.');
       });
     return () => { live = false; };
   }, [api, onError]);
@@ -97,9 +97,9 @@ export function Today({ profile, api, onUseLogin, onResend, onError, note, busy,
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   const today = data?.today ?? todayIn(profile.coachTimezone);
   const cur = data?.currency ?? profile.currency;
-  const money = (m: Record<string, number>) => formatMoney(m[cur] ?? 0);
+  const money = (amounts: Record<string, number>) => formatMoney(amounts[cur] ?? 0);
   const families = pending ? byFamily(pending) : [];
-  const booked = data ? data.lessons.filter((l) => !l.held).length : 0;
+  const booked = data ? data.lessons.filter((lesson) => !lesson.held).length : 0;
   const nowMin = data ? toMinutes(data.now) : 0;
 
   return (
@@ -123,7 +123,7 @@ export function Today({ profile, api, onUseLogin, onResend, onError, note, busy,
         <Stat label="This week" value={data ? plural(data.week.count, 'lesson') : '…'} sub={data ? `${money(data.week.amounts)} booked` : ''} icon="calendar" />
         <Stat label="Unpaid" value={data ? money(data.unpaid.amounts) : '…'} sub={data ? plural(data.unpaid.count, 'past lesson') : ''} icon="card" />
         <Stat label="Waiting for approval" value={pending ? plural(pending.length, 'skater') : '…'}
-          sub={pending ? (families.length ? families.map((k) => k[0]!.clientName).join(', ') : 'Nobody waiting') : ''} icon="users" />
+          sub={pending ? (families.length ? families.map((kids) => kids[0]!.clientName).join(', ') : 'Nobody waiting') : ''} icon="users" />
       </div>
       <CodeCard profile={profile} />
       <div className="split split--today">
@@ -132,7 +132,8 @@ export function Today({ profile, api, onUseLogin, onResend, onError, note, busy,
           {!data ? (failed ? <p className="muted" style={{ padding: '14px 22px' }}>Not loaded.</p> : <Loading style={{ padding: '14px 22px' }} />)
             : data.lessons.length ? (
               <>
-                {data.lessons.map((l) => <LessonRow key={l.startTime} l={l} started={toMinutes(l.startTime) <= nowMin} />)}
+                {data.lessons.map((lesson) =>
+                  <LessonRow key={lesson.startTime} l={lesson} started={toMinutes(lesson.startTime) <= nowMin} />)}
                 <div className="card__note"><Icon name="info" size={14} /> Attendance comes from the rinkside app. Fix a mistake on <a className="link" href="#/lessons">Lessons</a>.</div>
               </>
             ) : (
@@ -149,7 +150,7 @@ export function Today({ profile, api, onUseLogin, onResend, onError, note, busy,
                 <div className="row" key={kids[0]!.familyId}>
                   <div className="row__main"><Avatar name={kids[0]!.clientName} size="sm" />
                     <div className="row__title">{kids[0]!.clientName}</div>
-                    <div className="row__sub">{`${kids.map((k) => k.studentName).join(' & ')} · signed up ${new Date(kids[0]!.signedUpAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}</div></div>
+                    <div className="row__sub">{`${kids.map((kid) => kid.studentName).join(' & ')} · signed up ${new Date(kids[0]!.signedUpAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}</div></div>
                 </div>
               ))}
               <div className="card__foot"><a className="btn btn--primary btn--block" href="#/students/pending"><span>Review sign-ups</span></a></div>
@@ -157,9 +158,9 @@ export function Today({ profile, api, onUseLogin, onResend, onError, note, busy,
           )}
           <Card title="Go to">
             <div className="quick">
-              {goTo(today).map(([t, i, h]) => (
-                <a key={t} className="quick__item" href={h}>
-                  <span className="quick__icon"><Icon name={i} size={18} /></span><span>{t}</span></a>
+              {goTo(today).map(([title, icon, href]) => (
+                <a key={title} className="quick__item" href={href}>
+                  <span className="quick__icon"><Icon name={icon} size={18} /></span><span>{title}</span></a>
               ))}
               <span className="quick__item is-disabled" aria-disabled="true"><span className="quick__icon"><Icon name="mail" size={18} /></span><span>Email templates</span><small>Phase 2</small></span>
             </div>

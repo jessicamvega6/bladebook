@@ -13,7 +13,7 @@ import { joinNames } from '../../shared/logic/names';
 import { orgName } from '../../shared/logic/registrationNumber';
 import type { Profile, StudentApi, StudentDto, StudentsDto } from '../api';
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 function Contact({ s }: { s: StudentDto }) {
@@ -26,9 +26,9 @@ function Contact({ s }: { s: StudentDto }) {
 }
 
 function Tabs({ data, on }: { data: StudentsDto; on: 'students' | 'pending' }) {
-  const tab = (label: string, n: number, href: string, active: boolean, attn = false) => (
+  const tab = (label: string, count: number, href: string, active: boolean, attn = false) => (
     <a className={`seg__opt${active ? ' is-on' : ''}`} href={href} aria-current={active ? 'page' : undefined}>
-      {label} <span className={`stu-count${attn && n ? ' stu-count--attn' : ''}`}>{n}</span>
+      {label} <span className={`stu-count${attn && count ? ' stu-count--attn' : ''}`}>{count}</span>
     </a>
   );
   return (
@@ -42,36 +42,38 @@ function Tabs({ data, on }: { data: StudentsDto; on: 'students' | 'pending' }) {
 /** A family's waiting skaters, in sign-up order. */
 function families(pending: StudentDto[]): StudentDto[][] {
   const by = new Map<string, StudentDto[]>();
-  for (const s of pending) by.set(s.familyId, [...(by.get(s.familyId) ?? []), s]);
+  for (const student of pending) by.set(student.familyId, [...(by.get(student.familyId) ?? []), student]);
   return [...by.values()];
 }
 
 function Roster({ data }: { data: StudentsDto }) {
   const [search, setSearch] = useState('');
-  const q = search.trim().toLowerCase();
-  const list = data.active.filter((s) => !q || [s.studentName, s.clientName, s.clientEmail, s.clientPhone].some((v) => v.toLowerCase().includes(q)));
-  const familyCount = new Set(data.active.map((s) => s.familyId)).size;
+  const query = search.trim().toLowerCase();
+  const list = data.active.filter((student) => !query
+    || [student.studentName, student.clientName, student.clientEmail, student.clientPhone]
+      .some((detail) => detail.toLowerCase().includes(query)));
+  const familyCount = new Set(data.active.map((student) => student.familyId)).size;
   return (
     <>
       <div className="stu-search"><Field label="Search" value={search} onChange={setSearch} placeholder="Name, family, email or phone" /></div>
-      <Card flush title={plural(list.length, 'student')} sub={q ? `Matching “${search.trim()}”` : plural(familyCount, 'family', 'families')}>
+      <Card flush title={plural(list.length, 'student')} sub={query ? `Matching “${search.trim()}”` : plural(familyCount, 'family', 'families')}>
         {list.length ? (
           <>
             <div className="stu-tablewrap">
               <table className="table stu-table">
                 <thead><tr><th>Skater</th><th>Skater number</th><th>Family contact</th></tr></thead>
-                <tbody>{list.map((s) => (
-                  <tr key={s.studentId}>
-                    <td><span className="cellname"><Avatar name={s.studentName} size="sm" /><span><b>{s.studentName}</b><span className="stu-sub">{s.isMinor ? 'Minor' : 'Adult'}</span></span></span></td>
-                    <td><span className="mono">{s.registrationNumber}</span><span className="stu-sub">{orgName(s.skatingOrg)}</span></td>
-                    <td><b>{s.clientName}</b><span className="stu-sub">{s.relationship === 'SELF' ? 'Books for themselves' : 'Guardian'}</span><Contact s={s} /></td>
+                <tbody>{list.map((student) => (
+                  <tr key={student.studentId}>
+                    <td><span className="cellname"><Avatar name={student.studentName} size="sm" /><span><b>{student.studentName}</b><span className="stu-sub">{student.isMinor ? 'Minor' : 'Adult'}</span></span></span></td>
+                    <td><span className="mono">{student.registrationNumber}</span><span className="stu-sub">{orgName(student.skatingOrg)}</span></td>
+                    <td><b>{student.clientName}</b><span className="stu-sub">{student.relationship === 'SELF' ? 'Books for themselves' : 'Guardian'}</span><Contact s={student} /></td>
                   </tr>
                 ))}</tbody>
               </table>
             </div>
             <div className="card__note"><Icon name="info" size={14} /> Contact details are the family’s. Families change them on their own profile.</div>
           </>
-        ) : q ? (
+        ) : query ? (
           <div className="pempty"><span className="pempty__icon"><Icon name="users" size={22} /></span><b>No students match “{search.trim()}”</b><span className="muted">Try a first name, a family name or a phone number.</span></div>
         ) : (
           <div className="pempty"><span className="pempty__icon"><Icon name="users" size={22} /></span><b>No students yet</b><span className="muted">Skaters appear here once you approve them under <a className="link" href="#/students/pending">Waiting for approval</a>.</span></div>
@@ -82,7 +84,8 @@ function Roster({ data }: { data: StudentsDto }) {
 }
 
 function Pending({ data, profile, busy, onApprove, onDecline }: {
-  data: StudentsDto; profile: Profile; busy: boolean; onApprove: (kids: StudentDto[]) => void; onDecline: (s: StudentDto) => void;
+  data: StudentsDto; profile: Profile; busy: boolean; onApprove: (kids: StudentDto[]) => void;
+  onDecline: (student: StudentDto) => void;
 }) {
   return (
     <>
@@ -91,18 +94,18 @@ function Pending({ data, profile, busy, onApprove, onDecline }: {
       </Banner>
       {data.pending.length ? (
         <div className="stack">{families(data.pending).map((kids) => {
-          const c = kids[0]!;
+          const first = kids[0]!;
           return (
-            <Card key={c.familyId} flush title={c.clientName}
-              sub={c.relationship === 'SELF' ? 'Signing up for themselves' : `Guardian · ${plural(kids.length, 'skater')}`}
+            <Card key={first.familyId} flush title={first.clientName}
+              sub={first.relationship === 'SELF' ? 'Signing up for themselves' : `Guardian · ${plural(kids.length, 'skater')}`}
               action={kids.length > 1 ? <Button variant="secondary" sm icon="check" disabled={busy} onClick={() => onApprove(kids)}>Approve all</Button> : undefined}>
-              <div className="stu-family"><Contact s={c} /><span className="muted-sm">Signed up {shortDate(c.signedUpAt)}</span></div>
-              {kids.map((k) => (
-                <Row key={k.studentId} lead={<Avatar name={k.studentName} size="sm" />} title={k.studentName}
-                  sub={<>{k.isMinor ? 'Minor' : 'Adult · booking for themselves'} · {orgName(k.skatingOrg)} <span className="mono">{k.registrationNumber}</span></>}
+              <div className="stu-family"><Contact s={first} /><span className="muted-sm">Signed up {shortDate(first.signedUpAt)}</span></div>
+              {kids.map((kid) => (
+                <Row key={kid.studentId} lead={<Avatar name={kid.studentName} size="sm" />} title={kid.studentName}
+                  sub={<>{kid.isMinor ? 'Minor' : 'Adult · booking for themselves'} · {orgName(kid.skatingOrg)} <span className="mono">{kid.registrationNumber}</span></>}
                   side={<>
-                    <Button variant="ghost" sm disabled={busy} onClick={() => onDecline(k)}>Decline</Button>
-                    <Button sm icon="check" disabled={busy} onClick={() => onApprove([k])}>Approve</Button>
+                    <Button variant="ghost" sm disabled={busy} onClick={() => onDecline(kid)}>Decline</Button>
+                    <Button sm icon="check" disabled={busy} onClick={() => onApprove([kid])}>Approve</Button>
                   </>} />
               ))}
             </Card>
@@ -120,7 +123,7 @@ function Pending({ data, profile, busy, onApprove, onDecline }: {
 
 export function Students({ api, profile, data, tab, onChange, onError }: {
   api: StudentApi; profile: Profile; data: StudentsDto; tab: 'students' | 'pending';
-  onChange: (d: StudentsDto) => void; onError: (e: unknown) => void;
+  onChange: (students: StudentsDto) => void; onError: (error: unknown) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState('');
@@ -133,17 +136,18 @@ export function Students({ api, profile, data, tab, onChange, onError }: {
     try {
       onChange(await call());
       setFlash(done);
-    } catch (e) {
-      onError(e);
+    } catch (error) {
+      onError(error);
     } finally {
       setBusy(false);
     }
   };
-  const approve = (kids: StudentDto[]) => run(() => api.approve(kids.map((k) => k.studentId)),
-    `${joinNames(kids.map((k) => k.studentName))} approved. ${kids[0]!.clientName} can now book.`);
-  const decline = (s: StudentDto) => {
+  const approve = (kids: StudentDto[]) => run(() => api.approve(kids.map((kid) => kid.studentId)),
+    `${joinNames(kids.map((kid) => kid.studentName))} approved. ${kids[0]!.clientName} can now book.`);
+  const decline = (student: StudentDto) => {
     setDeclining(null);
-    void run(() => api.decline(s.studentId), `${s.studentName} declined. ${s.relationship === 'SELF' ? 'They’ve' : `${s.clientName} has`} been emailed.`);
+    void run(() => api.decline(student.studentId),
+      `${student.studentName} declined. ${student.relationship === 'SELF' ? 'They’ve' : `${student.clientName} has`} been emailed.`);
   };
   const head = tab === 'students' ? 'Everyone you coach, and how to reach their family.' : 'New families who entered your coach code.';
 

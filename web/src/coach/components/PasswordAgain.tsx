@@ -25,15 +25,15 @@ export function useMfaOn(): boolean {
   const [on, setOn] = useState(false);
   useEffect(() => {
     let live = true;
-    void mfaStatus().then((v) => { if (live) setOn(v); });
+    void mfaStatus().then((isOn) => { if (live) setOn(isOn); });
     return () => { live = false; };
   }, []);
   return on;
 }
 
 /** The code field under the password, when two-step sign-in is on (design: reauthBox's ra-code). */
-export function CodeField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
-  return <Field label="Code from your authenticator app" value={value} onChange={(v) => onChange(v.replace(/\D/g, '').slice(0, 6))}
+export function CodeField({ value, onChange }: { value: string; onChange: (code: string) => void }) {
+  return <Field label="Code from your authenticator app" value={value} onChange={(typed) => onChange(typed.replace(/\D/g, '').slice(0, 6))}
     inputMode="numeric" autoComplete="one-time-code" placeholder="6 digits"
     hint="The app shows a new code every 30 seconds. Any code it shows now works." />;
 }
@@ -70,7 +70,7 @@ export async function passwordAgain(email: string, password: string, code?: stri
   return { ok: true };
 }
 
-const plural = (n: number) => `${n} minute${n === 1 ? '' : 's'}`;
+const plural = (count: number) => `${count} minute${count === 1 ? '' : 's'}`;
 
 /**
  * *Stay signed in* (ADR-023 d6, amended 2026-12-01; no Harbor design, it borrows Confirm it's you's look). `warn`: the last 5 minutes, with
@@ -79,26 +79,26 @@ const plural = (n: number) => `${n} minute${n === 1 ? '' : 's'}`;
  */
 export function StaySignedIn({ email, stage, minutes, onSignedIn, onClose, onLogOut, onSignedOut }: {
   email: string; stage: 'warn' | 'over'; minutes: number;
-  onSignedIn: () => void; onClose: () => void; onLogOut: () => void; onSignedOut: (e: ApiError) => void;
+  onSignedIn: () => void; onClose: () => void; onLogOut: () => void; onSignedOut: (error: ApiError) => void;
 }) {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const mfa = useMfaOn();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
     if (!password) { setError('Enter your password.'); return; }
     if (mfa && code.length !== 6) { setError('Type the 6-digit code from your authenticator app.'); return; }
     setBusy(true);
     setError('');
-    const r = await passwordAgain(email, password, mfa ? code : undefined);
+    const check = await passwordAgain(email, password, mfa ? code : undefined);
     setBusy(false);
     setPassword('');
     setCode('');
-    if (r.ok) onSignedIn();
-    else if ('out' in r) onSignedOut(r.out);
-    else setError(r.message);
+    if (check.ok) onSignedIn();
+    else if ('out' in check) onSignedOut(check.out);
+    else setError(check.message);
   };
   const warn = stage === 'warn';
   return (

@@ -37,10 +37,10 @@ test('a date range lists every lesson that happened, flags unrecorded ones, and 
 });
 
 test('an end before the start is refused and nothing is fetched', () => {
-  const f = vi.fn(); vi.stubGlobal('fetch', f);
+  const fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock);
   render(<Lessons api={lessonsApi('t')} onError={vi.fn()} />);
   fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-16' } });
   fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-15' } });
   expect(screen.getByText('The end date is before the start date.')).toBeInTheDocument();
-  expect(f).not.toHaveBeenCalled();
+  expect(fetchMock).not.toHaveBeenCalled();
 });

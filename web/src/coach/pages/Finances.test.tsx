@@ -6,15 +6,15 @@ import { Finances } from './Finances';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const month = (m: number, o: Partial<FinanceMonthDto> = {}): FinanceMonthDto => ({
-  month: `2026-${String(m).padStart(2, '0')}`, hasLessons: false, paidLessons: 0, gross: {}, unpaid: {}, earlierLessons: 0, earlierGross: {},
-  undoneLessons: 0, undoneGross: {}, ...o,
+const month = (monthNumber: number, overrides: Partial<FinanceMonthDto> = {}): FinanceMonthDto => ({
+  month: `2026-${String(monthNumber).padStart(2, '0')}`, hasLessons: false, paidLessons: 0, gross: {}, unpaid: {}, earlierLessons: 0, earlierGross: {},
+  undoneLessons: 0, undoneGross: {}, ...overrides,
 });
 
 const YEAR: FinanceYearDto = {
   year: 2026, closed: false, today: '2026-11-13', paidLessons: 3, gross: { USD: 12500 }, unpaid: { USD: 5000 }, earlierLessons: 0, earlierGross: {},
   undoneLessons: 0, undoneGross: {}, currency: 'USD',
-  months: [...Array.from({ length: 8 }, (_, i) => month(i + 1)),
+  months: [...Array.from({ length: 8 }, (_, index) => month(index + 1)),
     month(9, { hasLessons: true, paidLessons: 2, gross: { USD: 7500 } }),
     month(10, { hasLessons: true, paidLessons: 1, gross: { USD: 5000 }, unpaid: { USD: 5000 } }),
     month(11)],

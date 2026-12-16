@@ -5,9 +5,9 @@ import { ChangeReview, SaveStatus, acceptLabel } from './ScheduleReview';
 
 afterEach(() => vi.unstubAllGlobals());
 
-const status = (s: Partial<ChangeStatusDto>) => {
+const status = (overrides: Partial<ChangeStatusDto>) => {
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({
-    exists: true, createdAt: new Date().toISOString(), executionStatus: 'EXECUTED', lessonCount: 3, clientCount: 2, stuck: false, passed: [], checkedIn: [], ...s,
+    exists: true, createdAt: new Date().toISOString(), executionStatus: 'EXECUTED', lessonCount: 3, clientCount: 2, stuck: false, passed: [], checkedIn: [], ...overrides,
   }), { status: 200 }))));
 };
 
@@ -39,10 +39,10 @@ test('a change still applying says so, and one stuck for over an hour says famil
 });
 
 test('the accept button names the families, or waits for the big-change tick', () => {
-  const p = { cancel: [], reprice: [], kept: [], checkedIn: [], families: 0, big: [] };
-  expect(acceptLabel(p, false)).toBe('Accept & save');
-  expect(acceptLabel({ ...p, families: 1 }, false)).toBe('Accept & email 1 family');
-  const big = { ...p, big: [{ seq: 1, label: 'x', fromMinor: 100, toMinor: 10, percent: 90, cut: true }] };
+  const preview = { cancel: [], reprice: [], kept: [], checkedIn: [], families: 0, big: [] };
+  expect(acceptLabel(preview, false)).toBe('Accept & save');
+  expect(acceptLabel({ ...preview, families: 1 }, false)).toBe('Accept & email 1 family');
+  const big = { ...preview, big: [{ seq: 1, label: 'x', fromMinor: 100, toMinor: 10, percent: 90, cut: true }] };
   expect(acceptLabel(big, false)).toBe('Tick the box above to continue');
   expect(acceptLabel(big, true)).toBe('Accept & save');
 });
@@ -59,8 +59,9 @@ test('a lesson someone is checked in to is listed as kept, with no prompt to wai
 });
 
 test('the review shows a checked-in lesson as kept, not cancelled', () => {
-  const p = { cancel: [], reprice: [], kept: [], checkedIn: [mia], families: 0, big: [] };
-  render(<ChangeReview what="x" preview={p} noticeHours={24} errors={[]} busy={false} onBack={vi.fn()} onAccept={vi.fn()} />);
+  const preview = { cancel: [], reprice: [], kept: [], checkedIn: [mia], families: 0, big: [] };
+  render(<ChangeReview what="x" preview={preview} noticeHours={24} errors={[]} busy={false}
+    onBack={vi.fn()} onAccept={vi.fn()} />);
   expect(screen.getByText('Kept: someone is already checked in')).toBeInTheDocument();
   expect(screen.getByText('Cancelled').nextElementSibling).toHaveTextContent('0 lessons');
   expect(screen.queryByText('No booked lessons are affected')).not.toBeInTheDocument();

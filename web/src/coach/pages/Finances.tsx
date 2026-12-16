@@ -22,12 +22,12 @@ function Stat({ label, value, sub, icon }: { label: string; value: string; sub: 
 /** Saves text as a file: the browser's download, from a blob. */
 function save(fileName: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: 'text/csv;charset=utf-8' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = fileName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
   URL.revokeObjectURL(url);
 }
 
@@ -39,14 +39,14 @@ function signedMoney(minor: number): string {
 /** Phase 1 coaches teach at one rink (ADR-MASTER section 6). */
 const RINK = 'Pelham Civic Center';
 
-export function Finances({ api, year, onError }: { api: FinancesApi; year: number; onError: (e: unknown) => void }) {
+export function Finances({ api, year, onError }: { api: FinancesApi; year: number; onError: (error: unknown) => void }) {
   const [data, setData] = useState<FinanceYearDto | null>(null);
   const [exporting, setExporting] = useState(false);
   const [flash, setFlash] = useState('');
 
   useEffect(() => {
     let live = true;
-    api.year(year).then((d) => live && setData(d)).catch((e: unknown) => live && onError(e));
+    api.year(year).then((summary) => live && setData(summary)).catch((error: unknown) => live && onError(error));
     return () => { live = false; };
   }, [api, year, onError]);
 
@@ -67,22 +67,23 @@ export function Finances({ api, year, onError }: { api: FinancesApi; year: numbe
 
   const cur = data.currency;
   /** Gross can be below zero in a month where only a closed year's payment was undone (Batch 26). */
-  const money = (m: Record<string, number>) => signedMoney(m[cur] ?? 0);
+  const money = (amounts: Record<string, number>) => signedMoney(amounts[cur] ?? 0);
   const thisMonth = data.today.slice(0, 7);
-  const first = data.months.findIndex((m) => m.hasLessons || m.earlierLessons > 0 || m.undoneLessons > 0);
+  const first = data.months.findIndex((month) => month.hasLessons || month.earlierLessons > 0 || month.undoneLessons > 0);
   /** Only last year's lessons are read, so "earlier" is always the year before (FinancialService). */
-  const earlier = (m: Record<string, number>) => `${formatMoney(m[cur] ?? 0)} for ${data.year - 1} lessons`;
+  const earlier = (amounts: Record<string, number>) => `${formatMoney(amounts[cur] ?? 0)} for ${data.year - 1} lessons`;
   /** A closed year's payment undone this year counts in the month it's undone (ADR-030 d4, amended 2026-11-16). */
-  const undone = (m: Record<string, number>) => `${formatMoney(m[cur] ?? 0)} for ${data.year - 1} lessons marked unpaid`;
+  const undone = (amounts: Record<string, number>) =>
+    `${formatMoney(amounts[cur] ?? 0)} for ${data.year - 1} lessons marked unpaid`;
   const monthName = (ym: string) => MONTHS_LONG[Number(ym.slice(5, 7)) - 1];
   const upTo = MONTHS_LONG[data.months.length - 1];
-  const rows = data.months.slice(Math.max(first, 0)).map((m) => {
-    const unpaid = m.unpaid[cur] ?? 0;
+  const rows = data.months.slice(Math.max(first, 0)).map((month) => {
+    const unpaid = month.unpaid[cur] ?? 0;
     return (
-      <tr key={m.month}>
-        <td><b>{monthName(m.month)}</b>{m.month === thisMonth && <small className="mp-sub">To {MONTHS[Number(data.today.slice(5, 7)) - 1]} {Number(data.today.slice(8))}</small>}</td>
-        <td className="num">{plural(m.paidLessons, 'lesson')}{unpaid > 0 && <small className="mp-sub">{formatMoney(unpaid)} still unpaid</small>}</td>
-        <td className="r money">{money(m.gross)}{m.earlierLessons > 0 && <small className="mp-sub">Includes {earlier(m.earlierGross)}</small>}{m.undoneLessons > 0 && <small className="mp-sub">Less {undone(m.undoneGross)}</small>}</td>
+      <tr key={month.month}>
+        <td><b>{monthName(month.month)}</b>{month.month === thisMonth && <small className="mp-sub">To {MONTHS[Number(data.today.slice(5, 7)) - 1]} {Number(data.today.slice(8))}</small>}</td>
+        <td className="num">{plural(month.paidLessons, 'lesson')}{unpaid > 0 && <small className="mp-sub">{formatMoney(unpaid)} still unpaid</small>}</td>
+        <td className="r money">{money(month.gross)}{month.earlierLessons > 0 && <small className="mp-sub">Includes {earlier(month.earlierGross)}</small>}{month.undoneLessons > 0 && <small className="mp-sub">Less {undone(month.undoneGross)}</small>}</td>
       </tr>
     );
   });
@@ -118,13 +119,13 @@ export function Finances({ api, year, onError }: { api: FinancesApi; year: numbe
         </div>
       </div>
       {exporting && <ExportDialog year={data.year} onClose={() => setExporting(false)}
-        onDownload={async (y) => {
+        onDownload={async (chosenYear) => {
           try {
-            const d = await api.download(y);
-            save(d.fileName, d.csv);
+            const download = await api.download(chosenYear);
+            save(download.fileName, download.csv);
             setExporting(false);
-            setFlash(`Saved ${d.fileName}.`);
-          } catch (e) { onError(e); }
+            setFlash(`Saved ${download.fileName}.`);
+          } catch (error) { onError(error); }
         }} />}
     </>
   );
@@ -139,7 +140,7 @@ function ExportDialog({ year, onClose, onDownload }: { year: number; onClose: ()
       <h2 className="h2" id={id}>Download a summary</h2>
       <p className="fine">A CSV file with one row per month: gross received and the number of paid lessons, plus the year’s totals. No skater names.</p>
       <div className="fieldset"><div className="label">Year</div>
-        <Seg label="Year" options={[`${year} so far`, String(year - 1)]} selected={last ? 1 : 0} onSelect={(i) => setLast(i === 1)} />
+        <Seg label="Year" options={[`${year} so far`, String(year - 1)]} selected={last ? 1 : 0} onSelect={(index) => setLast(index === 1)} />
         <div className="hint">{last ? `${year - 1} is closed, so its figures won’t change.` : 'Calculated from the lessons you’ve marked as paid.'}</div></div>
       <div className="dialog__actions"><Button variant="secondary" onClick={onClose}>Cancel</Button><Button onClick={() => onDownload(last ? year - 1 : year)}>Download CSV</Button></div>
     </Dialog>
