@@ -198,7 +198,9 @@ public final class AccessLog {
         if (fields.isEmpty()) {
             return;
         }
-        Line line = new Line(clock.instant(), null, null, "job", function, null, job + ":" + date + (failed ? FAILED : ""), Map.of(),
+        // The run's correlation ID (Batch 32b), so one query finds the job's line with the rest of its run.
+        Line line = new Line(clock.instant(), RequestIds.current(), null, "job", function, null,
+                job + ":" + date + (failed ? FAILED : ""), Map.of(),
                 Collections.unmodifiableMap(new TreeMap<>(counts)), Collections.unmodifiableSortedSet(new TreeSet<>(fields)));
         Pending p = CURRENT.get();
         if (p == null) {

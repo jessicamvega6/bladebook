@@ -78,6 +78,8 @@ class SupportApiTest {
         assertThat(saved).hasSize(1);
         assertThat(saved.get(0).get("side").s()).isEqualTo("COACH");
         assertThat(saved.get(0).get("ticketStatus").s()).isEqualTo("OPEN");
+        // Batch 32b: the request's correlation ID (locally a new one each request) is on what it wrote.
+        assertThat(saved.get(0).get("requestId").s()).startsWith("local-");
         List<Email> sent = emailsAbout(email);
         assertThat(sent).hasSize(1);
         assertThat(sent.get(0).template()).isEqualTo("support-ticket");

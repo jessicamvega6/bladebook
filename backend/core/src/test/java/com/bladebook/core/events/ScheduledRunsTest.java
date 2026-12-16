@@ -2,6 +2,7 @@ package com.bladebook.core.events;
 
 import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.accesslog.AccessLogCapture;
+import com.bladebook.core.accesslog.RequestIds;
 import com.bladebook.core.data.DynamoDbLocal;
 import com.bladebook.core.service.LocalOutbox;
 import com.bladebook.core.service.NotificationService;
@@ -12,6 +13,9 @@ import tools.jackson.databind.json.JsonMapper;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -112,5 +116,33 @@ class ScheduledRunsTest {
         assertThat(m.get("DriftCheckCompleted").asInt()).isEqualTo(1);
         assertThat(m.get("DriftMissedCancellations").asInt()).isZero();
         assertThat(log.lines).isEmpty(); // counts only: no personal data in its output (I23)
+    }
+
+    // ------------------------------------------------------------------------------- the correlation ID (Batch 32b)
+
+    @Test
+    void aRunIsUnderItsFunctionAndLambdaRequestIdWhichEndsWithIt() {
+        List<String> seen = new ArrayList<>();
+        ScheduledRuns watched = new ScheduledRuns("bladebook-dev-sched-unpaid-reminder", f.clients, f.table, outbox,
+                new NotificationService.Links("https://app.bladebook.test", "https://family.bladebook.test"), () -> {
+                    seen.add(RequestIds.current()); // the threshold is read during the run
+                    return 7;
+                }, Clock.systemUTC());
+        watched.run(input("sched-unpaid-reminder", "2026-11-16T14:00:00Z"), "lambda-3");
+        assertThat(seen).isNotEmpty().containsOnly("bladebook-dev-sched-unpaid-reminder:lambda-3");
+        assertThat(RequestIds.current()).isNull();
+    }
+
+    @Test
+    void aJobsAccessLogLineCarriesTheRunsCorrelationId() {
+        runs.run(input("sched-day-reminder", "2026-11-18T13:00:00Z"), "lambda-5");
+        assertThat(log.only("sched-day-reminder:2026-11-18").requestId()).isEqualTo("bladebook-dev-sched-day-reminder:lambda-5");
+    }
+
+    @Test
+    void theReconcileItAsksForCarriesItsId() {
+        assertThat(ScheduledRuns.reconcilePayload("c1", "sched-drift-check:abc"))
+                .isEqualTo("{\"reconcile\":\"c1\",\"requestId\":\"sched-drift-check:abc\"}");
+        assertThat(ScheduledRuns.reconcilePayload("c1", null)).isEqualTo("{\"reconcile\":\"c1\"}");
     }
 }

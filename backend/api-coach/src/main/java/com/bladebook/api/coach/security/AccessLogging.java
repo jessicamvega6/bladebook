@@ -4,6 +4,7 @@ import com.amazonaws.serverless.proxy.RequestReader;
 import com.amazonaws.serverless.proxy.model.AwsProxyRequestContext;
 import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.accesslog.CloudWatchAccessLog;
+import com.bladebook.core.accesslog.RequestIds;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -50,11 +51,18 @@ public class AccessLogging {
             @Override
             protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
                     throws ServletException, IOException {
-                AccessLog.begin(requestId(request), local ? request.getRemoteAddr() : request.getHeader(VIEWER_IP));
+                String requestId = requestId(request);
+                // The correlation ID (ADR-010 d8, Batch 32b): every item this request writes carries it.
+                RequestIds.begin(requestId);
                 try {
-                    chain.doFilter(request, response);
+                    AccessLog.begin(requestId, local ? request.getRemoteAddr() : request.getHeader(VIEWER_IP));
+                    try {
+                        chain.doFilter(request, response);
+                    } finally {
+                        AccessLog.end();
+                    }
                 } finally {
-                    AccessLog.end();
+                    RequestIds.end();
                 }
             }
         });

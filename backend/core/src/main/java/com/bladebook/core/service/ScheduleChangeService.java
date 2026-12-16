@@ -1,7 +1,7 @@
 package com.bladebook.core.service;
 
-import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.accesslog.AccessLog;
+import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.ChangeBatchRepository;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.ScheduleRepository;
@@ -17,10 +17,10 @@ import com.bladebook.core.domain.RepriceLine;
 import com.bladebook.core.domain.ScheduleBlock;
 import com.bladebook.core.domain.ScheduleChange;
 import com.bladebook.core.domain.ScheduleRules;
-import com.bladebook.core.domain.TempSchedule;
 import com.bladebook.core.domain.Seat;
-import com.bladebook.core.domain.Weeks;
+import com.bladebook.core.domain.TempSchedule;
 import com.bladebook.core.domain.WeeklySchedule;
+import com.bladebook.core.domain.Weeks;
 
 import java.time.Clock;
 import java.time.Duration;

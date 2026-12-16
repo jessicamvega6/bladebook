@@ -1,7 +1,6 @@
 package com.bladebook.core.data;
 
 import com.bladebook.core.accesslog.RequestIds;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.core.SdkRequest;
