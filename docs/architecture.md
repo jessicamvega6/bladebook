@@ -3,7 +3,7 @@
 > A scheduling, student-management, and payment-reminder platform for hockey / figure-skating coaches.
 
 **Status:** Design (pre-implementation)
-**Last updated:** 2026-12-14
+**Last updated:** 2026-12-16
 **Current through:** [ADR-035](adr/ADR-035-late-payment-fee-and-booking-block.md)
 
 > This document describes the design as it currently stands. The reasoning behind each
@@ -78,7 +78,7 @@ Booking is stored as **lesson times** and **seats** (ADR-031):
 
 ## 3. System Architecture
 
-*Updated 2026-10-13 for ADR-031 (lessons and seats); 2026-10-15 for the up-check and `/health` (ADR-027, ADR-019).*
+*Updated 2026-10-13 for ADR-031 (lessons and seats); 2026-10-15 for the up-check and `/health` (ADR-027, ADR-019); 2026-12-16 for ADR-035 (the late-payment run).*
 
 ```mermaid
 flowchart TB
@@ -108,14 +108,14 @@ flowchart TB
         Stream["DynamoDB Streams"]
         Pipe["EventBridge Pipe"]
         Bus["EventBridge custom bus"]
-        Sched["EventBridge Scheduler<br/>(day-of reminder, weekly unpaid,<br/>nightly drift check, nightly lesson roller<br/>and its January year close,<br/>hourly deadline sweep)"]
-        DLQ["☠️ Dead-letter queues<br/>one per consumer, and one for the Pipe,<br/>except the TTL archiver and the two ADR-031 jobs (ADR-010)"]
+        Sched["EventBridge Scheduler<br/>(day-of reminder, weekly unpaid,<br/>nightly drift check, nightly lesson roller<br/>and its January year close,<br/>hourly deadline sweep,<br/>2am late-payment run)"]
+        DLQ["☠️ Dead-letter queues<br/>one per consumer, and one for the Pipe,<br/>except the TTL archiver, the two ADR-031 jobs<br/>and the late-payment run (ADR-010, ADR-035)"]
         Alerts["🔔 Operator alert topic<br/>(SNS + CloudWatch metrics)"]
     end
 
     UpCheck["⏱️ Up-check<br/>(health checks, about once a minute)"]
 
-    Consumers["λ 13 event and scheduled consumers<br/>(each one drawn in §3.1 Event consumers)"]
+    Consumers["λ 14 event and scheduled consumers<br/>(each one drawn in §3.1 Event consumers)"]
 
     subgraph Data
         DDB[("DynamoDB<br/>single table")]
@@ -173,8 +173,9 @@ published alongside them.
 
 *Updated 2026-10-13 for ADR-031 (lessons and seats).*
 *Updated 2026-10-13 for the ADR-031 revision.*
+*Updated 2026-12-16 for ADR-035 (the late-payment run).*
 
-The thirteen consumers in the box above, one by one: what starts each one, and what each one reads or writes. Events reach them through the EventBridge bus, schedules through EventBridge Scheduler, and expired items through DynamoDB Streams (§6 has the step-by-step flows).
+The fourteen consumers in the box above, one by one: what starts each one, and what each one reads or writes. Events reach them through the EventBridge bus, schedules through EventBridge Scheduler, and expired items through DynamoDB Streams (§6 has the step-by-step flows).
 
 **What ADR-031 changed here:**
 
@@ -196,7 +197,7 @@ flowchart LR
         L_Pay["λ Payment reminder<br/>table read/write · email"]
         L_Cancel["λ Schedule change (add, remove, cancel, re-price lesson times)<br/>table read/write"]
         L_Notify["λ Change notifier<br/>table read/write · email · coach SMS"]
-        L_Link["λ Student link sync (ADR-021)<br/>table read/write · decline email"]
+        L_Link["λ Student link sync (ADR-021)<br/>table read/write · decline email<br/>mirrors bookingBlockedAt (ADR-035)"]
         L_Family["λ Family sync (ADR-025)<br/>table read/write · seat names (ADR-031)"]
         L_Invite["λ Invite (shared lessons)<br/>on seat and pending-leave changes,<br/>and booking, joined and ended markers · copies only, no Put or Delete · email"]
     end
@@ -207,19 +208,21 @@ flowchart LR
         L_Drift["λ Nightly drift check<br/>reads table · hands a stuck batch to Schedule change<br/>(metrics as log lines, alarms page)"]
         L_Roller["λ Lesson-time roller (nightly, ADR-031)<br/>and its year close (January 1–7)<br/>table read/write · completion metric"]
         L_Sweep["λ Deadline sweep (hourly, ADR-031)<br/>table read/write · DeadlineSweepCompleted<br/>(its expired email goes through consumer-invite)"]
+        L_Late["λ Late-payment run (daily 2am, ADR-035)<br/>table read/write · adds the fee, starts and lifts blocks<br/>· keep-or-cancel email to coaches"]
     end
 
     subgraph OnStream["Run on an expired item"]
         L_Archive["λ TTL archiver (ADR-017)<br/>S3 archive bucket"]
     end
 
-    DLQ["☠️ Dead-letter queues (ADR-010)<br/>one per consumer, except the TTL archiver<br/>and the two ADR-031 jobs<br/>(a run that keeps failing lands here)"]
+    DLQ["☠️ Dead-letter queues (ADR-010)<br/>one per consumer, except the TTL archiver,<br/>the two ADR-031 jobs and the late-payment run<br/>(a run that keeps failing lands here)"]
 
     Bus --> L_Confirm & L_Pay & L_Cancel & L_Notify & L_Link & L_Family & L_Invite
     Sched --> L_Remind & L_Unpaid & L_Drift
     Sched -->|nightly, and January 1–7| L_Roller
     L_Drift -.->|finish a stuck batch| L_Cancel
     Sched -->|every hour| L_Sweep
+    Sched -->|daily 2am| L_Late
     Stream -->|TTL removals only| L_Archive
     OnEvent -.-> DLQ
     L_Remind & L_Unpaid & L_Drift -.-> DLQ
@@ -299,6 +302,11 @@ erDiagram
         string coachTimezone "IANA, required"
         string currency "USD|CAD, default USD, set at signup"
         int    requiredNoticeHours "notice threshold for the missed-lesson fee, default and minimum 24; raisable Phase 2"
+        bool   latePaymentFeeOn "ADR-035 d2"
+        int    latePaymentFeeMinor "not stored while off"
+        int    latePaymentFeeDays "days after the lesson end; not stored while off"
+        bool   bookingBlockOn "ADR-035 d2"
+        int    bookingBlockDays "equals latePaymentFeeDays when both are on"
         string coachCode "system-generated, ADR-002 d2a"
         string profilePhotoKey "optional, S3, Phase 2"
         string paymentInstructions "always in the reminder email"
@@ -390,12 +398,17 @@ erDiagram
         enum   studentStatus "PENDING|ACTIVE"
         enum   skatingOrg "copied from SKATER, ADR-029"
         string registrationNumber "copied from SKATER, ADR-029"
+        datetime bookingBlockedAt "family blocked for an overdue balance; ADR-035 d4"
+        enum   bookingBlockAnswer "KEEP|CANCEL, the coach's answer; kept when lifted"
+        datetime bookingBlockEmailedAt "coach emailed about this block"
+        string bookingBlockLiftedBy "sort key of the line whose marking lifted it"
         int    priceMinorOverride "optional; Phase 2"
         list   otherCoaches "Phase 2; ADR-025 d4"
     }
     CLIENT_STUDENT_LINK {
         string studentName "mirrored from STUDENT"
         enum   studentStatus "mirrored from STUDENT"
+        datetime bookingBlockedAt "mirrored from STUDENT; ADR-035 d4"
         int    priceMinorOverride "mirrored from STUDENT; Phase 2"
         string coachFirstName "copied from COACH_CODE at registration"
         string coachLastName "copied from COACH_CODE at registration"
@@ -465,6 +478,10 @@ erDiagram
         string paidViaOther "with OTHER only, max 40, ADR-003 2026-11-12"
         datetime waivedAt
         string waivedBy
+        int    latePaymentFeeMinor "added once by sched-late-payment; ADR-035 d1"
+        datetime latePaymentFeeAddedAt
+        datetime latePaymentFeeWaivedAt
+        string latePaymentFeeWaivedBy
         bool   paymentReminderSent "automatic-send idempotency guard"
         int    paymentReminderCount "Phase 2; includes manual re-sends"
         datetime lastPaymentReminderAt "Phase 2"
@@ -536,7 +553,7 @@ erDiagram
         string batchId
         enum   cancelledBy "CLIENT|COACH|SCHEDULE_CHANGE|UNPAID_BALANCE|NO_ANSWER; NO_ANSWER older records only"
         string cancelledById "the acting identity"
-        enum   batchSource "DEFAULT|DATE_OVERRIDE|LESSON|DAY|WEEK|RECURRENCE|RECONCILE"
+        enum   batchSource "DEFAULT|DATE_OVERRIDE|LESSON|DAY|WEEK|RECURRENCE|RECONCILE|UNPAID_BALANCE"
         date   affectedFrom
         date   affectedTo
         int    lessonCount
@@ -570,6 +587,10 @@ erDiagram
         enum   paidVia "Phase 2"
         datetime waivedAt "Phase 2"
         string waivedBy "Phase 2"
+        int    latePaymentFeeMinor "owed lines only; ADR-035 d1"
+        datetime latePaymentFeeAddedAt
+        datetime latePaymentFeeWaivedAt
+        string latePaymentFeeWaivedBy
         number expiresAt "TTL, ADR-017"
     }
     REPRICED_LESSON {
@@ -867,6 +888,7 @@ We publish domain events **reliably** using **DynamoDB Streams → EventBridge P
 
 *Updated 2026-10-13 for ADR-031 (lessons and seats).*
 *Updated 2026-10-13 for the ADR-031 revision.*
+*Updated 2026-12-16 for ADR-035 (the booking block).*
 
 ```mermaid
 sequenceDiagram
@@ -886,12 +908,12 @@ sequenceDiagram
         end
         Note over API: a recurrence expands every intervalWeeks (1–4) from the first date
         loop each date - one transaction per date
-            API->>DB: TransactWriteItems - update LESSON#35;<date>#35;<startTime> if lessonStatus = OPEN<br/>and startsAtUtc is in the future → BOOKED, seatsTaken 1 (2 with an invitation or a sibling),<br/>shareCount = the number of BOOKED seats (1, or 2 with a booked sibling), joinOrder lists them<br/>+ put SEAT#35;<date>#35;<startTime>#35;<studentId> BOOKED, idempotencyKey, if it doesn't exist<br/>+ with a sibling, put the sibling's seat BOOKED (ADR-031 d5)<br/>+ with a share code, put the invited seat INVITED - no clientId (ADR-031 d5)<br/>+ with either, ConditionCheckItem COACH#35;<coachId> / STUDENT#35;<their studentId>,<br/>studentStatus = ACTIVE (ADR-033 d2)
+            API->>DB: TransactWriteItems - update LESSON#35;<date>#35;<startTime> if lessonStatus = OPEN<br/>and startsAtUtc is in the future → BOOKED, seatsTaken 1 (2 with an invitation or a sibling),<br/>shareCount = the number of BOOKED seats (1, or 2 with a booked sibling), joinOrder lists them<br/>+ put SEAT#35;<date>#35;<startTime>#35;<studentId> BOOKED, idempotencyKey, if it doesn't exist<br/>+ with a sibling, put the sibling's seat BOOKED (ADR-031 d5)<br/>+ with a share code, put the invited seat INVITED - no clientId (ADR-031 d5)<br/>+ with either, ConditionCheckItem COACH#35;<coachId> / STUDENT#35;<their studentId>,<br/>studentStatus = ACTIVE (ADR-033 d2) and attribute_not_exists(bookingBlockedAt)<br/>+ always, ConditionCheckItem on the booking skater's own STUDENT#35;,<br/>attribute_not_exists(bookingBlockedAt) (ADR-035 d5)
             alt transaction succeeds
                 DB-->>API: booked
             else transaction cancelled
                 API->>DB: GetItem the family's own SEAT#35; key for this skater - strongly consistent
-                Note over API: this request's idempotencyKey → booked (a retry found its own write)<br/>another request's seat → already booked for this student<br/>no seat → unavailable (ADR-031 d4). A failed ACTIVE check lands here too,<br/>and says nothing about the skater (ADR-033 d2)
+                Note over API: this request's idempotencyKey → booked (a retry found its own write)<br/>another request's seat → already booked for this student<br/>no seat → unavailable (ADR-031 d4). A failed ACTIVE check lands here too,<br/>and says nothing about the skater (ADR-033 d2).<br/>A failed block check, named by the cancellation reasons: on the booking skater,<br/>"Booking with Dana is paused until your balance is paid." - on an invited skater,<br/>"Problem with booking for Mia R. ..." and nothing more (ADR-035 d5)
             end
         end
         opt recurring, and at least one date booked
@@ -1012,6 +1034,7 @@ before the lesson day, because its answer-by is no later than the start of the n
 
 *Updated 2026-10-13 for ADR-031 (lessons and seats): attendance and payment are per seat.*
 *Updated 2026-10-13 for the ADR-031 revision.*
+*Updated 2026-12-16 for ADR-035 (late attendance).*
 
 ```mermaid
 sequenceDiagram
@@ -1023,6 +1046,10 @@ sequenceDiagram
     participant SES as SES
     C->>API: POST /bookings/{id}/attendance {CHECKED_IN | NO_SHOW}
     API->>DB: conditional update on the seat (seatStatus = BOOKED) → seatStatus,<br/>outcomeAt (device), recordedAt (server) - no amount is written (ADR-031 d7)
+    opt the line is already past the coach's late-payment days (late attendance, ADR-035 d3)
+        API->>DB: in the same transaction - latePaymentFeeMinor on the seat (fee on),<br/>bookingBlockedAt on the family's STUDENT#35; items (block on, past its days)
+        Note over API,DB: the Payments banner shows at once -<br/>the coach's keep-or-cancel email goes at the next 2am run (§8)
+    end
     alt CHECKED_IN
         DB->>Bus: (stream) CheckInRecorded
         Bus->>Pay: route
@@ -1109,7 +1136,7 @@ sequenceDiagram
             API-->>P: rejected
             P-->>C: "2 check-ins couldn't be sent" - Record on the website or Done,<br/>removed from the phone after 7 days (d4a)
         else time fits the lesson
-            API->>DB: conditional update on the seat, seatStatus = BOOKED →<br/>seatStatus, outcomeAt (device), recordedAt (server),<br/>no amount written (d2, d3, ADR-031 d7)
+            API->>DB: conditional update on the seat, seatStatus = BOOKED →<br/>seatStatus, outcomeAt (device), recordedAt (server),<br/>no amount written (d2, d3, ADR-031 d7) -<br/>except the late-payment fee and block when already past their days (ADR-035 d3)
             alt seat still BOOKED
                 API-->>P: recorded - drop from the queue
                 DB->>Bus: (stream) CheckInRecorded or NoShowRecorded (§6.3)
@@ -1697,16 +1724,19 @@ sequenceDiagram
     A->>API: POST /api/client/share-check { shareCode MIA-4K7QX, coachId }<br/>(only on a time with maxSkaters ≥ 2) - WAF share-code rule, 20 per 5 min (ADR-019)
     Note over API: the sender comes from the verified token and must have a skater ACTIVE<br/>with that coach - anything else, or an unknown code, is the ordinary 404 (ADR-033 d2a)
     API->>DB: GetItem SKATERCODE#35;<shareCode> - studentId (never returned) and display name
-    API->>DB: GetItem COACH#35;<coachId> / STUDENT#35;<studentId> - projection studentStatus only,<br/>in the family's tagged session (ADR-022 d6) - and an access-log line (ADR-012)
-    alt Mia is ACTIVE with the coach
-        API-->>A: 200 { displayName "Mia R.", onCoachRoster true }
+    API->>DB: GetItem COACH#35;<coachId> / STUDENT#35;<studentId> - projection studentStatus and bookingBlockedAt,<br/>in the family's tagged session (ADR-022 d6, ADR-035 d5) - and an access-log line (ADR-012)
+    alt Mia is ACTIVE with the coach, and her family isn't blocked
+        API-->>A: 200 { displayName "Mia R.", onCoachRoster true, bookable true }
+    else ACTIVE, but her family is blocked for an overdue balance (ADR-035 d5)
+        API-->>A: 200 { displayName "Mia R.", onCoachRoster true, bookable false }
+        Note over A: "Problem with booking for Mia R. Please have them reach out to Coach Dana."<br/>and nothing more - nothing is booked
     else PENDING, or never the coach's - the same answer
-        API-->>A: 200 { displayName "Mia R.", onCoachRoster false }
+        API-->>A: 200 { displayName "Mia R.", onCoachRoster false, bookable false }
         Note over A: "Mia R. isn't one of Coach Dana's students yet. Mia's family can sign up<br/>with Coach Dana's code, and once Coach Dana accepts Mia you can share a lesson."<br/>Nothing is booked
     end
     A->>API: book with the share code (§6.1)
     loop each date - one transaction per date
-        API->>DB: lesson time OPEN → BOOKED, seatsTaken 2, shareCount 1 + Family A's seat BOOKED<br/>+ Mia's seat INVITED (inviteId, invitedByClientId = Family A,<br/>no clientId - Family A's record until accepted)<br/>+ ConditionCheckItem on Mia's STUDENT#35;, studentStatus = ACTIVE - the authority (ADR-033 d2)
+        API->>DB: lesson time OPEN → BOOKED, seatsTaken 2, shareCount 1 + Family A's seat BOOKED<br/>+ Mia's seat INVITED (inviteId, invitedByClientId = Family A,<br/>no clientId - Family A's record until accepted)<br/>+ ConditionCheckItem on Mia's STUDENT#35;, studentStatus = ACTIVE and not blocked,<br/>and on Family A's own skater, not blocked - the authority (ADR-033 d2, ADR-035 d5)
     end
     API->>DB: the BOOKED#35; marker, listing the request's seats (after every date)
     DB->>Bus: (stream) each seat written INVITED (SharedLessonChanged)
@@ -1848,7 +1878,7 @@ sequenceDiagram
     Note over API,DB: a date that has started, or was already answered or cancelled,<br/>is skipped and listed as no longer available
     opt any time after the leave - Invite a skater on My bookings (a freed place, ADR-031 d10)
         S->>API: share code, for that one lesson only - the share-check first (§6.9, ADR-033 d2a)
-        API->>DB: put a new INVITED seat (invitedByClientId = the staying family, no clientId),<br/>with a ConditionCheckItem on the new skater's STUDENT#35;, studentStatus = ACTIVE (ADR-033 d2),<br/>seatsTaken 2 - the staying family pays the full price until the new skater joins,<br/>then shareCount goes up
+        API->>DB: put a new INVITED seat (invitedByClientId = the staying family, no clientId),<br/>with a ConditionCheckItem on the new skater's STUDENT#35;, studentStatus = ACTIVE and not blocked<br/>(ADR-033 d2, ADR-035 d5),<br/>seatsTaken 2 - the staying family pays the full price until the new skater joins,<br/>then shareCount goes up
     end
 ```
 
@@ -2039,7 +2069,7 @@ sequenceDiagram
 
 ### 6.14 Weekly unpaid-lesson reminder
 
-*Added 2026-11-12 (ADR-018, amended 2026-11-12).* Every Monday the coach gets one email listing each lesson
+*Added 2026-11-12 (ADR-018, amended 2026-11-12). Updated 2026-12-16 for ADR-035 (the fee in the amount).* Every Monday the coach gets one email listing each lesson
 unpaid for more than 7 days. A lesson is listed again every Monday until it is marked paid or waived; the stamp
 on the seat only stops a re-run on the same Monday from listing it twice.
 
@@ -2054,7 +2084,7 @@ sequenceDiagram
     U->>U: skip seats whose settleReminderSentOn is already this Monday
     U->>DB: read each listed seat's lesson time - priceMinor, shareCount, joinOrder<br/>(the share it owes) and each coach's loginEmail
     loop each coach with listed seats
-        U->>SES: one email to the coach's login email - date, time, skater,<br/>amount, no-show or attendance-not-recorded labels
+        U->>SES: one email to the coach's login email - date, time, skater,<br/>amount (any late-payment fee shown separately, ADR-035), no-show or attendance-not-recorded labels
         U->>DB: UpdateItem each listed seat - settleReminderSentOn = this Monday
     end
     Note over U,DB: a seat leaves GSI3 when it is marked paid or waived -<br/>until then it is listed again every Monday (ADR-018, 2026-11-12)

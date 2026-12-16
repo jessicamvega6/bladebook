@@ -508,7 +508,7 @@ flowchart LR
   subgraph coach["COACH#&lt;coachId&gt;"]
     sched["SCHEDULE#…<br/>default · overrides · temps"]
     lesson["LESSON#date#time<br/>OPEN / BOOKED / HELD · total price · shareCount · seatsTaken<br/>scheduleVersion · pending leave"]
-    seatA["SEAT#date#time#studentA<br/>BOOKED · payment · partner"]
+    seatA["SEAT#date#time#studentA<br/>BOOKED · payment · late-payment fee · partner"]
     seatB["SEAT#date#time#studentB<br/>INVITED / BOOKED"]
     ended["CANCELLED# · REPRICED# lines · SEATEND#<br/>ended and re-priced seats"]
     batch["CHANGEBATCH#<br/>plan → executed → notify"]
@@ -535,7 +535,11 @@ flowchart LR
   inv -->|"partner name, status, choiceAnswerBy"| seatA
   inv -->|"invitation copy: invitedClientId, GSI1 keys"| seatB
   rec -->|"one seat per date"| seatA
+  late(["sched-late-payment, daily 2am"])
+  late -->|"late-payment fee, once"| seatA
 ```
+
+*Amended 2026-12-16: diagram updated — the late-payment fee stored on a seat, added once by `sched-late-payment` (ADR-035 d1, d3).*
 
 *Amended 2026-11-30: diagram updated — no ANSWER deadline on the lesson time; the sweep acts only on invited seats (I36, 2026-11-23).*
 

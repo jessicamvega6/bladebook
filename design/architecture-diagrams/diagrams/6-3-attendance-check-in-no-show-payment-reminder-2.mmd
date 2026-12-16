@@ -26,7 +26,7 @@ sequenceDiagram
             API-->>P: rejected
             P-->>C: "2 check-ins couldn't be sent" - Record on the website or Done,<br/>removed from the phone after 7 days (d4a)
         else time fits the lesson
-            API->>DB: conditional update on the seat, seatStatus = BOOKED →<br/>seatStatus, outcomeAt (device), recordedAt (server),<br/>no amount written (d2, d3, ADR-031 d7)
+            API->>DB: conditional update on the seat, seatStatus = BOOKED →<br/>seatStatus, outcomeAt (device), recordedAt (server),<br/>no amount written (d2, d3, ADR-031 d7) -<br/>except the late-payment fee and block when already past their days (ADR-035 d3)
             alt seat still BOOKED
                 API-->>P: recorded - drop from the queue
                 DB->>Bus: (stream) CheckInRecorded or NoShowRecorded (§6.3)

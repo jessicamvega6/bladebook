@@ -38,5 +38,5 @@ sequenceDiagram
     Note over API,DB: a date that has started, or was already answered or cancelled,<br/>is skipped and listed as no longer available
     opt any time after the leave - Invite a skater on My bookings (a freed place, ADR-031 d10)
         S->>API: share code, for that one lesson only - the share-check first (§6.9, ADR-033 d2a)
-        API->>DB: put a new INVITED seat (invitedByClientId = the staying family, no clientId),<br/>with a ConditionCheckItem on the new skater's STUDENT#35;, studentStatus = ACTIVE (ADR-033 d2),<br/>seatsTaken 2 - the staying family pays the full price until the new skater joins,<br/>then shareCount goes up
+        API->>DB: put a new INVITED seat (invitedByClientId = the staying family, no clientId),<br/>with a ConditionCheckItem on the new skater's STUDENT#35;, studentStatus = ACTIVE and not blocked<br/>(ADR-033 d2, ADR-035 d5),<br/>seatsTaken 2 - the staying family pays the full price until the new skater joins,<br/>then shareCount goes up
     end

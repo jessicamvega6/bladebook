@@ -4,9 +4,9 @@ erDiagram
 
     CHANGE_BATCH {
         string batchId
-        enum   cancelledBy "CLIENT|COACH|SCHEDULE_CHANGE|NO_ANSWER; NO_ANSWER older records only"
+        enum   cancelledBy "CLIENT|COACH|SCHEDULE_CHANGE|UNPAID_BALANCE|NO_ANSWER; NO_ANSWER older records only"
         string cancelledById "the acting identity"
-        enum   batchSource "DEFAULT|DATE_OVERRIDE|LESSON|DAY|WEEK|RECURRENCE|RECONCILE"
+        enum   batchSource "DEFAULT|DATE_OVERRIDE|LESSON|DAY|WEEK|RECURRENCE|RECONCILE|UNPAID_BALANCE"
         date   affectedFrom
         date   affectedTo
         int    lessonCount
@@ -25,7 +25,7 @@ erDiagram
         time   startTime
         int    durationMinutes
         int    priceMinor
-        enum   cancelledBy "CLIENT|COACH|SCHEDULE_CHANGE|NO_ANSWER; ADR-031 d2, d14; NO_ANSWER older records only"
+        enum   cancelledBy "CLIENT|COACH|SCHEDULE_CHANGE|UNPAID_BALANCE|NO_ANSWER; ADR-031 d2, d14; ADR-035 d4a; NO_ANSWER older records only"
         datetime cancelledAt
         int    noticeHours "gap to the lesson start"
         enum   executionStatus "PLANNED|EXECUTED|SKIPPED, ADR-010 d5f"
@@ -40,6 +40,10 @@ erDiagram
         enum   paidVia "Phase 2"
         datetime waivedAt "Phase 2"
         string waivedBy "Phase 2"
+        int    latePaymentFeeMinor "owed lines only; ADR-035 d1"
+        datetime latePaymentFeeAddedAt
+        datetime latePaymentFeeWaivedAt
+        string latePaymentFeeWaivedBy
         number expiresAt "TTL, ADR-017"
     }
     REPRICED_LESSON {
