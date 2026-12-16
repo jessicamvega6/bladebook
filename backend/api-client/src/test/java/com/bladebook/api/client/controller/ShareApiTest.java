@@ -78,32 +78,33 @@ class ShareApiTest {
     }
 
     private Res call(String method, String path, String bearer, String json) throws IOException, InterruptedException {
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .method(method, json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json))
                 .header("Content-Type", "application/json");
         if (bearer != null) {
-            b.header("Authorization", "Bearer " + bearer);
+            builder.header("Authorization", "Bearer " + bearer);
             String access = stub.accessToken(bearer);
             if (access != null) {
-                b.header(SessionCheck.HEADER, access);
+                builder.header(SessionCheck.HEADER, access);
             }
         }
-        HttpResponse<String> r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
-        return new Res(r.statusCode(), r.body().isEmpty() ? JSON.createObjectNode() : JSON.readTree(r.body()), r.body());
+        HttpResponse<String> response = HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        return new Res(response.statusCode(),
+                response.body().isEmpty() ? JSON.createObjectNode() : JSON.readTree(response.body()), response.body());
     }
 
     @BeforeEach
     void setUp() throws Exception {
         dana = new AccessContext(UUID.randomUUID().toString());
-        CoachCode c = CoachCode.generate(new SecureRandom());
-        code = c.display();
+        CoachCode coachCode = CoachCode.generate(new SecureRandom());
+        code = coachCode.display();
         new CoachRepository(clients, table).create(dana, CoachProfile.builder().coachId(dana.coachId()).firstName("Dana")
                 .lastName("Whitfield").loginEmail("dana@gmail.com").businessEmail("dana@gmail.com").phone("(205) 555-0142")
-                .coachTimezone("America/Chicago").currency(CoachProfile.Currency.USD).coachCode(c).build());
+                .coachTimezone("America/Chicago").currency(CoachProfile.Currency.USD).coachCode(coachCode).build());
         day = LocalDate.now(CHICAGO).plusDays(5);
-        LessonTime t = new LessonTime(day, LocalTime.of(10, 0), day.atTime(10, 0).atZone(CHICAGO).toInstant(), "America/Chicago", 30, 5000,
-                "USD", 0, 24, 2, 0, 1, IceType.PUBLIC, 1, LessonTime.Status.OPEN);
-        new ScheduleRepository(clients, table).apply(dana, new ScheduleChange(List.of(t), List.of(), List.of()));
+        LessonTime lessonTime = new LessonTime(day, LocalTime.of(10, 0), day.atTime(10, 0).atZone(CHICAGO).toInstant(),
+                "America/Chicago", 30, 5000, "USD", 0, 24, 2, 0, 1, IceType.PUBLIC, 1, LessonTime.Status.OPEN);
+        new ScheduleRepository(clients, table).apply(dana, new ScheduleChange(List.of(lessonTime), List.of(), List.of()));
         park = stub.familyToken("park-" + UUID.randomUUID() + "@example.com");
         chen = stub.familyToken("chen-" + UUID.randomUUID() + "@example.com");
         call("POST", "/api/client/registration", park, signUp("Sarah", "Park", "Ava Park"));
@@ -120,8 +121,9 @@ class ShareApiTest {
 
     private void approve(String name) {
         StudentRepository students = new StudentRepository(clients, table);
-        StudentRecord r = students.list(dana).stream().filter(s -> s.studentName().equals(name)).findFirst().orElseThrow();
-        new StudentLinkService(new SyncRepository(clients, table)).approved(students.approve(dana, r.studentId()));
+        StudentRecord student = students.list(dana).stream().filter(candidate -> candidate.studentName().equals(name))
+                .findFirst().orElseThrow();
+        new StudentLinkService(new SyncRepository(clients, table)).approved(students.approve(dana, student.studentId()));
     }
 
     private JsonNode skater(String token) throws Exception {
@@ -136,11 +138,12 @@ class ShareApiTest {
     @Test
     void theShareCheckAnswersANameAndTheRosterAndNeverAnId() throws Exception {
         String miaCode = skater(chen).get("shareCode").asString();
-        Res r = call("POST", "/api/client/share-check", park, "{\"shareCode\":\"" + miaCode + "\",\"coachId\":\"" + dana.coachId() + "\"}");
-        assertThat(r.status()).isEqualTo(200);
-        assertThat(r.body().get("displayName").asString()).isEqualTo("Mia C.");
-        assertThat(r.body().get("onCoachRoster").asBoolean()).isTrue();
-        assertThat(r.raw()).doesNotContain(skater(chen).get("studentId").asString());
+        Res response = call("POST", "/api/client/share-check", park,
+                "{\"shareCode\":\"" + miaCode + "\",\"coachId\":\"" + dana.coachId() + "\"}");
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(response.body().get("displayName").asString()).isEqualTo("Mia C.");
+        assertThat(response.body().get("onCoachRoster").asBoolean()).isTrue();
+        assertThat(response.raw()).doesNotContain(skater(chen).get("studentId").asString());
 
         Res none = call("POST", "/api/client/share-check", park, "{\"shareCode\":\"MIA-22222\",\"coachId\":\"" + dana.coachId() + "\"}");
         assertThat(none.status()).isEqualTo(404);
@@ -158,11 +161,12 @@ class ShareApiTest {
 
         Res inv = call("GET", "/api/client/invitations", chen, null);
         assertThat(inv.body()).hasSize(1);
-        JsonNode i = inv.body().get(0);
-        assertThat(i.get("hostName").asString()).isEqualTo("Ava P.");
-        assertThat(i.get("shareMinor").asInt()).isEqualTo(2500);
+        JsonNode invitation = inv.body().get(0);
+        assertThat(invitation.get("hostName").asString()).isEqualTo("Ava P.");
+        assertThat(invitation.get("shareMinor").asInt()).isEqualTo(2500);
 
-        Res ok = call("POST", "/api/client/invitations/accept", chen, "{\"inviteId\":\"" + i.get("inviteId").asString() + "\"}");
+        Res ok = call("POST", "/api/client/invitations/accept", chen,
+                "{\"inviteId\":\"" + invitation.get("inviteId").asString() + "\"}");
         assertThat(ok.status()).isEqualTo(200);
         JsonNode mine = call("GET", "/api/client/bookings", chen, null).body().get("upcoming").get(0);
         assertThat(mine.get("priceMinor").asInt()).isEqualTo(2500);

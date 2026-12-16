@@ -77,18 +77,18 @@ public class BookingController {
                 date(body.date()), time(body.startTime())));
     }
 
-    private static LocalDate date(String v) {
+    private static LocalDate date(String text) {
         try {
-            return LocalDate.parse(v);
-        } catch (DateTimeParseException | NullPointerException e) {
+            return LocalDate.parse(text);
+        } catch (DateTimeParseException | NullPointerException error) {
             throw DomainException.invalid("date", "That date isn’t valid.");
         }
     }
 
-    private static LocalTime time(String v) {
+    private static LocalTime time(String text) {
         try {
-            return LocalTime.parse(v);
-        } catch (DateTimeParseException | NullPointerException e) {
+            return LocalTime.parse(text);
+        } catch (DateTimeParseException | NullPointerException error) {
             throw DomainException.invalid("startTime", "That time isn’t valid.");
         }
     }

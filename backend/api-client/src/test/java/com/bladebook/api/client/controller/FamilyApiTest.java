@@ -68,35 +68,36 @@ class FamilyApiTest {
 
     record Res(int status, JsonNode body, String raw) {
         String s(String field) {
-            JsonNode n = body.get(field);
-            return n == null || n.isNull() ? null : n.asString();
+            JsonNode node = body.get(field);
+            return node == null || node.isNull() ? null : node.asString();
         }
     }
 
     private Res call(String method, String path, String bearer, String json) throws IOException, InterruptedException {
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .method(method, json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json))
                 .header("Content-Type", "application/json");
         if (bearer != null) {
-            b.header("Authorization", "Bearer " + bearer);
+            builder.header("Authorization", "Bearer " + bearer);
             String access = stub.accessToken(bearer);
             if (access != null) {
-                b.header(SessionCheck.HEADER, access);
+                builder.header(SessionCheck.HEADER, access);
             }
         }
-        HttpResponse<String> r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
-        return new Res(r.statusCode(), r.body().isEmpty() ? JSON.createObjectNode() : JSON.readTree(r.body()), r.body());
+        HttpResponse<String> response = HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        return new Res(response.statusCode(),
+                response.body().isEmpty() ? JSON.createObjectNode() : JSON.readTree(response.body()), response.body());
     }
 
     @BeforeEach
     void setUp() {
         dana = new AccessContext(UUID.randomUUID().toString());
-        CoachCode c = CoachCode.generate(new SecureRandom());
-        code = c.display();
+        CoachCode coachCode = CoachCode.generate(new SecureRandom());
+        code = coachCode.display();
         new CoachRepository(clients, table).create(dana, CoachProfile.builder().coachId(dana.coachId()).firstName("Dana")
                 .lastName("Whitfield").loginEmail("dana@gmail.com").businessEmail("dana@gmail.com").phone("(205) 555-0142")
                 .displayPhoneToClients(true).coachTimezone("America/Chicago").currency(CoachProfile.Currency.USD)
-                .coachCode(c).build());
+                .coachCode(coachCode).build());
         token = stub.familyToken("family-" + UUID.randomUUID() + "@example.com");
     }
 
@@ -109,12 +110,12 @@ class FamilyApiTest {
 
     @Test
     void beforeSignInACodeGivesTheCoachsNameAndNothingElse() throws Exception {
-        Res r = call("GET", "/api/client/coach-codes/" + code.toLowerCase(), null, null);
+        Res response = call("GET", "/api/client/coach-codes/" + code.toLowerCase(), null, null);
 
-        assertThat(r.status()).isEqualTo(200);
-        assertThat(r.s("firstName")).isEqualTo("Dana");
-        assertThat(r.s("initials")).isEqualTo("DW");
-        assertThat(r.raw()).doesNotContain(dana.coachId()).doesNotContain("555");
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(response.s("firstName")).isEqualTo("Dana");
+        assertThat(response.s("initials")).isEqualTo("DW");
+        assertThat(response.raw()).doesNotContain(dana.coachId()).doesNotContain("555");
     }
 
     @Test
@@ -127,17 +128,17 @@ class FamilyApiTest {
 
     @Test
     void aGuardianSignsUpTwoChildrenAndWaits() throws Exception {
-        Res r = call("POST", "/api/client/registration", token, guardianSignUp("2027 kq48 15mx 3t"));
+        Res response = call("POST", "/api/client/registration", token, guardianSignUp("2027 kq48 15mx 3t"));
 
-        assertThat(r.status()).isEqualTo(201);
-        assertThat(r.body().get("waiting").asBoolean()).isTrue();
-        assertThat(r.body().get("skaters")).hasSize(2);
-        assertThat(r.body().get("skaters").get(1).get("registrationNumber").asString()).isEqualTo("2027KQ4815MX3T");
-        JsonNode coach = r.body().get("coaches").get(0);
+        assertThat(response.status()).isEqualTo(201);
+        assertThat(response.body().get("waiting").asBoolean()).isTrue();
+        assertThat(response.body().get("skaters")).hasSize(2);
+        assertThat(response.body().get("skaters").get(1).get("registrationNumber").asString()).isEqualTo("2027KQ4815MX3T");
+        JsonNode coach = response.body().get("coaches").get(0);
         assertThat(coach.get("firstName").asString()).isEqualTo("Dana");
         assertThat(coach.get("status").asString()).isEqualTo("PENDING");
         assertThat(coach.get("details").isNull()).isTrue();
-        assertThat(r.raw()).doesNotContain(dana.coachId()).doesNotContain("555-0142");
+        assertThat(response.raw()).doesNotContain(dana.coachId()).doesNotContain("555-0142");
 
         assertThat(new StudentRepository(clients, table).list(dana)).hasSize(2);
         assertThat(call("GET", "/api/client/me", token, null).body().get("waiting").asBoolean()).isTrue();
@@ -151,32 +152,33 @@ class FamilyApiTest {
 
     @Test
     void aBadNumberNamesTheSkaterAndTheShape() throws Exception {
-        Res r = call("POST", "/api/client/registration", token, guardianSignUp("2027"));
+        Res response = call("POST", "/api/client/registration", token, guardianSignUp("2027"));
 
-        assertThat(r.status()).isEqualTo(400);
-        assertThat(r.s("field")).isEqualTo("skaters.1.registrationNumber");
-        assertThat(r.s("message")).isEqualTo("USA Hockey numbers are 14 characters: 9 digits and 5 letters.");
+        assertThat(response.status()).isEqualTo(400);
+        assertThat(response.s("field")).isEqualTo("skaters.1.registrationNumber");
+        assertThat(response.s("message")).isEqualTo("USA Hockey numbers are 14 characters: 9 digits and 5 letters.");
         assertThat(call("GET", "/api/client/me", token, null).status()).isEqualTo(404);
     }
 
     @Test
     void aFamilyThatHasntSignedUpHasNoAccount() throws Exception {
-        Res r = call("GET", "/api/client/me", token, null);
-        assertThat(r.status()).isEqualTo(404);
-        assertThat(r.s("error")).isEqualTo("NO_ACCOUNT");
+        Res response = call("GET", "/api/client/me", token, null);
+        assertThat(response.status()).isEqualTo(404);
+        assertThat(response.s("error")).isEqualTo("NO_ACCOUNT");
     }
 
     @Test
     void onceApprovedTheCoachsChosenDetailsShow() throws Exception {
         call("POST", "/api/client/registration", token, guardianSignUp("2027KQ4815MX3T"));
         StudentRepository students = new StudentRepository(clients, table);
-        StudentRecord ava = students.list(dana).stream().filter(s -> s.studentName().equals("Ava Park")).findFirst().orElseThrow();
+        StudentRecord ava = students.list(dana).stream().filter(candidate -> candidate.studentName().equals("Ava Park"))
+                .findFirst().orElseThrow();
         new StudentLinkService(new SyncRepository(clients, table)).approved(students.approve(dana, ava.studentId()));
 
-        Res r = call("GET", "/api/client/me", token, null);
+        Res response = call("GET", "/api/client/me", token, null);
 
-        assertThat(r.body().get("waiting").asBoolean()).isFalse();
-        JsonNode coach = r.body().get("coaches").get(0);
+        assertThat(response.body().get("waiting").asBoolean()).isFalse();
+        JsonNode coach = response.body().get("coaches").get(0);
         assertThat(coach.get("status").asString()).isEqualTo("ACTIVE");
         assertThat(coach.get("waitingNames").get(0).asString()).isEqualTo("Jack Park");
         assertThat(coach.get("details").get("phone").asString()).isEqualTo("(205) 555-0142");
@@ -187,12 +189,13 @@ class FamilyApiTest {
     void aContactChangeReachesTheCoach() throws Exception {
         call("POST", "/api/client/registration", token, guardianSignUp("2027KQ4815MX3T"));
 
-        Res r = call("PUT", "/api/client/me/contact", token, "{\"firstName\":\"Sara\",\"lastName\":\"Park\",\"phone\":\"(205) 555-0100\"}");
+        Res response = call("PUT", "/api/client/me/contact", token,
+                "{\"firstName\":\"Sara\",\"lastName\":\"Park\",\"phone\":\"(205) 555-0100\"}");
 
-        assertThat(r.status()).isEqualTo(200);
-        assertThat(r.body().get("contact").get("firstName").asString()).isEqualTo("Sara");
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(response.body().get("contact").get("firstName").asString()).isEqualTo("Sara");
         assertThat(new StudentRepository(clients, table).list(dana))
-                .allSatisfy(s -> assertThat(s.clientPhone()).isEqualTo("(205) 555-0100"));
+                .allSatisfy(student -> assertThat(student.clientPhone()).isEqualTo("(205) 555-0100"));
     }
 
     @Test
@@ -201,9 +204,9 @@ class FamilyApiTest {
         assertThat(call("GET", "/api/client/me", coach, null).status()).isEqualTo(403);
         assertThat(call("GET", "/api/client/me", null, null).status()).isEqualTo(401);
         String stale = stub.token("x@example.com", List.of("Client"), "local-family-app", Instant.now().minus(Duration.ofMinutes(61)));
-        Res r = call("GET", "/api/client/me", stale, null);
-        assertThat(r.status()).isEqualTo(401);
-        assertThat(r.s("error")).isEqualTo("SIGN_IN_AGAIN");
+        Res response = call("GET", "/api/client/me", stale, null);
+        assertThat(response.status()).isEqualTo(401);
+        assertThat(response.s("error")).isEqualTo("SIGN_IN_AGAIN");
     }
 
     @Test
@@ -214,9 +217,9 @@ class FamilyApiTest {
                 "{\"name\":\"Lily Park\",\"skatingOrg\":\"USFS\",\"registrationNumber\":\"3407715\",\"coachIds\":[],\"noCoach\":true}");
         assertThat(added.status()).isEqualTo(200);
         JsonNode lily = null;
-        for (JsonNode k : added.body().get("skaters")) {
-            if (k.get("name").asString().equals("Lily Park")) {
-                lily = k;
+        for (JsonNode skater : added.body().get("skaters")) {
+            if (skater.get("name").asString().equals("Lily Park")) {
+                lily = skater;
             }
         }
         assertThat(lily).isNotNull();
@@ -235,6 +238,7 @@ class FamilyApiTest {
         Res coach = call("POST", "/api/client/me/coaches", token, "{\"coachCode\":\"" + code.toLowerCase() + "\",\"studentIds\":[\"" + lily.get("studentId").asString() + "\"]}");
         assertThat(coach.status()).isEqualTo(200);
         assertThat(coach.raw()).doesNotContain(dana.coachId());
-        assertThat(new StudentRepository(clients, table).list(dana)).extracting(r -> r.studentName()).contains("Lily Park");
+        assertThat(new StudentRepository(clients, table).list(dana))
+                .extracting(student -> student.studentName()).contains("Lily Park");
     }
 }

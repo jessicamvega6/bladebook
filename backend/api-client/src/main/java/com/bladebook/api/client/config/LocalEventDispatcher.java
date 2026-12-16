@@ -49,9 +49,9 @@ public class LocalEventDispatcher {
 
     /** A skater was created (sign-up, Add a skater), or a skater from before Batch 11 has no code yet: issue share codes. */
     public void skatersChanged(ClientContext ctx) {
-        int n = familySync.issueShareCodes(ctx.clientId());
-        if (n > 0) {
-            LOG.info("FamilyChanged (local): {} share codes issued", n);
+        int issued = familySync.issueShareCodes(ctx.clientId());
+        if (issued > 0) {
+            LOG.info("FamilyChanged (local): {} share codes issued", issued);
         }
     }
 
@@ -63,8 +63,8 @@ public class LocalEventDispatcher {
     }
 
     public DeadlineSweepService.Swept sweepNow() {
-        DeadlineSweepService.Swept s = sweep.sweep(clock.instant().truncatedTo(ChronoUnit.SECONDS));
-        LOG.info("sched-deadline-sweep (local): {}", s);
-        return s;
+        DeadlineSweepService.Swept swept = sweep.sweep(clock.instant().truncatedTo(ChronoUnit.SECONDS));
+        LOG.info("sched-deadline-sweep (local): {}", swept);
+        return swept;
     }
 }
