@@ -83,3 +83,48 @@ Found by surveying the code against the row. Each waits on the owner's ruling un
     `LocalTicketWriterPolicy` checks a ticket with its `requestId` added, as AWS sees it.
   - **Still to come in 32b:** starting the ID in each API request, consumer and scheduled job; JSON logs and the
     denylist test; `requestId` in every error body and *(ref …)*; the repeated-save check; the dev checks.
+- **Built, 32b part 3, 2026-12-16** (branch `feature/batch-32b-json-logs`): **one JSON log format** (ruling 5).
+  - `core.logging`: `LogLine` writes a line as JSON (time, level, function, `requestId`, event type, internal IDs,
+    message); `LogContext` holds a consumer run's event type and internal IDs (anything but an internal ID is refused);
+    `JsonLogFormatter` formats core's `java.util.logging` lines; `JsonLogs` installs it in the consumer and job
+    functions, writing to standard output.
+  - **Errors give their type and where they were thrown, never their message** (a message can hold personal data:
+    SES's refusal names the address it refused).
+  - **The APIs**: `JsonLogFormat` (one in each API) hands logback's events to the same `LogLine`, set by
+    `logging.structured.format.console`; core's lines reach it through Spring Boot's bridge. JSON in every profile,
+    local included.
+  - **The consumers' and jobs' summary lines** move into core, inside the run, so they carry its correlation ID and
+    context; the jobs' EMF metric lines are left exactly as they were.
+  - **The denylist**: `LogDenylist` (contact details, names, codes, registration numbers, payment instructions and
+    handles); `LogDenylistTest` reads every log call in the backend's main code and fails if one names a field, as a
+    word, a getter or a string. `email` and `phone` are also everyday words, so for them only a read of the value
+    counts. Open-Pending section 9's to-do is done.
+  - **Alarms**: `email-refused` and `session-check-unavailable` now match the JSON `message` field
+    (`{ $.message = "<line>*" }`).
+- **Built, 32b part 4, 2026-12-16** (branch `feature/batch-32b-error-bodies`): `requestId` in every error body.
+  - **The APIs:** a new `RequestIdFilter` starts the request's correlation ID first of all, so even `OriginCheck`'s 403
+    has it; `AccessLogging` reads it from there. Every error body is written by `ErrorBody` (`error`, `message`,
+    `field` when one is to blame, `requestId`): the exception handler, the token filters' 401 and 403, the
+    live-session 401 and 503, and `OriginCheck`'s 403, whose body now has `error: FORBIDDEN` too.
+  - **API Gateway's own errors** (`DEFAULT_4XX`, `DEFAULT_5XX`: a throttle, the authorizer's 401, a function that
+    failed or timed out) carry `$context.requestId`, with no error code (`infra/lib/api.ts`).
+  - **The websites:** `ApiError` keeps `requestId`. The coach website and the rinkside page call `showReferences(true)`
+    as they start, so a server error's (5xx) or an unexpected error's (no code) message ends with *(ref 7f3a2c1d)*.
+    A validation message gets none, and the family website shows none (ADR-010 d8).
+  - Tests: `ErrorBodyTest` and `RequestIdFilterTest` in both APIs; the origin check, live-session and support API
+    tests check the body's `requestId`; five reference tests in `client.test.ts`; *API Gateway's own errors carry the
+    request's ID too* in `infra/test/stacks.test.ts`. 1,333 backend, 161 infra and 413 website tests pass.
+  - Still to do in 32b: the repeated-save check and the dev checks.
+- **Built, 32b part 5, 2026-12-16** (branch `feature/batch-32b-error-bodies`): the repeated-save check (ruling 3).
+  - `RepeatedSaveTest` (`backend/core/src/test/java/com/bladebook/core/service/`) plays the stream as DynamoDB writes
+    it: a record only for an item that changed, with its old and new images, handed through `EventConsumers` to each
+    consumer whose rule in `infra/lib/consumers.ts` matches. Each test makes a save as a request, then the identical save
+    again as a new request, and checks which consumers the repeat reached, that it sent no email, and that no item changed
+    but for its `requestId`.
+  - Results: a family's unchanged details (`FamilyChanged`), the same week saved again (`ScheduleChanged`) and a shared
+    booking sent again with the same key (`LessonBooked`, `SharedLessonChanged`) all run again to no effect; a check-in
+    recorded again writes nothing, so makes no record. No consumer needed a change.
+  - With `requestId` compared too, three of the four tests fail: the comparison sees a changed item.
+  - Several writes to one item between two looks are one record in the test; on AWS each is its own record, and each
+    consumer is already safe to run twice (ADR-010 decision 2).
+  - Still to do in 32b: the dev checks, then the PRs once #140 merges.

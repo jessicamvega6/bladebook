@@ -744,9 +744,11 @@ delivery confirmation" is about email (SES), not SMS, so it stays open.
   (ADR-012, monitoring-questions §5)~~ **Settled 2026-11-30 by ADR-010 decision 8:** API Gateway's
   request ID, stored as `requestId` on every item so the stream carries it to the consumers, which
   log it.
-- **To-do: Write the "never log" denylist** — contact details, `paymentInstructions`, student
+- ~~**To-do: Write the "never log" denylist** — contact details, `paymentInstructions`, student
   names, coach codes, payment handles. (monitoring-questions §5) *Batch 32's JSON log lines keep it
-  (2026-11-30).*
+  (2026-11-30).*~~ **Done 2026-12-16 (Batch 32b):** `core.logging.LogDenylist` lists the fields, and
+  `LogDenylistTest` fails the build if any log call in the backend names one. A logged error gives
+  its type and where it was thrown, never its message, which can hold personal data.
 
 ## 10. Reliability and operations
 

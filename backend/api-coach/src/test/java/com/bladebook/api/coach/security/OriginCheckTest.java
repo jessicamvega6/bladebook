@@ -33,6 +33,19 @@ class OriginCheckTest {
     }
 
     @Test
+    void aRefusalCarriesTheRequestsId() throws Exception {
+        com.bladebook.core.accesslog.RequestIds.begin("gw-req-3");
+        try {
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            OriginCheck.filter(secret).doFilter(new MockHttpServletRequest("GET", "/api/x"), response, new MockFilterChain());
+            assertThat(response.getStatus()).isEqualTo(403);
+            assertThat(response.getContentAsString()).contains("\"requestId\":\"gw-req-3\"");
+        } finally {
+            com.bladebook.core.accesslog.RequestIds.end();
+        }
+    }
+
+    @Test
     void theSecretIsReadOnceAndAgainAtMostOnceAMinuteOnAMismatch() {
         assertThat(secret.matches("s3cret")).isTrue();
         assertThat(secret.matches("s3cret")).isTrue();

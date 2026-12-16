@@ -1,5 +1,6 @@
 package com.bladebook.api.client.security;
 
+import com.bladebook.api.client.exception.ErrorBody;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -47,8 +48,6 @@ public final class FamilyTokenFilter extends OncePerRequestFilter {
 
     static void write(HttpServletResponse response, int status, String error, String message) throws IOException {
         SecurityContextHolder.clearContext();
-        response.setStatus(status);
-        response.setContentType("application/json");
-        response.getWriter().write("{\"error\":\"" + error + "\",\"message\":\"" + message + "\"}");
+        ErrorBody.write(response, status, error, message); // with the request's ID (Batch 32b)
     }
 }

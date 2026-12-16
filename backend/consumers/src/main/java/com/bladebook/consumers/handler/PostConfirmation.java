@@ -2,6 +2,7 @@ package com.bladebook.consumers.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestStreamHandler;
+import com.bladebook.core.logging.JsonLogs;
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.regions.providers.DefaultAwsRegionProviderChain;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
@@ -14,6 +15,7 @@ import java.io.OutputStream;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.logging.Logger;
 
 /**
  * {@code auth-post-confirmation} (ADR-023 d10): once a new account's email is verified, adds {@code Coach} to an account
@@ -32,6 +34,11 @@ public final class PostConfirmation implements RequestStreamHandler {
     }
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final Logger LOG = Logger.getLogger(PostConfirmation.class.getName());
+
+    static {
+        JsonLogs.install(); // every line this function writes is JSON (Batch 32b)
+    }
     private static volatile Groups cognito;
 
     private final Function<String, String> env;
@@ -50,7 +57,7 @@ public final class PostConfirmation implements RequestStreamHandler {
     public void handleRequest(InputStream in, OutputStream out, Context context) throws IOException {
         byte[] event = in.readAllBytes();
         String group = handle(JSON.readTree(event));
-        context.getLogger().log(group == null ? "not a sign-up confirmation: nothing to do" : "added to " + group);
+        LOG.info(group == null ? "not a sign-up confirmation: nothing to do" : "added to " + group);
         out.write(event); // Cognito wants its event back
     }
 

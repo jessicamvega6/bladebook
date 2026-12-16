@@ -4,6 +4,10 @@
  * Retries once on a server error or a dropped connection (ADR-MASTER section 1), but only for a GET or a
  * write marked {@code idempotent}: one that carries an idempotency key in its body, so the retry is recognised
  * as the same request and nothing is done twice (ADR-006 d4b). Booking is the only one so far.
+ *
+ * Every error body carries the request's `requestId` (ADR-010 d8, Batch 32b). Where references are shown (the coach
+ * website and the rinkside page), a server error's or unexpected error's message ends with its first 8 characters,
+ * *(ref 7f3a2c1d)*, which Logs Insights finds the request by. The family website doesn't show them.
  */
 
 export class ApiError extends Error {
@@ -12,6 +16,7 @@ export class ApiError extends Error {
     readonly code: string,
     message: string,
     readonly field?: string,
+    readonly requestId?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -44,6 +49,13 @@ export interface ApiOptions {
 }
 
 const FALLBACK = 'Something went wrong. Try again.';
+
+let referencesShown = false;
+
+/** The coach website and the rinkside page turn this on as they start; the family website leaves it off. */
+export function showReferences(on: boolean): void {
+  referencesShown = on;
+}
 
 export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const method = options.method ?? 'GET';
@@ -81,10 +93,16 @@ export async function apiFetch<T>(path: string, options: ApiOptions = {}): Promi
 }
 
 async function toError(res: Response): Promise<ApiError> {
+  let body: { error?: string; message?: string; field?: string; requestId?: string };
   try {
-    const body = (await res.json()) as { error?: string; message?: string; field?: string };
-    return new ApiError(res.status, body.error ?? 'UNKNOWN', body.message ?? FALLBACK, body.field);
+    body = (await res.json()) as typeof body;
   } catch {
     return new ApiError(res.status, 'UNKNOWN', FALLBACK);
   }
+  const code = body.error ?? 'UNKNOWN';
+  const message = body.message ?? FALLBACK;
+  // Not for a message about something the coach can fix (a validation error): only a server error or an unexpected one.
+  const referenced = referencesShown && body.requestId && (res.status >= 500 || code === 'UNKNOWN');
+  return new ApiError(res.status, code, referenced ? `${message} (ref ${body.requestId!.slice(0, 8)})` : message,
+    body.field, body.requestId);
 }

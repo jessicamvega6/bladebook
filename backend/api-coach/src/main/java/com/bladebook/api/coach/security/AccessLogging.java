@@ -1,7 +1,5 @@
 package com.bladebook.api.coach.security;
 
-import com.amazonaws.serverless.proxy.RequestReader;
-import com.amazonaws.serverless.proxy.model.AwsProxyRequestContext;
 import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.accesslog.CloudWatchAccessLog;
 import com.bladebook.core.accesslog.RequestIds;
@@ -27,7 +25,6 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyAdvice;
 
 import java.io.IOException;
 import java.time.Clock;
-import java.util.UUID;
 
 /**
  * The access log's request side (ADR-MASTER section 18). A filter, straight after {@link OriginCheck}, opens each
@@ -51,33 +48,19 @@ public class AccessLogging {
             @Override
             protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
                     throws ServletException, IOException {
-                String requestId = requestId(request);
-                // The correlation ID (ADR-010 d8, Batch 32b): every item this request writes carries it.
-                RequestIds.begin(requestId);
+                // The correlation ID RequestIdFilter started (Batch 32b), so the access log finds the request too.
+                AccessLog.begin(RequestIds.current(), local ? request.getRemoteAddr() : request.getHeader(VIEWER_IP));
                 try {
-                    AccessLog.begin(requestId, local ? request.getRemoteAddr() : request.getHeader(VIEWER_IP));
-                    try {
-                        chain.doFilter(request, response);
-                    } finally {
-                        AccessLog.end();
-                    }
+                    chain.doFilter(request, response);
                 } finally {
-                    RequestIds.end();
+                    AccessLog.end();
                 }
             }
         });
-        reg.setOrder(Ordered.HIGHEST_PRECEDENCE + 1); // straight after OriginCheck
+        reg.setOrder(Ordered.HIGHEST_PRECEDENCE + 2); // after RequestIdFilter, then OriginCheck
         return reg;
     }
 
-    /** API Gateway's request ID, as its own access log records it; locally a new one. */
-    static String requestId(HttpServletRequest request) {
-        if (request.getAttribute(RequestReader.API_GATEWAY_CONTEXT_PROPERTY) instanceof AwsProxyRequestContext c
-                && c.getRequestId() != null) {
-            return c.getRequestId();
-        }
-        return "local-" + UUID.randomUUID();
-    }
 
     /** On AWS: the access-log group, written by this function's own stream. */
     @Bean

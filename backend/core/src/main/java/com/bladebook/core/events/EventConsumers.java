@@ -16,6 +16,7 @@ import com.bladebook.core.data.TenantClients;
 import com.bladebook.core.domain.ChangeBatch;
 import com.bladebook.core.domain.StudentRecord;
 import com.bladebook.core.domain.StudentStatus;
+import com.bladebook.core.logging.LogContext;
 import com.bladebook.core.service.FamilySyncService;
 import com.bladebook.core.service.InviteSyncService;
 import com.bladebook.core.service.Mailer;
@@ -36,6 +37,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.logging.Logger;
 
 /**
  * What each event consumer does with its event (ADR-MASTER sections 2 and 3): one method per named event, each reading
@@ -75,6 +77,7 @@ public final class EventConsumers {
             Event.SharedLessonChanged, List.of("businessEmail", "clientEmail", "clientName", "partnerName", "studentName"));
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final Logger LOG = Logger.getLogger(EventConsumers.class.getName());
 
     private final String function;
     private final NotificationService notifications;
@@ -128,19 +131,41 @@ public final class EventConsumers {
      */
     public Outcome run(Event event, String json, String requestId) {
         String coach = reconcileRequest(json);
-        TableRecord r = coach == null ? TableRecord.parse(json) : null;
-        RequestIds.begin(correlationId(json, r, function, requestId));
+        TableRecord record = coach == null ? TableRecord.parse(json) : null;
+        RequestIds.begin(correlationId(json, record, function, requestId));
         try {
+            LogContext.begin(event.name(), logIds(coach, record));
+            Outcome outcome;
             if (coach != null) {
                 if (event != Event.ScheduleChanged) {
                     throw new IllegalArgumentException("only consumer-schedule-change reconciles");
                 }
-                return reconcile(coach);
+                outcome = reconcile(coach);
+            } else {
+                outcome = runRecord(event, record);
             }
-            return runRecord(event, r);
+            // Counts only: never a name or an address (ADR-MASTER section 18).
+            LOG.info(outcome.count() < 0 ? event + ": not this event's record"
+                    : event + ": " + outcome.count() + " " + outcome.what());
+            return outcome;
         } finally {
+            LogContext.end();
             RequestIds.end();
         }
+    }
+
+    /** The internal ID a run's log lines carry: the coach or family whose partition the record is in. */
+    static Map<String, String> logIds(String reconcileCoach, TableRecord record) {
+        if (reconcileCoach != null) {
+            return Map.of("coachId", reconcileCoach);
+        }
+        if (record.pk().startsWith("COACH#")) {
+            return Map.of("coachId", record.partitionId());
+        }
+        if (record.pk().startsWith("CLIENT#")) {
+            return Map.of("clientId", record.partitionId());
+        }
+        return Map.of();
     }
 
     /**
@@ -148,34 +173,34 @@ public final class EventConsumers {
      * writes keep the ID of the request that caused them; for a reconcile, the ID its caller passed. Without one (a
      * removal has no new image, and items written before Batch 32b carry none) it's {@code <function>:<Lambda request ID>}.
      */
-    static String correlationId(String json, TableRecord r, String function, String lambdaRequestId) {
-        String id = r != null ? r.newString(RequestIdStamp.ATTRIBUTE).orElse(null) : passedId(json);
+    static String correlationId(String json, TableRecord record, String function, String lambdaRequestId) {
+        String id = record != null ? record.newString(RequestIdStamp.ATTRIBUTE).orElse(null) : passedId(json);
         return id == null || id.isBlank() ? RequestIds.forJob(function, lambdaRequestId) : id;
     }
 
     private static String passedId(String json) {
-        JsonNode n = JSON.readTree(Objects.requireNonNull(json, "json"));
-        return n.has(RequestIdStamp.ATTRIBUTE) ? n.get(RequestIdStamp.ATTRIBUTE).asString() : null;
+        JsonNode node = JSON.readTree(Objects.requireNonNull(json, "json"));
+        return node.has(RequestIdStamp.ATTRIBUTE) ? node.get(RequestIdStamp.ATTRIBUTE).asString() : null;
     }
 
-    private Outcome runRecord(Event event, TableRecord r) {
+    private Outcome runRecord(Event event, TableRecord record) {
         AccessLog.begin(RequestIds.current(), null); // the correlation ID, so one query finds the request's lines too
         RuntimeException failure = null;
         try {
-            Outcome o;
+            Outcome outcome;
             try {
-                o = handle(event, r);
-            } catch (RuntimeException e) {
+                outcome = handle(event, record);
+            } catch (RuntimeException error) {
                 // It may have read what it needed before failing (an email not accepted, say), or nothing (its first read
                 // throttled): the line is still written, marked failed, then the event fails and is retried.
-                failure = e;
-                AccessLog.consumerRun(function, event.name(), ids(r), FIELDS.get(event), true);
-                throw e;
+                failure = error;
+                AccessLog.consumerRun(function, event.name(), ids(record), FIELDS.get(event), true);
+                throw error;
             }
-            if (o.count() >= 0) {
-                AccessLog.consumerRun(function, event.name(), ids(r), FIELDS.get(event));
+            if (outcome.count() >= 0) {
+                AccessLog.consumerRun(function, event.name(), ids(record), FIELDS.get(event));
             }
-            return o;
+            return outcome;
         } finally {
             endKeeping(failure);
         }

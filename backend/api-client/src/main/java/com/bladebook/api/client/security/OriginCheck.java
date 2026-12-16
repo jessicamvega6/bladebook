@@ -1,5 +1,6 @@
 package com.bladebook.api.client.security;
 
+import com.bladebook.api.client.exception.ErrorBody;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -42,7 +43,7 @@ public class OriginCheck {
         SecretsManagerClient sm = SecretsManagerClient.builder().httpClient(UrlConnectionHttpClient.create()).build();
         Secret secret = new Secret(() -> sm.getSecretValue(r -> r.secretId(secretArn)).secretString(), clock);
         FilterRegistrationBean<OncePerRequestFilter> reg = new FilterRegistrationBean<>(filter(secret));
-        reg.setOrder(Ordered.HIGHEST_PRECEDENCE); // before Spring Security and everything else
+        reg.setOrder(Ordered.HIGHEST_PRECEDENCE + 1); // after RequestIdFilter, before Spring Security and the rest
         return reg;
     }
 
@@ -55,9 +56,7 @@ public class OriginCheck {
                     chain.doFilter(request, response);
                     return;
                 }
-                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
-                response.setContentType("application/json");
-                response.getWriter().write("{\"message\":\"Forbidden\"}");
+                ErrorBody.write(response, HttpServletResponse.SC_FORBIDDEN, "FORBIDDEN", "Forbidden");
             }
         };
     }

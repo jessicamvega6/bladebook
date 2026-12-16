@@ -2,6 +2,7 @@ package com.bladebook.consumers.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.bladebook.core.events.ScheduledRuns;
+import com.bladebook.core.logging.JsonLogs;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -12,18 +13,24 @@ final class Jobs {
 
     private static volatile ScheduledRuns runs;
 
+    static {
+        JsonLogs.install(); // every line this function writes is JSON (Batch 32b)
+    }
+
     private Jobs() {
     }
 
     static void run(ScheduledRuns.Job expected, InputStream in, Context context) throws IOException {
-        ScheduledRuns.Outcome o = get().run(new String(in.readAllBytes(), StandardCharsets.UTF_8), context.getAwsRequestId());
-        if (o.job() != expected && !(expected == ScheduledRuns.Job.LESSON_ROLLER && o.job() == ScheduledRuns.Job.YEAR_CLOSE)) {
-            throw new IllegalStateException(o.job().rule + " was sent to " + expected.rule + "'s function");
+        String input = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        ScheduledRuns.Outcome outcome = get().run(input, context.getAwsRequestId());
+        boolean yearCloseFromTheRoller = expected == ScheduledRuns.Job.LESSON_ROLLER
+                && outcome.job() == ScheduledRuns.Job.YEAR_CLOSE;
+        if (outcome.job() != expected && !yearCloseFromTheRoller) {
+            throw new IllegalStateException(outcome.job().rule + " was sent to " + expected.rule + "'s function");
         }
-        // Counts only (ADR-MASTER section 18); then the completion metric, as its own line (CloudWatch reads it).
-        context.getLogger().log(o.job().rule + " for " + o.date() + ": " + o.counts());
-        if (o.metric() != null) {
-            context.getLogger().log(o.metric());
+        // core logs the counts as JSON; the completion metric stays its own line, which CloudWatch reads (EMF).
+        if (outcome.metric() != null) {
+            context.getLogger().log(outcome.metric());
         }
     }
 
