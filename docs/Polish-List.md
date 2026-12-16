@@ -79,6 +79,13 @@ prefer if you know.
 - [ ] **Support form**, coach and family: show a loading icon (spinner) on **Send** while the
   question is being sent. Today the button only greys out, so it isn't clear anything is
   happening (`web/src/shared/components/Support.tsx:187`).
+- [ ] **New feature:** a help chat, coach and family: an Artificial Intelligence (AI) chat that
+  answers questions about using BladeBook and points people to the right page ("how do I add a
+  skater?", "where do I change my price?"). It would use Retrieval-Augmented Generation (RAG):
+  answers drawn from BladeBook's own help content, such as the support FAQ (frequently asked
+  questions), rather than the model's general knowledge. Needs real decisions before it's built
+  (cost against the budget, what it may see, whether it ever reads a family's own data), so it
+  moves to `Open-Pending.md` when picked up.
 
 ## Code tidy-ups
 
