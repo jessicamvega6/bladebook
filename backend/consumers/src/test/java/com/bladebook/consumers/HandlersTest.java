@@ -23,15 +23,16 @@ class HandlersTest {
     void eachEventHasExactlyOneHandler() {
         List<JavaClass> handlers = new ClassFileImporter().withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
                 .importPackages("com.bladebook.consumers.handler").stream()
-                .filter(c -> c.isAssignableTo(RequestStreamHandler.class))
-                .filter(c -> c.getFieldAccessesFromSelf().stream().anyMatch(a -> a.getTarget().getOwner().isEquivalentTo(EventConsumers.Event.class)))
+                .filter(handler -> handler.isAssignableTo(RequestStreamHandler.class))
+                .filter(handler -> handler.getFieldAccessesFromSelf().stream().anyMatch(access -> access.getTarget().getOwner().isEquivalentTo(EventConsumers.Event.class)))
                 .toList();
         Map<String, List<String>> eventsByHandler = handlers.stream().collect(Collectors.toMap(JavaClass::getSimpleName,
-                c -> c.getFieldAccessesFromSelf().stream().map(JavaFieldAccess::getTarget)
-                        .filter(t -> t.getOwner().isEquivalentTo(EventConsumers.Event.class)).map(t -> t.getName()).toList()));
+                handler -> handler.getFieldAccessesFromSelf().stream().map(JavaFieldAccess::getTarget)
+                        .filter(field -> field.getOwner().isEquivalentTo(EventConsumers.Event.class))
+                        .map(field -> field.getName()).toList()));
 
         assertThat(eventsByHandler.values()).allSatisfy(events -> assertThat(events).hasSize(1));
-        assertThat(eventsByHandler.values().stream().map(l -> l.get(0)).sorted().toList())
+        assertThat(eventsByHandler.values().stream().map(handlerEvents -> handlerEvents.get(0)).sorted().toList())
                 .isEqualTo(Arrays.stream(EventConsumers.Event.values()).map(Enum::name).sorted().toList());
     }
 
@@ -39,9 +40,9 @@ class HandlersTest {
     void eachJobHasExactlyOneHandlerAndTheYearCloseSharesTheRollers() {
         List<String> jobs = new ClassFileImporter().withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
                 .importPackages("com.bladebook.consumers.handler").stream()
-                .filter(c -> c.isAssignableTo(RequestStreamHandler.class))
-                .flatMap(c -> c.getFieldAccessesFromSelf().stream().map(JavaFieldAccess::getTarget)
-                        .filter(t -> t.getOwner().isEquivalentTo(ScheduledRuns.Job.class)).map(t -> t.getName()))
+                .filter(handler -> handler.isAssignableTo(RequestStreamHandler.class))
+                .flatMap(handler -> handler.getFieldAccessesFromSelf().stream().map(JavaFieldAccess::getTarget)
+                        .filter(field -> field.getOwner().isEquivalentTo(ScheduledRuns.Job.class)).map(field -> field.getName()))
                 .sorted().toList();
         assertThat(jobs).containsExactly("DAY_REMINDER", "DEADLINE_SWEEP", "DRIFT_CHECK", "LESSON_ROLLER", "UNPAID_REMINDER");
     }
