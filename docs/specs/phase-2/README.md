@@ -97,8 +97,10 @@ find, and lists the disagreement under its open questions.
    `design/harbor/coach/screens-money-profile.js:381` word the email differently.
 7. **SES (Simple Email Service) event destinations.** `Open-Pending.md:671` lists them as an
    MVP task for the alarms. `ADR-MASTER.md:1789` and `architecture.md:2708` put them in Phase 2.
-8. **`endedBy` = coach.** `glossary.md:334` ties it to the coach declining an invited skater.
-   `ADR-MASTER.md:1754` ties it to the coach's cancel.
+8. ~~**`endedBy` = coach.**~~ *Settled 2026-12-16: not a conflict. Both are Phase 2 cases: the
+   coach declining an invited skater (ADR-033 d7) and the coach's cancel (ADR-MASTER §24). The
+   glossary now names both. The value's form and a `seatOutcome` for the cancel stay open in
+   `coach-cancel-ends-invitation.md`.*
 9. **The family's text box at sign-up.** It must start unticked (carriers reject pre-ticked
    consent), but the Harbor family sign-up demo starts ticked
    (`design/harbor/client/screens-account.js:11`).
