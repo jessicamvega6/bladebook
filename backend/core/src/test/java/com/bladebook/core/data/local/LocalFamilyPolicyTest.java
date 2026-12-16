@@ -1,4 +1,4 @@
-package com.bladebook.core.data;
+package com.bladebook.core.data.local;
 
 import java.util.List;
 import java.util.Map;

@@ -1,7 +1,7 @@
 package com.bladebook.core.service;
 
 import com.bladebook.core.data.AccessContext;
-import com.bladebook.core.data.AccessLog;
+import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.data.StudentRepository;
 import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.StudentRecord;

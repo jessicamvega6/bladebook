@@ -1,4 +1,4 @@
-package com.bladebook.core.data;
+package com.bladebook.core.accesslog;
 
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.cloudwatchlogs.CloudWatchLogsClient;

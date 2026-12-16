@@ -12,6 +12,7 @@
     "memberName",
     "memberCount",
     "phoneLast4",
-    "ticketStatus"
+    "ticketStatus",
+    "requestId"
   ]
 }

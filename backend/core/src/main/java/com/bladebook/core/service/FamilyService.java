@@ -2,7 +2,7 @@ package com.bladebook.core.service;
 
 import com.bladebook.core.domain.PaymentTypes;
 
-import com.bladebook.core.data.AccessLog;
+import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.data.ClientContext;
 import com.bladebook.core.data.FamilyRepository;
 import com.bladebook.core.data.LinkedCoach;
