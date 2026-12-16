@@ -12,7 +12,7 @@ public final class LogDenylist {
     public static final Set<String> FIELDS = Set.of(
             // contact details
             "clientEmail", "loginEmail", "businessEmail", "pendingBusinessEmail", "coachBusinessEmail", "newEmail",
-            "clientPhone", "phoneLast4",
+            "clientPhone",
             // names
             "studentName", "leftStudentName", "clientName", "familyName", "firstName", "lastName", "fullName", "displayName",
             "coachName", "coachFirstName", "coachLastName", "memberName", "partnerName", "inviterSkater", "inviterName",
