@@ -89,14 +89,14 @@ class SupportApiTest {
     @Test
     void aFieldThatIsntRightIsNamedAndNothingIsSaved() throws Exception {
         String email = "someone-" + UUID.randomUUID() + "@example.com";
-        HttpResponse<String> r = send("""
+        HttpResponse<String> response = send("""
                 {"firstName":"Dana","lastName":"Whitfield","email":"%s","count":3,"memberName":"Mia Chen","phoneLast4":"12"}
                 """.formatted(email));
 
-        assertThat(r.statusCode()).isEqualTo(400);
+        assertThat(response.statusCode()).isEqualTo(400);
 
-        assertThat(r.body()).contains("\"requestId\":\"local-"); // Batch 32b
-        assertThat(r.body()).contains("\"field\":\"phoneLast4\"");
+        assertThat(response.body()).contains("\"requestId\":\"local-"); // Batch 32b
+        assertThat(response.body()).contains("\"field\":\"phoneLast4\"");
         assertThat(ticketsFor(email)).isEmpty();
         assertThat(emailsAbout(email)).isEmpty();
     }

@@ -685,9 +685,9 @@ describe('the API (ADR-MASTER §1, §17)', () => {
   });
   test("API Gateway's own errors carry the request's ID too, as the functions' do (ADR-010 d8, Batch 32b)", () => {
     const responses = Object.values(dev.app.findResources('AWS::ApiGateway::GatewayResponse'));
-    assert.deepEqual(responses.map((r) => r.Properties.ResponseType).sort(), ['DEFAULT_4XX', 'DEFAULT_5XX']);
-    for (const r of responses) {
-      const body = r.Properties.ResponseTemplates['application/json'];
+    assert.deepEqual(responses.map((response) => response.Properties.ResponseType).sort(), ['DEFAULT_4XX', 'DEFAULT_5XX']);
+    for (const response of responses) {
+      const body = response.Properties.ResponseTemplates['application/json'];
       assert.equal(body, '{"message":$context.error.messageString,"requestId":"$context.requestId"}');
       // No error code: the websites read it as unexpected, so the coach website shows its reference.
     }
@@ -1125,7 +1125,7 @@ describe('the alarms (ADR-MASTER §16, §19; I25, I26)', () => {
     const fns = prod.stacks.app.consumers.functions.size + prod.stacks.app.jobs.functions.size;
     assert.equal(filters.length, fns);
     // Batch 32b: lines are JSON, so the filter reads the message field (ruling 5).
-    for (const f of filters) assert.equal(f.Properties.FilterPattern, `{ $.message = "${EMAIL_REFUSED_LINE}*" }`);
+    for (const filter of filters) assert.equal(filter.Properties.FilterPattern, `{ $.message = "${EMAIL_REFUSED_LINE}*" }`);
     const a = Object.values(prod.app.findResources('AWS::CloudWatch::Alarm')).find((x) => x.Properties.AlarmName === 'bladebook-prod-email-refused')!;
     assert.equal(a.Properties.Threshold, 1);
     assert.equal(a.Properties.MetricName, 'EmailsRefused');
@@ -1137,7 +1137,9 @@ describe('the alarms (ADR-MASTER §16, §19; I25, I26)', () => {
     const filters = Object.values(prod.app.findResources('AWS::Logs::MetricFilter'))
       .filter((f) => f.Properties.MetricTransformations[0].MetricName === 'SessionCheckUnavailable');
     assert.equal(filters.length, 2);
-    for (const f of filters) assert.equal(f.Properties.FilterPattern, `{ $.message = "${SESSION_CHECK_UNAVAILABLE_LINE}*" }`);
+    for (const filter of filters) {
+      assert.equal(filter.Properties.FilterPattern, `{ $.message = "${SESSION_CHECK_UNAVAILABLE_LINE}*" }`);
+    }
     const groups = filters.map((f) => JSON.stringify(f.Properties.LogGroupName)).join(' ');
     assert.match(groups, /api-?coach/i);
     assert.match(groups, /api-?client/i);

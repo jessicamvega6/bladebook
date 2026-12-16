@@ -140,10 +140,10 @@ class LiveSessionFilterTest {
 
     @Test
     void noAccessTokenGets401() throws Exception {
-        Res r = call("GET", SOME_ROUTE, stub.coachToken(newEmail()), null);
-        assertThat(r.status()).isEqualTo(401);
-        assertThat(r.body()).contains("\"SIGNED_OUT\"");
-        assertThat(r.body()).contains("\"requestId\":\"local-"); // Batch 32b
+        Res response = call("GET", SOME_ROUTE, stub.coachToken(newEmail()), null);
+        assertThat(response.status()).isEqualTo(401);
+        assertThat(response.body()).contains("\"SIGNED_OUT\"");
+        assertThat(response.body()).contains("\"requestId\":\"local-"); // Batch 32b
     }
 
     @Test

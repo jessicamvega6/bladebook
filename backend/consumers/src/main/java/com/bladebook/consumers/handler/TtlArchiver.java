@@ -23,16 +23,16 @@ public final class TtlArchiver implements RequestStreamHandler {
 
     @Override
     public void handleRequest(InputStream in, OutputStream out, Context context) throws IOException {
-        TtlArchive a = archive;
-        if (a == null) {
+        TtlArchive ttlArchive = archive;
+        if (ttlArchive == null) {
             synchronized (TtlArchiver.class) {
                 if (archive == null) {
                     archive = TtlArchive.fromEnvironment();
                 }
-                a = archive;
+                ttlArchive = archive;
             }
         }
-        TtlArchive.Archived r = a.run(new String(in.readAllBytes(), StandardCharsets.UTF_8));
-        LOG.info("consumer-ttl-archiver: " + r.archived() + " archived, " + r.ignored() + " not TTL removals");
+        TtlArchive.Archived archived = ttlArchive.run(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        LOG.info("consumer-ttl-archiver: " + archived.archived() + " archived, " + archived.ignored() + " not TTL removals");
     }
 }

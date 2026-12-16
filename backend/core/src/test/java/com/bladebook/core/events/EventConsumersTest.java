@@ -37,9 +37,9 @@ class EventConsumersTest {
 
     private static final Instant NOW = Instant.parse("2026-11-18T12:00:00Z");
 
-    private final DynamoDbLocal.Fixture f = DynamoDbLocal.freshTable();
+    private final DynamoDbLocal.Fixture fixture = DynamoDbLocal.freshTable();
     private final LocalOutbox outbox = new LocalOutbox(Clock.fixed(NOW, ZoneOffset.UTC));
-    private final EventConsumers consumers = new EventConsumers("bladebook-dev-consumer-student-link", f.clients, f.table, outbox,
+    private final EventConsumers consumers = new EventConsumers("bladebook-dev-consumer-student-link", fixture.clients, fixture.table, outbox,
             new NotificationService.Links("https://app.bladebook.test", "https://family.bladebook.test"), Clock.fixed(NOW, ZoneOffset.UTC));
     private final AccessLogCapture log = AccessLogCapture.start();
 
@@ -50,7 +50,7 @@ class EventConsumersTest {
 
     private String coach() {
         AccessContext ctx = new AccessContext(UUID.randomUUID().toString());
-        new CoachRepository(f.clients, f.table).create(ctx, CoachProfile.builder().coachId(ctx.coachId()).firstName("Dana")
+        new CoachRepository(fixture.clients, fixture.table).create(ctx, CoachProfile.builder().coachId(ctx.coachId()).firstName("Dana")
                 .lastName("Whitfield").loginEmail("dana@gmail.com").businessEmail("dana@gmail.com").phone("(205) 555-0142")
                 .coachTimezone("America/Chicago").currency(CoachProfile.Currency.USD).coachCode(CoachCode.parse("7K2Q-M9XT")).build());
         return ctx.coachId();
@@ -74,14 +74,14 @@ class EventConsumersTest {
 
     /** The family's link to the coach, as signing up writes it, with the sign-up time of the coach's record it goes with. */
     private void link(String coachId, String signedUpAt) {
-        f.clients.forSetup().putItem(b -> b.tableName(f.table).item(Map.of("PK", AttributeValue.fromS("CLIENT#f1"),
+        fixture.clients.forSetup().putItem(builder -> builder.tableName(fixture.table).item(Map.of("PK", AttributeValue.fromS("CLIENT#f1"),
                 "SK", AttributeValue.fromS("STUDENT#" + coachId + "#s1"), "coachId", AttributeValue.fromS(coachId),
                 "studentId", AttributeValue.fromS("s1"), "studentName", AttributeValue.fromS("Sam Lee"),
                 "studentStatus", AttributeValue.fromS("PENDING"), "signedUpAt", AttributeValue.fromS(signedUpAt))));
     }
 
     private boolean linked(String coachId) {
-        return f.clients.forSetup().getItem(b -> b.tableName(f.table).consistentRead(true).key(Map.of("PK", AttributeValue.fromS("CLIENT#f1"),
+        return fixture.clients.forSetup().getItem(builder -> builder.tableName(fixture.table).consistentRead(true).key(Map.of("PK", AttributeValue.fromS("CLIENT#f1"),
                 "SK", AttributeValue.fromS("STUDENT#" + coachId + "#s1")))).hasItem();
     }
 
@@ -109,7 +109,7 @@ class EventConsumersTest {
     @Test
     void anEmailNotAcceptedFailsTheEventSoItIsRetriedAndStillLogsTheRead() {
         String coachId = coach();
-        EventConsumers failing = new EventConsumers("bladebook-dev-consumer-student-link", f.clients, f.table, e -> {
+        EventConsumers failing = new EventConsumers("bladebook-dev-consumer-student-link", fixture.clients, fixture.table, email -> {
             throw new IllegalStateException("SES is unavailable");
         }, new NotificationService.Links("https://app.bladebook.test", "https://family.bladebook.test"), Clock.fixed(NOW, ZoneOffset.UTC));
         link(coachId, "2026-11-09T15:00:00Z");
@@ -124,7 +124,7 @@ class EventConsumersTest {
     @Test
     void whenTheAccessLogCantBeWrittenEitherTheRunsOwnFailureIsTheOneThrown() {
         String coachId = coach();
-        EventConsumers failing = new EventConsumers("bladebook-dev-consumer-student-link", f.clients, f.table, e -> {
+        EventConsumers failing = new EventConsumers("bladebook-dev-consumer-student-link", fixture.clients, fixture.table, email -> {
             throw new IllegalStateException("SES is unavailable");
         }, new NotificationService.Links("https://app.bladebook.test", "https://family.bladebook.test"), Clock.fixed(NOW, ZoneOffset.UTC));
         link(coachId, "2026-11-09T15:00:00Z");
@@ -133,13 +133,13 @@ class EventConsumersTest {
         assertThatThrownBy(() -> failing.run(EventConsumers.Event.StudentChanged,
                 record("REMOVE", "COACH#" + coachId, "STUDENT#s1", null, student(coachId, "PENDING")), "req-10"))
                 .hasMessageContaining("not accepted")
-                .satisfies(e -> assertThat(e.getSuppressed()).extracting(Throwable::getMessage).containsExactly("CloudWatch is unavailable"));
+                .satisfies(error -> assertThat(error.getSuppressed()).extracting(Throwable::getMessage).containsExactly("CloudWatch is unavailable"));
     }
 
     @Test
     void aDeclineEmailNotAcceptedIsSentByTheRetryAndOnlyThenTheLinkGoes() {
         String coachId = coach();
-        EventConsumers failing = new EventConsumers("bladebook-dev-consumer-student-link", f.clients, f.table, e -> {
+        EventConsumers failing = new EventConsumers("bladebook-dev-consumer-student-link", fixture.clients, fixture.table, email -> {
             throw new IllegalStateException("SES is unavailable");
         }, new NotificationService.Links("https://app.bladebook.test", "https://family.bladebook.test"), Clock.fixed(NOW, ZoneOffset.UTC));
         link(coachId, "2026-11-09T15:00:00Z");
@@ -158,7 +158,7 @@ class EventConsumersTest {
         String coachId = coach();
         link(coachId, "2026-11-09T15:00:00Z");
         // another run claimed the email just now and is sending it
-        new com.bladebook.core.data.SyncRepository(f.clients, f.table).claimDeclineEmail("f1", coachId, "s1",
+        new com.bladebook.core.data.SyncRepository(fixture.clients, fixture.table).claimDeclineEmail("f1", coachId, "s1",
                 Instant.parse("2026-11-09T15:00:00Z"), NOW.minusSeconds(10));
 
         assertThatThrownBy(() -> consumers.run(EventConsumers.Event.StudentChanged,
@@ -172,13 +172,13 @@ class EventConsumersTest {
     void aDeclinedSignUpIsEmailedAndLoggedAsOneLineForTheEvent() {
         String coachId = coach();
         link(coachId, "2026-11-09T15:00:00Z");
-        EventConsumers.Outcome o = consumers.run(EventConsumers.Event.StudentChanged,
+        EventConsumers.Outcome outcome = consumers.run(EventConsumers.Event.StudentChanged,
                 record("REMOVE", "COACH#" + coachId, "STUDENT#s1", null, student(coachId, "PENDING")), "req-1");
 
-        assertThat(o.count()).isEqualTo(1);
-        Email e = outbox.list().get(0).email();
-        assertThat(e.template()).isEqualTo("signup-declined");
-        assertThat(e.to()).isEqualTo("lee@example.com");
+        assertThat(outcome.count()).isEqualTo(1);
+        Email email = outbox.list().get(0).email();
+        assertThat(email.template()).isEqualTo("signup-declined");
+        assertThat(email.to()).isEqualTo("lee@example.com");
 
         AccessLog.Line line = log.only("StudentChanged");
         assertThat(line.role()).isEqualTo("consumer");
@@ -251,17 +251,17 @@ class EventConsumersTest {
     @Test
     void anApprovalUpdatesTheFamilysLinkAndSendsNoEmail() {
         String coachId = coach();
-        EventConsumers.Outcome o = consumers.run(EventConsumers.Event.StudentChanged, record("MODIFY", "COACH#" + coachId, "STUDENT#s1",
+        EventConsumers.Outcome outcome = consumers.run(EventConsumers.Event.StudentChanged, record("MODIFY", "COACH#" + coachId, "STUDENT#s1",
                 student(coachId, "ACTIVE"), student(coachId, "PENDING")), "req-3");
-        assertThat(o.count()).isEqualTo(1);
+        assertThat(outcome.count()).isEqualTo(1);
         assertThat(outbox.list()).isEmpty();
         assertThat(log.only("StudentChanged").actor()).isEqualTo("bladebook-dev-consumer-student-link");
     }
 
     @Test
     void everyEventNamesTheFieldsItReads() {
-        for (EventConsumers.Event e : EventConsumers.Event.values()) {
-            assertThat(EventConsumers.FIELDS.get(e)).as(e.name()).isNotEmpty();
+        for (EventConsumers.Event event : EventConsumers.Event.values()) {
+            assertThat(EventConsumers.FIELDS.get(event)).as(event.name()).isNotEmpty();
         }
     }
 
@@ -274,8 +274,8 @@ class EventConsumersTest {
     @Test
     void consumerScheduleChangeTakesAReconcileRequestAndOnlyItDoes() {
         String coachId = coach();
-        EventConsumers.Outcome o = consumers.run(EventConsumers.Event.ScheduleChanged, "{\"reconcile\":\"" + coachId + "\"}", "req-r");
-        assertThat(o.count()).isZero(); // nothing stuck and nothing different
+        EventConsumers.Outcome outcome = consumers.run(EventConsumers.Event.ScheduleChanged, "{\"reconcile\":\"" + coachId + "\"}", "req-r");
+        assertThat(outcome.count()).isZero(); // nothing stuck and nothing different
         assertThat(log.only("reconcile").ids()).isEqualTo(Map.of("coachId", java.util.Set.of(coachId)));
         assertThatThrownBy(() -> consumers.run(EventConsumers.Event.LessonBooked, "{\"reconcile\":\"" + coachId + "\"}", "x"))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -296,7 +296,7 @@ class EventConsumersTest {
                 withRequestId(student(coachId, "ACTIVE"), "api-req-7"), student(coachId, "PENDING"));
         consumers.run(EventConsumers.Event.StudentChanged, approved, "lambda-1");
 
-        var link = f.clients.forSetup().getItem(b -> b.tableName(f.table).consistentRead(true).key(Map.of(
+        var link = fixture.clients.forSetup().getItem(builder -> builder.tableName(fixture.table).consistentRead(true).key(Map.of(
                 "PK", AttributeValue.fromS("CLIENT#f1"), "SK", AttributeValue.fromS("STUDENT#" + coachId + "#s1")))).item();
         assertThat(link.get("requestId").s()).isEqualTo("api-req-7");
         assertThat(log.only("StudentChanged").requestId()).isEqualTo("api-req-7"); // the access log line too
@@ -307,7 +307,7 @@ class EventConsumersTest {
     void aRecordWithNoRequestIdRunsUnderTheFunctionsOwnIdAndItEndsEvenOnFailure() {
         String coachId = coach();
         List<String> seen = new ArrayList<>();
-        EventConsumers failing = new EventConsumers("bladebook-dev-consumer-student-link", f.clients, f.table, email -> {
+        EventConsumers failing = new EventConsumers("bladebook-dev-consumer-student-link", fixture.clients, fixture.table, email -> {
             seen.add(RequestIds.current());
             throw new IllegalStateException("SES is unavailable");
         }, new NotificationService.Links("https://app.bladebook.test", "https://family.bladebook.test"), Clock.fixed(NOW, ZoneOffset.UTC));
