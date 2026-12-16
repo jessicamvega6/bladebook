@@ -134,6 +134,12 @@ class ScheduledRunsTest {
     }
 
     @Test
+    void aJobsAccessLogLineCarriesTheRunsCorrelationId() {
+        runs.run(input("sched-day-reminder", "2026-11-18T13:00:00Z"), "lambda-5");
+        assertThat(log.only("sched-day-reminder:2026-11-18").requestId()).isEqualTo("bladebook-dev-sched-day-reminder:lambda-5");
+    }
+
+    @Test
     void theReconcileItAsksForCarriesItsId() {
         assertThat(ScheduledRuns.reconcilePayload("c1", "sched-drift-check:abc"))
                 .isEqualTo("{\"reconcile\":\"c1\",\"requestId\":\"sched-drift-check:abc\"}");
