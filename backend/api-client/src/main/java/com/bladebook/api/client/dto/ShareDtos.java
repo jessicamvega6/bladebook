@@ -33,12 +33,12 @@ public final class ShareDtos {
 
     /** {@code status}: OPEN, or EXPIRED once every date has started (worked out from the clock, B8). */
     public record InvitationDto(String inviteId, String coachId, String coachFirstName, String coachLastName, String studentId,
-                                String studentName, String inviterSkater, String invitedByName, boolean series, List<InvitationDateDto> dates,
+                                String studentName, String inviterSkater, String inviterName, boolean series, List<InvitationDateDto> dates,
                                 Integer priceMinor, Integer shareMinor, int skaters, String currency, String status,
                                 List<InvitationClashDto> clashes) {
         public static InvitationDto of(ShareService.Invitation i) {
             return new InvitationDto(i.inviteId(), i.coachId(), i.coachFirstName(), i.coachLastName(), i.studentId(), i.studentName(),
-                    i.inviterSkater(), i.invitedByName(), i.series(),
+                    i.inviterSkater(), i.inviterName(), i.series(),
                     i.dates().stream().map(d -> new InvitationDateDto(d.date().toString(), d.startTime().toString(), d.durationMinutes(),
                             d.startsAtUtc().toString(), d.open())).toList(),
                     i.priceMinor(), i.shareMinor(), i.skaters(), i.currency(), i.status(),

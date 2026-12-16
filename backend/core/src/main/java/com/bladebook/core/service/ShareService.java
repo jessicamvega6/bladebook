@@ -63,11 +63,11 @@ public final class ShareService {
      * An invitation to the signed-in family (design {@code invite}): who invited, for whom, with which coach, the dates, the
      * price and the skater's share once they join ({@code shareMinor} of {@code priceMinor}, split between {@code skaters}),
      * and every clash. {@code status} is {@code OPEN} while any date can still be answered, else {@code EXPIRED}.
-     * {@code inviterSkater} is the inviting family's skater (the invited seat's {@code partnerName}); {@code invitedByName}
-     * is that family's contact.
+     * {@code inviterSkater} is the inviting family's skater (the invited seat's {@code partnerName}); {@code inviterName}
+     * is that family's contact (the seat's {@code invitedByName}).
      */
     public record Invitation(String inviteId, String coachId, String coachFirstName, String coachLastName, String studentId,
-                             String studentName, String inviterSkater, String invitedByName, boolean series, List<InvitationDate> dates,
+                             String studentName, String inviterSkater, String inviterName, boolean series, List<InvitationDate> dates,
                              Integer priceMinor, Integer shareMinor, int skaters, String currency, String status,
                              List<InvitationClash> clashes) {
     }
@@ -128,11 +128,11 @@ public final class ShareService {
     /** Every invitation to the family's skaters, newest lesson last; an expired one stays until the sweep ends it. */
     public List<Invitation> invitations(ClientContext ctx) {
         List<Invitation> out = buildInvitations(ctx);
-        List<Invitation> named = out.stream().filter(i -> i.inviterSkater() != null || i.invitedByName() != null).toList();
+        List<Invitation> named = out.stream().filter(i -> i.inviterSkater() != null || i.inviterName() != null).toList();
         if (!named.isEmpty()) {
             AccessLog.familyRead(ctx, null, "invitations", new AccessLog.Ids()
                     .addAll("inviteId", named.stream().map(Invitation::inviteId).toList())
-                    .addAll("coachId", named.stream().map(Invitation::coachId).toList()), List.of("inviterSkater", "invitedByName"));
+                    .addAll("coachId", named.stream().map(Invitation::coachId).toList()), List.of("inviterSkater", "inviterName"));
         }
         return out;
     }

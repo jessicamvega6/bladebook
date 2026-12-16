@@ -88,7 +88,7 @@ test('the skater’s own code is refused, and a sibling the coach accepted is ad
 
 const INVITE: Invitation = {
   inviteId: 'inv-1', coachId: 'dana', coachFirstName: 'Dana', coachLastName: 'Whitfield', studentId: 'ava', studentName: 'Ava Park',
-  inviterSkater: 'Mia C.', invitedByName: 'Grace Chen', series: false,
+  inviterSkater: 'Mia C.', inviterName: 'Grace Chen', series: false,
   dates: [{ date: '2026-11-16', startTime: '06:00', durationMinutes: 30, startsAtUtc: '2026-11-16T12:00:00Z', open: true }],
   priceMinor: 5000, shareMinor: 2500, skaters: 2, currency: 'USD', status: 'OPEN',
   clashes: [{ date: '2026-11-16', startTime: '06:00', otherCoachFirstName: 'Ben', otherStartTime: '06:15', otherDurationMinutes: 30 }],
