@@ -1,6 +1,9 @@
-# Spec: Family unpaid history (Phase 2)
+# Spec: Family unpaid history (~~Phase 2~~ superseded)
 
-**Status:** Draft — 2026-11-16
+**Status:** Draft — 2026-11-16. **Superseded 2026-12-16:** a family seeing its own unpaid lessons is
+Minimum Viable Product (MVP) since 2026-12-03 (owner): the family Payments page, Batch 34,
+`FeatureDecriptions/Family Pay Buttons.md`. That file is now the source of truth; this spec is kept
+for reference only and is not to be built from.
 **Sources:** ADR-003 (amendments 2026-10-12, Open); ADR-025 decision 7 and amendment item m;
 ADR-022; ADR-031 decision 7; ADR-MASTER §12, §16, §18, §24; `FeatureDecriptions/C_Client Payments.md`;
 `FeatureDecriptions/ClientHomeView`; `docs/architecture.md` access pattern 12 and §10 Phase 2+;

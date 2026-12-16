@@ -1,6 +1,9 @@
-# Spec: Missed-lesson fee — late-cancellation and no-show charges (Phase 2)
+# Spec: Missed-lesson fee (Phase 2)
 
-**Status:** Draft — 2026-11-16
+**Status:** Draft — 2026-11-16. **Rescoped 2026-12-16:** charging a family's late cancellation is
+Minimum Viable Product (MVP) since Batch 36 (ADR-015 amended 2026-12-06), at the skater's seat price
+and without `missedLessonFeeMinor`. This spec now covers only the fee: the MF field, showing the fee
+before booking and in confirmations, and the no-show fee reminder. See "What MVP already does" below.
 **Sources:** ADR-015 (decisions 1, 1a, 2, 3, 4, 5, 6 and every amendment), ADR-009 (decisions 1, 3, 11
 and their amendments), ADR-031 (decisions 1, 2, 7, 8), ADR-026 (Status amendment 2026-10-13),
 ADR-020 (decisions 2, 3), ADR-003 (decision 4 and its amendments of 2026-08-30, 2026-10-09 and
@@ -22,11 +25,23 @@ a family's own unpaid and cancellation history (`FeatureDecriptions/C_Client Pay
 in-app payments and refunds (not designed).
 
 ## Summary
-From Phase 2 a coach can charge a **missed-lesson fee**: one amount, set per block in the schedule
-editor, owed for a no-show or for the family's own cancellation inside the coach's notice period.
-Families see the fee before they book. A charged late cancellation becomes a payable
-`CANCELLED#` line on the coach's payment dashboard beside unpaid lessons, and the coach marks it
-paid or waived as for any lesson. BladeBook still never moves money.
+From Phase 2 a coach can set a **missed-lesson fee**: one amount, set per block in the schedule
+editor, for a no-show or for the family's own cancellation inside the coach's notice period.
+Families see the fee before they book. BladeBook still never moves money.
+
+## What MVP already does (Batch 36, ADR-015 amended 2026-12-06)
+- A family's own cancellation inside the notice period **may be charged, at the coach's
+  discretion, at the skater's seat price** (their share in a shared lesson). It becomes a
+  `CANCELLED#` line with `paymentStatus = UNPAID` and GSI3 keys, listed on the coach's Payments
+  page with Mark paid and Waive, on the Lessons page's Cancelled tab marked *Cancelled late*, and
+  on the family's Payments page (Batch 34). `missedLessonFeeMinor` is not used for it.
+- A recorded no-show stays `UNPAID` at the seat price until the coach marks it paid or waived.
+- The wording stays "may incur" / "you may charge".
+- Details: `FeatureDecriptions/Family Pay Buttons.md`, "Late cancellations".
+
+So the payment plumbing in §4 and §6–§8 below is built. Those scenarios were written when the
+charge was the fee; they stay as a record of what the fee would change, and each depends on open
+question 1 (whether the fee replaces the seat price or is added to it).
 
 ## Assumed in every example
 - Coach Dana Park teaches in US dollars (USD), time zone `America/Chicago`. Her notice period
@@ -125,6 +140,11 @@ paid or waived as for any lesson. BladeBook still never moves money.
 
 ## 4. Which cancellations are charged
 
+> **MVP since Batch 36.** A line is chargeable when `cancelledBy = CLIENT` and
+> `noticeHours < requiredNoticeHours`, at the seat price; there is no fee check. The third check
+> below, `missedLessonFeeMinor > 0`, applies only if the fee replaces the seat price (open
+> question 1). Scenarios 4.1, 4.3 and 4.7 assume it does; 4.2 and 4.4 to 4.8 hold in MVP as they are.
+
 A cancellation line is chargeable only when all three hold: `cancelledBy = CLIENT`,
 `noticeHours < requiredNoticeHours`, and `missedLessonFeeMinor > 0` (ADR-015 d1a).
 
@@ -214,6 +234,9 @@ A cancellation line is chargeable only when all three hold: `cancelledBy = CLIEN
 
 ## 6. Shared lessons
 
+> **MVP since Batch 36:** a late leaver owes their share of the price, not of the fee. 6.1 assumes
+> the fee replaces it (open question 1); 6.2 and 6.3 hold in MVP.
+
 **6.1 A late leaver owes their share of the fee**
 - **Given** Mia and Leo share today's lesson (`priceMinor = 5000`, `missedLessonFeeMinor = 2500`,
   `shareCount = 2`)
@@ -237,6 +260,10 @@ A cancellation line is chargeable only when all three hold: `cancelledBy = CLIEN
 *(source: ADR-031 d2, d15; FeatureDecriptions/Coach Payment Section on Dashboard.md, "Added 2026-10-13")*
 
 ## 7. The coach's payment dashboard and reminders
+
+> **MVP since Batch 36** for a late cancellation charged at the seat price. The amounts below
+> assume the fee (open question 1); the listing, Mark paid, Waive, weekly reminder and gross
+> behaviour are as built.
 
 **7.1 A charged late cancellation is listed among unpaid lessons**
 - **Given** Mia's late-cancellation line for Monday 2027-03-01 16:00 is `UNPAID`, and now is
@@ -287,6 +314,8 @@ A cancellation line is chargeable only when all three hold: `cancelledBy = CLIEN
 
 ## 8. Retention
 
+> **MVP since Batch 36:** an unpaid `CANCELLED#` line keeps no expiry (ADR-015 amended 2026-12-06).
+
 **8.1 An unpaid fee is never expired**
 - **Given** Mia's late-cancellation line is `UNPAID`
 - **When** it is written
@@ -304,8 +333,8 @@ A cancellation line is chargeable only when all three hold: `cancelledBy = CLIEN
 - **Only the family pays, for their own late cancellation or a no-show.** A line with
   `cancelledBy = COACH`, `SCHEDULE_CHANGE` or `NO_ANSWER`, or one made with enough notice, is never
   owed, in any phase. *(ADR-015 d1a; ADR-009 d11; ADR-031 d14)*
-- **The rule reads `cancelledBy`, `noticeHours`, `requiredNoticeHours` and `missedLessonFeeMinor`
-  only, never `batchSource`.** Which screen the family used doesn't matter. *(ADR-015 d1a)*
+- **The rule reads `cancelledBy`, `noticeHours`, `requiredNoticeHours` (and, if the fee replaces
+  the seat price, `missedLessonFeeMinor`) only, never `batchSource`.** Which screen the family used doesn't matter. *(ADR-015 d1a)*
 - **The decision is made once, at cancellation, per line**, against the values stamped on the
   lesson time, so it can be checked from the record alone. Only a chargeable line has payment
   fields and GSI3 keys. *(ADR-015 d1a, d3)*
@@ -319,7 +348,8 @@ A cancellation line is chargeable only when all three hold: `cancelledBy = CLIEN
 
 ## Open questions
 1. **What the fee is charged against when it differs from the lesson's price**, and so what a
-   Phase 2 no-show owes: its share of the price (the MVP amount), the fee, or both. ADR-018 d1
+   Phase 2 no-show **or late cancellation** owes: its share of the price (the MVP amount for both
+   since Batch 36), the fee, or both. ADR-018 d1
    says a no-show "is charged the lesson's `missedLessonFeeMinor`" and its 2026-11-12 note calls the
    fee "an extra charge". What the dashboard, weekly reminder and family reminder show for a
    no-show waits on this. *(Open-Pending §3; ADR-015 Open; ADR-MASTER §25 Product;
