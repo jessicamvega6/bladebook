@@ -13,8 +13,8 @@ const tokens = {
 };
 
 type Plan = { env: { contexts: { name: string }[]; parameters: { maxDuration: number } }; jobs: Record<string, any>[] };
-const plan = (...a: Parameters<typeof planFor>): Plan => planFor(...a) as unknown as Plan;
-const jobs = (p: Plan, type: string): Record<string, any>[] => p.jobs.filter((j) => j.type === type);
+const plan = (...planArguments: Parameters<typeof planFor>): Plan => planFor(...planArguments) as unknown as Plan;
+const jobs = (zapPlan: Plan, type: string): Record<string, any>[] => zapPlan.jobs.filter((job) => job.type === type);
 
 describe('the passes', () => {
   it('run the family before the coach (D4)', () => {
@@ -33,42 +33,42 @@ describe('the passes', () => {
 
 describe('planFor', () => {
   it('scans the websites passively, without their APIs', () => {
-    const p = plan('websites', hosts, []);
-    assert.equal(jobs(p, 'activeScan').length, 0);
-    assert.equal(jobs(p, 'replacer').length, 0);
-    assert.deepEqual(jobs(p, 'requestor')[0].requests.map((r: { url: string }) => r.url),
+    const zapPlan = plan('websites', hosts, []);
+    assert.equal(jobs(zapPlan, 'activeScan').length, 0);
+    assert.equal(jobs(zapPlan, 'replacer').length, 0);
+    assert.deepEqual(jobs(zapPlan, 'requestor')[0].requests.map((request: { url: string }) => request.url),
       ['https://app.dev.bladebook.org/', 'https://app.dev.bladebook.org/rinkside/', 'https://family.dev.bladebook.org/']);
-    assert.ok(JSON.stringify(p.env.contexts).includes('/api/.*'));
+    assert.ok(JSON.stringify(zapPlan.env.contexts).includes('/api/.*'));
   });
 
   it('attacks both APIs signed out, from 30d\'s documents, with no sign-in headers', () => {
-    const p = plan('signed-out', hosts, []);
-    assert.equal(jobs(p, 'replacer').length, 0);
-    assert.deepEqual(jobs(p, 'openapi').map((j) => [j.parameters.apiFile, j.parameters.targetUrl]), [
+    const zapPlan = plan('signed-out', hosts, []);
+    assert.equal(jobs(zapPlan, 'replacer').length, 0);
+    assert.deepEqual(jobs(zapPlan, 'openapi').map((job) => [job.parameters.apiFile, job.parameters.targetUrl]), [
       ['/zap/api/api-coach.openapi.yaml', 'https://app.dev.bladebook.org'],
       ['/zap/api/api-client.openapi.yaml', 'https://family.dev.bladebook.org'],
     ]);
-    assert.equal(jobs(p, 'activeScan').length, 2);
+    assert.equal(jobs(zapPlan, 'activeScan').length, 2);
   });
 
   it('sends both sign-in headers to the account\'s own host only', () => {
-    const p = plan('family', hosts, [], tokens);
-    const rules = jobs(p, 'replacer')[0].rules as { url: string; matchString: string; replacementString: string }[];
-    assert.deepEqual(rules.map((r) => [r.matchString, r.replacementString]),
+    const zapPlan = plan('family', hosts, [], tokens);
+    const rules = jobs(zapPlan, 'replacer')[0].rules as { url: string; matchString: string; replacementString: string }[];
+    assert.deepEqual(rules.map((rule) => [rule.matchString, rule.replacementString]),
       [['Authorization', 'Bearer family-id'], ['X-BladeBook-Access', 'family-access']]);
-    for (const r of rules) {
-      assert.ok(new RegExp(r.url).test('https://family.dev.bladebook.org/api/client/me'));
-      assert.ok(!new RegExp(r.url).test('https://app.dev.bladebook.org/api/coach/profile'));
-      assert.ok(!new RegExp(r.url).test('https://family.dev.bladebook.org.evil.test/'));
+    for (const rule of rules) {
+      assert.ok(new RegExp(rule.url).test('https://family.dev.bladebook.org/api/client/me'));
+      assert.ok(!new RegExp(rule.url).test('https://app.dev.bladebook.org/api/coach/profile'));
+      assert.ok(!new RegExp(rule.url).test('https://family.dev.bladebook.org.evil.test/'));
     }
-    assert.ok(!JSON.stringify(p).includes('coach-id'));
+    assert.ok(!JSON.stringify(zapPlan).includes('coach-id'));
   });
 
   it('stops a signed-in pass inside the sign-in limit', () => {
-    const p = plan('coach', hosts, [], tokens);
-    assert.equal(p.env.parameters.maxDuration, SIGNED_IN_MINUTES * 60);
+    const zapPlan = plan('coach', hosts, [], tokens);
+    assert.equal(zapPlan.env.parameters.maxDuration, SIGNED_IN_MINUTES * 60);
     assert.ok(SIGNED_IN_MINUTES < 60);
-    assert.ok(jobs(p, 'activeScan')[0].parameters.maxScanDurationInMins < SIGNED_IN_MINUTES);
+    assert.ok(jobs(zapPlan, 'activeScan')[0].parameters.maxScanDurationInMins < SIGNED_IN_MINUTES);
   });
 
   it('refuses a signed-in pass without its sign-in', () => {
@@ -77,11 +77,11 @@ describe('planFor', () => {
   });
 
   it('never attacks in the firewall pass (D5)', () => {
-    const p = plan('firewall', hosts, [], tokens);
-    assert.equal(jobs(p, 'activeScan').length, 0);
-    assert.equal(jobs(p, 'spider').length, 0);
-    assert.equal(jobs(p, 'openapi').length, 2);
-    assert.equal(jobs(p, 'replacer')[0].rules.length, 4);
+    const zapPlan = plan('firewall', hosts, [], tokens);
+    assert.equal(jobs(zapPlan, 'activeScan').length, 0);
+    assert.equal(jobs(zapPlan, 'spider').length, 0);
+    assert.equal(jobs(zapPlan, 'openapi').length, 2);
+    assert.equal(jobs(zapPlan, 'replacer')[0].rules.length, 4);
   });
 
   it('filters the recorded false positives by rule and URL, in the passes they name', () => {
@@ -89,22 +89,24 @@ describe('planFor', () => {
       { ruleId: 10038, url: 'https://app\\.dev\\.bladebook\\.org/rinkside/.*', reason: 'rinkside has its own policy', passes: ['websites'] },
       { ruleId: 90004, url: 'https://family\\.dev\\.bladebook\\.org/', reason: 'served by CloudFront as intended' },
     ];
-    assert.deepEqual(jobs(plan('websites', hosts, fps), 'alertFilter')[0].alertFilters.map((f: { ruleId: number }) => f.ruleId), [10038, 90004]);
-    assert.deepEqual(jobs(plan('signed-out', hosts, fps), 'alertFilter')[0].alertFilters.map((f: { ruleId: number }) => f.ruleId), [90004]);
+    assert.deepEqual(jobs(plan('websites', hosts, fps), 'alertFilter')[0].alertFilters
+      .map((filter: { ruleId: number }) => filter.ruleId), [10038, 90004]);
+    assert.deepEqual(jobs(plan('signed-out', hosts, fps), 'alertFilter')[0].alertFilters
+      .map((filter: { ruleId: number }) => filter.ruleId), [90004]);
     assert.equal(jobs(plan('signed-out', hosts, []), 'alertFilter').length, 0);
   });
 
   it('writes both reports, leaving the false positives out', () => {
-    const r = jobs(plan('websites', hosts, []), 'report');
-    assert.deepEqual(r.map((j) => j.parameters.template), ['traditional-html', 'traditional-json']);
-    assert.ok(r.every((j) => !j.confidences.includes('falsepositive')));
+    const reports = jobs(plan('websites', hosts, []), 'report');
+    assert.deepEqual(reports.map((job) => job.parameters.template), ['traditional-html', 'traditional-json']);
+    assert.ok(reports.every((job) => !job.confidences.includes('falsepositive')));
   });
 });
 
 describe('redacted', () => {
   it('takes every token out of the kept copy', () => {
     const text = redacted(planFor('firewall', hosts, [], tokens), tokens);
-    for (const t of ['coach-id', 'coach-access', 'family-id', 'family-access']) assert.ok(!text.includes(t), t);
+    for (const token of ['coach-id', 'coach-access', 'family-id', 'family-access']) assert.ok(!text.includes(token), token);
     assert.ok(text.includes('Bearer <id token>'));
   });
 });
@@ -186,7 +188,7 @@ describe('findings', () => {
       { pluginid: '40018', alert: 'SQL Injection', riskcode: '3', count: '1',
         instances: [{ method: 'POST', uri: 'https://family.dev.bladebook.org/api/client/bookings' }] },
     ] }] });
-    assert.deepEqual(findings(report).map((f) => [f.risk, f.ruleId, f.count, f.example]), [
+    assert.deepEqual(findings(report).map((finding) => [finding.risk, finding.ruleId, finding.count, finding.example]), [
       ['High', 40018, 1, 'POST https://family.dev.bladebook.org/api/client/bookings'],
       ['Low', 10021, 3, 'GET https://app.dev.bladebook.org/'],
     ]);
