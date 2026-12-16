@@ -69,7 +69,7 @@ function lpFields(base, signup) {
         ${SEG(['Charge a late-payment fee', 'No late-payment fee'], o.fee === true ? 0 : o.fee === false ? 1 : -1, 'lpFeePick', [base], { block: true })}
         <div class="hint${err.fee ? ' hint--error' : ''}">${err.fee ? ic('alert', 14) + err.fee : `${feeSub} Choose one; you can change it any time from your profile.`}</div></div>`
     : TOG('Late-payment fee', !!o.fee, feeSub, 'lpFeeToggle', [base]);
-  const amt = o.fee ? INP(`${pre}-amt`, `Fee amount (${cur})`, `${base}.amt`, { placeholder: 'e.g. 10.00', error: err.amt || '', hint: signup ? 'Charged once per late lesson, in full, to each late family in a shared lesson.' : 'Charged once per late lesson.' }) : '';
+  const amt = o.fee ? INP(`${pre}-amt`, `Fee amount (${cur})`, `${base}.amt`, { placeholder: 'e.g. 10.00', error: err.amt || '', hint: 'Charged once per late lesson.' }) : '';
   const blockCtl = TOG('Pause booking until balance is paid', !!o.block,
     'If a lesson is still unpaid after the number of days you set below, that family can’t book new lessons with you until you mark it paid or waive it. You’ll be asked whether to keep or cancel the lessons they’ve already booked.', 'lpBlockToggle', [base]);
   const both = o.fee && o.block;
