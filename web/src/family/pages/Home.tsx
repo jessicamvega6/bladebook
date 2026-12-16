@@ -21,17 +21,18 @@ type Skater = Family['skaters'][number];
 
 const PAYMENT_LABEL = { CASH: 'Cash', CASHAPP: 'Cash App', VENMO: 'Venmo', PAYPAL: 'PayPal' } as const;
 const names = (list: string[]) => joinNames(list.map(firstName));
-const coachWords = (cs: Coach[]) => joinNames(cs.map((c) => `Coach ${c.firstName}`));
+const coachWords = (cs: Coach[]) => joinNames(cs.map((coach) => `Coach ${coach.firstName}`));
 
 /** A skater a coach declined, or who has no coach yet (ADR-025, 2026-11-06), is with no coach. */
 const NO_COACH = <Badge tone="neutral" icon="info">Not with a coach yet</Badge>;
 
-function skaterBadges(k: Skater, multi: boolean) {
-  if (!k.coaches.length) return NO_COACH;
+function skaterBadges(skater: Skater, multi: boolean) {
+  if (!skater.coaches.length) return NO_COACH;
   return (
-    <span className="ac-kc__list">{k.coaches.map((c) => c.status === 'ACTIVE'
-      ? <Badge key={c.firstName + c.lastName} tone="success" icon="check">{multi ? `Coach ${c.firstName}` : 'Approved'}</Badge>
-      : <Badge key={c.firstName + c.lastName} tone="warning" icon="clock">{multi ? `Waiting for Coach ${c.firstName}` : 'Waiting for approval'}</Badge>)}
+    <span className="ac-kc__list">{skater.coaches.map((coach) => coach.status === 'ACTIVE'
+      ? <Badge key={coach.firstName + coach.lastName} tone="success" icon="check">
+        {multi ? `Coach ${coach.firstName}` : 'Approved'}</Badge>
+      : <Badge key={coach.firstName + coach.lastName} tone="warning" icon="clock">{multi ? `Waiting for Coach ${coach.firstName}` : 'Waiting for approval'}</Badge>)}
     </span>
   );
 }
@@ -40,8 +41,8 @@ function Skaters({ family }: { family: Family }) {
   const multi = family.coaches.length > 1;
   return (
     <Card title="Your skaters" flush action={<a className="link" href="#/profile">Profile</a>}>
-      {family.skaters.map((k) => (
-        <Row key={k.name} lead={<Avatar name={k.name} size="sm" />} title={k.name} sub={k.isMinor ? 'Under 18' : 'Adult'} side={skaterBadges(k, multi)} />
+      {family.skaters.map((skater) => (
+        <Row key={skater.name} lead={<Avatar name={skater.name} size="sm" />} title={skater.name} sub={skater.isMinor ? 'Under 18' : 'Adult'} side={skaterBadges(skater, multi)} />
       ))}
     </Card>
   );
@@ -49,12 +50,12 @@ function Skaters({ family }: { family: Family }) {
 
 function CoachCard({ coach, multi }: { coach: Coach; multi: boolean }) {
   const ok = coach.status === 'ACTIVE';
-  const d = coach.details;
-  const contact = d ? [
-    ...(d.phone ? [<span key="p"><Icon name="phone" size={14} />{d.phone}</span>] : []),
-    ...(d.email ? [<span key="e"><Icon name="mail" size={14} />{d.email}</span>] : []),
+  const details = coach.details;
+  const contact = details ? [
+    ...(details.phone ? [<span key="p"><Icon name="phone" size={14} />{details.phone}</span>] : []),
+    ...(details.email ? [<span key="e"><Icon name="mail" size={14} />{details.email}</span>] : []),
   ] : [];
-  const payment = d ? d.payments.map((p) => <span key={p.type}><Icon name="card" size={14} />{PAYMENT_LABEL[p.type]}{p.handle ? ` ${p.handle}` : ''}</span>) : [];
+  const payment = details ? details.payments.map((method) => <span key={method.type}><Icon name="card" size={14} />{PAYMENT_LABEL[method.type]}{method.handle ? ` ${method.handle}` : ''}</span>) : [];
   // Each group has its own title, and a group with nothing in it isn't shown.
   const groups = ([['Contact', contact], ['Payment', payment]] as const).filter(([, items]) => items.length);
   const full = `${coach.firstName} ${coach.lastName}`;
@@ -75,7 +76,7 @@ function CoachCard({ coach, multi }: { coach: Coach; multi: boolean }) {
 }
 
 function Waiting({ family }: { family: Family }) {
-  const waits = family.coaches.filter((c) => c.waitingNames.length);
+  const waits = family.coaches.filter((coach) => coach.waitingNames.length);
   const multi = waits.length > 1;
   const one = waits[0];
   const lead = !one ? '' : multi ? `Waiting for ${coachWords(waits)} to approve your skaters`
@@ -95,9 +96,10 @@ function Waiting({ family }: { family: Family }) {
             </div>
           </div>
           {multi && (
-            <div className="listbox ac-waitlist">{waits.map((w) => (
-              <Row key={w.firstName + w.lastName} lead={<Avatar name={`${w.firstName} ${w.lastName}`} size="sm" />} title={`Coach ${w.firstName} ${w.lastName}`}
-                sub={`Waiting to approve ${names(w.waitingNames)}`} side={<Badge tone="warning" icon="clock">Waiting</Badge>} />
+            <div className="listbox ac-waitlist">{waits.map((waiting) => (
+              <Row key={waiting.firstName + waiting.lastName} lead={<Avatar name={`${waiting.firstName} ${waiting.lastName}`} size="sm" />} title={`Coach ${waiting.firstName} ${waiting.lastName}`}
+                sub={`Waiting to approve ${names(waiting.waitingNames)}`}
+                side={<Badge tone="warning" icon="clock">Waiting</Badge>} />
             ))}</div>
           )}
         </div>
@@ -118,9 +120,9 @@ function Waiting({ family }: { family: Family }) {
  * The date sits to the right of the name (owner, 2026-11-11); the Today card leaves it out, its heading says it.
  */
 /** Home's lesson rows say a lesson is shared, or that its skater's invitation is waiting (design: acLessonRow). */
-const shareNote = (l: MyLesson) => {
-  const st = l.share?.partnerStatus ?? '';
-  return l.share?.joined || ['BOOKED', 'CHECKED_IN', 'NO_SHOW'].includes(st) ? ' · shared' : st === 'INVITED' ? ' · invited to share' : '';
+const shareNote = (lesson: MyLesson) => {
+  const st = lesson.share?.partnerStatus ?? '';
+  return lesson.share?.joined || ['BOOKED', 'CHECKED_IN', 'NO_SHOW'].includes(st) ? ' · shared' : st === 'INVITED' ? ' · invited to share' : '';
 };
 
 function LessonRow({ l, multi, showDate }: { l: MyLesson; multi: boolean; showDate: boolean }) {
@@ -137,19 +139,20 @@ const dateOf = (date: string) => `${DAYS[new Date(`${date}T00:00:00Z`).getUTCDay
 function Lessons({ lessons, multi }: { lessons: MyLesson[] | null; multi: boolean }) {
   if (!lessons) return <Card title="Today"><Loading /></Card>;
   const now = Date.now();
-  const today = lessons.filter((l) => l.date === todayIn(l.coachTz));
+  const today = lessons.filter((lesson) => lesson.date === todayIn(lesson.coachTz));
   // Coming up starts tomorrow: today's lessons are in the Today card (owner, 2026-11-11).
-  const next = lessons.filter((l) => l.date !== todayIn(l.coachTz) && Date.parse(l.startsAtUtc) > now).slice(0, 4);
+  const next = lessons
+    .filter((lesson) => lesson.date !== todayIn(lesson.coachTz) && Date.parse(lesson.startsAtUtc) > now).slice(0, 4);
   const first = next[0];
   return (
     <>
       <Card title="Today" sub={new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} flush>
-        {today.length ? today.map((l) => <LessonRow key={l.coachId + l.studentId + l.date + l.startTime} l={l} multi={multi} showDate={false} />)
+        {today.length ? today.map((lesson) => <LessonRow key={lesson.coachId + lesson.studentId + lesson.date + lesson.startTime} l={lesson} multi={multi} showDate={false} />)
           : <div className="pempty"><span className="pempty__icon"><Icon name="calendar" size={22} /></span><b>No lessons today</b>
               <span className="muted">{first ? `Next: ${firstName(first.studentName)}, ${dateOf(first.date)} at ${formatTime(first.startTime)}` : 'Nothing booked yet.'}</span></div>}
       </Card>
       <Card title="Coming up" flush action={<a className="link" href="#/bookings">All bookings</a>}>
-        {next.length ? next.map((l) => <LessonRow key={l.coachId + l.studentId + l.date + l.startTime} l={l} multi={multi} showDate />)
+        {next.length ? next.map((lesson) => <LessonRow key={lesson.coachId + lesson.studentId + lesson.date + lesson.startTime} l={lesson} multi={multi} showDate />)
           : <div className="pempty"><b>Nothing booked</b><span className="muted"><a className="link" href="#/book">Book a lesson</a></span></div>}
       </Card>
     </>
@@ -175,7 +178,7 @@ function GoTo() {
  */
 export function Home({ family, lessons = null, invitations = [], sharing }: {
   family: Family; lessons?: MyLesson[] | null; invitations?: Invitation[];
-  sharing?: { api: FamilyApi; onChanged: () => void; onError: (e: unknown) => void };
+  sharing?: { api: FamilyApi; onChanged: () => void; onError: (error: unknown) => void };
 }) {
   if (family.waiting) return <Waiting family={family} />;
   const hour = new Date().getHours();
@@ -187,9 +190,9 @@ export function Home({ family, lessons = null, invitations = [], sharing }: {
         <h1 className="h1">{greeting}, {family.contact.firstName}</h1>
         <p className="lede">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
       </div><div className="phead__actions"><a className="btn btn--primary" href="#/book"><Icon name="calendar" /><span>Book a lesson</span></a></div></div>
-      {family.coaches.filter((c) => c.waitingNames.length).map((c) => (
-        <Banner key={c.firstName + c.lastName} tone="warning" title={`${names(c.waitingNames)} ${c.waitingNames.length === 1 ? 'is' : 'are'} waiting for Coach ${c.firstName}’s approval`}>
-          You can book with Coach {c.firstName} once they approve.
+      {family.coaches.filter((coach) => coach.waitingNames.length).map((coach) => (
+        <Banner key={coach.firstName + coach.lastName} tone="warning" title={`${names(coach.waitingNames)} ${coach.waitingNames.length === 1 ? 'is' : 'are'} waiting for Coach ${coach.firstName}’s approval`}>
+          You can book with Coach {coach.firstName} once they approve.
         </Banner>
       ))}
       <InvitationsCard invitations={invitations} />
@@ -198,7 +201,7 @@ export function Home({ family, lessons = null, invitations = [], sharing }: {
         <div className="stack"><Lessons lessons={lessons} multi={multi} /><Skaters family={family} /></div>
         <div className="stack">
           {multi && <div className="ac-cardshead">Your coaches</div>}
-          {family.coaches.map((c) => <CoachCard key={c.firstName + c.lastName} coach={c} multi={multi} />)}
+          {family.coaches.map((coach) => <CoachCard key={coach.firstName + coach.lastName} coach={coach} multi={multi} />)}
           <GoTo />
         </div>
       </div>

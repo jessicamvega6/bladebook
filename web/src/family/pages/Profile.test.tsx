@@ -53,7 +53,7 @@ function server(routes: Record<string, (body: unknown) => Promise<Response>>) {
   vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
     const body = init?.body ? JSON.parse(init.body as string) : null;
     sent.push({ url, body });
-    const key = Object.keys(routes).find((k) => url.startsWith(k));
+    const key = Object.keys(routes).find((route) => url.startsWith(route));
     return key ? routes[key]!(body) : json(404, { error: 'NOT_FOUND', message: 'nope' });
   }));
   return sent;

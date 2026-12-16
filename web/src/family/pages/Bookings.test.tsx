@@ -8,21 +8,26 @@ import { Bookings, SeriesChange, insideNotice } from './Bookings';
 
 afterEach(() => vi.useRealTimers());
 
-const lesson = (o: Partial<MyLesson>): MyLesson => ({ ...LESSONS[0]!, ...o });
+const lesson = (overrides: Partial<MyLesson>): MyLesson => ({ ...LESSONS[0]!, ...overrides });
 /** Ava's Monday, Nov 16 at 7:00 AM in Chicago, and Tuesday's 4:00 PM. */
 const MONDAY = LESSONS[0]!;
 const TUESDAY = lesson({ date: '2026-11-17', startTime: '16:00', startsAtUtc: '2026-11-17T22:00:00Z', durationMinutes: 60, priceMinor: 8000 });
 
-function fakeApi(data: MyBookings, cancel: (l: MyLesson) => Promise<CancelResult> = (l) => Promise.resolve({
-  outcome: 'CANCELLED', late: false, coachFirstName: l.coachFirstName, studentName: l.studentName, date: l.date, startTime: l.startTime,
+function fakeApi(data: MyBookings, cancel: (cancelled: MyLesson) => Promise<CancelResult> = (cancelled) => Promise.resolve({
+  outcome: 'CANCELLED', late: false, coachFirstName: cancelled.coachFirstName, studentName: cancelled.studentName,
+  date: cancelled.date, startTime: cancelled.startTime,
 })) {
   let current = data;
   const api = {
     myBookings: vi.fn(() => Promise.resolve(current)),
-    cancel: vi.fn(async (l: MyLesson) => {
-      const r = await cancel(l);
-      current = { ...current, upcoming: current.upcoming.filter((x) => x.date !== l.date || x.startTime !== l.startTime) };
-      return r;
+    cancel: vi.fn(async (cancelled: MyLesson) => {
+      const result = await cancel(cancelled);
+      current = {
+        ...current,
+        upcoming: current.upcoming
+          .filter((upcoming) => upcoming.date !== cancelled.date || upcoming.startTime !== cancelled.startTime),
+      };
+      return result;
     }),
   };
   return api as unknown as FamilyApi & typeof api;
@@ -68,7 +73,9 @@ test('nothing booked offers Book a lesson', async () => {
 
 test('more than ten shows the first ten and Show all', async () => {
   at('2026-11-10T15:00:00Z');
-  const many = Array.from({ length: 12 }, (_, i) => lesson({ date: `2026-12-${String(i + 1).padStart(2, '0')}`, startsAtUtc: `2026-12-${String(i + 1).padStart(2, '0')}T13:00:00Z` }));
+  const many = Array.from({ length: 12 }, (_, index) => lesson({
+    date: `2026-12-${String(index + 1).padStart(2, '0')}`, startsAtUtc: `2026-12-${String(index + 1).padStart(2, '0')}T13:00:00Z`,
+  }));
   show(APPROVED, fakeApi({ upcoming: many, recent: [] }));
   const up = (await screen.findByRole('heading', { name: 'Upcoming' })).closest('section')!;
   expect(within(up).getAllByRole('button', { name: 'Cancel' })).toHaveLength(10);
@@ -120,8 +127,9 @@ test('cancelling sends the lesson, says it’s cancelled, and the list reloads',
 
 test('inside the notice period the dialog warns, and afterwards says the coach was told', async () => {
   at('2026-11-15T14:00:00Z'); // 23 hours before Monday's 7:00
-  const api = fakeApi({ upcoming: [MONDAY], recent: [] }, (l) => Promise.resolve({
-    outcome: 'CANCELLED', late: true, coachFirstName: 'Dana', studentName: l.studentName, date: l.date, startTime: l.startTime,
+  const api = fakeApi({ upcoming: [MONDAY], recent: [] }, (cancelled) => Promise.resolve({
+    outcome: 'CANCELLED', late: true, coachFirstName: 'Dana', studentName: cancelled.studentName, date: cancelled.date,
+    startTime: cancelled.startTime,
   }));
   show(APPROVED, api);
   await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
@@ -236,7 +244,7 @@ test('a series every 2 weeks only offers every 4, since every 3 would really run
     endDate: '2027-01-18', lessonsLeft: 5, lastLesson: '2027-01-18' }] };
   render(<SeriesChange api={fakeApi(data)} coachId="dana" recurrenceId="r1" onError={vi.fn()} />);
   await userEvent.click(await screen.findByRole('button', { name: /Make it less frequent/ }));
-  const options = screen.getAllByRole('option').map((o) => o.textContent);
+  const options = screen.getAllByRole('option').map((option) => option.textContent);
   expect(options).toEqual(['Every 4 weeks']);
   const what = screen.getByRole('heading', { name: 'What this will do' }).closest('section')!;
   expect(what).toHaveTextContent('2 lessons cancelled · 3 lessons kept');

@@ -28,17 +28,17 @@ function statusBadge(ok: boolean, label?: string) {
 }
 
 export function Profile({ family, api, onChange, onSignOut, onError }: {
-  family: Family; api: FamilyApi; onChange: (f: Family) => void; onSignOut: () => void; onError: (e: unknown) => void;
+  family: Family; api: FamilyApi; onChange: (updated: Family) => void; onSignOut: () => void; onError: (error: unknown) => void;
 }) {
-  const c = family.contact;
-  const [first, setFirst] = useState(c.firstName);
-  const [last, setLast] = useState(c.lastName);
-  const [phone, setPhone] = useState(c.phone);
+  const contact = family.contact;
+  const [first, setFirst] = useState(contact.firstName);
+  const [last, setLast] = useState(contact.lastName);
+  const [phone, setPhone] = useState(contact.phone);
   const [saved, setSaved] = useState(false);
   const [problem, setProblem] = useState<{ field?: string; message: string }>();
   const [busy, setBusy] = useState(false);
   const [flash, setFlash] = useState('');
-  const self = c.relationship === 'SELF';
+  const self = contact.relationship === 'SELF';
   const multi = family.coaches.length > 1;
   const coach = family.coaches[0];
 
@@ -49,31 +49,31 @@ export function Profile({ family, api, onChange, onSignOut, onError }: {
     try {
       onChange(await api.updateContact({ firstName: first, lastName: last, phone }));
       setSaved(true);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 400) setProblem({ field: e.field, message: e.message });
-      else onError(e);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 400) setProblem({ field: error.field, message: error.message });
+      else onError(error);
     } finally {
       setBusy(false);
     }
   };
   const err = (field: string) => (problem?.field === field ? problem.message : undefined);
 
-  const added = (f: Family, message: string) => { onChange(f); setSaved(false); setFlash(message); };
+  const added = (updated: Family, message: string) => { onChange(updated); setSaved(false); setFlash(message); };
 
-  const skaterRow = (k: Skater) => (
-    <Fragment key={k.name}>
-      <Row lead={<Avatar name={k.name} size="sm" />} title={k.name}
-        sub={<>{k.isMinor ? 'Under 18' : 'Adult'} · {orgName(k.skatingOrg)} <span className="mono">#{k.registrationNumber}</span></>}
-        side={!k.coaches.length ? <Badge tone="neutral" icon="info">Not with a coach yet</Badge>
-          : multi ? undefined : statusBadge(k.coaches.some((x) => x.status === 'ACTIVE'))} />
-      {multi && k.coaches.length > 0 && (
+  const skaterRow = (skater: Skater) => (
+    <Fragment key={skater.name}>
+      <Row lead={<Avatar name={skater.name} size="sm" />} title={skater.name}
+        sub={<>{skater.isMinor ? 'Under 18' : 'Adult'} · {orgName(skater.skatingOrg)} <span className="mono">#{skater.registrationNumber}</span></>}
+        side={!skater.coaches.length ? <Badge tone="neutral" icon="info">Not with a coach yet</Badge>
+          : multi ? undefined : statusBadge(skater.coaches.some((skaterCoach) => skaterCoach.status === 'ACTIVE'))} />
+      {multi && skater.coaches.length > 0 && (
         <div className="ac-code ac-kc"><span className="ac-code__label">Coaches</span>
-          <span className="ac-kc__list">{k.coaches.map((x) => <span key={x.firstName + x.lastName}>{statusBadge(x.status === 'ACTIVE', `Coach ${x.firstName}`)}</span>)}</span>
+          <span className="ac-kc__list">{skater.coaches.map((skaterCoach) => <span key={skaterCoach.firstName + skaterCoach.lastName}>{statusBadge(skaterCoach.status === 'ACTIVE', `Coach ${skaterCoach.firstName}`)}</span>)}</span>
         </div>
       )}
-      {k.shareCode && (
-        <div className="ac-code"><span className="ac-code__label">Share code</span><span className="mono ac-code__v">{k.shareCode}</span>
-          <span className="ac-code__btns"><Button variant="ghost" sm icon="copy" onClick={() => copyCode(k.shareCode!)}>Copy</Button></span></div>
+      {skater.shareCode && (
+        <div className="ac-code"><span className="ac-code__label">Share code</span><span className="mono ac-code__v">{skater.shareCode}</span>
+          <span className="ac-code__btns"><Button variant="ghost" sm icon="copy" onClick={() => copyCode(skater.shareCode!)}>Copy</Button></span></div>
       )}
     </Fragment>
   );
@@ -101,27 +101,29 @@ export function Profile({ family, api, onChange, onSignOut, onError }: {
           <Field label="Mobile phone" type="tel" value={phone} onChange={setPhone} autoComplete="tel" error={err('phone')} />
           <div className="field">
             <label className="label" htmlFor="pr-email">Email</label>
-            <input id="pr-email" className="ctl" value={c.email} disabled readOnly />
+            <input id="pr-email" className="ctl" value={contact.email} disabled readOnly />
             <div className="hint">You log in with this.</div>
           </div>
         </div>
         <div className="fieldset"><div className="label">Text reminders <Badge>Phase 2</Badge></div><div className="hint">Texts come in Phase 2. Until then every reminder and cancellation comes by email.</div></div>
         <div className="fieldset"><div className="label">Profile picture <Badge>Phase 2</Badge></div>
-          <div className="photo-pick"><Avatar name={`${c.firstName} ${c.lastName}`} size="lg" /><Button variant="secondary" sm disabled>Choose a picture</Button><span className="hint">Picking a picture comes in Phase 2.</span></div>
+          <div className="photo-pick"><Avatar name={`${contact.firstName} ${contact.lastName}`} size="lg" /><Button variant="secondary" sm disabled>Choose a picture</Button><span className="hint">Picking a picture comes in Phase 2.</span></div>
         </div>
       </Card>
-      <Card title="Skaters" flush sub={multi || family.skaters.some((k) => !k.coaches.length) ? 'Everyone in your family who skates, and the coaches they’re with.' : `Everyone who takes lessons with Coach ${coach?.firstName ?? ''}.`}>
+      <Card title="Skaters" flush sub={multi || family.skaters.some((skater) => !skater.coaches.length) ? 'Everyone in your family who skates, and the coaches they’re with.' : `Everyone who takes lessons with Coach ${coach?.firstName ?? ''}.`}>
         {family.skaters.map(skaterRow)}
-        {family.skaters.some((k) => k.shareCode) && <div className="card__note"><Icon name="users" size={14} /> To share a lesson, give a skater’s share code to the other family. They enter it when they book.</div>}
+        {family.skaters.some((skater) => skater.shareCode) && <div className="card__note"><Icon name="users" size={14} /> To share a lesson, give a skater’s share code to the other family. They enter it when they book.</div>}
         {self ? <div className="card__note"><Icon name="info" size={14} /> You skate yourself. To book for a child, they need their own family account.</div>
           : <AddSkater family={family} api={api} onAdded={added} onError={onError} />}
       </Card>
       <Card title="Your coaches" flush sub="Each coach approves your skaters and sets their own times and prices.">
-        {family.coaches.map((x) => {
-          const ok = x.status === 'ACTIVE';
+        {family.coaches.map((familyCoach) => {
+          const ok = familyCoach.status === 'ACTIVE';
           return (
-            <Row key={x.firstName + x.lastName} lead={<Avatar name={`${x.firstName} ${x.lastName}`} size="sm" />} title={`Coach ${x.firstName} ${x.lastName}`}
-              sub={x.skaterNames.map((n) => `${firstName(n)}${x.waitingNames.includes(n) ? ' (waiting)' : ''}`).join(', ')}
+            <Row key={familyCoach.firstName + familyCoach.lastName} lead={<Avatar name={`${familyCoach.firstName} ${familyCoach.lastName}`} size="sm" />} title={`Coach ${familyCoach.firstName} ${familyCoach.lastName}`}
+              sub={familyCoach.skaterNames
+                .map((skaterName) => `${firstName(skaterName)}${familyCoach.waitingNames.includes(skaterName) ? ' (waiting)' : ''}`)
+                .join(', ')}
               side={statusBadge(ok)} />
           );
         })}
@@ -139,12 +141,12 @@ export function Profile({ family, api, onChange, onSignOut, onError }: {
   );
 }
 
-type Added = (f: Family, message: string) => void;
+type Added = (updated: Family, message: string) => void;
 const coachLabel = (cs: Array<{ firstName: string }>, and = 'and') =>
-  joinNames(cs.map((x) => `Coach ${x.firstName}`), and);
+  joinNames(cs.map((coach) => `Coach ${coach.firstName}`), and);
 
 /** Profile → Add a skater (design: SCREENS.profile, profile-add-skater-*): always asks which coaches, or none yet. */
-function AddSkater({ family, api, onAdded, onError }: { family: Family; api: FamilyApi; onAdded: Added; onError: (e: unknown) => void }) {
+function AddSkater({ family, api, onAdded, onError }: { family: Family; api: FamilyApi; onAdded: Added; onError: (error: unknown) => void }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [org, setOrg] = useState(0);
@@ -153,9 +155,10 @@ function AddSkater({ family, api, onAdded, onError }: { family: Family; api: Fam
   const [none, setNone] = useState(false);
   const [problem, setProblem] = useState<{ field?: string; message: string }>();
   const [busy, setBusy] = useState(false);
-  const approved = family.coaches.filter((x): x is typeof x & { coachId: string } => x.coachId !== null);
-  const waiting = family.coaches.filter((x) => x.coachId === null);
-  const chosen = approved.filter((x) => picked.includes(x.coachId));
+  const approved = family.coaches.filter((familyCoach): familyCoach is typeof familyCoach & { coachId: string } =>
+    familyCoach.coachId !== null);
+  const waiting = family.coaches.filter((familyCoach) => familyCoach.coachId === null);
+  const chosen = approved.filter((familyCoach) => picked.includes(familyCoach.coachId));
   const reset = () => { setOpen(false); setName(''); setOrg(0); setNum(''); setPicked([]); setNone(false); setProblem(undefined); };
 
   if (!open) {
@@ -167,14 +170,14 @@ function AddSkater({ family, api, onAdded, onError }: { family: Family; api: Fam
     setBusy(true);
     setProblem(undefined);
     try {
-      const n = name.trim();
-      const f = await api.addSkater({ name: n, skatingOrg: orgId, registrationNumber: num, coachIds: none ? [] : chosen.map((x) => x.coachId), noCoach: none });
-      onAdded(f, chosen.length && !none
-        ? `${n} added. ${coachLabel(chosen)} will approve them before you can book with ${chosen.length > 1 ? 'them' : 'that coach'}.`
-        : `${n} added. They’re not with a coach yet. When you have the coach’s code, use Add a coach.`);
+      const skaterName = name.trim();
+      const updated = await api.addSkater({ name: skaterName, skatingOrg: orgId, registrationNumber: num, coachIds: none ? [] : chosen.map((familyCoach) => familyCoach.coachId), noCoach: none });
+      onAdded(updated, chosen.length && !none
+        ? `${skaterName} added. ${coachLabel(chosen)} will approve them before you can book with ${chosen.length > 1 ? 'them' : 'that coach'}.`
+        : `${skaterName} added. They’re not with a coach yet. When you have the coach’s code, use Add a coach.`);
       reset();
-    } catch (e) {
-      if (e instanceof ApiError && (e.status === 400 || e.status === 409)) setProblem({ field: e.field, message: e.message }); else onError(e);
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 400 || error.status === 409)) setProblem({ field: error.field, message: error.message }); else onError(error);
     } finally {
       setBusy(false);
     }
@@ -187,9 +190,10 @@ function AddSkater({ family, api, onAdded, onError }: { family: Family; api: Fam
       <div className="fieldset">
         <div className="label">Which coaches?</div>
         <div className="ac-coachkids">
-          {approved.map((x) => (
-            <Check key={x.coachId} label={`Coach ${x.firstName} ${x.lastName}`} checked={picked.includes(x.coachId)}
-              onChange={() => { setNone(false); setPicked(picked.includes(x.coachId) ? picked.filter((p) => p !== x.coachId) : [...picked, x.coachId]); }} />
+          {approved.map((familyCoach) => (
+            <Check key={familyCoach.coachId} label={`Coach ${familyCoach.firstName} ${familyCoach.lastName}`}
+              checked={picked.includes(familyCoach.coachId)}
+              onChange={() => { setNone(false); setPicked(picked.includes(familyCoach.coachId) ? picked.filter((pickedId) => pickedId !== familyCoach.coachId) : [...picked, familyCoach.coachId]); }} />
           ))}
           <Check label="None of my coaches yet" sub="For a skater who’ll start with a new coach. Use Add a coach when you have their code." checked={none}
             onChange={() => { setNone(!none); if (!none) setPicked([]); }} />
@@ -211,7 +215,7 @@ function AddSkater({ family, api, onAdded, onError }: { family: Family; api: Fam
 }
 
 /** Profile → Add a coach (design: acCoachesCard, profile-add-coach-*): the coach's code, then which skaters join them. */
-function AddCoach({ family, api, onAdded, onError }: { family: Family; api: FamilyApi; onAdded: Added; onError: (e: unknown) => void }) {
+function AddCoach({ family, api, onAdded, onError }: { family: Family; api: FamilyApi; onAdded: Added; onError: (error: unknown) => void }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [lookup, setLookup] = useState<{ code: string; coach: FoundCoach | null }>();
@@ -225,9 +229,9 @@ function AddCoach({ family, api, onAdded, onError }: { family: Family; api: Fami
     let live = true;
     lookupCoach(code)
       .then((coach) => live && setLookup({ code, coach }))
-      .catch((e: unknown) => {
+      .catch((error: unknown) => {
         if (!live) return;
-        if (e instanceof ApiError && e.status === 404) setLookup({ code, coach: null }); else onError(e);
+        if (error instanceof ApiError && error.status === 404) setLookup({ code, coach: null }); else onError(error);
       });
     return () => { live = false; };
   }, [code, lookup?.code, onError]);
@@ -239,26 +243,27 @@ function AddCoach({ family, api, onAdded, onError }: { family: Family; api: Fami
   const found = code.length === 8 && lookup?.code === code ? lookup.coach : undefined;
   const wrong = code.length === 8 && lookup?.code === code && lookup.coach === null;
   /** This skater's link with the found coach, matched by name: the code lookup gives no ID. */
-  const linkWith = (k: Skater) => (found ? k.coaches.find((x) => x.firstName === found.firstName && x.lastName === found.lastName) : undefined);
-  const chosen = family.skaters.filter((k) => kids.includes(k.studentId) && !linkWith(k));
+  const linkWith = (skater: Skater) => (found ? skater.coaches.find((skaterCoach) => skaterCoach.firstName === found.firstName && skaterCoach.lastName === found.lastName) : undefined);
+  const chosen = family.skaters.filter((skater) => kids.includes(skater.studentId) && !linkWith(skater));
   const err = wrong ? (looksLikeShareCode(typed) ? SHARE_IN_COACH_BOX : WRONG_CODE) : code.length < 8 && looksLikeShareCode(typed) ? SHARE_IN_COACH_BOX : problem || undefined;
   const send = async () => {
     if (!found) return;
     setBusy(true);
     setProblem('');
     try {
-      const f = await api.addCoach({ coachCode: code, studentIds: chosen.map((k) => k.studentId) });
-      onAdded(f, `Sent to Coach ${found.firstName} ${found.lastName}. ${joinNames(chosen.map((k) => firstName(k.name)), 'and')} can book with Coach ${found.firstName} once they approve.`);
+      const updated = await api.addCoach({ coachCode: code, studentIds: chosen.map((skater) => skater.studentId) });
+      onAdded(updated, `Sent to Coach ${found.firstName} ${found.lastName}. ${joinNames(chosen.map((skater) => firstName(skater.name)), 'and')} can book with Coach ${found.firstName} once they approve.`);
       reset();
-    } catch (e) {
-      if (e instanceof ApiError && (e.status === 400 || e.status === 409)) setProblem(e.message); else onError(e);
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 400 || error.status === 409)) setProblem(error.message);
+      else onError(error);
     } finally {
       setBusy(false);
     }
   };
   return (
     <div className="ac-add">
-      <Field label="Coach code" value={typed} onChange={(v) => { setTyped(v); setProblem(''); }} mono placeholder="e.g. K7QM-4X9T" error={err}
+      <Field label="Coach code" value={typed} onChange={(entered) => { setTyped(entered); setProblem(''); }} mono placeholder="e.g. K7QM-4X9T" error={err}
         hint={!found && !err ? 'Every coach has their own code. Ask the new coach for theirs.' : undefined} />
       {found && (
         <>
@@ -266,20 +271,21 @@ function AddCoach({ family, api, onAdded, onError }: { family: Family; api: Fami
           <div className="fieldset">
             <div className="label">Who will skate with Coach {found.firstName}?</div>
             <div className="ac-coachkids">
-              {family.skaters.map((k) => {
-                const st = linkWith(k);
+              {family.skaters.map((skater) => {
+                const st = linkWith(skater);
                 if (st) {
                   return (
-                    <div key={k.studentId} className="check ac-check--done">
-                      <span className="check__text"><span className="check__label">{k.name}</span>
+                    <div key={skater.studentId} className="check ac-check--done">
+                      <span className="check__text"><span className="check__label">{skater.name}</span>
                         <span className="check__sub">{st.status === 'ACTIVE' ? `Already Coach ${found.firstName}’s student` : `Already waiting for Coach ${found.firstName}`}</span></span>
                       <Badge tone={st.status === 'ACTIVE' ? 'success' : 'warning'}>{st.status === 'ACTIVE' ? 'Approved' : 'Waiting'}</Badge>
                     </div>
                   );
                 }
-                return <Check key={k.studentId} label={k.name} checked={kids.includes(k.studentId)}
-                  sub={k.coaches.length ? `Also with ${k.coaches.map((x) => `Coach ${x.firstName}`).join(', ')}` : undefined}
-                  onChange={() => setKids(kids.includes(k.studentId) ? kids.filter((x) => x !== k.studentId) : [...kids, k.studentId])} />;
+                return <Check key={skater.studentId} label={skater.name} checked={kids.includes(skater.studentId)}
+                  sub={skater.coaches.length
+                    ? `Also with ${skater.coaches.map((skaterCoach) => `Coach ${skaterCoach.firstName}`).join(', ')}` : undefined}
+                  onChange={() => setKids(kids.includes(skater.studentId) ? kids.filter((kidId) => kidId !== skater.studentId) : [...kids, skater.studentId])} />;
               })}
             </div>
             <div className="hint">Skater not listed? Add them under Skaters and choose “None of my coaches yet”. They’ll then appear here.</div>

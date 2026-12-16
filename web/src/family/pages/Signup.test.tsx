@@ -12,7 +12,7 @@ let sent: RegistrationBody | undefined;
 
 function serve() {
   sent = undefined;
-  const f = vi.fn((url: string, init?: RequestInit) => {
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     if (url === '/api/client/coach-codes/7K2QM9XT') return json(200, DANA);
     if (url === '/api/client/coach-codes/4R8TWH6C') return json(200, BEN);
     if (url.startsWith('/api/client/coach-codes/')) return json(404, { error: 'NO_COACH', message: 'x' });
@@ -20,8 +20,8 @@ function serve() {
     if (url === '/api/client/registration') { sent = JSON.parse(init!.body as string); return json(201, WAITING); }
     return json(500, {});
   });
-  vi.stubGlobal('fetch', f);
-  return f;
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
 }
 
 beforeEach(() => { sessionStorage.clear(); serve(); });
@@ -30,7 +30,7 @@ afterEach(() => vi.unstubAllGlobals());
 function start(token: string | null = null) {
   const props = { token, onToken: vi.fn(), onDone: vi.fn(), onSignInAgain: vi.fn() };
   const view = render(<Signup {...props} />);
-  return { props, rerender: (t: string) => view.rerender(<Signup {...props} token={t} />) };
+  return { props, rerender: (token: string) => view.rerender(<Signup {...props} token={token} />) };
 }
 
 async function enterCode(code: string) {
@@ -38,7 +38,7 @@ async function enterCode(code: string) {
 }
 
 /** Step 3: Cognito's code (the fake's right one is 123456), which signs the family in. */
-async function verify(props: { onToken: ReturnType<typeof vi.fn> }, rerender: (t: string) => void) {
+async function verify(props: { onToken: ReturnType<typeof vi.fn> }, rerender: (token: string) => void) {
   expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText('Code'), '123456');
   await userEvent.click(screen.getByRole('button', { name: 'Verify email' }));

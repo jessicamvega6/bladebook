@@ -41,11 +41,12 @@ export const TWO_COACHES: Family = {
   ],
 };
 
-export const time = (date: string, startTime: string, o: Partial<TimeDto> = {}): TimeDto => {
-  const m = Number(startTime.slice(0, 2)) * 60 + Number(startTime.slice(3)) + (o.durationMinutes ?? 30);
+export const time = (date: string, startTime: string, overrides: Partial<TimeDto> = {}): TimeDto => {
+  const endMinutes = Number(startTime.slice(0, 2)) * 60 + Number(startTime.slice(3)) + (overrides.durationMinutes ?? 30);
   return {
-    date, startTime, endTime: `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`,
-    durationMinutes: 30, priceMinor: 5000, currency: 'USD', blockSeq: 1, blockName: 'Morning ice', free: true, started: false, ...o,
+    date, startTime,
+    endTime: `${String(Math.floor(endMinutes / 60)).padStart(2, '0')}:${String(endMinutes % 60).padStart(2, '0')}`,
+    durationMinutes: 30, priceMinor: 5000, currency: 'USD', blockSeq: 1, blockName: 'Morning ice', free: true, started: false, ...overrides,
   };
 };
 
