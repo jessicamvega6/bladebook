@@ -1,7 +1,5 @@
 package com.bladebook.core.service;
 
-import com.bladebook.core.domain.PaymentTypes;
-
 import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.data.ClientContext;
 import com.bladebook.core.data.FamilyRepository;
@@ -12,6 +10,7 @@ import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.FamilyAccount;
 import com.bladebook.core.domain.FamilyProfile;
 import com.bladebook.core.domain.FamilyStanding;
+import com.bladebook.core.domain.PaymentTypes;
 import com.bladebook.core.domain.ProfileRules;
 import com.bladebook.core.domain.Skater;
 import com.bladebook.core.domain.SkaterLink;

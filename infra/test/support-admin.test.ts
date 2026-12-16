@@ -38,8 +38,9 @@ describe('support-admin and its change log (Batch 28c)', () => {
 
   test('it records writes only: the support table, archived tickets, and management events', () => {
     const sel = trails(withRole)[0]!.Properties.AdvancedEventSelectors as { FieldSelectors: { Field: string; Equals?: unknown[] }[] }[];
-    assert.equal(sel.length, 3);
-    for (const selector of sel) {
+    assert.equal(sel.length, 4);
+    // An SES send has no readOnly field; every other selector keeps to writes.
+    for (const selector of [sel[0]!, sel[1]!, sel[3]!]) {
       assert.deepEqual(selector.FieldSelectors.find((field) => field.Field === 'readOnly')!.Equals, ['false']);
     }
     assert.match(JSON.stringify(sel[0]), /SupportTable/);
@@ -83,10 +84,36 @@ describe('support-admin and its change log (Batch 28c)', () => {
     assert.ok(!JSON.stringify(policyOf(withRole)).includes('LogBucket'));
   });
 
+  test('the trail records the two support emails\' sends, and no other template\'s (Batch 37)', () => {
+    const sel = trails(withRole)[0]!.Properties.AdvancedEventSelectors as { Name: string; FieldSelectors: { Field: string; Equals?: unknown[] }[] }[];
+    const sends = sel.find((x) => x.Name === 'Support emails sent')!;
+    assert.deepEqual(sends.FieldSelectors.find((f) => f.Field === 'resources.type')!.Equals, ['AWS::SES::Template']);
+    const arns = JSON.stringify(sends.FieldSelectors.find((f) => f.Field === 'resources.ARN')!.Equals);
+    assert.deepEqual(arns.match(/:template\/[\w-]+/g), [':template/support-mfa-confirm', ':template/support-mfa-turned-off']);
+  });
+
+  test('it may send the two support emails and no other, from support@ only (Batch 37)', () => {
+    const statements = Object.values(withRole.app.findResources('AWS::IAM::Policy'))
+      .filter((p) => (p.Properties.Roles as { Ref: string }[]).some((r) => /^SupportAdminRole/.test(r.Ref)))
+      .flatMap((p) => p.Properties.PolicyDocument.Statement as Statement[]);
+    const ses = statements.filter((x) => [x.Action].flat().some((a) => a.startsWith('ses:')));
+    assert.equal(ses.length, 1);
+    assert.equal(ses[0]!.Action, 'ses:SendTemplatedEmail');
+    assert.deepEqual(ses[0]!.Condition, { StringEquals: { 'ses:FromAddress': 'support@dev.bladebook.org' } });
+    assert.deepEqual(JSON.stringify(ses[0]!.Resource).match(/:template\/[\w-]+/g),
+      [':template/support-mfa-confirm', ':template/support-mfa-turned-off']);
+    assert.ok(!JSON.stringify(ses[0]!.Resource).includes('template/*'));
+  });
+
   test('the support script finds what it needs in the stack outputs', () => {
-    for (const name of ['SupportAdminRoleArn', 'SupportTableName', 'TableName', 'ArchiveBucketName', 'UserPoolId']) {
+    for (const name of ['SupportAdminRoleArn', 'SupportTableName', 'TableName', 'ArchiveBucketName', 'UserPoolId',
+      'SupportEmailFrom', 'CoachSiteUrl', 'FamilySiteUrl']) {
       withRole.app.hasOutput(name, {});
     }
+    withRole.app.hasOutput('SupportEmailFrom', { Value: 'support@dev.bladebook.org' });
+    const withMailbox = build(testDev, { supportAdminPermissionSet: 'AdministratorAccess', supportMailbox: 'help@example.com' });
+    withMailbox.app.hasOutput('SupportMailbox', { Value: 'help@example.com' });
+    assert.deepEqual(withRole.app.findOutputs('SupportMailbox'), {});
   });
 
   test('rejects a permission set that isn\'t a name', () => {

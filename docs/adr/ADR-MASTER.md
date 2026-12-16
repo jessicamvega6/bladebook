@@ -1701,6 +1701,10 @@ same coach (held by `LinkedSkater` and the ownership condition).
   `x-bladebook-viewer-ip`, and writes them before any response body. A line is JSON: time,
   request ID, source, role, actor, `relationship` when known, operation, the IDs by kind, and the
   field names. Security events (a family's never-linked ask) are lines too, `security:<what>`.
+  *2026-12-16 (owner, Batch 32b):* a consumer's lines carry its run's correlation ID (§19), the
+  `requestId` from the record's new image, not its Lambda request ID, and a scheduled job's line
+  carries its run's (`<function>:<Lambda request ID>`), so one query finds a request's or run's
+  access-log lines with the rest.
   *2026-11-23 (owner, after a code review):* a consumer or job run that fails part-way still writes
   its line, with the operation ending `:failed` (`StudentChanged:failed`): it may have read the
   fields it names before failing, or none of them. If the line itself can't be written, the run's
