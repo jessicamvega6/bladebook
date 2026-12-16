@@ -111,7 +111,6 @@ There will also be a button the change the reoccuring frequency, you can change 
 
 
 Make note for phase 2
-For phase 2, clicking the lesson slot on the Week view if the booking belongs to the client clicking will give the option to cancel, also have cancel confirmation)
 For phase 2, on coach registration & profile, have a checkbox to indicate if the coach has a late cancelation fee. And if the couch does have one then that note is changed from 'may' to 'will'
   *ADR-009 decision 3 sketched the same: "Phase 2: a checkbox on the coach profile declaring that they charge a late
   fee, which changes the client-facing wording from 'may incur' to 'will incur.'" Superseded 2026-08-30 by ADR-015: the

@@ -224,10 +224,13 @@ temporary schedule is no longer a named thing that can be deleted as a unit. See
 emptied. An empty `blocks` list means "no lessons"; absence means "whatever the default
 says." These are different states and the editor must not conflate them.
 
-### 3. Both the coach and the client get a monthly calendar and a week view
+### 3. Both the coach and the client get a monthly calendar; the coach also gets a week view
 
-Both apps show a month grid and a Sunday-to-Saturday week view with previous and next (product
-content — the family's calendar is in `FeatureDecriptions/Bookings:`, the coach's in
+*Amended 2026-11-11 by the owner (recorded 2026-12-16): the family opens a day from the month, and
+the day view's strip shows its week.*
+
+Both apps show a month grid with previous and next, and the coach's also has a Sunday-to-Saturday
+week view (product content — the family's calendar is in `FeatureDecriptions/Bookings:`, the coach's in
 `FeatureDecriptions/Coach Dashboard on website.md`; what each screen shows and where a click goes
 moved there on 2026-11-08). This decision records the reads behind them.
 
@@ -240,11 +243,12 @@ Query PK = COACH#<coachId>,
 
 The returned items *are* the marks. Nothing is computed to render the month.
 
-**Week view** — Sunday through Saturday. Days inside the week resolve independently under
-decision 2, so one week can mix days from the default and days from overrides (the owner's worked
-example moved to `FeatureDecriptions/Bookings:` on 2026-11-08).
+**A week** (the coach's week view, and the week strip on the family's day view) — Sunday through
+Saturday. Days inside the week resolve independently under decision 2, so one week can mix days
+from the default and days from overrides (the owner's worked example moved to
+`FeatureDecriptions/Bookings:` on 2026-11-08).
 
-The week view is three reads:
+A week is three reads:
 
 1. `GetItem` the default schedule.
 2. `Query` date overrides between that Sunday and Saturday.
@@ -686,7 +690,7 @@ Partial failure must leave a coherent record, because the record is the point.
 editor "the largest piece of MVP UI" when it was a per-weekday block editor. It is now
 that, plus a per-date range editor, plus a month grid, plus a week view with
 navigation, plus a preview-and-confirm dialog, plus a cancellation history view. The
-client app gets the month grid and week view too. Feature #2 in §10 needs re-estimating
+client app gets the month grid too. Feature #2 in §10 needs re-estimating
 a second time.
 
 **Booking volume grows by roughly an order of magnitude.** Open-ended booking plus

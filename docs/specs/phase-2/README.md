@@ -12,7 +12,8 @@ not designed.
 *Updated 2026-12-16:* Batch 34 (the family Payments page, 2026-12-03) and Batch 36 (late
 cancellations charged at the seat price and the coach's Cancelled tab, 2026-12-06) brought some of
 this work into the Minimum Viable Product (MVP). `missed-lesson-fee` and `cancellation-history` were
-cut down to what's still Phase 2; two specs are listed under "Superseded or withdrawn" below.
+cut down to what's still Phase 2; one is listed under "Superseded" below, and one, which no longer
+applied, was deleted.
 
 **Readiness** says how much of a spec is decided:
 - **Ready**: the behaviour is decided, and the open questions are details.
@@ -65,14 +66,13 @@ cut down to what's still Phase 2; two specs are listed under "Superseded or with
 **Total:** 214 scenarios and 197 open questions across 23 specs (252, 210 and 25 before the
 2026-12-16 update).
 
-## Superseded or withdrawn
+## Superseded
 
 Kept for reference; not to be built from.
 
 | Spec | Why |
 |---|---|
 | [family-unpaid-history](family-unpaid-history.md) | Superseded: the family Payments page is MVP (Batch 34, `FeatureDecriptions/Family Pay Buttons.md`, 2026-12-03) |
-| [family-cancel-from-week-view](family-cancel-from-week-view.md) | Withdrawn 2026-12-16: families have only a day view with a week strip since 2026-11-11, and cancel from My bookings |
 
 ## Where the sources disagree
 
@@ -112,10 +112,7 @@ find, and lists the disagreement under its open questions.
     "Also coached by" needs, though ADR-025 decision 4 says the function already has it.
 14. **Share codes.** They "never change" (`ADR-026:91`, `:285`; `ClientProfileView:29-30`), but
     the suggested fix for G16 is rotatable share codes (`ADR-033:203`, `Open-Pending:202`).
-15. **The family's week view.** `cancelation.md:107`, `architecture.md:2616` and `Bookings::46`
-    give families a week view. Since 2026-11-11 they have only a day view with a week strip
-    (`Bookings::50`). *2026-12-16: `family-cancel-from-week-view` withdrawn and struck from
-    `architecture.md` §10; the other mentions are still to be tidied.*
+15. *Removed 2026-12-16; settled.*
 16. **Shared-lesson invitation emails.** One email per invitation listing every date
     (`Schedule lesson split:59`, G-38), against a Phase 2 warning sent for each lesson in the
     same file.
