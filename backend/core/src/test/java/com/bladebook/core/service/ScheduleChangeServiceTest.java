@@ -52,8 +52,8 @@ class ScheduleChangeServiceTest {
         ScheduleTestSupport.signUp(coaches, ctx);
     }
 
-    private List<LessonTime> on(LocalDate d) {
-        return repo.lessonTimes(ctx, d, d);
+    private List<LessonTime> on(LocalDate date) {
+        return repo.lessonTimes(ctx, date, date);
     }
 
     @org.junit.jupiter.api.AfterEach
@@ -61,10 +61,11 @@ class ScheduleChangeServiceTest {
         WriteRaces.clear();
     }
 
-    private void deleteLesson(LocalDate d, int hour, int minute) {
-        f.clients.forSetup().deleteItem(b -> b.tableName(f.table).key(java.util.Map.of(
+    private void deleteLesson(LocalDate date, int hour, int minute) {
+        f.clients.forSetup().deleteItem(request -> request.tableName(f.table).key(java.util.Map.of(
                 "PK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS(ctx.partitionKey()),
-                "SK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS(LessonTime.key(d, LocalTime.of(hour, minute))))));
+                "SK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS(
+                        LessonTime.key(date, LocalTime.of(hour, minute))))));
     }
 
     // ---------------------------------------------------------------- the roller racing a schedule change
@@ -73,9 +74,9 @@ class ScheduleChangeServiceTest {
     void theRollerNeverPutsBackATimeAWeeklyChangeJustRemoved() {
         schedules.save(ctx, 0, List.of(mondayMornings(5000)));
         change.apply(ctx);
-        LocalDate d = TODAY.plusDays(14);
-        deleteLesson(d, 7, 0);
-        deleteLesson(d, 7, 30); // missing, so the roller plans to add them
+        LocalDate date = TODAY.plusDays(14);
+        deleteLesson(date, 7, 0);
+        deleteLesson(date, 7, 30); // missing, so the roller plans to add them
         // Between the roller's read and its write, the coach cuts Mondays to one hour at 6:00 and the change runs.
         WriteRaces.beforeNextWrites(() -> {
             schedules.save(ctx, 1, List.of(days(1, EnumSet.of(DayOfWeek.MONDAY), 6, 7)));
@@ -84,20 +85,22 @@ class ScheduleChangeServiceTest {
 
         change.roll(ctx, TODAY.plusDays(1));
 
-        assertThat(on(d)).extracting(LessonTime::startTime).containsExactly(LocalTime.of(6, 0));
+        assertThat(on(date)).extracting(LessonTime::startTime).containsExactly(LocalTime.of(6, 0));
     }
 
     @Test
     void theRollerNeverPutsBackATimeADatedChangeJustRemoved() {
         schedules.save(ctx, 0, List.of(mondayMornings(5000)));
-        LocalDate d = TODAY.plusDays(15); // a Tuesday: only the special schedule makes lessons on it
+        LocalDate date = TODAY.plusDays(15); // a Tuesday: only the special schedule makes lessons on it
         com.bladebook.core.domain.TempSchedule camp = new com.bladebook.core.domain.TempSchedule(UUID.randomUUID().toString(),
-                com.bladebook.core.domain.TempSchedule.Kind.SPECIAL, "Camp", d, d, List.of(days(1, java.util.Set.of(), 9, 11)), java.util.Map.of());
+                com.bladebook.core.domain.TempSchedule.Kind.SPECIAL, "Camp", date, date, List.of(days(1, java.util.Set.of(), 9, 11)),
+                java.util.Map.of());
         repo.saveTemp(ctx, camp, null);
         change.apply(ctx);
-        deleteLesson(d, 10, 0);
+        deleteLesson(date, 10, 0);
         com.bladebook.core.domain.TempSchedule shorter = new com.bladebook.core.domain.TempSchedule(camp.tempId(),
-                com.bladebook.core.domain.TempSchedule.Kind.SPECIAL, "Camp", d, d, List.of(days(1, java.util.Set.of(), 9, 10)), java.util.Map.of());
+                com.bladebook.core.domain.TempSchedule.Kind.SPECIAL, "Camp", date, date, List.of(days(1, java.util.Set.of(), 9, 10)),
+                java.util.Map.of());
         WriteRaces.beforeNextWrites(() -> {
             repo.saveTemp(ctx, shorter, camp);
             change.apply(ctx);
@@ -105,24 +108,24 @@ class ScheduleChangeServiceTest {
 
         change.roll(ctx, TODAY.plusDays(1));
 
-        assertThat(on(d)).extracting(LessonTime::startTime).allMatch(t -> t.isBefore(LocalTime.of(10, 0)));
+        assertThat(on(date)).extracting(LessonTime::startTime).allMatch(time -> time.isBefore(LocalTime.of(10, 0)));
     }
 
     @Test
     void theRollerStillAddsWhatIsMissingWhenNothingChanged() {
         schedules.save(ctx, 0, List.of(mondayMornings(5000)));
         change.apply(ctx);
-        LocalDate d = TODAY.plusDays(14);
+        LocalDate date = TODAY.plusDays(14);
         LocalDate camp = TODAY.plusDays(15); // under a special schedule
         repo.saveTemp(ctx, new com.bladebook.core.domain.TempSchedule(UUID.randomUUID().toString(),
                 com.bladebook.core.domain.TempSchedule.Kind.SPECIAL, "Camp", camp, camp, List.of(days(1, java.util.Set.of(), 9, 11)),
                 java.util.Map.of()), null);
         change.apply(ctx);
-        deleteLesson(d, 7, 0);
+        deleteLesson(date, 7, 0);
         deleteLesson(camp, 10, 0);
 
         assertThat(change.roll(ctx, TODAY.plusDays(1))).isEqualTo(2);
-        assertThat(on(d)).hasSize(4);
+        assertThat(on(date)).hasSize(4);
         assertThat(on(camp)).hasSize(2);
     }
 
@@ -130,7 +133,7 @@ class ScheduleChangeServiceTest {
     void theFirstSaveMakesLessonTimesFromNowToTheEndOfTheWindowPlusTwelveMonths() {
         schedules.save(ctx, 0, List.of(mondayMornings(5000)));
 
-        ScheduleChangeService.Result r = change.apply(ctx);
+        ScheduleChangeService.Result result = change.apply(ctx);
 
         // Today's 6:00 has started; 6:30, 7:00 and 7:30 are still ahead.
         assertThat(on(TODAY)).extracting(LessonTime::startTime)
@@ -138,14 +141,14 @@ class ScheduleChangeServiceTest {
         assertThat(on(LocalDate.of(2028, 1, 31))).hasSize(4);           // the last day kept is a Monday
         assertThat(repo.lessonTimes(ctx, LAST.plusDays(1), LAST.plusDays(40))).isEmpty();
         int mondays = repo.lessonTimes(ctx, TODAY, LAST).size();
-        assertThat(r.added()).isEqualTo(mondays);
+        assertThat(result.added()).isEqualTo(mondays);
         assertThat(mondays).isEqualTo(3 + 64 * 4);                     // today, then 64 more Mondays
-        LessonTime t = on(TODAY).get(0);
-        assertThat(t.lessonStatus()).isEqualTo(LessonTime.Status.OPEN);
-        assertThat(t.coachTz()).isEqualTo("America/Chicago");
-        assertThat(t.currency()).isEqualTo("USD");
-        assertThat(t.requiredNoticeHours()).isEqualTo(24);
-        assertThat(t.scheduleVersion()).isEqualTo(1);
+        LessonTime lesson = on(TODAY).get(0);
+        assertThat(lesson.lessonStatus()).isEqualTo(LessonTime.Status.OPEN);
+        assertThat(lesson.coachTz()).isEqualTo("America/Chicago");
+        assertThat(lesson.currency()).isEqualTo("USD");
+        assertThat(lesson.requiredNoticeHours()).isEqualTo(24);
+        assertThat(lesson.scheduleVersion()).isEqualTo(1);
     }
 
     @Test
@@ -168,7 +171,7 @@ class ScheduleChangeServiceTest {
                 new com.bladebook.core.domain.BlockTemplate(1, "Morning ice", LocalTime.of(6, 0), LocalTime.of(7, 0), 30, 4000, 1,
                         com.bladebook.core.domain.IceType.BFSC_FREESTYLE, EnumSet.of(DayOfWeek.MONDAY), java.util.Map.of()),
                 days(2, EnumSet.of(DayOfWeek.WEDNESDAY), 15, 17)));
-        ScheduleChangeService.Result r = change.apply(ctx);
+        ScheduleChangeService.Result result = change.apply(ctx);
 
         LocalDate nextMonday = TODAY.plusDays(7);
         assertThat(on(nextMonday)).extracting(LessonTime::startTime, LessonTime::priceMinor, LessonTime::scheduleVersion)
@@ -176,9 +179,9 @@ class ScheduleChangeServiceTest {
                         org.assertj.core.groups.Tuple.tuple(LocalTime.of(6, 30), 4000, 2L));
         assertThat(on(TODAY.plusDays(2))).extracting(LessonTime::startTime)
                 .containsExactly(LocalTime.of(15, 0), LocalTime.of(16, 0));
-        assertThat(r.removed()).isGreaterThan(0);
-        assertThat(r.replaced()).isGreaterThan(0);
-        assertThat(r.added()).isGreaterThan(0);
+        assertThat(result.removed()).isGreaterThan(0);
+        assertThat(result.replaced()).isGreaterThan(0);
+        assertThat(result.added()).isGreaterThan(0);
     }
 
     @Test
@@ -212,6 +215,7 @@ class ScheduleChangeServiceTest {
     @Test
     void aCoachWhoHasntFinishedSignUpIsNotFound() {
         assertThatThrownBy(() -> change.apply(new AccessContext(UUID.randomUUID().toString())))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.reason()).isEqualTo(DomainException.Reason.NOT_FOUND));
+                .isInstanceOfSatisfying(DomainException.class,
+                        error -> assertThat(error.reason()).isEqualTo(DomainException.Reason.NOT_FOUND));
     }
 }

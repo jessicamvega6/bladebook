@@ -52,12 +52,12 @@ class SupportServiceTest {
 
         assertThat(saved()).isEqualTo(1);
         assertThat(sent).hasSize(1);
-        Email e = sent.get(0);
-        assertThat(e.template()).isEqualTo("support-ticket");
-        assertThat(e.to()).isEqualTo("support@example.org");
-        assertThat(e.fromName()).isEqualTo("BladeBook Support");
-        assertThat(e.replyTo()).isNull();
-        assertThat(e.data()).containsEntry("side", "coach").containsEntry("ticketId", "t-1")
+        Email email = sent.get(0);
+        assertThat(email.template()).isEqualTo("support-ticket");
+        assertThat(email.to()).isEqualTo("support@example.org");
+        assertThat(email.fromName()).isEqualTo("BladeBook Support");
+        assertThat(email.replyTo()).isNull();
+        assertThat(email.data()).containsEntry("side", "coach").containsEntry("ticketId", "t-1")
                 .containsEntry("sentAt", "Mon, Dec 7, 2026 at 7:05 PM UTC").containsEntry("name", "Dana Whitfield")
                 .containsEntry("email", "dana@example.com").containsEntry("memberLabel", "One student")
                 .containsEntry("memberName", "Mia Chen").containsEntry("countLabel", "How many students")
@@ -80,8 +80,8 @@ class SupportServiceTest {
 
     @Test
     void anEmailThatFailsStillLeavesTheTicketAndTheSameAnswer() {
-        SupportTicket t = service(Mailer.none("test"), "support@example.org").open(SupportTicket.Side.COACH, COACH_FORM);
-        assertThat(t.ticketId()).isEqualTo("t-1");
+        SupportTicket ticket = service(Mailer.none("test"), "support@example.org").open(SupportTicket.Side.COACH, COACH_FORM);
+        assertThat(ticket.ticketId()).isEqualTo("t-1");
         assertThat(saved()).isEqualTo(1);
     }
 

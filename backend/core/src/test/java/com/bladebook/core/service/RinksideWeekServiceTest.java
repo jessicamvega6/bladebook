@@ -92,7 +92,7 @@ class RinksideWeekServiceTest {
         rossi = FamilyTestSupport.newFamily();
         t.registration.register(rossi, "gina@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
                 FamilyTestSupport.kid("Mia Rossi", DANA_CODE)));
-        t.studentRepo.list(dana).forEach(r -> t.links.approved(t.studentRepo.approve(dana, r.studentId())));
+        t.studentRepo.list(dana).forEach(student -> t.links.approved(t.studentRepo.approve(dana, student.studentId())));
         ava = id(park, "Ava Park");
         jack = id(park, "Jack Park");
         mia = id(rossi, "Mia Rossi");
@@ -105,7 +105,7 @@ class RinksideWeekServiceTest {
     }
 
     private String id(ClientContext family, String name) {
-        return t.familyService.view(family).skaters().stream().filter(s -> s.name().equals(name)).findFirst().orElseThrow().studentId();
+        return t.familyService.view(family).skaters().stream().filter(skater -> skater.name().equals(name)).findFirst().orElseThrow().studentId();
     }
 
     private void book(ClientContext family, String studentId, LocalDate date, String time) {
@@ -113,24 +113,25 @@ class RinksideWeekServiceTest {
                 List.of(new BookingRequest.PickInput(date.toString(), time))));
     }
 
-    private static WeekDay day(RinkWeek w, LocalDate date) {
-        return w.days().stream().filter(d -> d.date().equals(date)).findFirst().orElseThrow();
+    private static WeekDay day(RinkWeek week, LocalDate date) {
+        return week.days().stream().filter(day -> day.date().equals(date)).findFirst().orElseThrow();
     }
 
     private LessonTime.Status status(LocalDate date, String time) {
-        return scheduleRepo.lessonTimes(dana, date, date).stream().filter(l -> l.startTime().equals(LocalTime.parse(time)))
+        return scheduleRepo.lessonTimes(dana, date, date).stream()
+                .filter(lessonTime -> lessonTime.startTime().equals(LocalTime.parse(time)))
                 .findFirst().orElseThrow().lessonStatus();
     }
 
     @Test
     void theWeekRunsFromTodayToSaturdayInTheCoachsTimeZone() {
-        RinkWeek w = service.week(dana);
+        RinkWeek week = service.week(dana);
 
-        assertThat(w.coachTimezone()).isEqualTo("America/Chicago");
-        assertThat(w.today()).isEqualTo(MONDAY);
-        assertThat(w.now()).isEqualTo(LocalTime.of(6, 40));
-        assertThat(w.weekStart()).isEqualTo(SUNDAY);
-        assertThat(w.days()).extracting(WeekDay::date).containsExactly(MONDAY, MONDAY.plusDays(1), WEDNESDAY,
+        assertThat(week.coachTimezone()).isEqualTo("America/Chicago");
+        assertThat(week.today()).isEqualTo(MONDAY);
+        assertThat(week.now()).isEqualTo(LocalTime.of(6, 40));
+        assertThat(week.weekStart()).isEqualTo(SUNDAY);
+        assertThat(week.days()).extracting(WeekDay::date).containsExactly(MONDAY, MONDAY.plusDays(1), WEDNESDAY,
                 MONDAY.plusDays(3), MONDAY.plusDays(4), MONDAY.plusDays(5));
     }
 
@@ -141,10 +142,10 @@ class RinksideWeekServiceTest {
         assertThat(monday.lessons()).extracting(WeekLesson::startTime).containsExactly(LocalTime.of(7, 0));
         WeekLesson seven = monday.lessons().get(0);
         assertThat(seven.durationMinutes()).isEqualTo(30);
-        assertThat(seven.skaters()).singleElement().satisfies(s -> {
-            assertThat(s.studentId()).isEqualTo(mia);
-            assertThat(s.shortName()).isEqualTo("Mia R.");
-            assertThat(s.familyName()).isNotBlank();
+        assertThat(seven.skaters()).singleElement().satisfies(skater -> {
+            assertThat(skater.studentId()).isEqualTo(mia);
+            assertThat(skater.shortName()).isEqualTo("Mia R.");
+            assertThat(skater.familyName()).isNotBlank();
         });
         assertThat(monday.started()).isEqualTo(2);                       // Ava's 6:00 and Jack's 6:30
         assertThat(monday.open()).extracting(RinksideWeekService.OpenTime::startTime).containsExactly(LocalTime.of(7, 30));
@@ -152,13 +153,13 @@ class RinksideWeekServiceTest {
 
     @Test
     void laterDaysListEveryBookedLessonAndEveryOpenTime() {
-        RinkWeek w = service.week(dana);
-        WeekDay wednesday = day(w, WEDNESDAY);
+        RinkWeek week = service.week(dana);
+        WeekDay wednesday = day(week, WEDNESDAY);
 
         assertThat(wednesday.lessons()).extracting(WeekLesson::startTime).containsExactly(LocalTime.of(6, 0), LocalTime.of(7, 30));
         assertThat(wednesday.started()).isZero();
         assertThat(wednesday.open()).extracting(RinksideWeekService.OpenTime::startTime).containsExactly(LocalTime.of(6, 30), LocalTime.of(7, 0));
-        WeekDay tuesday = day(w, MONDAY.plusDays(1));
+        WeekDay tuesday = day(week, MONDAY.plusDays(1));
         assertThat(tuesday.lessons()).isEmpty();
         assertThat(tuesday.open()).isEmpty();
         assertThat(tuesday.started()).isZero();
@@ -170,7 +171,7 @@ class RinksideWeekServiceTest {
         WeekDay wednesday = day(service.week(dana), WEDNESDAY);
 
         String avaFamily = wednesday.lessons().get(0).skaters().get(0).familyId();
-        String jackFamily = wednesday.lessons().stream().filter(l -> l.startTime().equals(LocalTime.of(7, 0))).findFirst().orElseThrow()
+        String jackFamily = wednesday.lessons().stream().filter(lesson -> lesson.startTime().equals(LocalTime.of(7, 0))).findFirst().orElseThrow()
                 .skaters().get(0).familyId();
         assertThat(avaFamily).isEqualTo(jackFamily).isNotBlank();
     }
@@ -204,9 +205,9 @@ class RinksideWeekServiceTest {
     @Test
     void onSundayTheWeekIsAllSevenDays() {
         now.set(Instant.parse("2026-11-15T15:00:00Z"));
-        RinkWeek w = service.week(dana);
-        assertThat(w.weekStart()).isEqualTo(SUNDAY);
-        assertThat(w.days()).hasSize(7);
+        RinkWeek week = service.week(dana);
+        assertThat(week.weekStart()).isEqualTo(SUNDAY);
+        assertThat(week.days()).hasSize(7);
     }
 
     @Test
@@ -219,14 +220,14 @@ class RinksideWeekServiceTest {
 
     @Test
     void oneLessonFromTheWeekIsALessonBatch() {
-        CoachCancelService.Result r = cancels.cancel(dana, CoachCancelRequest.parse("LESSON", List.of(
+        CoachCancelService.Result result = cancels.cancel(dana, CoachCancelRequest.parse("LESSON", List.of(
                 new PickInput(WEDNESDAY.toString(), "07:30", "HOLD")), null));
 
-        assertThat(r).isEqualTo(new CoachCancelService.Result(1, 1, 0, 1, 0));
+        assertThat(result).isEqualTo(new CoachCancelService.Result(1, 1, 0, 1, 0));
         assertThat(status(WEDNESDAY, "07:30")).isEqualTo(LessonTime.Status.HELD);
-        assertThat(cancelRepo.batches(dana)).singleElement().satisfies(b -> {
-            assertThat(b.batchSource()).isEqualTo(ChangeBatch.Source.LESSON);
-            assertThat(b.cancelledBy()).isEqualTo(ChangeBatch.By.COACH);
+        assertThat(cancelRepo.batches(dana)).singleElement().satisfies(batch -> {
+            assertThat(batch.batchSource()).isEqualTo(ChangeBatch.Source.LESSON);
+            assertThat(batch.cancelledBy()).isEqualTo(ChangeBatch.By.COACH);
         });
         assertThat(day(service.week(dana), WEDNESDAY).lessons()).extracting(WeekLesson::startTime).containsExactly(LocalTime.of(6, 0));
     }
@@ -235,47 +236,48 @@ class RinksideWeekServiceTest {
     void aWholeDayIsTimeOffInOneDayBatch() {
         // No release-or-hold for a day (owner, 2026-11-18, I24): it's time off, so its times leave the booking page.
         WeekDay wednesday = day(service.week(dana), WEDNESDAY);
-        CoachCancelService.Result r = cancels.cancel(dana, CoachCancelRequest.parse("DAY", wednesday.lessons().stream()
-                .map(l -> new PickInput(l.date().toString(), l.startTime().toString(), null)).toList(), null));
+        CoachCancelService.Result result = cancels.cancel(dana, CoachCancelRequest.parse("DAY", wednesday.lessons().stream()
+                .map(lesson -> new PickInput(lesson.date().toString(), lesson.startTime().toString(), null)).toList(), null));
 
-        assertThat(r).isEqualTo(new CoachCancelService.Result(2, 0, 0, 2, 0));
+        assertThat(result).isEqualTo(new CoachCancelService.Result(2, 0, 0, 2, 0));
         assertThat(scheduleRepo.lessonTimes(dana, WEDNESDAY, WEDNESDAY)).isEmpty();
-        assertThat(cancelRepo.batches(dana)).singleElement().satisfies(b -> {
-            assertThat(b.batchSource()).isEqualTo(ChangeBatch.Source.DAY);
-            assertThat(b.affectedFrom()).isEqualTo(WEDNESDAY);
-            assertThat(b.affectedTo()).isEqualTo(WEDNESDAY);
-            assertThat(b.lessonCount()).isEqualTo(2);
-            assertThat(b.clientCount()).isEqualTo(2);
+        assertThat(cancelRepo.batches(dana)).singleElement().satisfies(batch -> {
+            assertThat(batch.batchSource()).isEqualTo(ChangeBatch.Source.DAY);
+            assertThat(batch.affectedFrom()).isEqualTo(WEDNESDAY);
+            assertThat(batch.affectedTo()).isEqualTo(WEDNESDAY);
+            assertThat(batch.lessonCount()).isEqualTo(2);
+            assertThat(batch.clientCount()).isEqualTo(2);
         });
     }
 
     @Test
     void todaysWholeDayLeavesALessonThatStartedMeanwhileAndCountsIt() {
-        CoachCancelService.Result r = cancels.cancel(dana, CoachCancelRequest.parse("DAY", List.of(
+        CoachCancelService.Result result = cancels.cancel(dana, CoachCancelRequest.parse("DAY", List.of(
                 new PickInput(MONDAY.toString(), "06:30", null),
                 new PickInput(MONDAY.toString(), "07:00", null)), null));
 
-        assertThat(r.cancelled()).isEqualTo(1); // the one that started is left out of the time off's batch
+        assertThat(result.cancelled()).isEqualTo(1); // the one that started is left out of the time off's batch
         assertThat(status(MONDAY, "06:30")).isEqualTo(LessonTime.Status.BOOKED);
     }
 
     @Test
     void afterCancelRestOfWeekTheTabHasNothingLeftToCancel() {
         RinkWeek before = service.week(dana);
-        int lessons = before.days().stream().mapToInt(d -> d.lessons().size()).sum();
-        int open = before.days().stream().mapToInt(d -> d.open().size()).sum();
+        int lessons = before.days().stream().mapToInt(day -> day.lessons().size()).sum();
+        int open = before.days().stream().mapToInt(day -> day.open().size()).sum();
 
-        CoachCancelService.Result r = cancels.cancel(dana, CoachCancelRequest.parse("WEEK", null, before.weekStart().toString()));
+        CoachCancelService.Result result = cancels.cancel(dana,
+                CoachCancelRequest.parse("WEEK", null, before.weekStart().toString()));
 
         // What the tab showed is exactly what the whole-week cancel closed (S8).
-        assertThat(r.cancelled()).isEqualTo(lessons);
-        assertThat(r.held()).isZero(); // time off: nothing is held, the times are gone (I24)
-        assertThat(r.openHeld()).isZero();
+        assertThat(result.cancelled()).isEqualTo(lessons);
+        assertThat(result.held()).isZero(); // time off: nothing is held, the times are gone (I24)
+        assertThat(result.openHeld()).isZero();
         assertThat(open).isPositive();
         RinkWeek after = service.week(dana);
-        assertThat(after.days()).allSatisfy(d -> {
-            assertThat(d.lessons()).isEmpty();
-            assertThat(d.open()).isEmpty();
+        assertThat(after.days()).allSatisfy(day -> {
+            assertThat(day.lessons()).isEmpty();
+            assertThat(day.open()).isEmpty();
         });
         assertThat(day(after, MONDAY).started()).isEqualTo(2);
     }

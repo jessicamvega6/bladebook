@@ -93,7 +93,7 @@ class ScheduleChangeBookedTest {
         t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE), FamilyTestSupport.kid("Ava Park", DANA_CODE)));
         rossi = FamilyTestSupport.newFamily();
         t.registration.register(rossi, "gina@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE), FamilyTestSupport.kid("Mia Rossi", DANA_CODE)));
-        t.studentRepo.list(dana).forEach(r -> t.links.approved(t.studentRepo.approve(dana, r.studentId())));
+        t.studentRepo.list(dana).forEach(student -> t.links.approved(t.studentRepo.approve(dana, student.studentId())));
         ava = t.familyService.view(park).skaters().get(0).studentId();
         mia = t.familyService.view(rossi).skaters().get(0).studentId();
         book(park, ava, MONDAY, "06:00");
@@ -106,13 +106,14 @@ class ScheduleChangeBookedTest {
         WriteRaces.clear();
     }
 
-    private void book(ClientContext family, String studentId, LocalDate d, String time) {
+    private void book(ClientContext family, String studentId, LocalDate date, String time) {
         booking.book(family, BookingRequest.parse(dana.coachId(), studentId, UUID.randomUUID().toString(),
-                List.of(new BookingRequest.PickInput(d.toString(), time))));
+                List.of(new BookingRequest.PickInput(date.toString(), time))));
     }
 
-    private LessonTime at(LocalDate d, String time) {
-        return repo.lessonTimes(dana, d, d).stream().filter(l -> l.startTime().equals(LocalTime.parse(time))).findFirst().orElse(null);
+    private LessonTime at(LocalDate date, String time) {
+        return repo.lessonTimes(dana, date, date).stream()
+                .filter(lessonTime -> lessonTime.startTime().equals(LocalTime.parse(time))).findFirst().orElse(null);
     }
 
     /** Monday mornings, but only 6:00 to 7:00 now: the 7:00 and 7:30 are dropped. */
@@ -123,15 +124,16 @@ class ScheduleChangeBookedTest {
 
     @Test
     void theWeeklyPreviewListsWhatItCancelsAndReprices() {
-        ScheduleChangeService.Preview p = change.previewWeekly(dana, List.of(shorter(6000)));
+        ScheduleChangeService.Preview preview = change.previewWeekly(dana, List.of(shorter(6000)));
 
-        assertThat(p.cancel()).extracting(i -> i.date() + " " + i.startTime()).contains("2026-11-16 07:00");
-        assertThat(p.cancel()).allSatisfy(i -> assertThat(i.skaters()).extracting(ScheduleChangeService.Who::name).containsExactly("Mia R."));
-        assertThat(p.reprice()).extracting(i -> i.date() + " " + i.startTime() + " " + i.newPriceMinor())
+        assertThat(preview.cancel()).extracting(lesson -> lesson.date() + " " + lesson.startTime()).contains("2026-11-16 07:00");
+        assertThat(preview.cancel()).allSatisfy(lesson -> assertThat(lesson.skaters())
+                .extracting(ScheduleChangeService.Who::name).containsExactly("Mia R."));
+        assertThat(preview.reprice()).extracting(lesson -> lesson.date() + " " + lesson.startTime() + " " + lesson.newPriceMinor())
                 .containsExactly("2026-11-16 06:00 6000", "2026-11-23 06:00 6000");
-        assertThat(p.kept()).isEmpty();
-        assertThat(p.families()).isEqualTo(2);
-        assertThat(p.big()).isEmpty();
+        assertThat(preview.kept()).isEmpty();
+        assertThat(preview.families()).isEqualTo(2);
+        assertThat(preview.big()).isEmpty();
         // Nothing is written by a preview.
         assertThat(at(MONDAY, "07:00").lessonStatus()).isEqualTo(LessonTime.Status.BOOKED);
     }
@@ -140,8 +142,8 @@ class ScheduleChangeBookedTest {
     void anIncreaseInsideTheNoticePeriodIsListedAsKeptAndABigCutWarns() {
         now.set(Instant.parse("2026-11-15T13:00:00Z")); // Sunday 7 AM: Monday's 6:00 is 23 hours away
         ScheduleChangeService.Preview up = change.previewWeekly(dana, List.of(mondayMornings(6000)));
-        assertThat(up.kept()).extracting(i -> i.date().toString()).containsExactly("2026-11-16", "2026-11-16");
-        assertThat(up.reprice()).extracting(i -> i.date().toString()).containsExactly("2026-11-23");
+        assertThat(up.kept()).extracting(lesson -> lesson.date().toString()).containsExactly("2026-11-16", "2026-11-16");
+        assertThat(up.reprice()).extracting(lesson -> lesson.date().toString()).containsExactly("2026-11-23");
 
         ScheduleChangeService.Preview cut = change.previewWeekly(dana, List.of(mondayMornings(500)));
         assertThat(cut.big()).containsExactly(new PriceChange(1, "Morning ice", 5000, 500));
@@ -152,31 +154,31 @@ class ScheduleChangeBookedTest {
     void savingCancelsAndRepricesThroughAPlannedBatch() {
         now.set(Instant.parse("2026-11-11T15:00:00Z"));
         schedules.save(dana, 1, List.of(shorter(6000)));
-        ScheduleChangeService.Result r = change.apply(dana);
+        ScheduleChangeService.Result result = change.apply(dana);
 
-        assertThat(r.cancelled()).isEqualTo(1);
-        assertThat(r.repriced()).isEqualTo(2);
-        assertThat(r.families()).isEqualTo(2);
+        assertThat(result.cancelled()).isEqualTo(1);
+        assertThat(result.repriced()).isEqualTo(2);
+        assertThat(result.families()).isEqualTo(2);
         assertThat(at(MONDAY, "07:00")).isNull();
         assertThat(at(MONDAY, "06:00").priceMinor()).isEqualTo(6000);
         assertThat(at(MONDAY, "06:00").lessonStatus()).isEqualTo(LessonTime.Status.BOOKED);
-        assertThat(repo.seats(dana, MONDAY, MONDAY)).extracting(s -> s.studentId()).containsExactly(ava);
+        assertThat(repo.seats(dana, MONDAY, MONDAY)).extracting(seat -> seat.studentId()).containsExactly(ava);
 
-        ChangeBatch b = cancels.batches(dana).get(0);
-        assertThat(b.batchSource()).isEqualTo(ChangeBatch.Source.DEFAULT);
-        assertThat(b.cancelledBy()).isEqualTo(ChangeBatch.By.SCHEDULE_CHANGE);
-        assertThat(b.executionStatus()).isEqualTo(ChangeBatch.Execution.EXECUTED);
-        assertThat(b.lessonCount()).isEqualTo(3);
-        assertThat(b.clientCount()).isEqualTo(2);
-        assertThat(b.affectedFrom()).isEqualTo(MONDAY);
-        assertThat(b.affectedTo()).isEqualTo(NEXT_MONDAY);   // the furthest re-priced lesson
+        ChangeBatch batch = cancels.batches(dana).get(0);
+        assertThat(batch.batchSource()).isEqualTo(ChangeBatch.Source.DEFAULT);
+        assertThat(batch.cancelledBy()).isEqualTo(ChangeBatch.By.SCHEDULE_CHANGE);
+        assertThat(batch.executionStatus()).isEqualTo(ChangeBatch.Execution.EXECUTED);
+        assertThat(batch.lessonCount()).isEqualTo(3);
+        assertThat(batch.clientCount()).isEqualTo(2);
+        assertThat(batch.affectedFrom()).isEqualTo(MONDAY);
+        assertThat(batch.affectedTo()).isEqualTo(NEXT_MONDAY);   // the furthest re-priced lesson
         assertThat(cancels.lines(dana)).extracting(CancellationLine::studentId, CancellationLine::executionStatus)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(mia, ChangeBatch.Execution.EXECUTED));
         assertThat(batches.reprices(dana)).extracting(RepriceLine::oldPriceMinor, RepriceLine::newPriceMinor, RepriceLine::executionStatus)
                 .containsOnly(org.assertj.core.groups.Tuple.tuple(5000, 6000, ChangeBatch.Execution.EXECUTED));
-        assertThat(change.status(dana)).hasValueSatisfying(s -> {
-            assertThat(s.batch().executionStatus()).isEqualTo(ChangeBatch.Execution.EXECUTED);
-            assertThat(s.stuck()).isFalse();
+        assertThat(change.status(dana)).hasValueSatisfying(status -> {
+            assertThat(status.batch().executionStatus()).isEqualTo(ChangeBatch.Execution.EXECUTED);
+            assertThat(status.stuck()).isFalse();
         });
 
         // Run again: nothing left to change.
@@ -213,15 +215,15 @@ class ScheduleChangeBookedTest {
     @Test
     void timeOffPreviewsItsOwnDatesThenCancelsThemAndTheTimesStopExisting() {
         TempSchedule off = timeOff(null, MONDAY, MONDAY);
-        ScheduleChangeService.Preview p = temps.preview(dana, off);
-        assertThat(p.cancel()).extracting(i -> i.startTime().toString()).containsExactly("06:00", "07:00");
-        assertThat(p.reprice()).isEmpty();
-        assertThat(p.families()).isEqualTo(2);
+        ScheduleChangeService.Preview preview = temps.preview(dana, off);
+        assertThat(preview.cancel()).extracting(lesson -> lesson.startTime().toString()).containsExactly("06:00", "07:00");
+        assertThat(preview.reprice()).isEmpty();
+        assertThat(preview.families()).isEqualTo(2);
 
         TempSchedule saved = temps.save(dana, off);
-        ScheduleChangeService.Result r = change.apply(dana, ChangeBatch.Source.DATE_OVERRIDE);
+        ScheduleChangeService.Result result = change.apply(dana, ChangeBatch.Source.DATE_OVERRIDE);
 
-        assertThat(r.cancelled()).isEqualTo(2);
+        assertThat(result.cancelled()).isEqualTo(2);
         assertThat(repo.lessonTimes(dana, MONDAY, MONDAY)).isEmpty();
         assertThat(at(NEXT_MONDAY, "06:00").lessonStatus()).isEqualTo(LessonTime.Status.BOOKED);
         assertThat(cancels.batches(dana).get(0).batchSource()).isEqualTo(ChangeBatch.Source.DATE_OVERRIDE);
@@ -260,12 +262,15 @@ class ScheduleChangeBookedTest {
                 Set.of(), Map.of());
         TempSchedule special = new TempSchedule(null, TempSchedule.Kind.SPECIAL, "Camp", NEXT_MONDAY, NEXT_MONDAY.plusDays(1),
                 List.of(camp), Map.of(1, Map.of(NEXT_MONDAY.plusDays(1), Set.of(LocalTime.of(10, 0)))));
-        assertThat(temps.preview(dana, special).cancel()).extracting(i -> i.date().toString()).containsExactly("2026-11-23");
+        assertThat(temps.preview(dana, special).cancel()).extracting(lesson -> lesson.date().toString())
+                .containsExactly("2026-11-23");
 
         TempSchedule saved = temps.save(dana, special);
         change.apply(dana, ChangeBatch.Source.DATE_OVERRIDE);
-        assertThat(repo.lessonTimes(dana, NEXT_MONDAY, NEXT_MONDAY)).extracting(l -> l.startTime().toString()).containsExactly("09:00", "10:00");
-        assertThat(repo.lessonTimes(dana, NEXT_MONDAY.plusDays(1), NEXT_MONDAY.plusDays(1))).extracting(l -> l.startTime().toString()).containsExactly("09:00");
+        assertThat(repo.lessonTimes(dana, NEXT_MONDAY, NEXT_MONDAY))
+                .extracting(lessonTime -> lessonTime.startTime().toString()).containsExactly("09:00", "10:00");
+        assertThat(repo.lessonTimes(dana, NEXT_MONDAY.plusDays(1), NEXT_MONDAY.plusDays(1)))
+                .extracting(lessonTime -> lessonTime.startTime().toString()).containsExactly("09:00");
         assertThat(temps.get(dana, saved.tempId())).isEqualTo(saved);
 
         // Shorter by a day, and dearer: the dropped date goes back to the weekly schedule (no Tuesday lessons).
@@ -283,8 +288,8 @@ class ScheduleChangeBookedTest {
     void aWeeklyChangeDoesntReachDatesUnderTimeOff() {
         temps.save(dana, timeOff(null, NEXT_MONDAY, NEXT_MONDAY));
         change.apply(dana, ChangeBatch.Source.DATE_OVERRIDE);
-        ScheduleChangeService.Preview p = change.previewWeekly(dana, List.of(shorter(6000)));
-        assertThat(p.reprice()).extracting(i -> i.date().toString()).containsExactly("2026-11-16");
+        ScheduleChangeService.Preview preview = change.previewWeekly(dana, List.of(shorter(6000)));
+        assertThat(preview.reprice()).extracting(lesson -> lesson.date().toString()).containsExactly("2026-11-16");
     }
 
     @Test
@@ -303,16 +308,18 @@ class ScheduleChangeBookedTest {
         change.apply(dana, ChangeBatch.Source.DATE_OVERRIDE);
         book(park, ava, MONDAY.plusDays(14), "09:00");
 
-        ScheduleChangeService.Preview p = temps.previewDelete(dana, saved.tempId());
-        assertThat(p.cancel()).extracting(i -> i.date() + " " + i.startTime()).containsExactly("2026-11-30 09:00");
-        assertThat(p.families()).isEqualTo(1);
+        ScheduleChangeService.Preview preview = temps.previewDelete(dana, saved.tempId());
+        assertThat(preview.cancel()).extracting(lesson -> lesson.date() + " " + lesson.startTime())
+                .containsExactly("2026-11-30 09:00");
+        assertThat(preview.families()).isEqualTo(1);
 
         temps.delete(dana, saved.tempId());
-        ScheduleChangeService.Result r = change.apply(dana, ChangeBatch.Source.DATE_OVERRIDE);
-        assertThat(r.cancelled()).isEqualTo(1);
+        ScheduleChangeService.Result result = change.apply(dana, ChangeBatch.Source.DATE_OVERRIDE);
+        assertThat(result.cancelled()).isEqualTo(1);
         assertThat(temps.upcoming(dana)).isEmpty();
         assertThat(repo.overrides(dana, MONDAY.plusDays(14), MONDAY.plusDays(14))).isEmpty();
-        assertThat(repo.lessonTimes(dana, MONDAY.plusDays(14), MONDAY.plusDays(14))).extracting(l -> l.startTime().toString())
+        assertThat(repo.lessonTimes(dana, MONDAY.plusDays(14), MONDAY.plusDays(14)))
+                .extracting(lessonTime -> lessonTime.startTime().toString())
                 .containsExactly("06:00", "06:30", "07:00", "07:30");
     }
 
@@ -335,11 +342,11 @@ class ScheduleChangeBookedTest {
                 ChangeBatch.By.SCHEDULE_CHANGE, dana.coachId(), MONDAY, MONDAY, 1, 1, ChangeBatch.Execution.PLANNED));
 
         now.set(started.plus(java.time.Duration.ofMinutes(59)));
-        assertThat(change.status(dana)).hasValueSatisfying(s -> assertThat(s.stuck()).isFalse());
+        assertThat(change.status(dana)).hasValueSatisfying(status -> assertThat(status.stuck()).isFalse());
         now.set(started.plus(java.time.Duration.ofMinutes(61)));
-        assertThat(change.status(dana)).hasValueSatisfying(s -> {
-            assertThat(s.stuck()).isTrue();
-            assertThat(s.batch().executionStatus()).isEqualTo(ChangeBatch.Execution.PLANNED);
+        assertThat(change.status(dana)).hasValueSatisfying(status -> {
+            assertThat(status.stuck()).isTrue();
+            assertThat(status.batch().executionStatus()).isEqualTo(ChangeBatch.Execution.PLANNED);
         });
     }
 
@@ -350,11 +357,11 @@ class ScheduleChangeBookedTest {
         schedules.save(dana, 1, List.of(shorter(5000))); // saved, but the schedule change never ran
         assertThat(change.drift(dana)).isEqualTo(new ScheduleChangeService.Drift(0, 1, 0)); // Mia's 7:00
 
-        ScheduleChangeService.Reconciled r = change.reconcile(dana);
+        ScheduleChangeService.Reconciled result = change.reconcile(dana);
 
-        assertThat(r.settled()).isZero();
-        assertThat(r.result().cancelled()).isEqualTo(1);
-        assertThat(cancels.batches(dana)).last().satisfies(b -> assertThat(b.batchSource()).isEqualTo(ChangeBatch.Source.RECONCILE));
+        assertThat(result.settled()).isZero();
+        assertThat(result.result().cancelled()).isEqualTo(1);
+        assertThat(cancels.batches(dana)).last().satisfies(batch -> assertThat(batch.batchSource()).isEqualTo(ChangeBatch.Source.RECONCILE));
         assertThat(change.drift(dana).clean()).isTrue();
         assertThat(change.reconcile(dana).result().cancelled()).isZero(); // safe to run again
     }
@@ -363,11 +370,11 @@ class ScheduleChangeBookedTest {
     void aStuckBatchIsSettledWithWhatWasDoneAndItsRemainingLinesSkipped() {
         schedules.save(dana, 1, List.of(shorter(5000)));
         change.apply(dana);
-        ChangeBatch b = cancels.batches(dana).get(0);
+        ChangeBatch batch = cancels.batches(dana).get(0);
         CancellationLine line = cancels.lines(dana).get(0);
         // As if it stopped part-way: the header never reached EXECUTED and a line is still PLANNED.
-        for (String sk : List.of(b.key(), line.key())) {
-            t.f.clients.forSetup().updateItem(u -> u.tableName(t.f.table).key(Map.of("PK", AttributeValue.fromS(dana.partitionKey()),
+        for (String sk : List.of(batch.key(), line.key())) {
+            t.f.clients.forSetup().updateItem(update -> update.tableName(t.f.table).key(Map.of("PK", AttributeValue.fromS(dana.partitionKey()),
                     "SK", AttributeValue.fromS(sk))).updateExpression("SET executionStatus = :p")
                     .expressionAttributeValues(Map.of(":p", AttributeValue.fromS("PLANNED"))));
         }
@@ -384,9 +391,11 @@ class ScheduleChangeBookedTest {
 
     // ------------------------------------------------------------- races between reading and writing
 
-    private void setSeat(LocalDate d, String time, String studentId, Seat.Status status) {
-        t.f.clients.forSetup().updateItem(u -> u.tableName(t.f.table).key(Map.of("PK", AttributeValue.fromS(dana.partitionKey()),
-                "SK", AttributeValue.fromS(Seat.key(d, LocalTime.parse(time), studentId)))).updateExpression("SET seatStatus = :s")
+    private void setSeat(LocalDate date, String time, String studentId, Seat.Status status) {
+        t.f.clients.forSetup().updateItem(update -> update.tableName(t.f.table)
+                .key(Map.of("PK", AttributeValue.fromS(dana.partitionKey()),
+                "SK", AttributeValue.fromS(Seat.key(date, LocalTime.parse(time), studentId))))
+                .updateExpression("SET seatStatus = :s")
                 .expressionAttributeValues(Map.of(":s", AttributeValue.fromS(status.name()))));
     }
 
@@ -408,9 +417,9 @@ class ScheduleChangeBookedTest {
         setSeat(MONDAY, "07:00", mia, Seat.Status.CHECKED_IN);
         schedules.save(dana, 1, List.of(shorter(5000)));
 
-        ScheduleChangeService.Result r = change.apply(dana);
+        ScheduleChangeService.Result result = change.apply(dana);
 
-        assertThat(r.cancelled()).isZero();
+        assertThat(result.cancelled()).isZero();
         assertThat(at(MONDAY, "07:00").lessonStatus()).isEqualTo(LessonTime.Status.BOOKED);
         assertThat(repo.seats(dana, MONDAY, MONDAY)).extracting(Seat::studentId, Seat::seatStatus)
                 .contains(org.assertj.core.groups.Tuple.tuple(mia, Seat.Status.CHECKED_IN));
@@ -453,17 +462,19 @@ class ScheduleChangeBookedTest {
         now.set(Instant.parse("2026-11-16T12:15:00Z"));
         setSeat(MONDAY, "07:00", mia, Seat.Status.CHECKED_IN);
 
-        ScheduleChangeService.Preview p = change.previewWeekly(dana, List.of(shorter(5000)));
+        ScheduleChangeService.Preview preview = change.previewWeekly(dana, List.of(shorter(5000)));
 
-        assertThat(p.cancel()).extracting(i -> i.date() + " " + i.startTime()).doesNotContain("2026-11-16 07:00");
-        assertThat(p.checkedIn()).extracting(i -> i.date() + " " + i.startTime()).containsExactly("2026-11-16 07:00");
+        assertThat(preview.cancel()).extracting(lesson -> lesson.date() + " " + lesson.startTime())
+                .doesNotContain("2026-11-16 07:00");
+        assertThat(preview.checkedIn()).extracting(lesson -> lesson.date() + " " + lesson.startTime())
+                .containsExactly("2026-11-16 07:00");
     }
 
     @Test
     void aBatchCancelRefusesASeatThatIsntBookedWhenWritten() {
         now.set(Instant.parse("2026-11-16T12:15:00Z"));
         setSeat(MONDAY, "07:00", mia, Seat.Status.NO_SHOW);
-        List<Seat> seen = repo.seats(dana, MONDAY, MONDAY).stream().filter(s -> s.studentId().equals(mia)).toList();
+        List<Seat> seen = repo.seats(dana, MONDAY, MONDAY).stream().filter(seat -> seat.studentId().equals(mia)).toList();
 
         assertThat(batches.cancel(dana, at(MONDAY, "07:00"), seen, null, List.of(), now.get())).isFalse();
         assertThat(at(MONDAY, "07:00")).isNotNull();
@@ -511,7 +522,7 @@ class ScheduleChangeBookedTest {
         // The Parks' line is skipped (they left); the Rossis, outside the notice period, are re-priced on a line of their
         // own, so they're emailed like any family whose lesson changed price (owner, 2026-11-21).
         assertThat(at(MONDAY, "06:00").priceMinor()).isEqualTo(6000);
-        assertThat(batches.reprices(dana)).filteredOn(l -> l.lessonDate().equals(MONDAY) && l.startTime().equals(LocalTime.of(6, 0)))
+        assertThat(batches.reprices(dana)).filteredOn(line -> line.lessonDate().equals(MONDAY) && line.startTime().equals(LocalTime.of(6, 0)))
                 .extracting(RepriceLine::studentId, RepriceLine::executionStatus)
                 .containsExactlyInAnyOrder(org.assertj.core.groups.Tuple.tuple(ava, ChangeBatch.Execution.SKIPPED),
                         org.assertj.core.groups.Tuple.tuple(mia, ChangeBatch.Execution.EXECUTED));
@@ -530,8 +541,8 @@ class ScheduleChangeBookedTest {
         change.apply(dana);
 
         assertThat(at(MONDAY, "07:00")).isNull();
-        assertThat(cancels.lines(dana)).filteredOn(l -> l.lessonDate().equals(MONDAY) && l.startTime().equals(LocalTime.of(7, 0))
-                        && l.studentId().equals(ava))
+        assertThat(cancels.lines(dana)).filteredOn(line -> line.lessonDate().equals(MONDAY) && line.startTime().equals(LocalTime.of(7, 0))
+                        && line.studentId().equals(ava))
                 .extracting(CancellationLine::executionStatus).containsExactly(ChangeBatch.Execution.EXECUTED);
         assertThat(change.drift(dana).clean()).isTrue();
     }
@@ -543,7 +554,7 @@ class ScheduleChangeBookedTest {
         List<Seat> booked = repo.seats(dana, MONDAY, MONDAY).stream()
                 .filter(st -> st.startTime().equals(LocalTime.of(6, 0)) && st.seatStatus() == Seat.Status.BOOKED).toList();
         // An invited family accepts: one more paying seat on the lesson, the first family's seat unchanged.
-        t.f.clients.forSetup().updateItem(u -> u.tableName(t.f.table)
+        t.f.clients.forSetup().updateItem(update -> update.tableName(t.f.table)
                 .key(Map.of("PK", AttributeValue.fromS(dana.partitionKey()), "SK", AttributeValue.fromS(read.key())))
                 .updateExpression("SET shareCount = shareCount + :one, seatsTaken = seatsTaken + :one")
                 .expressionAttributeValues(Map.of(":one", AttributeValue.fromN("1"))));
@@ -563,7 +574,7 @@ class ScheduleChangeBookedTest {
         batches.skip(dana, List.of(done.key(), missing), "BOOKING_GONE");
 
         assertThat(cancels.lines(dana)).extracting(CancellationLine::executionStatus).containsExactly(ChangeBatch.Execution.EXECUTED);
-        assertThat(t.f.clients.forSetup().getItem(g -> g.tableName(t.f.table).key(Map.of("PK", AttributeValue.fromS(dana.partitionKey()),
+        assertThat(t.f.clients.forSetup().getItem(request -> request.tableName(t.f.table).key(Map.of("PK", AttributeValue.fromS(dana.partitionKey()),
                 "SK", AttributeValue.fromS(missing)))).hasItem()).isFalse();
     }
 }

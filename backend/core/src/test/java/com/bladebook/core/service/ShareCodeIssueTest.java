@@ -13,44 +13,44 @@ class ShareCodeIssueTest {
 
     @Test
     void everySkaterGetsACodeThatMatchesTheirName() {
-        FamilyTestSupport t = new FamilyTestSupport();
-        t.coach("Dana", "7K2Q-M9XT");
+        FamilyTestSupport support = new FamilyTestSupport();
+        support.coach("Dana", "7K2Q-M9XT");
         ClientContext family = FamilyTestSupport.newFamily();
-        t.registration.register(family, "sarah@example.com", FamilyTestSupport.guardian(List.of("7K2Q-M9XT"),
+        support.registration.register(family, "sarah@example.com", FamilyTestSupport.guardian(List.of("7K2Q-M9XT"),
                 FamilyTestSupport.kid("Ava Park", "7K2Q-M9XT"), FamilyTestSupport.kid("Jack Park", "7K2Q-M9XT")));
 
-        assertThat(t.familySync.issueShareCodes(family.clientId())).isEqualTo(2);
+        assertThat(support.familySync.issueShareCodes(family.clientId())).isEqualTo(2);
 
-        var skaters = t.familyService.view(family).skaters();
+        var skaters = support.familyService.view(family).skaters();
         assertThat(skaters).extracting(FamilyService.SkaterView::shareCode)
-                .anyMatch(c -> c.matches("AVA-[A-Z0-9]{5}")).anyMatch(c -> c.matches("JAC-[A-Z0-9]{5}"));
+                .anyMatch(code -> code.matches("AVA-[A-Z0-9]{5}")).anyMatch(code -> code.matches("JAC-[A-Z0-9]{5}"));
     }
 
     @Test
     void aCodeNeverChangesOnceIssued() {
-        FamilyTestSupport t = new FamilyTestSupport();
-        t.coach("Dana", "7K2Q-M9XT");
+        FamilyTestSupport support = new FamilyTestSupport();
+        support.coach("Dana", "7K2Q-M9XT");
         ClientContext family = FamilyTestSupport.newFamily();
-        t.registration.register(family, "sarah@example.com", FamilyTestSupport.guardian(List.of("7K2Q-M9XT"),
+        support.registration.register(family, "sarah@example.com", FamilyTestSupport.guardian(List.of("7K2Q-M9XT"),
                 FamilyTestSupport.kid("Ava Park", "7K2Q-M9XT")));
-        t.familySync.issueShareCodes(family.clientId());
-        String first = t.familyService.view(family).skaters().get(0).shareCode();
+        support.familySync.issueShareCodes(family.clientId());
+        String first = support.familyService.view(family).skaters().get(0).shareCode();
 
-        assertThat(t.familySync.issueShareCodes(family.clientId())).isZero();
-        assertThat(t.familyService.view(family).skaters().get(0).shareCode()).isEqualTo(first);
+        assertThat(support.familySync.issueShareCodes(family.clientId())).isZero();
+        assertThat(support.familyService.view(family).skaters().get(0).shareCode()).isEqualTo(first);
     }
 
     @Test
     void theCodeLooksUpTheSkatersDisplayNameAndIdButNotAnotherShape() {
-        FamilyTestSupport t = new FamilyTestSupport();
-        t.coach("Dana", "7K2Q-M9XT");
+        FamilyTestSupport support = new FamilyTestSupport();
+        support.coach("Dana", "7K2Q-M9XT");
         ClientContext family = FamilyTestSupport.newFamily();
-        t.registration.register(family, "sarah@example.com", FamilyTestSupport.guardian(List.of("7K2Q-M9XT"),
+        support.registration.register(family, "sarah@example.com", FamilyTestSupport.guardian(List.of("7K2Q-M9XT"),
                 FamilyTestSupport.kid("Ava Park", "7K2Q-M9XT")));
-        t.familySync.issueShareCodes(family.clientId());
-        var ava = t.familyService.view(family).skaters().get(0);
+        support.familySync.issueShareCodes(family.clientId());
+        var ava = support.familyService.view(family).skaters().get(0);
 
-        ShareRepository shares = new ShareRepository(t.f.clients, t.f.table);
+        ShareRepository shares = new ShareRepository(support.f.clients, support.f.table);
         var found = shares.shareCode(family, ava.shareCode().toLowerCase().replace("-", ""));
         assertThat(found).isPresent();
         assertThat(found.get().studentId()).isEqualTo(ava.studentId());

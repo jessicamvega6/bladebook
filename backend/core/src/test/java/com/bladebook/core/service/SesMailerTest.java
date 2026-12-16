@@ -22,26 +22,26 @@ class SesMailerTest {
 
     @Test
     void aFamilyEmailComesFromTheCoachViaBladeBookWithTheCoachAsReplyTo() {
-        SendEmailRequest r = mailer.request(new Email("booking-confirmation", "fam@example.com", "Dana Lee via BladeBook",
+        SendEmailRequest request = mailer.request(new Email("booking-confirmation", "fam@example.com", "Dana Lee via BladeBook",
                 "dana@example.com", Map.of("coachFirst", "Dana")));
-        assertEquals("\"Dana Lee via BladeBook\" <lessons@example.org>", r.fromEmailAddress());
-        assertEquals(List.of("fam@example.com"), r.destination().toAddresses());
-        assertEquals(List.of("dana@example.com"), r.replyToAddresses());
-        assertEquals("booking-confirmation", r.content().template().templateName());
+        assertEquals("\"Dana Lee via BladeBook\" <lessons@example.org>", request.fromEmailAddress());
+        assertEquals(List.of("fam@example.com"), request.destination().toAddresses());
+        assertEquals(List.of("dana@example.com"), request.replyToAddresses());
+        assertEquals("booking-confirmation", request.content().template().templateName());
     }
 
     @Test
     void aCoachEmailHasTheNoReplyAddress() {
-        SendEmailRequest r = mailer.request(new Email("coach-morning", "coach@example.com", "BladeBook", null, Map.of()));
-        assertEquals("\"BladeBook\" <lessons@example.org>", r.fromEmailAddress());
-        assertEquals(List.of("no-reply@example.org"), r.replyToAddresses());
+        SendEmailRequest request = mailer.request(new Email("coach-morning", "coach@example.com", "BladeBook", null, Map.of()));
+        assertEquals("\"BladeBook\" <lessons@example.org>", request.fromEmailAddress());
+        assertEquals(List.of("no-reply@example.org"), request.replyToAddresses());
     }
 
     @Test
     void theTemplateDataIsJsonWithListsAndValuesUnescaped() {
         Map<String, Object> data = Map.of("lessons", List.of(Map.of("time", "4:00 PM")), "note", "Tom & Jerry <3");
-        SendEmailRequest r = mailer.request(new Email("t", "a@example.com", "BladeBook", null, data));
-        assertEquals(data, JsonMapper.builder().build().readValue(r.content().template().templateData(), Map.class));
+        SendEmailRequest request = mailer.request(new Email("t", "a@example.com", "BladeBook", null, data));
+        assertEquals(data, JsonMapper.builder().build().readValue(request.content().template().templateData(), Map.class));
     }
 
     @Test
@@ -52,10 +52,10 @@ class SesMailerTest {
 
     @Test
     void aNameOutsideAsciiIsEncoded() {
-        String m = SesMailer.mailbox("Zoë Núñez via BladeBook", "x@e.org");
-        String encoded = m.substring("=?UTF-8?B?".length(), m.indexOf("?= <"));
+        String mailbox = SesMailer.mailbox("Zoë Núñez via BladeBook", "x@e.org");
+        String encoded = mailbox.substring("=?UTF-8?B?".length(), mailbox.indexOf("?= <"));
         assertEquals("Zoë Núñez via BladeBook", new String(Base64.getDecoder().decode(encoded), StandardCharsets.UTF_8));
-        assertEquals(" <x@e.org>", m.substring(m.indexOf("?=") + 2));
+        assertEquals(" <x@e.org>", mailbox.substring(mailbox.indexOf("?=") + 2));
     }
 
     @Test

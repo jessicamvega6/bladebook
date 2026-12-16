@@ -50,33 +50,35 @@ class FinancialServiceTest {
 
     @BeforeEach
     void setUp() {
-        FamilyTestSupport t = new FamilyTestSupport();
+        FamilyTestSupport support = new FamilyTestSupport();
         Clock clock = new Clock() {
             @Override public java.time.ZoneId getZone() { return ZoneOffset.UTC; }
             @Override public Clock withZone(java.time.ZoneId zone) { return this; }
             @Override public Instant instant() { return now.get(); }
         };
-        ScheduleRepository repo = new ScheduleRepository(t.f.clients, t.f.table);
-        service = new PaymentService(new PaymentRepository(t.f.clients, t.f.table), repo, t.studentRepo, t.coaches, clock);
-        figures = new FinancialRepository(t.f.clients, t.f.table);
-        finances = new FinancialService(service, t.coaches, figures, clock);
-        job = new ClosedYearJob(new NotifyRepository(t.f.clients, t.f.table), finances);
-        f = t.f;
-        attendance = new AttendanceService(new AttendanceRepository(t.f.clients, t.f.table), repo, t.studentRepo, t.coaches, clock);
-        BookingService booking = new BookingService(new ClientLinks(t.f.clients, t.f.table), new BookingRepository(t.f.clients, t.f.table), t.families, clock);
+        ScheduleRepository repo = new ScheduleRepository(support.f.clients, support.f.table);
+        service = new PaymentService(new PaymentRepository(support.f.clients, support.f.table), repo, support.studentRepo,
+                support.coaches, clock);
+        figures = new FinancialRepository(support.f.clients, support.f.table);
+        finances = new FinancialService(service, support.coaches, figures, clock);
+        job = new ClosedYearJob(new NotifyRepository(support.f.clients, support.f.table), finances);
+        f = support.f;
+        attendance = new AttendanceService(new AttendanceRepository(support.f.clients, support.f.table), repo, support.studentRepo, support.coaches, clock);
+        BookingService booking = new BookingService(new ClientLinks(support.f.clients, support.f.table), new BookingRepository(support.f.clients, support.f.table), support.families, clock);
 
-        dana = t.coach("Dana", DANA_CODE);
-        new ScheduleService(repo, t.coaches).save(dana, 0, List.of(mondayMornings(5000)));
-        new ScheduleChangeService(repo, t.coaches, clock).apply(dana);
+        dana = support.coach("Dana", DANA_CODE);
+        new ScheduleService(repo, support.coaches).save(dana, 0, List.of(mondayMornings(5000)));
+        new ScheduleChangeService(repo, support.coaches, clock).apply(dana);
         ClientContext park = FamilyTestSupport.newFamily();
-        t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
+        support.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
                 FamilyTestSupport.kid("Ava Park", DANA_CODE), FamilyTestSupport.kid("Jack Park", DANA_CODE)));
-        t.studentRepo.list(dana).forEach(r -> t.links.approved(t.studentRepo.approve(dana, r.studentId())));
-        ava = t.familyService.view(park).skaters().stream().filter(s -> s.name().equals("Ava Park")).findFirst().orElseThrow().studentId();
-        jack = t.familyService.view(park).skaters().stream().filter(s -> s.name().equals("Jack Park")).findFirst().orElseThrow().studentId();
-        for (String[] p : new String[][] {{ava, "06:00"}, {jack, "06:30"}, {ava, "07:30"}}) {
-            booking.book(park, BookingRequest.parse(dana.coachId(), p[0], UUID.randomUUID().toString(),
-                    List.of(new BookingRequest.PickInput(MONDAY.toString(), p[1]))));
+        support.studentRepo.list(dana)
+                .forEach(student -> support.links.approved(support.studentRepo.approve(dana, student.studentId())));
+        ava = support.familyService.view(park).skaters().stream().filter(skater -> skater.name().equals("Ava Park")).findFirst().orElseThrow().studentId();
+        jack = support.familyService.view(park).skaters().stream().filter(skater -> skater.name().equals("Jack Park")).findFirst().orElseThrow().studentId();
+        for (String[] pick : new String[][] {{ava, "06:00"}, {jack, "06:30"}, {ava, "07:30"}}) {
+            booking.book(park, BookingRequest.parse(dana.coachId(), pick[0], UUID.randomUUID().toString(),
+                    List.of(new BookingRequest.PickInput(MONDAY.toString(), pick[1]))));
         }
         now.set(Instant.parse("2026-11-16T13:15:00Z")); // Monday 7:15 AM: 6:00, 6:30 and 7:00 have started
     }
@@ -87,15 +89,15 @@ class FinancialServiceTest {
         service.markPaid(dana, MONDAY, SIX, ava, "VENMO");
         service.markPaid(dana, MONDAY, SIX_30, jack, "");
 
-        FinancialService.Page p = finances.year(dana, 2026);
-        assertThat(p.currency()).isEqualTo("USD");
-        assertThat(p.summary().closed()).isFalse();
-        assertThat(p.summary().months()).hasSize(11);
-        FinancialSummary.Month nov = p.summary().months().get(10);
+        FinancialService.Page page = finances.year(dana, 2026);
+        assertThat(page.currency()).isEqualTo("USD");
+        assertThat(page.summary().closed()).isFalse();
+        assertThat(page.summary().months()).hasSize(11);
+        FinancialSummary.Month nov = page.summary().months().get(10);
         assertThat(nov.paidLessons()).isEqualTo(2);
         assertThat(nov.gross()).containsExactly(Map.entry("USD", 10000L));
-        assertThat(p.summary().gross()).containsExactly(Map.entry("USD", 10000L));
-        assertThat(p.summary().unpaid()).isEmpty();   // the 7:30 lesson hasn't happened, so it's in neither
+        assertThat(page.summary().gross()).containsExactly(Map.entry("USD", 10000L));
+        assertThat(page.summary().unpaid()).isEmpty();   // the 7:30 lesson hasn't happened, so it's in neither
     }
 
     @Test
@@ -104,18 +106,18 @@ class FinancialServiceTest {
         service.markPaid(dana, MONDAY, SIX_30, jack, "");
         assertThat(finances.year(dana, 2026).summary().gross()).containsExactly(Map.entry("USD", 5000L));
         service.undo(dana, MONDAY, SIX_30, jack);
-        FinancialService.Page p = finances.year(dana, 2026);
-        assertThat(p.summary().gross()).isEmpty();
-        assertThat(p.summary().unpaid()).containsExactly(Map.entry("USD", 5000L));
+        FinancialService.Page page = finances.year(dana, 2026);
+        assertThat(page.summary().gross()).isEmpty();
+        assertThat(page.summary().unpaid()).containsExactly(Map.entry("USD", 5000L));
     }
 
     @Test
     void theDownloadIsThisYearOrLast() {
         service.markPaid(dana, MONDAY, SIX, ava, "");
-        FinancialService.Download d = finances.download(dana, 2026);
-        assertThat(d.fileName()).isEqualTo("bladebook-summary-2026.csv");
-        assertThat(d.csv()).contains("November 2026 (to Nov 16),1,50.00,0.00,0.00\r\n2026 to date,1,50.00,0.00,0.00\r\n");
-        assertThat(d.csv()).doesNotContain("Ava");
+        FinancialService.Download download = finances.download(dana, 2026);
+        assertThat(download.fileName()).isEqualTo("bladebook-summary-2026.csv");
+        assertThat(download.csv()).contains("November 2026 (to Nov 16),1,50.00,0.00,0.00\r\n2026 to date,1,50.00,0.00,0.00\r\n");
+        assertThat(download.csv()).doesNotContain("Ava");
         FinancialService.Download last = finances.download(dana, 2025);
         assertThat(last.csv()).contains("December 2025,0,0.00,0.00,0.00\r\n2025 total,0,0.00,0.00,0.00\r\n");
         assertThatThrownBy(() -> finances.download(dana, 2024)).hasMessage("Pick this year or last year.");
@@ -134,13 +136,13 @@ class FinancialServiceTest {
         service.markPaid(dana, MONDAY, SIX, ava, "");                 // paid in 2026: 2026's
         now.set(Instant.parse("2027-01-05T15:00:00Z"));
         service.markPaid(dana, MONDAY, SIX_30, jack, "");              // a 2026 lesson paid in January 2027
-        FinancialService.Page p = finances.year(dana, 2027);
-        FinancialSummary.Month jan = p.summary().months().get(0);
+        FinancialService.Page page = finances.year(dana, 2027);
+        FinancialSummary.Month jan = page.summary().months().get(0);
         assertThat(jan.paidLessons()).isEqualTo(1);
         assertThat(jan.earlierLessons()).isEqualTo(1);
         assertThat(jan.earlierGross()).containsExactly(Map.entry("USD", 5000L));
-        assertThat(p.summary().gross()).containsExactly(Map.entry("USD", 5000L));
-        assertThat(p.summary().unpaid()).isEmpty();                    // 2026's unpaid 7:30 lesson isn't 2027's
+        assertThat(page.summary().gross()).containsExactly(Map.entry("USD", 5000L));
+        assertThat(page.summary().unpaid()).isEmpty();                    // 2026's unpaid 7:30 lesson isn't 2027's
         assertThat(finances.year(dana, 2026).summary().gross()).containsExactly(Map.entry("USD", 5000L));
     }
 
@@ -164,9 +166,9 @@ class FinancialServiceTest {
         service.markPaid(dana, MONDAY, SIX_30, jack, "");                  // a 2026 lesson paid late: 2027's
         assertThat(job.run(LocalDate.of(2027, 1, 2))).isEqualTo(new ClosedYearJob.Result(1, 0, 1, 0));
         assertThat(figures.savedYear(dana, 2026).orElseThrow().savedAt()).isEqualTo(Instant.parse("2027-01-01T14:00:00Z"));
-        FinancialService.Page p = finances.year(dana, 2026);
-        assertThat(p.summary().closed()).isTrue();
-        assertThat(p.summary().gross()).containsExactly(Map.entry("USD", 5000L));
+        FinancialService.Page page = finances.year(dana, 2026);
+        assertThat(page.summary().closed()).isTrue();
+        assertThat(page.summary().gross()).containsExactly(Map.entry("USD", 5000L));
         assertThat(january(2027).earlierGross()).containsExactly(Map.entry("USD", 5000L));
     }
 
@@ -190,8 +192,8 @@ class FinancialServiceTest {
         service.markPaid(dana, MONDAY, SIX, ava, "");
         now.set(Instant.parse("2027-01-05T15:00:00Z"));
         assertThat(figures.savedYear(dana, 2026)).isEmpty();
-        FinancialService.Download d = finances.download(dana, 2026);
-        assertThat(d.csv()).contains("November 2026,1,50.00,0.00,0.00\r\n").endsWith("2026 total,1,50.00,0.00,0.00\r\n");
+        FinancialService.Download download = finances.download(dana, 2026);
+        assertThat(download.csv()).contains("November 2026,1,50.00,0.00,0.00\r\n").endsWith("2026 total,1,50.00,0.00,0.00\r\n");
         assertThat(figures.savedYear(dana, 2026).orElseThrow().savedBy()).isEqualTo(FinancialRepository.SavedBy.READ);
         assertThat(job.run(LocalDate.of(2027, 1, 6))).isEqualTo(new ClosedYearJob.Result(1, 0, 1, 0));
     }
@@ -205,21 +207,21 @@ class FinancialServiceTest {
         now.set(Instant.parse("2027-02-03T15:00:00Z"));
         service.undo(dana, MONDAY, SIX, ava);
         assertThat(finances.year(dana, 2026).summary().gross()).containsExactly(Map.entry("USD", 5000L));
-        FinancialSummary.Summary y = finances.year(dana, 2027).summary();
-        FinancialSummary.Month feb = y.months().get(1);
+        FinancialSummary.Summary summary = finances.year(dana, 2027).summary();
+        FinancialSummary.Month feb = summary.months().get(1);
         assertThat(feb.gross()).containsExactly(Map.entry("USD", -5000L));
         assertThat(feb.undoneLessons()).isEqualTo(1);
         assertThat(feb.undoneGross()).containsExactly(Map.entry("USD", 5000L));
         assertThat(feb.paidLessons()).isZero();
-        assertThat(y.gross()).containsExactly(Map.entry("USD", -5000L));
+        assertThat(summary.gross()).containsExactly(Map.entry("USD", -5000L));
         assertThat(finances.download(dana, 2027).csv()).contains("February 2027 (to Feb 3),0,-50.00,0.00,50.00\r\n");
 
         // Marked paid again later: it counts as a late payment, so this year nets to nothing.
         now.set(Instant.parse("2027-03-03T15:00:00Z"));
         service.markPaid(dana, MONDAY, SIX, ava, "OTHER");
-        y = finances.year(dana, 2027).summary();
-        assertThat(y.gross()).containsExactly(Map.entry("USD", 0L));
-        assertThat(y.months().get(2).earlierGross()).containsExactly(Map.entry("USD", 5000L));
+        summary = finances.year(dana, 2027).summary();
+        assertThat(summary.gross()).containsExactly(Map.entry("USD", 0L));
+        assertThat(summary.months().get(2).earlierGross()).containsExactly(Map.entry("USD", 5000L));
         // And undone again: that payment counted in 2027, which is open, so it just drops out.
         service.undo(dana, MONDAY, SIX, ava);
         assertThat(finances.year(dana, 2027).summary().gross()).containsExactly(Map.entry("USD", -5000L));
@@ -254,7 +256,8 @@ class FinancialServiceTest {
         service.markPaid(dana, MONDAY, SIX, ava, "");
         now.set(Instant.parse("2027-01-01T14:00:00Z"));
         job.run(LocalDate.of(2027, 1, 1));
-        f.clients.forSetup().deleteItem(b -> b.tableName(f.table)        // as the TTL will, about 16 months on (Batch 17)
+        // As the TTL will, about 16 months on (Batch 17).
+        f.clients.forSetup().deleteItem(request -> request.tableName(f.table)
                 .key(Map.of("PK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS(dana.partitionKey()),
                         "SK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS(
                                 com.bladebook.core.domain.Seat.key(MONDAY, SIX, ava)))));
@@ -265,12 +268,12 @@ class FinancialServiceTest {
     @Test
     void theJobGoesOnPastACoachWhoHasntFinishedSettingUp() {
         now.set(Instant.parse("2027-01-01T14:00:00Z"));
-        f.clients.forSetup().putItem(b -> b.tableName(f.table).item(Map.of(
+        f.clients.forSetup().putItem(request -> request.tableName(f.table).item(Map.of(
                 "PK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS("COACH#" + UUID.randomUUID()),
                 "SK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS("PROFILE"))));
-        ClosedYearJob.Result r = job.run(LocalDate.of(2027, 1, 1));
-        assertThat(r.saved()).isEqualTo(1);
-        assertThat(r.coaches()).isEqualTo(1);
+        ClosedYearJob.Result result = job.run(LocalDate.of(2027, 1, 1));
+        assertThat(result.saved()).isEqualTo(1);
+        assertThat(result.coaches()).isEqualTo(1);
     }
 
     @Test
@@ -283,7 +286,8 @@ class FinancialServiceTest {
 
     private PaymentService.Row row(LocalTime start, String studentId) {
         return service.list(dana, MONDAY, MONDAY).rows().stream()
-                .filter(r -> r.startTime().equals(start) && r.studentId().equals(studentId)).findFirst().orElseThrow();
+                .filter(paymentRow -> paymentRow.startTime().equals(start) && paymentRow.studentId().equals(studentId))
+                .findFirst().orElseThrow();
     }
 
     @Test

@@ -47,32 +47,32 @@ public final class SupportService {
 
     /** Checks the form, saves the ticket and emails it. Throws a {@code DomainException} for a field that isn't right. */
     public SupportTicket open(SupportTicket.Side side, SupportTicket.Form form) {
-        SupportTicket t = SupportTicket.open(side, form, ids.get(), clock.instant());
-        tickets.save(t);
+        SupportTicket ticket = SupportTicket.open(side, form, ids.get(), clock.instant());
+        tickets.save(ticket);
         if (mailbox.isEmpty()) {
-            LOG.warning(() -> "Support ticket " + t.ticketId() + " saved; no support mailbox is set, so it wasn't emailed");
-            return t;
+            LOG.warning(() -> "Support ticket " + ticket.ticketId() + " saved; no support mailbox is set, so it wasn't emailed");
+            return ticket;
         }
         try {
-            mailer.send(email(t, mailbox));
-        } catch (RuntimeException e) {
-            LOG.log(Level.SEVERE, e, () -> "Support ticket " + t.ticketId() + " saved, but its email wasn't sent");
+            mailer.send(email(ticket, mailbox));
+        } catch (RuntimeException error) {
+            LOG.log(Level.SEVERE, error, () -> "Support ticket " + ticket.ticketId() + " saved, but its email wasn't sent");
         }
-        return t;
+        return ticket;
     }
 
-    static Email email(SupportTicket t, String mailbox) {
-        boolean coach = t.side() == SupportTicket.Side.COACH;
+    static Email email(SupportTicket ticket, String mailbox) {
+        boolean coach = ticket.side() == SupportTicket.Side.COACH;
         return new Email(TEMPLATE, mailbox, "BladeBook Support", null, Map.of(
                 "side", coach ? "coach" : "family",
-                "ticketId", t.ticketId(),
-                "sentAt", SENT.format(t.createdAt()),
-                "name", t.firstName() + " " + t.lastName(),
-                "email", t.loginEmail(),
+                "ticketId", ticket.ticketId(),
+                "sentAt", SENT.format(ticket.createdAt()),
+                "name", ticket.firstName() + " " + ticket.lastName(),
+                "email", ticket.loginEmail(),
                 "memberLabel", coach ? "One student" : "One skater",
-                "memberName", t.memberName(),
+                "memberName", ticket.memberName(),
                 "countLabel", coach ? "How many students" : "How many skaters",
-                "count", Integer.toString(t.memberCount()),
-                "phoneLast4", t.phoneLast4()));
+                "count", Integer.toString(ticket.memberCount()),
+                "phoneLast4", ticket.phoneLast4()));
     }
 }

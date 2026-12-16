@@ -82,9 +82,9 @@ public final class CoachCancelService {
         ChangeBatch done = batch.executed(1, plan.clientIds().size());
         Optional<CoachCancelPlan.Cancel> written = writeAlone(ctx, done, only, now)
                 .or(() -> reread(ctx, only.time(), only.after(), now).flatMap(fresh -> writeAlone(ctx, done, fresh, now)));
-        CoachCancelPlan.Cancel c = written.orElseThrow(() -> DomainException.conflict(NOTHING));
-        int families = (int) c.bookedSeats().stream().map(Seat::clientId).distinct().count();
-        return new Result(1, c.after() == AfterCancel.HOLD ? 1 : 0, 0, families, plan.skipped());
+        CoachCancelPlan.Cancel cancel = written.orElseThrow(() -> DomainException.conflict(NOTHING));
+        int families = (int) cancel.bookedSeats().stream().map(Seat::clientId).distinct().count();
+        return new Result(1, cancel.after() == AfterCancel.HOLD ? 1 : 0, 0, families, plan.skipped());
     }
 
     /** A day or the rest of the week: time off on those dates, from today on, then the schedule change as the coach's. */
@@ -104,50 +104,53 @@ public final class CoachCancelService {
         // told this count, not whichever run got there.
         Instant now = clock.instant();
         Map<String, List<Seat>> seats = schedules.seats(ctx, first, request.last()).stream()
-                .collect(Collectors.groupingBy(s -> LessonTime.key(s.lessonDate(), s.startTime())));
+                .collect(Collectors.groupingBy(seat -> LessonTime.key(seat.lessonDate(), seat.startTime())));
         List<List<Seat>> cancelled = schedules.lessonTimes(ctx, first, request.last()).stream()
-                .filter(t -> t.lessonStatus() == LessonTime.Status.BOOKED && t.startsAtUtc().isAfter(now))
-                .map(t -> seats.getOrDefault(t.key(), List.of()))
-                .filter(in -> in.stream().noneMatch(s -> s.seatStatus() == Seat.Status.CHECKED_IN || s.seatStatus() == Seat.Status.NO_SHOW))
-                .filter(in -> in.stream().anyMatch(s -> s.seatStatus() == Seat.Status.BOOKED))
+                .filter(time -> time.lessonStatus() == LessonTime.Status.BOOKED && time.startsAtUtc().isAfter(now))
+                .map(time -> seats.getOrDefault(time.key(), List.of()))
+                .filter(in -> in.stream()
+                        .noneMatch(seat -> seat.seatStatus() == Seat.Status.CHECKED_IN || seat.seatStatus() == Seat.Status.NO_SHOW))
+                .filter(in -> in.stream().anyMatch(seat -> seat.seatStatus() == Seat.Status.BOOKED))
                 .toList();
-        int families = (int) cancelled.stream().flatMap(List::stream).filter(s -> s.seatStatus() == Seat.Status.BOOKED)
+        int families = (int) cancelled.stream().flatMap(List::stream).filter(seat -> seat.seatStatus() == Seat.Status.BOOKED)
                 .map(Seat::clientId).distinct().count();
 
-        for (TempSchedule t : plan.newTimeOff()) {
-            schedules.saveTemp(ctx, new TempSchedule(UUID.randomUUID().toString(), t.kind(), t.name(), t.startDate(), t.endDate(),
-                    t.templates(), t.off()), null);
+        for (TempSchedule temp : plan.newTimeOff()) {
+            schedules.saveTemp(ctx, new TempSchedule(UUID.randomUUID().toString(), temp.kind(), temp.name(), temp.startDate(),
+                    temp.endDate(), temp.templates(), temp.off()), null);
         }
-        for (CoachCancelDays.Change c : plan.specials()) {
-            schedules.saveTemp(ctx, c.after(), c.before());
+        for (CoachCancelDays.Change special : plan.specials()) {
+            schedules.saveTemp(ctx, special.after(), special.before());
         }
         change.apply(ctx, request.scope(), ChangeBatch.By.SCHEDULE_CHANGE);
         return new Result(cancelled.size(), 0, 0, families, 0);
     }
 
     /** The whole batch is this one lesson: header, lines and lesson time in one transaction. */
-    private Optional<CoachCancelPlan.Cancel> writeAlone(AccessContext ctx, ChangeBatch done, CoachCancelPlan.Cancel c, Instant now) {
-        ChangeBatch header = done.executed(1, (int) c.bookedSeats().stream().map(Seat::clientId).distinct().count());
-        return cancels.cancelByCoach(ctx, header, c, lines(header, c, now), header, now) ? Optional.of(c) : Optional.empty();
+    private Optional<CoachCancelPlan.Cancel> writeAlone(AccessContext ctx, ChangeBatch done, CoachCancelPlan.Cancel cancel,
+            Instant now) {
+        ChangeBatch header = done.executed(1, (int) cancel.bookedSeats().stream().map(Seat::clientId).distinct().count());
+        return cancels.cancelByCoach(ctx, header, cancel, lines(header, cancel, now), header, now)
+                ? Optional.of(cancel) : Optional.empty();
     }
 
     /** The lesson as it is now, if it can still be cancelled. */
     private Optional<CoachCancelPlan.Cancel> reread(AccessContext ctx, LessonTime was, AfterCancel after, Instant now) {
         CoachCancelRequest one = CoachCancelRequest.parse("LESSON", List.of(new CoachCancelRequest.PickInput(
                 was.lessonDate().toString(), was.startTime().toString(), after.name())), null);
-        CoachCancelPlan p = CoachCancelPlan.of(one, schedules.lessonTimes(ctx, was.lessonDate(), was.lessonDate()),
+        CoachCancelPlan plan = CoachCancelPlan.of(one, schedules.lessonTimes(ctx, was.lessonDate(), was.lessonDate()),
                 schedules.seats(ctx, was.lessonDate(), was.lessonDate()), now);
-        return p.cancels().stream().findFirst();
+        return plan.cancels().stream().findFirst();
     }
 
     /** A line per booked seat, each at its share of the price: shares split in the order the skaters joined. */
-    private static List<CancellationLine> lines(ChangeBatch batch, CoachCancelPlan.Cancel c, Instant now) {
-        List<Seat> booked = c.bookedSeats().stream().sorted(Comparator.comparing(Seat::joinedAt)).toList();
+    private static List<CancellationLine> lines(ChangeBatch batch, CoachCancelPlan.Cancel cancel, Instant now) {
+        List<Seat> booked = cancel.bookedSeats().stream().sorted(Comparator.comparing(Seat::joinedAt)).toList();
         List<String> order = booked.stream().map(Seat::studentId).toList();
         List<CancellationLine> out = new ArrayList<>();
-        for (Seat s : booked) {
-            out.add(CancellationLine.of(batch, s, c.time().shareFor(c.time().priceMinor(), s.studentId(), order),
-                    c.time().currency(), now));
+        for (Seat seat : booked) {
+            out.add(CancellationLine.of(batch, seat, cancel.time().shareFor(cancel.time().priceMinor(), seat.studentId(), order),
+                    cancel.time().currency(), now));
         }
         return out;
     }

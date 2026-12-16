@@ -13,17 +13,17 @@ class FamilySyncServiceTest {
 
     @Test
     void aContactChangeReachesEachCoach() {
-        FamilyTestSupport t = new FamilyTestSupport();
-        AccessContext dana = t.coach("Dana", "7K2Q-M9XT");
-        AccessContext ben = t.coach("Ben", "4R8T-WH6C");
+        FamilyTestSupport support = new FamilyTestSupport();
+        AccessContext dana = support.coach("Dana", "7K2Q-M9XT");
+        AccessContext ben = support.coach("Ben", "4R8T-WH6C");
         ClientContext family = FamilyTestSupport.newFamily();
-        t.registration.register(family, "sarah@example.com",
+        support.registration.register(family, "sarah@example.com",
                 FamilyTestSupport.guardian(List.of("7K2Q-M9XT", "4R8T-WH6C"), FamilyTestSupport.kid("Ava Park", "7K2Q-M9XT", "4R8T-WH6C")));
-        t.familyService.updateContact(family, "Sara", "Park", "(205) 555-0100");
+        support.familyService.updateContact(family, "Sara", "Park", "(205) 555-0100");
 
-        assertThat(t.familySync.familyChanged(family.clientId())).isEqualTo(2);
-        assertThat(t.studentRepo.list(dana).get(0).clientName()).isEqualTo("Sara Park");
-        assertThat(t.studentRepo.list(ben).get(0).clientPhone()).isEqualTo("(205) 555-0100");
+        assertThat(support.familySync.familyChanged(family.clientId())).isEqualTo(2);
+        assertThat(support.studentRepo.list(dana).get(0).clientName()).isEqualTo("Sara Park");
+        assertThat(support.studentRepo.list(ben).get(0).clientPhone()).isEqualTo("(205) 555-0100");
     }
 
     @Test

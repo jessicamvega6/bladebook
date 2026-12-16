@@ -46,29 +46,35 @@ class PaymentServiceTest {
 
     @BeforeEach
     void setUp() {
-        FamilyTestSupport t = new FamilyTestSupport();
+        FamilyTestSupport support = new FamilyTestSupport();
         Clock clock = new Clock() {
             @Override public java.time.ZoneId getZone() { return ZoneOffset.UTC; }
             @Override public Clock withZone(java.time.ZoneId zone) { return this; }
             @Override public Instant instant() { return now.get(); }
         };
-        ScheduleRepository repo = new ScheduleRepository(t.f.clients, t.f.table);
-        service = new PaymentService(new PaymentRepository(t.f.clients, t.f.table), repo, t.studentRepo, t.coaches, clock);
-        attendance = new AttendanceService(new AttendanceRepository(t.f.clients, t.f.table), repo, t.studentRepo, t.coaches, clock);
-        BookingService booking = new BookingService(new ClientLinks(t.f.clients, t.f.table), new BookingRepository(t.f.clients, t.f.table), t.families, clock);
+        ScheduleRepository repo = new ScheduleRepository(support.f.clients, support.f.table);
+        service = new PaymentService(new PaymentRepository(support.f.clients, support.f.table), repo, support.studentRepo,
+                support.coaches, clock);
+        attendance = new AttendanceService(new AttendanceRepository(support.f.clients, support.f.table), repo,
+                support.studentRepo, support.coaches, clock);
+        BookingService booking = new BookingService(new ClientLinks(support.f.clients, support.f.table),
+                new BookingRepository(support.f.clients, support.f.table), support.families, clock);
 
-        dana = t.coach("Dana", DANA_CODE);
-        new ScheduleService(repo, t.coaches).save(dana, 0, List.of(mondayMornings(5000)));
-        new ScheduleChangeService(repo, t.coaches, clock).apply(dana);
+        dana = support.coach("Dana", DANA_CODE);
+        new ScheduleService(repo, support.coaches).save(dana, 0, List.of(mondayMornings(5000)));
+        new ScheduleChangeService(repo, support.coaches, clock).apply(dana);
         ClientContext park = FamilyTestSupport.newFamily();
-        t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
+        support.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
                 FamilyTestSupport.kid("Ava Park", DANA_CODE), FamilyTestSupport.kid("Jack Park", DANA_CODE)));
-        t.studentRepo.list(dana).forEach(r -> t.links.approved(t.studentRepo.approve(dana, r.studentId())));
-        ava = t.familyService.view(park).skaters().stream().filter(s -> s.name().equals("Ava Park")).findFirst().orElseThrow().studentId();
-        jack = t.familyService.view(park).skaters().stream().filter(s -> s.name().equals("Jack Park")).findFirst().orElseThrow().studentId();
-        for (String[] p : new String[][] {{ava, "06:00"}, {jack, "06:30"}, {ava, "07:30"}}) {
-            booking.book(park, BookingRequest.parse(dana.coachId(), p[0], UUID.randomUUID().toString(),
-                    List.of(new BookingRequest.PickInput(MONDAY.toString(), p[1]))));
+        support.studentRepo.list(dana)
+                .forEach(student -> support.links.approved(support.studentRepo.approve(dana, student.studentId())));
+        ava = support.familyService.view(park).skaters().stream().filter(skater -> skater.name().equals("Ava Park"))
+                .findFirst().orElseThrow().studentId();
+        jack = support.familyService.view(park).skaters().stream().filter(skater -> skater.name().equals("Jack Park"))
+                .findFirst().orElseThrow().studentId();
+        for (String[] pick : new String[][] {{ava, "06:00"}, {jack, "06:30"}, {ava, "07:30"}}) {
+            booking.book(park, BookingRequest.parse(dana.coachId(), pick[0], UUID.randomUUID().toString(),
+                    List.of(new BookingRequest.PickInput(MONDAY.toString(), pick[1]))));
         }
         now.set(Instant.parse("2026-11-16T13:15:00Z")); // Monday 7:15 AM: 6:00, 6:30 and 7:00 have started
     }
@@ -76,27 +82,27 @@ class PaymentServiceTest {
     @Test
     void theListShowsLessonsThatHappenedAtTheirShareWithTotalsPerCurrency() {
         attendance.record(dana, MONDAY, SIX_30, jack, "NO_SHOW", "2026-11-16T12:31:00Z");
-        PaymentService.View v = service.list(dana, MONDAY, MONDAY);
-        assertThat(v.rows()).extracting(r -> r.startTime() + " " + r.fullName() + " " + r.status())
+        PaymentService.View view = service.list(dana, MONDAY, MONDAY);
+        assertThat(view.rows()).extracting(row -> row.startTime() + " " + row.fullName() + " " + row.status())
                 .containsExactly("06:00 Ava Park UNPAID", "06:30 Jack Park UNPAID");
-        assertThat(v.rows().get(0).amountMinor()).isEqualTo(5000);
-        assertThat(v.rows().get(0).familyName()).isEqualTo("Sarah Park");
-        assertThat(v.rows().get(0).attendance()).isEqualTo(Attendance.Shown.NOT_RECORDED);
-        assertThat(v.totals().unpaid()).containsExactly(Map.entry("USD", 10000L));
-        assertThat(v.totals().unpaidCount()).isEqualTo(2);
-        assertThat(v.totals().noShows()).isEqualTo(1);
-        assertThat(v.totals().noShowsUnpaid()).containsExactly(Map.entry("USD", 5000L));
-        assertThat(v.totals().notRecorded()).isEqualTo(1);
-        assertThat(v.choices()).containsExactly(Payment.Via.VENMO, Payment.Via.OTHER);
-        assertThat(v.currency()).isEqualTo("USD");
+        assertThat(view.rows().get(0).amountMinor()).isEqualTo(5000);
+        assertThat(view.rows().get(0).familyName()).isEqualTo("Sarah Park");
+        assertThat(view.rows().get(0).attendance()).isEqualTo(Attendance.Shown.NOT_RECORDED);
+        assertThat(view.totals().unpaid()).containsExactly(Map.entry("USD", 10000L));
+        assertThat(view.totals().unpaidCount()).isEqualTo(2);
+        assertThat(view.totals().noShows()).isEqualTo(1);
+        assertThat(view.totals().noShowsUnpaid()).containsExactly(Map.entry("USD", 5000L));
+        assertThat(view.totals().notRecorded()).isEqualTo(1);
+        assertThat(view.choices()).containsExactly(Payment.Via.VENMO, Payment.Via.OTHER);
+        assertThat(view.currency()).isEqualTo("USD");
     }
 
     @Test
     void markPaidWithHowTheyPaidChangeItAndUndo() {
         assertThat(service.markPaid(dana, MONDAY, SIX, ava, "VENMO").paidVia()).isEqualTo(Payment.Via.VENMO);
         assertThat(service.markPaid(dana, MONDAY, SIX, ava, "OTHER").paidVia()).isEqualTo(Payment.Via.OTHER);
-        PaymentService.View v = service.list(dana, MONDAY, MONDAY);
-        assertThat(v.totals().paid()).containsExactly(Map.entry("USD", 5000L));
+        PaymentService.View view = service.list(dana, MONDAY, MONDAY);
+        assertThat(view.totals().paid()).containsExactly(Map.entry("USD", 5000L));
         assertThat(service.undo(dana, MONDAY, SIX, ava).status()).isEqualTo(Payment.Status.UNPAID);
         assertThatThrownBy(() -> service.markPaid(dana, MONDAY, SIX, ava, "CASH")).hasMessage("Pick how they paid from the list.");
     }
@@ -124,7 +130,7 @@ class PaymentServiceTest {
         assertThatThrownBy(() -> service.undo(dana, MONDAY, SIX, ava)).hasMessage(refused);
         assertThatThrownBy(() -> service.markPaid(dana, MONDAY, SIX, ava, "OTHER")).hasMessage(refused);  // how they paid
         assertThatThrownBy(() -> service.markPaid(dana, MONDAY, SIX_30, jack, "")).hasMessage(refused);
-        assertThat(service.list(dana, MONDAY, MONDAY).rows()).extracting(r -> r.status() + " " + r.paidVia())
+        assertThat(service.list(dana, MONDAY, MONDAY).rows()).extracting(row -> row.status() + " " + row.paidVia())
                 .containsExactly("PAID VENMO", "UNPAID null", "UNPAID null");
 
         // Waive still settles an old unpaid lesson (owner, 2026-11-16), so it leaves the reminders.
@@ -141,7 +147,7 @@ class PaymentServiceTest {
 
     @Test
     void aLessonThatHasntHappenedIsntListedOrPaid() {
-        assertThat(service.list(dana, MONDAY, MONDAY).rows()).noneMatch(r -> r.startTime().equals(LocalTime.of(7, 30)));
+        assertThat(service.list(dana, MONDAY, MONDAY).rows()).noneMatch(row -> row.startTime().equals(LocalTime.of(7, 30)));
         assertThatThrownBy(() -> service.markPaid(dana, MONDAY, LocalTime.of(7, 30), ava, null)).hasMessage("That lesson hasn’t happened yet.");
         assertThatThrownBy(() -> service.list(dana, MONDAY, MONDAY.minusDays(1))).hasMessage("The end date is before the start date.");
         assertThatThrownBy(() -> service.waive(dana, MONDAY, LocalTime.of(9, 0), ava)).hasMessage("That lesson couldn’t be found.");
@@ -152,25 +158,25 @@ class PaymentServiceTest {
         now.set(Instant.parse("2026-11-16T16:00:00Z")); // 10:00 AM: all three lessons are over
         attendance.record(dana, MONDAY, SIX_30, jack, "NO_SHOW", "2026-11-16T12:31:00Z");
         service.markPaid(dana, MONDAY, SIX_30, jack, "");
-        PaymentService.View v = service.list(dana, MONDAY, MONDAY);
-        assertThat(v.rows()).hasSize(3);
-        assertThat(v.totals().paidCount()).isEqualTo(1);
-        assertThat(v.totals().paid()).containsExactly(Map.entry("USD", 5000L));
-        assertThat(v.totals().unpaidCount()).isEqualTo(2);
-        assertThat(v.totals().unpaid()).containsExactly(Map.entry("USD", 10000L));
-        assertThat(v.totals().noShows()).isEqualTo(1);
-        assertThat(v.totals().noShowsUnpaid()).isEmpty();   // the no-show was paid
-        assertThat(v.totals().notRecorded()).isEqualTo(2);
+        PaymentService.View view = service.list(dana, MONDAY, MONDAY);
+        assertThat(view.rows()).hasSize(3);
+        assertThat(view.totals().paidCount()).isEqualTo(1);
+        assertThat(view.totals().paid()).containsExactly(Map.entry("USD", 5000L));
+        assertThat(view.totals().unpaidCount()).isEqualTo(2);
+        assertThat(view.totals().unpaid()).containsExactly(Map.entry("USD", 10000L));
+        assertThat(view.totals().noShows()).isEqualTo(1);
+        assertThat(view.totals().noShowsUnpaid()).isEmpty();   // the no-show was paid
+        assertThat(view.totals().notRecorded()).isEqualTo(2);
     }
 
     @Test
     void markPaidReturnsTheLessonItChangedAndChangingHowKeepsWhenTheyPaid() {
         Instant first = now.get();
-        PaymentService.Row r = service.markPaid(dana, MONDAY, SIX_30, jack, "VENMO");
-        assertThat(r.studentId()).isEqualTo(jack);
-        assertThat(r.relationship()).isEqualTo(ClientRelationship.GUARDIAN);
-        assertThat(r.currency()).isEqualTo("USD");
-        assertThat(r.paidAt()).isEqualTo(first);
+        PaymentService.Row row = service.markPaid(dana, MONDAY, SIX_30, jack, "VENMO");
+        assertThat(row.studentId()).isEqualTo(jack);
+        assertThat(row.relationship()).isEqualTo(ClientRelationship.GUARDIAN);
+        assertThat(row.currency()).isEqualTo("USD");
+        assertThat(row.paidAt()).isEqualTo(first);
         now.set(first.plusSeconds(600));
         assertThat(service.markPaid(dana, MONDAY, SIX_30, jack, "OTHER").paidAt()).isEqualTo(first);
     }
@@ -191,8 +197,8 @@ class PaymentServiceTest {
         service.markPaid(dana, MONDAY, SIX, ava, "OTHER", unpaid);
         assertThatThrownBy(() -> service.undo(dana, MONDAY, SIX, ava, paidFirst)).hasMessage(PaymentService.CHANGED);
         assertThatThrownBy(() -> service.markPaid(dana, MONDAY, SIX, ava, "VENMO", paidFirst)).hasMessage(PaymentService.CHANGED);
-        PaymentService.Row r = service.list(dana, MONDAY, MONDAY).rows().get(0);
-        assertThat(r.status() + " " + r.paidVia() + " " + r.paidAt()).isEqualTo("PAID OTHER " + first.plusSeconds(60));
+        PaymentService.Row row = service.list(dana, MONDAY, MONDAY).rows().get(0);
+        assertThat(row.status() + " " + row.paidVia() + " " + row.paidAt()).isEqualTo("PAID OTHER " + first.plusSeconds(60));
         assertThat(service.undo(dana, MONDAY, SIX, ava, new PaymentService.Seen(Payment.Status.PAID, first.plusSeconds(60), Payment.Via.OTHER)).status())
                 .isEqualTo(Payment.Status.UNPAID);
     }

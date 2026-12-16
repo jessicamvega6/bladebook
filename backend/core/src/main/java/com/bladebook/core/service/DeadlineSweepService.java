@@ -37,20 +37,20 @@ public final class DeadlineSweepService {
     /** @param at the moment the run is for (the Scheduler's time, never the clock read inside the job) */
     public Swept sweep(Instant at) {
         int expired = 0, cleared = 0;
-        for (ShareRepository.Due d : shares.due(at)) {
-            if ("EXPIRE".equals(d.kind())) {
-                Optional<Seat> seat = shares.seatAt(d.coachId(), d.itemKey());
+        for (ShareRepository.Due due : shares.due(at)) {
+            if ("EXPIRE".equals(due.kind())) {
+                Optional<Seat> seat = shares.seatAt(due.coachId(), due.itemKey());
                 if (seat.isPresent() && seat.get().seatStatus() == Seat.Status.INVITED && Sharing.expired(seat.get().startsAtUtc(), at)) {
                     if (shares.expire(seat.get(), at)) {
                         expired++;
-                        events.seatsChanged(d.coachId(), seat.get().lessonDate(), seat.get().startTime());
+                        events.seatsChanged(due.coachId(), seat.get().lessonDate(), seat.get().startTime());
                     }
                 } else {
-                    shares.clearDeadline(d.coachId(), d.itemKey());
+                    shares.clearDeadline(due.coachId(), due.itemKey());
                     cleared++;
                 }
             } else {
-                shares.clearDeadline(d.coachId(), d.itemKey());
+                shares.clearDeadline(due.coachId(), due.itemKey());
                 cleared++;
             }
         }

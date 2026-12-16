@@ -189,17 +189,20 @@ public final class BookingService {
         WeeklySchedule weekly = bookings.weekly(ctx, skater.coach()).orElse(null);
         Map<LocalDate, List<ScheduleBlock>> overrides = bookings.overrides(ctx, skater.coach(), window.first(), window.last());
         List<Time> times = new ArrayList<>();
-        for (AvailableTime t : stored) {
-            times.add(new Time(t.lessonDate(), t.startTime(), t.endTime(), t.durationMinutes(), t.shareFor(studentId),
-                    t.currency(), t.blockSeq(), blockName(t, weekly, overrides), t.free(), !t.startsAtUtc().isAfter(now), t.shareable()));
+        for (AvailableTime lessonTime : stored) {
+            times.add(new Time(lessonTime.lessonDate(), lessonTime.startTime(), lessonTime.endTime(), lessonTime.durationMinutes(),
+                    lessonTime.shareFor(studentId), lessonTime.currency(), lessonTime.blockSeq(), blockName(lessonTime, weekly, overrides),
+                    lessonTime.free(), !lessonTime.startsAtUtc().isAfter(now), lessonTime.shareable()));
         }
         boolean hasSchedule = !times.isEmpty() || (weekly != null && !weekly.isEmpty());
 
         FamilyAccount account = account(ctx);
         List<Seat> seats = lessonsOnly(bookings.familySeats(ctx, window.first(), Weeks.storeUntil(window.first())));
         List<FamilyLesson> mine = seats.stream()
-                .filter(s -> s.coachId().equals(coachId) && !s.lessonDate().isAfter(window.last())).map(s -> lesson(s, account)).toList();
-        List<FamilyLesson> skaters = seats.stream().filter(s -> s.studentId().equals(studentId)).map(s -> lesson(s, account)).toList();
+                .filter(seat -> seat.coachId().equals(coachId) && !seat.lessonDate().isAfter(window.last()))
+                .map(seat -> lesson(seat, account)).toList();
+        List<FamilyLesson> skaters = seats.stream().filter(seat -> seat.studentId().equals(studentId))
+                .map(seat -> lesson(seat, account)).toList();
 
         return new BookingPage(coach.firstName(), coach.lastName(), coach.coachTimezone(), coach.requiredNoticeHours(),
                 local.toLocalDate(), local.toLocalTime().truncatedTo(ChronoUnit.MINUTES), window.first(), window.last(),
@@ -245,50 +248,52 @@ public final class BookingService {
 
         List<BookingRequest.Occurrence> dates = request.occurrences();
         Map<String, AvailableTime> byKey = new HashMap<>();
-        for (AvailableTime t : bookings.times(ctx, skater.coach(), dates.get(0).date(), dates.get(dates.size() - 1).date())) {
-            byKey.put(t.key(), t);
+        for (AvailableTime lessonTime
+                : bookings.times(ctx, skater.coach(), dates.get(0).date(), dates.get(dates.size() - 1).date())) {
+            byKey.put(lessonTime.key(), lessonTime);
         }
         List<PickResult> out = new ArrayList<>();
         List<String> bookedSeats = new ArrayList<>();
         int sharedDates = 0;
-        for (BookingRequest.Occurrence o : dates) {
-            AvailableTime t = byKey.get(LessonTime.key(o.date(), o.startTime()));
+        for (BookingRequest.Occurrence occurrence : dates) {
+            AvailableTime lessonTime = byKey.get(LessonTime.key(occurrence.date(), occurrence.startTime()));
             BookingOutcome outcome;
-            if (t == null || !t.free()) {
+            if (lessonTime == null || !lessonTime.free()) {
                 // Gone, or taken already: skip the write, and say whose by the family's own seat.
-                outcome = bookings.attribute(ctx, skater, o.date(), o.startTime(), request.idempotencyKey());
+                outcome = bookings.attribute(ctx, skater, occurrence.date(), occurrence.startTime(), request.idempotencyKey());
                 if (outcome == BookingOutcome.BOOKED) {
-                    bookedSeats.add(Seat.key(o.date(), o.startTime(), skater.studentId()));
+                    bookedSeats.add(Seat.key(occurrence.date(), occurrence.startTime(), skater.studentId()));
                 }
             } else {
-                BookingRepository.Partner partner = share != null && t.shareable() ? share.partner() : null;
-                outcome = bookings.book(ctx, skater, t, request.idempotencyKey(), now, o.recurrenceId(), o.intervalWeeks(), partner);
+                BookingRepository.Partner partner = share != null && lessonTime.shareable() ? share.partner() : null;
+                outcome = bookings.book(ctx, skater, lessonTime, request.idempotencyKey(), now, occurrence.recurrenceId(),
+                        occurrence.intervalWeeks(), partner);
                 if (outcome == BookingOutcome.BOOKED) {
-                    bookedSeats.add(Seat.key(o.date(), o.startTime(), skater.studentId()));
+                    bookedSeats.add(Seat.key(occurrence.date(), occurrence.startTime(), skater.studentId()));
                     if (partner != null && partner.sibling() != null) {
-                        bookedSeats.add(Seat.key(o.date(), o.startTime(), partner.studentId()));
+                        bookedSeats.add(Seat.key(occurrence.date(), occurrence.startTime(), partner.studentId()));
                     }
                 }
                 if (outcome == BookingOutcome.BOOKED && partner != null) {
                     sharedDates++;
-                    events.seatsChanged(skater.coachId(), o.date(), o.startTime());
+                    events.seatsChanged(skater.coachId(), occurrence.date(), occurrence.startTime());
                 }
             }
-            out.add(t == null
-                    ? new PickResult(o.date(), o.startTime(), outcome, null, null, null, o.recurrenceId())
-                    : new PickResult(o.date(), o.startTime(), outcome, t.durationMinutes(), t.shareFor(skater.studentId()), t.currency(),
-                            o.recurrenceId()));
+            out.add(lessonTime == null
+                    ? new PickResult(occurrence.date(), occurrence.startTime(), outcome, null, null, null, occurrence.recurrenceId())
+                    : new PickResult(occurrence.date(), occurrence.startTime(), outcome, lessonTime.durationMinutes(),
+                            lessonTime.shareFor(skater.studentId()), lessonTime.currency(), occurrence.recurrenceId()));
         }
         List<Series> series = new ArrayList<>();
         if (request.repeat() != null) {
             Map<String, List<PickResult>> byRid = new java.util.LinkedHashMap<>();
-            out.forEach(r -> byRid.computeIfAbsent(r.recurrenceId(), k -> new ArrayList<>()).add(r));
+            out.forEach(pick -> byRid.computeIfAbsent(pick.recurrenceId(), ignored -> new ArrayList<>()).add(pick));
             byRid.forEach((rid, rs) -> {
                 PickResult first = rs.get(0);
                 series.add(new Series(rid, first.date().getDayOfWeek(), first.startTime(), request.repeat().everyWeeks(), first.date(),
                         request.repeat().until()));
                 // The header goes after the dates, only if one booked (ADR-MASTER section 7).
-                if (rs.stream().anyMatch(r -> r.outcome() == BookingOutcome.BOOKED)) {
+                if (rs.stream().anyMatch(pick -> pick.outcome() == BookingOutcome.BOOKED)) {
                     bookings.recurrences().putIfMissing(ctx, new Recurrence(skater.coachId(), rid, skater.studentId(), ctx.clientId(),
                             first.date().getDayOfWeek(), first.startTime(), request.repeat().everyWeeks(), request.repeat().until(), first.date(),
                             Recurrence.Status.ACTIVE));
@@ -315,7 +320,7 @@ public final class BookingService {
         // A day either side of UTC's today covers every coach's today; each seat is then held to its coach's.
         LocalDate from = LocalDate.ofInstant(now, ZoneOffset.UTC).minusDays(1);
         List<Seat> seats = lessonsOnly(bookings.familySeats(ctx, from, Weeks.storeUntil(from))).stream()
-                .filter(s -> !s.lessonDate().isBefore(LocalDate.ofInstant(now, ZoneId.of(s.coachTz()))))
+                .filter(seat -> !seat.lessonDate().isBefore(LocalDate.ofInstant(now, ZoneId.of(seat.coachTz()))))
                 .sorted(Comparator.comparing(Seat::startsAtUtc)).toList();
         return priced(ctx, seats, account(ctx), headers(ctx));
     }
@@ -337,29 +342,30 @@ public final class BookingService {
         Map<String, Recurrence> headers = repairHeaders(ctx, seats, now);
         List<MyLesson> upcoming = new ArrayList<>();
         List<MyLesson> recent = new ArrayList<>();
-        for (MyLesson l : priced(ctx, seats, account, headers)) {
-            (l.lesson().startsAtUtc().isAfter(now) ? upcoming : recent).add(l);
+        for (MyLesson lesson : priced(ctx, seats, account, headers)) {
+            (lesson.lesson().startsAtUtc().isAfter(now) ? upcoming : recent).add(lesson);
         }
-        upcoming.sort(Comparator.comparing(l -> l.lesson().startsAtUtc()));
-        recent.sort(Comparator.comparing((MyLesson l) -> l.lesson().startsAtUtc()).reversed());
+        upcoming.sort(Comparator.comparing(lesson -> lesson.lesson().startsAtUtc()));
+        recent.sort(Comparator.comparing((MyLesson lesson) -> lesson.lesson().startsAtUtc()).reversed());
         List<SeriesView> series = new ArrayList<>();
-        for (Recurrence r : headers.values()) {
-            List<MyLesson> left = upcoming.stream().filter(l -> r.recurrenceId().equals(l.recurrenceId())).toList();
-            if (r.status() == Recurrence.Status.ACTIVE && !left.isEmpty()) {
+        for (Recurrence recurrence : headers.values()) {
+            List<MyLesson> left = upcoming.stream()
+                    .filter(lesson -> recurrence.recurrenceId().equals(lesson.recurrenceId())).toList();
+            if (recurrence.status() == Recurrence.Status.ACTIVE && !left.isEmpty()) {
                 MyLesson any = left.get(0);
-                series.add(new SeriesView(r, any.lesson().coachFirstName(), any.lesson().studentName(), left.size(),
+                series.add(new SeriesView(recurrence, any.lesson().coachFirstName(), any.lesson().studentName(), left.size(),
                         left.get(left.size() - 1).lesson().date()));
             }
         }
-        series.sort(Comparator.comparing((SeriesView v) -> v.studentName()).thenComparing(v -> v.recurrence().weekday())
-                .thenComparing(v -> v.recurrence().startTime()));
+        series.sort(Comparator.comparing((SeriesView view) -> view.studentName()).thenComparing(view -> view.recurrence().weekday())
+                .thenComparing(view -> view.recurrence().startTime()));
         return new MyBookings(upcoming, recent.subList(0, Math.min(RECENT_SHOWN, recent.size())), series);
     }
 
     /** The family's series headers, by recurrence ID. */
     private Map<String, Recurrence> headers(ClientContext ctx) {
         Map<String, Recurrence> out = new java.util.LinkedHashMap<>();
-        bookings.recurrences().list(ctx).forEach(r -> out.put(r.recurrenceId(), r));
+        bookings.recurrences().list(ctx).forEach(recurrence -> out.put(recurrence.recurrenceId(), recurrence));
         return out;
     }
 
@@ -370,10 +376,10 @@ public final class BookingService {
     private Map<String, Recurrence> repairHeaders(ClientContext ctx, List<Seat> seats, Instant now) {
         Map<String, Recurrence> out = headers(ctx);
         Map<String, List<Seat>> byRid = new java.util.LinkedHashMap<>();
-        seats.stream().filter(s -> s.recurrenceId() != null).sorted(Comparator.comparing(Seat::startsAtUtc))
-                .forEach(s -> byRid.computeIfAbsent(s.recurrenceId(), k -> new ArrayList<>()).add(s));
+        seats.stream().filter(seat -> seat.recurrenceId() != null).sorted(Comparator.comparing(Seat::startsAtUtc))
+                .forEach(seat -> byRid.computeIfAbsent(seat.recurrenceId(), ignored -> new ArrayList<>()).add(seat));
         byRid.forEach((rid, ss) -> {
-            if (out.containsKey(rid) || ss.stream().noneMatch(s -> s.startsAtUtc().isAfter(now))) {
+            if (out.containsKey(rid) || ss.stream().noneMatch(seat -> seat.startsAtUtc().isAfter(now))) {
                 return;
             }
             Seat first = ss.get(0), last = ss.get(ss.size() - 1);
@@ -389,36 +395,40 @@ public final class BookingService {
     private List<MyLesson> priced(ClientContext ctx, List<Seat> seats, FamilyAccount account, Map<String, Recurrence> headers) {
         Map<String, Map<String, AvailableTime>> times = new HashMap<>();
         for (LinkedCoach coach : families.linkedCoaches(ctx)) {
-            List<String> keys = seats.stream().filter(s -> s.coachId().equals(coach.coachId()))
-                    .map(s -> LessonTime.key(s.lessonDate(), s.startTime())).toList();
+            List<String> keys = seats.stream().filter(seat -> seat.coachId().equals(coach.coachId()))
+                    .map(seat -> LessonTime.key(seat.lessonDate(), seat.startTime())).toList();
             if (coach.active() && !keys.isEmpty()) {
                 times.put(coach.coachId(), bookings.timesAt(ctx, coach, keys));
             }
         }
         List<MyLesson> out = new ArrayList<>();
-        for (Seat s : seats) {
-            AvailableTime t = times.getOrDefault(s.coachId(), Map.of()).get(LessonTime.key(s.lessonDate(), s.startTime()));
-            out.add(new MyLesson(lesson(s, account), t == null ? null : t.shareFor(s.studentId()), t == null ? null : t.currency(),
-                    t == null ? 0 : t.requiredNoticeHours(),
-                    s.seatStatus() == Seat.Status.CHECKED_IN || s.seatStatus() == Seat.Status.NO_SHOW ? s.seatStatus().name() : null,
-                    s.recurrenceId(), s.recurrenceId() == null ? 0
-                            : headers.containsKey(s.recurrenceId()) ? headers.get(s.recurrenceId()).intervalWeeks() : Math.max(1, s.bookedIntervalWeeks()),
-                    shareView(s, t, ctx.clientId())));
+        for (Seat seat : seats) {
+            AvailableTime lessonTime = times.getOrDefault(seat.coachId(), Map.of())
+                    .get(LessonTime.key(seat.lessonDate(), seat.startTime()));
+            out.add(new MyLesson(lesson(seat, account), lessonTime == null ? null : lessonTime.shareFor(seat.studentId()),
+                    lessonTime == null ? null : lessonTime.currency(),
+                    lessonTime == null ? 0 : lessonTime.requiredNoticeHours(),
+                    seat.seatStatus() == Seat.Status.CHECKED_IN || seat.seatStatus() == Seat.Status.NO_SHOW ? seat.seatStatus().name() : null,
+                    seat.recurrenceId(), seat.recurrenceId() == null ? 0
+                            : headers.containsKey(seat.recurrenceId()) ? headers.get(seat.recurrenceId()).intervalWeeks()
+                            : Math.max(1, seat.bookedIntervalWeeks()),
+                    shareView(seat, lessonTime, ctx.clientId())));
         }
         return out;
     }
 
     /** The family's own sharing fields on a seat, with the lesson's whole price. */
-    private static ShareView shareView(Seat s, AvailableTime t, String clientId) {
-        Seat.Share sh = s.share();
+    private static ShareView shareView(Seat seat, AvailableTime lessonTime, String clientId) {
+        Seat.Share sh = seat.share();
         boolean joined = sh.invitedByClientId() != null && !sh.invitedByClientId().equals(clientId);
         return new ShareView(sh.partnerName(), sh.partnerStatus(), joined ? null : sh.inviteId(), sh.choiceAnswerBy(),
-                t == null ? null : t.priceMinor(), t != null && t.shareable(), sh.freedPlace(), joined);
+                lessonTime == null ? null : lessonTime.priceMinor(), lessonTime != null && lessonTime.shareable(), sh.freedPlace(),
+                joined);
     }
 
     /** The family's seats that are lessons: an invitation it hasn't answered is shown as an invitation, not a lesson. */
     private static List<Seat> lessonsOnly(List<Seat> seats) {
-        return seats.stream().filter(s -> s.seatStatus() != Seat.Status.INVITED).toList();
+        return seats.stream().filter(seat -> seat.seatStatus() != Seat.Status.INVITED).toList();
     }
 
     private CoachClock coachOf(ClientContext ctx, LinkedSkater skater) {
@@ -431,20 +441,20 @@ public final class BookingService {
     }
 
     /** The seat's skater by their full name from the family's own records, and the coach's name from the link. */
-    private static FamilyLesson lesson(Seat s, FamilyAccount a) {
-        String name = a.skaters().stream().filter(k -> k.studentId().equals(s.studentId())).map(Skater::name)
-                .findFirst().orElse(s.studentName());
-        String coach = a.links().stream().filter(l -> l.coachId().equals(s.coachId())).map(SkaterLink::coachFirstName)
+    private static FamilyLesson lesson(Seat seat, FamilyAccount account) {
+        String name = account.skaters().stream().filter(skater -> skater.studentId().equals(seat.studentId())).map(Skater::name)
+                .findFirst().orElse(seat.studentName());
+        String coach = account.links().stream().filter(link -> link.coachId().equals(seat.coachId())).map(SkaterLink::coachFirstName)
                 .findFirst().orElse("");
-        return new FamilyLesson(s.coachId(), coach, s.studentId(), name, s.lessonDate(), s.startTime(), s.durationMinutes(),
-                s.startsAtUtc(), s.coachTz());
+        return new FamilyLesson(seat.coachId(), coach, seat.studentId(), name, seat.lessonDate(), seat.startTime(), seat.durationMinutes(),
+                seat.startsAtUtc(), seat.coachTz());
     }
 
     /** The block's name on that date, or {@code null} when it has none (the page labels it "Block N", S2). */
-    private static String blockName(AvailableTime t, WeeklySchedule weekly, Map<LocalDate, List<ScheduleBlock>> overrides) {
-        for (ScheduleBlock b : ScheduleForDate.blocks(t.lessonDate(), weekly, overrides)) {
-            if (b.seq() == t.blockSeq()) {
-                return b.blockName() == null || b.blockName().isBlank() ? null : b.blockName();
+    private static String blockName(AvailableTime lessonTime, WeeklySchedule weekly, Map<LocalDate, List<ScheduleBlock>> overrides) {
+        for (ScheduleBlock block : ScheduleForDate.blocks(lessonTime.lessonDate(), weekly, overrides)) {
+            if (block.seq() == lessonTime.blockSeq()) {
+                return block.blockName() == null || block.blockName().isBlank() ? null : block.blockName();
             }
         }
         return null;
@@ -452,11 +462,12 @@ public final class BookingService {
 
     /** The other family's skater named on shared lessons (ADR-MASTER section 18); the family's own aren't logged (I21). */
     private static void logPartners(ClientContext ctx, String operation, List<MyLesson> lessons) {
-        List<MyLesson> shared = lessons.stream().filter(l -> l.share() != null && l.share().partnerName() != null).toList();
+        List<MyLesson> shared = lessons.stream()
+                .filter(lesson -> lesson.share() != null && lesson.share().partnerName() != null).toList();
         if (!shared.isEmpty()) {
             AccessLog.familyRead(ctx, null, operation, new AccessLog.Ids()
-                    .addAll("coachId", shared.stream().map(l -> l.lesson().coachId()).toList())
-                    .addAll("studentId", shared.stream().map(l -> l.lesson().studentId()).toList()), List.of("share.partnerName"));
+                    .addAll("coachId", shared.stream().map(lesson -> lesson.lesson().coachId()).toList())
+                    .addAll("studentId", shared.stream().map(lesson -> lesson.lesson().studentId()).toList()), List.of("share.partnerName"));
         }
     }
 }

@@ -38,10 +38,10 @@ final class Claims {
     }
 
     /** Claims a guard built elsewhere ({@link NotifyRepository#leaveEmail}). */
-    boolean take(NotifyRepository.Guard g) {
-        switch (repo.claim(g, now, abandonedAfter)) {
+    boolean take(NotifyRepository.Guard guard) {
+        switch (repo.claim(guard, now, abandonedAfter)) {
             case CLAIMED:
-                mine.add(g);
+                mine.add(guard);
                 return true;
             case IN_PROGRESS:
                 inProgress = true;

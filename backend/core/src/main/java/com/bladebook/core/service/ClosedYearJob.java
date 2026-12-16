@@ -38,17 +38,17 @@ public final class ClosedYearJob {
         int notYet = 0;
         for (String coachId : repo.coachIds()) {
             try {
-                FinancialService.Saved r = finances.saveClosedYear(new AccessContext(coachId), year);
+                FinancialService.Saved outcome = finances.saveClosedYear(new AccessContext(coachId), year);
                 coaches++;
-                if (r == FinancialService.Saved.SAVED) {
+                if (outcome == FinancialService.Saved.SAVED) {
                     saved++;
-                } else if (r == FinancialService.Saved.ALREADY_SAVED) {
+                } else if (outcome == FinancialService.Saved.ALREADY_SAVED) {
                     already++;
                 } else {
                     notYet++;
                 }
-            } catch (RuntimeException e) {
-                LOG.log(Level.WARNING, "sched-year-close: one coach failed; the rest go on", e);
+            } catch (RuntimeException error) {
+                LOG.log(Level.WARNING, "sched-year-close: one coach failed; the rest go on", error);
             }
         }
         return new Result(coaches, saved, already, notYet);

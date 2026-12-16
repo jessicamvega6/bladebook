@@ -70,27 +70,29 @@ class CancellationServiceTest {
         park = FamilyTestSupport.newFamily();
         t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
                 FamilyTestSupport.kid("Ava Park", DANA_CODE), FamilyTestSupport.kid("Jack Park", DANA_CODE)));
-        ava = t.familyService.view(park).skaters().stream().filter(s -> s.name().equals("Ava Park")).findFirst().orElseThrow().studentId();
-        t.studentRepo.list(dana).stream().filter(r -> r.studentName().equals("Ava Park"))
-                .forEach(r -> t.links.approved(t.studentRepo.approve(dana, r.studentId())));
+        ava = t.familyService.view(park).skaters().stream().filter(skater -> skater.name().equals("Ava Park")).findFirst()
+                .orElseThrow().studentId();
+        t.studentRepo.list(dana).stream().filter(student -> student.studentName().equals("Ava Park"))
+                .forEach(student -> t.links.approved(t.studentRepo.approve(dana, student.studentId())));
         booking.book(park, BookingRequest.parse(dana.coachId(), ava, UUID.randomUUID().toString(),
                 List.of(new BookingRequest.PickInput(MONDAY.toString(), "06:00"))));
     }
 
     private LessonTime six() {
-        return scheduleRepo.lessonTimes(dana, MONDAY, MONDAY).stream().filter(l -> l.startTime().equals(SIX)).findFirst().orElseThrow();
+        return scheduleRepo.lessonTimes(dana, MONDAY, MONDAY).stream().filter(lessonTime -> lessonTime.startTime().equals(SIX))
+                .findFirst().orElseThrow();
     }
 
     @Test
     void cancellingInTimeReopensTheTimeAndIsNotLate() {
         now.set(Instant.parse("2026-11-15T12:00:00Z")); // exactly 24 hours before
 
-        FamilyCancel c = service.cancel(park, dana.coachId(), ava, MONDAY, SIX);
+        FamilyCancel result = service.cancel(park, dana.coachId(), ava, MONDAY, SIX);
 
-        assertThat(c.outcome()).isEqualTo(Outcome.CANCELLED);
-        assertThat(c.late()).isFalse();
-        assertThat(c.coachFirstName()).isEqualTo("Dana");
-        assertThat(c.studentName()).isEqualTo("Ava Park");
+        assertThat(result.outcome()).isEqualTo(Outcome.CANCELLED);
+        assertThat(result.late()).isFalse();
+        assertThat(result.coachFirstName()).isEqualTo("Dana");
+        assertThat(result.studentName()).isEqualTo("Ava Park");
         assertThat(six().lessonStatus()).isEqualTo(LessonTime.Status.OPEN);
         assertThat(booking.page(park, dana.coachId(), ava).times().get(0).free()).isTrue();
     }
@@ -108,17 +110,17 @@ class CancellationServiceTest {
 
         List<CancellationLine> lines = cancelRepo.lines(dana);
         assertThat(lines).hasSize(1);
-        CancellationLine l = lines.get(0);
-        assertThat(l.cancelledBy()).isEqualTo(ChangeBatch.By.CLIENT);
-        assertThat(l.clientId()).isEqualTo(park.clientId());
-        assertThat(l.studentName()).isEqualTo("Ava P.");
-        assertThat(l.priceMinor()).isEqualTo(5000);
-        assertThat(l.noticeHours()).isEqualTo(21);
-        ChangeBatch b = cancelRepo.batches(dana).get(0);
-        assertThat(b.batchSource()).isEqualTo(ChangeBatch.Source.LESSON);
-        assertThat(b.actedBy()).isEqualTo(park.clientId());
-        assertThat(b.executionStatus()).isEqualTo(ChangeBatch.Execution.EXECUTED);
-        assertThat(b.lessonCount()).isEqualTo(1);
+        CancellationLine line = lines.get(0);
+        assertThat(line.cancelledBy()).isEqualTo(ChangeBatch.By.CLIENT);
+        assertThat(line.clientId()).isEqualTo(park.clientId());
+        assertThat(line.studentName()).isEqualTo("Ava P.");
+        assertThat(line.priceMinor()).isEqualTo(5000);
+        assertThat(line.noticeHours()).isEqualTo(21);
+        ChangeBatch batch = cancelRepo.batches(dana).get(0);
+        assertThat(batch.batchSource()).isEqualTo(ChangeBatch.Source.LESSON);
+        assertThat(batch.actedBy()).isEqualTo(park.clientId());
+        assertThat(batch.executionStatus()).isEqualTo(ChangeBatch.Execution.EXECUTED);
+        assertThat(batch.lessonCount()).isEqualTo(1);
     }
 
     @Test
@@ -142,7 +144,8 @@ class CancellationServiceTest {
     @Test
     void aSkaterWhoWasNeverTheFamilysIsAPlainNotFound() {
         assertThatThrownBy(() -> service.cancel(park, dana.coachId(), UUID.randomUUID().toString(), MONDAY, SIX))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.reason()).isEqualTo(DomainException.Reason.NO_SUCH_ITEM));
+                .isInstanceOfSatisfying(DomainException.class,
+                        error -> assertThat(error.reason()).isEqualTo(DomainException.Reason.NO_SUCH_ITEM));
     }
 
     @Test

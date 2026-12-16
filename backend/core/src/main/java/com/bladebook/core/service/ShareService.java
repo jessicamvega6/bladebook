@@ -111,10 +111,11 @@ public final class ShareService {
      * checks again.
      */
     public ShareCheck check(ClientContext ctx, String coachId, String code) {
-        LinkedCoach coach = families.linkedCoaches(ctx).stream().filter(c -> c.coachId().equals(coachId) && c.active()).findFirst()
+        LinkedCoach coach = families.linkedCoaches(ctx).stream()
+                .filter(linkedCoach -> linkedCoach.coachId().equals(coachId) && linkedCoach.active()).findFirst()
                 .orElseThrow(() -> DomainException.noSuchItem("That coach couldn’t be found. Reload the page."));
         ShareRepository.CodeMatch match = shares.shareCode(ctx, code).orElseThrow(() -> DomainException.noSuchItem(NO_SUCH_CODE));
-        boolean on = shares.rosterStatus(ctx, coach, match.studentId()).filter(s -> s == StudentStatus.ACTIVE).isPresent();
+        boolean on = shares.rosterStatus(ctx, coach, match.studentId()).filter(status -> status == StudentStatus.ACTIVE).isPresent();
         // The other family's skater's display name (ADR-MASTER section 18, ADR-033).
         AccessLog.familyRead(ctx, null, "share-check", new AccessLog.Ids().add("coachId", coachId).add("sharedStudentId", match.studentId()),
                 List.of("displayName"));
@@ -126,7 +127,8 @@ public final class ShareService {
     /** Every invitation to the family's skaters, newest lesson last; an expired one stays until the sweep ends it. */
     public List<Invitation> invitations(ClientContext ctx) {
         List<Invitation> out = buildInvitations(ctx);
-        List<Invitation> named = out.stream().filter(i -> i.hostName() != null || i.invitedByName() != null).toList();
+        List<Invitation> named = out.stream()
+                .filter(invitation -> invitation.hostName() != null || invitation.invitedByName() != null).toList();
         if (!named.isEmpty()) {
             AccessLog.familyRead(ctx, null, "invitations", new AccessLog.Ids()
                     .addAll("inviteId", named.stream().map(Invitation::inviteId).toList())
@@ -140,14 +142,14 @@ public final class ShareService {
         LocalDate from = LocalDate.ofInstant(now, ZoneOffset.UTC).minusDays(1);
         List<Seat> all = bookings.familySeats(ctx, from, Weeks.storeUntil(from));
         Map<String, List<Seat>> byInvite = new LinkedHashMap<>();
-        all.stream().filter(s -> s.seatStatus() == Seat.Status.INVITED && s.share().inviteId() != null)
+        all.stream().filter(seat -> seat.seatStatus() == Seat.Status.INVITED && seat.share().inviteId() != null)
                 .sorted(Comparator.comparing(Seat::startsAtUtc))
-                .forEach(s -> byInvite.computeIfAbsent(s.share().inviteId(), k -> new ArrayList<>()).add(s));
+                .forEach(seat -> byInvite.computeIfAbsent(seat.share().inviteId(), ignored -> new ArrayList<>()).add(seat));
         if (byInvite.isEmpty()) {
             return List.of();
         }
         FamilyAccount account = families.account(ctx).orElseThrow(() -> DomainException.notFound("Finish signing up first."));
-        List<Seat> lessons = all.stream().filter(s -> s.seatStatus() != Seat.Status.INVITED).toList();
+        List<Seat> lessons = all.stream().filter(seat -> seat.seatStatus() != Seat.Status.INVITED).toList();
         List<Invitation> out = new ArrayList<>();
         for (List<Seat> seats : byInvite.values()) {
             out.add(invitation(ctx, account, seats, lessons, now));
@@ -157,40 +159,50 @@ public final class ShareService {
 
     private Invitation invitation(ClientContext ctx, FamilyAccount account, List<Seat> seats, List<Seat> lessons, Instant now) {
         Seat first = seats.get(0);
-        SkaterLink link = account.links().stream().filter(l -> l.coachId().equals(first.coachId()) && l.studentId().equals(first.studentId()))
+        SkaterLink link = account.links().stream()
+                .filter(skaterLink -> skaterLink.coachId().equals(first.coachId()) && skaterLink.studentId().equals(first.studentId()))
                 .findFirst().orElse(null);
-        String name = account.skaters().stream().filter(k -> k.studentId().equals(first.studentId())).map(Skater::name).findFirst()
+        String name = account.skaters().stream()
+                .filter(skater -> skater.studentId().equals(first.studentId())).map(Skater::name).findFirst()
                 .orElse(first.studentName());
         Map<String, AvailableTime> times = Map.of();
-        Optional<LinkedCoach> coach = families.linkedCoaches(ctx).stream().filter(c -> c.coachId().equals(first.coachId())).findFirst();
+        Optional<LinkedCoach> coach = families.linkedCoaches(ctx).stream()
+                .filter(linkedCoach -> linkedCoach.coachId().equals(first.coachId())).findFirst();
         if (coach.isPresent()) {
-            times = bookings.timesAt(ctx, coach.get(), seats.stream().map(s -> LessonTime.key(s.lessonDate(), s.startTime())).toList());
+            times = bookings.timesAt(ctx, coach.get(),
+                    seats.stream().map(seat -> LessonTime.key(seat.lessonDate(), seat.startTime())).toList());
         }
-        AvailableTime t = times.get(LessonTime.key(first.lessonDate(), first.startTime()));
-        Integer price = t == null ? null : t.priceMinor();
-        int skaters = t == null ? 2 : Math.max(1, t.shareCount()) + 1;
+        AvailableTime availableTime = times.get(LessonTime.key(first.lessonDate(), first.startTime()));
+        Integer price = availableTime == null ? null : availableTime.priceMinor();
+        int skaters = availableTime == null ? 2 : Math.max(1, availableTime.shareCount()) + 1;
         Integer share = null;
-        if (t != null) {
-            List<String> order = new ArrayList<>(t.joinOrder());
+        if (availableTime != null) {
+            List<String> order = new ArrayList<>(availableTime.joinOrder());
             order.add(first.studentId());
-            share = PriceShare.of(t.priceMinor(), skaters, order, first.studentId());
+            share = PriceShare.of(availableTime.priceMinor(), skaters, order, first.studentId());
         }
-        List<InvitationDate> dates = seats.stream().map(s -> new InvitationDate(s.lessonDate(), s.startTime(), s.durationMinutes(),
-                s.startsAtUtc(), !Sharing.expired(s.startsAtUtc(), now))).toList();
+        List<InvitationDate> dates = seats.stream()
+                .map(seat -> new InvitationDate(seat.lessonDate(), seat.startTime(), seat.durationMinutes(),
+                        seat.startsAtUtc(), !Sharing.expired(seat.startsAtUtc(), now))).toList();
         // Clashes: the invited dates against the skater's other lessons, with any coach (ADR-025 d5).
-        List<Clashes.Slot> mine = seats.stream().map(s -> new Clashes.Slot(s.lessonDate(), s.startTime(), s.durationMinutes(), s.coachId())).toList();
-        List<Seat> others = lessons.stream().filter(s -> s.studentId().equals(first.studentId())).toList();
+        List<Clashes.Slot> mine = seats.stream()
+                .map(seat -> new Clashes.Slot(seat.lessonDate(), seat.startTime(), seat.durationMinutes(), seat.coachId())).toList();
+        List<Seat> others = lessons.stream().filter(seat -> seat.studentId().equals(first.studentId())).toList();
         List<InvitationClash> clashes = new ArrayList<>();
-        for (Clashes.Clash c : Clashes.of(mine, others.stream()
-                .map(s -> new Clashes.Slot(s.lessonDate(), s.startTime(), s.durationMinutes(), s.coachId())).toList())) {
-            String other = account.links().stream().filter(l -> l.coachId().equals(c.other().coachId())).map(SkaterLink::coachFirstName)
+        for (Clashes.Clash clash : Clashes.of(mine, others.stream()
+                .map(seat -> new Clashes.Slot(seat.lessonDate(), seat.startTime(), seat.durationMinutes(), seat.coachId()))
+                .toList())) {
+            String other = account.links().stream()
+                    .filter(skaterLink -> skaterLink.coachId().equals(clash.other().coachId())).map(SkaterLink::coachFirstName)
                     .findFirst().orElse("");
-            clashes.add(new InvitationClash(c.lesson().date(), c.lesson().startTime(), other, c.other().startTime(), c.other().durationMinutes()));
+            clashes.add(new InvitationClash(clash.lesson().date(), clash.lesson().startTime(), other, clash.other().startTime(),
+                    clash.other().durationMinutes()));
         }
         boolean open = dates.stream().anyMatch(InvitationDate::open);
         return new Invitation(first.share().inviteId(), first.coachId(), link == null ? "" : link.coachFirstName(),
                 link == null ? "" : link.coachLastName(), first.studentId(), name, first.share().partnerName(), first.share().invitedByName(),
-                seats.size() > 1, dates, price, share, skaters, t == null ? null : t.currency(), open ? "OPEN" : "EXPIRED", clashes);
+                seats.size() > 1, dates, price, share, skaters, availableTime == null ? null : availableTime.currency(),
+                open ? "OPEN" : "EXPIRED", clashes);
     }
 
     /**
@@ -228,25 +240,25 @@ public final class ShareService {
         LinkedSkater skater;
         try {
             skater = links.requireActive(ctx, first.coachId(), first.studentId(), accept ? "accept" : "decline");
-        } catch (DomainException e) {
-            if (e.reason() == DomainException.Reason.CONFLICT) {
+        } catch (DomainException error) {
+            if (error.reason() == DomainException.Reason.CONFLICT) {
                 throw DomainException.conflict(GONE);
             }
-            throw e;
+            throw error;
         }
         List<LocalDate> done = new ArrayList<>();
         List<LocalDate> skipped = new ArrayList<>();
         List<String> joined = new ArrayList<>();
         boolean refused = false;
-        for (Seat s : seats) {
-            boolean started = s.hasStarted(now);
-            boolean ok = !started && (accept ? shares.accept(ctx, skater, s, now) : shares.decline(ctx, skater, s, now));
+        for (Seat seat : seats) {
+            boolean started = seat.hasStarted(now);
+            boolean ok = !started && (accept ? shares.accept(ctx, skater, seat, now) : shares.decline(ctx, skater, seat, now));
             refused |= !started && !ok;
-            (ok ? done : skipped).add(s.lessonDate());
+            (ok ? done : skipped).add(seat.lessonDate());
             if (ok) {
-                events.seatsChanged(s.coachId(), s.lessonDate(), s.startTime());
+                events.seatsChanged(seat.coachId(), seat.lessonDate(), seat.startTime());
                 if (accept) {
-                    joined.add(s.key());
+                    joined.add(seat.key());
                 }
             }
         }
@@ -274,15 +286,15 @@ public final class ShareService {
     private String gone(ClientContext ctx, String inviteId, Instant now) {
         LocalDate from = LocalDate.ofInstant(now, ZoneOffset.UTC).minusDays(1);
         boolean joined = bookings.familySeats(ctx, from, Weeks.storeUntil(from)).stream()
-                .anyMatch(s -> s.seatStatus() == Seat.Status.BOOKED && inviteId.equals(s.share().inviteId())
-                        && ctx.clientId().equals(s.clientId()));
+                .anyMatch(seat -> seat.seatStatus() == Seat.Status.BOOKED && inviteId.equals(seat.share().inviteId())
+                        && ctx.clientId().equals(seat.clientId()));
         return joined ? ANSWERED : GONE;
     }
 
     private List<Seat> invitedSeats(ClientContext ctx, String inviteId, Instant now) {
         LocalDate from = LocalDate.ofInstant(now, ZoneOffset.UTC).minusDays(1);
         return bookings.familySeats(ctx, from, Weeks.storeUntil(from)).stream()
-                .filter(s -> s.seatStatus() == Seat.Status.INVITED && inviteId.equals(s.share().inviteId()))
+                .filter(seat -> seat.seatStatus() == Seat.Status.INVITED && inviteId.equals(seat.share().inviteId()))
                 .sorted(Comparator.comparing(Seat::startsAtUtc)).toList();
     }
 
@@ -302,8 +314,8 @@ public final class ShareService {
         Instant now = clock.instant();
         LocalDate from = LocalDate.ofInstant(now, ZoneOffset.UTC).minusDays(1);
         List<Seat> mine = bookings.familySeats(ctx, from, Weeks.storeUntil(from)).stream()
-                .filter(s -> s.seatStatus() == Seat.Status.BOOKED && inviteId.equals(s.share().inviteId())
-                        && s.share().invitedStudentId() != null && ctx.clientId().equals(s.clientId()))
+                .filter(seat -> seat.seatStatus() == Seat.Status.BOOKED && inviteId.equals(seat.share().inviteId())
+                        && seat.share().invitedStudentId() != null && ctx.clientId().equals(seat.clientId()))
                 .sorted(Comparator.comparing(Seat::startsAtUtc)).toList();
         if (mine.isEmpty()) {
             throw DomainException.noSuchItem("That invitation couldn’t be found.");
@@ -311,11 +323,11 @@ public final class ShareService {
         LinkedSkater host = links.requireActive(ctx, mine.get(0).coachId(), mine.get(0).studentId(), "withdraw");
         List<LocalDate> done = new ArrayList<>();
         List<LocalDate> skipped = new ArrayList<>();
-        for (Seat s : mine) {
-            boolean ok = !s.hasStarted(now) && shares.withdraw(ctx, host, ShareRepository.invitedSeatOf(s), now);
-            (ok ? done : skipped).add(s.lessonDate());
+        for (Seat seat : mine) {
+            boolean ok = !seat.hasStarted(now) && shares.withdraw(ctx, host, ShareRepository.invitedSeatOf(seat), now);
+            (ok ? done : skipped).add(seat.lessonDate());
             if (ok) {
-                events.seatsChanged(s.coachId(), s.lessonDate(), s.startTime());
+                events.seatsChanged(seat.coachId(), seat.lessonDate(), seat.startTime());
             }
         }
         if (done.isEmpty()) {
@@ -346,14 +358,14 @@ public final class ShareService {
         Map<LocalDate, Seat> mine = new LinkedHashMap<>();
         bookings.familySeats(ctx, dates.stream().min(Comparator.naturalOrder()).orElseThrow(),
                         dates.stream().max(Comparator.naturalOrder()).orElseThrow()).stream()
-                .filter(s -> s.coachId().equals(coachId) && s.studentId().equals(studentId) && s.startTime().equals(start))
-                .forEach(s -> mine.put(s.lessonDate(), s));
-        for (LocalDate d : dates.stream().distinct().sorted().toList()) {
-            Seat s = mine.get(d);
-            boolean ok = s != null && !s.hasStarted(now) && shares.keep(ctx, skater, s, now);
-            (ok ? done : skipped).add(d);
+                .filter(seat -> seat.coachId().equals(coachId) && seat.studentId().equals(studentId) && seat.startTime().equals(start))
+                .forEach(seat -> mine.put(seat.lessonDate(), seat));
+        for (LocalDate date : dates.stream().distinct().sorted().toList()) {
+            Seat seat = mine.get(date);
+            boolean ok = seat != null && !seat.hasStarted(now) && shares.keep(ctx, skater, seat, now);
+            (ok ? done : skipped).add(date);
             if (ok) {
-                events.seatsChanged(coachId, d, start);
+                events.seatsChanged(coachId, date, start);
             }
         }
         return new Answered(skater.studentName(), skater.coachFirstName(), null, done, skipped);
@@ -378,22 +390,23 @@ public final class ShareService {
         LinkedSkater host = links.requireActive(ctx, coachId, studentId, "invite");
         Instant now = clock.instant();
         Seat seat = bookings.familySeats(ctx, date, date).stream()
-                .filter(s -> s.coachId().equals(coachId) && s.studentId().equals(studentId) && s.startTime().equals(start))
+                .filter(candidate -> candidate.coachId().equals(coachId) && candidate.studentId().equals(studentId)
+                        && candidate.startTime().equals(start))
                 .findFirst().orElseThrow(() -> DomainException.noSuchItem("That lesson couldn’t be found. Reload the page."));
         if (!seat.share().freedPlace() || seat.hasStarted(now)) {
             throw DomainException.conflict("This lesson can’t take another skater now. Reload the page.");
         }
-        Partners.Resolved r = partners.resolve(ctx, host, code, UUID.randomUUID().toString());
-        if (!shares.fillFreedPlace(ctx, host, seat, r.partner(), now)) {
+        Partners.Resolved resolved = partners.resolve(ctx, host, code, UUID.randomUUID().toString());
+        if (!shares.fillFreedPlace(ctx, host, seat, resolved.partner(), now)) {
             throw DomainException.conflict("This lesson can’t take another skater now. Reload the page.");
         }
         events.seatsChanged(coachId, date, start);
-        return new Filled(r.displayName(), r.sibling());
+        return new Filled(resolved.displayName(), resolved.sibling());
     }
 
     /** The other family's skater named in an answer (ADR-MASTER section 18). */
-    private static void logHost(ClientContext ctx, String operation, Answered a, AccessLog.Ids ids) {
-        if (a.hostName() != null) {
+    private static void logHost(ClientContext ctx, String operation, Answered answered, AccessLog.Ids ids) {
+        if (answered.hostName() != null) {
             AccessLog.familyRead(ctx, null, operation, ids, List.of("hostName"));
         }
     }

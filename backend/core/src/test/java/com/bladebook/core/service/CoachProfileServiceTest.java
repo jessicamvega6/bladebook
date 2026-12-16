@@ -47,7 +47,7 @@ class CoachProfileServiceTest {
         @Override public Clock withZone(ZoneId zone) { return this; }
         @Override public Instant instant() { return now; }
 
-        void advance(Duration d) { now = now.plus(d); }
+        void advance(Duration duration) { now = now.plus(duration); }
     }
 
     private CoachRepository repo;
@@ -60,8 +60,8 @@ class CoachProfileServiceTest {
 
     @BeforeEach
     void setUp() {
-        DynamoDbLocal.Fixture f = DynamoDbLocal.freshTable();
-        repo = new CoachRepository(f.clients, f.table);
+        DynamoDbLocal.Fixture fixture = DynamoDbLocal.freshTable();
+        repo = new CoachRepository(fixture.clients, fixture.table);
         queued = new ArrayDeque<>();
         clock = new TestClock();
         outbox = new LocalOutbox(clock);
@@ -93,35 +93,35 @@ class CoachProfileServiceTest {
 
     @Test
     void withTheLoginEmailTheCodeWorksAtOnce() {
-        CoachProfile p = service.completeSignup(ctx, LOGIN, sameEmail());
+        CoachProfile profile = service.completeSignup(ctx, LOGIN, sameEmail());
 
-        assertThat(p.businessEmail()).isEqualTo(LOGIN);
-        assertThat(p.pendingBusinessEmail()).isNull();
-        assertThat(p.codeWorks()).isTrue();
-        assertThat(p.payments().isOn(Type.VENMO)).isTrue();
-        assertThat(p.paymentInstructions()).isEqualTo("Venmo or cash at the rink.");
-        assertThat(p.phone()).isEqualTo("(205) 555-0142");
-        assertThat(service.profile(ctx)).isEqualTo(p);
+        assertThat(profile.businessEmail()).isEqualTo(LOGIN);
+        assertThat(profile.pendingBusinessEmail()).isNull();
+        assertThat(profile.codeWorks()).isTrue();
+        assertThat(profile.payments().isOn(Type.VENMO)).isTrue();
+        assertThat(profile.paymentInstructions()).isEqualTo("Venmo or cash at the rink.");
+        assertThat(profile.phone()).isEqualTo("(205) 555-0142");
+        assertThat(service.profile(ctx)).isEqualTo(profile);
     }
 
     @Test
     void typingTheLoginEmailAsTheDifferentEmailCountsAsTheLoginEmail() {
-        CoachProfile p = service.completeSignup(ctx, LOGIN, differentEmail("Dana.Whitfield@Gmail.com"));
-        assertThat(p.businessEmail()).isEqualTo(LOGIN);
-        assertThat(p.codeWorks()).isTrue();
+        CoachProfile profile = service.completeSignup(ctx, LOGIN, differentEmail("Dana.Whitfield@Gmail.com"));
+        assertThat(profile.businessEmail()).isEqualTo(LOGIN);
+        assertThat(profile.codeWorks()).isTrue();
     }
 
     // ---- business details: different email ----
 
     @Test
     void withADifferentEmailTheCodeWaitsForTheLink() {
-        CoachProfile p = service.completeSignup(ctx, LOGIN, differentEmail("lessons@dana.com"));
+        CoachProfile profile = service.completeSignup(ctx, LOGIN, differentEmail("lessons@dana.com"));
 
-        assertThat(p.businessEmail()).isNull(); // the login email is not a fallback
-        assertThat(p.pendingBusinessEmails()).containsOnlyKeys("lessons@dana.com");
-        assertThat(p.codeWorks()).isFalse();
-        assertThat(p.currency()).isEqualTo(CoachProfile.Currency.CAD);
-        assertThat(p.coachCode()).isNotNull();
+        assertThat(profile.businessEmail()).isNull(); // the login email is not a fallback
+        assertThat(profile.pendingBusinessEmails()).containsOnlyKeys("lessons@dana.com");
+        assertThat(profile.codeWorks()).isFalse();
+        assertThat(profile.currency()).isEqualTo(CoachProfile.Currency.CAD);
+        assertThat(profile.coachCode()).isNotNull();
     }
 
     @Test
@@ -188,7 +188,7 @@ class CoachProfileServiceTest {
     @Test
     void retryingGivesUpAfterFiveTakenCodes() {
         CoachProfile first = service.completeSignup(ctx, LOGIN, sameEmail());
-        for (int i = 0; i < CoachProfileService.CODE_ATTEMPTS; i++) {
+        for (int attempt = 0; attempt < CoachProfileService.CODE_ATTEMPTS; attempt++) {
             queued.add(first.coachCode());
         }
         AccessContext other = new AccessContext(UUID.randomUUID().toString());
@@ -299,21 +299,21 @@ class CoachProfileServiceTest {
 
     @Test
     void signingUpWithADifferentEmailSendsItsConfirmationLink() {
-        CoachProfile p = service.completeSignup(ctx, LOGIN, differentEmail("lessons@dana.com"));
+        CoachProfile profile = service.completeSignup(ctx, LOGIN, differentEmail("lessons@dana.com"));
 
         assertThat(outbox.list()).hasSize(1);
-        Email e = outbox.list().get(0).email();
-        assertThat(e.template()).isEqualTo("business-email-confirmation");
-        assertThat(e.to()).isEqualTo("lessons@dana.com"); // the new address, not the login email
-        assertThat(e.fromName()).isEqualTo("BladeBook");
-        assertThat(e.replyTo()).isNull();
-        assertThat(e.data()).containsEntry("coachFirst", "Dana").containsEntry("newEmail", "lessons@dana.com")
+        Email email = outbox.list().get(0).email();
+        assertThat(email.template()).isEqualTo("business-email-confirmation");
+        assertThat(email.to()).isEqualTo("lessons@dana.com"); // the new address, not the login email
+        assertThat(email.fromName()).isEqualTo("BladeBook");
+        assertThat(email.replyTo()).isNull();
+        assertThat(email.data()).containsEntry("coachFirst", "Dana").containsEntry("newEmail", "lessons@dana.com")
                 .containsEntry("confirmUrl", "https://app.bladebook.test/#/confirm-email/token-1")
                 .containsEntry("expiresAt", "Thu, Nov 19 at 2:15 PM"); // 3 days, in the coach's time zone
         // only the token's hash is kept
-        assertThat(p.pendingBusinessEmails().get("lessons@dana.com"))
+        assertThat(profile.pendingBusinessEmails().get("lessons@dana.com"))
                 .isEqualTo(BusinessEmails.Link.sentAt(LinkToken.hash("token-1"), START));
-        assertThat(service.profile(ctx).pendingBusinessEmails()).isEqualTo(p.pendingBusinessEmails());
+        assertThat(service.profile(ctx).pendingBusinessEmails()).isEqualTo(profile.pendingBusinessEmails());
     }
 
     @Test
@@ -327,13 +327,13 @@ class CoachProfileServiceTest {
         service.completeSignup(ctx, LOGIN, differentEmail("lessons@dana.com"));
         clock.advance(Duration.ofDays(2));
 
-        CoachProfileService.Confirmed c = service.confirmBusinessEmail(ctx, lastToken());
+        CoachProfileService.Confirmed confirmed = service.confirmBusinessEmail(ctx, lastToken());
 
-        assertThat(c.address()).isEqualTo("lessons@dana.com");
-        assertThat(c.profile().businessEmail()).isEqualTo("lessons@dana.com");
-        assertThat(c.profile().codeWorks()).isTrue();
-        assertThat(c.profile().pendingBusinessEmails()).isEmpty();
-        assertThat(service.profile(ctx)).isEqualTo(c.profile());
+        assertThat(confirmed.address()).isEqualTo("lessons@dana.com");
+        assertThat(confirmed.profile().businessEmail()).isEqualTo("lessons@dana.com");
+        assertThat(confirmed.profile().codeWorks()).isTrue();
+        assertThat(confirmed.profile().pendingBusinessEmails()).isEmpty();
+        assertThat(service.profile(ctx)).isEqualTo(confirmed.profile());
     }
 
     @Test
@@ -366,12 +366,13 @@ class CoachProfileServiceTest {
         String first = lastToken();
         clock.advance(Duration.ofMinutes(5));
 
-        CoachProfile p = service.resendBusinessEmailLink(ctx, "lessons@dana.com");
+        CoachProfile profile = service.resendBusinessEmailLink(ctx, "lessons@dana.com");
 
         assertThat(outbox.list()).hasSize(2);
         String second = lastToken();
         assertThat(second).isNotEqualTo(first);
-        assertThat(p.pendingBusinessEmails().get("lessons@dana.com").expiresAt()).isEqualTo(clock.now.plus(Duration.ofDays(3)));
+        assertThat(profile.pendingBusinessEmails().get("lessons@dana.com").expiresAt())
+                .isEqualTo(clock.now.plus(Duration.ofDays(3)));
         assertThatThrownBy(() -> service.confirmBusinessEmail(ctx, first)).hasMessage(BusinessEmails.LINK_DOESNT_WORK);
         assertThat(service.confirmBusinessEmail(ctx, second).profile().codeWorks()).isTrue();
     }
@@ -411,9 +412,9 @@ class CoachProfileServiceTest {
         service.completeSignup(ctx, LOGIN, differentEmail("lesons@dana.com"));
         String typo = lastToken();
 
-        CoachProfile p = service.addBusinessEmail(ctx, "lessons@dana.com", "lesons@dana.com");
+        CoachProfile profile = service.addBusinessEmail(ctx, "lessons@dana.com", "lesons@dana.com");
 
-        assertThat(p.pendingBusinessEmails()).containsOnlyKeys("lessons@dana.com");
+        assertThat(profile.pendingBusinessEmails()).containsOnlyKeys("lessons@dana.com");
         assertThat(outbox.list().get(0).email().to()).isEqualTo("lessons@dana.com");
         assertThatThrownBy(() -> service.confirmBusinessEmail(ctx, typo)).hasMessage(BusinessEmails.LINK_DOESNT_WORK);
     }
@@ -449,7 +450,7 @@ class CoachProfileServiceTest {
     @Test
     void anEmailThatCantBeSentIsSaidSoAndResendStillWorks() {
         CoachProfileService failing = new CoachProfileService(repo, CoachProfileService.randomCodes(),
-                new CoachProfileService.ConfirmationMail(e -> { throw new IllegalStateException("SES down"); },
+                new CoachProfileService.ConfirmationMail(email -> { throw new IllegalStateException("SES down"); },
                         "https://app.bladebook.test", clock, () -> "token-x"));
         failing.completeSignup(ctx, LOGIN, sameEmail());
 
@@ -463,11 +464,11 @@ class CoachProfileServiceTest {
         service.completeSignup(ctx, LOGIN, differentEmail("lessons@dana.com"));
         String token = lastToken();
 
-        CoachProfile p = service.useLoginEmail(ctx);
+        CoachProfile profile = service.useLoginEmail(ctx);
 
-        assertThat(p.businessEmail()).isEqualTo(LOGIN);
-        assertThat(p.codeWorks()).isTrue();
-        assertThat(p.pendingBusinessEmails()).containsOnlyKeys("lessons@dana.com"); // still on the list, still confirmable
+        assertThat(profile.businessEmail()).isEqualTo(LOGIN);
+        assertThat(profile.codeWorks()).isTrue();
+        assertThat(profile.pendingBusinessEmails()).containsOnlyKeys("lessons@dana.com"); // still on the list, still confirmable
         assertThat(service.confirmBusinessEmail(ctx, token).profile().businessEmail()).isEqualTo("lessons@dana.com");
     }
 
@@ -512,8 +513,9 @@ class CoachProfileServiceTest {
 
     @Test
     void showingAPhoneOrEmailThatIsntThereIsRefused() {
-        CoachProfile p = service.completeSignup(ctx, LOGIN, differentEmail("lessons@dana.com")); // the email waits for its link
-        repo.updateDetails(ctx, p.toBuilder().phone(null).build());           // signed up before the phone was required
+        // the email waits for its link
+        CoachProfile profile = service.completeSignup(ctx, LOGIN, differentEmail("lessons@dana.com"));
+        repo.updateDetails(ctx, profile.toBuilder().phone(null).build());           // signed up before the phone was required
         assertThatThrownBy(() -> service.updateVisibility(ctx, true, false))
                 .isInstanceOf(DomainException.class).hasMessage("Add your phone number under Details first.")
                 .extracting("field").isEqualTo("showPhone");

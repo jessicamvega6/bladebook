@@ -23,14 +23,14 @@ class LocalOutboxTest {
     void newestFirst() {
         outbox.send(email("one"));
         outbox.send(email("two"));
-        assertThat(outbox.list()).extracting(s -> s.email().template()).containsExactly("two", "one");
+        assertThat(outbox.list()).extracting(sent -> sent.email().template()).containsExactly("two", "one");
         assertThat(outbox.list().get(0).at()).isEqualTo(Instant.parse("2026-11-16T12:00:00Z"));
     }
 
     @Test
     void keepsTheLast500() {
-        for (int i = 0; i < LocalOutbox.KEEP + 3; i++) {
-            outbox.send(email("e" + i));
+        for (int index = 0; index < LocalOutbox.KEEP + 3; index++) {
+            outbox.send(email("e" + index));
         }
         assertThat(outbox.list()).hasSize(LocalOutbox.KEEP);
         assertThat(outbox.list().get(0).email().template()).isEqualTo("e" + (LocalOutbox.KEEP + 2));

@@ -32,9 +32,9 @@ public final class SesMailer implements Mailer {
             requireAddress(noReply, "noReply");
         }
 
-        private static void requireAddress(String a, String name) {
-            if (a == null || !a.matches("[^@\\s<>\"]+@[^@\\s<>\"]+")) {
-                throw new IllegalArgumentException("The " + name + " address isn't set: " + a);
+        private static void requireAddress(String address, String name) {
+            if (address == null || !address.matches("[^@\\s<>\"]+@[^@\\s<>\"]+")) {
+                throw new IllegalArgumentException("The " + name + " address isn't set: " + address);
             }
         }
     }
@@ -80,7 +80,7 @@ public final class SesMailer implements Mailer {
      */
     static String mailbox(String name, String address) {
         String clean = name.replaceAll("[\\r\\n\\t]+", " ").strip();
-        if (clean.chars().allMatch(c -> c >= 0x20 && c < 0x7f)) {
+        if (clean.chars().allMatch(character -> character >= 0x20 && character < 0x7f)) {
             return "\"" + clean.replace("\\", "\\\\").replace("\"", "\\\"") + "\" <" + address + ">";
         }
         return "=?UTF-8?B?" + Base64.getEncoder().encodeToString(clean.getBytes(StandardCharsets.UTF_8)) + "?= <" + address + ">";

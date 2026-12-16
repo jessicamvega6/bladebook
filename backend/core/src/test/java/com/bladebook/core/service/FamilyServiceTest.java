@@ -31,58 +31,59 @@ class FamilyServiceTest {
     }
 
     private void approve(String name) {
-        t.studentRepo.list(dana).stream().filter(r -> r.studentName().equals(name)).forEach(r ->
-                t.links.approved(t.studentRepo.approve(dana, r.studentId())));
+        t.studentRepo.list(dana).stream().filter(student -> student.studentName().equals(name)).forEach(student ->
+                t.links.approved(t.studentRepo.approve(dana, student.studentId())));
     }
 
     @Test
     void aWaitingFamilySeesTheCoachsNameButNothingElse() {
-        FamilyView v = t.familyService.view(family);
+        FamilyView view = t.familyService.view(family);
 
-        assertThat(v.waiting()).isTrue();
-        CoachView c = v.coaches().get(0);
-        assertThat(c.firstName()).isEqualTo("Dana");
-        assertThat(c.status()).isEqualTo(StudentStatus.PENDING);
-        assertThat(c.details()).isNull();
+        assertThat(view.waiting()).isTrue();
+        CoachView coach = view.coaches().get(0);
+        assertThat(coach.firstName()).isEqualTo("Dana");
+        assertThat(coach.status()).isEqualTo(StudentStatus.PENDING);
+        assertThat(coach.details()).isNull();
     }
 
     @Test
     void skatersAreListedByNameWithTheirStatusWithEachCoach() {
-        FamilyView v = t.familyService.view(family);
-        assertThat(v.skaters()).extracting(FamilyService.SkaterView::name).containsExactly("Ava Park", "Jack Park");
-        assertThat(v.skaters().get(0).coaches()).singleElement()
-                .satisfies(s -> assertThat(s.status()).isEqualTo(StudentStatus.PENDING));
+        FamilyView view = t.familyService.view(family);
+        assertThat(view.skaters()).extracting(FamilyService.SkaterView::name).containsExactly("Ava Park", "Jack Park");
+        assertThat(view.skaters().get(0).coaches()).singleElement()
+                .satisfies(coachStatus -> assertThat(coachStatus.status()).isEqualTo(StudentStatus.PENDING));
     }
 
     @Test
     void oneApprovalEndsTheWaitAndOpensTheCoachsDetails() {
         approve("Ava Park");
 
-        FamilyView v = t.familyService.view(family);
+        FamilyView view = t.familyService.view(family);
 
-        assertThat(v.waiting()).isFalse();
-        CoachView c = v.coaches().get(0);
-        assertThat(c.status()).isEqualTo(StudentStatus.ACTIVE);
-        assertThat(c.waitingNames()).containsExactly("Jack Park");
-        assertThat(c.details().shownPhone()).isEqualTo("(205) 555-0142");
-        assertThat(c.details().shownEmail()).isNull();
-        assertThat(c.details().payments().handle(com.bladebook.core.domain.PaymentTypes.Type.VENMO)).contains("@dana-skates");
+        assertThat(view.waiting()).isFalse();
+        CoachView coach = view.coaches().get(0);
+        assertThat(coach.status()).isEqualTo(StudentStatus.ACTIVE);
+        assertThat(coach.waitingNames()).containsExactly("Jack Park");
+        assertThat(coach.details().shownPhone()).isEqualTo("(205) 555-0142");
+        assertThat(coach.details().shownEmail()).isNull();
+        assertThat(coach.details().payments().handle(com.bladebook.core.domain.PaymentTypes.Type.VENMO)).contains("@dana-skates");
     }
 
     @Test
     void contactDetailsAreCheckedAndSaved() {
-        FamilyView v = t.familyService.updateContact(family, " Sara ", "Park-Lee", "(205) 555-0100");
-        assertThat(v.contact().firstName()).isEqualTo("Sara");
+        FamilyView view = t.familyService.updateContact(family, " Sara ", "Park-Lee", "(205) 555-0100");
+        assertThat(view.contact().firstName()).isEqualTo("Sara");
 
         assertThatThrownBy(() -> t.familyService.updateContact(family, "Sara", "Park", ""))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.field()).isEqualTo("phone"));
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.field()).isEqualTo("phone"));
         assertThatThrownBy(() -> t.familyService.updateContact(family, "", "Park", "(205) 555-0100"))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.field()).isEqualTo("firstName"));
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.field()).isEqualTo("firstName"));
     }
 
     @Test
     void aFamilyThatHasntSignedUpIsNotFound() {
         assertThatThrownBy(() -> t.familyService.view(FamilyTestSupport.newFamily()))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.reason()).isEqualTo(DomainException.Reason.NOT_FOUND));
+                .isInstanceOfSatisfying(DomainException.class,
+                        error -> assertThat(error.reason()).isEqualTo(DomainException.Reason.NOT_FOUND));
     }
 }

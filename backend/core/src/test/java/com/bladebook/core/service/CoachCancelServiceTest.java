@@ -77,7 +77,7 @@ class CoachCancelServiceTest {
         rossi = FamilyTestSupport.newFamily();
         t.registration.register(rossi, "gina@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
                 FamilyTestSupport.kid("Mia Rossi", DANA_CODE)));
-        t.studentRepo.list(dana).forEach(r -> t.links.approved(t.studentRepo.approve(dana, r.studentId())));
+        t.studentRepo.list(dana).forEach(student -> t.links.approved(t.studentRepo.approve(dana, student.studentId())));
         ava = id(park, "Ava Park");
         jack = id(park, "Jack Park");
         mia = id(rossi, "Mia Rossi");
@@ -87,7 +87,7 @@ class CoachCancelServiceTest {
     }
 
     private String id(ClientContext family, String name) {
-        return t.familyService.view(family).skaters().stream().filter(s -> s.name().equals(name)).findFirst().orElseThrow().studentId();
+        return t.familyService.view(family).skaters().stream().filter(skater -> skater.name().equals(name)).findFirst().orElseThrow().studentId();
     }
 
     private void book(ClientContext family, String studentId, String time) {
@@ -96,7 +96,8 @@ class CoachCancelServiceTest {
     }
 
     private LessonTime.Status status(String time) {
-        return scheduleRepo.lessonTimes(dana, MONDAY, MONDAY).stream().filter(l -> l.startTime().equals(LocalTime.parse(time)))
+        return scheduleRepo.lessonTimes(dana, MONDAY, MONDAY).stream()
+                .filter(lessonTime -> lessonTime.startTime().equals(LocalTime.parse(time)))
                 .findFirst().orElseThrow().lessonStatus();
     }
 
@@ -106,16 +107,16 @@ class CoachCancelServiceTest {
 
     @Test
     void oneLessonHeldIsABatchOfOneAndTheTimeStaysClosed() {
-        CoachCancelService.Result r = service.cancel(dana, CoachCancelRequest.parse("LESSON", List.of(pick("06:00", "HOLD")), null));
+        CoachCancelService.Result result = service.cancel(dana, CoachCancelRequest.parse("LESSON", List.of(pick("06:00", "HOLD")), null));
 
-        assertThat(r).isEqualTo(new CoachCancelService.Result(1, 1, 0, 1, 0));
+        assertThat(result).isEqualTo(new CoachCancelService.Result(1, 1, 0, 1, 0));
         assertThat(status("06:00")).isEqualTo(LessonTime.Status.HELD);
         assertThat(cancelRepo.lines(dana)).extracting(CancellationLine::studentId).containsExactly(ava);
         assertThat(cancelRepo.lines(dana).get(0).cancelledBy()).isEqualTo(ChangeBatch.By.COACH);
-        ChangeBatch b = cancelRepo.batches(dana).get(0);
-        assertThat(b.batchSource()).isEqualTo(ChangeBatch.Source.LESSON);
-        assertThat(b.executionStatus()).isEqualTo(ChangeBatch.Execution.EXECUTED);
-        assertThat(b.actedBy()).isEqualTo(dana.coachId());
+        ChangeBatch batch = cancelRepo.batches(dana).get(0);
+        assertThat(batch.batchSource()).isEqualTo(ChangeBatch.Source.LESSON);
+        assertThat(batch.executionStatus()).isEqualTo(ChangeBatch.Execution.EXECUTED);
+        assertThat(batch.actedBy()).isEqualTo(dana.coachId());
     }
 
     @Test
@@ -140,21 +141,21 @@ class CoachCancelServiceTest {
     }
 
     /** Sets the lesson's stored seat count, so a write planned from the earlier read fails its check. */
-    private Runnable seatsTaken(String time, int n) {
-        return () -> t.f.clients.forSetup().updateItem(b -> b.tableName(t.f.table)
+    private Runnable seatsTaken(String time, int count) {
+        return () -> t.f.clients.forSetup().updateItem(request -> request.tableName(t.f.table)
                 .key(java.util.Map.of("PK", AttributeValue.fromS("COACH#" + dana.coachId()),
                         "SK", AttributeValue.fromS(LessonTime.key(MONDAY, LocalTime.parse(time)))))
                 .updateExpression("SET seatsTaken = :n")
-                .expressionAttributeValues(java.util.Map.of(":n", AttributeValue.fromN(Integer.toString(n)))));
+                .expressionAttributeValues(java.util.Map.of(":n", AttributeValue.fromN(Integer.toString(count)))));
     }
 
     @Test
     void oneLessonThatChangedSinceItWasReadIsReadAgainAndCancelled() {
         WriteRaces.beforeNextWrites(seatsTaken("06:00", 5), seatsTaken("06:00", 1));
 
-        CoachCancelService.Result r = service.cancel(dana, CoachCancelRequest.parse("LESSON", List.of(pick("06:00", "HOLD")), null));
+        CoachCancelService.Result result = service.cancel(dana, CoachCancelRequest.parse("LESSON", List.of(pick("06:00", "HOLD")), null));
 
-        assertThat(r).isEqualTo(new CoachCancelService.Result(1, 1, 0, 1, 0));
+        assertThat(result).isEqualTo(new CoachCancelService.Result(1, 1, 0, 1, 0));
         assertThat(status("06:00")).isEqualTo(LessonTime.Status.HELD);
         assertThat(cancelRepo.lines(dana)).extracting(CancellationLine::studentId).containsExactly(ava);
     }
@@ -181,47 +182,47 @@ class CoachCancelServiceTest {
 
     @Test
     void aDayIsTimeOffCalledCancelledAndItsLessonsAreCancelledAsAScheduleChange() {
-        CoachCancelService.Result r = service.cancel(dana, CoachCancelRequest.parse("DAY",
+        CoachCancelService.Result result = service.cancel(dana, CoachCancelRequest.parse("DAY",
                 List.of(dayPick("06:00"), dayPick("06:30"), dayPick("07:00")), null));
 
-        assertThat(r).isEqualTo(new CoachCancelService.Result(3, 0, 0, 2, 0));
-        assertThat(temps()).singleElement().satisfies(t -> {
-            assertThat(t.kind()).isEqualTo(TempSchedule.Kind.TIME_OFF);
-            assertThat(t.name()).isEqualTo("Cancelled");
-            assertThat(t.startDate()).isEqualTo(MONDAY);
-            assertThat(t.endDate()).isEqualTo(MONDAY);
+        assertThat(result).isEqualTo(new CoachCancelService.Result(3, 0, 0, 2, 0));
+        assertThat(temps()).singleElement().satisfies(timeOff -> {
+            assertThat(timeOff.kind()).isEqualTo(TempSchedule.Kind.TIME_OFF);
+            assertThat(timeOff.name()).isEqualTo("Cancelled");
+            assertThat(timeOff.startDate()).isEqualTo(MONDAY);
+            assertThat(timeOff.endDate()).isEqualTo(MONDAY);
         });
         // No release-or-hold: the times leave the booking page, as for any time off.
         assertThat(scheduleRepo.lessonTimes(dana, MONDAY, MONDAY)).isEmpty();
         assertThat(scheduleRepo.seats(dana, MONDAY, MONDAY)).isEmpty();
         // Time off like any other: a schedule change, so families get the one schedule-change email (I35).
-        assertThat(cancelRepo.lines(dana)).hasSize(3).allSatisfy(l -> assertThat(l.cancelledBy()).isEqualTo(ChangeBatch.By.SCHEDULE_CHANGE));
-        ChangeBatch b = cancelRepo.batches(dana).get(0);
-        assertThat(b.batchSource()).isEqualTo(ChangeBatch.Source.DAY);
-        assertThat(b.cancelledBy()).isEqualTo(ChangeBatch.By.SCHEDULE_CHANGE);
-        assertThat(b.executionStatus()).isEqualTo(ChangeBatch.Execution.EXECUTED);
-        assertThat(b.clientCount()).isEqualTo(2);
+        assertThat(cancelRepo.lines(dana)).hasSize(3).allSatisfy(line -> assertThat(line.cancelledBy()).isEqualTo(ChangeBatch.By.SCHEDULE_CHANGE));
+        ChangeBatch batch = cancelRepo.batches(dana).get(0);
+        assertThat(batch.batchSource()).isEqualTo(ChangeBatch.Source.DAY);
+        assertThat(batch.cancelledBy()).isEqualTo(ChangeBatch.By.SCHEDULE_CHANGE);
+        assertThat(batch.executionStatus()).isEqualTo(ChangeBatch.Execution.EXECUTED);
+        assertThat(batch.clientCount()).isEqualTo(2);
     }
 
     @Test
     void aDayFromNowOnLeavesLessonsThatHaveStarted() {
         now.set(Instant.parse("2026-11-16T12:15:00Z")); // Monday 6:15 AM: the 6:00 has started
-        CoachCancelService.Result r = service.cancel(dana, CoachCancelRequest.parse("DAY",
+        CoachCancelService.Result result = service.cancel(dana, CoachCancelRequest.parse("DAY",
                 List.of(dayPick("06:00"), dayPick("06:30"), dayPick("07:00")), null));
-        assertThat(r.cancelled()).isEqualTo(2);
+        assertThat(result.cancelled()).isEqualTo(2);
         assertThat(status("06:00")).isEqualTo(LessonTime.Status.BOOKED); // attendance and payment stay
-        assertThat(scheduleRepo.seats(dana, MONDAY, MONDAY)).extracting(s -> s.studentId()).containsExactly(ava);
+        assertThat(scheduleRepo.seats(dana, MONDAY, MONDAY)).extracting(seat -> seat.studentId()).containsExactly(ava);
     }
 
     @Test
     void theRestOfTheWeekIsTimeOffFromTodayToSaturday() {
         now.set(Instant.parse("2026-11-16T12:45:00Z")); // Monday 6:45 AM: 6:00 and 6:30 have started
-        CoachCancelService.Result r = service.cancel(dana, CoachCancelRequest.parse("WEEK", null, SUNDAY.toString()));
+        CoachCancelService.Result result = service.cancel(dana, CoachCancelRequest.parse("WEEK", null, SUNDAY.toString()));
 
-        assertThat(r).isEqualTo(new CoachCancelService.Result(1, 0, 0, 1, 0)); // Mia's 7:00
-        assertThat(temps()).singleElement().satisfies(t -> {
-            assertThat(t.startDate()).isEqualTo(MONDAY); // from today, not Sunday
-            assertThat(t.endDate()).isEqualTo(SUNDAY.plusDays(6));
+        assertThat(result).isEqualTo(new CoachCancelService.Result(1, 0, 0, 1, 0)); // Mia's 7:00
+        assertThat(temps()).singleElement().satisfies(timeOff -> {
+            assertThat(timeOff.startDate()).isEqualTo(MONDAY); // from today, not Sunday
+            assertThat(timeOff.endDate()).isEqualTo(SUNDAY.plusDays(6));
         });
         assertThat(status("06:00")).isEqualTo(LessonTime.Status.BOOKED);
         assertThat(status("06:30")).isEqualTo(LessonTime.Status.BOOKED);
@@ -239,10 +240,10 @@ class CoachCancelServiceTest {
 
         service.cancel(dana, CoachCancelRequest.parse("DAY", List.of(dayPick("06:00")), null));
 
-        assertThat(temps()).singleElement().satisfies(t -> { // no new time off: the camp is edited
-            assertThat(t.tempId()).isEqualTo(camp.tempId());
-            assertThat(t.endDate()).isEqualTo(tuesday);
-            assertThat(t.off().get(1).get(MONDAY)).hasSize(4); // 6:00 to 7:30
+        assertThat(temps()).singleElement().satisfies(edited -> { // no new time off: the camp is edited
+            assertThat(edited.tempId()).isEqualTo(camp.tempId());
+            assertThat(edited.endDate()).isEqualTo(tuesday);
+            assertThat(edited.off().get(1).get(MONDAY)).hasSize(4); // 6:00 to 7:30
         });
         assertThat(scheduleRepo.lessonTimes(dana, MONDAY, MONDAY)).isEmpty();
         assertThat(scheduleRepo.lessonTimes(dana, tuesday, tuesday)).hasSize(4); // the rest of the camp stays
@@ -261,11 +262,11 @@ class CoachCancelServiceTest {
         };
         WriteRaces.beforeNextWrites(java.util.Collections.nCopies(20, consumer).toArray(Runnable[]::new));
 
-        CoachCancelService.Result r = service.cancel(dana, CoachCancelRequest.parse("DAY",
+        CoachCancelService.Result result = service.cancel(dana, CoachCancelRequest.parse("DAY",
                 List.of(dayPick("06:00"), dayPick("06:30"), dayPick("07:00")), null));
 
         assertThat(ran).isTrue();
-        assertThat(r).isEqualTo(new CoachCancelService.Result(3, 0, 0, 2, 0));
+        assertThat(result).isEqualTo(new CoachCancelService.Result(3, 0, 0, 2, 0));
         assertThat(scheduleRepo.seats(dana, MONDAY, MONDAY)).isEmpty();
     }
 
