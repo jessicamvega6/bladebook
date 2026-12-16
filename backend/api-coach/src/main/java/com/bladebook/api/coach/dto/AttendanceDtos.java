@@ -13,9 +13,9 @@ public final class AttendanceDtos {
 
     /** {@code status}: {@code BOOKED}, {@code CHECKED_IN}, {@code NO_SHOW} or {@code NOT_RECORDED}. */
     public record SkaterDto(String studentId, String shortName, String fullName, String familyName, String status, String outcomeAt) {
-        public static SkaterDto of(AttendanceService.Skater s) {
-            return new SkaterDto(s.studentId(), s.shortName(), s.fullName(), s.familyName(), s.status().name(),
-                    s.outcomeAt() == null ? null : s.outcomeAt().toString());
+        public static SkaterDto of(AttendanceService.Skater skater) {
+            return new SkaterDto(skater.studentId(), skater.shortName(), skater.fullName(), skater.familyName(),
+                    skater.status().name(), skater.outcomeAt() == null ? null : skater.outcomeAt().toString());
         }
     }
 
@@ -24,10 +24,13 @@ public final class AttendanceDtos {
     }
 
     public record TodayDto(String coachFirstName, String coachTimezone, String today, String now, List<RinkLessonDto> lessons) {
-        public static TodayDto of(AttendanceService.RinkDay d) {
-            return new TodayDto(d.coachFirstName(), d.coachTimezone(), d.today().toString(), d.now().toString(), d.lessons().stream()
-                    .map(l -> new RinkLessonDto(l.time().lessonDate().toString(), l.time().startTime().toString(), l.time().durationMinutes(),
-                            l.time().startsAtUtc().toString(), l.time().lessonStatus().name(), l.skaters().stream().map(SkaterDto::of).toList()))
+        public static TodayDto of(AttendanceService.RinkDay rinkDay) {
+            return new TodayDto(rinkDay.coachFirstName(), rinkDay.coachTimezone(), rinkDay.today().toString(),
+                    rinkDay.now().toString(), rinkDay.lessons().stream()
+                    .map(lesson -> new RinkLessonDto(lesson.time().lessonDate().toString(),
+                            lesson.time().startTime().toString(), lesson.time().durationMinutes(),
+                            lesson.time().startsAtUtc().toString(), lesson.time().lessonStatus().name(),
+                            lesson.skaters().stream().map(SkaterDto::of).toList()))
                     .toList());
         }
     }
@@ -48,14 +51,18 @@ public final class AttendanceDtos {
 
     /** The rinkside Week tab (Batch 23): today to Saturday; {@code weekStart} is the Sunday that Cancel rest of week sends. */
     public record WeekDto(String coachTimezone, String today, String now, String weekStart, List<WeekDayDto> days) {
-        public static WeekDto of(RinksideWeekService.RinkWeek w) {
-            return new WeekDto(w.coachTimezone(), w.today().toString(), w.now().toString(), w.weekStart().toString(), w.days().stream()
-                    .map(d -> new WeekDayDto(d.date().toString(),
-                            d.lessons().stream().map(l -> new WeekLessonDto(l.date().toString(), l.startTime().toString(), l.durationMinutes(),
-                                    l.skaters().stream().map(s -> new WeekSkaterDto(s.studentId(), s.shortName(), s.familyName(), s.familyId())).toList()))
+        public static WeekDto of(RinksideWeekService.RinkWeek week) {
+            return new WeekDto(week.coachTimezone(), week.today().toString(), week.now().toString(),
+                    week.weekStart().toString(), week.days().stream()
+                    .map(day -> new WeekDayDto(day.date().toString(),
+                            day.lessons().stream().map(lesson -> new WeekLessonDto(lesson.date().toString(),
+                                    lesson.startTime().toString(), lesson.durationMinutes(),
+                                    lesson.skaters().stream().map(skater -> new WeekSkaterDto(skater.studentId(),
+                                            skater.shortName(), skater.familyName(), skater.familyId())).toList()))
                                     .toList(),
-                            d.started(),
-                            d.open().stream().map(o -> new OpenTimeDto(o.date().toString(), o.startTime().toString(), o.durationMinutes())).toList()))
+                            day.started(),
+                            day.open().stream().map(openTime -> new OpenTimeDto(openTime.date().toString(),
+                                    openTime.startTime().toString(), openTime.durationMinutes())).toList()))
                     .toList());
         }
     }
@@ -65,14 +72,16 @@ public final class AttendanceDtos {
     }
 
     public record ContactDto(String studentName, boolean isMinor, String relationship, String clientName, String phone, String email) {
-        public static ContactDto of(AttendanceService.Contact c) {
-            return new ContactDto(c.studentName(), c.isMinor(), c.relationship().name(), c.clientName(), c.phone(), c.email());
+        public static ContactDto of(AttendanceService.Contact contact) {
+            return new ContactDto(contact.studentName(), contact.isMinor(), contact.relationship().name(), contact.clientName(),
+                    contact.phone(), contact.email());
         }
     }
 
     public record PastLessonDto(String date, String startTime, int durationMinutes, SkaterDto skater, List<String> sharedWith) {
-        public static PastLessonDto of(AttendanceService.PastLesson p) {
-            return new PastLessonDto(p.date().toString(), p.startTime().toString(), p.durationMinutes(), SkaterDto.of(p.skater()), p.sharedWith());
+        public static PastLessonDto of(AttendanceService.PastLesson pastLesson) {
+            return new PastLessonDto(pastLesson.date().toString(), pastLesson.startTime().toString(),
+                    pastLesson.durationMinutes(), SkaterDto.of(pastLesson.skater()), pastLesson.sharedWith());
         }
     }
 }

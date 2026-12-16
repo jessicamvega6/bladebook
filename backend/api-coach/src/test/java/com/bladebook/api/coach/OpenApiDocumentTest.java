@@ -147,15 +147,16 @@ class OpenApiDocumentTest {
 
     /** Names the first line that differs and how to update the file, rather than printing both documents. */
     static String firstDifference(String committed, String generated) {
-        String[] a = committed.split("\n", -1);
-        String[] b = generated.split("\n", -1);
+        String[] committedLines = committed.split("\n", -1);
+        String[] generatedLines = generated.split("\n", -1);
         int line = 0;
-        while (line < a.length && line < b.length && a[line].equals(b[line])) {
+        while (line < committedLines.length && line < generatedLines.length
+                && committedLines[line].equals(generatedLines[line])) {
             line++;
         }
         return "docs/api/api-coach.openapi.yaml doesn't match the code (ADR-013). First difference at line " + (line + 1)
-                + ":\n  committed: " + (line < a.length ? a[line] : "<end of file>")
-                + "\n  generated: " + (line < b.length ? b[line] : "<end of file>")
+                + ":\n  committed: " + (line < committedLines.length ? committedLines[line] : "<end of file>")
+                + "\n  generated: " + (line < generatedLines.length ? generatedLines[line] : "<end of file>")
                 + "\nUpdate it from backend/ with: ./mvnw verify -Dopenapi.update=true"
                 + " (or just this test: ./mvnw -pl api-coach -am test -Dtest=OpenApiDocumentTest"
                 + " -Dsurefire.failIfNoSpecifiedTests=false -Dopenapi.update=true), then commit the file.";

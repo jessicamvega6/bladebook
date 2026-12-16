@@ -106,8 +106,8 @@ public class ProfileController {
     /** Confirm: the link's address becomes the business email and the link is used up. */
     @PostMapping("/profile/business-email/confirm")
     public LinkResponse confirm(@AuthenticationPrincipal Jwt jwt, @RequestBody TokenRequest body) {
-        CoachProfileService.Confirmed c = profiles.confirmBusinessEmail(CurrentCoach.of(jwt), body.token());
-        return new LinkResponse(c.address(), ProfileResponse.of(c.profile()));
+        CoachProfileService.Confirmed confirmed = profiles.confirmBusinessEmail(CurrentCoach.of(jwt), body.token());
+        return new LinkResponse(confirmed.address(), ProfileResponse.of(confirmed.profile()));
     }
 
     /** "Use my login email instead" while a different business email waits for its link. */

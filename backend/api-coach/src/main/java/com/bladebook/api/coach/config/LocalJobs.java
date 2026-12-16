@@ -52,9 +52,9 @@ public class LocalJobs {
     }
 
     public ClosedYearJob.Result closeYear(LocalDate date) {
-        ClosedYearJob.Result r = yearClose.run(date);
-        LOG.info("sched-year-close (local) for {}: {}", date, r);
-        return r;
+        ClosedYearJob.Result result = yearClose.run(date);
+        LOG.info("sched-year-close (local) for {}: {}", date, result);
+        return result;
     }
 
     public LocalDate today() {
@@ -77,23 +77,23 @@ public class LocalJobs {
     }
 
     public ScheduledJobs.DayOf dayOf(LocalDate date) {
-        ScheduledJobs.DayOf r = jobs.dayOf(date);
+        ScheduledJobs.DayOf result = jobs.dayOf(date);
         router.drain(clients.localStream());
-        LOG.info("sched-day-reminder (local) for {}: {}", date, r);
-        return r;
+        LOG.info("sched-day-reminder (local) for {}: {}", date, result);
+        return result;
     }
 
     public ScheduledJobs.Unpaid unpaid(LocalDate date) {
-        ScheduledJobs.Unpaid r = jobs.unpaid(date);
+        ScheduledJobs.Unpaid result = jobs.unpaid(date);
         router.drain(clients.localStream());
-        LOG.info("sched-unpaid-reminder (local) for {}: {}", date, r);
-        return r;
+        LOG.info("sched-unpaid-reminder (local) for {}: {}", date, result);
+        return result;
     }
 
     public ScheduledJobs.Rolled roll(LocalDate date) {
-        ScheduledJobs.Rolled r = jobs.roll(date);
+        ScheduledJobs.Rolled result = jobs.roll(date);
         router.drain(clients.localStream());
-        LOG.info("sched-lesson-roller (local) for {}: {}", date, r);
-        return r;
+        LOG.info("sched-lesson-roller (local) for {}: {}", date, result);
+        return result;
     }
 }

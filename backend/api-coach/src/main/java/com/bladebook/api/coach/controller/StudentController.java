@@ -44,7 +44,7 @@ public class StudentController {
     public StudentsResponse approve(@AuthenticationPrincipal Jwt jwt, @RequestBody ApproveRequest body) {
         AccessContext ctx = CurrentCoach.of(jwt);
         List<StudentRecord> done = students.approve(ctx, body.studentIds());
-        localEvents.ifAvailable(e -> done.forEach(e::studentApproved));
+        localEvents.ifAvailable(dispatcher -> done.forEach(dispatcher::studentApproved));
         return StudentsResponse.of(students.list(ctx));
     }
 
@@ -52,7 +52,7 @@ public class StudentController {
     public StudentsResponse decline(@AuthenticationPrincipal Jwt jwt, @PathVariable String studentId) {
         AccessContext ctx = CurrentCoach.of(jwt);
         StudentRecord gone = students.decline(ctx, studentId);
-        localEvents.ifAvailable(e -> e.studentDeclined(gone));
+        localEvents.ifAvailable(dispatcher -> dispatcher.studentDeclined(gone));
         return StudentsResponse.of(students.list(ctx));
     }
 }

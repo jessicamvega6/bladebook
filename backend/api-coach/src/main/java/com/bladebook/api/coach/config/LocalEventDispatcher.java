@@ -36,10 +36,11 @@ public class LocalEventDispatcher {
 
     /** {@code ScheduleChanged}, from the weekly schedule ({@code DEFAULT}) or a dated one ({@code DATE_OVERRIDE}). */
     public ScheduleChangeService.Result scheduleChanged(AccessContext ctx, ChangeBatch.Source source) {
-        ScheduleChangeService.Result r = scheduleChange.apply(ctx, source);
+        ScheduleChangeService.Result result = scheduleChange.apply(ctx, source);
         LOG.info("ScheduleChanged (local): {} added, {} removed, {} updated, {} skipped; {} cancelled, {} re-priced, {} families",
-                r.added(), r.removed(), r.replaced(), r.skipped(), r.cancelled(), r.repriced(), r.families());
-        return r;
+                result.added(), result.removed(), result.replaced(), result.skipped(), result.cancelled(), result.repriced(),
+                result.families());
+        return result;
     }
 
     /** {@code StudentChanged}, status now {@code ACTIVE}. No approval email: Phase 2 (A10). */

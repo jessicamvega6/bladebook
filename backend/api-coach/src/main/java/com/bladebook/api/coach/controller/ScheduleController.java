@@ -59,7 +59,7 @@ public class ScheduleController {
         recentSignIn.require(jwt);
         AccessContext ctx = CurrentCoach.of(jwt);
         ScheduleResponse saved = ScheduleResponse.of(schedules.save(ctx, body.scheduleVersion(), body.toTemplates()));
-        localEvents.ifAvailable(e -> e.scheduleChanged(ctx, ChangeBatch.Source.DEFAULT));
+        localEvents.ifAvailable(dispatcher -> dispatcher.scheduleChanged(ctx, ChangeBatch.Source.DEFAULT));
         return saved;
     }
 
@@ -78,10 +78,10 @@ public class ScheduleController {
         return CancelResponse.of(cancels.cancel(CurrentCoach.of(jwt), body.toRequest()));
     }
 
-    private static LocalDate date(String field, String s) {
+    private static LocalDate date(String field, String text) {
         try {
-            return LocalDate.parse(s);
-        } catch (DateTimeParseException e) {
+            return LocalDate.parse(text);
+        } catch (DateTimeParseException error) {
             throw DomainException.invalid(field, "Pick a date from the calendar.");
         }
     }

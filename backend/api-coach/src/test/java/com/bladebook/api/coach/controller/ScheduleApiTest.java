@@ -53,33 +53,35 @@ class ScheduleApiTest {
 
     record Res(int status, JsonNode body) {
         String s(String field) {
-            JsonNode n = body.get(field);
-            return n == null || n.isNull() ? null : n.asString();
+            JsonNode node = body.get(field);
+            return node == null || node.isNull() ? null : node.asString();
         }
     }
 
     private Res call(String method, String path, String bearer, String json) throws IOException, InterruptedException {
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .method(method, json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json))
                 .header("Content-Type", "application/json");
         if (bearer != null) {
-            b.header("Authorization", "Bearer " + bearer);
+            builder.header("Authorization", "Bearer " + bearer);
             String access = stub.accessToken(bearer);
             if (access != null) {
-                b.header(SessionCheck.HEADER, access);
+                builder.header(SessionCheck.HEADER, access);
             }
         }
-        HttpResponse<String> r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
-        return new Res(r.statusCode(), r.body().isEmpty() ? JSON.createObjectNode() : JSON.readTree(r.body()));
+        HttpResponse<String> response = HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        return new Res(response.statusCode(),
+                response.body().isEmpty() ? JSON.createObjectNode() : JSON.readTree(response.body()));
     }
 
     @BeforeEach
     void signUp() throws Exception {
         email = "coach-" + UUID.randomUUID() + "@example.com";
         token = stub.coachToken(email);
-        Res r = call("POST", "/api/coach/signup", token, "{\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"useLoginEmail\":true,"
+        Res response = call("POST", "/api/coach/signup", token,
+                "{\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"useLoginEmail\":true,"
                 + "\"phone\":\"(205) 555-0142\",\"coachTimezone\":\"America/Chicago\",\"currency\":\"USD\",\"paymentTypes\":[]}");
-        assertThat(r.status()).isEqualTo(201);
+        assertThat(response.status()).isEqualTo(201);
     }
 
     /** Every day 9–10 AM, one 60-minute lesson, $45.50, up to 2 skaters. */
@@ -155,9 +157,9 @@ class ScheduleApiTest {
     @Test
     void theWeeklyPreviewWarnsOfABigPriceChangeAndTheStatusSaysNothingHasRunYet() throws Exception {
         call("PUT", "/api/coach/schedule", token, everyDay(0));
-        Res r = call("POST", "/api/coach/schedule/preview", token, everyDay(1).replace("4550", "455"));
-        assertThat(r.status()).isEqualTo(200);
-        JsonNode big = r.body().get("big").get(0);
+        Res response = call("POST", "/api/coach/schedule/preview", token, everyDay(1).replace("4550", "455"));
+        assertThat(response.status()).isEqualTo(200);
+        JsonNode big = response.body().get("big").get(0);
         assertThat(big.get("fromMinor").asInt()).isEqualTo(4550);
         assertThat(big.get("toMinor").asInt()).isEqualTo(455);
         assertThat(big.get("percent").asInt()).isEqualTo(90);
@@ -171,15 +173,16 @@ class ScheduleApiTest {
         call("PUT", "/api/coach/schedule", token, everyDay(0));
         LocalDate sunday = nextSunday();
 
-        Res r = call("POST", "/api/coach/calendar/cancel", token, "{\"scope\":\"WEEK\",\"weekStart\":\"" + sunday + "\"}");
+        Res response = call("POST", "/api/coach/calendar/cancel", token, "{\"scope\":\"WEEK\",\"weekStart\":\"" + sunday + "\"}");
 
-        assertThat(r.status()).isEqualTo(200);
-        assertThat(r.body().get("openHeld").asInt()).isZero();
-        assertThat(r.body().get("cancelled").asInt()).isZero();
-        assertThat(r.body().get("families").asInt()).isZero();
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(response.body().get("openHeld").asInt()).isZero();
+        assertThat(response.body().get("cancelled").asInt()).isZero();
+        assertThat(response.body().get("families").asInt()).isZero();
         Res cal = call("GET", "/api/coach/calendar?from=" + sunday + "&to=" + sunday.plusDays(13), token, null);
-        for (int i = 0; i < 14; i++) {
-            assertThat(cal.body().get("days").get(i).get("lessons").size()).as("day " + i).isEqualTo(i < 7 ? 0 : 1);
+        for (int dayIndex = 0; dayIndex < 14; dayIndex++) {
+            assertThat(cal.body().get("days").get(dayIndex).get("lessons").size()).as("day " + dayIndex)
+                    .isEqualTo(dayIndex < 7 ? 0 : 1);
         }
         assertThat(call("GET", "/api/coach/schedule", token, null).body().get("scheduleVersion").asLong()).isEqualTo(1);
     }
@@ -187,10 +190,11 @@ class ScheduleApiTest {
     @Test
     void cancellingAnOpenTimeAsALessonFindsNothingToCancel() throws Exception {
         call("PUT", "/api/coach/schedule", token, everyDay(0));
-        Res r = call("POST", "/api/coach/calendar/cancel", token, "{\"scope\":\"LESSON\",\"picks\":[{\"date\":\"" + nextSunday()
+        Res response = call("POST", "/api/coach/calendar/cancel", token,
+                "{\"scope\":\"LESSON\",\"picks\":[{\"date\":\"" + nextSunday()
                 + "\",\"startTime\":\"09:00\",\"after\":\"HOLD\"}]}");
-        assertThat(r.status()).isEqualTo(409);
-        assertThat(r.s("message")).isEqualTo("These lessons have already started or were cancelled.");
+        assertThat(response.status()).isEqualTo(409);
+        assertThat(response.s("message")).isEqualTo("These lessons have already started or were cancelled.");
     }
 
     @Test
@@ -202,10 +206,10 @@ class ScheduleApiTest {
 
     @Test
     void aNewCoachHasNoScheduleYet() throws Exception {
-        Res r = call("GET", "/api/coach/schedule", token, null);
-        assertThat(r.status()).isEqualTo(200);
-        assertThat(r.body().get("scheduleVersion").asLong()).isZero();
-        assertThat(r.body().get("templates").isEmpty()).isTrue();
+        Res response = call("GET", "/api/coach/schedule", token, null);
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(response.body().get("scheduleVersion").asLong()).isZero();
+        assertThat(response.body().get("templates").isEmpty()).isTrue();
     }
 
     @Test
@@ -214,10 +218,10 @@ class ScheduleApiTest {
 
         assertThat(saved.status()).isEqualTo(200);
         assertThat(saved.body().get("scheduleVersion").asLong()).isEqualTo(1);
-        JsonNode t = saved.body().get("templates").get(0);
-        assertThat(t.get("name").asString()).isEqualTo("Morning ice");
-        assertThat(t.get("days").size()).isEqualTo(7);
-        assertThat(t.get("priceMinor").asInt()).isEqualTo(4550);
+        JsonNode template = saved.body().get("templates").get(0);
+        assertThat(template.get("name").asString()).isEqualTo("Morning ice");
+        assertThat(template.get("days").size()).isEqualTo(7);
+        assertThat(template.get("priceMinor").asInt()).isEqualTo(4550);
 
         LocalDate sunday = nextSunday();
         Res cal = call("GET", "/api/coach/calendar?from=" + sunday + "&to=" + sunday.plusDays(6), token, null);
@@ -234,40 +238,41 @@ class ScheduleApiTest {
 
     @Test
     void anInvalidWeekIsRefusedWithEveryProblem() throws Exception {
-        Res r = call("PUT", "/api/coach/schedule", token, "{\"scheduleVersion\":0,\"templates\":[{\"seq\":1,\"name\":\"\","
+        Res response = call("PUT", "/api/coach/schedule", token, "{\"scheduleVersion\":0,\"templates\":[{\"seq\":1,\"name\":\"\","
                 + "\"startTime\":null,\"endTime\":null,\"lessonMinutes\":null,\"priceMinor\":5000,\"maxSkaters\":1,"
                 + "\"iceType\":null,\"days\":[],\"off\":{}}]}");
-        assertThat(r.status()).isEqualTo(400);
-        assertThat(r.s("field")).isEqualTo("blocks");
-        assertThat(r.s("message").split("\n")).containsExactly("Block 1 needs a start time.", "Block 1 needs a lesson length.",
-                "Block 1 has no days selected. Pick at least one day.", "Block 1 has no ice type. Pick one.");
+        assertThat(response.status()).isEqualTo(400);
+        assertThat(response.s("field")).isEqualTo("blocks");
+        assertThat(response.s("message").split("\n")).containsExactly("Block 1 needs a start time.",
+                "Block 1 needs a lesson length.", "Block 1 has no days selected. Pick at least one day.",
+                "Block 1 has no ice type. Pick one.");
     }
 
     @Test
     void aSaveFromAStaleWindowIsAConflict() throws Exception {
         assertThat(call("PUT", "/api/coach/schedule", token, everyDay(0)).status()).isEqualTo(200);
-        Res r = call("PUT", "/api/coach/schedule", token, everyDay(0));
-        assertThat(r.status()).isEqualTo(409);
-        assertThat(r.s("message")).contains("changed in another window");
+        Res response = call("PUT", "/api/coach/schedule", token, everyDay(0));
+        assertThat(response.status()).isEqualTo(409);
+        assertThat(response.s("message")).contains("changed in another window");
     }
 
     @Test
     void savingNeedsASignInFromTheLastFifteenMinutes() throws Exception {
         String sixteen = stub.token(email, List.of("Coach"), "local-coach-app", Instant.now().minus(Duration.ofMinutes(16)));
 
-        Res r = call("PUT", "/api/coach/schedule", sixteen, everyDay(0));
+        Res response = call("PUT", "/api/coach/schedule", sixteen, everyDay(0));
 
-        assertThat(r.status()).isEqualTo(401);
-        assertThat(r.s("error")).isEqualTo("SIGN_IN_TO_SAVE");
+        assertThat(response.status()).isEqualTo(401);
+        assertThat(response.s("error")).isEqualTo("SIGN_IN_TO_SAVE");
         assertThat(call("GET", "/api/coach/schedule", sixteen, null).status()).isEqualTo(200); // reading is fine
         assertThat(call("GET", "/api/coach/schedule", token, null).body().get("scheduleVersion").asLong()).isZero();
     }
 
     @Test
     void timesMustBeOnTheQuarterHour() throws Exception {
-        Res r = call("PUT", "/api/coach/schedule", token, everyDay(0).replace("\"09:00\"", "\"09:10\""));
-        assertThat(r.status()).isEqualTo(400);
-        assertThat(r.s("field")).isEqualTo("startTime");
+        Res response = call("PUT", "/api/coach/schedule", token, everyDay(0).replace("\"09:00\"", "\"09:10\""));
+        assertThat(response.status()).isEqualTo(400);
+        assertThat(response.s("field")).isEqualTo("startTime");
     }
 
     @Test

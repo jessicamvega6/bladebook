@@ -122,10 +122,10 @@ public class TestTokenStub {
         Jwt id;
         try {
             id = localJwtDecoder().decode(idToken);
-        } catch (Exception e) {
+        } catch (Exception error) {
             return null;
         }
-        return accessFor.computeIfAbsent(idToken, t -> accessToken(id.getSubject(), id.getAudience().get(0), "access"));
+        return accessFor.computeIfAbsent(idToken, ignored -> accessToken(id.getSubject(), id.getAudience().get(0), "access"));
     }
 
     /** Any shape of access token, for tests of the checks: another client, another person, or an ID token's use. */
@@ -170,7 +170,7 @@ public class TestTokenStub {
             String sub;
             try {
                 sub = localJwtDecoder().decode(accessToken).getSubject();
-            } catch (Exception e) {
+            } catch (Exception error) {
                 return SessionCheck.Outcome.SIGNED_OUT;
             }
             return revokedSubs.contains(sub) ? SessionCheck.Outcome.SIGNED_OUT : SessionCheck.Outcome.LIVE;
@@ -183,9 +183,9 @@ public class TestTokenStub {
      * (ADR-028 decision 4).
      */
     String subFor(String email) {
-        String e = email.trim().toLowerCase(Locale.ROOT);
-        String sub = subs.get(e);
-        return sub != null ? sub : UUID.nameUUIDFromBytes(e.getBytes(StandardCharsets.UTF_8)).toString();
+        String normalized = email.trim().toLowerCase(Locale.ROOT);
+        String sub = subs.get(normalized);
+        return sub != null ? sub : UUID.nameUUIDFromBytes(normalized.getBytes(StandardCharsets.UTF_8)).toString();
     }
 
     /** {@code email=sub} lines. Blank: none. */
@@ -194,23 +194,24 @@ public class TestTokenStub {
         if (file == null || file.isBlank()) {
             return out;
         }
-        Properties p = new Properties();
-        try (Reader r = Files.newBufferedReader(Path.of(file), StandardCharsets.UTF_8)) {
-            p.load(r);
-        } catch (IOException e) {
-            throw new IllegalStateException("Can't read bladebook.local.subs-file " + file, e);
+        Properties properties = new Properties();
+        try (Reader reader = Files.newBufferedReader(Path.of(file), StandardCharsets.UTF_8)) {
+            properties.load(reader);
+        } catch (IOException error) {
+            throw new IllegalStateException("Can't read bladebook.local.subs-file " + file, error);
         }
-        p.forEach((k, v) -> out.put(k.toString().trim().toLowerCase(Locale.ROOT), v.toString().trim()));
+        properties.forEach((emailKey, subValue) -> out.put(emailKey.toString().trim().toLowerCase(Locale.ROOT),
+                subValue.toString().trim()));
         return Map.copyOf(out);
     }
 
     private static KeyPair rsa() {
         try {
-            KeyPairGenerator g = KeyPairGenerator.getInstance("RSA");
-            g.initialize(2048);
-            return g.generateKeyPair();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
+            KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+            generator.initialize(2048);
+            return generator.generateKeyPair();
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException(error);
         }
     }
 }

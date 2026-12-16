@@ -18,9 +18,10 @@ public final class FinancialDtos {
      */
     public record MonthDto(String month, boolean hasLessons, int paidLessons, Map<String, Long> gross, Map<String, Long> unpaid,
                            int earlierLessons, Map<String, Long> earlierGross, int undoneLessons, Map<String, Long> undoneGross) {
-        static MonthDto of(FinancialSummary.Month m) {
-            return new MonthDto(m.month().toString(), m.hasLessons(), m.paidLessons(), m.gross(), m.unpaid(), m.earlierLessons(),
-                    m.earlierGross(), m.undoneLessons(), m.undoneGross());
+        static MonthDto of(FinancialSummary.Month summaryMonth) {
+            return new MonthDto(summaryMonth.month().toString(), summaryMonth.hasLessons(), summaryMonth.paidLessons(),
+                    summaryMonth.gross(), summaryMonth.unpaid(), summaryMonth.earlierLessons(),
+                    summaryMonth.earlierGross(), summaryMonth.undoneLessons(), summaryMonth.undoneGross());
         }
     }
 
@@ -28,17 +29,19 @@ public final class FinancialDtos {
     public record YearDto(int year, boolean closed, String today, List<MonthDto> months, int paidLessons, Map<String, Long> gross,
                           Map<String, Long> unpaid, int earlierLessons, Map<String, Long> earlierGross, int undoneLessons,
                           Map<String, Long> undoneGross, String currency) {
-        public static YearDto of(FinancialService.Page p) {
-            FinancialSummary.Summary s = p.summary();
-            return new YearDto(s.year(), s.closed(), s.today().toString(), s.months().stream().map(MonthDto::of).toList(),
-                    s.paidLessons(), s.gross(), s.unpaid(), s.earlierLessons(), s.earlierGross(), s.undoneLessons(), s.undoneGross(), p.currency());
+        public static YearDto of(FinancialService.Page page) {
+            FinancialSummary.Summary summary = page.summary();
+            return new YearDto(summary.year(), summary.closed(), summary.today().toString(),
+                    summary.months().stream().map(MonthDto::of).toList(),
+                    summary.paidLessons(), summary.gross(), summary.unpaid(), summary.earlierLessons(), summary.earlierGross(),
+                    summary.undoneLessons(), summary.undoneGross(), page.currency());
         }
     }
 
     /** The summary CSV, saved by the browser under {@code fileName}. */
     public record DownloadDto(String fileName, String csv) {
-        public static DownloadDto of(FinancialService.Download d) {
-            return new DownloadDto(d.fileName(), d.csv());
+        public static DownloadDto of(FinancialService.Download download) {
+            return new DownloadDto(download.fileName(), download.csv());
         }
     }
 }

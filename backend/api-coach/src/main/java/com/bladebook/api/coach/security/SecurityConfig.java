@@ -49,15 +49,15 @@ public class SecurityConfig {
         // stateless and authenticates only with a bearer token the website's JavaScript puts in the Authorization header
         // (ADR-023). No cookie or session authenticates a request, so a cross-site request carries no credentials. Revisit
         // if sign-in ever moves to a cookie. See docs/runbooks/security-scanning.md.
-        http.csrf(c -> c.disable())
-                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(a -> {
-                    a.requestMatchers(HttpMethod.GET, "/api/coach/health").permitAll();
+        http.csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(requests -> {
+                    requests.requestMatchers(HttpMethod.GET, "/api/coach/health").permitAll();
                     // BladeBook Support's form (Batch 28b): signed out, since the person can't log in.
-                    a.requestMatchers(HttpMethod.POST, "/api/coach/support-tickets").permitAll();
-                    a.anyRequest().authenticated();
+                    requests.requestMatchers(HttpMethod.POST, "/api/coach/support-tickets").permitAll();
+                    requests.anyRequest().authenticated();
                 })
-                .oauth2ResourceServer(o -> o.jwt(j -> { }))
+                .oauth2ResourceServer(oauth -> oauth.jwt(ignored -> { }))
                 .addFilterAfter(new CoachTokenFilter(rules, rinkside, RINKSIDE, clock), BearerTokenAuthenticationFilter.class)
                 // After the token rules: is the session still signed in at Cognito (ADR-023, amended 2026-11-25)?
                 .addFilterAfter(new LiveSessionFilter(decoder, sessionCheck), CoachTokenFilter.class);

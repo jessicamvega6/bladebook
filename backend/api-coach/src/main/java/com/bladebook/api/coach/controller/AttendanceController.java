@@ -91,18 +91,18 @@ public class AttendanceController {
         return SkaterDto.of(attendance.correct(CurrentCoach.of(jwt), date(body.date()), time(body.startTime()), body.studentId(), body.outcome()));
     }
 
-    private static LocalDate date(String s) {
+    private static LocalDate date(String text) {
         try {
-            return LocalDate.parse(s);
-        } catch (DateTimeParseException | NullPointerException e) {
+            return LocalDate.parse(text);
+        } catch (DateTimeParseException | NullPointerException error) {
             throw DomainException.invalid("date", "Pick a date from the calendar.");
         }
     }
 
-    private static LocalTime time(String s) {
+    private static LocalTime time(String text) {
         try {
-            return LocalTime.parse(s);
-        } catch (DateTimeParseException | NullPointerException e) {
+            return LocalTime.parse(text);
+        } catch (DateTimeParseException | NullPointerException error) {
             throw DomainException.invalid("startTime", "That time isn’t valid.");
         }
     }

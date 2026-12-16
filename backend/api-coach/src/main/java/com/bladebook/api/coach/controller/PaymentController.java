@@ -40,45 +40,48 @@ public class PaymentController {
 
     /** Marks paid, or changes how a paid lesson was paid. */
     @PostMapping("/paid")
-    public RowDto paid(@AuthenticationPrincipal Jwt jwt, @RequestBody SeatBody b) {
-        return RowDto.of(payments.markPaid(CurrentCoach.of(jwt), date(b.date()), time(b.startTime()), b.studentId(), b.paidVia(),
-                b.paidViaOther(), seen(b)));
+    public RowDto paid(@AuthenticationPrincipal Jwt jwt, @RequestBody SeatBody body) {
+        return RowDto.of(payments.markPaid(CurrentCoach.of(jwt), date(body.date()), time(body.startTime()), body.studentId(),
+                body.paidVia(), body.paidViaOther(), seen(body)));
     }
 
     /** Final (R7). */
     @PostMapping("/waive")
-    public RowDto waive(@AuthenticationPrincipal Jwt jwt, @RequestBody SeatBody b) {
-        return RowDto.of(payments.waive(CurrentCoach.of(jwt), date(b.date()), time(b.startTime()), b.studentId(), seen(b)));
+    public RowDto waive(@AuthenticationPrincipal Jwt jwt, @RequestBody SeatBody body) {
+        return RowDto.of(payments.waive(CurrentCoach.of(jwt), date(body.date()), time(body.startTime()), body.studentId(),
+                seen(body)));
     }
 
     @PostMapping("/undo")
-    public RowDto undo(@AuthenticationPrincipal Jwt jwt, @RequestBody SeatBody b) {
-        return RowDto.of(payments.undo(CurrentCoach.of(jwt), date(b.date()), time(b.startTime()), b.studentId(), seen(b)));
+    public RowDto undo(@AuthenticationPrincipal Jwt jwt, @RequestBody SeatBody body) {
+        return RowDto.of(payments.undo(CurrentCoach.of(jwt), date(body.date()), time(body.startTime()), body.studentId(),
+                seen(body)));
     }
 
     /** What the page showed: every write is made only while the lesson is still as shown. */
-    private static PaymentService.Seen seen(SeatBody b) {
+    private static PaymentService.Seen seen(SeatBody body) {
         try {
-            Seen s = b.seen();
-            return new PaymentService.Seen(Payment.Status.valueOf(s.status()), s.paidAt() == null ? null : Instant.parse(s.paidAt()),
-                    s.paidVia() == null ? null : Payment.Via.valueOf(s.paidVia()));
-        } catch (IllegalArgumentException | DateTimeParseException | NullPointerException e) {
+            Seen shown = body.seen();
+            return new PaymentService.Seen(Payment.Status.valueOf(shown.status()),
+                    shown.paidAt() == null ? null : Instant.parse(shown.paidAt()),
+                    shown.paidVia() == null ? null : Payment.Via.valueOf(shown.paidVia()));
+        } catch (IllegalArgumentException | DateTimeParseException | NullPointerException error) {
             throw DomainException.invalid("status", "Reload the page and try again.");
         }
     }
 
-    private static LocalDate date(String s) {
+    private static LocalDate date(String text) {
         try {
-            return LocalDate.parse(s);
-        } catch (DateTimeParseException | NullPointerException e) {
+            return LocalDate.parse(text);
+        } catch (DateTimeParseException | NullPointerException error) {
             throw DomainException.invalid("date", "Pick a date from the calendar.");
         }
     }
 
-    private static LocalTime time(String s) {
+    private static LocalTime time(String text) {
         try {
-            return LocalTime.parse(s);
-        } catch (DateTimeParseException | NullPointerException e) {
+            return LocalTime.parse(text);
+        } catch (DateTimeParseException | NullPointerException error) {
             throw DomainException.invalid("startTime", "That time isn’t valid.");
         }
     }

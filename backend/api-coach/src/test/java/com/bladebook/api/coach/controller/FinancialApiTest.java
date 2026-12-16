@@ -45,8 +45,8 @@ class FinancialApiTest {
 
     record Res(int status, JsonNode body) {
         String s(String field) {
-            JsonNode n = body.get(field);
-            return n == null || n.isNull() ? null : n.asString();
+            JsonNode node = body.get(field);
+            return node == null || node.isNull() ? null : node.asString();
         }
     }
 
@@ -55,18 +55,19 @@ class FinancialApiTest {
     }
 
     private Res call(String method, String path, String token, String json) throws IOException, InterruptedException {
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .method(method, json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json))
                 .header("Content-Type", "application/json");
         if (token != null) {
-            b.header("Authorization", "Bearer " + token);
+            builder.header("Authorization", "Bearer " + token);
             String access = stub.accessToken(token);
             if (access != null) {
-                b.header(SessionCheck.HEADER, access);
+                builder.header(SessionCheck.HEADER, access);
             }
         }
-        HttpResponse<String> r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
-        return new Res(r.statusCode(), r.body().isEmpty() ? JSON.createObjectNode() : JSON.readTree(r.body()));
+        HttpResponse<String> response = HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        return new Res(response.statusCode(),
+                response.body().isEmpty() ? JSON.createObjectNode() : JSON.readTree(response.body()));
     }
 
     private String coach() throws Exception {
@@ -121,9 +122,9 @@ class FinancialApiTest {
     @Test
     void anotherYearIsRefused() throws Exception {
         String token = coach();
-        Res r = call("/api/coach/finances?year=2001", token);
-        assertThat(r.status()).isEqualTo(400);
-        assertThat(r.s("message")).isEqualTo("Pick this year or last year.");
+        Res response = call("/api/coach/finances?year=2001", token);
+        assertThat(response.status()).isEqualTo(400);
+        assertThat(response.s("message")).isEqualTo("Pick this year or last year.");
         assertThat(call("/api/coach/finances/download?year=soon", token).status()).isEqualTo(400);
     }
 
