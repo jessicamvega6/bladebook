@@ -41,9 +41,10 @@ class JsonLogFormatTest {
     }
 
     @Test
-    void anErrorKeepsItsTypeNotItsMessage() {
-        JsonNode n = format(new LoggingEvent("x", logger, Level.ERROR, "failed", new IllegalStateException("to grace@example.com"),
-                null));
+    void aLibrarysErrorKeepsItsTypeNotItsMessage() {
+        IllegalStateException fromALibrary = new IllegalStateException("to grace@example.com");
+        fromALibrary.setStackTrace(new StackTraceElement[]{new StackTraceElement("org.example.Lib", "call", "Lib.java", 3)});
+        JsonNode n = format(new LoggingEvent("x", logger, Level.ERROR, "failed", fromALibrary, null));
         assertThat(n.toString()).doesNotContain("grace@example.com");
         assertThat(n.get("error").get("type").asString()).isEqualTo("java.lang.IllegalStateException");
         assertThat(n.has("requestId")).isFalse(); // outside a request

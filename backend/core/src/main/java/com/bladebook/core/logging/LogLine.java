@@ -1,5 +1,7 @@
 package com.bladebook.core.logging;
 
+import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
+import software.amazon.awssdk.awscore.exception.AwsServiceException;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
@@ -12,8 +14,10 @@ import java.util.TreeMap;
  * The one JSON log format (ADR-010 d8, ADR-MASTER section 19, Batch 32b): time, level, function, {@code requestId}, event
  * type, internal IDs only, and the message, one line each. What isn't known is left out.
  *
- * <p>An error gives its type and where it was thrown, its causes' too, but <b>never its message</b>: a message can hold
- * personal data (SES's refusal names the address it refused), and the denylist can't see inside it.
+ * <p>An error gives its type and where it was thrown, and its causes' too. <b>Its message only if BladeBook threw it</b>
+ * (its first frame is in {@code com.bladebook}): those are written in our code, where {@code LogDenylistTest} reads them.
+ * A library's message can hold personal data (SES's refusal names the address it refused), so it's left out; an AWS
+ * error gives its service, error code, HTTP status and AWS request ID instead, which never do (owner, 2026-12-16).
  */
 public final class LogLine {
 
@@ -43,6 +47,11 @@ public final class LogLine {
         return JSON.writeValueAsString(n);
     }
 
+    /** Thrown by BladeBook's own code: the error was made in a {@code com.bladebook} class. */
+    static boolean thrownByBladeBook(StackTraceElement[] frames) {
+        return frames.length > 0 && frames[0].getClassName().startsWith("com.bladebook.");
+    }
+
     private static void putIfKnown(ObjectNode n, String field, String value) {
         if (value != null && !value.isBlank()) {
             n.put(field, value);
@@ -52,8 +61,21 @@ public final class LogLine {
     private static ObjectNode error(Throwable t, int depth) {
         ObjectNode e = JSON.createObjectNode();
         e.put("type", t.getClass().getName());
-        ArrayNode at = e.putArray("at");
         StackTraceElement[] frames = t.getStackTrace();
+        if (thrownByBladeBook(frames) && t.getMessage() != null) {
+            e.put("message", t.getMessage());
+        }
+        if (t instanceof AwsServiceException a) {
+            ObjectNode aws = e.putObject("aws");
+            AwsErrorDetails d = a.awsErrorDetails();
+            if (d != null) {
+                putIfKnown(aws, "service", d.serviceName());
+                putIfKnown(aws, "code", d.errorCode());
+            }
+            aws.put("status", a.statusCode());
+            putIfKnown(aws, "requestId", a.requestId());
+        }
+        ArrayNode at = e.putArray("at");
         for (int i = 0; i < Math.min(frames.length, MAX_FRAMES); i++) {
             StackTraceElement f = frames[i];
             at.add(f.getClassName() + "." + f.getMethodName() + (f.getLineNumber() > 0 ? ":" + f.getLineNumber() : ""));

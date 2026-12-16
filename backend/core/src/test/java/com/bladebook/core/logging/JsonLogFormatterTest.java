@@ -55,9 +55,9 @@ class JsonLogFormatterTest {
     }
 
     @Test
-    void anErrorKeepsItsTypeNotItsMessage() {
+    void aLibrarysErrorKeepsItsTypeNotItsMessage() {
         LogRecord r = new LogRecord(Level.WARNING, "email refused by SES, not retried: signup-declined");
-        r.setThrown(new IllegalStateException("Email address is not verified: grace@example.com"));
+        r.setThrown(LogLineTest.fromALibrary(new IllegalStateException("Email address is not verified: grace@example.com")));
         JsonNode n = format(r);
         assertThat(n.toString()).doesNotContain("grace@example.com");
         assertThat(n.get("error").get("type").asString()).isEqualTo("java.lang.IllegalStateException");

@@ -1,6 +1,9 @@
 package com.bladebook.core.logging;
 
 import org.junit.jupiter.api.Test;
+import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
+import software.amazon.awssdk.awscore.exception.AwsServiceException;
+import software.amazon.awssdk.services.sesv2.model.MessageRejectedException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -48,17 +51,56 @@ class LogLineTest {
         assertThat(parse(line).get("message").asString()).isEqualTo("two\nlines \"quoted\"");
     }
 
+    /** As a library would throw it: its first frame outside BladeBook. */
+    static <T extends Throwable> T fromALibrary(T t) {
+        t.setStackTrace(new StackTraceElement[]{new StackTraceElement("software.amazon.awssdk.Some", "call", "Some.java", 12)});
+        return t;
+    }
+
     @Test
-    void anErrorGivesItsTypeAndWhereNeverItsMessageWhichCanHoldPersonalData() {
-        Exception e = new IllegalStateException("Email address is not verified: grace@example.com",
-                new RuntimeException("cause also mentions grace@example.com"));
+    void aLibrarysErrorGivesItsTypeAndWhereNeverItsMessageWhichCanHoldPersonalData() {
+        Exception e = fromALibrary(new IllegalStateException("Email address is not verified: grace@example.com",
+                fromALibrary(new RuntimeException("cause also mentions grace@example.com"))));
         String line = LogLine.json(AT, "ERROR", "f", null, null, Map.of(), "email not accepted", e);
 
         assertThat(line).doesNotContain("grace@example.com");
         JsonNode error = parse(line).get("error");
         assertThat(error.get("type").asString()).isEqualTo("java.lang.IllegalStateException");
-        assertThat(error.get("at").get(0).asString()).startsWith(LogLineTest.class.getName() + ".");
+        assertThat(error.has("message")).isFalse();
+        assertThat(error.get("at").get(0).asString()).isEqualTo("software.amazon.awssdk.Some.call:12");
         assertThat(error.get("cause").get("type").asString()).isEqualTo("java.lang.RuntimeException");
+    }
+
+    @Test
+    void anErrorBladeBookThrewKeepsItsMessageWhichTheDenylistTestReads() {
+        Exception e = new IllegalStateException("BLADEBOOK_TABLE is not set"); // thrown here, in com.bladebook
+        JsonNode error = parse(LogLine.json(AT, "ERROR", "f", null, null, Map.of(), "m", e)).get("error");
+        assertThat(error.get("message").asString()).isEqualTo("BLADEBOOK_TABLE is not set");
+    }
+
+    @Test
+    void eachCauseIsJudgedOnItsOwn() {
+        Exception e = new IllegalStateException("email not accepted: day-of-reminder",
+                fromALibrary(new RuntimeException("to grace@example.com")));
+        String line = LogLine.json(AT, "ERROR", "f", null, null, Map.of(), "m", e);
+        assertThat(line).doesNotContain("grace@example.com").contains("email not accepted: day-of-reminder");
+    }
+
+    @Test
+    void anAwsErrorGivesItsServiceCodeStatusAndRequestIdNotItsMessage() {
+        AwsServiceException e = fromALibrary(MessageRejectedException.builder()
+                .message("Email address is not verified: grace@example.com").statusCode(400).requestId("aws-req-1")
+                .awsErrorDetails(AwsErrorDetails.builder().serviceName("SesV2").errorCode("MessageRejected")
+                        .errorMessage("Email address is not verified: grace@example.com").build())
+                .build());
+        String line = LogLine.json(AT, "WARN", "f", null, null, Map.of(), "email refused by SES, not retried: x", e);
+
+        assertThat(line).doesNotContain("grace@example.com");
+        JsonNode aws = parse(line).get("error").get("aws");
+        assertThat(aws.get("service").asString()).isEqualTo("SesV2");
+        assertThat(aws.get("code").asString()).isEqualTo("MessageRejected");
+        assertThat(aws.get("status").asInt()).isEqualTo(400);
+        assertThat(aws.get("requestId").asString()).isEqualTo("aws-req-1");
     }
 
     @Test
