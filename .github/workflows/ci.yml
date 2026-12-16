@@ -38,6 +38,14 @@ jobs:
           java-version: '17'   # must match <maven.compiler.release> in backend/pom.xml
           cache: maven
 
+      # setup-java's maven cache holds ~/.m2/repository only. ./mvnw also downloads Maven itself into ~/.m2/wrapper on
+      # every run; this keeps it until maven-wrapper.properties (the Maven version) changes.
+      - name: Cache the Maven distribution
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/wrapper
+          key: maven-wrapper-${{ runner.os }}-${{ hashFiles('backend/.mvn/wrapper/maven-wrapper.properties') }}
+
       - name: Build and test
         run: ./mvnw -B verify
 
