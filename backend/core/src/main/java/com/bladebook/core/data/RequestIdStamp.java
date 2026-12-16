@@ -1,7 +1,6 @@
 package com.bladebook.core.data;
 
 import com.bladebook.core.accesslog.RequestIds;
-
 import software.amazon.awssdk.core.SdkRequest;
 import software.amazon.awssdk.core.interceptor.Context;
 import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
@@ -31,7 +30,8 @@ import java.util.Map;
  */
 public final class RequestIdStamp implements ExecutionInterceptor {
 
-    static final String ATTRIBUTE = "requestId";
+    /** The attribute each item carries the ID in. */
+    public static final String ATTRIBUTE = "requestId";
     static final String NAME_PLACEHOLDER = "#bbRequestId";
     static final String VALUE_PLACEHOLDER = ":bbRequestId";
 

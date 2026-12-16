@@ -1,11 +1,13 @@
 package com.bladebook.core.events;
 
-import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.accesslog.AccessLog;
-import com.bladebook.core.data.BookingRepository;
 import com.bladebook.core.accesslog.CloudWatchAccessLog;
+import com.bladebook.core.accesslog.RequestIds;
+import com.bladebook.core.data.AccessContext;
+import com.bladebook.core.data.BookingRepository;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.NotifyRepository;
+import com.bladebook.core.data.RequestIdStamp;
 import com.bladebook.core.data.ScheduleRepository;
 import com.bladebook.core.data.ShareRepository;
 import com.bladebook.core.data.SyncRepository;
@@ -21,16 +23,15 @@ import com.bladebook.core.service.NotificationService;
 import com.bladebook.core.service.ScheduleChangeService;
 import com.bladebook.core.service.SesMailer;
 import com.bladebook.core.service.StudentLinkService;
-
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.LinkedHashSet;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -127,13 +128,37 @@ public final class EventConsumers {
      */
     public Outcome run(Event event, String json, String requestId) {
         String coach = reconcileRequest(json);
-        if (coach != null) {
-            if (event != Event.ScheduleChanged) {
-                throw new IllegalArgumentException("only consumer-schedule-change reconciles");
+        TableRecord r = coach == null ? TableRecord.parse(json) : null;
+        RequestIds.begin(correlationId(json, r, function, requestId));
+        try {
+            if (coach != null) {
+                if (event != Event.ScheduleChanged) {
+                    throw new IllegalArgumentException("only consumer-schedule-change reconciles");
+                }
+                return reconcile(coach, requestId);
             }
-            return reconcile(coach, requestId);
+            return handle(event, r, requestId);
+        } finally {
+            RequestIds.end();
         }
-        TableRecord r = TableRecord.parse(json);
+    }
+
+    /**
+     * The run's correlation ID (ADR-010 d8, Batch 32b): the {@code requestId} on the record's new image, so this run's own
+     * writes keep the ID of the request that caused them; for a reconcile, the ID its caller passed. Without one (a
+     * removal has no new image, and items written before Batch 32b carry none) it's {@code <function>:<Lambda request ID>}.
+     */
+    static String correlationId(String json, TableRecord r, String function, String lambdaRequestId) {
+        String id = r != null ? r.newString(RequestIdStamp.ATTRIBUTE).orElse(null) : passedId(json);
+        return id == null || id.isBlank() ? RequestIds.forJob(function, lambdaRequestId) : id;
+    }
+
+    private static String passedId(String json) {
+        JsonNode n = JSON.readTree(Objects.requireNonNull(json, "json"));
+        return n.has(RequestIdStamp.ATTRIBUTE) ? n.get(RequestIdStamp.ATTRIBUTE).asString() : null;
+    }
+
+    private Outcome handle(Event event, TableRecord r, String requestId) {
         AccessLog.begin(requestId, null);
         RuntimeException failure = null;
         try {
