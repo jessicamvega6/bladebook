@@ -41,7 +41,7 @@ public final class RequestIdStamp implements ExecutionInterceptor {
     }
 
     /** {@code request} with {@code id} written on each item it puts or updates; the request itself if there's nothing to do. */
-    static SdkRequest stamp(SdkRequest request, String id) {
+    public static SdkRequest stamp(SdkRequest request, String id) {
         if (id == null) {
             return request;
         }

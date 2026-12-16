@@ -1,6 +1,8 @@
 package com.bladebook.core.data.local;
 
+import com.bladebook.core.accesslog.RequestIds;
 import com.bladebook.core.data.SupportRepository;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -57,6 +59,20 @@ class LocalTicketWriterPolicyTest {
         assertThatThrownBy(call::run).isInstanceOf(DynamoDbException.class)
                 .hasMessageContaining("support-ticket-writer").hasMessageContaining(what)
                 .satisfies(e -> assertThat(((DynamoDbException) e).awsErrorDetails().errorCode()).isEqualTo("AccessDeniedException"));
+    }
+
+    @AfterEach
+    void end() {
+        RequestIds.end();
+    }
+
+    /** Batch 32b: AWS checks the ticket with its requestId already added, so the stand-in does too. */
+    @Test
+    void duringARequestTheTicketIsCheckedWithItsRequestId() {
+        RequestIds.begin("req-1");
+        writer.putItem(ticket(TICKET));
+        assertThat(db.puts).hasSize(1);
+        assertThat(db.puts.get(0).item()).containsEntry("requestId", s("req-1"));
     }
 
     @Test
