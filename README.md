@@ -4,40 +4,6 @@ Lesson scheduling for skating coaches and the families they teach. The design li
 (start with `docs/architecture.md` and `docs/adr/ADR-MASTER.md`). The build plan is
 `AI/implementation-plan.md`.
 
-**Where the build stands:** Batch 1 — the walking skeleton, the coach's business-details sign-up
-step, Profile → Details and Payments, and the coach code. Batch 2 — the weekly schedule editor, the
-lesson times it makes, and the coach's month, week and day calendars. Batch 3 — family sign-up with
-coach codes, the waiting family's Home and Profile, and the coach's Students and Waiting for approval
-tabs (approve, approve all, decline). Batch 4 — booking one lesson: the family picks a day, picks times
-with one or more coaches, confirms and sees what was booked; the approved family's Home has Book a lesson,
-Today and Coming up; the coach's calendars name who is booked. Batch 5 — cancelling one lesson: the
-family's My bookings, with Cancel on each lesson; the coach cancels a lesson, a day or the rest of the week
-from the calendar, releasing or holding each time. Batch 6 — time off and special schedules, and the review
-before every schedule save: what it cancels and re-prices, a big price change to confirm, then the save status.
-Batch 7 — the rinkside page online (today's lessons, Present / No-show, contact details on a tap, cancelling one
-lesson) and the coach's Lessons page for correcting attendance. Batch 8 — the coach's Payments page: mark paid with how they paid, waive (final), undo paid. Batch 9 — repeating bookings: book a series, see it on My bookings and Home, and end it earlier, make it less frequent or
-stop it. Batch 10 — the rinkside page with no signal: today kept on the phone, check-ins saved and sent when signal
-returns, *Not sent*, the family-cancelled card, and logging out keeps what's waiting. Batch 15 — the family's Profile:
-*Add a skater* (with *None of my coaches yet*) and *Add a coach*. Batch 16 — the coach's Profile → Visibility & texts:
-show my phone and my business email to approved families. Batch 14 — the business email: BladeBook's confirmation
-email with a link that works once for 3 days, the confirm page it opens (the coach signs in, then chooses Confirm),
-Resend link and Change address, and Profile → Business email.
-Batch 23 — the rinkside Week tab: the lessons left this week, cancelling one lesson or a whole day (release or hold
-each lesson), *Cancel rest of week* (holds everything left), and *The week needs a connection* with no signal.
-Batch 27 — on Payments, lessons from before January 1 of last year are view only: no *Mark paid*, no change to how
-they paid and no *Undo*, though an unpaid one can still be waived.
-Batch 17a — the AWS infrastructure's first part in CDK, written and tested; in dev only `bladebook-dev-identity` is
-deployed so far (see `infra/README.md`). The app itself still runs on this computer only.
-Batch 30a — the repository's security scanning: secret scanning with push protection, Dependabot alerts and
-security updates, CodeQL on every pull request, and `main`'s ruleset blocking a merge on a high or critical finding
-(`docs/runbooks/security-scanning.md`).
-Batch 19 — the clash warning across coaches: a time that overlaps the skater's lesson or pick with another coach is
-marked, and the confirm pop-up lists every clashing date; the family can still book.
-Batch 20 — the coach website warns 5 minutes before the 60-minute sign-in runs out and asks for the password to stay
-signed in; past 60 minutes it asks again over the open page, keeping unsaved edits, instead of signing the coach out.
-Batch 30d — each API's OpenAPI document, generated from the code by a test and committed in `docs/api/`; the build
-fails when a route changes and its document doesn't (update it with `./mvnw verify -Dopenapi.update=true` in `backend/`).
-
 ## Running it locally
 
 You need Docker, Java 17 and Node 24.

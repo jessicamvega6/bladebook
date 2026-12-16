@@ -162,8 +162,8 @@ export function InvitationsCard({ invitations }: { invitations: Invitation[] }) 
     <Card flush className="card--attn" title="Shared lesson invitations" sub="Another family invited your skater to share their lesson.">
       {open.map((i) => (
         <Row key={i.inviteId} lead={<span className="roundicon"><Icon name="users" size={18} /></span>}
-          title={`${i.invitedByName ?? 'Another family'} invited ${firstName(i.studentName)} to share a lesson with Coach ${i.coachFirstName} ${i.coachLastName}`.trim()}
-          sub={`${invWhen(i)}${i.series ? ` · ${invDates(i)}` : ''}${i.hostName ? ` · with ${i.hostName}` : ''}`}
+          title={`${i.inviterName ?? 'Another family'} invited ${firstName(i.studentName)} to share a lesson with Coach ${i.coachFirstName} ${i.coachLastName}`.trim()}
+          sub={`${invWhen(i)}${i.series ? ` · ${invDates(i)}` : ''}${i.inviterSkater ? ` · with ${i.inviterSkater}` : ''}`}
           side={<a className="btn btn--primary btn--sm" href={`#/invite/${i.inviteId}`}><span>See the invitation</span></a>} />
       ))}
     </Card>
@@ -213,10 +213,10 @@ export function InvitePage({ api, inviteId, onError }: { api: FamilyApi; inviteI
         <div><a className="btn btn--secondary" href="#/home"><span>Back to home</span></a></div></>
     );
   }
-  const kf = firstName(inv.studentName), host = inv.hostName ?? 'the other skater', coach = inv.coachFirstName;
+  const kf = firstName(inv.studentName), host = inv.inviterSkater ?? 'the other skater', coach = inv.coachFirstName;
   const details = (
     <Card title={inv.series ? 'The lessons' : 'The lesson'}>
-      <div className="kv"><span className="kv__k">Invited by</span><span className="kv__v">{inv.invitedByName ?? 'Another family'}, for {host}</span></div>
+      <div className="kv"><span className="kv__k">Invited by</span><span className="kv__v">{inv.inviterName ?? 'Another family'}, for {host}</span></div>
       <div className="kv"><span className="kv__k">Lesson</span><span className="kv__v">{inv.series ? `${invWhen(inv)} · ${inv.dates[0]!.durationMinutes} min` : `${invWhen(inv)} · ${inv.dates[0]!.durationMinutes} min`}</span></div>
       {inv.series && <div className="kv"><span className="kv__k">Dates</span><span className="kv__v">{invDates(inv)}</span></div>}
       <div className="kv"><span className="kv__k">Coach</span><span className="kv__v">Coach {coach} {inv.coachLastName}</span></div>
@@ -235,11 +235,11 @@ export function InvitePage({ api, inviteId, onError }: { api: FamilyApi; inviteI
     <>{crumb}<div className={`hero ${cls}`}><span className="hero__icon"><Icon name={icon} size={26} /></span><div><h1 className="h1">{title}</h1><p className="lede">{sub}</p></div></div></>
   );
   if (done === 'joined') return page(hero('hero--success', 'check', `${kf} has joined ${host}’s ${inv.series ? 'lessons' : 'lesson'}`, <>{inv.series ? 'Every lesson in the series is' : 'It’s'} in <a href="#/bookings">My bookings</a>. Coach {coach} sees both skaters.</>));
-  if (done === 'declined') return page(hero('bk-hero--warn', 'x', 'Invitation declined', `We’ve told ${inv.invitedByName ?? 'the other family'}. Nothing was booked for ${kf}.`));
+  if (done === 'declined') return page(hero('bk-hero--warn', 'x', 'Invitation declined', `We’ve told ${inv.inviterName ?? 'the other family'}. Nothing was booked for ${kf}.`));
   if (!invOpen(inv)) return page(hero('bk-hero--warn', 'clock', 'This lesson is no longer available', `It wasn’t answered before it started, so ${kf} wasn’t added.`));
   const open = inv.dates.filter((d) => Date.parse(d.startsAtUtc) > Date.now());
   return page(
-    <>{crumb}<div className="phead"><div className="phead__text"><h1 className="h1">{inv.invitedByName ?? 'Another family'} invited {kf} to share a lesson</h1>
+    <>{crumb}<div className="phead"><div className="phead__text"><h1 className="h1">{inv.inviterName ?? 'Another family'} invited {kf} to share a lesson</h1>
       <p className="lede">{host} and {kf}, together with Coach {coach} {inv.coachLastName}{inv.series ? `, ${invWhen(inv)}` : ` on ${invWhen(inv)}`}.</p></div></div></>,
     <>
       <Card title="Clashes" sub={`Checked against ${kf}’s other lessons, with any coach.`}>
