@@ -885,6 +885,18 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
   .bb .os-btns .btn { width: 100%; justify-content: center; }
 }
 
+/* Batch 38: the late-payment fee settings, its split amount and waive link on Payments. */
+.bb .lp-fields { display: flex; flex-direction: column; gap: 14px; }
+.bb .lp-signup .lp-fields { margin-top: 6px; }
+.bb .lp-preview { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px; background: var(--primary-tint); border: 1px solid var(--primary-border); font-size: 14px; color: var(--text); }
+.bb .lp-preview__label { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--primary-soft-text); }
+.bb .lp-preview p { margin: 0; }
+.bb .lp-preview p small { display: block; color: var(--text-3); font-size: 12px; }
+.bb .lp-preview--none { flex-direction: row; align-items: center; background: var(--surface-2); border-color: var(--border); color: var(--text-2); }
+.bb td.money .mp-sub { font-weight: 400; white-space: nowrap; }
+.bb .lp-waive { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; }
+.bb .lp-head { margin: 10px 0 2px; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+
 /* Two-step sign-in (Batch 28): setup steps, the QR code and the setup key. */
 .bb .mfa-steps { display: flex; gap: 6px 14px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-3); }
 .bb .mfa-steps li { display: flex; align-items: center; gap: 6px; }
@@ -1757,7 +1769,26 @@ function freshProfile() {
     payKept: { onCashapp: true },   // types switched off with a handle kept: switching back on asks the coach to verify it
     sport: 'Figure skating', rinkPlan: 'percent',   // rink terms: one reading of Q_Rink-Fees.md (15% of gross, or $500 a month)
     emails: [{ addr: 'lessons@danawhitfieldskating.com', note: 'Current · confirmed' }, { addr: 'dana.whitfield@gmail.com', note: 'Your login email · verified' }],
+    // Late payments (Batch 38, ADR-035; Late-Payment Fee.md, Prevent Booking.md d22–d26): the fee and the booking block
+    // are separate switches; with both on they share one days field. Amounts and days are strings, as typed.
+    lpf: { fee: true, amt: '10', feeDays: '7', block: true, blockDays: '7' },
   };
+}
+
+/* ================= late payments (Batch 38) ================= */
+/** Money with cents, for late-payment amounts: "$60.00" (Late-Payment Fee.md d29). */
+const money2 = n => '$' + Number(n).toFixed(2);
+/** "$10" for a whole amount, "$10.50" otherwise, as the families' warnings write it (d21). */
+const moneyShort = n => Number(n) % 1 ? money2(n) : '$' + Number(n);
+/** "$60.00 ($50.00 + $10.00 late-payment fee)" (d29). */
+const feeSplit = (price, fee) => `${money2(price + fee)} (${money2(price)} + ${money2(fee)} late-payment fee)`;
+/** What families are told on the booking page, or '' when neither setting is on (Late-Payment Fee.md d21, d24;
+    Prevent Booking.md d28). first is the coach's first name. */
+function latePayWarning(first, lpf) {
+  if (!lpf) return '';
+  const fee = lpf.fee && +lpf.amt > 0 && +lpf.feeDays > 0, block = lpf.block && +(lpf.fee ? lpf.feeDays : lpf.blockDays) > 0;
+  if (fee) return `Lessons unpaid ${plural(+lpf.feeDays, 'day')} after they end have a ${moneyShort(lpf.amt)} late-payment fee${block ? `, and booking with ${first} pauses until they’re paid` : ''}.`;
+  return block ? `Unpaid balances will pause booking with ${first}.` : '';
 }
 
 
@@ -1915,7 +1946,7 @@ let state = freshState();
    attendance and payment. skatersIn() flattens them: k is -1 for the booking skater, else the index in l.with,
    and ref is the object to change. */
 const skatersIn = l => !l || !l.sid ? [] : [{ k: -1, ref: l }, ...(l.with || []).map((w, k) => ({ k, ref: w }))]
-  .map(({ k, ref }) => ({ id: l.id, k, ref, sid: ref.sid, status: ref.status, pay: ref.pay, paidBy: ref.paidBy, reported: ref.reported, paidAt: ref.paidAt, price: ref.price, iso: l.iso, t: l.t, len: l.len, recurring: l.recurring, lesson: l }));
+  .map(({ k, ref }) => ({ id: l.id, k, ref, sid: ref.sid, status: ref.status, pay: ref.pay, paidBy: ref.paidBy, reported: ref.reported, paidAt: ref.paidAt, price: ref.price, fee: ref.fee, feeWaived: ref.feeWaived, iso: l.iso, t: l.t, len: l.len, recurring: l.recurring, lesson: l }));
 const isShared = l => !!(l && l.with && l.with.length);
 /** "Sam R. & Leo M." (short) or "Sam Rivera & Leo Martin". */
 const whoIn = (l, short = true) => l && l.sid ? skatersIn(l).map(p => short ? shortName(student(p.sid).name) : student(p.sid).name).join(' & ') : 'Held';
@@ -2029,6 +2060,7 @@ SCREENS.signup = () => {
     ${TXT('su-instr', 'How families pay you', 'profile.instructions', { hint: 'Included in payment reminders. BladeBook doesn’t take payments itself.' })}
     <div class="fieldset"><div class="label">Payment types <span class="label__opt">Optional</span></div>${payTypeRows('su')}<div class="hint">Switch on each way families can pay you. You can change these any time from your profile.</div></div>
     ${banner('warning', 'Check your handles before you save', 'BladeBook doesn’t verify payment handles and isn’t responsible for payments sent to an incorrect one.')}
+    ${lpSignupSection()}
     ${B(a.bizSame ? 'Finish setup' : 'Save and continue', 'primary', 'signupNext', { block: true, lg: true })}`),
     help('Why a business email?', `It’s the only address families see. Emails go out as “${esc(p.first)} ${esc(p.last)} via BladeBook” and replies come to you. Your login email stays private unless you choose it here.`),
     { steps: 2, ctx: 'Coach sign up', right: '' });
@@ -2349,7 +2381,7 @@ const CANCEL_PAGE = 50;
 const cancelsIn = (from, to) => (state.cancels || []).filter(c => c.iso >= from && c.iso <= to);
 /** A family's late cancellation, shaped like a Payments row (the lesson it was has gone). */
 const mpLateCancels = (from, to) => cancelsIn(from, to).filter(c => c.late)
-  .map(c => ({ id: c.id, k: -1, sid: c.sid, status: 'LATE_CANCEL', pay: c.pay, paidBy: c.paidBy, price: c.price, iso: c.iso, t: c.t, len: c.len, lesson: null, lateCancel: c }));
+  .map(c => ({ id: c.id, k: -1, sid: c.sid, status: 'LATE_CANCEL', pay: c.pay, paidBy: c.paidBy, price: c.price, fee: c.fee, feeWaived: c.feeWaived, iso: c.iso, t: c.t, len: c.len, lesson: null, lateCancel: c }));
 const lateCancelSub = c => `<small class="mp-sub">Cancelled ${esc(c.at)} · ${esc(c.notice)} notice</small>`;
 
 /** Attendance | Cancelled, beside the date range. */
@@ -2522,7 +2554,7 @@ SCREENS.payments = () => {
       : old ? mpHowLine(l.paidBy ? esc(mpHowText(l)) : '', mpPaidOn(l))
       : mpHowLine(l.paidBy ? esc(mpHowText(l)) : '', mpPaidOn(l), `<a class="link" data-act="mpHowOpen" data-arg='${esc(JSON.stringify([l.id, l.k]))}'>${l.paidBy ? 'Change' : 'Add how they paid'}</a>`);
     return `<tr${statusOf(l) === 'NOT_RECORDED' ? ' class="mp-attn"' : ''}><td><span class="cellname">${avatar(initials(s.name), 'sm')}<span>${esc(s.name)}${s.rel !== 'Self' ? `<small class="mp-sub">${esc(s.client)}</small>` : ''}${mpSharedWith(l)}</span></span></td>
-      <td class="num">${dDow(l.iso)} · ${fmtT(l.t)}${l.lateCancel ? lateCancelSub(l.lateCancel) : ''}</td><td>${l.lateCancel ? badge('Cancelled late', 'danger', 'x') : statusBadge(l)}</td><td class="r money">${money(l.price)}</td><td>${payBadge(l)}${how}</td><td class="r"><span class="cellbtns">${acts}</span></td></tr>`;
+      <td class="num">${dDow(l.iso)} · ${fmtT(l.t)}${l.lateCancel ? lateCancelSub(l.lateCancel) : ''}</td><td>${l.lateCancel ? badge('Cancelled late', 'danger', 'x') : statusBadge(l)}</td><td class="r money">${lpAmountCell(l)}</td><td>${payBadge(l)}${how}</td><td class="r"><span class="cellbtns">${acts}</span></td></tr>`;
   }).join('');
   const table = list.length
     ? `<div class="mp-tablewrap"><table class="table"><thead><tr><th>Skater</th><th>Lesson</th><th>Attendance</th><th class="r">Amount</th><th>Payment</th><th class="r"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
@@ -2530,12 +2562,12 @@ SCREENS.payments = () => {
   return shell(`
     ${head}${bar}
     <div class="stats">
-      ${stat('Unpaid', money(unpaid.reduce((s, l) => s + l.price, 0)), plural(unpaid.length, 'lesson'), 'card')}
-      ${stat('No-shows', String(noShow.length), `${money(noShow.filter(l => l.pay === 'UNPAID').reduce((s, l) => s + l.price, 0))} unpaid`, 'x')}
+      ${stat('Unpaid', lpMoney(unpaid.reduce((s, l) => s + lpOwed(l), 0)), plural(unpaid.length, 'lesson'), 'card')}
+      ${stat('No-shows', String(noShow.length), `${lpMoney(noShow.filter(l => l.pay === 'UNPAID').reduce((s, l) => s + lpOwed(l), 0))} unpaid`, 'x')}
       ${stat('Not recorded', String(nr.length), nr.length ? `<a class="link" href="${href('lessons')}">Check attendance</a>` : 'All recorded', 'alert')}
-      ${stat('Paid', money(paid.reduce((s, l) => s + l.price, 0)), plural(paid.length, 'lesson'), 'check')}
+      ${stat('Paid', lpMoney(paid.reduce((s, l) => s + lpOwed(l), 0)), plural(paid.length, 'lesson'), 'check')}
     </div>
-    ${card(table + `<div class="card__note">${ic('info', 14)} A no-show shows what that skater owes for the lesson until you mark it paid or waived. A lesson a family cancelled inside your notice period is listed at its price too; charging it is your choice, so mark it paid or waive it. Lessons cancelled in time aren’t listed. Upcoming lessons aren’t listed until they’ve happened. Each skater in a shared lesson pays for themselves. How a family paid is for your records only; families don’t see it. All amounts are in ${state.profile.currency}.</div>`,
+    ${card(table + `<div class="card__note">${ic('info', 14)} A no-show shows what that skater owes for the lesson until you mark it paid or waived. A lesson a family cancelled inside your notice period is listed at its price too; charging it is your choice, so mark it paid or waive it. Lessons cancelled in time aren’t listed. Upcoming lessons aren’t listed until they’ve happened. Each skater in a shared lesson pays for themselves. How a family paid is for your records only; families don’t see it.${lpPaymentsNote()} All amounts are in ${state.profile.currency}.</div>`,
       { title: ui.filter === 0 ? 'Unpaid lessons' : 'All lessons', sub: `${dFull(ui.from)} – ${dFull(ui.to)}`, pad: false })}`, { width: 'wide' });
 };
 Object.assign(ACTIONS, {
@@ -2564,14 +2596,14 @@ MODALS.mpWaive = m => {
   const l = mpLesson(m.id), p = mpPart(m.id, m.k);
   return `<div class="dialog__icon dialog__icon--danger">${ic('alert', 22)}</div>
     <h2 class="h2">Waive this lesson?</h2>
-    <div class="dialog__what"><b>${esc(student(p.sid).name)}</b><span>${dDow(l.iso)} · ${fmtT(l.t)} · ${money(p.price)}</span></div>
-    <p class="fine">The family won’t owe anything for it. This can’t be undone.</p>
+    <div class="dialog__what"><b>${esc(student(p.sid).name)}</b><span>${dDow(l.iso)} · ${fmtT(l.t)} · ${lpAmountText(p)}</span></div>
+    <p class="fine">The family won’t owe anything for it${lpHasFee(p) ? ', late-payment fee included' : ''}. This can’t be undone.</p>
     <div class="dialog__actions">${B('Keep it unpaid', 'secondary', 'closeModal')}${B('Waive lesson', 'danger', 'mpWaive')}</div>`;
 };
 MODALS.mpHow = m => {
   const l = mpLesson(m.id), p = mpPart(m.id, m.k), opts = mpHowOpts(p), on = state.ui.pay.how;
   return `<h2 class="h2">${m.edit ? 'How did they pay?' : 'Mark paid'}</h2>
-    <div class="dialog__what"><b>${esc(student(p.sid).name)}</b><span>${dDow(l.iso)} · ${fmtT(l.t)} · ${money(p.price)}</span></div>
+    <div class="dialog__what"><b>${esc(student(p.sid).name)}</b><span>${dDow(l.iso)} · ${fmtT(l.t)} · ${lpAmountText(p)}</span></div>
     <div class="fieldset mp-how-pick"><div class="label">How did they pay? <span class="label__opt">Optional</span></div>
       ${SEG(opts.map(([, t]) => t), on, 'mpHowPick', [], { block: true })}
       <div class="hint"><span>For your records only; families don’t see it. These are the payment types on your <a class="link" href="${href('profile-payments')}">profile</a>, plus Other.${on >= 0 ? ' Pick it again to clear it.' : ''}</span></div></div>
@@ -2591,8 +2623,10 @@ const finMonths = () => {
     const ym = `${FIN_YEAR}-${String(m + 1).padStart(2, '0')}`;
     const parts = state.lessons.filter(l => l.sid && l.iso.startsWith(ym) && isPast(l)).flatMap(skatersIn);
     const paid = parts.filter(p => p.pay === 'PAID');
-    const gross = paid.reduce((s, p) => s + p.price, 0);
-    out.push({ ym, m, parts, paid, gross, unpaid: parts.filter(p => p.pay === 'UNPAID').reduce((s, p) => s + p.price, 0), waived: parts.filter(p => p.pay === 'WAIVED').reduce((s, p) => s + p.price, 0) });
+    // Batch 38 (Late-Payment Fee.md d8, d30, d31): a paid lesson's unwaived late-payment fee counts in gross, and in its own column.
+    const fees = paid.reduce((s, p) => s + (lpHasFee(p) ? p.fee : 0), 0);
+    const gross = paid.reduce((s, p) => s + lpOwed(p), 0);
+    out.push({ ym, m, parts, paid, gross, fees, unpaid: parts.filter(p => p.pay === 'UNPAID').reduce((s, p) => s + lpOwed(p), 0), waived: parts.filter(p => p.pay === 'WAIVED').reduce((s, p) => s + p.price, 0) });
   }
   return out;
 };
@@ -2601,34 +2635,35 @@ const finMonths = () => {
 MODALS.finExport = () => { const y = state.ui.finYear || 0; return `
   <div class="dialog__icon">${ic('arrowR', 22)}</div>
   <h2 class="h2">Download a summary</h2>
-  <p class="fine">A CSV file with one row per month: gross received and the number of paid lessons, plus the year’s totals. No skater names.</p>
+  <p class="fine">A CSV file with one row per month: gross received, the number of paid lessons and the late-payment fees paid (already in gross), plus the year’s totals. No skater names.</p>
   <div class="fieldset"><div class="label">Year</div>${SEG([`${FIN_YEAR} so far`, String(FIN_YEAR - 1)], y, 'finExportYear', [], { block: true })}
     <div class="hint">${y ? `${FIN_YEAR - 1} is closed, so its figures won’t change.` : 'Calculated from the lessons you’ve marked as paid.'}</div></div>
   <div class="dialog__actions">${B('Cancel', 'secondary', 'closeModal')}${B('Download CSV', 'primary', 'finExport')}</div>`; };
 SCREENS.finances = () => {
   const months = finMonths(), cur = state.profile.currency;
   const gross = months.reduce((s, x) => s + x.gross, 0), lessons = months.reduce((s, x) => s + x.paid.length, 0);
-  const unpaid = months.reduce((s, x) => s + x.unpaid, 0);
+  const unpaid = months.reduce((s, x) => s + x.unpaid, 0), fees = months.reduce((s, x) => s + x.fees, 0);
   const firstWith = months.findIndex(x => x.parts.length);
-  const before = firstWith > 0 ? `<tr class="fin-none"><td>${MON_LONG[0]} – ${MON_LONG[firstWith - 1]}</td><td colspan="2" class="muted">No lessons in BladeBook</td></tr>` : '';
+  const before = firstWith > 0 ? `<tr class="fin-none"><td>${MON_LONG[0]} – ${MON_LONG[firstWith - 1]}</td><td colspan="3" class="muted">No lessons in BladeBook</td></tr>` : '';
   const rowsHtml = months.slice(Math.max(firstWith, 0)).map(x => {
     const isNow = x.ym === TODAY.slice(0, 7);
     return `<tr><td><b>${MON_LONG[x.m]}</b>${isNow ? `<small class="mp-sub">To ${dShort(TODAY)}</small>` : ''}</td>
       <td class="num">${plural(x.paid.length, 'lesson')}${x.unpaid ? `<small class="mp-sub">${money(x.unpaid)} still unpaid</small>` : ''}</td>
-      <td class="r money">${money(x.gross)}</td></tr>`;
+      <td class="r money">${x.fees ? lpMoney(x.fees) : '<span class="muted">—</span>'}</td>
+      <td class="r money">${lpMoney(x.gross)}</td></tr>`;
   }).join('');
   return shell(`
     ${pageHead('Financial summary', `Your ${FIN_YEAR} figures so far, for your taxes. Gross is money you’ve received.`,
       `${B('Download summary', 'secondary', 'finExportOpen', { icon: 'arrowR' })}<span class="mp-phase">${B('Past years', 'secondary', '', { icon: 'calendar', disabled: true })}${badge('Phase 2', 'neutral')}</span>`, crumb('payments', 'Payments'))}
     ${banner('info', 'Based on lessons you’ve marked as paid', 'These figures are calculated from the lessons you’ve marked as paid. A lesson you haven’t marked paid isn’t included. A finished year is closed: a lesson from it marked paid later counts in the month you mark it, labelled with its year.')}
     <div class="stats">
-      ${stat(`Gross, ${FIN_YEAR} to date`, money(gross), `${plural(lessons, 'lesson')} marked paid`, 'card')}
-      ${stat('Still unpaid', money(unpaid), 'Not in gross until marked paid', 'alert')}
+      ${stat(`Gross, ${FIN_YEAR} to date`, lpMoney(gross), `${plural(lessons, 'lesson')} marked paid`, 'card')}
+      ${stat('Still unpaid', lpMoney(unpaid), 'Not in gross until marked paid', 'alert')}
     </div>
     <div class="split fin-split">
-      ${card(`<div class="mp-tablewrap"><table class="table fin-table"><thead><tr><th>Month</th><th>Paid lessons</th><th class="r">Gross received</th></tr></thead><tbody>${before}${rowsHtml}</tbody>
-        <tfoot><tr><td><b>${FIN_YEAR} to date</b></td><td class="num">${plural(lessons, 'lesson')}</td><td class="r money">${money(gross)}</td></tr></tfoot></table></div>
-        <div class="card__note">${ic('info', 14)} Gross counts lessons marked paid, including a missed-lesson fee once you’ve collected it (mark the no-show paid). Unpaid and waived lessons aren’t counted. A lesson counts in the month it was taught. Amounts are in ${cur}.</div>`,
+      ${card(`<div class="mp-tablewrap"><table class="table fin-table"><thead><tr><th>Month</th><th>Paid lessons</th><th class="r">Late Payment fee</th><th class="r">Gross received</th></tr></thead><tbody>${before}${rowsHtml}</tbody>
+        <tfoot><tr><td><b>${FIN_YEAR} to date</b></td><td class="num">${plural(lessons, 'lesson')}</td><td class="r money">${lpMoney(fees)}</td><td class="r money">${lpMoney(gross)}</td></tr></tfoot></table></div>
+        <div class="card__note">${ic('info', 14)} Gross counts lessons marked paid, including a missed-lesson fee once you’ve collected it (mark the no-show paid). A paid lesson’s late-payment fee is in gross too, and shown on its own in the Late Payment fee column. Unpaid and waived lessons, and waived fees, aren’t counted. A lesson counts in the month it was taught. Amounts are in ${cur}.</div>`,
         { title: 'Month by month', sub: `January – ${MON_LONG[parseIso(TODAY).getMonth()]} ${FIN_YEAR}`, pad: false })}
       <div class="stack">
         ${card(`<p class="fine">${badge('Coming in Phase 2', 'neutral')}</p>
@@ -2725,6 +2760,7 @@ SCREENS['profile-payments'] = () => {
   ${card(`<div class="mp-chips">${types.map(t => `<span class="badge badge--neutral">${t}</span>`).join('')}</div>
     <div class="hint">When you mark a lesson paid you can note how the family paid. The choices are the payment types you’ve switched on, plus Other. Lessons you’ve already marked keep what you chose.</div>`,
     { title: 'How families paid', sub: 'Only you see this.' })}
+  ${lpProfileCard()}
   ${banner('warning', 'Check your handles before you save', 'BladeBook doesn’t verify payment handles and isn’t responsible for payments sent to an incorrect one.')}
   ${saveBar()}`);
 };
@@ -2987,6 +3023,168 @@ PRESETS.push(
   { id: 'CoachFamilyAgain', file: 'family-again', group: 'Sign in', title: 'Yes — type your password again', note: 'New 2026-12-03 (Batch 33). Yes logs in again with a note attached (Cognito’s ClientMetadata), which tells the sign-in trigger to add the coach side. The email is the one already signed in and can’t be changed.', setup: st => { osAsGrace(st); st.authed = false; st.screen = 'family-again'; } },
   { id: 'CoachFamilyNo', file: 'family-no', group: 'Sign in', title: 'No — logged out', note: 'New 2026-12-03 (Batch 33). No logs out with today’s reason from the coach API.', setup: st => { st.authed = false; st.screen = 'login'; st.ui.os = { refused: true }; } },
   { id: 'CoachFamilySignup', file: 'signup-from-family', group: 'Sign up', title: 'After Yes — business details, email already verified', note: 'New 2026-12-03 (Batch 33). The trigger added the coach side; the website refreshed its token and the coach API answered NO_PROFILE, so coach sign-up opens at the business details (ADR-016), steps 1 and 2 done: the account and its login email already exist. If the account has no first and last name in Cognito, the page asks for them, as the built page already does. When coach sign-up gains its licence gate (ADR-016), this path passes it too.', setup: st => { osAsGrace(st); st.screen = 'signup'; osFamilyCoach(st); } },
+);
+
+;
+/* The late-payment fee on the coach website (Batch 38; FeatureDecriptions/Late-Payment Fee.md, decided by the owner
+   2026-12-14; spec docs/specs/mvp/late-payment-fee.md; ADR-035 d1–d3).
+   - Settings, at sign-up and on Profile → Payments: the fee's own switch, amount and days, beside the booking block's
+     switch and days (Prevent Booking.md d22–d26; the block itself is Batch 39, but its two settings are saved here so the
+     shared days field works from the start). Sign-up makes the coach choose the fee, with nothing picked (d14); the block
+     is on by default, at 1 day. With both on, one days field serves both (d25). Switched off, a setting has no amount or
+     days; switched back on, the fee's amount starts blank and its days follow the block's if the block is on (d26).
+   - Payments: a late lesson is owed as one amount, shown split out, "$60.00 ($50.00 + $10.00 late-payment fee)" (d27,
+     d29), with "Waive $10 fee" beside it, which asks first and can't be undone (d28, d34, d42).
+   - The financial page: a paid lesson's fee is in gross and in its own "Late Payment fee" column (d30, d31, d43); see
+     screens-money-profile.js.
+   Fees are added by a run at 2 AM Central time (d32, d41), so in the samples (today is Wed, Oct 14) a lesson on or
+   before Oct 6 left unpaid has its fee, and one from Oct 9 doesn't yet.
+   Field error wording is this design's proposal: the spec leaves it open (scenario 1.3). */
+
+/* ================= amounts ================= */
+const lpHasFee = p => !!(p && p.fee && !p.feeWaived);
+/** What a lesson is owed at: its price, plus its late-payment fee unless the fee was waived alone. */
+const lpOwed = p => p.price + (lpHasFee(p) ? p.fee : 0);
+/** Totals keep the page's whole-dollar style unless a fee brings cents. */
+const lpMoney = n => n % 1 ? money2(n) : money(n);
+/** For a dialog: "$60.00 ($50.00 + $10.00 late-payment fee)", or the plain price. */
+const lpAmountText = p => lpHasFee(p) ? feeSplit(p.price, p.fee) : p.fee ? money2(p.price) : money(p.price);
+/** The Amount cell on Payments. */
+function lpAmountCell(l) {
+  if (!l.fee) return money(l.price);
+  if (l.feeWaived) return `${money2(l.price)}<small class="mp-sub">${money2(l.fee)} late-payment fee waived</small>`;
+  const waive = l.pay === 'UNPAID' && !mpViewOnly(l)
+    ? `<a class="link lp-waive" data-act="lpWaiveAsk" data-arg='${esc(JSON.stringify([l.id, l.k]))}'>Waive ${moneyShort(l.fee)} fee</a>` : '';
+  return `<b>${money2(l.price + l.fee)}</b><small class="mp-sub">(${money2(l.price)} + ${money2(l.fee)} late-payment fee)</small>${waive}`;
+}
+const lpPaymentsNote = () => state.ui.pay && state.ui.pay.lateFees
+  ? ` A late-payment fee is added once to a lesson still unpaid ${plural(+state.profile.lpf.feeDays || 7, 'day')} after it ends, at 2 AM Central time; marking the lesson paid settles both.` : '';
+
+/* Waiving the fee alone (d34, d42): always asks, and can't be undone. */
+MODALS.lpWaiveFee = m => {
+  const l = mpLesson(m.id), p = mpPart(m.id, m.k), first = student(p.sid).name.split(' ')[0];
+  return `<div class="dialog__icon dialog__icon--danger">${ic('alert', 22)}</div>
+    <h2 class="h2">Waive the ${money2(p.fee)} late-payment fee?</h2>
+    <div class="dialog__what"><b>${esc(student(p.sid).name)}</b><span>${dDow(l.iso)} · ${fmtT(l.t)} · ${feeSplit(p.price, p.fee)}</span></div>
+    <p class="fine">${esc(first)}’s lesson will still be owed at ${money2(p.price)}.<br>This can’t be undone.</p>
+    <div class="dialog__actions">${B('Go back', 'secondary', 'closeModal')}${B('Waive fee', 'danger', 'lpWaiveFee')}</div>`;
+};
+Object.assign(ACTIONS, {
+  lpWaiveAsk(id, k = -1) { state.modal = { kind: 'lpWaiveFee', id, k }; },
+  lpWaiveFee() {
+    const m = state.modal, l = mpLesson(m.id), p = mpPart(m.id, m.k); if (!p) return;
+    p.feeWaived = true; state.modal = null;
+    state.flash = `${student(p.sid).name}, ${dShort(l.iso)}: late-payment fee waived. Still owed at ${money2(p.price)}.`;
+  },
+});
+
+/* ================= settings ================= */
+const LP_BLANK = () => ({ fee: null, amt: '', feeDays: '', block: true, blockDays: '1' });
+/** The reminder email's sentence for a lesson ending today (Late-Payment Fee.md d22, d24; Prevent Booking.md d24). */
+function lpReminderWarning(first, o) {
+  const fee = o.fee && +o.amt > 0 && +o.feeDays > 0, days = +(o.fee ? o.feeDays : o.blockDays), block = o.block && days > 0;
+  if (!fee && !block) return '';
+  const on = dDow(addDays(TODAY, days));
+  if (fee) return `If this is still unpaid on ${on}, a ${moneyShort(o.amt)} late-payment fee will be added${block ? ` and booking with ${first} will pause until it’s paid` : ''}.`;
+  return `If this is still unpaid on ${on}, booking with ${first} will pause until it’s paid.`;
+}
+/** The fee and block settings, bound to `base` (auth.lpf at sign-up, profile.lpf on the profile). */
+function lpFields(base, signup) {
+  const o = getPath(base), err = (state.ui.lpErr || {})[base] || {}, cur = state.profile.currency, pre = signup ? 'su-lp' : 'pf-lp';
+  const feeSub = 'Added once to a lesson still unpaid the days below after it ends. The family pays it with the lesson; you can waive it alone.';
+  const feeCtl = signup
+    ? `<div class="fieldset lp-choose${err.fee ? ' field--error' : ''}"><div class="label">Late-payment fee</div>
+        ${SEG(['Charge a late-payment fee', 'No late-payment fee'], o.fee === true ? 0 : o.fee === false ? 1 : -1, 'lpFeePick', [base], { block: true })}
+        <div class="hint${err.fee ? ' hint--error' : ''}">${err.fee ? ic('alert', 14) + err.fee : `${feeSub} Choose one; you can change it any time from your profile.`}</div></div>`
+    : TOG('Late-payment fee', !!o.fee, feeSub, 'lpFeeToggle', [base]);
+  const amt = o.fee ? INP(`${pre}-amt`, `Fee amount (${cur})`, `${base}.amt`, { placeholder: 'e.g. 10.00', error: err.amt || '', hint: 'Charged once per late lesson, in full, to each late family in a shared lesson.' }) : '';
+  const blockCtl = TOG('Pause booking until it’s paid', !!o.block,
+    'A family with a lesson still unpaid the days below after it ends can’t book new lessons with you until you mark it paid or waive it. You’re asked whether to keep or cancel what they’ve already booked.', 'lpBlockToggle', [base]);
+  const both = o.fee && o.block;
+  const days = both ? INP(`${pre}-days`, 'Days after a lesson ends', `${base}.feeDays`, { type: 'number', error: err.days || '', hint: 'One number for both: the fee is added and booking pauses on the same night.' })
+    : o.fee ? INP(`${pre}-days`, 'Days after a lesson ends, before the fee', `${base}.feeDays`, { type: 'number', error: err.days || '' })
+    : o.block ? INP(`${pre}-days`, 'Days after a lesson ends, before booking pauses', `${base}.blockDays`, { type: 'number', error: err.days || '' })
+    : '';
+  const first = state.profile.first, book = latePayWarning(first, o), mail = lpReminderWarning(first, o);
+  const preview = book ? `<div class="lp-preview"><div class="lp-preview__label">${ic('info', 14)} What families are told</div>
+      <p><small>On your booking page</small>“${esc(book)}”</p>
+      ${mail ? `<p><small>In the payment reminder, for a lesson today</small>“${esc(mail)}”</p>` : ''}</div>`
+    : o.fee || o.block ? `<div class="lp-preview lp-preview--none">${ic('info', 14)} Fill in the amount and days to see what families are told.</div>`
+    : `<div class="lp-preview lp-preview--none">${ic('info', 14)} Both are off, so families see nothing about late payments.</div>`;
+  return `<div class="lp-fields">${feeCtl}${amt}${blockCtl}${days}${preview}</div>`;
+}
+const lpNightly = 'Checked every night at 2 AM Central time. Changing these never changes a fee already added; you can waive one on Payments.';
+function lpSignupSection() {
+  state.auth.lpf ??= LP_BLANK();
+  return `<div class="fieldset lp-signup"><hr class="hr"><h2 class="lp-head">Late payments</h2>${lpFields('auth.lpf', true)}<div class="hint">${lpNightly}</div></div>`;
+}
+const lpProfileCard = () => card(`${lpFields('profile.lpf', false)}<div class="card__note">${ic('clock', 14)} ${lpNightly}</div>`,
+  { title: 'Late payments', sub: 'A fee for lessons left unpaid, and pausing new bookings until they’re paid. Families are told before either applies.' });
+
+/** On and off, keeping d26's rules: a switched-off setting has no amount or days. */
+function lpSetFee(o, on) {
+  if (on && !o.fee) { o.amt = ''; o.feeDays = o.block ? o.blockDays : ''; }
+  if (!on && o.fee) { if (o.block) o.blockDays = o.feeDays; o.amt = ''; o.feeDays = ''; }
+  o.fee = on;
+}
+/** '' when fine, else the errors by field (d33; scenario 1.3). */
+function lpCheck(o) {
+  const e = {};
+  if (o.fee === null) e.fee = 'Choose whether to charge a late-payment fee.';
+  if (o.fee && !(+o.amt > 0)) e.amt = `Enter an amount above ${money2(0)}.`;
+  const d = o.fee ? o.feeDays : o.block ? o.blockDays : '1';
+  if (!(+d >= 1)) e.days = 'Enter at least 1 day.';
+  return Object.keys(e).length ? e : null;
+}
+const lpValidate = base => {
+  const e = lpCheck(getPath(base)), all = (state.ui.lpErr ??= {});
+  if (e) all[base] = e; else delete all[base];
+  if (!e) { const o = getPath(base); if (o.fee && o.block) o.blockDays = o.feeDays; }
+  return !e;
+};
+const lpBaseSignupNext = ACTIONS.signupNext, lpBaseSave = ACTIONS.mpSave;
+Object.assign(ACTIONS, {
+  lpFeePick(base, i) { lpSetFee(getPath(base), i === 0); },
+  lpFeeToggle(base) { const o = getPath(base); lpSetFee(o, !o.fee); },
+  lpBlockToggle(base) {
+    const o = getPath(base);
+    if (o.block) { o.blockDays = ''; o.block = false; return; }
+    o.blockDays = o.fee ? o.feeDays : '1'; o.block = true;
+  },
+  signupNext() {
+    if ((state.auth.signup || 0) === 2 && !lpValidate('auth.lpf')) { state.flash = 'Check the late-payment settings.'; return; }
+    lpBaseSignupNext();
+  },
+  mpSave() {
+    if (state.screen === 'profile-payments' && !lpValidate('profile.lpf')) { state.flash = 'Nothing saved. Check the late-payment settings.'; return; }
+    lpBaseSave();
+  },
+});
+
+/* ================= presets ================= */
+/** Every lesson unpaid by Oct 6 has its $10 fee (added by the 2 AM run after its 7 days). */
+const withLateFees = (st, extra) => {
+  for (const l of st.lessons) for (const p of skatersIn(l)) {
+    if (isPast(l) && l.iso <= '2026-10-06' && ['CHECKED_IN', 'NO_SHOW'].includes(p.status) && p.pay === 'UNPAID') p.ref.fee = 10;
+  }
+  if (extra) {
+    const b33 = st.lessons.find(l => l.id === 'b33'); b33.fee = 10; b33.paidBy = 'VENMO'; b33.paidAt = '2026-10-12';   // paid after it went late
+    const b39 = st.lessons.find(l => l.id === 'b39'); b39.feeWaived = true;                                         // fee waived alone
+  }
+  st.ui.pay = { ...(st.ui.pay || {}), lateFees: true };
+};
+const lpSignup = (st, lpf, err) => { st.screen = 'signup'; st.auth.signup = 2; st.auth.bizSame = false; st.auth.lpf = { ...LP_BLANK(), ...lpf }; if (err) st.ui.lpErr = { 'auth.lpf': err }; };
+const lpProfile = (st, lpf, err) => { st.screen = 'profile-payments'; st.profile.lpf = { ...st.profile.lpf, ...lpf }; if (err) st.ui.lpErr = { 'profile.lpf': err }; };
+PRESETS.push(
+  { id: 'CoachSignupLateUnchosen', file: 'signup-3-business-late-unchosen', group: 'Sign up', title: '3 · Business details — late-payment fee not chosen', note: 'New 2026-12-16 (Batch 38; Late-Payment Fee.md d2, d14). Sign-up asks about late payments with nothing picked for the fee: here Dana pressed Save and continue without choosing, so it asks again. Pausing booking (Batch 39’s block) is on by default, at 1 day (Prevent Booking.md d22). The error wording is this design’s proposal; the spec leaves it open.', setup: st => lpSignup(st, {}, { fee: 'Choose whether to charge a late-payment fee.' }) },
+  { id: 'CoachSignupLateOn', file: 'signup-3-business-late-on', group: 'Sign up', title: '3 · Business details — late-payment fee on', note: 'New 2026-12-16 (Batch 38; d2, d3, d25, d26). Dana chose to charge a fee: its amount starts blank and its days follow the block’s 1 day, so with both on there is one days field for both. Below, the exact sentences families will see on the booking page and in a payment reminder (d21, d22).', setup: st => lpSignup(st, { fee: true, amt: '10', feeDays: '1', blockDays: '1' }) },
+  { id: 'CoachProfileLateFeeOnly', file: 'profile-payments-late-fee-only', group: 'Profile', title: 'Profile — late-payment fee on, booking not paused', note: 'New 2026-12-16 (Batch 38; d24, d26). With pausing switched off, the fee keeps its own days field, at 7. The booking-page and reminder sentences drop the pause clause.', setup: st => lpProfile(st, { block: false, blockDays: '' }) },
+  { id: 'CoachProfileLateFeeOff', file: 'profile-payments-late-fee-off', group: 'Profile', title: 'Profile — late-payment fee off', note: 'New 2026-12-16 (Batch 38; d26; Prevent Booking.md d23, d28). Switched off, the fee has no amount or days, and the block keeps its own days field. Switching the fee back on starts its amount blank and its days at the block’s.', setup: st => lpProfile(st, { fee: false, amt: '', feeDays: '' }) },
+  { id: 'CoachProfileLateRefused', file: 'profile-payments-late-refused', group: 'Profile', title: 'Profile — a $0 fee refused', note: 'New 2026-12-16 (Batch 38; d33, scenario 1.3). An amount of $0.00, 0 days, or either left blank is refused, and nothing is saved. BladeBook sets no maximum (d15). The wording is this design’s proposal.', setup: st => lpProfile(st, { amt: '0', feeDays: '' }, { amt: 'Enter an amount above $0.00.', days: 'Enter at least 1 day.' }) },
+  { id: 'CoachPaymentsLateFee', file: 'payments-late-fee', group: 'Payments', title: 'Payments — lessons with a late-payment fee', note: 'New 2026-12-16 (Batch 38; d27, d29, d42). Every lesson still unpaid 7 days after it ended has had its $10 fee added by the 2 AM run: one amount, shown split out, with Waive $10 fee beside it. Lessons from Oct 9 on aren’t late yet. Mark paid settles the lesson and its fee together; Waive waives both.', setup: st => { st.screen = 'payments'; st.ui.pay = { from: '2026-09-01', to: '2026-10-14', filter: 0 }; withLateFees(st); } },
+  { id: 'CoachPaymentsWaiveFee', file: 'payments-waive-fee', group: 'Payments', title: 'Payments — waive the late-payment fee alone', note: 'New 2026-12-16 (Batch 38; d28, d34, d42, scenario 3.4). Waive $10 fee asks first, in the owner’s words, and can’t be undone. The lesson stays owed at its own price.', setup: st => { st.screen = 'payments'; st.ui.pay = { from: '2026-09-01', to: '2026-10-14', filter: 0 }; withLateFees(st); st.modal = { kind: 'lpWaiveFee', id: 'b25', k: -1 }; } },
+  { id: 'CoachPaymentsLateFeeAll', file: 'payments-late-fee-all', group: 'Payments', title: 'Payments — all, a fee paid and a fee waived', note: 'New 2026-12-16 (Batch 38; d27, d28, d39). The All view: Mia’s Sep 28 lesson was paid at $60.00 with its fee (Undo brings back the whole $60.00), and Owen’s Sep 30 lesson had its fee waived alone, so it’s owed at $50.00 for good.', setup: st => { st.screen = 'payments'; st.ui.pay = { from: '2026-09-21', to: '2026-10-14', filter: 1 }; withLateFees(st, true); } },
+  { id: 'CoachFinancesLateFee', file: 'finances-late-fee', group: 'Payments', title: 'Financial summary — late-payment fees', note: 'New 2026-12-16 (Batch 38; d8, d30, d31, d43). A paid lesson’s fee is counted in gross, and shown on its own in the Late Payment fee column; a fee waived alone isn’t counted. The download gains the same column.', setup: st => { st.screen = 'finances'; withLateFees(st, true); } },
 );
 
 ;

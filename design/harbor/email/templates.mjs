@@ -134,6 +134,39 @@ export const TEMPLATES = [
       methods: [{ label: 'Venmo', handle: '@dana-skates' }, { label: 'Cash App', handle: '$DanaWhitfield' }, { label: 'Cash', handle: 'At the rink' }],
     },
   },
+  /* Batch 38 (FeatureDecriptions/Late-Payment Fee.md d13, d22, d24; Prevent Booking.md d24): Batch 34's reminder with
+     the advance warning, one sentence built from flags. lateDate is the lesson's end plus the coach's days. With
+     neither the fee nor the block on, no warning (spec 5.5). Design only until Batch 38 sends the fields. */
+  ...[['payment-reminder-batch38', 'Payment reminder, late-payment fee warned (Batch 38)', true],
+      ['payment-reminder-batch38-no-block', 'Payment reminder, late-payment fee warned, booking not paused (Batch 38)', false]].map(([name, title, blockOn]) => ({
+    name, group: 'families', title, designOnly: true,
+    when: `After a lesson is checked in, when the coach has the late-payment fee on${blockOn ? ' and booking paused until paid' : ' and the booking pause off'}. No email is sent when the fee is added (d6).`, sender: 'λ Payment reminder', switchable: true,
+    ...FROM_FAMILY, to: 'grace.chen@example.com',
+    subject: '{{skater}}’s lesson on {{date}}: {{amount}}',
+    preheader: '{{amount}} for {{skater}}’s lesson with Coach {{coachFirst}}.',
+    eyebrow: 'Payment',
+    headline: '{{skater}}’s lesson on {{date}}',
+    blocks: [
+      'Hi {{familyFirst}},',
+      '{{skater}} had a lesson with Coach {{coachFirst}} on <b>{{date}} at {{time}}</b>. Here’s what’s owed:',
+      { amount: { label: '{{#if shared}}{{skater}}’s share of the shared lesson{{else}}Amount for this lesson{{/if}}', value: '{{amount}}' } },
+      { if: 'lateWarning', then: [{ notice: { tone: 'warning', text: 'If this is still unpaid on <b>{{lateDate}}</b>, {{#if feeOn}}a {{lateFee}} late-payment fee will be added{{#if blockOn}} and booking with {{coachFirst}} will pause until it’s paid{{/if}}{{else}}booking with {{coachFirst}} will pause until it’s paid{{/if}}.' } }] },
+      { button: { label: 'Pay Coach {{coachFirst}}', href: '{{payUrl}}' } },
+      { fine: 'Opens your Payments page on BladeBook with this lesson ticked. You can tick other lessons too, then choose how you pay.' },
+      { h: 'How to pay Coach {{coachFirst}}' },
+      { lines: 'instructionLines' },
+      { if: 'methods', then: [{ lessons: { each: 'methods', primary: '{{label}}', aside: '{{handle}}' } }] },
+      { fine: 'Already paid? You don’t need to do anything.' },
+      { fine: 'You pay Coach {{coachFirst}} directly. BladeBook doesn’t handle payments.' },
+    ],
+    sample: {
+      ...FAMILY, skater: 'Mia', date: 'Wed, Oct 14', time: '6:30 AM', amount: '$50', shared: false,
+      lateWarning: true, feeOn: true, blockOn, lateFee: '$10', lateDate: 'Wed, Oct 21',
+      payUrl: 'https://family.bladebook.org/#payments?lesson=SAMPLE',
+      instructionLines: [{ line: 'Please pay within a week of the lesson.' }, { line: 'Cash is fine at the rink, or use one of these:' }],
+      methods: [{ label: 'Venmo', handle: '@dana-skates' }, { label: 'Cash App', handle: '$DanaWhitfield' }, { label: 'Cash', handle: 'At the rink' }],
+    },
+  })),
   {
     name: 'lesson-cancelled-by-coach', group: 'families', title: 'Lesson cancelled by the coach',
     when: 'When the coach cancels one lesson. (A day or a week is time off, so it sends the schedule-change email, worded as a cancel: owner, 2026-11-21.)', sender: 'λ Change notifier', always: true,
@@ -508,6 +541,33 @@ export const TEMPLATES = [
     sample: {
       ...COACH_SELF, lessonCount: '4', total: '$175', threshold: '7 days',
       lessons: [{ date: 'Fri, Sep 4', time: '6:30 AM', skater: 'Leo M.', amount: '$50', note: 'No-show' }, { date: 'Fri, Oct 2', time: '6:00 AM', skater: 'Ella A.', amount: '$25', note: 'Shared lesson · their share' }, { date: 'Mon, Oct 5', time: '8:30 AM', skater: 'Owen B.', amount: '$50', note: 'Attendance not recorded' }, { date: 'Fri, Oct 9', time: '6:30 AM', skater: 'Ella A.', amount: '$50', note: '' }],
+    },
+  },
+  /* Batch 38 (Late-Payment Fee.md d38, scenario 3.8): the weekly list shows a lesson with its fee split out, as
+     Payments does. feeSplit is set only on a line with an unwaived fee. Design only until Batch 38 sends it. */
+  {
+    name: 'coach-unpaid-weekly-batch38', group: 'coach', title: 'Unpaid lessons, with late-payment fees (Batch 38)', designOnly: true,
+    when: 'Weekly, Monday morning, as the unpaid-lessons email: a lesson whose late-payment fee was added is listed at the whole amount, split out.', sender: 'λ Unpaid-lesson reminder', switchable: true,
+    ...FROM_COACH, to: 'dana.whitfield@gmail.com (login email)',
+    subject: '{{lessonCount}} lessons are still unpaid',
+    preheader: '{{total}} in all.',
+    eyebrow: 'Weekly · unpaid lessons',
+    headline: '{{lessonCount}} lessons are still unpaid',
+    blocks: [
+      'You have unpaid lessons from more than {{threshold}} ago. Please mark each one as paid or waived.',
+      { lessons: { each: 'lessons', primary: '{{date}} · {{time}} · {{skater}}{{#if note}} · {{note}}{{/if}}', secondary: '{{#if feeSplit}}{{feeSplit}}{{/if}}', aside: '{{amount}}' } },
+      { amount: { label: 'Total', value: '{{total}}' } },
+      { button: { label: 'Open Payments', href: '{{paymentsUrl}}' } },
+      'A lesson stays on this list every Monday until you mark it paid or waived. You can waive a late-payment fee alone on Payments.',
+    ],
+    sample: {
+      ...COACH_SELF, lessonCount: '4', total: '$205.00', threshold: '7 days',
+      lessons: [
+        { date: 'Fri, Sep 4', time: '6:30 AM', skater: 'Leo M.', amount: '$60.00', note: 'No-show', feeSplit: '$60.00 ($50.00 + $10.00 late-payment fee)' },
+        { date: 'Fri, Oct 2', time: '6:00 AM', skater: 'Ella A.', amount: '$35.00', note: 'Shared lesson · their share', feeSplit: '$35.00 ($25.00 + $10.00 late-payment fee)' },
+        { date: 'Mon, Oct 5', time: '8:30 AM', skater: 'Owen B.', amount: '$50.00', note: 'Attendance not recorded', feeSplit: '' },
+        { date: 'Mon, Oct 5', time: '6:30 AM', skater: 'Mia C.', amount: '$60.00', note: '', feeSplit: '$60.00 ($50.00 + $10.00 late-payment fee)' },
+      ],
     },
   },
   {

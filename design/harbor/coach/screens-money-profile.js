@@ -109,7 +109,7 @@ SCREENS.payments = () => {
       : old ? mpHowLine(l.paidBy ? esc(mpHowText(l)) : '', mpPaidOn(l))
       : mpHowLine(l.paidBy ? esc(mpHowText(l)) : '', mpPaidOn(l), `<a class="link" data-act="mpHowOpen" data-arg='${esc(JSON.stringify([l.id, l.k]))}'>${l.paidBy ? 'Change' : 'Add how they paid'}</a>`);
     return `<tr${statusOf(l) === 'NOT_RECORDED' ? ' class="mp-attn"' : ''}><td><span class="cellname">${avatar(initials(s.name), 'sm')}<span>${esc(s.name)}${s.rel !== 'Self' ? `<small class="mp-sub">${esc(s.client)}</small>` : ''}${mpSharedWith(l)}</span></span></td>
-      <td class="num">${dDow(l.iso)} · ${fmtT(l.t)}${l.lateCancel ? lateCancelSub(l.lateCancel) : ''}</td><td>${l.lateCancel ? badge('Cancelled late', 'danger', 'x') : statusBadge(l)}</td><td class="r money">${money(l.price)}</td><td>${payBadge(l)}${how}</td><td class="r"><span class="cellbtns">${acts}</span></td></tr>`;
+      <td class="num">${dDow(l.iso)} · ${fmtT(l.t)}${l.lateCancel ? lateCancelSub(l.lateCancel) : ''}</td><td>${l.lateCancel ? badge('Cancelled late', 'danger', 'x') : statusBadge(l)}</td><td class="r money">${lpAmountCell(l)}</td><td>${payBadge(l)}${how}</td><td class="r"><span class="cellbtns">${acts}</span></td></tr>`;
   }).join('');
   const table = list.length
     ? `<div class="mp-tablewrap"><table class="table"><thead><tr><th>Skater</th><th>Lesson</th><th>Attendance</th><th class="r">Amount</th><th>Payment</th><th class="r"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
@@ -117,12 +117,12 @@ SCREENS.payments = () => {
   return shell(`
     ${head}${bar}
     <div class="stats">
-      ${stat('Unpaid', money(unpaid.reduce((s, l) => s + l.price, 0)), plural(unpaid.length, 'lesson'), 'card')}
-      ${stat('No-shows', String(noShow.length), `${money(noShow.filter(l => l.pay === 'UNPAID').reduce((s, l) => s + l.price, 0))} unpaid`, 'x')}
+      ${stat('Unpaid', lpMoney(unpaid.reduce((s, l) => s + lpOwed(l), 0)), plural(unpaid.length, 'lesson'), 'card')}
+      ${stat('No-shows', String(noShow.length), `${lpMoney(noShow.filter(l => l.pay === 'UNPAID').reduce((s, l) => s + lpOwed(l), 0))} unpaid`, 'x')}
       ${stat('Not recorded', String(nr.length), nr.length ? `<a class="link" href="${href('lessons')}">Check attendance</a>` : 'All recorded', 'alert')}
-      ${stat('Paid', money(paid.reduce((s, l) => s + l.price, 0)), plural(paid.length, 'lesson'), 'check')}
+      ${stat('Paid', lpMoney(paid.reduce((s, l) => s + lpOwed(l), 0)), plural(paid.length, 'lesson'), 'check')}
     </div>
-    ${card(table + `<div class="card__note">${ic('info', 14)} A no-show shows what that skater owes for the lesson until you mark it paid or waived. A lesson a family cancelled inside your notice period is listed at its price too; charging it is your choice, so mark it paid or waive it. Lessons cancelled in time aren’t listed. Upcoming lessons aren’t listed until they’ve happened. Each skater in a shared lesson pays for themselves. How a family paid is for your records only; families don’t see it. All amounts are in ${state.profile.currency}.</div>`,
+    ${card(table + `<div class="card__note">${ic('info', 14)} A no-show shows what that skater owes for the lesson until you mark it paid or waived. A lesson a family cancelled inside your notice period is listed at its price too; charging it is your choice, so mark it paid or waive it. Lessons cancelled in time aren’t listed. Upcoming lessons aren’t listed until they’ve happened. Each skater in a shared lesson pays for themselves. How a family paid is for your records only; families don’t see it.${lpPaymentsNote()} All amounts are in ${state.profile.currency}.</div>`,
       { title: ui.filter === 0 ? 'Unpaid lessons' : 'All lessons', sub: `${dFull(ui.from)} – ${dFull(ui.to)}`, pad: false })}`, { width: 'wide' });
 };
 Object.assign(ACTIONS, {
@@ -151,14 +151,14 @@ MODALS.mpWaive = m => {
   const l = mpLesson(m.id), p = mpPart(m.id, m.k);
   return `<div class="dialog__icon dialog__icon--danger">${ic('alert', 22)}</div>
     <h2 class="h2">Waive this lesson?</h2>
-    <div class="dialog__what"><b>${esc(student(p.sid).name)}</b><span>${dDow(l.iso)} · ${fmtT(l.t)} · ${money(p.price)}</span></div>
-    <p class="fine">The family won’t owe anything for it. This can’t be undone.</p>
+    <div class="dialog__what"><b>${esc(student(p.sid).name)}</b><span>${dDow(l.iso)} · ${fmtT(l.t)} · ${lpAmountText(p)}</span></div>
+    <p class="fine">The family won’t owe anything for it${lpHasFee(p) ? ', late-payment fee included' : ''}. This can’t be undone.</p>
     <div class="dialog__actions">${B('Keep it unpaid', 'secondary', 'closeModal')}${B('Waive lesson', 'danger', 'mpWaive')}</div>`;
 };
 MODALS.mpHow = m => {
   const l = mpLesson(m.id), p = mpPart(m.id, m.k), opts = mpHowOpts(p), on = state.ui.pay.how;
   return `<h2 class="h2">${m.edit ? 'How did they pay?' : 'Mark paid'}</h2>
-    <div class="dialog__what"><b>${esc(student(p.sid).name)}</b><span>${dDow(l.iso)} · ${fmtT(l.t)} · ${money(p.price)}</span></div>
+    <div class="dialog__what"><b>${esc(student(p.sid).name)}</b><span>${dDow(l.iso)} · ${fmtT(l.t)} · ${lpAmountText(p)}</span></div>
     <div class="fieldset mp-how-pick"><div class="label">How did they pay? <span class="label__opt">Optional</span></div>
       ${SEG(opts.map(([, t]) => t), on, 'mpHowPick', [], { block: true })}
       <div class="hint"><span>For your records only; families don’t see it. These are the payment types on your <a class="link" href="${href('profile-payments')}">profile</a>, plus Other.${on >= 0 ? ' Pick it again to clear it.' : ''}</span></div></div>
@@ -178,8 +178,10 @@ const finMonths = () => {
     const ym = `${FIN_YEAR}-${String(m + 1).padStart(2, '0')}`;
     const parts = state.lessons.filter(l => l.sid && l.iso.startsWith(ym) && isPast(l)).flatMap(skatersIn);
     const paid = parts.filter(p => p.pay === 'PAID');
-    const gross = paid.reduce((s, p) => s + p.price, 0);
-    out.push({ ym, m, parts, paid, gross, unpaid: parts.filter(p => p.pay === 'UNPAID').reduce((s, p) => s + p.price, 0), waived: parts.filter(p => p.pay === 'WAIVED').reduce((s, p) => s + p.price, 0) });
+    // Batch 38 (Late-Payment Fee.md d8, d30, d31): a paid lesson's unwaived late-payment fee counts in gross, and in its own column.
+    const fees = paid.reduce((s, p) => s + (lpHasFee(p) ? p.fee : 0), 0);
+    const gross = paid.reduce((s, p) => s + lpOwed(p), 0);
+    out.push({ ym, m, parts, paid, gross, fees, unpaid: parts.filter(p => p.pay === 'UNPAID').reduce((s, p) => s + lpOwed(p), 0), waived: parts.filter(p => p.pay === 'WAIVED').reduce((s, p) => s + p.price, 0) });
   }
   return out;
 };
@@ -188,34 +190,35 @@ const finMonths = () => {
 MODALS.finExport = () => { const y = state.ui.finYear || 0; return `
   <div class="dialog__icon">${ic('arrowR', 22)}</div>
   <h2 class="h2">Download a summary</h2>
-  <p class="fine">A CSV file with one row per month: gross received and the number of paid lessons, plus the year’s totals. No skater names.</p>
+  <p class="fine">A CSV file with one row per month: gross received, the number of paid lessons and the late-payment fees paid (already in gross), plus the year’s totals. No skater names.</p>
   <div class="fieldset"><div class="label">Year</div>${SEG([`${FIN_YEAR} so far`, String(FIN_YEAR - 1)], y, 'finExportYear', [], { block: true })}
     <div class="hint">${y ? `${FIN_YEAR - 1} is closed, so its figures won’t change.` : 'Calculated from the lessons you’ve marked as paid.'}</div></div>
   <div class="dialog__actions">${B('Cancel', 'secondary', 'closeModal')}${B('Download CSV', 'primary', 'finExport')}</div>`; };
 SCREENS.finances = () => {
   const months = finMonths(), cur = state.profile.currency;
   const gross = months.reduce((s, x) => s + x.gross, 0), lessons = months.reduce((s, x) => s + x.paid.length, 0);
-  const unpaid = months.reduce((s, x) => s + x.unpaid, 0);
+  const unpaid = months.reduce((s, x) => s + x.unpaid, 0), fees = months.reduce((s, x) => s + x.fees, 0);
   const firstWith = months.findIndex(x => x.parts.length);
-  const before = firstWith > 0 ? `<tr class="fin-none"><td>${MON_LONG[0]} – ${MON_LONG[firstWith - 1]}</td><td colspan="2" class="muted">No lessons in BladeBook</td></tr>` : '';
+  const before = firstWith > 0 ? `<tr class="fin-none"><td>${MON_LONG[0]} – ${MON_LONG[firstWith - 1]}</td><td colspan="3" class="muted">No lessons in BladeBook</td></tr>` : '';
   const rowsHtml = months.slice(Math.max(firstWith, 0)).map(x => {
     const isNow = x.ym === TODAY.slice(0, 7);
     return `<tr><td><b>${MON_LONG[x.m]}</b>${isNow ? `<small class="mp-sub">To ${dShort(TODAY)}</small>` : ''}</td>
       <td class="num">${plural(x.paid.length, 'lesson')}${x.unpaid ? `<small class="mp-sub">${money(x.unpaid)} still unpaid</small>` : ''}</td>
-      <td class="r money">${money(x.gross)}</td></tr>`;
+      <td class="r money">${x.fees ? lpMoney(x.fees) : '<span class="muted">—</span>'}</td>
+      <td class="r money">${lpMoney(x.gross)}</td></tr>`;
   }).join('');
   return shell(`
     ${pageHead('Financial summary', `Your ${FIN_YEAR} figures so far, for your taxes. Gross is money you’ve received.`,
       `${B('Download summary', 'secondary', 'finExportOpen', { icon: 'arrowR' })}<span class="mp-phase">${B('Past years', 'secondary', '', { icon: 'calendar', disabled: true })}${badge('Phase 2', 'neutral')}</span>`, crumb('payments', 'Payments'))}
     ${banner('info', 'Based on lessons you’ve marked as paid', 'These figures are calculated from the lessons you’ve marked as paid. A lesson you haven’t marked paid isn’t included. A finished year is closed: a lesson from it marked paid later counts in the month you mark it, labelled with its year.')}
     <div class="stats">
-      ${stat(`Gross, ${FIN_YEAR} to date`, money(gross), `${plural(lessons, 'lesson')} marked paid`, 'card')}
-      ${stat('Still unpaid', money(unpaid), 'Not in gross until marked paid', 'alert')}
+      ${stat(`Gross, ${FIN_YEAR} to date`, lpMoney(gross), `${plural(lessons, 'lesson')} marked paid`, 'card')}
+      ${stat('Still unpaid', lpMoney(unpaid), 'Not in gross until marked paid', 'alert')}
     </div>
     <div class="split fin-split">
-      ${card(`<div class="mp-tablewrap"><table class="table fin-table"><thead><tr><th>Month</th><th>Paid lessons</th><th class="r">Gross received</th></tr></thead><tbody>${before}${rowsHtml}</tbody>
-        <tfoot><tr><td><b>${FIN_YEAR} to date</b></td><td class="num">${plural(lessons, 'lesson')}</td><td class="r money">${money(gross)}</td></tr></tfoot></table></div>
-        <div class="card__note">${ic('info', 14)} Gross counts lessons marked paid, including a missed-lesson fee once you’ve collected it (mark the no-show paid). Unpaid and waived lessons aren’t counted. A lesson counts in the month it was taught. Amounts are in ${cur}.</div>`,
+      ${card(`<div class="mp-tablewrap"><table class="table fin-table"><thead><tr><th>Month</th><th>Paid lessons</th><th class="r">Late Payment fee</th><th class="r">Gross received</th></tr></thead><tbody>${before}${rowsHtml}</tbody>
+        <tfoot><tr><td><b>${FIN_YEAR} to date</b></td><td class="num">${plural(lessons, 'lesson')}</td><td class="r money">${lpMoney(fees)}</td><td class="r money">${lpMoney(gross)}</td></tr></tfoot></table></div>
+        <div class="card__note">${ic('info', 14)} Gross counts lessons marked paid, including a missed-lesson fee once you’ve collected it (mark the no-show paid). A paid lesson’s late-payment fee is in gross too, and shown on its own in the Late Payment fee column. Unpaid and waived lessons, and waived fees, aren’t counted. A lesson counts in the month it was taught. Amounts are in ${cur}.</div>`,
         { title: 'Month by month', sub: `January – ${MON_LONG[parseIso(TODAY).getMonth()]} ${FIN_YEAR}`, pad: false })}
       <div class="stack">
         ${card(`<p class="fine">${badge('Coming in Phase 2', 'neutral')}</p>
@@ -312,6 +315,7 @@ SCREENS['profile-payments'] = () => {
   ${card(`<div class="mp-chips">${types.map(t => `<span class="badge badge--neutral">${t}</span>`).join('')}</div>
     <div class="hint">When you mark a lesson paid you can note how the family paid. The choices are the payment types you’ve switched on, plus Other. Lessons you’ve already marked keep what you chose.</div>`,
     { title: 'How families paid', sub: 'Only you see this.' })}
+  ${lpProfileCard()}
   ${banner('warning', 'Check your handles before you save', 'BladeBook doesn’t verify payment handles and isn’t responsible for payments sent to an incorrect one.')}
   ${saveBar()}`);
 };
