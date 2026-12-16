@@ -85,7 +85,7 @@ function lpFields(base, signup) {
     : `<div class="lp-preview lp-preview--none">${ic('info', 14)} Both are off, so families see nothing about late payments.</div>`;
   return `<div class="lp-fields">${feeCtl}${amt}${blockCtl}${days}${preview}</div>`;
 }
-const lpNightly = 'Checked every night at 2 AM Central time. Changing these never changes a fee already added; you can waive one on Payments.';
+const lpNightly = 'Checked every night at 2 AM Central time. Changing these never changes a fee already added.';
 function lpSignupSection() {
   state.auth.lpf ??= LP_BLANK();
   return `<div class="fieldset lp-signup"><hr class="hr"><h2 class="lp-head">Late payments</h2>${lpFields('auth.lpf', true)}<div class="hint">${lpNightly}</div></div>`;
