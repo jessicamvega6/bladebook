@@ -4,6 +4,7 @@ import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.accesslog.AccessLogCapture;
 import com.bladebook.core.accesslog.RequestIds;
 import com.bladebook.core.data.DynamoDbLocal;
+import com.bladebook.core.logging.LogCapture;
 import com.bladebook.core.service.LocalOutbox;
 import com.bladebook.core.service.NotificationService;
 import org.junit.jupiter.api.AfterEach;
@@ -137,6 +138,16 @@ class ScheduledRunsTest {
     void aJobsAccessLogLineCarriesTheRunsCorrelationId() {
         runs.run(input("sched-day-reminder", "2026-11-18T13:00:00Z"), "lambda-5");
         assertThat(log.only("sched-day-reminder:2026-11-18").requestId()).isEqualTo("bladebook-dev-sched-day-reminder:lambda-5");
+    }
+
+    @Test
+    void eachRunLogsOneLineOfCountsWithItsId() {
+        try (LogCapture lines = LogCapture.on(ScheduledRuns.class)) {
+            runs.run(input("sched-day-reminder", "2026-11-18T13:00:00Z"), "lambda-6");
+            assertThat(lines.lines).hasSize(1);
+            assertThat(lines.lines.get(0).requestId()).isEqualTo("bladebook-dev-sched-day-reminder:lambda-6");
+            assertThat(lines.lines.get(0).message()).isEqualTo("sched-day-reminder for 2026-11-18: {familyReminders=0, morningEmails=0}");
+        }
     }
 
     @Test

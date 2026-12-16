@@ -2,6 +2,7 @@ package com.bladebook.consumers.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.bladebook.core.events.EventConsumers;
+import com.bladebook.core.logging.JsonLogs;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -12,13 +13,16 @@ final class Consumers {
 
     private static volatile EventConsumers consumers;
 
+    static {
+        JsonLogs.install(); // every line this function writes is JSON (Batch 32b)
+    }
+
     private Consumers() {
     }
 
     static void run(EventConsumers.Event event, InputStream in, Context context) throws IOException {
-        EventConsumers.Outcome o = get().run(event, new String(in.readAllBytes(), StandardCharsets.UTF_8), context.getAwsRequestId());
-        // Counts only: never a name or an address (ADR-MASTER section 18).
-        context.getLogger().log(o.count() < 0 ? event + ": not this event's record" : event + ": " + o.count() + " " + o.what());
+        // core logs the run's counts as JSON, with its correlation ID (Batch 32b).
+        get().run(event, new String(in.readAllBytes(), StandardCharsets.UTF_8), context.getAwsRequestId());
     }
 
     private static EventConsumers get() {

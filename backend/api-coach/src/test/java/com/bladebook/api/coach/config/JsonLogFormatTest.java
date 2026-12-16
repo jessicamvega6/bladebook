@@ -1,0 +1,51 @@
+package com.bladebook.api.coach.config;
+
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.LoggerContext;
+import ch.qos.logback.classic.spi.LoggingEvent;
+import com.bladebook.core.accesslog.RequestIds;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** api-coach's lines in the one JSON format, with the request's correlation ID (Batch 32b). */
+class JsonLogFormatTest {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private final Logger logger = new LoggerContext().getLogger("com.bladebook.test");
+
+    @AfterEach
+    void end() {
+        RequestIds.end();
+    }
+
+    private JsonNode format(LoggingEvent e) {
+        String line = new JsonLogFormat().format(e);
+        assertThat(line).endsWith("\n");
+        assertThat(line.strip()).doesNotContain("\n");
+        return JSON.readTree(line);
+    }
+
+    @Test
+    void aLineCarriesTheRequestsIdLevelAndMessage() {
+        RequestIds.begin("api-req-7");
+        JsonNode n = format(new LoggingEvent("x", logger, Level.WARN, "Unhandled {}", null, new Object[]{"java.lang.Thing"}));
+        assertThat(n.get("level").asString()).isEqualTo("WARN");
+        assertThat(n.get("function").asString()).isEqualTo("api-coach");
+        assertThat(n.get("requestId").asString()).isEqualTo("api-req-7");
+        assertThat(n.get("message").asString()).isEqualTo("Unhandled java.lang.Thing");
+    }
+
+    @Test
+    void anErrorKeepsItsTypeNotItsMessage() {
+        JsonNode n = format(new LoggingEvent("x", logger, Level.ERROR, "failed", new IllegalStateException("to grace@example.com"),
+                null));
+        assertThat(n.toString()).doesNotContain("grace@example.com");
+        assertThat(n.get("error").get("type").asString()).isEqualTo("java.lang.IllegalStateException");
+        assertThat(n.has("requestId")).isFalse(); // outside a request
+    }
+}

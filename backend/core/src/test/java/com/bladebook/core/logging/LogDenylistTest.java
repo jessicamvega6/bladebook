@@ -1,0 +1,125 @@
+package com.bladebook.core.logging;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * The "never log" denylist (Open-Pending section 9; ADR-MASTER section 19; Batch 32b, ruling 5): every log call in the
+ * backend's main code is read, and the build fails if one names a denylisted field, as a name, a getter or a string.
+ */
+class LogDenylistTest {
+
+    /** The backend's modules, from core's folder (where Maven runs core's tests). */
+    private static final List<Path> SOURCES = List.of("core", "api-coach", "api-client", "consumers").stream()
+            .map(m -> Path.of("..", m, "src", "main", "java")).toList();
+
+    /** A call that writes an application log line; the access log names fields, never values, and isn't one. */
+    private static final Pattern LOG_CALL = Pattern.compile(
+            "\\b(?:LOG|LOGGER|log|getLogger\\(\\))\\s*\\.\\s*(?:trace|debug|fine|info|config|warn|warning|error|severe|log)\\s*\\(");
+
+    record Call(Path file, int line, String text) {
+    }
+
+    /** Each log call's whole argument list, from its opening parenthesis to the one that closes it. */
+    static List<Call> logCalls(Path file, String source) {
+        List<Call> out = new ArrayList<>();
+        Matcher m = LOG_CALL.matcher(source);
+        while (m.find()) {
+            int depth = 1;
+            int i = m.end();
+            while (i < source.length() && depth > 0) {
+                char c = source.charAt(i++);
+                if (c == '(') {
+                    depth++;
+                } else if (c == ')') {
+                    depth--;
+                }
+            }
+            int line = (int) source.substring(0, m.start()).chars().filter(c -> c == '\n').count() + 1;
+            out.add(new Call(file, line, source.substring(m.start(), i)));
+        }
+        return out;
+    }
+
+    /** The denylisted names a call mentions: as a word, a getter ({@code getClientEmail}) or inside a string. */
+    static List<String> named(String call) {
+        List<String> out = new ArrayList<>();
+        for (String field : LogDenylist.FIELDS) {
+            String getter = "get" + Character.toUpperCase(field.charAt(0)) + field.substring(1);
+            if (Pattern.compile("\\b(" + Pattern.quote(field) + "|" + Pattern.quote(getter) + ")\\b").matcher(call).find()) {
+                out.add(field);
+            }
+        }
+        for (String field : LogDenylist.READ_ONLY_MATCH) {
+            String getter = "get" + Character.toUpperCase(field.charAt(0)) + field.substring(1);
+            if (Pattern.compile("\\." + field + "\\s*\\(\\s*\\)|\\b" + getter + "\\b|\"" + field + "\"").matcher(call).find()) {
+                out.add(field);
+            }
+        }
+        return out;
+    }
+
+    private static List<Call> everyLogCall() {
+        List<Call> calls = new ArrayList<>();
+        for (Path root : SOURCES) {
+            try (Stream<Path> files = Files.walk(root)) {
+                for (Path f : files.filter(p -> p.toString().endsWith(".java")).toList()) {
+                    calls.addAll(logCalls(f, Files.readString(f)));
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+        return calls;
+    }
+
+    @Test
+    void noLogCallInTheBackendNamesADenylistedField() {
+        List<Call> calls = everyLogCall();
+        assertThat(calls).as("log calls found (the scan works)").hasSizeGreaterThan(20);
+        List<String> offenders = calls.stream().filter(c -> !named(c.text()).isEmpty())
+                .map(c -> c.file() + ":" + c.line() + " names " + named(c.text())).toList();
+        assertThat(offenders).as("log calls naming a denylisted field").isEmpty();
+    }
+
+    @Test
+    void theScanCatchesANameAGetterAndAString() {
+        assertThat(named("LOG.info(\"sent to {}\", r.clientEmail())")).containsExactly("clientEmail");
+        assertThat(named("LOG.warn(\"x\", p.getStudentName())")).containsExactly("studentName");
+        assertThat(named("LOG.info(\"paymentInstructions changed\")")).containsExactly("paymentInstructions");
+        assertThat(named("LOG.info(\"email (local outbox): \" + email.template())")).isEmpty();
+        assertThat(named("LOG.info(\"{} skaters\", studentNameCount)")).isEmpty(); // a longer word isn't the field
+        // email and phone: only a read of the value, not the word
+        assertThat(named("LOG.log(Level.WARNING, \"email not accepted: \" + email.template(), e)")).isEmpty();
+        assertThat(named("LOG.info(\"to {}\", coach.email())")).containsExactly("email");
+        assertThat(named("LOG.info(\"to {}\", e.data().get(\"phone\"))")).containsExactly("phone");
+        assertThat(named("LOG.info(\"to {}\", user.getEmail())")).containsExactly("email");
+    }
+
+    @Test
+    void theScanReadsACallToItsClosingParenthesis() {
+        List<Call> calls = logCalls(Path.of("X.java"), "a();\n  LOG.log(Level.WARNING, f(x, \"y\"), e);\nb();");
+        assertThat(calls).hasSize(1);
+        assertThat(calls.get(0).line()).isEqualTo(2);
+        assertThat(calls.get(0).text()).isEqualTo("LOG.log(Level.WARNING, f(x, \"y\"), e)");
+        assertThat(logCalls(Path.of("X.java"), "context.getLogger().log(o.metric());")).hasSize(1);
+    }
+
+    @Test
+    void theDenylistCoversContactDetailsNamesCodesAndPaymentHandles() {
+        assertThat(LogDenylist.FIELDS).contains("clientEmail", "loginEmail", "businessEmail", "clientPhone", "phoneLast4",
+                "studentName", "clientName", "firstName", "lastName", "fullName", "memberName", "coachCode", "shareCode",
+                "skaterCode", "paymentInstructions", "venmoHandle", "paypalHandle", "cashappHandle", "registrationNumber");
+    }
+}

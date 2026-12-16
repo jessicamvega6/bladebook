@@ -9,6 +9,8 @@ import com.bladebook.core.data.DynamoDbLocal;
 import com.bladebook.core.domain.CoachCode;
 import com.bladebook.core.domain.CoachProfile;
 import com.bladebook.core.domain.Email;
+import com.bladebook.core.logging.LogCapture;
+import com.bladebook.core.logging.LogContext;
 import com.bladebook.core.service.LocalOutbox;
 import com.bladebook.core.service.NotificationService;
 import org.junit.jupiter.api.AfterEach;
@@ -315,6 +317,23 @@ class EventConsumersTest {
                 record("REMOVE", "COACH#" + coachId, "STUDENT#s1", null, student(coachId, "PENDING")), "lambda-9"));
         assertThat(seen).containsExactly("bladebook-dev-consumer-student-link:lambda-9");
         assertThat(RequestIds.current()).isNull();
+    }
+
+    @Test
+    void eachRunLogsOneLineWithItsEventTypeIdAndInternalIds() {
+        String coachId = coach();
+        link(coachId, "2026-11-09T15:00:00Z");
+        try (LogCapture lines = LogCapture.on(EventConsumers.class)) {
+            consumers.run(EventConsumers.Event.StudentChanged, record("MODIFY", "COACH#" + coachId, "STUDENT#s1",
+                    withRequestId(student(coachId, "ACTIVE"), "api-req-7"), student(coachId, "PENDING")), "lambda-1");
+            assertThat(lines.lines).hasSize(1);
+            LogCapture.Seen line = lines.lines.get(0);
+            assertThat(line.requestId()).isEqualTo("api-req-7");
+            assertThat(line.eventType()).isEqualTo("StudentChanged");
+            assertThat(line.ids()).isEqualTo(Map.of("coachId", coachId));
+            assertThat(line.message()).startsWith("StudentChanged: ");
+        }
+        assertThat(LogContext.eventType()).isNull(); // ended with the run
     }
 
     @Test

@@ -16,6 +16,7 @@ import com.bladebook.core.data.TenantClients;
 import com.bladebook.core.domain.ChangeBatch;
 import com.bladebook.core.domain.StudentRecord;
 import com.bladebook.core.domain.StudentStatus;
+import com.bladebook.core.logging.LogContext;
 import com.bladebook.core.service.FamilySyncService;
 import com.bladebook.core.service.InviteSyncService;
 import com.bladebook.core.service.Mailer;
@@ -36,6 +37,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.logging.Logger;
 
 /**
  * What each event consumer does with its event (ADR-MASTER sections 2 and 3): one method per named event, each reading
@@ -75,6 +77,7 @@ public final class EventConsumers {
             Event.SharedLessonChanged, List.of("businessEmail", "clientEmail", "clientName", "partnerName", "studentName"));
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final Logger LOG = Logger.getLogger(EventConsumers.class.getName());
 
     private final String function;
     private final NotificationService notifications;
@@ -131,16 +134,37 @@ public final class EventConsumers {
         TableRecord r = coach == null ? TableRecord.parse(json) : null;
         RequestIds.begin(correlationId(json, r, function, requestId));
         try {
+            LogContext.begin(event.name(), logIds(coach, r));
+            Outcome o;
             if (coach != null) {
                 if (event != Event.ScheduleChanged) {
                     throw new IllegalArgumentException("only consumer-schedule-change reconciles");
                 }
-                return reconcile(coach);
+                o = reconcile(coach);
+            } else {
+                o = runRecord(event, r);
             }
-            return runRecord(event, r);
+            // Counts only: never a name or an address (ADR-MASTER section 18).
+            LOG.info(o.count() < 0 ? event + ": not this event's record" : event + ": " + o.count() + " " + o.what());
+            return o;
         } finally {
+            LogContext.end();
             RequestIds.end();
         }
+    }
+
+    /** The internal ID a run's log lines carry: the coach or family whose partition the record is in. */
+    static Map<String, String> logIds(String reconcileCoach, TableRecord r) {
+        if (reconcileCoach != null) {
+            return Map.of("coachId", reconcileCoach);
+        }
+        if (r.pk().startsWith("COACH#")) {
+            return Map.of("coachId", r.partitionId());
+        }
+        if (r.pk().startsWith("CLIENT#")) {
+            return Map.of("clientId", r.partitionId());
+        }
+        return Map.of();
     }
 
     /**

@@ -83,3 +83,21 @@ Found by surveying the code against the row. Each waits on the owner's ruling un
     `LocalTicketWriterPolicy` checks a ticket with its `requestId` added, as AWS sees it.
   - **Still to come in 32b:** starting the ID in each API request, consumer and scheduled job; JSON logs and the
     denylist test; `requestId` in every error body and *(ref …)*; the repeated-save check; the dev checks.
+- **Built, 32b part 3, 2026-12-16** (branch `feature/batch-32b-json-logs`): **one JSON log format** (ruling 5).
+  - `core.logging`: `LogLine` writes a line as JSON (time, level, function, `requestId`, event type, internal IDs,
+    message); `LogContext` holds a consumer run's event type and internal IDs (anything but an internal ID is refused);
+    `JsonLogFormatter` formats core's `java.util.logging` lines; `JsonLogs` installs it in the consumer and job
+    functions, writing to standard output.
+  - **Errors give their type and where they were thrown, never their message** (a message can hold personal data:
+    SES's refusal names the address it refused).
+  - **The APIs**: `JsonLogFormat` (one in each API) hands logback's events to the same `LogLine`, set by
+    `logging.structured.format.console`; core's lines reach it through Spring Boot's bridge. JSON in every profile,
+    local included.
+  - **The consumers' and jobs' summary lines** move into core, inside the run, so they carry its correlation ID and
+    context; the jobs' EMF metric lines are left exactly as they were.
+  - **The denylist**: `LogDenylist` (contact details, names, codes, registration numbers, payment instructions and
+    handles); `LogDenylistTest` reads every log call in the backend's main code and fails if one names a field, as a
+    word, a getter or a string. `email` and `phone` are also everyday words, so for them only a read of the value
+    counts. Open-Pending section 9's to-do is done.
+  - **Alarms**: `email-refused` and `session-check-unavailable` now match the JSON `message` field
+    (`{ $.message = "<line>*" }`).

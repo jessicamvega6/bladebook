@@ -1115,7 +1115,8 @@ describe('the alarms (ADR-MASTER §16, §19; I25, I26)', () => {
       .filter((f) => f.Properties.MetricTransformations[0].MetricName === 'EmailsRefused');
     const fns = prod.stacks.app.consumers.functions.size + prod.stacks.app.jobs.functions.size;
     assert.equal(filters.length, fns);
-    for (const f of filters) assert.equal(f.Properties.FilterPattern, `"${EMAIL_REFUSED_LINE}"`);
+    // Batch 32b: lines are JSON, so the filter reads the message field (ruling 5).
+    for (const f of filters) assert.equal(f.Properties.FilterPattern, `{ $.message = "${EMAIL_REFUSED_LINE}*" }`);
     const a = Object.values(prod.app.findResources('AWS::CloudWatch::Alarm')).find((x) => x.Properties.AlarmName === 'bladebook-prod-email-refused')!;
     assert.equal(a.Properties.Threshold, 1);
     assert.equal(a.Properties.MetricName, 'EmailsRefused');
@@ -1127,7 +1128,7 @@ describe('the alarms (ADR-MASTER §16, §19; I25, I26)', () => {
     const filters = Object.values(prod.app.findResources('AWS::Logs::MetricFilter'))
       .filter((f) => f.Properties.MetricTransformations[0].MetricName === 'SessionCheckUnavailable');
     assert.equal(filters.length, 2);
-    for (const f of filters) assert.equal(f.Properties.FilterPattern, `"${SESSION_CHECK_UNAVAILABLE_LINE}"`);
+    for (const f of filters) assert.equal(f.Properties.FilterPattern, `{ $.message = "${SESSION_CHECK_UNAVAILABLE_LINE}*" }`);
     const groups = filters.map((f) => JSON.stringify(f.Properties.LogGroupName)).join(' ');
     assert.match(groups, /api-?coach/i);
     assert.match(groups, /api-?client/i);

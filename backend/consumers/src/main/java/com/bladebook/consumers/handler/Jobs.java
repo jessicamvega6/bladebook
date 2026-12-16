@@ -2,6 +2,7 @@ package com.bladebook.consumers.handler;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.bladebook.core.events.ScheduledRuns;
+import com.bladebook.core.logging.JsonLogs;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -12,6 +13,10 @@ final class Jobs {
 
     private static volatile ScheduledRuns runs;
 
+    static {
+        JsonLogs.install(); // every line this function writes is JSON (Batch 32b)
+    }
+
     private Jobs() {
     }
 
@@ -20,8 +25,7 @@ final class Jobs {
         if (o.job() != expected && !(expected == ScheduledRuns.Job.LESSON_ROLLER && o.job() == ScheduledRuns.Job.YEAR_CLOSE)) {
             throw new IllegalStateException(o.job().rule + " was sent to " + expected.rule + "'s function");
         }
-        // Counts only (ADR-MASTER section 18); then the completion metric, as its own line (CloudWatch reads it).
-        context.getLogger().log(o.job().rule + " for " + o.date() + ": " + o.counts());
+        // core logs the counts as JSON; the completion metric stays its own line, which CloudWatch reads (EMF).
         if (o.metric() != null) {
             context.getLogger().log(o.metric());
         }
