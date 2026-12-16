@@ -63,15 +63,17 @@ public final class ShareService {
      * An invitation to the signed-in family (design {@code invite}): who invited, for whom, with which coach, the dates, the
      * price and the skater's share once they join ({@code shareMinor} of {@code priceMinor}, split between {@code skaters}),
      * and every clash. {@code status} is {@code OPEN} while any date can still be answered, else {@code EXPIRED}.
+     * {@code inviterSkater} is the inviting family's skater (the invited seat's {@code partnerName}); {@code invitedByName}
+     * is that family's contact.
      */
     public record Invitation(String inviteId, String coachId, String coachFirstName, String coachLastName, String studentId,
-                             String studentName, String hostName, String invitedByName, boolean series, List<InvitationDate> dates,
+                             String studentName, String inviterSkater, String invitedByName, boolean series, List<InvitationDate> dates,
                              Integer priceMinor, Integer shareMinor, int skaters, String currency, String status,
                              List<InvitationClash> clashes) {
     }
 
     /** An answer to several dates: those it was carried out on, and those that had gone. */
-    public record Answered(String studentName, String coachFirstName, String hostName, List<LocalDate> done, List<LocalDate> skipped) {
+    public record Answered(String studentName, String coachFirstName, List<LocalDate> done, List<LocalDate> skipped) {
     }
 
     /** A freed place filled: the skater's display name, and whether they were added directly (a sibling). */
@@ -126,11 +128,11 @@ public final class ShareService {
     /** Every invitation to the family's skaters, newest lesson last; an expired one stays until the sweep ends it. */
     public List<Invitation> invitations(ClientContext ctx) {
         List<Invitation> out = buildInvitations(ctx);
-        List<Invitation> named = out.stream().filter(i -> i.hostName() != null || i.invitedByName() != null).toList();
+        List<Invitation> named = out.stream().filter(i -> i.inviterSkater() != null || i.invitedByName() != null).toList();
         if (!named.isEmpty()) {
             AccessLog.familyRead(ctx, null, "invitations", new AccessLog.Ids()
                     .addAll("inviteId", named.stream().map(Invitation::inviteId).toList())
-                    .addAll("coachId", named.stream().map(Invitation::coachId).toList()), List.of("hostName", "invitedByName"));
+                    .addAll("coachId", named.stream().map(Invitation::coachId).toList()), List.of("inviterSkater", "invitedByName"));
         }
         return out;
     }
@@ -198,23 +200,11 @@ public final class ShareService {
      * each in its own transaction. A skater no longer the coach's student gets the ordinary "no longer available".
      */
     public Answered accept(ClientContext ctx, String inviteId) {
-        Answered out = acceptAnswer(ctx, inviteId);
-        logHost(ctx, "invitation-accept", out, new AccessLog.Ids().add("inviteId", inviteId));
-        return out;
-    }
-
-    private Answered acceptAnswer(ClientContext ctx, String inviteId) {
         return answer(ctx, inviteId, true);
     }
 
     /** Decline: each date still waiting ends {@code DECLINED}; the other family's lesson stays booked, private. */
     public Answered decline(ClientContext ctx, String inviteId) {
-        Answered out = declineAnswer(ctx, inviteId);
-        logHost(ctx, "invitation-decline", out, new AccessLog.Ids().add("inviteId", inviteId));
-        return out;
-    }
-
-    private Answered declineAnswer(ClientContext ctx, String inviteId) {
         return answer(ctx, inviteId, false);
     }
 
@@ -263,7 +253,7 @@ public final class ShareService {
         if (done.isEmpty() && (accept || refused)) {
             throw DomainException.conflict(gone(ctx, inviteId, now));
         }
-        return new Answered(skater.studentName(), skater.coachFirstName(), first.share().partnerName(), done, skipped);
+        return new Answered(skater.studentName(), skater.coachFirstName(), done, skipped);
     }
 
     /**
@@ -293,12 +283,6 @@ public final class ShareService {
      * it that's still invited ends {@code WITHDRAWN}. The family's own lessons stay booked, private at the full price.
      */
     public Answered withdraw(ClientContext ctx, String inviteId) {
-        Answered out = withdrawAnswer(ctx, inviteId);
-        logHost(ctx, "invitation-withdraw", out, new AccessLog.Ids().add("inviteId", inviteId));
-        return out;
-    }
-
-    private Answered withdrawAnswer(ClientContext ctx, String inviteId) {
         Instant now = clock.instant();
         LocalDate from = LocalDate.ofInstant(now, ZoneOffset.UTC).minusDays(1);
         List<Seat> mine = bookings.familySeats(ctx, from, Weeks.storeUntil(from)).stream()
@@ -323,7 +307,7 @@ public final class ShareService {
         }
         // After every date: one "withdrawn" email for all of them (2026-11-25).
         bookings.markEnded(ctx, host, inviteId, ShareRepository.Ended.WITHDRAWN, now);
-        return new Answered(host.studentName(), host.coachFirstName(), mine.get(0).share().partnerName(), done, skipped);
+        return new Answered(host.studentName(), host.coachFirstName(), done, skipped);
     }
 
     // --------------------------------------------------------------- the staying family
@@ -333,12 +317,6 @@ public final class ShareService {
      * date is its own write, conditional on the lesson's pending leave naming this skater and not being past its answer-by.
      */
     public Answered keep(ClientContext ctx, String coachId, String studentId, LocalTime start, List<LocalDate> dates) {
-        Answered out = keepAnswer(ctx, coachId, studentId, start, dates);
-        logHost(ctx, "keep", out, new AccessLog.Ids().add("coachId", coachId).add("studentId", studentId));
-        return out;
-    }
-
-    private Answered keepAnswer(ClientContext ctx, String coachId, String studentId, LocalTime start, List<LocalDate> dates) {
         LinkedSkater skater = links.requireActive(ctx, coachId, studentId, "keep");
         Instant now = clock.instant();
         List<LocalDate> done = new ArrayList<>();
@@ -356,7 +334,7 @@ public final class ShareService {
                 events.seatsChanged(coachId, d, start);
             }
         }
-        return new Answered(skater.studentName(), skater.coachFirstName(), null, done, skipped);
+        return new Answered(skater.studentName(), skater.coachFirstName(), done, skipped);
     }
 
     // -------------------------------------------------------------------- freed place
@@ -389,12 +367,5 @@ public final class ShareService {
         }
         events.seatsChanged(coachId, date, start);
         return new Filled(r.displayName(), r.sibling());
-    }
-
-    /** The other family's skater named in an answer (ADR-MASTER section 18). */
-    private static void logHost(ClientContext ctx, String operation, Answered a, AccessLog.Ids ids) {
-        if (a.hostName() != null) {
-            AccessLog.familyRead(ctx, null, operation, ids, List.of("hostName"));
-        }
     }
 }

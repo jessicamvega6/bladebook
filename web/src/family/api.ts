@@ -59,14 +59,14 @@ export interface LessonShare {
 /** An invitation to one of the family's skaters (design: invite). {@code status} OPEN, or EXPIRED once every date started. */
 export interface Invitation {
   inviteId: string; coachId: string; coachFirstName: string; coachLastName: string; studentId: string; studentName: string;
-  hostName: string | null; invitedByName: string | null; series: boolean;
+  inviterSkater: string | null; invitedByName: string | null; series: boolean;
   dates: Array<{ date: string; startTime: string; durationMinutes: number; startsAtUtc: string; open: boolean }>;
   priceMinor: number | null; shareMinor: number | null; skaters: number; currency: string | null; status: 'OPEN' | 'EXPIRED';
   clashes: Array<{ date: string; startTime: string; otherCoachFirstName: string; otherStartTime: string; otherDurationMinutes: number }>;
 }
 
 /** An answer on several dates: those carried out, and those that had gone or been answered. */
-export interface Answered { studentName: string | null; coachFirstName: string | null; hostName: string | null; done: string[]; skipped: string[] }
+export interface Answered { studentName: string | null; coachFirstName: string | null; done: string[]; skipped: string[] }
 
 /** One of the family's own lessons, with any of its skaters. */
 export interface FamilyLesson {

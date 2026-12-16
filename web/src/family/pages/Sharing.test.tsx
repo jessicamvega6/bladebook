@@ -88,7 +88,7 @@ test('the skater’s own code is refused, and a sibling the coach accepted is ad
 
 const INVITE: Invitation = {
   inviteId: 'inv-1', coachId: 'dana', coachFirstName: 'Dana', coachLastName: 'Whitfield', studentId: 'ava', studentName: 'Ava Park',
-  hostName: 'Mia C.', invitedByName: 'Grace Chen', series: false,
+  inviterSkater: 'Mia C.', invitedByName: 'Grace Chen', series: false,
   dates: [{ date: '2026-11-16', startTime: '06:00', durationMinutes: 30, startsAtUtc: '2026-11-16T12:00:00Z', open: true }],
   priceMinor: 5000, shareMinor: 2500, skaters: 2, currency: 'USD', status: 'OPEN',
   clashes: [{ date: '2026-11-16', startTime: '06:00', otherCoachFirstName: 'Ben', otherStartTime: '06:15', otherDurationMinutes: 30 }],
@@ -96,7 +96,7 @@ const INVITE: Invitation = {
 
 test('the invitation shows the share, every clash, and Go ahead joins the lesson', async () => {
   at('2026-11-10T15:00:00Z');
-  const acceptInvite = vi.fn(() => Promise.resolve({ studentName: 'Ava Park', coachFirstName: 'Dana', hostName: 'Mia C.', done: ['2026-11-16'], skipped: [] }));
+  const acceptInvite = vi.fn(() => Promise.resolve({ studentName: 'Ava Park', coachFirstName: 'Dana', done: ['2026-11-16'], skipped: [] }));
   render(<InvitePage api={{ invitations: () => Promise.resolve([INVITE]), acceptInvite } as unknown as FamilyApi} inviteId="inv-1" onError={vi.fn()} />);
 
   expect(await screen.findByRole('heading', { name: 'Grace Chen invited Ava to share a lesson' })).toBeInTheDocument();
@@ -129,7 +129,7 @@ const left = (date: string, rid: string | null = null) => lesson({
 
 test('one date waiting: already private at the full price; keep it, or cancel with no charge by its answer-by time (owner, 2026-11-23)', async () => {
   at('2026-11-10T15:00:00Z');
-  const keep = vi.fn(() => Promise.resolve({ studentName: null, coachFirstName: null, hostName: null, done: ['2026-11-16'], skipped: [] }));
+  const keep = vi.fn(() => Promise.resolve({ studentName: null, coachFirstName: null, done: ['2026-11-16'], skipped: [] }));
   const onChanged = vi.fn();
   render(<WaitingCards lessons={[left('2026-11-16')]} api={{ keep } as unknown as FamilyApi} onChanged={onChanged} onError={vi.fn()} />);
 
@@ -142,7 +142,7 @@ test('one date waiting: already private at the full price; keep it, or cancel wi
 
 test('a series gets one card, and Cancel all remaining dates confirms first (B3)', async () => {
   at('2026-11-10T15:00:00Z');
-  const cancelWaiting = vi.fn(() => Promise.resolve({ studentName: null, coachFirstName: null, hostName: null, done: ['2026-11-16', '2026-11-23'], skipped: [] }));
+  const cancelWaiting = vi.fn(() => Promise.resolve({ studentName: null, coachFirstName: null, done: ['2026-11-16', '2026-11-23'], skipped: [] }));
   render(<WaitingCards lessons={[left('2026-11-16', 'r1'), left('2026-11-23', 'r1')]} api={{ cancelWaiting } as unknown as FamilyApi} onChanged={vi.fn()} onError={vi.fn()} />);
 
   expect(screen.getByText('Owen B. can’t make Ava’s shared Monday lessons at 6:00 AM')).toBeInTheDocument();
@@ -171,7 +171,7 @@ function bookingsApi(data: MyBookings, extra: Record<string, unknown> = {}) {
 
 test('each lesson says who it’s shared with; an unanswered invitation can be withdrawn', async () => {
   at('2026-11-10T15:00:00Z');
-  const withdrawInvite = vi.fn(() => Promise.resolve({ studentName: 'Ava Park', coachFirstName: 'Dana', hostName: 'Mia C.', done: ['2026-11-16'], skipped: [] }));
+  const withdrawInvite = vi.fn(() => Promise.resolve({ studentName: 'Ava Park', coachFirstName: 'Dana', done: ['2026-11-16'], skipped: [] }));
   const data: MyBookings = { upcoming: [lesson({ share: share({ partnerName: 'Mia C.', partnerStatus: 'INVITED', inviteId: 'inv-1' }) })], recent: [] };
   render(<Bookings family={FAMILY} api={bookingsApi(data, { withdrawInvite })} onError={vi.fn()} />);
 

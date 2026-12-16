@@ -431,8 +431,6 @@ components:
           type: array
           items:
             type: string
-        hostName:
-          type: string
         skipped:
           type: array
           items:
@@ -662,11 +660,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/InvitationDateDto"
-        hostName:
-          type: string
         inviteId:
           type: string
         invitedByName:
+          type: string
+        inviterSkater:
           type: string
         priceMinor:
           type: integer

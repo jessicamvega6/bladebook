@@ -210,7 +210,7 @@ class ShareServiceTest {
         assertThat(inv).hasSize(1);
         ShareService.Invitation i = inv.get(0);
         assertThat(i.studentName()).isEqualTo("Mia Chen");
-        assertThat(i.hostName()).isEqualTo("Ava P.");
+        assertThat(i.inviterSkater()).isEqualTo("Ava P.");
         assertThat(i.invitedByName()).isEqualTo("Sarah Park");
         assertThat(i.coachFirstName()).isEqualTo("Dana");
         assertThat(i.priceMinor()).isEqualTo(5000);

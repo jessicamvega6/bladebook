@@ -163,7 +163,7 @@ export function InvitationsCard({ invitations }: { invitations: Invitation[] }) 
       {open.map((i) => (
         <Row key={i.inviteId} lead={<span className="roundicon"><Icon name="users" size={18} /></span>}
           title={`${i.invitedByName ?? 'Another family'} invited ${firstName(i.studentName)} to share a lesson with Coach ${i.coachFirstName} ${i.coachLastName}`.trim()}
-          sub={`${invWhen(i)}${i.series ? ` · ${invDates(i)}` : ''}${i.hostName ? ` · with ${i.hostName}` : ''}`}
+          sub={`${invWhen(i)}${i.series ? ` · ${invDates(i)}` : ''}${i.inviterSkater ? ` · with ${i.inviterSkater}` : ''}`}
           side={<a className="btn btn--primary btn--sm" href={`#/invite/${i.inviteId}`}><span>See the invitation</span></a>} />
       ))}
     </Card>
@@ -213,7 +213,7 @@ export function InvitePage({ api, inviteId, onError }: { api: FamilyApi; inviteI
         <div><a className="btn btn--secondary" href="#/home"><span>Back to home</span></a></div></>
     );
   }
-  const kf = firstName(inv.studentName), host = inv.hostName ?? 'the other skater', coach = inv.coachFirstName;
+  const kf = firstName(inv.studentName), host = inv.inviterSkater ?? 'the other skater', coach = inv.coachFirstName;
   const details = (
     <Card title={inv.series ? 'The lessons' : 'The lesson'}>
       <div className="kv"><span className="kv__k">Invited by</span><span className="kv__v">{inv.invitedByName ?? 'Another family'}, for {host}</span></div>
