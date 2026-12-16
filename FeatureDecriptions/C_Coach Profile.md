@@ -91,6 +91,7 @@ Account:
     code; only that code turns it on. Turn off: the password and a current code (owner, 2026-12-07). It doesn't say
     when it was turned on: Cognito doesn't record that (owner, 2026-12-07). Once on, Log in, the rinkside page's log-in,
     Stay signed in? and Confirm it's you all ask for the code. A lost phone goes through BladeBook Support (Batch 28b).
-  Rinkside page: a note that it uses the same email and password ~~and can only see today's lessons~~ *and shows today's lessons,
-    attendance and cancelling (owner, 2026-11-09, R9)*.
+  ~~Rinkside page: a note that it uses the same email and password ~~and can only see today's lessons~~ *and shows today's lessons,
+    attendance and cancelling (owner, 2026-11-09, R9)*.~~ *Removed from the account page (owner, 2026-12-16); Today keeps the
+    way to the rinkside page.*
   Log out.
