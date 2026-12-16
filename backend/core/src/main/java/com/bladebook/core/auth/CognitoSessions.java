@@ -48,7 +48,7 @@ public final class CognitoSessions implements SessionCheck.Sessions {
                 .credentialsProvider(AnonymousCredentialsProvider.create())
                 .httpClient(UrlConnectionHttpClient.create())
                 // A slow Cognito fails the request (fail closed) rather than holding it.
-                .overrideConfiguration(c -> c.apiCallTimeout(Duration.ofSeconds(3)))
+                .overrideConfiguration(config -> config.apiCallTimeout(Duration.ofSeconds(3)))
                 .build());
     }
 
@@ -67,10 +67,10 @@ public final class CognitoSessions implements SessionCheck.Sessions {
             cognito.getUser(GetUserRequest.builder().accessToken(accessToken).build());
             return SessionCheck.Outcome.LIVE;
         } catch (NotAuthorizedException | UserNotFoundException | UserNotConfirmedException
-                 | PasswordResetRequiredException e) {
+                 | PasswordResetRequiredException error) {
             return SessionCheck.Outcome.SIGNED_OUT;
-        } catch (SdkException e) {
-            LOG.log(Level.WARNING, UNAVAILABLE_LINE + ": " + e.getClass().getSimpleName());
+        } catch (SdkException error) {
+            LOG.log(Level.WARNING, UNAVAILABLE_LINE + ": " + error.getClass().getSimpleName());
             return SessionCheck.Outcome.UNAVAILABLE;
         }
     }

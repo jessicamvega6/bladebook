@@ -79,10 +79,10 @@ class CognitoSessionsTest {
     void aThrottleAnOutageOrNoConnectionIsUnavailableAndLogged() {
         List<String> lines = new ArrayList<>();
         Logger log = Logger.getLogger(CognitoSessions.class.getName());
-        Handler h = new Handler() {
+        Handler handler = new Handler() {
             @Override
-            public void publish(LogRecord r) {
-                lines.add(r.getMessage());
+            public void publish(LogRecord logRecord) {
+                lines.add(logRecord.getMessage());
             }
 
             @Override
@@ -93,7 +93,7 @@ class CognitoSessionsTest {
             public void close() {
             }
         };
-        log.addHandler(h);
+        log.addHandler(handler);
         try {
             assertThat(answer(() -> {
                 throw TooManyRequestsException.builder().message("slow down").build();
@@ -105,10 +105,10 @@ class CognitoSessionsTest {
                 throw SdkClientException.create("no route to host");
             })).isEqualTo(Outcome.UNAVAILABLE);
         } finally {
-            log.removeHandler(h);
+            log.removeHandler(handler);
         }
-        assertThat(lines).hasSize(3).allMatch(l -> l.startsWith(CognitoSessions.UNAVAILABLE_LINE + ": "));
-        assertThat(lines).noneMatch(l -> l.contains("tok")); // never the token
+        assertThat(lines).hasSize(3).allMatch(line -> line.startsWith(CognitoSessions.UNAVAILABLE_LINE + ": "));
+        assertThat(lines).noneMatch(line -> line.contains("tok")); // never the token
     }
 
     @Test
