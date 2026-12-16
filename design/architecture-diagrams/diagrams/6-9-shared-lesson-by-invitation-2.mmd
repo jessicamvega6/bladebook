@@ -18,7 +18,7 @@ sequenceDiagram
             Bus->>N: LessonsChanged - the leaving family's batch
             N->>SES: "now private - keep or cancel" email to the staying family (G-38)
         else late - inside the notice period
-            API->>DB: leaver's seat → CANCELLED#35; line with their share of the fee (Phase 2),<br/>seatsTaken drops - shareCount and joinOrder unchanged, the staying skater keeps their share, not asked
+            API->>DB: leaver's seat → CANCELLED#35; line owed at their share of the price (ADR-015),<br/>seatsTaken drops - shareCount and joinOrder unchanged, the staying skater keeps their share, not asked
         end
     end
     Note over DB,Inv: consumer-invite clears choiceAnswerBy once the pending leave<br/>is answered or cancelled - again through the stream (ADR-031 d6)

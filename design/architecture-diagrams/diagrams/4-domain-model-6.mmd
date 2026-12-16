@@ -34,12 +34,12 @@ erDiagram
         datetime notifiedAt
         list   channels
         string failureReason
-        enum   paymentStatus "Phase 2, ADR-015"
-        datetime paidAt "Phase 2"
-        string markedPaidBy "Phase 2"
-        enum   paidVia "Phase 2"
-        datetime waivedAt "Phase 2"
-        string waivedBy "Phase 2"
+        enum   paymentStatus "UNPAID|PAID|WAIVED, a family's late cancellation only; ADR-015 amended 2026-12-06"
+        datetime paidAt
+        string markedPaidBy
+        enum   paidVia
+        datetime waivedAt
+        string waivedBy
         int    latePaymentFeeMinor "owed lines only; ADR-035 d1"
         datetime latePaymentFeeAddedAt
         datetime latePaymentFeeWaivedAt

@@ -581,12 +581,12 @@ erDiagram
         datetime notifiedAt
         list   channels
         string failureReason
-        enum   paymentStatus "Phase 2, ADR-015"
-        datetime paidAt "Phase 2"
-        string markedPaidBy "Phase 2"
-        enum   paidVia "Phase 2"
-        datetime waivedAt "Phase 2"
-        string waivedBy "Phase 2"
+        enum   paymentStatus "UNPAID|PAID|WAIVED, a family's late cancellation only; ADR-015 amended 2026-12-06"
+        datetime paidAt
+        string markedPaidBy
+        enum   paidVia
+        datetime waivedAt
+        string waivedBy
         int    latePaymentFeeMinor "owed lines only; ADR-035 d1"
         datetime latePaymentFeeAddedAt
         datetime latePaymentFeeWaivedAt
@@ -785,7 +785,7 @@ reserved, which is why each carries a prefix.
 | Seat end | `COACH#<coachId>` | `SEATEND#<yyyy-mm-dd>#<startTime>#<studentId>#<isoTs>` | A declined, withdrawn or expired invitation, moved here in one transaction with the seat's delete, **seatOutcome** (`DECLINED\|WITHDRAWN\|EXPIRED`), **endedAt**, **endedBy** (the family or `SWEEP`; the coach from Phase 2, ADR-033 d6), studentId, studentName, clientId, inviteId (ADR-031 d2, d14). Kept for the same window as cancellation lines (ADR-017). |
 | Recurrence header | `CLIENT#<clientId>` — *moved from the coach's partition by ADR-022 d5* | `RECURRENCE#<coachId>#<recurrenceId>` | studentId, clientId, weekday, startTime, **intervalWeeks** (1–4), endDate, startedOn, **recurrenceStatus** (`ACTIVE\|ENDED` — never deleted) — read only by recurrence management, never on the booking path (ADR-009 d4c, ADR-006 d4b) |
 | Cancellation batch | `COACH#<coachId>` | `CHANGEBATCH#<isoTs>#<batchId>` | **cancelledBy** (`CLIENT\|COACH\|SCHEDULE_CHANGE\|UNPAID_BALANCE\|NO_ANSWER` — `UNPAID_BALANCE` is the coach's *Cancel* for a family blocked from booking, never chargeable, ADR-035 d4a; `NO_ANSWER` is the hourly sweep's, never chargeable, ADR-031 d14; no longer written since 2026-11-23, I36), cancelledById, batchSource, affectedFrom, affectedTo, lessonCount, clientCount, **executionStatus** (`PLANNED\|EXECUTED`), **planStatus** (`WRITING\|COMPLETE`; nothing carried out until `COMPLETE`, ADR-010 d5h) |
-| Cancelled lesson | `COACH#<coachId>` | `CANCELLED#<isoTs>#<batchId>#<seatKey>` — one line per cancelled **seat** (ADR-031 d2) | **cancelledBy**, lessonDate, startTime, durationMinutes, priceMinor, studentId, studentName, clientId, recurrenceId, **cancelledAt, noticeHours**, **executionStatus** (`PLANNED\|EXECUTED\|SKIPPED`), **skippedReason** (`BOOKING_GONE\|NO_LONGER_NEEDED\|LESSON_PASSED`, ADR-010 d5i), notificationStatus, notifiedAt, channels, failureReason, *(Phase 2, ADR-015 d4)* the fee — for a late leave of a shared lesson, the leaver's share of it (ADR-031 d8) — and its paymentStatus, paidAt, markedPaidBy, paidVia, waivedAt, waivedBy; owed lines gain the same four late-payment fee attributes as a seat (ADR-035 d1) |
+| Cancelled lesson | `COACH#<coachId>` | `CANCELLED#<isoTs>#<batchId>#<seatKey>` — one line per cancelled **seat** (ADR-031 d2) | **cancelledBy**, lessonDate, startTime, durationMinutes, priceMinor, studentId, studentName, clientId, recurrenceId, **cancelledAt, noticeHours**, **executionStatus** (`PLANNED\|EXECUTED\|SKIPPED`), **skippedReason** (`BOOKING_GONE\|NO_LONGER_NEEDED\|LESSON_PASSED`, ADR-010 d5i), notificationStatus, notifiedAt, channels, failureReason, for a family's late cancellation (*since Batch 36, ADR-015 amended 2026-12-06*, at the coach's discretion) the charge at the skater's seat price — for a late leave of a shared lesson, the leaver's share (ADR-031 d8) — and its paymentStatus, paidAt, markedPaidBy, paidVia, waivedAt, waivedBy; owed lines gain the same four late-payment fee attributes as a seat (ADR-035 d1) |
 | Re-priced lesson | `COACH#<coachId>` | `REPRICED#<isoTs>#<batchId>#<seatKey>` — one line per **seat** (ADR-031 d11, d14) | lessonDate, startTime, studentId, clientId, **oldPriceMinor + newPriceMinor**, old and new missedLessonFeeMinor, direction (`INCREASE\|DECREASE`), **executionStatus** (`PLANNED\|EXECUTED\|SKIPPED`), **skippedReason** (`BOOKING_GONE\|NO_LONGER_NEEDED\|LESSON_PASSED`), notificationStatus, notifiedAt, channels, failureReason (ADR-020) |
 | Closed year's figures | `COACH#<coachId>` | `CLOSEDYEAR#<year>` | year, **months** (per month: lessons, paid lessons, gross, earlier and undone counts and gross; amounts per currency), savedAt, **savedBy** (`JOB\|READ\|UNDO`) — written once (ADR-MASTER §12, 2026-11-16) |
 | Payment correction | `COACH#<coachId>` | `PAYCORRECTION#<isoTs>#<seatKey>` | undoneAt, lessonDate, startTime, studentId, **amountMinor**, currency, **forYear**, undoneBy, expiresAt (lesson-record window) — a payment undone in a closed year (ADR-MASTER §12, 2026-11-16) |
@@ -863,7 +863,7 @@ A seat gets its GSI2 keys **only when it becomes `BOOKED`**: `INVITED` seats hav
 `GSI3PK = COACH#<coachId>`, `GSI3SK = UNPAID#<date>#<studentId>`, written **only while
 a seat is `UNPAID`** and removed when marked paid or waived, so the index holds only
 outstanding debts and stays permanently small. That smallness is what lets the weekly
-unpaid-lesson reminder **scan** it across every coach (ADR-018) — the one scan in the design. *Phase 2:* late-cancellation `CANCELLED#`
+unpaid-lesson reminder **scan** it across every coach (ADR-018) — the one scan in the design. *Since Batch 36 (ADR-015 amended 2026-12-06):* late-cancellation `CANCELLED#`
 lines join GSI3 while unpaid, because a cancelled seat is moved to its line and the charge
 has to live on the line instead (ADR-015 d4, ADR-031 d2).
 
@@ -1465,7 +1465,7 @@ sequenceDiagram
         AC->>DB: CHANGEBATCH#35; header cancelledBy = CLIENT, each SEAT#35; moved to a CANCELLED#35; line<br/>(cancelledBy, cancelledAt, noticeHours) if clientId = caller (ADR-024 d1),<br/>seatsTaken drops, lesson time OPEN when its last seat goes (ADR-031 d2, d8)
         Note over AC,DB: a shared lesson - in time, the lesson time records a pending leave<br/>(keep or cancel?) - late, nothing is asked (§6.9)
         Note over AC,DB: the other seat still INVITED - the caller's own invitation, so the cancel ends it<br/>WITHDRAWN in the same transaction (invitedByClientId = caller, ADR-031 d5).<br/>Once accepted it is BOOKED and theirs - the cancel is an ordinary leave (ADR-033 d4).<br/>The other family's seat is never touched
-        Note over AC,DB: Phase 2 - a late line gains payment fields and GSI3 (ADR-015 d1a, d4)
+        Note over AC,DB: a late line gains payment fields and GSI3, owed at the seat price<br/>at the coach's discretion (ADR-015 d1a, d4, amended 2026-12-06)
     else coach cancels (ADR-009 d5, d5a)
         Note over C: rinkside with no signal - cancel is disabled,<br/>"Cancelling needs a connection" (d5a)
         C->>AK: cancel one lesson - release or hold (d5)<br/>(a day or the rest of the week is time off instead, I24: see §6.5)
@@ -1781,8 +1781,8 @@ date:
   `leftAt`, `stayingStudentId` and `answerBy` — with no deadline for the sweep. `consumer-invite`
   copies the `answerBy` onto the staying seat as `choiceAnswerBy`, and marks it a **freed place**,
   so their screens show *Keep or cancel?* reading only their own seat (ADR-031 d6).
-- **Late** (inside the notice period): the leaver's line records their share of the
-  late-cancellation fee — half, for two (Phase 2 charge, ADR-015). `shareCount` doesn't change,
+- **Late** (inside the notice period): the leaver's line is owed at their share of the
+  lesson — half, for two (ADR-015, amended 2026-12-06: charged at the coach's discretion since Batch 36). `shareCount` doesn't change,
   so the staying skater keeps paying their share, and isn't asked anything.
 
 **The answer-by time** is whichever comes first: the start of that lesson's notice period, or
@@ -1858,7 +1858,7 @@ sequenceDiagram
             Bus->>N: LessonsChanged - the leaving family's batch
             N->>SES: "now private - keep or cancel" email to the staying family (G-38)
         else late - inside the notice period
-            API->>DB: leaver's seat → CANCELLED#35; line with their share of the fee (Phase 2),<br/>seatsTaken drops - shareCount and joinOrder unchanged, the staying skater keeps their share, not asked
+            API->>DB: leaver's seat → CANCELLED#35; line owed at their share of the price (ADR-015),<br/>seatsTaken drops - shareCount and joinOrder unchanged, the staying skater keeps their share, not asked
         end
     end
     Note over DB,Inv: consumer-invite clears choiceAnswerBy once the pending leave<br/>is answered or cancelled - again through the stream (ADR-031 d6)
@@ -2089,6 +2089,91 @@ sequenceDiagram
     end
     Note over U,DB: a seat leaves GSI3 when it is marked paid or waived -<br/>until then it is listed again every Monday (ADR-018, 2026-11-12)
     Note over U,SES: one aggregate access-log line per run (ADR-012) -<br/>repeated failure goes to its dead-letter queue
+```
+
+### 6.15 Nightly late-payment run
+
+*Added 2026-12-16 (ADR-035 d3, d4).* Every night at 2am Central Time one job adds the coach's late-payment fee to
+each line past its days, blocks booking for each family with a line past the block days, emails the coach the
+keep-or-cancel question once per block, and lifts any block whose overdue balance has reached $0. Each step is
+safe to run twice, so a failed line waits for the next night and the job has no dead-letter queue.
+
+```mermaid
+sequenceDiagram
+    participant Sch as EventBridge Scheduler (daily 02:00 Central)
+    participant L as Late-payment run λ
+    participant DB as DynamoDB (GSI3 and table)
+    participant SES as SES
+    participant Bus as EventBridge
+    participant Lk as Student link sync λ
+    Sch->>L: daily trigger (ADR-035 d3)
+    L->>DB: Scan GSI3 - every coach's UNPAID lines (seats, and owed CANCELLED#35; lines)
+    L->>DB: GetItem each coach's PROFILE once - latePaymentFeeOn, Minor, Days,<br/>bookingBlockOn, Days
+    loop each line past its lesson end + latePaymentFeeDays (fee on)
+        L->>DB: UpdateItem - latePaymentFeeMinor, latePaymentFeeAddedAt<br/>if paymentStatus = UNPAID and attribute_not_exists(latePaymentFeeMinor)
+        Note over L,DB: condition fails - already added, or marked paid meanwhile -<br/>skipped, so the fee is added once only
+    end
+    loop each family with a line past bookingBlockDays (block on), not yet blocked
+        L->>DB: UpdateItem every skater's STUDENT#35; with that coach - set bookingBlockedAt,<br/>remove bookingBlockAnswer, bookingBlockEmailedAt, bookingBlockLiftedBy (a new block asks again)
+    end
+    loop each blocked family without bookingBlockEmailedAt (new, or set by late attendance, §6.3)
+        L->>SES: keep-or-cancel email to the coach - businessEmail, else loginEmail
+        L->>DB: set bookingBlockEmailedAt
+    end
+    loop backstop - each blocked family whose overdue balance is now $0
+        L->>DB: remove bookingBlockedAt - keep bookingBlockAnswer,<br/>no bookingBlockLiftedBy, so no Undo brings it back, and no note (d44)
+    end
+    DB->>Bus: (stream) StudentChanged - bookingBlockedAt set or removed
+    Bus->>Lk: route
+    Lk->>DB: mirror bookingBlockedAt onto the family's CLIENT#35; link item -<br/>their booking page shows the pause
+    Note over L,DB: a failed line is logged and retried the next night - no dead-letter queue.<br/>A missed run shows on the dashboard after one night and pages after two (ADR-010)
+```
+
+### 6.16 The coach answers a booking block, and lifting it
+
+*Added 2026-12-16 (ADR-035 d4, d4a, d5; Prevent Booking.md d33, d39–45).* The Payments banner asks the coach to
+keep or cancel a blocked family's lessons. Marking lines paid or waived lifts the block once the family's
+overdue balance is $0, and *Undo* on that same line brings it back, with the coach's answer.
+
+```mermaid
+sequenceDiagram
+    participant C as Coach (Payments page)
+    participant API as api-coach λ
+    participant DB as DynamoDB
+    participant Bus as EventBridge
+    participant N as Change notifier λ
+    participant SES as SES
+    Note over C,API: a blocked family with no bookingBlockAnswer shows the banner -<br/>Keep lessons or Cancel lessons (Prevent Booking.md d42)
+    alt Keep lessons
+        C->>API: keep
+        API->>DB: bookingBlockAnswer = KEEP on the family's STUDENT#35; items -<br/>the banner goes, every lesson stays booked
+    else Cancel lessons
+        API-->>C: confirm - "This can't be undone." Cancel lessons or Go back
+        C->>API: Cancel lessons
+        API->>DB: one CHANGEBATCH#35;, batchSource and cancelledBy = UNPAID_BALANCE -<br/>a CANCELLED#35; line per seat not yet started (later today included), never chargeable,<br/>a shared lesson an ordinary leave (ADR-031 d8), no RECURRENCE#35; write,<br/>bookingBlockAnswer = CANCEL, header EXECUTED last (ADR-035 d4a)
+        DB->>Bus: (stream) LessonsChanged
+        Bus->>N: route
+        N->>SES: one "Lessons cancelled for an unpaid balance" email to the family -<br/>nothing to the coach
+    end
+    C->>API: mark a line paid or waived
+    API->>DB: update the line, then read GSI3 by clientId - the family's overdue balance<br/>with this coach, leaving out the line just written (ADR-035 d5)
+    opt the overdue balance is now $0
+        API->>DB: remove bookingBlockedAt from the family's STUDENT#35; items,<br/>bookingBlockLiftedBy = this line's key, keep bookingBlockAnswer
+        opt bookingBlockAnswer = CANCEL
+            API-->>C: "The Rossi family can book again. The lessons you cancelled can't be brought back.<br/>Any recurring lessons will need to be booked again."
+        end
+    end
+    C->>API: Undo on a paid or waived line
+    API->>DB: the line back to UNPAID (ADR-003)
+    alt the line is the one in bookingBlockLiftedBy
+        API->>DB: in the same transaction, bookingBlockedAt set again -<br/>bookingBlockAnswer kept, so the coach isn't asked again (d41, d43)
+        opt bookingBlockAnswer = CANCEL
+            API-->>C: "The Rossi family's booking is paused again. Undo doesn't bring back<br/>the lessons you cancelled. Any recurring lessons will need to be booked again."
+        end
+    else any other line
+        Note over API,DB: nothing now - the next 2am run sees it as a new block and asks again (d33)
+    end
+    Note over API,N: every set or removed bookingBlockedAt reaches the family's link item<br/>through StudentChanged and the link sync (§6.15)
 ```
 
 ### Event catalog
@@ -2956,7 +3041,7 @@ amended.
 | [012](adr/ADR-012-pii-access-logging.md) | Who read what — application logging, CloudTrail data events, cron aggregation | Accepted; answers monitoring §2; *amended by 033*; amended 2026-10-20 (the share-code lookup is a logged read) |
 | [013](adr/ADR-013-testing-requirement.md) | Every feature requires automated tests, across all three packages | Accepted; **enforcement deferred to the first CI pipeline** (GitHub Actions, ADR-032); amended 2026-11-25 (each API's OpenAPI document generated from its code by a test, committed in `docs/api/`, and the build fails if it is out of date); amended by 035 (gate tests) |
 | [014](adr/ADR-014-check-in-app-and-offline-capture.md) | Attendance as an MVP surface; offline capture, device timestamps, idempotent replay, explicit no-show, `PENDING` report default | Accepted; amends 001 (A3); **d10–11 superseded by 023** (no separate app client or function); amended 2026-10-13 by 031; amended 2026-11-11 (end-of-day report to Phase 2) |
-| [015](adr/ADR-015-late-cancellation-and-no-show-charges.md) | Late cancellation and no-show both charged, one rule; fee per block, stamped on the booking | Accepted; **charge is Phase 2**; supersedes 009 d3 and d11 in part, amends 014 d3; amended 2026-09-29 (d1a — only the client's own late cancellation is charged, from any screen); d3 amended by 020; amended by 026 2026-10-13 (in a shared lesson, the leaver may be charged their share of the late-cancellation fee); d4 amended by 031 (the charge lives on the seat's cancellation line) |
+| [015](adr/ADR-015-late-cancellation-and-no-show-charges.md) | Late cancellation and no-show both charged, one rule; fee per block, stamped on the booking | Accepted; ~~**charge is Phase 2**~~ *a family's late cancellation is charged from Batch 36 (amended 2026-12-06)*; supersedes 009 d3 and d11 in part, amends 014 d3; amended 2026-09-29 (d1a — only the client's own late cancellation is charged, from any screen); d3 amended by 020; amended by 026 2026-10-13 (in a shared lesson, the leaver may be charged their share of the late-cancellation fee); d4 amended by 031 (the charge lives on the seat's cancellation line) |
 | [016](adr/ADR-016-coach-signup.md) | Coach signup — **ungated for now**, licence gate intended; Cognito-owned credentials; the coach profile | Accepted; closes §11's oldest open thread; extends 002; amended 2026-09-29 (`requiredNoticeHours` on the profile); amended 2026-10-01, 2026-10-05 (photo to Phase 2), 2026-10-12 (`acceptsCash`), 2026-11-12 (business-email link: single use, 3 days) |
 | [017](adr/ADR-017-data-retention-ttl-and-archive.md) | Data retention — Time to Live on `expiresAt`, an archiver copying expired items to S3, and a lifecycle rule into Glacier Deep Archive | Accepted; **windows for records about people await the legal review**; constrains 006 d4b, extends 010 d5f; amended 2026-10-12 (16-month floor for lesson and payment records; archived-history message; restores logged under 012); amended 2026-10-13 by 031; amended 2026-11-17 (MVP windows: a 16-month lesson-record window, a 30-day date-override window, the rest kept until the legal review) |
 | [018](adr/ADR-018-unpaid-lesson-reminder-to-coach.md) | A weekly email telling each coach which lessons are still unpaid after a threshold, asking them to mark each paid or waived | Accepted; threshold 7 days, listed every Monday until settled (amended 2026-11-12); answers 017's open question; amended 2026-10-13 by 031 |

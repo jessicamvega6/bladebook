@@ -1,0 +1,28 @@
+sequenceDiagram
+    participant Sch as EventBridge Scheduler (daily 02:00 Central)
+    participant L as Late-payment run λ
+    participant DB as DynamoDB (GSI3 and table)
+    participant SES as SES
+    participant Bus as EventBridge
+    participant Lk as Student link sync λ
+    Sch->>L: daily trigger (ADR-035 d3)
+    L->>DB: Scan GSI3 - every coach's UNPAID lines (seats, and owed CANCELLED#35; lines)
+    L->>DB: GetItem each coach's PROFILE once - latePaymentFeeOn, Minor, Days,<br/>bookingBlockOn, Days
+    loop each line past its lesson end + latePaymentFeeDays (fee on)
+        L->>DB: UpdateItem - latePaymentFeeMinor, latePaymentFeeAddedAt<br/>if paymentStatus = UNPAID and attribute_not_exists(latePaymentFeeMinor)
+        Note over L,DB: condition fails - already added, or marked paid meanwhile -<br/>skipped, so the fee is added once only
+    end
+    loop each family with a line past bookingBlockDays (block on), not yet blocked
+        L->>DB: UpdateItem every skater's STUDENT#35; with that coach - set bookingBlockedAt,<br/>remove bookingBlockAnswer, bookingBlockEmailedAt, bookingBlockLiftedBy (a new block asks again)
+    end
+    loop each blocked family without bookingBlockEmailedAt (new, or set by late attendance, §6.3)
+        L->>SES: keep-or-cancel email to the coach - businessEmail, else loginEmail
+        L->>DB: set bookingBlockEmailedAt
+    end
+    loop backstop - each blocked family whose overdue balance is now $0
+        L->>DB: remove bookingBlockedAt - keep bookingBlockAnswer,<br/>no bookingBlockLiftedBy, so no Undo brings it back, and no note (d44)
+    end
+    DB->>Bus: (stream) StudentChanged - bookingBlockedAt set or removed
+    Bus->>Lk: route
+    Lk->>DB: mirror bookingBlockedAt onto the family's CLIENT#35; link item -<br/>their booking page shows the pause
+    Note over L,DB: a failed line is logged and retried the next night - no dead-letter queue.<br/>A missed run shows on the dashboard after one night and pages after two (ADR-010)
