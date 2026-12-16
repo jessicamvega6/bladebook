@@ -50,9 +50,9 @@ describe('a time’s state on the day view', () => {
 
 test('picks are sorted and grouped by coach, never totalled across coaches', () => {
   const picks = [pick('ben', '2026-11-17', '07:00'), pick('dana', '2026-11-16', '06:30'), pick('dana', '2026-11-16', '06:00')];
-  expect(sortPicks(picks).map((p) => p.startTime)).toEqual(['06:00', '06:30', '07:00']);
+  expect(sortPicks(picks).map((pick) => pick.startTime)).toEqual(['06:00', '06:30', '07:00']);
   const groups = byCoach(picks);
-  expect(groups.map((g) => g.coachFirstName)).toEqual(['Dana', 'Ben']);
+  expect(groups.map((group) => group.coachFirstName)).toEqual(['Dana', 'Ben']);
   expect(groups[0]!.picks).toHaveLength(2);
 });
 
@@ -63,8 +63,8 @@ test('lengths read as people say them', () => {
 });
 
 test('the day’s times split into runs of one block', () => {
-  const t = (blockSeq: number, startTime: string) => ({ blockSeq, startTime, endTime: startTime });
-  expect(blockRuns([t(1, '06:00'), t(1, '06:30'), t(2, '16:00')]).map((r) => r.length)).toEqual([2, 1]);
+  const time = (blockSeq: number, startTime: string) => ({ blockSeq, startTime, endTime: startTime });
+  expect(blockRuns([time(1, '06:00'), time(1, '06:30'), time(2, '16:00')]).map((run) => run.length)).toEqual([2, 1]);
 });
 
 test('every request gets its own key', () => {
@@ -78,7 +78,7 @@ test('one message for every date that couldn’t be booked (B1)', () => {
 describe('clashes across coaches (ADR-025 d5, amended 2026-11-30; B7)', () => {
   const lesson = (coachId: string, date: string, startTime: string, durationMinutes = 60): Held =>
     ({ coachId, coachFirstName: coachId === 'ben' ? 'Ben' : 'Dana', date, startTime, durationMinutes });
-  const at = (p: Pick, startTime: string, durationMinutes = 30): Pick => ({ ...p, startTime, durationMinutes });
+  const at = (pick: Pick, startTime: string, durationMinutes = 30): Pick => ({ ...pick, startTime, durationMinutes });
 
   test('any overlap clashes; lessons that only touch don’t', () => {
     expect(overlaps('07:30', 60, '08:00', 30)).toBe(true);

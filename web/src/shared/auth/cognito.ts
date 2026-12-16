@@ -61,15 +61,15 @@ export function cognitoAuth(site: Site): Auth {
   let staging = false;
 
   const ready = (): Promise<void> => {
-    configured ??= loadConfig(site).then((c) => {
+    configured ??= loadConfig(site).then((config) => {
       Amplify.configure({
-        Auth: { Cognito: { userPoolId: c.userPoolId, userPoolClientId: c.appClientId, loginWith: { email: true } } },
+        Auth: { Cognito: { userPoolId: config.userPoolId, userPoolClientId: config.appClientId, loginWith: { email: true } } },
       });
       // Tab storage, set explicitly: never Amplify's default, localStorage (ADR-023, 2026-11-12).
       cognitoUserPoolsTokenProvider.setKeyValueStorage(storage);
-    }).catch((e: unknown) => {
+    }).catch((error: unknown) => {
       configured = null;
-      throw e;
+      throw error;
     });
     return configured;
   };
@@ -78,8 +78,8 @@ export function cognitoAuth(site: Site): Auth {
     await ready();
     try {
       return await fn();
-    } catch (e) {
-      throw toFailure(e);
+    } catch (error) {
+      throw toFailure(error);
     }
   };
 
@@ -87,9 +87,9 @@ export function cognitoAuth(site: Site): Auth {
     if (staging) return last;
     await ready();
     try {
-      const t = (await fetchAuthSession({ forceRefresh })).tokens;
-      const id = t?.idToken?.toString();
-      const access = t?.accessToken?.toString();
+      const sessionTokens = (await fetchAuthSession({ forceRefresh })).tokens;
+      const id = sessionTokens?.idToken?.toString();
+      const access = sessionTokens?.accessToken?.toString();
       last = id && access ? { id, access } : null;
     } catch {
       last = null;
@@ -108,8 +108,8 @@ export function cognitoAuth(site: Site): Auth {
       return call(async () => {
         // A sign-in left in this tab (another account, an expired one) mustn't block a new one.
         await signOut().catch(() => undefined);
-        const r = await signIn({ username: email.trim(), password, options: { authFlowType: SRP } });
-        return step(r.nextStep);
+        const result = await signIn({ username: email.trim(), password, options: { authFlowType: SRP } });
+        return step(result.nextStep);
       });
     },
 
@@ -123,10 +123,10 @@ export function cognitoAuth(site: Site): Auth {
 
     async confirmSignUp(email, code) {
       await call(async () => {
-        const r = await confirmSignUp({ username: email.trim(), confirmationCode: code });
+        const result = await confirmSignUp({ username: email.trim(), confirmationCode: code });
         // The account is confirmed and auth-post-confirmation has given it its group (ADR-023 d10); signing in now
         // gets tokens that carry it. On a reload the password is gone, so the person logs in instead.
-        if (r.nextStep.signUpStep === 'COMPLETE_AUTO_SIGN_IN') step((await autoSignIn()).nextStep);
+        if (result.nextStep.signUpStep === 'COMPLETE_AUTO_SIGN_IN') step((await autoSignIn()).nextStep);
       });
     },
 
@@ -153,21 +153,21 @@ export function cognitoAuth(site: Site): Auth {
       staging = true;
       storage.stage();
       try {
-        const r = await signIn({ username: email.trim(), password, options: { authFlowType: SRP } });
-        if (step(r.nextStep) === 'code') {
+        const result = await signIn({ username: email.trim(), password, options: { authFlowType: SRP } });
+        if (step(result.nextStep) === 'code') {
           if (!code) throw failure('WRONG_MFA_CODE');
           let done;
           try {
             done = await confirmSignIn({ challengeResponse: code.trim() });
-          } catch (e) {
-            throw toCodeFailure(e);
+          } catch (error) {
+            throw toCodeFailure(error);
           }
           if (step(done.nextStep) !== 'done') throw failure('OTHER');
         }
         storage.commit();
-      } catch (e) {
+      } catch (error) {
         storage.discard();
-        throw toFailure(e);
+        throw toFailure(error);
       } finally {
         staging = false;
       }
@@ -177,10 +177,10 @@ export function cognitoAuth(site: Site): Auth {
     async confirmSignInCode(code) {
       await ready();
       try {
-        const r = await confirmSignIn({ challengeResponse: code.trim() });
-        if (step(r.nextStep) !== 'done') throw failure('OTHER');
-      } catch (e) {
-        throw toCodeFailure(e);
+        const result = await confirmSignIn({ challengeResponse: code.trim() });
+        if (step(result.nextStep) !== 'done') throw failure('OTHER');
+      } catch (error) {
+        throw toCodeFailure(error);
       }
     },
 
@@ -190,8 +190,8 @@ export function cognitoAuth(site: Site): Auth {
 
     async startMfa(email) {
       return call(async () => {
-        const t = await setUpTOTP();
-        return { key: t.sharedSecret, uri: t.getSetupUri(APP_NAME, email.trim()).toString() };
+        const setup = await setUpTOTP();
+        return { key: setup.sharedSecret, uri: setup.getSetupUri(APP_NAME, email.trim()).toString() };
       });
     },
 
@@ -199,8 +199,8 @@ export function cognitoAuth(site: Site): Auth {
       await ready();
       try {
         await verifyTOTPSetup({ code: code.trim() });
-      } catch (e) {
-        throw toCodeFailure(e, true);
+      } catch (error) {
+        throw toCodeFailure(error, true);
       }
       await call(() => updateMFAPreference({ totp: 'PREFERRED' }));
     },
@@ -215,7 +215,7 @@ export function cognitoAuth(site: Site): Auth {
       // Amplify revokes the refresh token at Cognito first and only then clears the tab, without waiting for the clear;
       // a page left in between stayed signed in (found in the 2026-11-20 check). So: wait for the revoke, at most
       // 3 seconds (offline it never comes), then clear the tab's sign-in ourselves.
-      await Promise.race([signOut().catch(() => undefined), new Promise((r) => setTimeout(r, 3000))]);
+      await Promise.race([signOut().catch(() => undefined), new Promise((resolve) => setTimeout(resolve, 3000))]);
       await storage.clear();
     },
   };

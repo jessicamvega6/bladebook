@@ -13,7 +13,7 @@ export const SKATING_ORGS: ReadonlyArray<{ id: SkatingOrg; name: string; numberL
   { id: 'LEARN_TO_SKATE_USA', name: 'Learn to Skate USA', numberLabel: 'Member number', example: 'e.g. 1234567', shape: '' },
 ];
 
-export const orgName = (id: string) => SKATING_ORGS.find((o) => o.id === id)?.name ?? id;
+export const orgName = (id: string) => SKATING_ORGS.find((skatingOrg) => skatingOrg.id === id)?.name ?? id;
 
 const LETTERS_AND_DIGITS = 'Use letters and numbers only.';
 const TOO_LONG = 'That’s too long for a member number.';
@@ -24,24 +24,24 @@ export function cleanNumber(typed: string): string {
   return typed.replace(/\s+/g, '').toUpperCase();
 }
 
-const digitCount = (c: string) => (c.match(/[0-9]/g) ?? []).length;
+const digitCount = (cleaned: string) => (cleaned.match(/[0-9]/g) ?? []).length;
 
 /** The final check, as the server makes it: the message, or null when the number is fine. */
 export function numberProblem(org: SkatingOrg, typed: string): string | null {
-  const c = cleanNumber(typed);
-  if (!c) return `Enter the skater’s ${org === 'USA_HOCKEY' ? 'registration' : 'member'} number.`;
-  if (!/^[A-Z0-9]+$/.test(c)) return LETTERS_AND_DIGITS;
-  if (org === 'USA_HOCKEY') return c.length === 14 && digitCount(c) === 9 ? null : HOCKEY;
-  return c.length > 20 ? TOO_LONG : null;
+  const cleaned = cleanNumber(typed);
+  if (!cleaned) return `Enter the skater’s ${org === 'USA_HOCKEY' ? 'registration' : 'member'} number.`;
+  if (!/^[A-Z0-9]+$/.test(cleaned)) return LETTERS_AND_DIGITS;
+  if (org === 'USA_HOCKEY') return cleaned.length === 14 && digitCount(cleaned) === 9 ? null : HOCKEY;
+  return cleaned.length > 20 ? TOO_LONG : null;
 }
 
 /** What shows under the box as the family types: nothing until there's something to fix. */
 export function liveNumberError(org: SkatingOrg, typed: string): string {
-  const c = cleanNumber(typed);
-  if (!c) return '';
-  if (!/^[A-Z0-9]+$/.test(c)) return LETTERS_AND_DIGITS;
-  if (org === 'USA_HOCKEY') return c.length >= 14 && !(c.length === 14 && digitCount(c) === 9) ? HOCKEY : '';
-  return c.length > 20 ? TOO_LONG : '';
+  const cleaned = cleanNumber(typed);
+  if (!cleaned) return '';
+  if (!/^[A-Z0-9]+$/.test(cleaned)) return LETTERS_AND_DIGITS;
+  if (org === 'USA_HOCKEY') return cleaned.length >= 14 && !(cleaned.length === 14 && digitCount(cleaned) === 9) ? HOCKEY : '';
+  return cleaned.length > 20 ? TOO_LONG : '';
 }
 
 export const numberOk = (org: SkatingOrg, typed: string) => numberProblem(org, typed) === null;

@@ -68,27 +68,27 @@ function Q({ q, children }: { q: string; children: ReactNode }) {
 
 /** The FAQ (design: support). */
 export function SupportFaq({ side }: { side: SupportSide }) {
-  const w = WORDS[side];
+  const words = WORDS[side];
   return (
     <div className="sup-stack">
       <Card>
         <h1 className="h1">BladeBook Support</h1>
-        <p className="lede">{w.lede}</p>
+        <p className="lede">{words.lede}</p>
       </Card>
       <Card title="Password">
-        <Q q="I forgot my password">{w.forgotAnswer}</Q>
-        <Q q="My password doesn’t work">{w.wrongAnswer}</Q>
-        <Q q="The code email hasn’t come">{w.noEmailAnswer}</Q>
+        <Q q="I forgot my password">{words.forgotAnswer}</Q>
+        <Q q="My password doesn’t work">{words.wrongAnswer}</Q>
+        <Q q="The code email hasn’t come">{words.noEmailAnswer}</Q>
       </Card>
       <Card title="Two-step sign-in">
-        {w.optional}
+        {words.optional}
         <Q q="My codes don’t work">Codes depend on your phone’s clock. In your phone’s settings, set the date and time to automatic, then type the newest code. Each one lasts 30 seconds.</Q>
-        <Q q="I lost my phone, got a new one, or deleted the authenticator app">{w.lostAnswer}</Q>
+        <Q q="I lost my phone, got a new one, or deleted the authenticator app">{words.lostAnswer}</Q>
         <Q q="How turning it off works">
           <ol className="numlist">
             <li>Send the form below.</li>
             <li>We check your details against your account.</li>
-            <li>{w.emailStep}</li>
+            <li>{words.emailStep}</li>
             <li>Reply within 48 hours and we turn two-step sign-in off and sign you out everywhere. No reply in 48 hours and nothing changes; you’d need to send a new request.</li>
           </ol>
           <p className="fine">We never ask for your password.</p>
@@ -111,7 +111,7 @@ type FieldName = 'firstName' | 'lastName' | 'email' | 'count' | 'memberName' | '
 
 /** The form (design: support-form). Checked here for shape; the API checks again. */
 export function SupportForm({ side, onSent }: { side: SupportSide; onSent: () => void }) {
-  const w = WORDS[side];
+  const words = WORDS[side];
   const [first, setFirst] = useState('');
   const [last, setLast] = useState('');
   const [email, setEmail] = useState('');
@@ -124,15 +124,17 @@ export function SupportForm({ side, onSent }: { side: SupportSide; onSent: () =>
   const coach = side === 'coach';
 
   const check = (): Partial<Record<FieldName, string>> => {
-    const e: Partial<Record<FieldName, string>> = {};
-    if (!first.trim()) e.firstName = 'Enter your first name.';
-    if (!last.trim()) e.lastName = 'Enter your last name.';
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) e.email = 'Enter the email you log in with.';
-    const n = Number(count.trim());
-    if (!/^\d+$/.test(count.trim()) || n < 1 || n > 999) e.count = coach ? 'Enter how many students you have.' : 'Enter how many skaters you have.';
-    if (!member.trim()) e.memberName = coach ? 'Enter one student’s name.' : 'Enter one skater’s name.';
-    if (!/^\d{4}$/.test(phone.trim())) e.phoneLast4 = 'Enter the last 4 digits of your phone number.';
-    return e;
+    const problems: Partial<Record<FieldName, string>> = {};
+    if (!first.trim()) problems.firstName = 'Enter your first name.';
+    if (!last.trim()) problems.lastName = 'Enter your last name.';
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) problems.email = 'Enter the email you log in with.';
+    const howMany = Number(count.trim());
+    if (!/^\d+$/.test(count.trim()) || howMany < 1 || howMany > 999) {
+      problems.count = coach ? 'Enter how many students you have.' : 'Enter how many skaters you have.';
+    }
+    if (!member.trim()) problems.memberName = coach ? 'Enter one student’s name.' : 'Enter one skater’s name.';
+    if (!/^\d{4}$/.test(phone.trim())) problems.phoneLast4 = 'Enter the last 4 digits of your phone number.';
+    return problems;
   };
 
   const submit = async (ev: FormEvent) => {
@@ -173,19 +175,19 @@ export function SupportForm({ side, onSent }: { side: SupportSide; onSent: () =>
     <Card>
       <form onSubmit={submit} noValidate>
         <h1 className="h1">Turn off two-step sign-in</h1>
-        <p className="lede">{w.formLede}</p>
+        <p className="lede">{words.formLede}</p>
         {error && <Banner tone="danger">{error}</Banner>}
         <div className="grid2">
           <Field label="First name" value={first} onChange={setFirst} autoComplete="given-name" error={errors.firstName} />
           <Field label="Last name" value={last} onChange={setLast} autoComplete="family-name" error={errors.lastName} />
         </div>
-        <Field label={w.emailLabel} type="email" value={email} onChange={setEmail} autoComplete="email"
+        <Field label={words.emailLabel} type="email" value={email} onChange={setEmail} autoComplete="email"
           hint="The email you log in to BladeBook with." error={errors.email} />
         {coach
           ? <><div className="grid2">{countField}{memberField}</div>{phoneField}</>
           : <>{memberField}<div className="grid2">{countField}{phoneField}</div></>}
         <Button type="submit" block lg disabled={busy}>Send</Button>
-        <p className="fine center">This form is for two-step sign-in only. For a password, use <a className="link" href="#/forgot">{w.forgot}</a>{coach ? '' : '.'}</p>
+        <p className="fine center">This form is for two-step sign-in only. For a password, use <a className="link" href="#/forgot">{words.forgot}</a>{coach ? '' : '.'}</p>
       </form>
     </Card>
   );

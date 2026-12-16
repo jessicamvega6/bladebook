@@ -7,12 +7,12 @@ import { addMonths } from './schedule';
 /** The one message for every date that couldn't be booked, whatever the cause (B1, owner 2026-11-08; wording 2026-11-09). */
 export const UNAVAILABLE = 'That time was taken or no longer exists.';
 
-export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+export const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
 
 /** "2026-11" for each month the window touches: the three months the booking page shows. */
 export function windowMonths(first: string, last: string): string[] {
   const out: string[] = [];
-  for (let m = `${first.slice(0, 8)}01`; m <= last; m = addMonths(m, 1)) out.push(m.slice(0, 7));
+  for (let month = `${first.slice(0, 8)}01`; month <= last; month = addMonths(month, 1)) out.push(month.slice(0, 7));
   return out;
 }
 
@@ -32,19 +32,19 @@ export interface Pick {
   shareable?: boolean;
 }
 
-export const samePick = (a: Pick, coachId: string, date: string, startTime: string) =>
-  a.coachId === coachId && a.date === date && a.startTime === startTime;
+export const samePick = (pick: Pick, coachId: string, date: string, startTime: string) =>
+  pick.coachId === coachId && pick.date === date && pick.startTime === startTime;
 
 export const sortPicks = (picks: Pick[]) =>
-  [...picks].sort((a, b) => (a.date + a.startTime).localeCompare(b.date + b.startTime));
+  [...picks].sort((left, right) => (left.date + left.startTime).localeCompare(right.date + right.startTime));
 
 /** Picks grouped by coach, in first-picked order of coaches; each family pays each coach on their own (ADR-025 d7). */
 export function byCoach(picks: Pick[]): Array<{ coachId: string; coachFirstName: string; picks: Pick[] }> {
   const out: Array<{ coachId: string; coachFirstName: string; picks: Pick[] }> = [];
-  for (const p of sortPicks(picks)) {
-    let g = out.find((x) => x.coachId === p.coachId);
-    if (!g) out.push(g = { coachId: p.coachId, coachFirstName: p.coachFirstName, picks: [] });
-    g.picks.push(p);
+  for (const pick of sortPicks(picks)) {
+    let group = out.find((existing) => existing.coachId === pick.coachId);
+    if (!group) out.push(group = { coachId: pick.coachId, coachFirstName: pick.coachFirstName, picks: [] });
+    group.picks.push(pick);
   }
   return out;
 }
@@ -52,27 +52,27 @@ export function byCoach(picks: Pick[]): Array<{ coachId: string; coachFirstName:
 /** "1 hr 30 min", "45 min". */
 export function duration(minutes: number): string {
   if (minutes < 60) return `${minutes} min`;
-  const h = Math.floor(minutes / 60), m = minutes % 60;
-  return `${h} hr${m ? ` ${m} min` : ''}`;
+  const hours = Math.floor(minutes / 60), remainder = minutes % 60;
+  return `${hours} hr${remainder ? ` ${remainder} min` : ''}`;
 }
 
 /** What a time is on the day view. */
 export type SlotState = 'open' | 'picked' | 'taken' | 'yours' | 'past';
 
-export function slotState(t: { free: boolean; started: boolean }, picked: boolean, yours: boolean): SlotState {
+export function slotState(time: { free: boolean; started: boolean }, picked: boolean, yours: boolean): SlotState {
   // Every time that has already started says "Past", booked or not (owner, 2026-10-13).
-  if (t.started) return 'past';
+  if (time.started) return 'past';
   if (yours) return 'yours';
-  if (!t.free) return 'taken';
+  if (!time.free) return 'taken';
   return picked ? 'picked' : 'open';
 }
 
 /** The day's times in runs of one block, for the timeline's sections and the "Not on the ice" gaps between them. */
 export function blockRuns<T extends { blockSeq: number; startTime: string; endTime: string }>(times: T[]): T[][] {
   const runs: T[][] = [];
-  for (const t of times) {
+  for (const time of times) {
     const last = runs[runs.length - 1];
-    if (last && last[0]!.blockSeq === t.blockSeq) last.push(t); else runs.push([t]);
+    if (last && last[0]!.blockSeq === time.blockSeq) last.push(time); else runs.push([time]);
   }
   return runs;
 }
@@ -87,24 +87,28 @@ export function newKey(): string {
 export interface Repeat { on: boolean; every: number; until: string }
 
 /** "every week", "every 2 weeks". */
-export const everyLabel = (n: number) => (n === 1 ? 'every week' : `every ${n} weeks`);
+export const everyLabel = (weeks: number) => (weeks === 1 ? 'every week' : `every ${weeks} weeks`);
 /** "Repeats weekly", "Every 2 weeks": a lesson's badge (B12). */
-export const repeatsBadge = (n: number) => (n === 1 ? 'Repeats weekly' : `Every ${n} weeks`);
+export const repeatsBadge = (weeks: number) => (weeks === 1 ? 'Repeats weekly' : `Every ${weeks} weeks`);
 /** "repeats weekly", "repeats every 2 weeks": in a lesson's line (B12). */
-export const repeatsText = (n: number) => (n === 1 ? 'repeats weekly' : `repeats every ${n} weeks`);
+export const repeatsText = (weeks: number) => (weeks === 1 ? 'repeats weekly' : `repeats every ${weeks} weeks`);
 
-const addDaysIso = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const addDaysIso = (date: string, days: number) => {
+  const day = new Date(`${date}T00:00:00Z`);
+  day.setUTCDate(day.getUTCDate() + days);
+  return day.toISOString().slice(0, 10);
+};
 
 /** The last end date a series may have: 12 months after its first pick. */
-export const maxUntil = (picks: Pick[]) => addDaysIso(picks.map((p) => p.date).sort()[0] ?? '', 365);
+export const maxUntil = (picks: Pick[]) => addDaysIso(picks.map((pick) => pick.date).sort()[0] ?? '', 365);
 
 /** What's wrong with the repeat choice, worded as the server words it; '' when fine. */
-export function untilError(picks: Pick[], r: Repeat): string {
-  if (!r.on) return '';
-  const first = picks.map((p) => p.date).sort()[0] ?? '';
-  if (!r.until) return 'Pick an end date.';
-  if (r.until < first) return 'The end date is before your first lesson.';
-  if (r.until > maxUntil(picks)) return 'A repeating booking can run up to 12 months.';
+export function untilError(picks: Pick[], repeat: Repeat): string {
+  if (!repeat.on) return '';
+  const first = picks.map((pick) => pick.date).sort()[0] ?? '';
+  if (!repeat.until) return 'Pick an end date.';
+  if (repeat.until < first) return 'The end date is before your first lesson.';
+  if (repeat.until > maxUntil(picks)) return 'A repeating booking can run up to 12 months.';
   return '';
 }
 
@@ -131,33 +135,40 @@ export const overlaps = (aStart: string, aLen: number, bStart: string, bLen: num
  */
 export function clashWith(coachId: string, date: string, startTime: string, durationMinutes: number,
   lessons: Held[], picks: Pick[]): ClashHit | null {
-  const hit = (x: Held | Pick) => x.coachId !== coachId && x.date === date && overlaps(startTime, durationMinutes, x.startTime, x.durationMinutes);
-  const l = lessons.find(hit);
-  if (l) return { coachFirstName: l.coachFirstName, startTime: l.startTime, booked: true };
-  const p = picks.find(hit);
-  return p ? { coachFirstName: p.coachFirstName, startTime: p.startTime, booked: false } : null;
+  const hit = (item: Held | Pick) =>
+    item.coachId !== coachId && item.date === date && overlaps(startTime, durationMinutes, item.startTime, item.durationMinutes);
+  const lesson = lessons.find(hit);
+  if (lesson) return { coachFirstName: lesson.coachFirstName, startTime: lesson.startTime, booked: true };
+  const pick = picks.find(hit);
+  return pick ? { coachFirstName: pick.coachFirstName, startTime: pick.startTime, booked: false } : null;
 }
 
 /** Every date the request would book that clashes, each pair listed once, in date and time order: none left out (B7). */
 export function clashList(occ: Pick[], lessons: Held[]): Clash[] {
   const out: Clash[] = [];
   const seen = new Set<string>();
-  for (const o of occ) {
-    const b = clashWith(o.coachId, o.date, o.startTime, o.durationMinutes, lessons, occ);
-    if (!b) continue;
-    const key = [o.date, ...[`${o.coachFirstName}${o.startTime}`, `${b.coachFirstName}${b.startTime}`].sort()].join('|');
+  for (const occurrence of occ) {
+    const clash = clashWith(occurrence.coachId, occurrence.date, occurrence.startTime, occurrence.durationMinutes, lessons, occ);
+    if (!clash) continue;
+    const pair = [`${occurrence.coachFirstName}${occurrence.startTime}`, `${clash.coachFirstName}${clash.startTime}`].sort();
+    const key = [occurrence.date, ...pair].join('|');
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push({ date: o.date, a: { coachFirstName: o.coachFirstName, startTime: o.startTime }, b });
+    out.push({
+      date: occurrence.date, a: { coachFirstName: occurrence.coachFirstName, startTime: occurrence.startTime }, b: clash,
+    });
   }
-  return out.sort((x, y) => (x.date + x.a.startTime).localeCompare(y.date + y.a.startTime));
+  return out.sort((left, right) => (left.date + left.a.startTime).localeCompare(right.date + right.a.startTime));
 }
 
-export function occurrences(picks: Pick[], r: Repeat): Array<Pick & { first: string }> {
+export function occurrences(picks: Pick[], repeat: Repeat): Array<Pick & { first: string }> {
   const out: Array<Pick & { first: string }> = [];
-  for (const p of picks) {
-    if (!r.on) { out.push({ ...p, first: p.date }); continue; }
-    for (let d = p.date; d <= r.until; d = addDaysIso(d, 7 * r.every)) out.push({ ...p, date: d, first: p.date });
+  for (const pick of picks) {
+    if (!repeat.on) { out.push({ ...pick, first: pick.date }); continue; }
+    const stepDays = 7 * repeat.every;
+    for (let occurrenceDate = pick.date; occurrenceDate <= repeat.until; occurrenceDate = addDaysIso(occurrenceDate, stepDays)) {
+      out.push({ ...pick, date: occurrenceDate, first: pick.date });
+    }
   }
   return out;
 }
