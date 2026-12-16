@@ -63,7 +63,7 @@ function lpReminderWarning(first, o) {
 /** The fee and block settings, bound to `base` (auth.lpf at sign-up, profile.lpf on the profile). */
 function lpFields(base, signup) {
   const o = getPath(base), err = (state.ui.lpErr || {})[base] || {}, cur = state.profile.currency, pre = signup ? 'su-lp' : 'pf-lp';
-  const feeSub = 'Added once to a lesson still unpaid the days below after it ends. The family pays it with the lesson; you can waive it alone.';
+  const feeSub = 'Added once to a lesson that’s still unpaid after the number of days you set below. The family pays it with the lesson; you can waive the fee alone.';
   const feeCtl = signup
     ? `<div class="fieldset lp-choose${err.fee ? ' field--error' : ''}"><div class="label">Late-payment fee</div>
         ${SEG(['Charge a late-payment fee', 'No late-payment fee'], o.fee === true ? 0 : o.fee === false ? 1 : -1, 'lpFeePick', [base], { block: true })}
@@ -71,7 +71,7 @@ function lpFields(base, signup) {
     : TOG('Late-payment fee', !!o.fee, feeSub, 'lpFeeToggle', [base]);
   const amt = o.fee ? INP(`${pre}-amt`, `Fee amount (${cur})`, `${base}.amt`, { placeholder: 'e.g. 10.00', error: err.amt || '', hint: 'Charged once per late lesson, in full, to each late family in a shared lesson.' }) : '';
   const blockCtl = TOG('Pause booking until it’s paid', !!o.block,
-    'A family with a lesson still unpaid the days below after it ends can’t book new lessons with you until you mark it paid or waive it. You’re asked whether to keep or cancel what they’ve already booked.', 'lpBlockToggle', [base]);
+    'If a lesson is still unpaid after the number of days you set below, that family can’t book new lessons with you until you mark it paid or waive it. You’ll be asked whether to keep or cancel the lessons they’ve already booked.', 'lpBlockToggle', [base]);
   const both = o.fee && o.block;
   const days = both ? INP(`${pre}-days`, 'Days after a lesson ends', `${base}.feeDays`, { type: 'number', error: err.days || '', hint: 'One number for both: the fee is added and booking pauses on the same night.' })
     : o.fee ? INP(`${pre}-days`, 'Days after a lesson ends, before the fee', `${base}.feeDays`, { type: 'number', error: err.days || '' })
