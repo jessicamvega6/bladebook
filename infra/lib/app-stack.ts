@@ -21,7 +21,7 @@ import { Api } from './api.ts';
 import { Consumers } from './consumers.ts';
 import { Jobs } from './jobs.ts';
 import { Email } from './email.ts';
-import { SupportAdmin } from './support-admin.ts';
+import { SUPPORT_ACCOUNT_EMAILS, SupportAdmin } from './support-admin.ts';
 import { BladebookTable, SupportTable } from './table.ts';
 import { TenantRoles } from './tenant-roles.ts';
 import { siteFiles, Website } from './website.ts';
@@ -235,9 +235,16 @@ export class AppStack extends Stack {
         supportTable: this.supportTable.table,
         userPool: props.userPool,
         archive: this.data.archive,
+        ...(this.email ? { templateArns: this.email.templateArns(SUPPORT_ACCOUNT_EMAILS) } : {}),
         ...(props.supportAdminPermissionSet ? { permissionSet: props.supportAdminPermissionSet } : {}),
       });
       if (this.supportAdmin.role) new CfnOutput(this, 'SupportAdminRoleArn', { value: this.supportAdmin.role.roleArn });
+      // support-admin sends the account its two emails itself, from support@ only (Batch 37; owner, 2026-12-16).
+      if (this.supportAdmin.role && this.email) {
+        this.email.sendOnly(this.supportAdmin.role, SUPPORT_ACCOUNT_EMAILS, this.email.supportFrom);
+        new CfnOutput(this, 'SupportEmailFrom', { value: this.email.supportFrom });
+      }
+      if (props.supportMailbox) new CfnOutput(this, 'SupportMailbox', { value: props.supportMailbox });
       new CfnOutput(this, 'ArchiveBucketName', { value: this.data.archive.bucketName });
       new CfnOutput(this, 'UserPoolId', { value: props.userPool.userPoolId });
     }

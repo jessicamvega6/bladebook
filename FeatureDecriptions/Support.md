@@ -95,6 +95,11 @@ same rate: AWS WAF can't count below 10 (Batch 28b).*
 The email to the owner (owner, 2026-12-07): an SES template like every other email (`support-ticket`), holding the
 ticket's full details, sent only to the support mailbox.
 
+The emails to the account (owner, 2026-12-16; Batch 37): the two emails the runbook sends the account's login email,
+asking to confirm and saying it's off, are SES templates too (`support-mfa-confirm`, `support-mfa-turned-off`), sent by
+`support-ticket.sh` as support-admin. From `BladeBook Support <support@<email domain>>`, Reply-To the support mailbox,
+so the person's reply reaches the owner.
+
 Where the change log goes (owner, 2026-12-07): the central log bucket ADR-027 decision 4 plans in production's
 data-loading stack, built first; not a trail of each account's own.
 *Amended for dev (owner, 2026-12-08): dev gets a trail and log bucket of its own now, in dev's app stack, so

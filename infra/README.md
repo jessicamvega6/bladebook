@@ -91,7 +91,8 @@ npx cdk destroy bladebook-dev-app --profile bladebook-dev
 - **GitHub settings** (ADR-032 d2, set with `gh` on 2026-11-19):
   - environments `dev` and `production`, each deploying from `main` only; `production` waits for the
     owner's approval;
-  - environment secrets: `dev` has `TEST_MAILBOX`, `SUPPORT_MAILBOX` (Batch 28b) and `SUPPORT_ADMIN_PERMISSION_SET`
+  - environment secrets: `dev` has `TEST_MAILBOX`, `SUPPORT_MAILBOX` (Batch 28b; since Batch 37 also the
+    app stack's `SupportMailbox` output, the Reply-To of the support emails `support-ticket.sh` sends) and `SUPPORT_ADMIN_PERMISSION_SET`
     (Batch 28c: the owner's IAM Identity Center permission set, which may take on `support-admin`; without it no
     role is made); `production` will have `PAGE_PHONE` and `PAGE_EMAIL`;
   - `main`'s ruleset `protect-main`: pull requests only, the `backend`, `web` and `infra` checks, no force
