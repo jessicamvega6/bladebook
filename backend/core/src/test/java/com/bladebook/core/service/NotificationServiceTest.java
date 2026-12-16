@@ -6,7 +6,7 @@ import com.bladebook.core.data.BookingRepository;
 import com.bladebook.core.data.CancellationRepository;
 import com.bladebook.core.data.ClientContext;
 import com.bladebook.core.data.ClientLinks;
-import com.bladebook.core.data.LocalStream;
+import com.bladebook.core.data.local.LocalStream;
 import com.bladebook.core.data.NotifyRepository;
 import com.bladebook.core.data.PaymentRepository;
 import com.bladebook.core.data.ScheduleRepository;

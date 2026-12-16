@@ -2,8 +2,8 @@ package com.bladebook.api.coach.security;
 
 import com.amazonaws.serverless.proxy.RequestReader;
 import com.amazonaws.serverless.proxy.model.AwsProxyRequestContext;
-import com.bladebook.core.data.AccessLog;
-import com.bladebook.core.data.CloudWatchAccessLog;
+import com.bladebook.core.accesslog.AccessLog;
+import com.bladebook.core.accesslog.CloudWatchAccessLog;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

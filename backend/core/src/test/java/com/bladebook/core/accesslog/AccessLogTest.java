@@ -1,5 +1,7 @@
-package com.bladebook.core.data;
+package com.bladebook.core.accesslog;
 
+import com.bladebook.core.data.AccessContext;
+import com.bladebook.core.data.ClientContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
