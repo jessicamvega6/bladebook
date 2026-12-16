@@ -64,9 +64,10 @@ public final class TtlArchive {
         }
         S3Client s3 = S3Client.builder().httpClient(UrlConnectionHttpClient.create())
                 .region(new DefaultAwsRegionProviderChain().getRegion()).build();
-        return new TtlArchive((key, body, tags) -> s3.putObject(r -> r.bucket(bucket).key(key).contentType("application/json")
+        return new TtlArchive((key, body, tags) -> s3.putObject(request -> request.bucket(bucket).key(key)
+                        .contentType("application/json")
                         .tagging(Tagging.builder().tagSet(tags.entrySet().stream()
-                                .map(e -> Tag.builder().key(e.getKey()).value(e.getValue()).build()).toList()).build()),
+                                .map(tag -> Tag.builder().key(tag.getKey()).value(tag.getValue()).build()).toList()).build()),
                 RequestBody.fromString(body, StandardCharsets.UTF_8)));
     }
 
@@ -83,12 +84,12 @@ public final class TtlArchive {
                 ignored++;
                 continue;
             }
-            TableRecord r = TableRecord.parse(rec.toString());
+            TableRecord tableRecord = TableRecord.parse(rec.toString());
             JsonNode ddb = rec.get("dynamodb");
             Instant at = ddb.has("ApproximateCreationDateTime")
                     ? Instant.ofEpochSecond(ddb.get("ApproximateCreationDateTime").asLong()) : Instant.now();
-            String type = itemType(r.sk());
-            store.put(objectKey(r, at), ddb.get("OldImage").toString(), Map.of("itemType", type));
+            String type = itemType(tableRecord.sk());
+            store.put(objectKey(tableRecord, at), ddb.get("OldImage").toString(), Map.of("itemType", type));
             archived++;
         }
         return new Archived(archived, ignored);
@@ -102,11 +103,12 @@ public final class TtlArchive {
     }
 
     /** {@code coach=…/student=…/type=…/<date>/<hash>.json} (ADR-MASTER section 20). */
-    static String objectKey(TableRecord r, Instant removedAt) {
-        String coach = r.pk().startsWith("COACH#") ? r.partitionId() : "none";
-        String student = r.oldString("studentId").orElse("none");
-        return "coach=" + coach + "/student=" + student + "/type=" + itemType(r.sk()) + "/"
-                + LocalDate.ofInstant(removedAt, ZoneOffset.UTC) + "/" + hash(r.pk() + "\u0000" + r.sk()) + ".json";
+    static String objectKey(TableRecord tableRecord, Instant removedAt) {
+        String coach = tableRecord.pk().startsWith("COACH#") ? tableRecord.partitionId() : "none";
+        String student = tableRecord.oldString("studentId").orElse("none");
+        return "coach=" + coach + "/student=" + student + "/type=" + itemType(tableRecord.sk()) + "/"
+                + LocalDate.ofInstant(removedAt, ZoneOffset.UTC) + "/"
+                + hash(tableRecord.pk() + "\u0000" + tableRecord.sk()) + ".json";
     }
 
     /** The sort key's first part: {@code LESSON}, {@code SEAT}, {@code CHANGEBATCH}, {@code SCHEDULE}... */
@@ -118,8 +120,8 @@ public final class TtlArchive {
     static String hash(String key) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(key.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException(error);
         }
     }
 }
