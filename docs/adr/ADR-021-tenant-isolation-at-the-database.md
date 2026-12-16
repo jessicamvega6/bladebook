@@ -96,6 +96,8 @@ so they prove the policy CDK deploys (the same code that builds production) and 
 
 ---
 
+**Amended — 2026-12-14.** [ADR-035](ADR-035-late-payment-fee-and-booking-block.md): decision 7's gate tests gain ADR-035 d7's rows (see ADR-013's amendment of the same date). Decision 6's `consumer-student-link` also mirrors `bookingBlockedAt` onto the family's link item (ADR-035 d4).
+
 ## Context
 
 A coach must never see another coach's students, lessons, profile or schedule. Until now

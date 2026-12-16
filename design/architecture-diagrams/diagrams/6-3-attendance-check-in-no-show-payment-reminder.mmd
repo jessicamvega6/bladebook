@@ -7,6 +7,10 @@ sequenceDiagram
     participant SES as SES
     C->>API: POST /bookings/{id}/attendance {CHECKED_IN | NO_SHOW}
     API->>DB: conditional update on the seat (seatStatus = BOOKED) → seatStatus,<br/>outcomeAt (device), recordedAt (server) - no amount is written (ADR-031 d7)
+    opt the line is already past the coach's late-payment days (late attendance, ADR-035 d3)
+        API->>DB: in the same transaction - latePaymentFeeMinor on the seat (fee on),<br/>bookingBlockedAt on the family's STUDENT#35; items (block on, past its days)
+        Note over API,DB: the Payments banner shows at once -<br/>the coach's keep-or-cancel email goes at the next 2am run (§8)
+    end
     alt CHECKED_IN
         DB->>Bus: (stream) CheckInRecorded
         Bus->>Pay: route

@@ -9,6 +9,11 @@ instead (ADR-022 d6). *With several coaches it names each one: "Booking opens on
   sees a clear message: *"Mia's lessons are no longer available to book. Contact Coach Dana."*
   A skater or booking that was never the family's shows a plain "not found", which doesn't confirm the item exists.
   *(from ADR-024 decision 2, moved 2026-11-08)*
+*Added 2026-12-14 (owner; Prevent Booking.md d21, d28; Late-Payment Fee.md d21, d24):* a family blocked for an unpaid
+  balance sees "Booking with Dana is paused until your balance is paid." with a Go to Payments button. Every family sees
+  the coach's warning on the booking page: both on, "Lessons unpaid 7 days after they end have a $10 late-payment fee, and
+  booking with Dana pauses until they're paid."; fee only, its first sentence; block only, "Unpaid balances will pause
+  booking with Dana."
 
 Booking for: at the top of every booking page. With one approved skater it names them; with more, a switch picks which
 skater is being booked. Changing skater clears the picked times.
@@ -165,6 +170,9 @@ Lessons can be split: reference 'Schedule lesson split' for details
   Book stays off while the share-code box has anything in it, until the check passes. If the check fails or is rate-limited: "Couldn't check that code. Try again." Changing the code checks again; clearing it books a private lesson. (ADR-033 2a, 2026-10-20)
   A sibling the coach hasn't accepted yet shows as "not available to add until Coach Dana accepts them" and can't be
   picked.
+*Added 2026-12-14 (owner; Prevent Booking.md d34, d36):* if the invited skater's family is blocked with the coach, the
+  share check (as soon as the code is entered) and the booking itself refuse it with "Problem with booking for Mia R.
+  Please have them reach out to Coach Dana." Nothing is booked.
 
 
 History: the 7-day booking window and deferred recurring lessons (superseded)

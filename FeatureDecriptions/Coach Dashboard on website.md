@@ -22,6 +22,8 @@ When families are waiting, a "New families to approve" card lists them with a "R
     each at the skater's share: the same rule and amounts as the Payments page (*kept by the owner, 2026-11-16*; the
     design's demo used lessons that had ended). It reads back to the oldest unpaid
     lesson through the unpaid index (global secondary index 3, GSI3; access pattern 11), so it isn't limited to this year.
+    *Added 2026-12-14 (owner; Late-Payment Fee.md d27):* a late lesson's amount includes any late-payment fee added
+    to it, as on Payments.
   - **Waiting for approval** counts skaters and names their families, or says *Nobody waiting*.
   - **Today's lessons** lists the booked and held times; a booked one shows each skater's full name, the length and
     each share (*"$25 + $25 · shared lesson"*), and each skater's attendance (*Booked*, *Attended*, *No-show*, or *Not

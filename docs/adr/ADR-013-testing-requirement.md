@@ -89,6 +89,8 @@ the websites finds only the sign-in page.
 
 ---
 
+**Amended — 2026-12-14.** [ADR-035](ADR-035-late-payment-fee-and-booking-block.md) adds required gate tests (decision 4): a booking for a blocked family's skater is refused at the database when sent straight to the API; a shared booking inviting a blocked skater is refused and returns nothing about the item; the share-check answers `bookable: false`; `client-tenant` can't write `bookingBlockedAt`; the late-payment run adds a fee once when run twice; and the run's role can't write any other seat attribute.
+
 ## Decision
 
 ### 1. No feature ships without automated tests

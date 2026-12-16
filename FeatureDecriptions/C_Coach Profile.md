@@ -76,6 +76,10 @@ Payments:
   *Decided by the owner 2026-11-12:* a warning sits above Save: "Check your handles before you save. BladeBook
     doesn't verify payment handles and isn't responsible for payments sent to an incorrect one." The same warning is
     at sign-up (see Coach Sign Up). (Harbor profile-payments.html)
+  *Added 2026-12-14 (owner; Late-Payment Fee.md d2, d20, d26, d33; Prevent Booking.md d5, d14, d22, d23, d26):* the
+    late-payment fee (switch, amount, days) and the booking block (switch, days) are set here as at sign-up. With both
+    on, one shared days field. Changes affect only later fees and new blocks; fees already charged and blocks in
+    force stay.
 
 Account:
   Login email: read-only, marked verified. The coach signs in with it and gets ~~the daily report and~~ the morning email *and the weekly unpaid reminder* there.

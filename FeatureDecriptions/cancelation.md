@@ -181,6 +181,10 @@ In week view there will be multiple ways to cancel.
     cancels. The "cancelled by the coach" email is for a single lesson.
   - The weekly schedule doesn't change, so the next week is untouched. Lessons that have started are kept.
   - Only a single lesson asks release or hold.
+*Added 2026-12-14 (owner; Prevent Booking.md d29, d40; ADR-035 d4a):* a fourth coach cancel, Cancel for a family blocked
+  for an unpaid balance (Payments banner, after a confirmation): cancelledBy UNPAID_BALANCE, never charged, cancels every
+  lesson not yet started (later today included) and ends their recurring series. The family gets "Lessons cancelled for
+  an unpaid balance", not the ordinary coach-cancel email.
 
 For cancelation types 1 & 2, only cancel the lessons that have not happened yet. 
 *From ADR-009 decision 7:* a coach cancelling "everything today" at 2pm does not cancel the 9am lesson that already took

@@ -148,6 +148,8 @@ failed confirmation leaves the account with no group and pages the owner, rather
 
 ---
 
+**Amended — 2026-12-14.** [ADR-035](ADR-035-late-payment-fee-and-booking-block.md) adds `sched-late-payment`, a scheduled job run nightly at 2am Central Time: **seventeen functions** in MVP, eighteen with the Phase 2 report. Its role (ADR-035 d6): `Scan` on GSI3; `GetItem` on `PROFILE`; `Query` on `STUDENT#` items by coach; `UpdateItem` on `SEAT#` and `CANCELLED#` limited by `dynamodb:Attributes` to the late-payment fee attributes, and on `STUDENT#` to `bookingBlockedAt` and `bookingBlockAnswer`; SES send to coaches.
+
 ## Amendments
 
 ADRs are append-only: the reasoning below is preserved as the record of what was

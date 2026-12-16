@@ -25,14 +25,14 @@ flowchart TB
         Stream["DynamoDB Streams"]
         Pipe["EventBridge Pipe"]
         Bus["EventBridge custom bus"]
-        Sched["EventBridge Scheduler<br/>(day-of reminder, weekly unpaid,<br/>nightly drift check, nightly lesson roller<br/>and its January year close,<br/>hourly deadline sweep)"]
-        DLQ["☠️ Dead-letter queues<br/>one per consumer, and one for the Pipe,<br/>except the TTL archiver and the two ADR-031 jobs (ADR-010)"]
+        Sched["EventBridge Scheduler<br/>(day-of reminder, weekly unpaid,<br/>nightly drift check, nightly lesson roller<br/>and its January year close,<br/>hourly deadline sweep,<br/>2am late-payment run)"]
+        DLQ["☠️ Dead-letter queues<br/>one per consumer, and one for the Pipe,<br/>except the TTL archiver, the two ADR-031 jobs<br/>and the late-payment run (ADR-010, ADR-035)"]
         Alerts["🔔 Operator alert topic<br/>(SNS + CloudWatch metrics)"]
     end
 
     UpCheck["⏱️ Up-check<br/>(health checks, about once a minute)"]
 
-    Consumers["λ 13 event and scheduled consumers<br/>(each one drawn in §3.1 Event consumers)"]
+    Consumers["λ 14 event and scheduled consumers<br/>(each one drawn in §3.1 Event consumers)"]
 
     subgraph Data
         DDB[("DynamoDB<br/>single table")]

@@ -41,12 +41,17 @@ erDiagram
         enum   studentStatus "PENDING|ACTIVE"
         enum   skatingOrg "copied from SKATER, ADR-029"
         string registrationNumber "copied from SKATER, ADR-029"
+        datetime bookingBlockedAt "family blocked for an overdue balance; ADR-035 d4"
+        enum   bookingBlockAnswer "KEEP|CANCEL, the coach's answer; kept when lifted"
+        datetime bookingBlockEmailedAt "coach emailed about this block"
+        string bookingBlockLiftedBy "sort key of the line whose marking lifted it"
         int    priceMinorOverride "optional; Phase 2"
         list   otherCoaches "Phase 2; ADR-025 d4"
     }
     CLIENT_STUDENT_LINK {
         string studentName "mirrored from STUDENT"
         enum   studentStatus "mirrored from STUDENT"
+        datetime bookingBlockedAt "mirrored from STUDENT; ADR-035 d4"
         int    priceMinorOverride "mirrored from STUDENT; Phase 2"
         string coachFirstName "copied from COACH_CODE at registration"
         string coachLastName "copied from COACH_CODE at registration"

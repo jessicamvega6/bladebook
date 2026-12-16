@@ -151,7 +151,7 @@ tracked showing who cancelled."*
 
 The header gains `cancelledBy` (`CLIENT | COACH | SCHEDULE_CHANGE`) and the acting
 identity. Lines gain `cancelledAt` and `noticeHours` — the gap between cancellation and
-the lesson's start (decision 3). *Amended 2026-10-13 (ADR-031): `cancelledBy` gains `NO_ANSWER` (the sweep cancelling an unanswered keep-or-cancel; never chargeable; notified like `CLIENT` with enough notice) — ADR-031 d14.* *Since I36 (2026-11-23) `NO_ANSWER` is no longer written; older records keep it.*
+the lesson's start (decision 3). *Amended 2026-10-13 (ADR-031): `cancelledBy` gains `NO_ANSWER` (the sweep cancelling an unanswered keep-or-cancel; never chargeable; notified like `CLIENT` with enough notice) — ADR-031 d14.* *Since I36 (2026-11-23) `NO_ANSWER` is no longer written; older records keep it.* *Amended 2026-12-14 (ADR-035 d4a): `cancelledBy` gains `UNPAID_BALANCE` (the coach's *Cancel* for a family blocked from booking; never chargeable), and `batchSource` gains the same value for its batch.*
 
 ### 2. Client cancellation
 
@@ -445,7 +445,8 @@ the triggering event is one decision that happened to touch several lessons.
 |---|---|
 | `COACH` | Each affected client, once per batch |
 | `SCHEDULE_CHANGE` | Each affected client, once per batch |
-| `CLIENT` | The **coach** — the client already knows. *Amended 2026-10-08: only inside `requiredNoticeHours`.* |
+| `CLIENT` | The **coach** only inside `requiredNoticeHours`. |
+| `UNPAID_BALANCE` | The family, once per batch, with its own "Lessons cancelled for an unpaid balance" email; not the coach. *Added 2026-12-14 (ADR-035 d4a).* |
 
 *Amended 2026-10-13 (ADR-031): `cancelledBy` gains `NO_ANSWER` (the sweep cancelling an unanswered keep-or-cancel; never chargeable; notified like `CLIENT` with enough notice) — ADR-031 d14.* *Since I36 (2026-11-23) `NO_ANSWER` is no longer written; older records keep it.*
 

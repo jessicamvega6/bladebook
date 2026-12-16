@@ -58,6 +58,10 @@ erDiagram
         string paidViaOther "with OTHER only, max 40, ADR-003 2026-11-12"
         datetime waivedAt
         string waivedBy
+        int    latePaymentFeeMinor "added once by sched-late-payment; ADR-035 d1"
+        datetime latePaymentFeeAddedAt
+        datetime latePaymentFeeWaivedAt
+        string latePaymentFeeWaivedBy
         bool   paymentReminderSent "automatic-send idempotency guard"
         int    paymentReminderCount "Phase 2; includes manual re-sends"
         datetime lastPaymentReminderAt "Phase 2"

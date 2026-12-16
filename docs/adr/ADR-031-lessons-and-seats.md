@@ -94,6 +94,8 @@ leaving family's change freed, each with its own answer-by time, and moves from 
 to the change notifier (decision 14), which sends it from that family's `CLIENT` batch. The coach's
 late-cancellation email lists every late lesson of a batch. Each date keeps its own guard.
 
+**Amended — 2026-12-14.** *Decided by the owner.* [ADR-035](ADR-035-late-payment-fee-and-booking-block.md): decision 7 now reads "No share of the price is ever copied onto a seat; the late-payment fee, which can't be worked out, is stored on the seat when it's added" (`latePaymentFeeMinor` and its companions, on seats and owed `CANCELLED#` lines). Decision 4's booking transaction gains a `ConditionCheckItem` on the booking skater's `STUDENT#` item: `attribute_not_exists(bookingBlockedAt)`.
+
 ## Context
 
 Under ADR-006 and ADR-026 a booking belonged to the family who made it. A shared lesson was that
@@ -506,7 +508,7 @@ flowchart LR
   subgraph coach["COACH#&lt;coachId&gt;"]
     sched["SCHEDULE#…<br/>default · overrides · temps"]
     lesson["LESSON#date#time<br/>OPEN / BOOKED / HELD · total price · shareCount · seatsTaken<br/>scheduleVersion · pending leave"]
-    seatA["SEAT#date#time#studentA<br/>BOOKED · payment · partner"]
+    seatA["SEAT#date#time#studentA<br/>BOOKED · payment · late-payment fee · partner"]
     seatB["SEAT#date#time#studentB<br/>INVITED / BOOKED"]
     ended["CANCELLED# · REPRICED# lines · SEATEND#<br/>ended and re-priced seats"]
     batch["CHANGEBATCH#<br/>plan → executed → notify"]
@@ -533,7 +535,11 @@ flowchart LR
   inv -->|"partner name, status, choiceAnswerBy"| seatA
   inv -->|"invitation copy: invitedClientId, GSI1 keys"| seatB
   rec -->|"one seat per date"| seatA
+  late(["sched-late-payment, daily 2am"])
+  late -->|"late-payment fee, once"| seatA
 ```
+
+*Amended 2026-12-16: diagram updated — the late-payment fee stored on a seat, added once by `sched-late-payment` (ADR-035 d1, d3).*
 
 *Amended 2026-11-30: diagram updated — no ANSWER deadline on the lesson time; the sweep acts only on invited seats (I36, 2026-11-23).*
 

@@ -1,6 +1,6 @@
 # BladeBook Design Rationale
 
-**As of:** ~~2026-10-12~~ ~~2026-10-13~~ ~~2026-10-20~~ ~~2026-10-24~~ ~~2026-11-12~~ 2026-11-30 · **Current through:** ~~ADR-030~~ ~~ADR-031~~ ADR-033 *(booking entries only)*
+**As of:** ~~2026-10-12~~ ~~2026-10-13~~ ~~2026-10-20~~ ~~2026-10-24~~ ~~2026-11-12~~ ~~2026-11-30~~ 2026-12-14 · **Current through:** ~~ADR-030~~ ~~ADR-031~~ ~~ADR-033~~ ADR-035 *(booking entries only)*
 
 Every part of BladeBook, what it does, why it was chosen, and what was turned down. This is the *why* in one place. `architecture.md` describes the *what* in full, and each entry ends with the ADR that holds the complete reasoning.
 
@@ -10,7 +10,7 @@ Where this document and an ADR disagree, the ADR wins.
 
 ## The shape of the system
 
-BladeBook is a **modular monolith in code**, **deployed as serverless functions** on AWS, wired together **by events**, with **one API per frontend** split for security. One codebase and one shared domain module (`core/`) hold the business logic; sixteen Lambda functions run it in MVP; a single DynamoDB table stores everything; changes to that table drive notifications, cancellations and archiving. Idle cost is about **$22–34 a month** for production, the only long-running environment; a dev environment costs only for the hours it is up.
+BladeBook is a **modular monolith in code**, **deployed as serverless functions** on AWS, wired together **by events**, with **one API per frontend** split for security. One codebase and one shared domain module (`core/`) hold the business logic; seventeen Lambda functions run it in MVP; a single DynamoDB table stores everything; changes to that table drive notifications, cancellations and archiving. Idle cost is about **$22–34 a month** for production, the only long-running environment; a dev environment costs only for the hours it is up.
 
 ## What drives the choices
 
@@ -49,9 +49,9 @@ BladeBook is a **modular monolith in code**, **deployed as serverless functions*
 
 *Full reasoning:* ADR-001 decision 1; A1, A2
 
-### Sixteen functions, split by who calls and what they may touch
+### Seventeen functions, split by who calls and what they may touch
 
-**What it is.** Two APIs (coach and client), seven event consumers, five scheduled jobs (a sixth, the end-of-day report, is Phase 2 since 2026-11-11), one archiver and one Cognito trigger function that gives a new account its group (ADR-023 d10) and, once built, adds the other side for one account in both groups (2026-11-30) — each with its own narrow Identity and Access Management (IAM) role. The two APIs hold no database permissions of their own: on each request they take on a role limited to the signed-in coach's or family's own records.
+**What it is.** Two APIs (coach and client), seven event consumers, six scheduled jobs (a seventh, the end-of-day report, is Phase 2 since 2026-11-11), one archiver and one Cognito trigger function that gives a new account its group (ADR-023 d10) and, once built, adds the other side for one account in both groups (2026-11-30) — each with its own narrow Identity and Access Management (IAM) role. The two APIs hold no database permissions of their own: on each request they take on a role limited to the signed-in coach's or family's own records.
 
 **Why.** One role per function is the security model's core: a defect in one function can only do what that function's role allows. The APIs split on trust boundaries — coach and family — not on routes. The per-request roles go further: DynamoDB itself refuses a read or write outside the caller's own records, so a bug in the application's own checks can't expose another coach's or family's data. The rinkside page runs in the coach API; a phone left signed in at the rink is guarded by requiring a recent sign-in before a schedule save, not by a function of its own.
 
@@ -308,7 +308,7 @@ BladeBook is a **modular monolith in code**, **deployed as serverless functions*
 
 ### Payment tracking, not payment processing
 
-**What it is.** Prices are integers in cents, stamped on ~~bookings~~ *lesson times; each skater's share is worked out from the lesson's price (`priceMinor ÷ shareCount`); nothing is stored on the seat; odd cents go to the skaters who joined first (changed 2026-10-13, ADR-031 decision 7)*. Coaches mark lessons paid or waived; families get a reminder with the amount and the coach's payment instructions.
+**What it is.** Prices are integers in cents, stamped on ~~bookings~~ *lesson times; each skater's share is worked out from the lesson's price (`priceMinor ÷ shareCount`); nothing is stored on the seat~~ *no share is stored on the seat; only the late-payment fee is, when added (ADR-035 d1, 2026-12-14)*; odd cents go to the skaters who joined first (changed 2026-10-13, ADR-031 decision 7)*. Coaches mark lessons paid or waived; families get a reminder with the amount and the coach's payment instructions.
 
 **Why.** No payment processor means no card-data scope, no webhooks and no refunds in MVP. A weekly email tells the coach about lessons left unpaid too long.
 
@@ -327,6 +327,21 @@ BladeBook is a **modular monolith in code**, **deployed as serverless functions*
 - *Separate rules for no-shows and late cancellations* — Reopens that loophole.
 
 *Full reasoning:* ADR-015
+
+### Late-payment fee and booking block
+
+**What it is.** A coach can switch on a late-payment fee (one amount, added once to a lesson still unpaid a set number of days after it ends) and a booking block (a family with an overdue balance can't book with that coach until the coach's marking brings it to $0). A nightly run at 2am Central Time adds fees and starts blocks. The fee is stored on the seat; the block is a `bookingBlockedAt` marker on the family's student records, checked inside every booking transaction (added 2026-12-14, ADR-035).
+
+**Why.** The fee can't be worked out like a share: it belongs to one family's seat, is fixed when added, and can be waived alone. A block checked only on the page isn't a block: a page left open or a direct call would still book, so the refusal is made where the booking is written. The marker sits on the student record because a booking, and a shared booking's invited skater, are already checked there by key.
+
+**Turned down:**
+- *Stamping the fee on each lesson time when it's made* — lesson times are made about 15 months ahead, so they'd keep an old fee.
+- *A separate fee item linked to the seat* — two items to keep in step on every mark paid, waive, *Undo* and cancellation.
+- *Adding up the family's unpaid lines at booking time* — the unpaid index can't be read inside a transaction and may lag.
+- *One block item per family per coach* — checking it would need the invited skater's family ID, which the inviting family must never see.
+- *Checking on the page only* — a page left open, or a direct call, would book.
+
+*Full reasoning:* ADR-035
 
 ---
 
@@ -371,7 +386,7 @@ BladeBook is a **modular monolith in code**, **deployed as serverless functions*
 
 ### Guards, dead-letter queues and dead man's switches
 
-**What it is.** Every consumer has a duplicate-send guard and a dead-letter queue with a stated replay policy (the two scheduled jobs from ADR-031 have none, by design). Scheduled jobs alarm when they *don't* run. Alerts go by text to the owner, and by email too until US texts are approved (I26, 2026-11-18).
+**What it is.** Every consumer has a duplicate-send guard and a dead-letter queue with a stated replay policy (the scheduled jobs from ADR-031 and ADR-035 have none, by design: a failed line is retried by the next run). Scheduled jobs alarm when they *don't* run. Alerts go by text to the owner, and by email too until US texts are approved (I26, 2026-11-18).
 
 **Why.** Retries must be safe, and a job that silently doesn't fire produces no error to alarm on. Alerting through email would fail exactly when email is the problem.
 

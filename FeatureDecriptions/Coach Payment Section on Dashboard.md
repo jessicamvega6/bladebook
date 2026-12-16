@@ -8,6 +8,7 @@ The coach will need the following abilities:
  to mark a payment as waived.
  to filter by unpaid *(Design: an Unpaid / All switch.)*
  *Design: to undo a ~~paid or waived~~ paid lesson back to unpaid. A waived lesson is final: no Undo, and Waive always asks first ("Waive this lesson? … This can't be undone."). Ruled by the owner 2026-11-09 (R7).*
+ *Added 2026-12-14 (owner; Late-Payment Fee.md d28, d34, d42):* a "Waive $10 fee" link beside a split-out amount waives the late-payment fee alone, after a confirmation ("Waive the $10.00 late-payment fee? … This can't be undone."; Waive fee / Go back). Like waiving a lesson, it's final: no Undo. The lesson stays owed at its own price.
  *Ruled 2026-11-16 by the owner: Undo on a payment that counted in a year that has closed asks first ("Undo a payment from 2025?" — "2025 is closed, so its figures won't change. Undoing this takes $50 off 2026's figures, in this month."; Cancel / Undo payment). Other paid lessons undo at once. See Coach Financial Page.md.*
  *Decided 2026-11-15 by the owner, built in Batch 27: lessons from over a year back (dated before January 1 of last year, in the coach's time zone) are view only. They're listed with their status, but can't be marked paid, ~~waived,~~ undone or have how they paid changed. A paid one shows "View only" where Undo would be (hover: "Lessons from before January 1, 2025 can be viewed but not changed."), and how they paid shows without Change. This year's and last year's lessons stay editable. See Coach Financial Page.md. Design: payments-view-only.html.*
  *Ruled 2026-11-16 by the owner: an old unpaid lesson can still be waived (it asks first, as always), so it can be settled and leaves the Monday unpaid email. Its row shows Waive alone, with no Mark paid.*
@@ -78,4 +79,10 @@ Currency:
     Payments.
   *Added 2026-10-13 (ADR-031 decisions 7 and 14):* in a shared lesson each skater has their own row, with their own
   share of the price, attendance and payment status. Marking one skater paid or waived doesn't change the other.
+  *Added 2026-12-14 (owner; Late-Payment Fee.md d27, d29):* a late lesson's amount includes its late-payment fee,
+    shown split out: "$60.00 ($50.00 + $10.00 late-payment fee)". Mark paid settles both.
+  *Added 2026-12-14 (owner; Prevent Booking.md d9, d32, d40, d41, d42):* when a family is blocked, a banner asks
+    "Rossi family: booking paused for an unpaid balance. Keep or cancel their 2 upcoming lessons?" (Keep lessons /
+    Cancel lessons) until answered or the block lifts. Cancel asks to confirm first ("This can't be undone."); after a
+    Cancel answer, a note tells the coach the cancelled lessons can't be brought back. Wording: Prevent Booking.md d42.
  

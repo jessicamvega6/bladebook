@@ -54,6 +54,8 @@ name to `api-client` (ADR-022, ADR-026 d4); the share-code lookup is a logged re
 
 ---
 
+**Amended — 2026-12-14.** *Decided by the owner.* [ADR-035](ADR-035-late-payment-fee-and-booking-block.md): decision 2's condition gains `attribute_not_exists(bookingBlockedAt)`, and a failure on an invited skater's item returns "Problem with booking for Mia R. Please have them reach out to Coach Dana." and nothing more. Decision 2a's share-check reads `bookingBlockedAt` with `studentStatus` and answers `{ displayName, onCoachRoster, bookable }`.
+
 ## Context
 
 Under ADR-026 decision 5, a family could invite a skater the coach hadn't accepted. The invited

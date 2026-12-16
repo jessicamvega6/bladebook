@@ -9,16 +9,19 @@ sequenceDiagram
     A->>API: POST /api/client/share-check { shareCode MIA-4K7QX, coachId }<br/>(only on a time with maxSkaters ≥ 2) - WAF share-code rule, 20 per 5 min (ADR-019)
     Note over API: the sender comes from the verified token and must have a skater ACTIVE<br/>with that coach - anything else, or an unknown code, is the ordinary 404 (ADR-033 d2a)
     API->>DB: GetItem SKATERCODE#35;<shareCode> - studentId (never returned) and display name
-    API->>DB: GetItem COACH#35;<coachId> / STUDENT#35;<studentId> - projection studentStatus only,<br/>in the family's tagged session (ADR-022 d6) - and an access-log line (ADR-012)
-    alt Mia is ACTIVE with the coach
-        API-->>A: 200 { displayName "Mia R.", onCoachRoster true }
+    API->>DB: GetItem COACH#35;<coachId> / STUDENT#35;<studentId> - projection studentStatus and bookingBlockedAt,<br/>in the family's tagged session (ADR-022 d6, ADR-035 d5) - and an access-log line (ADR-012)
+    alt Mia is ACTIVE with the coach, and her family isn't blocked
+        API-->>A: 200 { displayName "Mia R.", onCoachRoster true, bookable true }
+    else ACTIVE, but her family is blocked for an overdue balance (ADR-035 d5)
+        API-->>A: 200 { displayName "Mia R.", onCoachRoster true, bookable false }
+        Note over A: "Problem with booking for Mia R. Please have them reach out to Coach Dana."<br/>and nothing more - nothing is booked
     else PENDING, or never the coach's - the same answer
-        API-->>A: 200 { displayName "Mia R.", onCoachRoster false }
+        API-->>A: 200 { displayName "Mia R.", onCoachRoster false, bookable false }
         Note over A: "Mia R. isn't one of Coach Dana's students yet. Mia's family can sign up<br/>with Coach Dana's code, and once Coach Dana accepts Mia you can share a lesson."<br/>Nothing is booked
     end
     A->>API: book with the share code (§6.1)
     loop each date - one transaction per date
-        API->>DB: lesson time OPEN → BOOKED, seatsTaken 2, shareCount 1 + Family A's seat BOOKED<br/>+ Mia's seat INVITED (inviteId, invitedByClientId = Family A,<br/>no clientId - Family A's record until accepted)<br/>+ ConditionCheckItem on Mia's STUDENT#35;, studentStatus = ACTIVE - the authority (ADR-033 d2)
+        API->>DB: lesson time OPEN → BOOKED, seatsTaken 2, shareCount 1 + Family A's seat BOOKED<br/>+ Mia's seat INVITED (inviteId, invitedByClientId = Family A,<br/>no clientId - Family A's record until accepted)<br/>+ ConditionCheckItem on Mia's STUDENT#35;, studentStatus = ACTIVE and not blocked,<br/>and on Family A's own skater, not blocked - the authority (ADR-033 d2, ADR-035 d5)
     end
     API->>DB: the BOOKED#35; marker, listing the request's seats (after every date)
     DB->>Bus: (stream) each seat written INVITED (SharedLessonChanged)
