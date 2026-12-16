@@ -29,6 +29,9 @@ const COACH_SELF = {
    business email (ADR-016 d8). Coach emails: From "BladeBook", Reply-To no-reply. */
 const FROM_FAMILY = { from: '{{coachName}} via BladeBook <lessons@{domain}>', replyTo: '{{coachBusinessEmail}}' };
 const FROM_COACH = { from: 'BladeBook <lessons@{domain}>', replyTo: 'no-reply@{domain}' };
+/* BladeBook Support's emails to an account (Batch 37; owner, 2026-12-16): From support@, Reply-To the support mailbox
+   (a deploy-time setting, never in the repository), so a reply reaches the owner. */
+const FROM_SUPPORT = { from: 'BladeBook Support <support@{domain}>', replyTo: 'the support mailbox' };
 
 export const TEMPLATES = [
   /* =========================== To families =========================== */
@@ -621,6 +624,48 @@ export const TEMPLATES = [
       { fine: 'Follow docs/runbooks/mfa-support.md. Check these details against the account, then write to the account’s login email from Cognito, never the address typed here.' },
     ],
     sample: { side: 'coach', ticketId: '3f9c2a71-5d4e-4b8a-9c1f-2e7d6a5b4c30', sentAt: 'Mon, Dec 7, 2026 at 7:05 PM UTC', name: 'Dana Whitfield', email: 'dana.whitfield@gmail.com', memberLabel: 'One student', memberName: 'Mia Chen', countLabel: 'How many students', count: '24', phoneLast4: '0142' },
+  },
+
+  /* =========================== From BladeBook Support, to the account =========================== */
+  /* Batch 37 (owner, 2026-12-16): the two emails of docs/runbooks/mfa-support.md steps 3 and 4, sent by
+     support-ticket.sh as support-admin to the account's login email from Cognito, never an address typed in the ticket.
+     From support@, Reply-To the support mailbox, so the person's reply reaches the owner. Each names the ticket ID and
+     nothing typed in the form. */
+  {
+    name: 'support-mfa-confirm', group: 'support-account', title: 'Did you ask to turn off two-step sign-in?',
+    when: 'To the account’s login email, once the ticket’s details match the account (mfa-support.md step 3): support-ticket.sh emailed <ticketId>.', sender: 'support-ticket.sh, as support-admin', always: true,
+    ...FROM_SUPPORT, to: 'the account’s login email, from Cognito',
+    subject: 'Did you ask to turn off two-step sign-in on BladeBook?',
+    preheader: 'If it was you, reply within 48 hours with your ticket number. Nothing changes unless you do.',
+    eyebrow: 'Two-step sign-in',
+    headline: 'Did you ask to turn off two-step sign-in?',
+    blocks: [
+      'Hi,',
+      'Someone sent the BladeBook Support form asking to turn off two-step sign-in on the BladeBook account for this email address.',
+      { notice: { tone: 'info', title: 'If it was you', text: 'Reply to this email within 48 hours with your ticket number, shown below. We’ll turn two-step sign-in off, and you can then log in with your password.' } },
+      'Nothing changes on your account unless you reply.',
+      { notice: { tone: 'warning', title: 'If it wasn’t you', text: 'Don’t reply. Someone may know your password, so change it: on the BladeBook Log in page, choose Forgot/change password.' } },
+      { details: { rows: [['Ticket', '{{ticketId}}']] } },
+    ],
+    sample: { ticketId: '3f9c2a71-5d4e-4b8a-9c1f-2e7d6a5b4c30' },
+  },
+  {
+    name: 'support-mfa-turned-off', group: 'support-account', title: 'Two-step sign-in is off',
+    when: 'To the account’s login email, once two-step sign-in is off and every session is signed out (mfa-support.md step 4): support-ticket.sh turn-off <ticketId>.', sender: 'support-ticket.sh, as support-admin', always: true,
+    ...FROM_SUPPORT, to: 'the account’s login email, from Cognito',
+    subject: 'Two-step sign-in is off on your BladeBook account',
+    preheader: 'Log in with your password. You can turn it on again under Profile.',
+    eyebrow: 'Two-step sign-in',
+    headline: 'Two-step sign-in is off',
+    blocks: [
+      'Hi,',
+      'As you asked, two-step sign-in is now off on your BladeBook account. Every device that was logged in has been logged out, including the lost one.',
+      'You can log in with your email and password.',
+      { button: { label: 'Log in to BladeBook', href: '{{logInUrl}}' } },
+      { notice: { tone: 'info', title: 'Want it on again?', text: 'Turn two-step sign-in on under {{#if coach}}Profile → Account{{else}}Profile{{/if}}. It sets up from scratch with a new QR code, so the lost phone’s code no longer works.' } },
+      { details: { rows: [['Ticket', '{{ticketId}}']] } },
+    ],
+    sample: { ticketId: '3f9c2a71-5d4e-4b8a-9c1f-2e7d6a5b4c30', coach: true, logInUrl: 'https://app.bladebook.org/' },
   },
 ];
 

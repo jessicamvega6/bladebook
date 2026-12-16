@@ -46,6 +46,10 @@ passed before they could be cancelled, confirm your business email.
 **To BladeBook Support (1):** a support ticket, with what the form was sent with, to the support mailbox (Batch
 28b).
 
+**From BladeBook Support (2):** to an account's login email when its two-step sign-in is to be turned off (Batch 37):
+did you ask for this (reply within 48 hours), and it's off. From `support@`, Reply-To the support mailbox, so the
+footer says a reply goes to BladeBook Support.
+
 **Sent by Cognito (1):** one code email for sign-up, forgot password and a changed email.
 
 ## The layout

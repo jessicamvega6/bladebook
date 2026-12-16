@@ -4,8 +4,8 @@
 // closed tickets to the archive. Nothing else.
 //
 // Every change it can make is recorded by a CloudTrail trail, with log-file validation on, in a bucket it can't touch:
-// writes to the support table and to the archive's `support-tickets/` objects as data events, and the account's write
-// management events (Cognito's admin calls among them). Its reads aren't logged (owner, 2026-12-03).
+// writes to the support table and to the archive's `support-tickets/` objects as data events, the two support emails'
+// sends as data events (Batch 37), and the account's write management events (Cognito's admin calls among them). Its reads aren't logged (owner, 2026-12-03).
 //
 // Where the trail writes: dev's own log bucket, in this stack, deleted with dev (owner, 2026-12-08). Production's goes
 // to the central log bucket in the data-loading stack (ADR-027 d4, d9), built once the production account exists; until
@@ -27,6 +27,9 @@ import { Construct } from 'constructs';
 /** Where the archived tickets go in the archive bucket (docs/runbooks/support-ticket-archive.md). */
 export const SUPPORT_TICKETS_PREFIX = 'support-tickets/';
 
+/** The two emails support-admin sends an account's login email (Batch 37; docs/runbooks/mfa-support.md steps 3, 4). */
+export const SUPPORT_ACCOUNT_EMAILS = ['support-mfa-confirm', 'support-mfa-turned-off'];
+
 /** What support-admin may do in Cognito: find the account and its groups, turn two-step sign-in off, sign it out. */
 export const SUPPORT_ADMIN_COGNITO_ACTIONS = [
   'cognito-idp:ListUsers',
@@ -42,6 +45,8 @@ export interface SupportAdminProps {
   readonly supportTable: dynamodb.ITable;
   readonly userPool: cognito.IUserPool;
   readonly archive: s3.IBucket;
+  /** The SES templates support-admin sends (Batch 37), whose sends the trail records. Unset: no email domain. */
+  readonly templateArns?: string[];
   /** The IAM Identity Center permission set whose sessions may take the role on. Unset: no role, the trail only. */
   readonly permissionSet?: string;
 }
@@ -105,6 +110,15 @@ export class SupportAdmin extends Construct {
           field('readOnly', { Equals: ['false'] }),
         ],
       },
+      // The support emails to an account (Batch 37): an SES send is a data event, logged against its template.
+      ...(props.templateArns?.length ? [{
+        Name: 'Support emails sent',
+        FieldSelectors: [
+          field('eventCategory', { Equals: ['Data'] }),
+          field('resources.type', { Equals: ['AWS::SES::Template'] }),
+          field('resources.ARN', { Equals: props.templateArns }),
+        ],
+      }] : []),
       {
         // Cognito's admin calls (turning two-step sign-in off, signing out) are write management events.
         Name: 'Write management events',

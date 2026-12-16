@@ -5,8 +5,8 @@
 #
 #   ./support-ticket.sh list                       the open tickets
 #   ./support-ticket.sh check    <ticketId>        steps 1-2: find the account and check the ticket's details
-#   ./support-ticket.sh emailed  <ticketId>        step 3: record that you emailed the account's login address
-#   ./support-ticket.sh turn-off <ticketId>        step 4: on a reply within 48 hours, turn it off and sign out
+#   ./support-ticket.sh emailed  <ticketId>        step 3: email the account's login address, and record it
+#   ./support-ticket.sh turn-off <ticketId>        step 4: on a reply within 48 hours, turn it off, sign out, email
 #   ./support-ticket.sh close    <ticketId> <OUTCOME>   step 5: DETAILS_DIDNT_MATCH, NO_REPLY, NO_ACCOUNT or NOT_MFA
 #   ./support-ticket.sh archive                    move every closed ticket to Deep Archive
 #   ./support-ticket.sh restore  <ticketId> <year> ask for an archived ticket back (up to 48 hours)
@@ -41,6 +41,11 @@ TICKETS=$(output SupportTableName)
 TABLE=$(output TableName)
 POOL=$(output UserPoolId)
 BUCKET=$(output ArchiveBucketName)
+# The two emails to the account (Batch 37): from support@, Reply-To the support mailbox (owner, 2026-12-16).
+MAIL_FROM=$(output SupportEmailFrom)
+MAILBOX=$(output SupportMailbox)
+COACH_SITE=$(output CoachSiteUrl)
+FAMILY_SITE=$(output FamilySiteUrl)
 
 # The session is named after you, so the trail shows who made each change.
 who=$(sed 's#.*/##' <<<"$me" | tr -c 'A-Za-z0-9+=,.@_-' '-' | cut -c1-64)
@@ -106,6 +111,22 @@ norm() { tr '[:upper:]' '[:lower:]' <<<"$1" | sed -E 's/^[[:space:]]+//; s/[[:sp
 same() { [ "$(norm "$1")" = "$(norm "$2")" ]; }
 between() { [ "$1" -ge "$2" ] && [ "$1" -le "$3" ]; }
 mark() { if "$@"; then echo "yes"; else echo "NO"; fi; }
+
+# ---------------------------------------------------------------- the emails to the account (Batch 37)
+
+need_mail() {
+  [ -n "$MAIL_FROM" ] || die "$STACK has no SupportEmailFrom: support-admin can't send email (no email domain?)"
+  [ -n "$MAILBOX" ] || die "$STACK has no SupportMailbox: deploy with the supportMailbox setting"
+}
+
+# Sends one of the two support templates to a login email from Cognito; prints SES's message ID, or fails.
+send_template() { # template to data-json
+  local content
+  content=$(jq -nc --arg t "$1" --arg d "$3" '{Template: {TemplateName: $t, TemplateData: $d}}')
+  aws sesv2 send-email --from-email-address "BladeBook Support <$MAIL_FROM>" \
+    --destination "$(jq -nc --arg to "$2" '{ToAddresses: [$to]}')" --reply-to-addresses "$MAILBOX" \
+    --content "$content" --query MessageId --output text
+}
 
 # ---------------------------------------------------------------- the commands
 
@@ -184,15 +205,29 @@ cmd_check() {
   set_on_open "$t" 'SET detailsCheckedAt = :t' "$(jq -nc --arg t "$(now)" '{":t":{S:$t}}')"
   echo
   echo "Every row should say yes (a name may differ only in spelling you're sure of). Then:"
-  echo "  - all match: email $email from the support mailbox (mfa-support.md step 3), then: $0 emailed $1"
+  echo "  - all match: $0 emailed $1 (emails $email and starts the 48 hours)"
   echo "  - any wrong: send nothing, then: $0 close $1 DETAILS_DIDNT_MATCH"
   [ "$ok" -eq 1 ] || echo "  The account's side doesn't match the ticket's: treat that as a detail that's wrong."
 }
 
 cmd_emailed() {
-  local t; t=$(ticket "$1")
-  set_on_open "$t" 'SET emailedAt = :t' "$(jq -nc --arg t "$(now)" '{":t":{S:$t}}')"
-  echo "Recorded: login address emailed at $(now). A reply within 48 hours: $0 turn-off $1. None: $0 close $1 NO_REPLY"
+  local t user email id sent
+  need_mail
+  t=$(ticket "$1")
+  [ "$(field "$t" ticketStatus)" = OPEN ] || die "ticket $1 is already closed"
+  [ -n "$(field "$t" detailsCheckedAt)" ] || die "the details haven't been checked yet (run: $0 check $1)"
+  sent=$(field "$t" emailedAt)
+  [ -z "$sent" ] || die "the login address was already emailed at $sent; the 48 hours run from then"
+  # Always the login email from Cognito, never the address typed in the ticket (mfa-support.md step 3).
+  user=$(account_for "$(field "$t" loginEmail)")
+  [ -n "$user" ] || die "no account has that login email any more"
+  email=$(attr "$user" email)
+  id=$(send_template support-mfa-confirm "$email" "$(jq -nc --arg id "$1" '{ticketId: $id}')") \
+    || die "SES didn't send the email: nothing recorded, so run it again or email by hand (mfa-support.md step 3)"
+  set_on_open "$t" 'SET emailedAt = :t, emailedTo = :e, emailedMessageId = :m' \
+    "$(jq -nc --arg t "$(now)" --arg e "$email" --arg m "$id" '{":t":{S:$t},":e":{S:$e},":m":{S:$m}}')"
+  echo "Emailed $email (SES message $id), from $MAIL_FROM with Reply-To $MAILBOX, at $(now)."
+  echo "A reply from $email within 48 hours: $0 turn-off $1. None: $0 close $1 NO_REPLY"
 }
 
 cmd_turn_off() {
@@ -207,16 +242,27 @@ cmd_turn_off() {
   [ -n "$user" ] || die "no account has that login email any more"
   sub=$(attr "$user" sub); email=$(attr "$user" email)
   echo "Turn off two-step sign-in for $email ($sub) and sign out every session?"
-  echo "Only if the reply came from $email itself."
+  echo "Only if the reply came from $email itself and quotes ticket $1."
   read -r -p "Type yes to go ahead: " answer
   [ "$answer" = yes ] || { echo "Nothing changed."; return; }
   aws cognito-idp admin-set-user-mfa-preference --user-pool-id "$POOL" --username "$sub" \
     --software-token-mfa-settings Enabled=false,PreferredMfa=false
   aws cognito-idp admin-user-global-sign-out --user-pool-id "$POOL" --username "$sub"
   if mfa_on "$sub"; then die "Cognito still lists two-step sign-in for $sub: the ticket stays open"; fi
+
+  # Tell them it's off (Batch 37). It's already off, so a failed send still closes the ticket.
+  local coach=false site="$FAMILY_SITE" id data
+  [ "$(field "$t" side)" = COACH ] && { coach=true; site="$COACH_SITE"; }
+  data=$(jq -nc --arg id "$1" --argjson c "$coach" --arg u "$site" '{ticketId: $id, coach: $c, logInUrl: $u}')
+  if [ -n "$MAIL_FROM" ] && [ -n "$MAILBOX" ] && id=$(send_template support-mfa-turned-off "$email" "$data"); then
+    set_on_open "$t" 'SET turnedOffEmailedAt = :t, turnedOffMessageId = :m' \
+      "$(jq -nc --arg t "$(now)" --arg m "$id" '{":t":{S:$t},":m":{S:$m}}')"
+    echo "Emailed $email that it's off (SES message $id)."
+  else
+    echo "WARNING: the turned-off email wasn't sent. Send it by hand from the support mailbox to $email"
+    echo "(the text is in mfa-support.md step 4)."
+  fi
   close_ticket "$t" TURNED_OFF
-  echo "Reply to $email: they can log in with their password, and turn two-step sign-in on again under"
-  echo "Profile -> Account. Turning it on sets it up from scratch, so the lost phone's code no longer works."
 }
 
 cmd_close() {

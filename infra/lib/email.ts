@@ -42,12 +42,15 @@ export class Email extends Construct {
   readonly from: string;
   /** `no-reply@<domain>`: the Reply-To of emails to the coach. */
   readonly noReply: string;
+  /** `support@<domain>`: the From of BladeBook Support's emails to an account (Batch 37; owner, 2026-12-16). */
+  readonly supportFrom: string;
   private readonly templates = new Map<string, ses.CfnTemplate>();
 
   constructor(scope: Construct, id: string, props: EmailProps) {
     super(scope, id);
     this.from = `lessons@${props.domain}`;
     this.noReply = `no-reply@${props.domain}`;
+    this.supportFrom = `support@${props.domain}`;
     for (const t of templateFiles()) {
       this.templates.set(t.TemplateName, new ses.CfnTemplate(this, t.TemplateName, {
         template: {
@@ -63,9 +66,10 @@ export class Email extends Construct {
   /**
    * Lets `role` send these templates and no others, from the sending address only. SES checks a templated send against
    * the template's ARN and against every identity it involves: the sender's and, while the account is in the SES
-   * sandbox (dev, always), the recipient's too, so the identity part is any identity, held to the From address.
+   * sandbox (dev, always), the recipient's too, so the identity part is any identity, held to the From address:
+   * `lessons@` unless `from` names another of this domain's addresses.
    */
-  sendOnly(role: iam.IRole, templates: string[]): void {
+  sendOnly(role: iam.IRole, templates: string[], from: string = this.from): void {
     const { partition, region, account } = Stack.of(this);
     for (const name of templates) {
       if (!this.templates.has(name)) throw new Error(`no SES template named ${name}`);
@@ -79,12 +83,21 @@ export class Email extends Construct {
         `arn:${partition}:ses:${region}:${account}:identity/*`,
         ...templates.map((name) => `arn:${partition}:ses:${region}:${account}:template/${name}`),
       ],
-      conditions: { StringEquals: { 'ses:FromAddress': this.from } },
+      conditions: { StringEquals: { 'ses:FromAddress': from } },
     }));
     Validations.of(role).acknowledge({
       id: `AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:ses:${region}:${account}:identity/*]`,
       reason: 'SES checks the recipient\'s identity too while in the sandbox; the From address is held by ses:FromAddress, '
         + 'and the templates are named one by one.',
+    });
+  }
+
+  /** The ARN of each named template, for a trail that logs its sends. */
+  templateArns(templates: string[]): string[] {
+    const { partition, region, account } = Stack.of(this);
+    return templates.map((name) => {
+      if (!this.templates.has(name)) throw new Error(`no SES template named ${name}`);
+      return `arn:${partition}:ses:${region}:${account}:template/${name}`;
     });
   }
 }
