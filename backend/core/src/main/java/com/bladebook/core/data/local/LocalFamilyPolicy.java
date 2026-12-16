@@ -1,4 +1,4 @@
-package com.bladebook.core.data;
+package com.bladebook.core.data.local;
 
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -51,7 +51,7 @@ import software.amazon.awssdk.services.dynamodb.model.UpdateItemResponse;
  * The allowlists come from {@code bladebook/client-read-allowlist.json}, the same file the role is built from. It checks
  * the attributes a request names in its projection, which is what {@code dynamodb:Attributes} sees on a read.
  */
-final class LocalFamilyPolicy implements DynamoDbClient {
+public final class LocalFamilyPolicy implements DynamoDbClient {
 
     /** The three allowlists, from the one file the role is built from too. */
     record Allowlist(Set<String> coachPublic, Set<String> coachCode, Set<String> skaterCode) {
@@ -96,17 +96,17 @@ final class LocalFamilyPolicy implements DynamoDbClient {
     }
 
     /** The first {@code client-tenant} session: tagged with the family only. */
-    static LocalFamilyPolicy family(DynamoDbClient db, String clientId) {
+    public static LocalFamilyPolicy family(DynamoDbClient db, String clientId) {
         return new LocalFamilyPolicy(db, clientId, null, false, false);
     }
 
     /** The second {@code client-tenant} session: tagged with the family, the coach and its standing. */
-    static LocalFamilyPolicy familyWithCoach(DynamoDbClient db, String clientId, String coachId, boolean active) {
+    public static LocalFamilyPolicy familyWithCoach(DynamoDbClient db, String clientId, String coachId, boolean active) {
         return new LocalFamilyPolicy(db, clientId, coachId, active, false);
     }
 
     /** {@code code-lookup}: before sign-in, a {@code CODE#} item's name fields only. */
-    static LocalFamilyPolicy codeLookup(DynamoDbClient db) {
+    public static LocalFamilyPolicy codeLookup(DynamoDbClient db) {
         return new LocalFamilyPolicy(db, null, null, false, true);
     }
 

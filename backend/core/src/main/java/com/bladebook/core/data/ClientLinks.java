@@ -1,5 +1,6 @@
 package com.bladebook.core.data;
 
+import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.SkaterLink;
 import com.bladebook.core.domain.StudentStatus;

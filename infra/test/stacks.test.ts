@@ -612,6 +612,8 @@ describe('the database gate (ADR-MASTER §16, ADR-022)', () => {
     assert.deepEqual(actions(s), ['dynamodb:PutItem']);
     assert.deepEqual(s.Condition!['ForAllValues:StringEquals']!['dynamodb:LeadingKeys'], ['SUPPORT']);
     assert.deepEqual(s.Condition!['ForAllValues:StringEquals']!['dynamodb:Attributes'], [...SUPPORT_TICKET_ATTRIBUTES]);
+    // Batch 32b: every item written carries the request's correlation ID.
+    assert.ok(SUPPORT_TICKET_ATTRIBUTES.includes('requestId'), 'a ticket is written with requestId');
     assert.deepEqual(s.Condition!.StringEqualsIfExists, { 'dynamodb:ReturnValues': 'NONE' });
     assert.ok(!JSON.stringify(s.Resource).includes('index'));
     // The support table only, never the main one (Batch 28c).
@@ -947,6 +949,8 @@ describe('the consumers\' roles (ADR-MASTER §2; owner, 2026-11-18)', () => {
     assert.ok(!actions.includes('dynamodb:PutItem') && !actions.includes('dynamodb:DeleteItem'));
     const update = sts.find((st) => [st.Action].flat().includes('dynamodb:UpdateItem'))!;
     assert.deepEqual(update.Condition['ForAllValues:StringLike']['dynamodb:Attributes'], INVITE_ATTRIBUTES);
+    // Batch 32b: every update carries the triggering record's correlation ID.
+    assert.ok(INVITE_ATTRIBUTES.includes('requestId'), 'consumer-invite updates requestId');
   });
   test('only schedule-change writes lesson times; family-sync alone writes share codes', () => {
     for (const c of CONSUMERS) {

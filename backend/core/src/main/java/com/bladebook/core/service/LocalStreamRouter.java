@@ -1,7 +1,7 @@
 package com.bladebook.core.service;
 
 import com.bladebook.core.data.BookingRepository;
-import com.bladebook.core.data.LocalStream;
+import com.bladebook.core.data.local.LocalStream;
 import com.bladebook.core.data.ShareRepository;
 
 import java.time.LocalDate;

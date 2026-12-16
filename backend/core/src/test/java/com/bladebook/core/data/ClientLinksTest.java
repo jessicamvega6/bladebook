@@ -1,5 +1,7 @@
 package com.bladebook.core.data;
 
+import com.bladebook.core.accesslog.AccessLog;
+import com.bladebook.core.accesslog.AccessLogCapture;
 import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.Skater;
 import org.junit.jupiter.api.BeforeEach;

@@ -1,7 +1,7 @@
 package com.bladebook.core.events;
 
-import com.bladebook.core.data.AccessLog;
-import com.bladebook.core.data.AccessLogCapture;
+import com.bladebook.core.accesslog.AccessLog;
+import com.bladebook.core.accesslog.AccessLogCapture;
 import com.bladebook.core.data.DynamoDbLocal;
 import com.bladebook.core.service.LocalOutbox;
 import com.bladebook.core.service.NotificationService;

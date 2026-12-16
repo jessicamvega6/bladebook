@@ -1,5 +1,7 @@
-package com.bladebook.core.data;
+package com.bladebook.core.data.local;
 
+import com.bladebook.core.data.DynamoDbLocal;
+import com.bladebook.core.data.LocalTable;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;

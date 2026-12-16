@@ -23,7 +23,7 @@ import java.util.Map;
  */
 public final class SupportRepository {
 
-    static final String PARTITION = "SUPPORT";
+    public static final String PARTITION = "SUPPORT";
 
     /**
      * Every attribute a ticket is written with, from {@code bladebook/support-ticket-attributes.json}: the writer role's

@@ -1,4 +1,4 @@
-package com.bladebook.core.data;
+package com.bladebook.core.accesslog;
 
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.regions.providers.DefaultAwsRegionProviderChain;

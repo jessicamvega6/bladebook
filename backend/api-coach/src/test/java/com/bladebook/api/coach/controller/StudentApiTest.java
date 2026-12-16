@@ -3,7 +3,7 @@ package com.bladebook.api.coach.controller;
 import com.bladebook.api.coach.LocalDynamo;
 import com.bladebook.api.coach.security.TestTokenStub;
 import com.bladebook.core.auth.SessionCheck;
-import com.bladebook.core.data.AccessLog;
+import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.data.ClientContext;
 import com.bladebook.core.data.CodeRepository;
 import com.bladebook.core.data.FamilyRepository;
