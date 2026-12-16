@@ -400,13 +400,6 @@ export function ProfileAccount({ profile, onLogOut, onError }: { profile: Profil
         </div>
         <TwoStepRow email={profile.loginEmail} onFlash={setFlash} onSignedOut={onError} />
       </Card>
-      <Card title="Rinkside app" flush>
-        <div className="row">
-          <div className="row__main"><span className="roundicon"><Icon name="phone" size={16} /></span>
-            <div><div className="row__title">BladeBook rinkside page</div>
-              <div className="row__sub">Check skaters in from your phone. It uses the same email and password, and shows today’s lessons, attendance and cancelling.</div></div></div>
-        </div>
-      </Card>
       {changing && <ChangePassword onClose={() => setChanging(false)} onChanged={() => { setChanging(false); setFlash('Password changed.'); }} />}
     </>
   );
