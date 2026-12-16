@@ -115,3 +115,16 @@ Found by surveying the code against the row. Each waits on the owner's ruling un
     tests check the body's `requestId`; five reference tests in `client.test.ts`; *API Gateway's own errors carry the
     request's ID too* in `infra/test/stacks.test.ts`. 1,333 backend, 161 infra and 413 website tests pass.
   - Still to do in 32b: the repeated-save check and the dev checks.
+- **Built, 32b part 5, 2026-12-16** (branch `feature/batch-32b-error-bodies`): the repeated-save check (ruling 3).
+  - `RepeatedSaveTest` (`backend/core/src/test/java/com/bladebook/core/service/`) plays the stream as DynamoDB writes
+    it: a record only for an item that changed, with its old and new images, handed through `EventConsumers` to each
+    consumer whose rule in `infra/lib/consumers.ts` matches. Each test makes a save as a request, then the identical save
+    again as a new request, and checks which consumers the repeat reached, that it sent no email, and that no item changed
+    but for its `requestId`.
+  - Results: a family's unchanged details (`FamilyChanged`), the same week saved again (`ScheduleChanged`) and a shared
+    booking sent again with the same key (`LessonBooked`, `SharedLessonChanged`) all run again to no effect; a check-in
+    recorded again writes nothing, so makes no record. No consumer needed a change.
+  - With `requestId` compared too, three of the four tests fail: the comparison sees a changed item.
+  - Several writes to one item between two looks are one record in the test; on AWS each is its own record, and each
+    consumer is already safe to run twice (ADR-010 decision 2).
+  - Still to do in 32b: the dev checks, then the PRs once #140 merges.
