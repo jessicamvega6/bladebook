@@ -20,11 +20,11 @@ class JsonLogsTest {
 
     @AfterEach
     void restore() {
-        for (Handler h : root.getHandlers()) {
-            root.removeHandler(h);
+        for (Handler handler : root.getHandlers()) {
+            root.removeHandler(handler);
         }
-        for (Handler h : before) {
-            root.addHandler(h);
+        for (Handler handler : before) {
+            root.addHandler(handler);
         }
     }
 

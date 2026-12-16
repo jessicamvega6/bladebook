@@ -14,16 +14,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RequestIdOnItemsTest {
 
     private static final DynamoDbLocal.Fixture DB = DynamoDbLocal.freshTable();
-    private static final Map<String, AttributeValue> KEY = Map.of("PK", s("COACH#c1"), "SK", s("PROFILE"));
+    private static final Map<String, AttributeValue> KEY = Map.of("PK", text("COACH#c1"), "SK", text("PROFILE"));
 
-    private static AttributeValue s(String v) {
-        return AttributeValue.builder().s(v).build();
+    private static AttributeValue text(String value) {
+        return AttributeValue.builder().s(value).build();
     }
 
     private final DynamoDbClient db = DB.clients.clientFor(new AccessContext("c1"));
 
     private Map<String, AttributeValue> read() {
-        return db.getItem(b -> b.tableName(DB.table).key(KEY).consistentRead(true)).item();
+        return db.getItem(builder -> builder.tableName(DB.table).key(KEY).consistentRead(true)).item();
     }
 
     @AfterEach
@@ -34,11 +34,11 @@ class RequestIdOnItemsTest {
     @Test
     void aPutThenAnUpdateEachLeaveTheirOwnRequestsId() {
         RequestIds.begin("req-put");
-        db.putItem(b -> b.tableName(DB.table).item(Map.of("PK", s("COACH#c1"), "SK", s("PROFILE"), "fullName", s("Ann"))));
-        assertThat(read()).containsEntry("requestId", s("req-put")).containsEntry("fullName", s("Ann"));
+        db.putItem(builder -> builder.tableName(DB.table).item(Map.of("PK", text("COACH#c1"), "SK", text("PROFILE"), "fullName", text("Ann"))));
+        assertThat(read()).containsEntry("requestId", text("req-put")).containsEntry("fullName", text("Ann"));
 
         RequestIds.begin("req-update");
-        db.updateItem(b -> b.tableName(DB.table).key(KEY).updateExpression("REMOVE fullName"));
-        assertThat(read()).containsEntry("requestId", s("req-update")).doesNotContainKey("fullName");
+        db.updateItem(builder -> builder.tableName(DB.table).key(KEY).updateExpression("REMOVE fullName"));
+        assertThat(read()).containsEntry("requestId", text("req-update")).doesNotContainKey("fullName");
     }
 }

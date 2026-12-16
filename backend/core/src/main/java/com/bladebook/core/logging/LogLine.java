@@ -30,21 +30,21 @@ public final class LogLine {
 
     public static String json(Instant time, String level, String function, String requestId, String eventType,
                               Map<String, String> ids, String message, Throwable error) {
-        ObjectNode n = JSON.createObjectNode();
-        n.put("time", time.toString());
-        n.put("level", level);
-        putIfKnown(n, "function", function);
-        putIfKnown(n, "requestId", requestId);
-        putIfKnown(n, "eventType", eventType);
+        ObjectNode line = JSON.createObjectNode();
+        line.put("time", time.toString());
+        line.put("level", level);
+        putIfKnown(line, "function", function);
+        putIfKnown(line, "requestId", requestId);
+        putIfKnown(line, "eventType", eventType);
         if (ids != null && !ids.isEmpty()) {
-            ObjectNode i = n.putObject("ids");
-            new TreeMap<>(ids).forEach(i::put);
+            ObjectNode idsNode = line.putObject("ids");
+            new TreeMap<>(ids).forEach(idsNode::put);
         }
-        n.put("message", message == null ? "" : message);
+        line.put("message", message == null ? "" : message);
         if (error != null) {
-            n.set("error", error(error, 0));
+            line.set("error", error(error, 0));
         }
-        return JSON.writeValueAsString(n);
+        return JSON.writeValueAsString(line);
     }
 
     /** Thrown by BladeBook's own code: the error was made in a {@code com.bladebook} class. */
@@ -52,37 +52,38 @@ public final class LogLine {
         return frames.length > 0 && frames[0].getClassName().startsWith("com.bladebook.");
     }
 
-    private static void putIfKnown(ObjectNode n, String field, String value) {
+    private static void putIfKnown(ObjectNode node, String field, String value) {
         if (value != null && !value.isBlank()) {
-            n.put(field, value);
+            node.put(field, value);
         }
     }
 
-    private static ObjectNode error(Throwable t, int depth) {
-        ObjectNode e = JSON.createObjectNode();
-        e.put("type", t.getClass().getName());
-        StackTraceElement[] frames = t.getStackTrace();
-        if (thrownByBladeBook(frames) && t.getMessage() != null) {
-            e.put("message", t.getMessage());
+    private static ObjectNode error(Throwable throwable, int depth) {
+        ObjectNode errorNode = JSON.createObjectNode();
+        errorNode.put("type", throwable.getClass().getName());
+        StackTraceElement[] frames = throwable.getStackTrace();
+        if (thrownByBladeBook(frames) && throwable.getMessage() != null) {
+            errorNode.put("message", throwable.getMessage());
         }
-        if (t instanceof AwsServiceException a) {
-            ObjectNode aws = e.putObject("aws");
-            AwsErrorDetails d = a.awsErrorDetails();
-            if (d != null) {
-                putIfKnown(aws, "service", d.serviceName());
-                putIfKnown(aws, "code", d.errorCode());
+        if (throwable instanceof AwsServiceException awsError) {
+            ObjectNode aws = errorNode.putObject("aws");
+            AwsErrorDetails details = awsError.awsErrorDetails();
+            if (details != null) {
+                putIfKnown(aws, "service", details.serviceName());
+                putIfKnown(aws, "code", details.errorCode());
             }
-            aws.put("status", a.statusCode());
-            putIfKnown(aws, "requestId", a.requestId());
+            aws.put("status", awsError.statusCode());
+            putIfKnown(aws, "requestId", awsError.requestId());
         }
-        ArrayNode at = e.putArray("at");
-        for (int i = 0; i < Math.min(frames.length, MAX_FRAMES); i++) {
-            StackTraceElement f = frames[i];
-            at.add(f.getClassName() + "." + f.getMethodName() + (f.getLineNumber() > 0 ? ":" + f.getLineNumber() : ""));
+        ArrayNode at = errorNode.putArray("at");
+        for (int frameIndex = 0; frameIndex < Math.min(frames.length, MAX_FRAMES); frameIndex++) {
+            StackTraceElement frame = frames[frameIndex];
+            String line = frame.getLineNumber() > 0 ? ":" + frame.getLineNumber() : "";
+            at.add(frame.getClassName() + "." + frame.getMethodName() + line);
         }
-        if (t.getCause() != null && t.getCause() != t && depth < MAX_CAUSES) {
-            e.set("cause", error(t.getCause(), depth + 1));
+        if (throwable.getCause() != null && throwable.getCause() != throwable && depth < MAX_CAUSES) {
+            errorNode.set("cause", error(throwable.getCause(), depth + 1));
         }
-        return e;
+        return errorNode;
     }
 }

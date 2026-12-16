@@ -24,8 +24,8 @@ class JsonLogFormatterTest {
         LogContext.end();
     }
 
-    private JsonNode format(LogRecord r) {
-        String line = formatter.format(r);
+    private JsonNode format(LogRecord logRecord) {
+        String line = formatter.format(logRecord);
         assertThat(line).endsWith("\n").doesNotContain("\n\n");
         return JSON.readTree(line);
     }
@@ -34,16 +34,16 @@ class JsonLogFormatterTest {
     void aLineCarriesTheCurrentRequestIdAndRunContext() {
         RequestIds.begin("api-req-7");
         LogContext.begin("LessonsChanged", Map.of("coachId", "c1"));
-        LogRecord r = new LogRecord(Level.WARNING, "email not accepted, to be retried: {0}");
-        r.setParameters(new Object[]{"lesson-cancelled"});
+        LogRecord logRecord = new LogRecord(Level.WARNING, "email not accepted, to be retried: {0}");
+        logRecord.setParameters(new Object[]{"lesson-cancelled"});
 
-        JsonNode n = format(r);
-        assertThat(n.get("level").asString()).isEqualTo("WARN");
-        assertThat(n.get("function").asString()).isEqualTo("bladebook-dev-consumer-change-notifier");
-        assertThat(n.get("requestId").asString()).isEqualTo("api-req-7");
-        assertThat(n.get("eventType").asString()).isEqualTo("LessonsChanged");
-        assertThat(n.get("ids").get("coachId").asString()).isEqualTo("c1");
-        assertThat(n.get("message").asString()).isEqualTo("email not accepted, to be retried: lesson-cancelled");
+        JsonNode line = format(logRecord);
+        assertThat(line.get("level").asString()).isEqualTo("WARN");
+        assertThat(line.get("function").asString()).isEqualTo("bladebook-dev-consumer-change-notifier");
+        assertThat(line.get("requestId").asString()).isEqualTo("api-req-7");
+        assertThat(line.get("eventType").asString()).isEqualTo("LessonsChanged");
+        assertThat(line.get("ids").get("coachId").asString()).isEqualTo("c1");
+        assertThat(line.get("message").asString()).isEqualTo("email not accepted, to be retried: lesson-cancelled");
     }
 
     @Test
@@ -56,10 +56,10 @@ class JsonLogFormatterTest {
 
     @Test
     void aLibrarysErrorKeepsItsTypeNotItsMessage() {
-        LogRecord r = new LogRecord(Level.WARNING, "email refused by SES, not retried: signup-declined");
-        r.setThrown(LogLineTest.fromALibrary(new IllegalStateException("Email address is not verified: grace@example.com")));
-        JsonNode n = format(r);
-        assertThat(n.toString()).doesNotContain("grace@example.com");
-        assertThat(n.get("error").get("type").asString()).isEqualTo("java.lang.IllegalStateException");
+        LogRecord logRecord = new LogRecord(Level.WARNING, "email refused by SES, not retried: signup-declined");
+        logRecord.setThrown(LogLineTest.fromALibrary(new IllegalStateException("Email address is not verified: grace@example.com")));
+        JsonNode line = format(logRecord);
+        assertThat(line.toString()).doesNotContain("grace@example.com");
+        assertThat(line.get("error").get("type").asString()).isEqualTo("java.lang.IllegalStateException");
     }
 }

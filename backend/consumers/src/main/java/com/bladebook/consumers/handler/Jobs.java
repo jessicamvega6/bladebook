@@ -21,13 +21,16 @@ final class Jobs {
     }
 
     static void run(ScheduledRuns.Job expected, InputStream in, Context context) throws IOException {
-        ScheduledRuns.Outcome o = get().run(new String(in.readAllBytes(), StandardCharsets.UTF_8), context.getAwsRequestId());
-        if (o.job() != expected && !(expected == ScheduledRuns.Job.LESSON_ROLLER && o.job() == ScheduledRuns.Job.YEAR_CLOSE)) {
-            throw new IllegalStateException(o.job().rule + " was sent to " + expected.rule + "'s function");
+        String input = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        ScheduledRuns.Outcome outcome = get().run(input, context.getAwsRequestId());
+        boolean yearCloseFromTheRoller = expected == ScheduledRuns.Job.LESSON_ROLLER
+                && outcome.job() == ScheduledRuns.Job.YEAR_CLOSE;
+        if (outcome.job() != expected && !yearCloseFromTheRoller) {
+            throw new IllegalStateException(outcome.job().rule + " was sent to " + expected.rule + "'s function");
         }
         // core logs the counts as JSON; the completion metric stays its own line, which CloudWatch reads (EMF).
-        if (o.metric() != null) {
-            context.getLogger().log(o.metric());
+        if (outcome.metric() != null) {
+            context.getLogger().log(outcome.metric());
         }
     }
 

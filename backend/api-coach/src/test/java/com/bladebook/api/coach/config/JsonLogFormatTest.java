@@ -23,8 +23,8 @@ class JsonLogFormatTest {
         RequestIds.end();
     }
 
-    private JsonNode format(LoggingEvent e) {
-        String line = new JsonLogFormat().format(e);
+    private JsonNode format(LoggingEvent event) {
+        String line = new JsonLogFormat().format(event);
         assertThat(line).endsWith("\n");
         assertThat(line.strip()).doesNotContain("\n");
         return JSON.readTree(line);
@@ -33,20 +33,20 @@ class JsonLogFormatTest {
     @Test
     void aLineCarriesTheRequestsIdLevelAndMessage() {
         RequestIds.begin("api-req-7");
-        JsonNode n = format(new LoggingEvent("x", logger, Level.WARN, "Unhandled {}", null, new Object[]{"java.lang.Thing"}));
-        assertThat(n.get("level").asString()).isEqualTo("WARN");
-        assertThat(n.get("function").asString()).isEqualTo("api-coach");
-        assertThat(n.get("requestId").asString()).isEqualTo("api-req-7");
-        assertThat(n.get("message").asString()).isEqualTo("Unhandled java.lang.Thing");
+        JsonNode line = format(new LoggingEvent("x", logger, Level.WARN, "Unhandled {}", null, new Object[]{"java.lang.Thing"}));
+        assertThat(line.get("level").asString()).isEqualTo("WARN");
+        assertThat(line.get("function").asString()).isEqualTo("api-coach");
+        assertThat(line.get("requestId").asString()).isEqualTo("api-req-7");
+        assertThat(line.get("message").asString()).isEqualTo("Unhandled java.lang.Thing");
     }
 
     @Test
     void aLibrarysErrorKeepsItsTypeNotItsMessage() {
         IllegalStateException fromALibrary = new IllegalStateException("to grace@example.com");
         fromALibrary.setStackTrace(new StackTraceElement[]{new StackTraceElement("org.example.Lib", "call", "Lib.java", 3)});
-        JsonNode n = format(new LoggingEvent("x", logger, Level.ERROR, "failed", fromALibrary, null));
-        assertThat(n.toString()).doesNotContain("grace@example.com");
-        assertThat(n.get("error").get("type").asString()).isEqualTo("java.lang.IllegalStateException");
-        assertThat(n.has("requestId")).isFalse(); // outside a request
+        JsonNode line = format(new LoggingEvent("x", logger, Level.ERROR, "failed", fromALibrary, null));
+        assertThat(line.toString()).doesNotContain("grace@example.com");
+        assertThat(line.get("error").get("type").asString()).isEqualTo("java.lang.IllegalStateException");
+        assertThat(line.has("requestId")).isFalse(); // outside a request
     }
 }

@@ -25,15 +25,15 @@ public final class JsonLogs {
 
     static synchronized void install(String function, PrintStream out) {
         Logger root = LogManager.getLogManager().getLogger("");
-        for (Handler h : root.getHandlers()) {
-            root.removeHandler(h);
+        for (Handler handler : root.getHandlers()) {
+            root.removeHandler(handler);
         }
         JsonLogFormatter formatter = new JsonLogFormatter(function);
         root.addHandler(new Handler() {
             @Override
-            public void publish(LogRecord r) {
-                if (isLoggable(r)) {
-                    out.print(formatter.format(r));
+            public void publish(LogRecord logRecord) {
+                if (isLoggable(logRecord)) {
+                    out.print(formatter.format(logRecord));
                     out.flush();
                 }
             }

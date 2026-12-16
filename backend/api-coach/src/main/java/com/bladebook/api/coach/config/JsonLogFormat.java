@@ -22,9 +22,9 @@ public class JsonLogFormat implements StructuredLogFormatter<ILoggingEvent> {
     }
 
     @Override
-    public String format(ILoggingEvent e) {
-        Throwable error = e.getThrowableProxy() instanceof ThrowableProxy p ? p.getThrowable() : null;
-        return LogLine.json(e.getInstant(), e.getLevel().toString(), FUNCTION, RequestIds.current(), LogContext.eventType(),
-                LogContext.ids(), e.getFormattedMessage(), error) + "\n";
+    public String format(ILoggingEvent event) {
+        Throwable error = event.getThrowableProxy() instanceof ThrowableProxy proxy ? proxy.getThrowable() : null;
+        return LogLine.json(event.getInstant(), event.getLevel().toString(), FUNCTION, RequestIds.current(), LogContext.eventType(),
+                LogContext.ids(), event.getFormattedMessage(), error) + "\n";
     }
 }

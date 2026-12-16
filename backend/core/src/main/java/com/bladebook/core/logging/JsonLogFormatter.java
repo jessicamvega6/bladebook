@@ -19,21 +19,21 @@ public final class JsonLogFormatter extends Formatter {
     }
 
     @Override
-    public String format(LogRecord r) {
-        return LogLine.json(r.getInstant(), level(r.getLevel()), function, RequestIds.current(), LogContext.eventType(),
-                LogContext.ids(), formatMessage(r), r.getThrown()) + "\n";
+    public String format(LogRecord logRecord) {
+        return LogLine.json(logRecord.getInstant(), level(logRecord.getLevel()), function, RequestIds.current(),
+                LogContext.eventType(), LogContext.ids(), formatMessage(logRecord), logRecord.getThrown()) + "\n";
     }
 
     /** The same level names the APIs' lines use. */
-    static String level(Level l) {
-        int v = l.intValue();
-        if (v >= Level.SEVERE.intValue()) {
+    static String level(Level javaLevel) {
+        int value = javaLevel.intValue();
+        if (value >= Level.SEVERE.intValue()) {
             return "ERROR";
         }
-        if (v >= Level.WARNING.intValue()) {
+        if (value >= Level.WARNING.intValue()) {
             return "WARN";
         }
-        if (v >= Level.INFO.intValue()) {
+        if (value >= Level.INFO.intValue()) {
             return "INFO";
         }
         return "DEBUG";

@@ -33,13 +33,13 @@ public final class LogContext {
     }
 
     public static String eventType() {
-        Context c = CURRENT.get();
-        return c == null ? null : c.eventType();
+        Context context = CURRENT.get();
+        return context == null ? null : context.eventType();
     }
 
     public static Map<String, String> ids() {
-        Context c = CURRENT.get();
-        return c == null ? Map.of() : c.ids();
+        Context context = CURRENT.get();
+        return context == null ? Map.of() : context.ids();
     }
 
     public static void end() {

@@ -307,7 +307,7 @@ class EventConsumersTest {
     void aRecordWithNoRequestIdRunsUnderTheFunctionsOwnIdAndItEndsEvenOnFailure() {
         String coachId = coach();
         List<String> seen = new ArrayList<>();
-        EventConsumers failing = new EventConsumers("bladebook-dev-consumer-student-link", f.clients, f.table, e -> {
+        EventConsumers failing = new EventConsumers("bladebook-dev-consumer-student-link", f.clients, f.table, email -> {
             seen.add(RequestIds.current());
             throw new IllegalStateException("SES is unavailable");
         }, new NotificationService.Links("https://app.bladebook.test", "https://family.bladebook.test"), Clock.fixed(NOW, ZoneOffset.UTC));

@@ -24,14 +24,14 @@ public final class LogCapture extends Handler implements AutoCloseable {
     }
 
     public static LogCapture on(Class<?> type) {
-        LogCapture c = new LogCapture(Logger.getLogger(type.getName()));
-        c.logger.addHandler(c);
-        return c;
+        LogCapture capture = new LogCapture(Logger.getLogger(type.getName()));
+        capture.logger.addHandler(capture);
+        return capture;
     }
 
     @Override
-    public void publish(LogRecord r) {
-        lines.add(new Seen(new JsonLogFormatter("test").formatMessage(r), RequestIds.current(), LogContext.eventType(),
+    public void publish(LogRecord logRecord) {
+        lines.add(new Seen(new JsonLogFormatter("test").formatMessage(logRecord), RequestIds.current(), LogContext.eventType(),
                 LogContext.ids()));
     }
 

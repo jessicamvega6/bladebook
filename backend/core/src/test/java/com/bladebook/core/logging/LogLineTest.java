@@ -24,24 +24,24 @@ class LogLineTest {
 
     @Test
     void aLineHasTheTimeLevelFunctionRequestIdEventTypeIdsAndMessage() {
-        JsonNode n = parse(LogLine.json(AT, "INFO", "bladebook-dev-consumer-schedule-change", "api-req-7", "ScheduleChanged",
+        JsonNode line = parse(LogLine.json(AT, "INFO", "bladebook-dev-consumer-schedule-change", "api-req-7", "ScheduleChanged",
                 Map.of("coachId", "c1"), "3 lessons cancelled", null));
-        assertThat(n.get("time").asString()).isEqualTo("2026-12-16T14:02:07.112Z");
-        assertThat(n.get("level").asString()).isEqualTo("INFO");
-        assertThat(n.get("function").asString()).isEqualTo("bladebook-dev-consumer-schedule-change");
-        assertThat(n.get("requestId").asString()).isEqualTo("api-req-7");
-        assertThat(n.get("eventType").asString()).isEqualTo("ScheduleChanged");
-        assertThat(n.get("ids").get("coachId").asString()).isEqualTo("c1");
-        assertThat(n.get("message").asString()).isEqualTo("3 lessons cancelled");
-        assertThat(n.has("error")).isFalse();
+        assertThat(line.get("time").asString()).isEqualTo("2026-12-16T14:02:07.112Z");
+        assertThat(line.get("level").asString()).isEqualTo("INFO");
+        assertThat(line.get("function").asString()).isEqualTo("bladebook-dev-consumer-schedule-change");
+        assertThat(line.get("requestId").asString()).isEqualTo("api-req-7");
+        assertThat(line.get("eventType").asString()).isEqualTo("ScheduleChanged");
+        assertThat(line.get("ids").get("coachId").asString()).isEqualTo("c1");
+        assertThat(line.get("message").asString()).isEqualTo("3 lessons cancelled");
+        assertThat(line.has("error")).isFalse();
     }
 
     @Test
     void whatIsntKnownIsLeftOut() {
-        JsonNode n = parse(LogLine.json(AT, "WARN", "api-coach", null, null, Map.of(), "hello", null));
-        assertThat(n.has("requestId")).isFalse();
-        assertThat(n.has("eventType")).isFalse();
-        assertThat(n.has("ids")).isFalse();
+        JsonNode line = parse(LogLine.json(AT, "WARN", "api-coach", null, null, Map.of(), "hello", null));
+        assertThat(line.has("requestId")).isFalse();
+        assertThat(line.has("eventType")).isFalse();
+        assertThat(line.has("ids")).isFalse();
     }
 
     @Test
@@ -52,16 +52,16 @@ class LogLineTest {
     }
 
     /** As a library would throw it: its first frame outside BladeBook. */
-    static <T extends Throwable> T fromALibrary(T t) {
-        t.setStackTrace(new StackTraceElement[]{new StackTraceElement("software.amazon.awssdk.Some", "call", "Some.java", 12)});
-        return t;
+    static <T extends Throwable> T fromALibrary(T throwable) {
+        throwable.setStackTrace(new StackTraceElement[]{new StackTraceElement("software.amazon.awssdk.Some", "call", "Some.java", 12)});
+        return throwable;
     }
 
     @Test
     void aLibrarysErrorGivesItsTypeAndWhereNeverItsMessageWhichCanHoldPersonalData() {
-        Exception e = fromALibrary(new IllegalStateException("Email address is not verified: grace@example.com",
+        Exception thrown = fromALibrary(new IllegalStateException("Email address is not verified: grace@example.com",
                 fromALibrary(new RuntimeException("cause also mentions grace@example.com"))));
-        String line = LogLine.json(AT, "ERROR", "f", null, null, Map.of(), "email not accepted", e);
+        String line = LogLine.json(AT, "ERROR", "f", null, null, Map.of(), "email not accepted", thrown);
 
         assertThat(line).doesNotContain("grace@example.com");
         JsonNode error = parse(line).get("error");
@@ -73,27 +73,27 @@ class LogLineTest {
 
     @Test
     void anErrorBladeBookThrewKeepsItsMessageWhichTheDenylistTestReads() {
-        Exception e = new IllegalStateException("BLADEBOOK_TABLE is not set"); // thrown here, in com.bladebook
-        JsonNode error = parse(LogLine.json(AT, "ERROR", "f", null, null, Map.of(), "m", e)).get("error");
+        Exception thrown = new IllegalStateException("BLADEBOOK_TABLE is not set"); // thrown here, in com.bladebook
+        JsonNode error = parse(LogLine.json(AT, "ERROR", "f", null, null, Map.of(), "m", thrown)).get("error");
         assertThat(error.get("message").asString()).isEqualTo("BLADEBOOK_TABLE is not set");
     }
 
     @Test
     void eachCauseIsJudgedOnItsOwn() {
-        Exception e = new IllegalStateException("email not accepted: day-of-reminder",
+        Exception thrown = new IllegalStateException("email not accepted: day-of-reminder",
                 fromALibrary(new RuntimeException("to grace@example.com")));
-        String line = LogLine.json(AT, "ERROR", "f", null, null, Map.of(), "m", e);
+        String line = LogLine.json(AT, "ERROR", "f", null, null, Map.of(), "m", thrown);
         assertThat(line).doesNotContain("grace@example.com").contains("email not accepted: day-of-reminder");
     }
 
     @Test
     void anAwsErrorGivesItsServiceCodeStatusAndRequestIdNotItsMessage() {
-        AwsServiceException e = fromALibrary(MessageRejectedException.builder()
+        AwsServiceException thrown = fromALibrary(MessageRejectedException.builder()
                 .message("Email address is not verified: grace@example.com").statusCode(400).requestId("aws-req-1")
                 .awsErrorDetails(AwsErrorDetails.builder().serviceName("SesV2").errorCode("MessageRejected")
                         .errorMessage("Email address is not verified: grace@example.com").build())
                 .build());
-        String line = LogLine.json(AT, "WARN", "f", null, null, Map.of(), "email refused by SES, not retried: x", e);
+        String line = LogLine.json(AT, "WARN", "f", null, null, Map.of(), "email refused by SES, not retried: x", thrown);
 
         assertThat(line).doesNotContain("grace@example.com");
         JsonNode aws = parse(line).get("error").get("aws");
@@ -109,7 +109,7 @@ class LogLineTest {
         assertThat(error.get("at").size()).isEqualTo(LogLine.MAX_FRAMES);
     }
 
-    private static RuntimeException deep(int n) {
-        return n == 0 ? new RuntimeException("bottom") : deep(n - 1);
+    private static RuntimeException deep(int depth) {
+        return depth == 0 ? new RuntimeException("bottom") : deep(depth - 1);
     }
 }

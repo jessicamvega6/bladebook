@@ -28,18 +28,18 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /** The correlation ID on every item written (ADR-010 d8, Batch 32b). */
 class RequestIdStampTest {
 
-    private static final Map<String, AttributeValue> KEY = Map.of("PK", s("COACH#c1"), "SK", s("PROFILE"));
+    private static final Map<String, AttributeValue> KEY = Map.of("PK", text("COACH#c1"), "SK", text("PROFILE"));
     private static final String NAME = RequestIdStamp.NAME_PLACEHOLDER;
     private static final String VALUE = RequestIdStamp.VALUE_PLACEHOLDER;
 
-    private static AttributeValue s(String v) {
-        return AttributeValue.builder().s(v).build();
+    private static AttributeValue text(String value) {
+        return AttributeValue.builder().s(value).build();
     }
 
     private static UpdateItemRequest update(String expression) {
         return UpdateItemRequest.builder().tableName("t").key(KEY).updateExpression(expression)
                 .expressionAttributeNames(Map.of("#n", "fullName"))
-                .expressionAttributeValues(Map.of(":n", s("Ann"))).build();
+                .expressionAttributeValues(Map.of(":n", text("Ann"))).build();
     }
 
     private static UpdateItemRequest stampedUpdate(String expression) {
@@ -55,20 +55,20 @@ class RequestIdStampTest {
 
     @Test
     void aPutCarriesTheRequestId() {
-        PutItemRequest put = PutItemRequest.builder().tableName("t").item(Map.of("PK", s("COACH#c1"), "SK", s("PROFILE"))).build();
+        PutItemRequest put = PutItemRequest.builder().tableName("t").item(Map.of("PK", text("COACH#c1"), "SK", text("PROFILE"))).build();
         PutItemRequest out = (PutItemRequest) RequestIdStamp.stamp(put, "req-1");
-        assertThat(out.item()).containsEntry("requestId", s("req-1")).containsEntry("PK", s("COACH#c1"));
+        assertThat(out.item()).containsEntry("requestId", text("req-1")).containsEntry("PK", text("COACH#c1"));
     }
 
     @Test
     void aPutAlreadyCarryingAnIdTakesTheCurrentOne() {
-        PutItemRequest put = PutItemRequest.builder().tableName("t").item(Map.of("PK", s("p"), "requestId", s("old"))).build();
-        assertThat(((PutItemRequest) RequestIdStamp.stamp(put, "req-2")).item()).containsEntry("requestId", s("req-2"));
+        PutItemRequest put = PutItemRequest.builder().tableName("t").item(Map.of("PK", text("p"), "requestId", text("old"))).build();
+        assertThat(((PutItemRequest) RequestIdStamp.stamp(put, "req-2")).item()).containsEntry("requestId", text("req-2"));
     }
 
     @Test
     void withNoCurrentIdNothingChanges() {
-        PutItemRequest put = PutItemRequest.builder().tableName("t").item(Map.of("PK", s("p"))).build();
+        PutItemRequest put = PutItemRequest.builder().tableName("t").item(Map.of("PK", text("p"))).build();
         assertThat(RequestIdStamp.stamp(put, null)).isSameAs(put);
     }
 
@@ -79,7 +79,7 @@ class RequestIdStampTest {
         UpdateItemRequest out = stampedUpdate("SET #n = :n");
         assertThat(out.updateExpression()).isEqualTo("SET " + NAME + " = " + VALUE + ", #n = :n");
         assertThat(out.expressionAttributeNames()).containsEntry(NAME, "requestId").containsEntry("#n", "fullName");
-        assertThat(out.expressionAttributeValues()).containsEntry(VALUE, s("req-1")).containsEntry(":n", s("Ann"));
+        assertThat(out.expressionAttributeValues()).containsEntry(VALUE, text("req-1")).containsEntry(":n", text("Ann"));
     }
 
     @Test
@@ -105,52 +105,52 @@ class RequestIdStampTest {
 
     @Test
     void anUpdateWithNoNamesOrValuesGetsItsOwn() {
-        UpdateItemRequest u = UpdateItemRequest.builder().tableName("t").key(KEY).updateExpression("REMOVE fullName").build();
-        UpdateItemRequest out = (UpdateItemRequest) RequestIdStamp.stamp(u, "req-1");
+        UpdateItemRequest update = UpdateItemRequest.builder().tableName("t").key(KEY).updateExpression("REMOVE fullName").build();
+        UpdateItemRequest out = (UpdateItemRequest) RequestIdStamp.stamp(update, "req-1");
         assertThat(out.expressionAttributeNames()).containsExactlyEntriesOf(Map.of(NAME, "requestId"));
-        assertThat(out.expressionAttributeValues()).containsExactlyEntriesOf(Map.of(VALUE, s("req-1")));
+        assertThat(out.expressionAttributeValues()).containsExactlyEntriesOf(Map.of(VALUE, text("req-1")));
     }
 
     @Test
     void anUpdateWithoutAnExpressionIsRefused() {
-        UpdateItemRequest u = UpdateItemRequest.builder().tableName("t").key(KEY).build();
-        assertThatThrownBy(() -> RequestIdStamp.stamp(u, "req-1")).isInstanceOf(IllegalArgumentException.class);
+        UpdateItemRequest update = UpdateItemRequest.builder().tableName("t").key(KEY).build();
+        assertThatThrownBy(() -> RequestIdStamp.stamp(update, "req-1")).isInstanceOf(IllegalArgumentException.class);
     }
 
     // ---------------------------------------------------------------------------------------------- TransactWriteItems
 
     @Test
     void aTransactionsPutsAndUpdatesCarryTheIdItsDeletesAndChecksDont() {
-        TransactWriteItem put = TransactWriteItem.builder().put(Put.builder().tableName("t").item(Map.of("PK", s("a"))).build()).build();
-        TransactWriteItem upd = TransactWriteItem.builder().update(Update.builder().tableName("t").key(KEY)
+        TransactWriteItem put = TransactWriteItem.builder().put(Put.builder().tableName("t").item(Map.of("PK", text("a"))).build()).build();
+        TransactWriteItem transactUpdate = TransactWriteItem.builder().update(Update.builder().tableName("t").key(KEY)
                 .updateExpression("SET #n = :n").expressionAttributeNames(Map.of("#n", "x"))
-                .expressionAttributeValues(Map.of(":n", s("y"))).build()).build();
-        TransactWriteItem del = TransactWriteItem.builder().delete(Delete.builder().tableName("t").key(KEY).build()).build();
-        TransactWriteItem chk = TransactWriteItem.builder().conditionCheck(ConditionCheck.builder().tableName("t").key(KEY)
+                .expressionAttributeValues(Map.of(":n", text("y"))).build()).build();
+        TransactWriteItem transactDelete = TransactWriteItem.builder().delete(Delete.builder().tableName("t").key(KEY).build()).build();
+        TransactWriteItem transactCheck = TransactWriteItem.builder().conditionCheck(ConditionCheck.builder().tableName("t").key(KEY)
                 .conditionExpression("attribute_exists(PK)").build()).build();
 
         TransactWriteItemsRequest out = (TransactWriteItemsRequest) RequestIdStamp.stamp(
-                TransactWriteItemsRequest.builder().transactItems(put, upd, del, chk).build(), "req-1");
+                TransactWriteItemsRequest.builder().transactItems(put, transactUpdate, transactDelete, transactCheck).build(), "req-1");
 
         List<TransactWriteItem> items = out.transactItems();
-        assertThat(items.get(0).put().item()).containsEntry("requestId", s("req-1"));
+        assertThat(items.get(0).put().item()).containsEntry("requestId", text("req-1"));
         assertThat(items.get(1).update().updateExpression()).isEqualTo("SET " + NAME + " = " + VALUE + ", #n = :n");
-        assertThat(items.get(1).update().expressionAttributeValues()).containsEntry(VALUE, s("req-1"));
-        assertThat(items.get(2)).isEqualTo(del);
-        assertThat(items.get(3)).isEqualTo(chk);
+        assertThat(items.get(1).update().expressionAttributeValues()).containsEntry(VALUE, text("req-1"));
+        assertThat(items.get(2)).isEqualTo(transactDelete);
+        assertThat(items.get(3)).isEqualTo(transactCheck);
     }
 
     // -------------------------------------------------------------------------------------------------- BatchWriteItem
 
     @Test
     void aBatchsPutsCarryTheIdItsDeletesDont() {
-        WriteRequest put = WriteRequest.builder().putRequest(PutRequest.builder().item(Map.of("PK", s("a"))).build()).build();
-        WriteRequest del = WriteRequest.builder().deleteRequest(DeleteRequest.builder().key(KEY).build()).build();
+        WriteRequest put = WriteRequest.builder().putRequest(PutRequest.builder().item(Map.of("PK", text("a"))).build()).build();
+        WriteRequest transactDelete = WriteRequest.builder().deleteRequest(DeleteRequest.builder().key(KEY).build()).build();
         BatchWriteItemRequest out = (BatchWriteItemRequest) RequestIdStamp.stamp(
-                BatchWriteItemRequest.builder().requestItems(Map.of("t", List.of(put, del))).build(), "req-1");
+                BatchWriteItemRequest.builder().requestItems(Map.of("t", List.of(put, transactDelete))).build(), "req-1");
 
-        assertThat(out.requestItems().get("t").get(0).putRequest().item()).containsEntry("requestId", s("req-1"));
-        assertThat(out.requestItems().get("t").get(1)).isEqualTo(del);
+        assertThat(out.requestItems().get("t").get(0).putRequest().item()).containsEntry("requestId", text("req-1"));
+        assertThat(out.requestItems().get("t").get(1)).isEqualTo(transactDelete);
     }
 
     // ------------------------------------------------------------------------------------------------------------ reads
@@ -163,9 +163,9 @@ class RequestIdStampTest {
 
     @Test
     void theInterceptorStampsWithTheCurrentId() {
-        PutItemRequest put = PutItemRequest.builder().tableName("t").item(Map.of("PK", s("p"))).build();
+        PutItemRequest put = PutItemRequest.builder().tableName("t").item(Map.of("PK", text("p"))).build();
         RequestIds.begin("req-9");
         SdkRequest out = new RequestIdStamp().modifyRequest(() -> put, null);
-        assertThat(((PutItemRequest) out).item()).containsEntry("requestId", s("req-9"));
+        assertThat(((PutItemRequest) out).item()).containsEntry("requestId", text("req-9"));
     }
 }

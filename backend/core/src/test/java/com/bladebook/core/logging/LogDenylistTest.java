@@ -22,7 +22,7 @@ class LogDenylistTest {
 
     /** The backend's modules, from core's folder (where Maven runs core's tests). */
     private static final List<Path> SOURCES = List.of("core", "api-coach", "api-client", "consumers").stream()
-            .map(m -> Path.of("..", m, "src", "main", "java")).toList();
+            .map(module -> Path.of("..", module, "src", "main", "java")).toList();
 
     /** A call that writes an application log line; the access log names fields, never values, and isn't one. */
     private static final Pattern LOG_CALL = Pattern.compile(
@@ -54,20 +54,20 @@ class LogDenylistTest {
 
     private static List<Call> calls(Pattern start, Path file, String source) {
         List<Call> out = new ArrayList<>();
-        Matcher m = start.matcher(source);
-        while (m.find()) {
+        Matcher matcher = start.matcher(source);
+        while (matcher.find()) {
             int depth = 1;
-            int i = m.end();
-            while (i < source.length() && depth > 0) {
-                char c = source.charAt(i++);
-                if (c == '(') {
+            int index = matcher.end();
+            while (index < source.length() && depth > 0) {
+                char character = source.charAt(index++);
+                if (character == '(') {
                     depth++;
-                } else if (c == ')') {
+                } else if (character == ')') {
                     depth--;
                 }
             }
-            int line = (int) source.substring(0, m.start()).chars().filter(c -> c == '\n').count() + 1;
-            out.add(new Call(file, line, source.substring(m.start(), i)));
+            int line = (int) source.substring(0, matcher.start()).chars().filter(character -> character == '\n').count() + 1;
+            out.add(new Call(file, line, source.substring(matcher.start(), index)));
         }
         return out;
     }
@@ -102,11 +102,11 @@ class LogDenylistTest {
         List<Call> calls = new ArrayList<>();
         for (Path root : SOURCES) {
             try (Stream<Path> files = Files.walk(root)) {
-                for (Path f : files.filter(p -> p.toString().endsWith(".java")).toList()) {
-                    calls.addAll(find.apply(f, Files.readString(f)));
+                for (Path file : files.filter(path -> path.toString().endsWith(".java")).toList()) {
+                    calls.addAll(find.apply(file, Files.readString(file)));
                 }
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
+            } catch (IOException error) {
+                throw new UncheckedIOException(error);
             }
         }
         return calls;
@@ -116,8 +116,8 @@ class LogDenylistTest {
     void noLogCallInTheBackendNamesADenylistedField() {
         List<Call> calls = everyLogCall();
         assertThat(calls).as("log calls found (the scan works)").hasSizeGreaterThan(20);
-        List<String> offenders = calls.stream().filter(c -> !named(c.text()).isEmpty())
-                .map(c -> c.file() + ":" + c.line() + " names " + named(c.text())).toList();
+        List<String> offenders = calls.stream().filter(call -> !named(call.text()).isEmpty())
+                .map(call -> call.file() + ":" + call.line() + " names " + named(call.text())).toList();
         assertThat(offenders).as("log calls naming a denylisted field").isEmpty();
     }
 
@@ -125,8 +125,8 @@ class LogDenylistTest {
     void noThrowInTheBackendNamesADenylistedField() {
         List<Call> throwsFound = everyThrow();
         assertThat(throwsFound).as("throws found (the scan works)").hasSizeGreaterThan(40);
-        List<String> offenders = throwsFound.stream().filter(c -> !named(c.text()).isEmpty())
-                .map(c -> c.file() + ":" + c.line() + " names " + named(c.text())).toList();
+        List<String> offenders = throwsFound.stream().filter(call -> !named(call.text()).isEmpty())
+                .map(call -> call.file() + ":" + call.line() + " names " + named(call.text())).toList();
         assertThat(offenders).as("throws naming a denylisted field").isEmpty();
     }
 
@@ -134,9 +134,9 @@ class LogDenylistTest {
     void noLogCallOrThrowPassesOnAnotherErrorsMessage() {
         List<Call> all = new ArrayList<>(everyLogCall());
         all.addAll(everyThrow());
-        List<String> offenders = all.stream().filter(c -> c.text().contains("getMessage()"))
-                .filter(c -> !OWN_MESSAGE_PASSED_ON.contains(c.file().getFileName().toString()))
-                .map(c -> c.file() + ":" + c.line()).toList();
+        List<String> offenders = all.stream().filter(call -> call.text().contains("getMessage()"))
+                .filter(call -> !OWN_MESSAGE_PASSED_ON.contains(call.file().getFileName().toString()))
+                .map(call -> call.file() + ":" + call.line()).toList();
         assertThat(offenders).as("a log call or throw passing on another error's message").isEmpty();
     }
 
