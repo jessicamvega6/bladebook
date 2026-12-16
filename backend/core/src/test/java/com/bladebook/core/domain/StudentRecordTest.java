@@ -10,13 +10,13 @@ class StudentRecordTest {
 
     @Test
     void approvingChangesOnlyTheStatus() {
-        StudentRecord r = new StudentRecord("dana", "ava", "sub", StudentStatus.PENDING, "Ava Park", true,
+        StudentRecord record = new StudentRecord("dana", "ava", "sub", StudentStatus.PENDING, "Ava Park", true,
                 ClientRelationship.GUARDIAN, "Sarah Park", "sarah@example.com", "2055550196", SkatingOrg.USFS, "1234567",
                 Instant.EPOCH);
 
-        StudentRecord approved = r.withStatus(StudentStatus.ACTIVE);
+        StudentRecord approved = record.withStatus(StudentStatus.ACTIVE);
 
         assertThat(approved.status()).isEqualTo(StudentStatus.ACTIVE);
-        assertThat(approved.withStatus(StudentStatus.PENDING)).isEqualTo(r);
+        assertThat(approved.withStatus(StudentStatus.PENDING)).isEqualTo(record);
     }
 }

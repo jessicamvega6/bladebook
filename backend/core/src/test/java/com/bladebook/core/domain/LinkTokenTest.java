@@ -15,10 +15,10 @@ class LinkTokenTest {
     void aTokenIs43UrlSafeCharactersAndNeverRepeats() {
         SecureRandom random = new SecureRandom();
         Set<String> seen = new HashSet<>();
-        for (int i = 0; i < 200; i++) {
-            String t = LinkToken.random(random);
-            assertThat(t).hasSize(43).matches("[A-Za-z0-9_-]+");
-            assertThat(seen.add(t)).isTrue();
+        for (int attempt = 0; attempt < 200; attempt++) {
+            String token = LinkToken.random(random);
+            assertThat(token).hasSize(43).matches("[A-Za-z0-9_-]+");
+            assertThat(seen.add(token)).isTrue();
         }
     }
 
@@ -31,11 +31,11 @@ class LinkTokenTest {
 
     @Test
     void hashesCompareOnlyWhenBothAreThere() {
-        String h = LinkToken.hash("abc");
-        assertThat(LinkToken.same(h, LinkToken.hash("abc"))).isTrue();
-        assertThat(LinkToken.same(h, LinkToken.hash("abd"))).isFalse();
-        assertThat(LinkToken.same(null, h)).isFalse();
-        assertThat(LinkToken.same(h, null)).isFalse();
+        String hash = LinkToken.hash("abc");
+        assertThat(LinkToken.same(hash, LinkToken.hash("abc"))).isTrue();
+        assertThat(LinkToken.same(hash, LinkToken.hash("abd"))).isFalse();
+        assertThat(LinkToken.same(null, hash)).isFalse();
+        assertThat(LinkToken.same(hash, null)).isFalse();
     }
 
     @Test

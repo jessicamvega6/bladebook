@@ -36,10 +36,10 @@ class PriceChangeTest {
 
     @Test
     void droppingToZeroIsAHundredPercentCut() {
-        PriceChange c = new PriceChange(1, "Morning ice", 5000, 0);
+        PriceChange change = new PriceChange(1, "Morning ice", 5000, 0);
         assertThat(PriceChange.isBig(5000, 0)).isTrue();
-        assertThat(c.percent()).isEqualTo(100);
-        assertThat(c.cut()).isTrue();
+        assertThat(change.percent()).isEqualTo(100);
+        assertThat(change.cut()).isTrue();
     }
 
     @Test

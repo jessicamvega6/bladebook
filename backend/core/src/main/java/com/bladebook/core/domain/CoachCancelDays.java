@@ -50,33 +50,34 @@ public final class CoachCancelDays {
         List<TempSchedule> timeOff = new ArrayList<>();
         Map<TempSchedule, List<LocalDate>> inSpecial = new HashMap<>();
         List<LocalDate> run = new ArrayList<>();
-        for (LocalDate d = first; !d.isAfter(last); d = d.plusDays(1)) {
-            TempSchedule covering = covering(temps, d);
+        for (LocalDate date = first; !date.isAfter(last); date = date.plusDays(1)) {
+            TempSchedule covering = covering(temps, date);
             if (covering == null) {
-                run.add(d);
+                run.add(date);
                 continue;
             }
             flush(run, timeOff);
             if (covering.kind() == TempSchedule.Kind.SPECIAL) {
-                inSpecial.computeIfAbsent(covering, k -> new ArrayList<>()).add(d);
+                inSpecial.computeIfAbsent(covering, ignored -> new ArrayList<>()).add(date);
             }
         }
         flush(run, timeOff);
         List<Change> specials = new ArrayList<>();
-        inSpecial.forEach((t, dates) -> {
-            TempSchedule after = switchOff(t, dates);
-            if (!after.equals(t)) {
-                specials.add(new Change(t, after));
+        inSpecial.forEach((special, dates) -> {
+            TempSchedule after = switchOff(special, dates);
+            if (!after.equals(special)) {
+                specials.add(new Change(special, after));
             }
         });
-        specials.sort((a, b) -> a.before().startDate().compareTo(b.before().startDate()));
+        specials.sort((change, otherChange) ->
+                change.before().startDate().compareTo(otherChange.before().startDate()));
         return new Plan(List.copyOf(timeOff), List.copyOf(specials));
     }
 
-    private static TempSchedule covering(List<TempSchedule> temps, LocalDate d) {
-        for (TempSchedule t : temps) {
-            if (t.covers(d)) {
-                return t;
+    private static TempSchedule covering(List<TempSchedule> temps, LocalDate date) {
+        for (TempSchedule temp : temps) {
+            if (temp.covers(date)) {
+                return temp;
             }
         }
         return null;
@@ -90,18 +91,19 @@ public final class CoachCancelDays {
     }
 
     /** Every time of every block switched off on {@code dates}, keeping what was already off. */
-    static TempSchedule switchOff(TempSchedule t, List<LocalDate> dates) {
+    static TempSchedule switchOff(TempSchedule special, List<LocalDate> dates) {
         Map<Integer, Map<LocalDate, Set<LocalTime>>> off = new HashMap<>();
-        t.off().forEach((seq, byDate) -> off.put(seq, new HashMap<>(byDate)));
-        for (BlockTemplate b : t.templates()) {
-            List<LocalTime> times = Slots.expand(b.startTime(), b.effectiveEnd(), b.lessonMinutes());
-            Map<LocalDate, Set<LocalTime>> byDate = off.computeIfAbsent(b.seq(), k -> new HashMap<>());
-            for (LocalDate d : dates) {
-                Set<LocalTime> s = new HashSet<>(byDate.getOrDefault(d, Set.of()));
-                s.addAll(times);
-                byDate.put(d, s);
+        special.off().forEach((seq, byDate) -> off.put(seq, new HashMap<>(byDate)));
+        for (BlockTemplate block : special.templates()) {
+            List<LocalTime> times = Slots.expand(block.startTime(), block.effectiveEnd(), block.lessonMinutes());
+            Map<LocalDate, Set<LocalTime>> byDate = off.computeIfAbsent(block.seq(), ignored -> new HashMap<>());
+            for (LocalDate date : dates) {
+                Set<LocalTime> timesOff = new HashSet<>(byDate.getOrDefault(date, Set.of()));
+                timesOff.addAll(times);
+                byDate.put(date, timesOff);
             }
         }
-        return new TempSchedule(t.tempId(), t.kind(), t.name(), t.startDate(), t.endDate(), t.templates(), off);
+        return new TempSchedule(special.tempId(), special.kind(), special.name(), special.startDate(), special.endDate(),
+                special.templates(), off);
     }
 }

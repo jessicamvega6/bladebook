@@ -20,8 +20,8 @@ public final class Clashes {
             return startTime.plusMinutes(durationMinutes);
         }
 
-        boolean sameAs(Slot o) {
-            return date.equals(o.date) && startTime.equals(o.startTime) && coachId.equals(o.coachId);
+        boolean sameAs(Slot other) {
+            return date.equals(other.date) && startTime.equals(other.startTime) && coachId.equals(other.coachId);
         }
     }
 
@@ -35,15 +35,17 @@ public final class Clashes {
     /** Every pair where one of {@code lessons} overlaps one of {@code others}, in date and time order. */
     public static List<Clash> of(List<Slot> lessons, List<Slot> others) {
         List<Clash> out = new ArrayList<>();
-        for (Slot a : lessons) {
-            for (Slot b : others) {
-                if (a.date().equals(b.date()) && !a.sameAs(b) && a.startTime().isBefore(b.end()) && b.startTime().isBefore(a.end())) {
-                    out.add(new Clash(a, b));
+        for (Slot lesson : lessons) {
+            for (Slot other : others) {
+                if (lesson.date().equals(other.date()) && !lesson.sameAs(other) && lesson.startTime().isBefore(other.end())
+                        && other.startTime().isBefore(lesson.end())) {
+                    out.add(new Clash(lesson, other));
                 }
             }
         }
-        out.sort(Comparator.comparing((Clash c) -> c.lesson().date()).thenComparing(c -> c.lesson().startTime())
-                .thenComparing(c -> c.other().startTime()));
+        out.sort(Comparator.comparing((Clash clash) -> clash.lesson().date())
+                .thenComparing(clash -> clash.lesson().startTime())
+                .thenComparing(clash -> clash.other().startTime()));
         return out;
     }
 }

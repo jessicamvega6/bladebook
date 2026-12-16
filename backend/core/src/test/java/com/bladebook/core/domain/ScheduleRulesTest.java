@@ -29,20 +29,21 @@ class ScheduleRulesTest {
     @TestFactory
     Stream<DynamicTest> templatesBecomeBlocks() {
         return StreamSupport.stream(ScheduleCases.section("templateBlocks").spliterator(), false)
-                .map(c -> DynamicTest.dynamicTest(c.get("name").asString(), () -> {
-                    Map<DayOfWeek, List<ScheduleBlock>> days = ScheduleRules.blocks(ScheduleCases.templates(c.get("templates")));
-                    JsonNode expect = c.get("expect");
+                .map(testCase -> DynamicTest.dynamicTest(testCase.get("name").asString(), () -> {
+                    Map<DayOfWeek, List<ScheduleBlock>> days =
+                            ScheduleRules.blocks(ScheduleCases.templates(testCase.get("templates")));
+                    JsonNode expect = testCase.get("expect");
                     List<String> want = new ArrayList<>();
-                    for (Map.Entry<String, JsonNode> e : expect.properties()) {
-                        for (JsonNode b : e.getValue()) {
-                            want.add(ScheduleCases.day(Integer.parseInt(e.getKey())) + " " + b.get("seq").asInt() + " "
-                                    + b.get("startTime").asString() + "-" + b.get("endTime").asString());
+                    for (Map.Entry<String, JsonNode> dayEntry : expect.properties()) {
+                        for (JsonNode block : dayEntry.getValue()) {
+                            want.add(ScheduleCases.day(Integer.parseInt(dayEntry.getKey())) + " " + block.get("seq").asInt()
+                                    + " " + block.get("startTime").asString() + "-" + block.get("endTime").asString());
                         }
                     }
                     List<String> got = new ArrayList<>();
-                    for (DayOfWeek d : DayOfWeek.values()) {
-                        for (ScheduleBlock b : days.getOrDefault(d, List.of())) {
-                            got.add(d + " " + b.seq() + " " + b.startTime() + "-" + b.endTime());
+                    for (DayOfWeek day : DayOfWeek.values()) {
+                        for (ScheduleBlock block : days.getOrDefault(day, List.of())) {
+                            got.add(day + " " + block.seq() + " " + block.startTime() + "-" + block.endTime());
                         }
                     }
                     assertThat(got).containsExactlyInAnyOrderElementsOf(want);
@@ -52,9 +53,9 @@ class ScheduleRulesTest {
     @TestFactory
     Stream<DynamicTest> validation() {
         return StreamSupport.stream(ScheduleCases.section("validation").spliterator(), false)
-                .map(c -> DynamicTest.dynamicTest(c.get("name").asString(), () ->
-                        assertThat(ScheduleRules.problems(ScheduleCases.templates(c.get("templates"))))
-                                .containsExactlyElementsOf(ScheduleCases.strings(c.get("expect")))));
+                .map(testCase -> DynamicTest.dynamicTest(testCase.get("name").asString(), () ->
+                        assertThat(ScheduleRules.problems(ScheduleCases.templates(testCase.get("templates"))))
+                                .containsExactlyElementsOf(ScheduleCases.strings(testCase.get("expect")))));
     }
 
     // -------------------------------------------------------------- the rest
@@ -71,15 +72,15 @@ class ScheduleRulesTest {
 
     @Test
     void blocksCarryEveryStampFromTheirTemplate() {
-        ScheduleBlock b = ScheduleRules.blocks(List.of(morning())).get(WEDNESDAY).get(0);
-        assertThat(b).isEqualTo(new ScheduleBlock(1, "Morning ice", LocalTime.of(6, 0), LocalTime.of(8, 0), 30, 5000, 0, 2,
+        ScheduleBlock block = ScheduleRules.blocks(List.of(morning())).get(WEDNESDAY).get(0);
+        assertThat(block).isEqualTo(new ScheduleBlock(1, "Morning ice", LocalTime.of(6, 0), LocalTime.of(8, 0), 30, 5000, 0, 2,
                 IceType.BFSC_FREESTYLE));
     }
 
     @Test
     void aBlankNameIsStoredAsNoName() {
-        ScheduleBlock b = ScheduleRules.blocks(List.of(power())).get(MONDAY).get(0);
-        assertThat(b.blockName()).isNull();
+        ScheduleBlock block = ScheduleRules.blocks(List.of(power())).get(MONDAY).get(0);
+        assertThat(block.blockName()).isNull();
     }
 
     @Test
@@ -94,10 +95,10 @@ class ScheduleRulesTest {
         BlockTemplate clash = new BlockTemplate(2, "", LocalTime.of(7, 0), LocalTime.of(9, 0), 30, 5000, 1,
                 null, EnumSet.of(MONDAY), Map.of());
         assertThatThrownBy(() -> ScheduleRules.toWeekly(List.of(morning(), clash), 0))
-                .isInstanceOfSatisfying(DomainException.class, e -> {
-                    assertThat(e.reason()).isEqualTo(DomainException.Reason.INVALID);
-                    assertThat(e.field()).isEqualTo("blocks");
-                    assertThat(e.getMessage()).isEqualTo("Block 2 has no ice type. Pick one.\n"
+                .isInstanceOfSatisfying(DomainException.class, error -> {
+                    assertThat(error.reason()).isEqualTo(DomainException.Reason.INVALID);
+                    assertThat(error.field()).isEqualTo("blocks");
+                    assertThat(error.getMessage()).isEqualTo("Block 2 has no ice type. Pick one.\n"
                             + "Monday: Morning ice (6–8 AM) and Block 2 (7–9 AM) overlap in time.");
                 });
     }
@@ -118,9 +119,9 @@ class ScheduleRulesTest {
 
     @Test
     void aNameWithAControlCharacterIsRefused() {
-        BlockTemplate t = new BlockTemplate(1, "Morn\u0007ing", LocalTime.of(6, 0), LocalTime.of(8, 0), 30, 5000, 1,
+        BlockTemplate template = new BlockTemplate(1, "Morn\u0007ing", LocalTime.of(6, 0), LocalTime.of(8, 0), 30, 5000, 1,
                 IceType.PUBLIC, EnumSet.of(MONDAY), Map.of());
-        assertThat(ScheduleRules.problems(List.of(t))).containsExactly("A block name has a character it can’t hold.");
+        assertThat(ScheduleRules.problems(List.of(template))).containsExactly("A block name has a character it can’t hold.");
     }
 
     @Test

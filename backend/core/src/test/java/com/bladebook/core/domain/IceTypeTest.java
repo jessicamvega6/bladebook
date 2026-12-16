@@ -22,6 +22,6 @@ class IceTypeTest {
     @Test
     void anUnknownNameIsInvalid() {
         assertThatThrownBy(() -> IceType.parse("OUTDOOR"))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.field()).isEqualTo("iceType"));
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.field()).isEqualTo("iceType"));
     }
 }

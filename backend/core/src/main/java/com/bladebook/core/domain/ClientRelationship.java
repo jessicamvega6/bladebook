@@ -8,9 +8,9 @@ public enum ClientRelationship {
     GUARDIAN;
 
     public static ClientRelationship parse(String value) {
-        for (ClientRelationship r : values()) {
-            if (r.name().equals(value)) {
-                return r;
+        for (ClientRelationship relationship : values()) {
+            if (relationship.name().equals(value)) {
+                return relationship;
             }
         }
         throw DomainException.invalid("relationship", "Choose who the lessons are for.");

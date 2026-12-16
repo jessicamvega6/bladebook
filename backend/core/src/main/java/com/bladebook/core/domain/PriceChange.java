@@ -34,12 +34,13 @@ public record PriceChange(int seq, String label, int fromMinor, int toMinor) {
     /** Each block in both lists, matched by its number, whose price changes by enough to warn. */
     public static List<PriceChange> big(List<BlockTemplate> saved, List<BlockTemplate> proposed) {
         Map<Integer, BlockTemplate> was = new HashMap<>();
-        saved.forEach(t -> was.put(t.seq(), t));
+        saved.forEach(template -> was.put(template.seq(), template));
         List<PriceChange> out = new ArrayList<>();
-        for (BlockTemplate t : proposed) {
-            BlockTemplate old = was.get(t.seq());
-            if (old != null && old.priceMinor() != null && t.priceMinor() != null && isBig(old.priceMinor(), t.priceMinor())) {
-                out.add(new PriceChange(t.seq(), t.label(), old.priceMinor(), t.priceMinor()));
+        for (BlockTemplate template : proposed) {
+            BlockTemplate old = was.get(template.seq());
+            if (old != null && old.priceMinor() != null && template.priceMinor() != null
+                    && isBig(old.priceMinor(), template.priceMinor())) {
+                out.add(new PriceChange(template.seq(), template.label(), old.priceMinor(), template.priceMinor()));
             }
         }
         return out;

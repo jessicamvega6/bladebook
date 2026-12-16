@@ -17,9 +17,9 @@ class ClientRelationshipTest {
     @Test
     void blankOrUnknownIsInvalid() {
         assertThatThrownBy(() -> ClientRelationship.parse(null))
-                .isInstanceOfSatisfying(DomainException.class, e -> {
-                    assertThat(e.field()).isEqualTo("relationship");
-                    assertThat(e.getMessage()).isEqualTo("Choose who the lessons are for.");
+                .isInstanceOfSatisfying(DomainException.class, error -> {
+                    assertThat(error.field()).isEqualTo("relationship");
+                    assertThat(error.getMessage()).isEqualTo("Choose who the lessons are for.");
                 });
         assertThatThrownBy(() -> ClientRelationship.parse("PARENT")).isInstanceOf(DomainException.class);
     }

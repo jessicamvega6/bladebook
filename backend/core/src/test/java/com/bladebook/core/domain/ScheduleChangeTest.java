@@ -29,10 +29,10 @@ class ScheduleChangeTest {
         return at(fromNow, price, Status.OPEN);
     }
 
-    private static LessonTime desired(LessonTime t) {
-        return new LessonTime(t.lessonDate(), t.startTime(), t.startsAtUtc(), t.coachTz(), t.durationMinutes(), t.priceMinor(),
-                t.currency(), t.missedLessonFeeMinor(), t.requiredNoticeHours(), t.maxSkaters(), 0, t.blockSeq(), t.iceType(),
-                4, Status.OPEN);
+    private static LessonTime desired(LessonTime time) {
+        return new LessonTime(time.lessonDate(), time.startTime(), time.startsAtUtc(), time.coachTz(), time.durationMinutes(),
+                time.priceMinor(), time.currency(), time.missedLessonFeeMinor(), time.requiredNoticeHours(), time.maxSkaters(), 0,
+                time.blockSeq(), time.iceType(), 4, Status.OPEN);
     }
 
     private static final Duration IN_TWO_DAYS = Duration.ofDays(2);
@@ -169,9 +169,9 @@ class ScheduleChangeTest {
 
         ScheduleChange plan = ScheduleChange.plan(List.of(soon), List.of(shared), NOW);
 
-        assertThat(plan.replace()).singleElement().satisfies(r -> {
-            assertThat(r.maxSkaters()).isEqualTo(2);
-            assertThat(r.priceMinor()).isEqualTo(5000);
+        assertThat(plan.replace()).singleElement().satisfies(replaced -> {
+            assertThat(replaced.maxSkaters()).isEqualTo(2);
+            assertThat(replaced.priceMinor()).isEqualTo(5000);
         });
     }
 

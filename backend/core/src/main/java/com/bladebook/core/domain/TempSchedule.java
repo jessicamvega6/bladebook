@@ -27,23 +27,23 @@ public record TempSchedule(String tempId, Kind kind, String name, LocalDate star
     public TempSchedule {
         name = name == null ? "" : name.trim();
         templates = templates == null ? List.of() : List.copyOf(templates);
-        Map<Integer, Map<LocalDate, Set<LocalTime>>> o = new HashMap<>();
+        Map<Integer, Map<LocalDate, Set<LocalTime>>> offCopy = new HashMap<>();
         if (off != null) {
             off.forEach((seq, byDate) -> {
-                Map<LocalDate, Set<LocalTime>> m = new HashMap<>();
+                Map<LocalDate, Set<LocalTime>> datesOff = new HashMap<>();
                 if (byDate != null) {
-                    byDate.forEach((d, times) -> {
+                    byDate.forEach((date, times) -> {
                         if (times != null && !times.isEmpty()) {
-                            m.put(d, Set.copyOf(times));
+                            datesOff.put(date, Set.copyOf(times));
                         }
                     });
                 }
-                if (!m.isEmpty()) {
-                    o.put(seq, Map.copyOf(m));
+                if (!datesOff.isEmpty()) {
+                    offCopy.put(seq, Map.copyOf(datesOff));
                 }
             });
         }
-        off = Map.copyOf(o);
+        off = Map.copyOf(offCopy);
     }
 
     public static String key(String tempId) {
@@ -65,8 +65,8 @@ public record TempSchedule(String tempId, Kind kind, String name, LocalDate star
     public List<LocalDate> dates() {
         List<LocalDate> out = new ArrayList<>();
         if (startDate != null && endDate != null) {
-            for (LocalDate d = startDate; !d.isAfter(endDate); d = d.plusDays(1)) {
-                out.add(d);
+            for (LocalDate date = startDate; !date.isAfter(endDate); date = date.plusDays(1)) {
+                out.add(date);
             }
         }
         return out;
@@ -78,9 +78,9 @@ public record TempSchedule(String tempId, Kind kind, String name, LocalDate star
 
     /** The dates this and {@code other} share: the first and last, or {@code null} if none. */
     public LocalDate[] overlap(TempSchedule other) {
-        LocalDate s = startDate.isAfter(other.startDate) ? startDate : other.startDate;
-        LocalDate e = endDate.isBefore(other.endDate) ? endDate : other.endDate;
-        return s.isAfter(e) ? null : new LocalDate[] {s, e};
+        LocalDate first = startDate.isAfter(other.startDate) ? startDate : other.startDate;
+        LocalDate last = endDate.isBefore(other.endDate) ? endDate : other.endDate;
+        return first.isAfter(last) ? null : new LocalDate[] {first, last};
     }
 
     /** The blocks on one of its dates: none for time off; a special schedule's blocks with that date's times off. */
@@ -90,14 +90,15 @@ public record TempSchedule(String tempId, Kind kind, String name, LocalDate star
         }
         DayOfWeek dow = date.getDayOfWeek();
         List<BlockTemplate> onDate = new ArrayList<>();
-        for (BlockTemplate t : templates) {
-            Map<DayOfWeek, Set<LocalTime>> o = new EnumMap<>(DayOfWeek.class);
-            Set<LocalTime> times = off.getOrDefault(t.seq(), Map.of()).get(date);
+        for (BlockTemplate template : templates) {
+            Map<DayOfWeek, Set<LocalTime>> dayOff = new EnumMap<>(DayOfWeek.class);
+            Set<LocalTime> times = off.getOrDefault(template.seq(), Map.of()).get(date);
             if (times != null) {
-                o.put(dow, times);
+                dayOff.put(dow, times);
             }
-            onDate.add(new BlockTemplate(t.seq(), t.name(), t.startTime(), t.endTime(), t.lessonMinutes(), t.priceMinor(),
-                    t.maxSkaters(), t.iceType(), Set.of(dow), o));
+            onDate.add(new BlockTemplate(template.seq(), template.name(), template.startTime(), template.endTime(),
+                    template.lessonMinutes(), template.priceMinor(), template.maxSkaters(), template.iceType(),
+                    Set.of(dow), dayOff));
         }
         return ScheduleRules.blocks(onDate).getOrDefault(dow, List.of());
     }
@@ -105,7 +106,7 @@ public record TempSchedule(String tempId, Kind kind, String name, LocalDate star
     /** Each of its dates with its blocks: what the {@code SCHEDULE#DATE#} items hold. */
     public Map<LocalDate, List<ScheduleBlock>> dateBlocks() {
         Map<LocalDate, List<ScheduleBlock>> out = new HashMap<>();
-        dates().forEach(d -> out.put(d, blocksOn(d)));
+        dates().forEach(date -> out.put(date, blocksOn(date)));
         return out;
     }
 }

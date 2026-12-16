@@ -28,26 +28,26 @@ class CoachCancelDaysTest {
     @Test
     void freeDatesBecomeTimeOffCalledCancelledOnePerRunOfDays() {
         // Sunday to Saturday, with a vacation on Tuesday and Wednesday: Sun-Mon and Thu-Sat.
-        CoachCancelDays.Plan p = CoachCancelDays.plan(SUN, SUN.plusDays(6), List.of(timeOff("v", 2, 3)));
-        assertThat(p.specials()).isEmpty();
-        assertThat(p.newTimeOff()).extracting(TempSchedule::startDate, TempSchedule::endDate)
+        CoachCancelDays.Plan plan = CoachCancelDays.plan(SUN, SUN.plusDays(6), List.of(timeOff("v", 2, 3)));
+        assertThat(plan.specials()).isEmpty();
+        assertThat(plan.newTimeOff()).extracting(TempSchedule::startDate, TempSchedule::endDate)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(SUN, SUN.plusDays(1)),
                         org.assertj.core.groups.Tuple.tuple(SUN.plusDays(4), SUN.plusDays(6)));
-        assertThat(p.newTimeOff()).allSatisfy(t -> {
-            assertThat(t.kind()).isEqualTo(TempSchedule.Kind.TIME_OFF);
-            assertThat(t.name()).isEqualTo(CoachCancelDays.NAME);
-            assertThat(t.tempId()).isNull();
+        assertThat(plan.newTimeOff()).allSatisfy(timeOff -> {
+            assertThat(timeOff.kind()).isEqualTo(TempSchedule.Kind.TIME_OFF);
+            assertThat(timeOff.name()).isEqualTo(CoachCancelDays.NAME);
+            assertThat(timeOff.tempId()).isNull();
         });
     }
 
     @Test
     void datesInASpecialScheduleHaveEveryTimeSwitchedOffAndTheRestStays() {
-        TempSchedule c = camp(1, 3, Map.of(1, Map.of(SUN.plusDays(3), Set.of(LocalTime.of(6, 0)))));
-        CoachCancelDays.Plan p = CoachCancelDays.plan(SUN.plusDays(2), SUN.plusDays(4), List.of(c));
+        TempSchedule camp = camp(1, 3, Map.of(1, Map.of(SUN.plusDays(3), Set.of(LocalTime.of(6, 0)))));
+        CoachCancelDays.Plan plan = CoachCancelDays.plan(SUN.plusDays(2), SUN.plusDays(4), List.of(camp));
 
-        assertThat(p.newTimeOff()).extracting(TempSchedule::startDate).containsExactly(SUN.plusDays(4)); // after the camp
-        assertThat(p.specials()).singleElement().satisfies(ch -> {
-            assertThat(ch.before()).isEqualTo(c);
+        assertThat(plan.newTimeOff()).extracting(TempSchedule::startDate).containsExactly(SUN.plusDays(4)); // after the camp
+        assertThat(plan.specials()).singleElement().satisfies(ch -> {
+            assertThat(ch.before()).isEqualTo(camp);
             TempSchedule after = ch.after();
             assertThat(after.tempId()).isEqualTo("camp");
             assertThat(after.startDate()).isEqualTo(SUN.plusDays(1));

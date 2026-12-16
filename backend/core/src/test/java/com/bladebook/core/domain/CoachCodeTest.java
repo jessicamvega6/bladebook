@@ -21,10 +21,10 @@ class CoachCodeTest {
     @Test
     void generatesEightCharactersFromTheSetWithNoLookAlikes() {
         Random random = new Random(42);
-        for (int i = 0; i < 500; i++) {
+        for (int draw = 0; draw < 500; draw++) {
             String value = CoachCode.generate(random).value();
             assertThat(value).hasSize(8);
-            assertThat(value.chars()).allMatch(c -> CoachCode.ALPHABET.indexOf(c) >= 0);
+            assertThat(value.chars()).allMatch(character -> CoachCode.ALPHABET.indexOf(character) >= 0);
         }
     }
 
@@ -38,9 +38,9 @@ class CoachCodeTest {
     void generatedCodesUseTheWholeSet() {
         Random random = new Random(7);
         Set<Character> seen = new HashSet<>();
-        for (int i = 0; i < 500; i++) {
-            for (char c : CoachCode.generate(random).value().toCharArray()) {
-                seen.add(c);
+        for (int draw = 0; draw < 500; draw++) {
+            for (char character : CoachCode.generate(random).value().toCharArray()) {
+                seen.add(character);
             }
         }
         assertThat(seen).hasSize(CoachCode.ALPHABET.length());

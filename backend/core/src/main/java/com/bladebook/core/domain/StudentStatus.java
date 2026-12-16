@@ -9,9 +9,9 @@ public enum StudentStatus {
 
     /** Reads a stored value. Anything else in the table is a data error, not a user's mistake. */
     public static StudentStatus parse(String stored) {
-        for (StudentStatus s : values()) {
-            if (s.name().equals(stored)) {
-                return s;
+        for (StudentStatus status : values()) {
+            if (status.name().equals(stored)) {
+                return status;
             }
         }
         throw new IllegalStateException("unknown studentStatus");

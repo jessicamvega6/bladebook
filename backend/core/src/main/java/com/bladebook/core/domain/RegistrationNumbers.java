@@ -58,13 +58,13 @@ public final class RegistrationNumbers {
         if (org == null) {
             throw DomainException.invalid("skatingOrg", "Choose the skater’s organization.");
         }
-        String c = typed == null ? "" : typed.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
-        if (c.isEmpty()) {
+        String cleaned = typed == null ? "" : typed.replaceAll("\\s+", "").toUpperCase(Locale.ROOT);
+        if (cleaned.isEmpty()) {
             throw DomainException.invalid(FIELD, "Enter the skater’s " + org.numberName() + ".");
         }
         int digits = 0;
-        for (int i = 0; i < c.length(); i++) {
-            char ch = c.charAt(i);
+        for (int position = 0; position < cleaned.length(); position++) {
+            char ch = cleaned.charAt(position);
             boolean digit = ch >= '0' && ch <= '9';
             if (!digit && !(ch >= 'A' && ch <= 'Z')) {
                 throw DomainException.invalid(FIELD, ONLY_LETTERS_AND_DIGITS);
@@ -72,25 +72,25 @@ public final class RegistrationNumbers {
             digits += digit ? 1 : 0;
         }
         if (org != SkatingOrg.USA_HOCKEY) {
-            if (c.length() > MAX_MEMBER) {
+            if (cleaned.length() > MAX_MEMBER) {
                 throw DomainException.invalid(FIELD, TOO_LONG);
             }
-            return c;
+            return cleaned;
         }
-        if (c.length() != HOCKEY_LENGTH || digits != HOCKEY_DIGITS) {
+        if (cleaned.length() != HOCKEY_LENGTH || digits != HOCKEY_DIGITS) {
             throw DomainException.invalid(FIELD, HOCKEY_SHAPE);
         }
-        if (checkPosition != null && nthDigit(c, checkPosition) != checkDigit) {
+        if (checkPosition != null && nthDigit(cleaned, checkPosition) != checkDigit) {
             throw DomainException.invalid(FIELD, NOT_THIS_SEASON);
         }
-        return c;
+        return cleaned;
     }
 
-    private static int nthDigit(String c, int n) {
+    private static int nthDigit(String number, int wanted) {
         int seen = 0;
-        for (int i = 0; i < c.length(); i++) {
-            char ch = c.charAt(i);
-            if (ch >= '0' && ch <= '9' && ++seen == n) {
+        for (int position = 0; position < number.length(); position++) {
+            char ch = number.charAt(position);
+            if (ch >= '0' && ch <= '9' && ++seen == wanted) {
                 return ch - '0';
             }
         }

@@ -83,14 +83,14 @@ public final class PaymentTypes {
      * switched-on type is checked for its handle.
      */
     public static PaymentTypes of(Set<Type> switchedOn, Map<Type, String> handles) {
-        PaymentTypes p = none();
-        for (Map.Entry<Type, String> e : handles.entrySet()) {
-            p = p.withHandle(e.getKey(), e.getValue());
+        PaymentTypes types = none();
+        for (Map.Entry<Type, String> entry : handles.entrySet()) {
+            types = types.withHandle(entry.getKey(), entry.getValue());
         }
-        for (Type t : switchedOn) {
-            p = p.switchOn(t);
+        for (Type type : switchedOn) {
+            types = types.switchOn(type);
         }
-        return p;
+        return types;
     }
 
     public boolean isOn(Type type) {
@@ -107,30 +107,30 @@ public final class PaymentTypes {
      * PayPal); a prefix on its own counts as no handle.
      */
     public PaymentTypes withHandle(Type type, String handle) {
-        String h = withPrefix(type, handle == null ? "" : handle.trim());
+        String prefixed = withPrefix(type, handle == null ? "" : handle.trim());
         if (!type.hasHandle()) {
-            if (!h.isEmpty()) {
+            if (!prefixed.isEmpty()) {
                 throw DomainException.invalid(type.switchField(), "Cash has no handle.");
             }
             return this;
         }
         EnumMap<Type, String> next = new EnumMap<>(Type.class);
         next.putAll(handles);
-        if (h.isEmpty()) {
+        if (prefixed.isEmpty()) {
             if (on.contains(type)) {
                 throw DomainException.invalid(type.handleField(),
                         "Switch " + type.label() + " off before removing its handle.");
             }
             next.remove(type);
         } else {
-            if (h.length() > MAX_HANDLE) {
+            if (prefixed.length() > MAX_HANDLE) {
                 throw DomainException.invalid(type.handleField(),
                         "Keep the " + type.label() + " handle to " + MAX_HANDLE + " characters.");
             }
-            if (h.chars().anyMatch(Character::isISOControl)) {
+            if (prefixed.chars().anyMatch(Character::isISOControl)) {
                 throw DomainException.invalid(type.handleField(), "The " + type.label() + " handle has a character it can't hold.");
             }
-            next.put(type, h);
+            next.put(type, prefixed);
         }
         return new PaymentTypes(on.isEmpty() ? EnumSet.noneOf(Type.class) : EnumSet.copyOf(on), next);
     }
@@ -170,8 +170,9 @@ public final class PaymentTypes {
     }
 
     @Override
-    public boolean equals(Object o) {
-        return o instanceof PaymentTypes && ((PaymentTypes) o).on.equals(on) && ((PaymentTypes) o).handles.equals(handles);
+    public boolean equals(Object other) {
+        return other instanceof PaymentTypes && ((PaymentTypes) other).on.equals(on)
+                && ((PaymentTypes) other).handles.equals(handles);
     }
 
     @Override

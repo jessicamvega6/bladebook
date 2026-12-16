@@ -16,22 +16,23 @@ class BlockTemplateTest {
 
     @Test
     void nullDaysAndOffAreEmptyAndTheMapsAreCopied() {
-        BlockTemplate t = new BlockTemplate(1, null, null, null, null, null, null, null, null, null);
-        assertThat(t.days()).isEmpty();
-        assertThat(t.off()).isEmpty();
-        assertThat(t.name()).isEmpty();
+        BlockTemplate blank = new BlockTemplate(1, null, null, null, null, null, null, null, null, null);
+        assertThat(blank.days()).isEmpty();
+        assertThat(blank.off()).isEmpty();
+        assertThat(blank.name()).isEmpty();
 
         Map<DayOfWeek, Set<LocalTime>> off = new HashMap<>();
         off.put(DayOfWeek.MONDAY, Set.of(LocalTime.of(6, 0)));
-        BlockTemplate u = new BlockTemplate(1, "", null, null, null, null, null, null, EnumSet.of(DayOfWeek.MONDAY), off);
+        BlockTemplate copied = new BlockTemplate(1, "", null, null, null, null, null, null, EnumSet.of(DayOfWeek.MONDAY), off);
         off.clear();
-        assertThat(u.off()).containsKey(DayOfWeek.MONDAY);
+        assertThat(copied.off()).containsKey(DayOfWeek.MONDAY);
     }
 
     @Test
     void emptySwitchedOffDaysAreDropped() {
-        BlockTemplate t = new BlockTemplate(1, "", null, null, null, null, null, null, Set.of(), Map.of(DayOfWeek.MONDAY, Set.of()));
-        assertThat(t.off()).isEmpty();
+        BlockTemplate template = new BlockTemplate(1, "", null, null, null, null, null, null, Set.of(),
+                Map.of(DayOfWeek.MONDAY, Set.of()));
+        assertThat(template.off()).isEmpty();
     }
 
     @Test

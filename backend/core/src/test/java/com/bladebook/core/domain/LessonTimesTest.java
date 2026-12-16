@@ -26,9 +26,9 @@ class LessonTimesTest {
         return new WeeklySchedule(Map.of(day, List.of(blocks)), 7);
     }
 
-    private static List<LessonTime> make(WeeklySchedule w, Map<LocalDate, List<ScheduleBlock>> overrides,
+    private static List<LessonTime> make(WeeklySchedule weekly, Map<LocalDate, List<ScheduleBlock>> overrides,
                                          LocalDate from, LocalDate to, Instant now) {
-        return LessonTimes.make(w, overrides, from, to, CHICAGO, "USD", 24, now);
+        return LessonTimes.make(weekly, overrides, from, to, CHICAGO, "USD", 24, now);
     }
 
     @Test

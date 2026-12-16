@@ -10,8 +10,8 @@ class FamilyProfileTest {
 
     @Test
     void coachesSeeTheFullName() {
-        FamilyProfile p = new FamilyProfile("sub", "Sarah", "Park", "sarah@example.com", "2055550196",
+        FamilyProfile profile = new FamilyProfile("sub", "Sarah", "Park", "sarah@example.com", "2055550196",
                 ClientRelationship.GUARDIAN, Instant.EPOCH);
-        assertThat(p.fullName()).isEqualTo("Sarah Park");
+        assertThat(profile.fullName()).isEqualTo("Sarah Park");
     }
 }

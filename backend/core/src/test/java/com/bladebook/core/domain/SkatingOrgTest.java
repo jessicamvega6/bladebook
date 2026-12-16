@@ -16,7 +16,7 @@ class SkatingOrgTest {
     @Test
     void anUnknownOrMissingOrganisationIsInvalid() {
         assertThatThrownBy(() -> SkatingOrg.parse("SKATE_CANADA"))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.field()).isEqualTo("skatingOrg"));
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.field()).isEqualTo("skatingOrg"));
         assertThatThrownBy(() -> SkatingOrg.parse(null)).isInstanceOf(DomainException.class);
     }
 

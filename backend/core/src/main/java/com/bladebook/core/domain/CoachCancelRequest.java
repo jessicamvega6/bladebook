@@ -57,13 +57,13 @@ public record CoachCancelRequest(ChangeBatch.Source scope, List<Pick> picks, Loc
             throw DomainException.invalid("picks", "That’s more lessons than one day holds.");
         }
         Map<String, Pick> unique = new LinkedHashMap<>();
-        for (PickInput p : picks) {
-            if (p == null) {
+        for (PickInput input : picks) {
+            if (input == null) {
                 throw DomainException.invalid("picks", "Choose at least one lesson to cancel.");
             }
             // Only one lesson asks release or hold; a day is time off (owner, 2026-11-18, I24).
-            AfterCancel after = source == ChangeBatch.Source.DAY ? null : AfterCancel.parse(p.after());
-            Pick pick = new Pick(date(p.date(), "date"), time(p.startTime()), after);
+            AfterCancel after = source == ChangeBatch.Source.DAY ? null : AfterCancel.parse(input.after());
+            Pick pick = new Pick(date(input.date(), "date"), time(input.startTime()), after);
             unique.putIfAbsent(pick.date() + "#" + pick.startTime(), pick);
         }
         List<Pick> out = new ArrayList<>(unique.values());
@@ -85,18 +85,18 @@ public record CoachCancelRequest(ChangeBatch.Source scope, List<Pick> picks, Loc
         return scope == ChangeBatch.Source.WEEK ? weekStart.plusDays(6) : picks.stream().map(Pick::date).max(LocalDate::compareTo).orElseThrow();
     }
 
-    private static LocalDate date(String v, String field) {
+    private static LocalDate date(String typed, String field) {
         try {
-            return LocalDate.parse(v);
-        } catch (DateTimeParseException | NullPointerException e) {
+            return LocalDate.parse(typed);
+        } catch (DateTimeParseException | NullPointerException error) {
             throw DomainException.invalid(field, "That date isn’t valid.");
         }
     }
 
-    private static LocalTime time(String v) {
+    private static LocalTime time(String typed) {
         try {
-            return LocalTime.parse(v);
-        } catch (DateTimeParseException | NullPointerException e) {
+            return LocalTime.parse(typed);
+        } catch (DateTimeParseException | NullPointerException error) {
             throw DomainException.invalid("startTime", "That time isn’t valid.");
         }
     }

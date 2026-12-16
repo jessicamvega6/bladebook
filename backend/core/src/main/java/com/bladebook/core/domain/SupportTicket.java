@@ -33,18 +33,18 @@ public record SupportTicket(String ticketId, Instant createdAt, Side side, Strin
     }
 
     /** Checks the form's fields and makes the ticket. Messages never repeat what was typed. */
-    public static SupportTicket open(Side side, Form f, String ticketId, Instant now) {
-        Objects.requireNonNull(f, "form");
-        String first = ProfileRules.name("firstName", f.firstName());
-        String last = ProfileRules.name("lastName", f.lastName());
-        String email = ProfileRules.email("email", f.email());
-        String member = ProfileRules.name("memberName", f.memberName());
-        Integer count = f.count();
+    public static SupportTicket open(Side side, Form form, String ticketId, Instant now) {
+        Objects.requireNonNull(form, "form");
+        String first = ProfileRules.name("firstName", form.firstName());
+        String last = ProfileRules.name("lastName", form.lastName());
+        String email = ProfileRules.email("email", form.email());
+        String member = ProfileRules.name("memberName", form.memberName());
+        Integer count = form.count();
         if (count == null || count < 1 || count > MAX_COUNT) {
             throw DomainException.invalid("count", side == Side.COACH
                     ? "Enter how many students you have." : "Enter how many skaters you have.");
         }
-        String phone = f.phoneLast4() == null ? "" : f.phoneLast4().trim();
+        String phone = form.phoneLast4() == null ? "" : form.phoneLast4().trim();
         if (!LAST4.matcher(phone).matches()) {
             throw DomainException.invalid("phoneLast4", "Enter the last 4 digits of your phone number.");
         }

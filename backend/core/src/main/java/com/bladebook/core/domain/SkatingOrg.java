@@ -22,9 +22,9 @@ public enum SkatingOrg {
 
     public static SkatingOrg parse(String value) {
         if (value != null) {
-            for (SkatingOrg o : values()) {
-                if (o.name().equals(value)) {
-                    return o;
+            for (SkatingOrg org : values()) {
+                if (org.name().equals(value)) {
+                    return org;
                 }
             }
         }

@@ -9,8 +9,8 @@ class SkaterLinkTest {
 
     @Test
     void holdsTheSkatersStatusWithOneCoach() {
-        SkaterLink l = new SkaterLink("dana", "ava", "Ava Park", StudentStatus.PENDING, "Dana", "Whitfield");
-        assertThat(l.status()).isEqualTo(StudentStatus.PENDING);
-        assertThat(l.coachFirstName()).isEqualTo("Dana");
+        SkaterLink link = new SkaterLink("dana", "ava", "Ava Park", StudentStatus.PENDING, "Dana", "Whitfield");
+        assertThat(link.status()).isEqualTo(StudentStatus.PENDING);
+        assertThat(link.coachFirstName()).isEqualTo("Dana");
     }
 }

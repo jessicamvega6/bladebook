@@ -18,11 +18,11 @@ class RepriceLineTest {
 
     @Test
     void aPlannedLineCopiesTheSeatAndBothPrices() {
-        RepriceLine l = RepriceLine.planned(BATCH, SEAT, 5000, 6000, "USD");
-        assertThat(l.key()).isEqualTo("REPRICED#2026-11-12T15:00:00.000Z#b-1#SEAT#2026-11-16#06:00#ava-1");
-        assertThat(l.executionStatus()).isEqualTo(ChangeBatch.Execution.PLANNED);
-        assertThat(l.direction()).isEqualTo("UP");
-        assertThat(l.studentName()).isEqualTo("Ava P.");
+        RepriceLine line = RepriceLine.planned(BATCH, SEAT, 5000, 6000, "USD");
+        assertThat(line.key()).isEqualTo("REPRICED#2026-11-12T15:00:00.000Z#b-1#SEAT#2026-11-16#06:00#ava-1");
+        assertThat(line.executionStatus()).isEqualTo(ChangeBatch.Execution.PLANNED);
+        assertThat(line.direction()).isEqualTo("UP");
+        assertThat(line.studentName()).isEqualTo("Ava P.");
         assertThat(RepriceLine.planned(BATCH, SEAT, 5000, 4000, "USD").direction()).isEqualTo("DOWN");
     }
 }

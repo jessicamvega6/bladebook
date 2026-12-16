@@ -24,7 +24,7 @@ public final class CoachCode {
     /** A new random code. Pass a {@link java.security.SecureRandom} outside tests. */
     public static CoachCode generate(RandomGenerator random) {
         StringBuilder sb = new StringBuilder(LENGTH);
-        for (int i = 0; i < LENGTH; i++) {
+        for (int position = 0; position < LENGTH; position++) {
             sb.append(ALPHABET.charAt(random.nextInt(ALPHABET.length())));
         }
         return new CoachCode(sb.toString());
@@ -35,16 +35,16 @@ public final class CoachCode {
         if (typed == null) {
             throw DomainException.invalid("coachCode", INVALID);
         }
-        String v = typed.replace("-", "").replace(" ", "").toUpperCase(Locale.ROOT);
-        if (v.length() != LENGTH) {
+        String compact = typed.replace("-", "").replace(" ", "").toUpperCase(Locale.ROOT);
+        if (compact.length() != LENGTH) {
             throw DomainException.invalid("coachCode", INVALID);
         }
-        for (int i = 0; i < v.length(); i++) {
-            if (ALPHABET.indexOf(v.charAt(i)) < 0) {
+        for (int position = 0; position < compact.length(); position++) {
+            if (ALPHABET.indexOf(compact.charAt(position)) < 0) {
                 throw DomainException.invalid("coachCode", INVALID);
             }
         }
-        return new CoachCode(v);
+        return new CoachCode(compact);
     }
 
     /** The stored form, no dash: {@code 7K2QM9XT}. */
@@ -58,8 +58,8 @@ public final class CoachCode {
     }
 
     @Override
-    public boolean equals(Object o) {
-        return o instanceof CoachCode && ((CoachCode) o).value.equals(value);
+    public boolean equals(Object other) {
+        return other instanceof CoachCode && ((CoachCode) other).value.equals(value);
     }
 
     @Override

@@ -16,9 +16,9 @@ class WeeksTest {
     @TestFactory
     Stream<DynamicTest> weekStartFromTheSharedCases() {
         return StreamSupport.stream(ScheduleCases.section("weekStart").spliterator(), false)
-                .map(c -> DynamicTest.dynamicTest(c.get("name").asString(), () ->
-                        assertThat(Weeks.sunday(LocalDate.parse(c.get("date").asString())))
-                                .isEqualTo(LocalDate.parse(c.get("expect").asString()))));
+                .map(testCase -> DynamicTest.dynamicTest(testCase.get("name").asString(), () ->
+                        assertThat(Weeks.sunday(LocalDate.parse(testCase.get("date").asString())))
+                                .isEqualTo(LocalDate.parse(testCase.get("expect").asString()))));
     }
 
     @Test

@@ -17,9 +17,9 @@ class PaymentTypesTest {
     @Test
     void everyTypeIsOffByDefault() {
         PaymentTypes none = PaymentTypes.none();
-        for (Type t : Type.values()) {
-            assertThat(none.isOn(t)).isFalse();
-            assertThat(none.handle(t)).isEmpty();
+        for (Type type : Type.values()) {
+            assertThat(none.isOn(type)).isFalse();
+            assertThat(none.handle(type)).isEmpty();
         }
     }
 
@@ -40,36 +40,36 @@ class PaymentTypesTest {
     @ParameterizedTest
     @EnumSource(value = Type.class, names = {"CASHAPP", "VENMO", "PAYPAL"})
     void aTypeSwitchesOnOnceItHasAHandle(Type type) {
-        PaymentTypes p = PaymentTypes.none().withHandle(type, "dana-skates").switchOn(type);
-        assertThat(p.isOn(type)).isTrue();
-        assertThat(p.handle(type)).contains(type.prefix() + "dana-skates");
+        PaymentTypes payments = PaymentTypes.none().withHandle(type, "dana-skates").switchOn(type);
+        assertThat(payments.isOn(type)).isTrue();
+        assertThat(payments.handle(type)).contains(type.prefix() + "dana-skates");
     }
 
     @Test
     void switchingOffKeepsTheHandle() {
-        PaymentTypes p = PaymentTypes.none().withHandle(Type.VENMO, "@dana-skates").switchOn(Type.VENMO)
+        PaymentTypes payments = PaymentTypes.none().withHandle(Type.VENMO, "@dana-skates").switchOn(Type.VENMO)
                 .switchOff(Type.VENMO);
-        assertThat(p.isOn(Type.VENMO)).isFalse();
-        assertThat(p.handle(Type.VENMO)).contains("@dana-skates");
+        assertThat(payments.isOn(Type.VENMO)).isFalse();
+        assertThat(payments.handle(Type.VENMO)).contains("@dana-skates");
     }
 
     @Test
     void aKeptHandleLetsTheTypeSwitchBackOn() {
-        PaymentTypes p = PaymentTypes.none().withHandle(Type.CASHAPP, "$danaskates").switchOn(Type.CASHAPP)
+        PaymentTypes payments = PaymentTypes.none().withHandle(Type.CASHAPP, "$danaskates").switchOn(Type.CASHAPP)
                 .switchOff(Type.CASHAPP).switchOn(Type.CASHAPP);
-        assertThat(p.isOn(Type.CASHAPP)).isTrue();
+        assertThat(payments.isOn(Type.CASHAPP)).isTrue();
     }
 
     @Test
     void theHandleOfASwitchedOnTypeCantBeCleared() {
-        PaymentTypes p = PaymentTypes.none().withHandle(Type.PAYPAL, "paypal.me/dana").switchOn(Type.PAYPAL);
-        assertThatThrownBy(() -> p.withHandle(Type.PAYPAL, "  ")).isInstanceOf(DomainException.class);
+        PaymentTypes payments = PaymentTypes.none().withHandle(Type.PAYPAL, "paypal.me/dana").switchOn(Type.PAYPAL);
+        assertThatThrownBy(() -> payments.withHandle(Type.PAYPAL, "  ")).isInstanceOf(DomainException.class);
     }
 
     @Test
     void theHandleOfASwitchedOffTypeCanBeCleared() {
-        PaymentTypes p = PaymentTypes.none().withHandle(Type.PAYPAL, "paypal.me/dana").withHandle(Type.PAYPAL, "");
-        assertThat(p.handle(Type.PAYPAL)).isEmpty();
+        PaymentTypes payments = PaymentTypes.none().withHandle(Type.PAYPAL, "paypal.me/dana").withHandle(Type.PAYPAL, "");
+        assertThat(payments.handle(Type.PAYPAL)).isEmpty();
     }
 
     @Test
@@ -82,20 +82,20 @@ class PaymentTypesTest {
 
     @Test
     void eachHandleGetsItsPrefix() {
-        PaymentTypes p = PaymentTypes.none().withHandle(Type.CASHAPP, "danaskates")
+        PaymentTypes payments = PaymentTypes.none().withHandle(Type.CASHAPP, "danaskates")
                 .withHandle(Type.VENMO, "dana-skates").withHandle(Type.PAYPAL, "dana");
-        assertThat(p.handle(Type.CASHAPP)).contains("$danaskates");
-        assertThat(p.handle(Type.VENMO)).contains("@dana-skates");
-        assertThat(p.handle(Type.PAYPAL)).contains("paypal.me/dana");
+        assertThat(payments.handle(Type.CASHAPP)).contains("$danaskates");
+        assertThat(payments.handle(Type.VENMO)).contains("@dana-skates");
+        assertThat(payments.handle(Type.PAYPAL)).contains("paypal.me/dana");
     }
 
     @Test
     void aPrefixTypedByTheCoachIsNotDoubled() {
-        PaymentTypes p = PaymentTypes.none().withHandle(Type.CASHAPP, "$danaskates")
+        PaymentTypes payments = PaymentTypes.none().withHandle(Type.CASHAPP, "$danaskates")
                 .withHandle(Type.VENMO, "@@dana").withHandle(Type.PAYPAL, "https://www.paypal.me/dana");
-        assertThat(p.handle(Type.CASHAPP)).contains("$danaskates");
-        assertThat(p.handle(Type.VENMO)).contains("@dana");
-        assertThat(p.handle(Type.PAYPAL)).contains("paypal.me/dana");
+        assertThat(payments.handle(Type.CASHAPP)).contains("$danaskates");
+        assertThat(payments.handle(Type.VENMO)).contains("@dana");
+        assertThat(payments.handle(Type.PAYPAL)).contains("paypal.me/dana");
     }
 
     @Test
@@ -143,12 +143,12 @@ class PaymentTypesTest {
 
     @Test
     void ofBuildsTheWholeStateAndChecksEachSwitch() {
-        PaymentTypes p = PaymentTypes.of(EnumSet.of(Type.CASH, Type.VENMO),
+        PaymentTypes payments = PaymentTypes.of(EnumSet.of(Type.CASH, Type.VENMO),
                 Map.of(Type.VENMO, "@dana", Type.CASHAPP, "$dana"));
-        assertThat(p.isOn(Type.CASH)).isTrue();
-        assertThat(p.isOn(Type.VENMO)).isTrue();
-        assertThat(p.isOn(Type.CASHAPP)).isFalse();
-        assertThat(p.handle(Type.CASHAPP)).contains("$dana");
+        assertThat(payments.isOn(Type.CASH)).isTrue();
+        assertThat(payments.isOn(Type.VENMO)).isTrue();
+        assertThat(payments.isOn(Type.CASHAPP)).isFalse();
+        assertThat(payments.handle(Type.CASHAPP)).contains("$dana");
 
         assertThatThrownBy(() -> PaymentTypes.of(EnumSet.of(Type.PAYPAL), Map.of()))
                 .isInstanceOf(DomainException.class);

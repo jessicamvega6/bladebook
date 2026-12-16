@@ -53,52 +53,53 @@ public final class ScheduleRules {
             return out;
         }
         Set<Integer> seqs = new HashSet<>();
-        for (BlockTemplate t : templates) {
-            if (t.seq() <= 0 || !seqs.add(t.seq())) {
+        for (BlockTemplate template : templates) {
+            if (template.seq() <= 0 || !seqs.add(template.seq())) {
                 out.add("Two blocks have the same number. Reload the page and try again.");
                 break;
             }
         }
-        for (BlockTemplate t : templates) {
-            String l = t.label();
-            String name = t.name().trim();
+        for (BlockTemplate template : templates) {
+            String label = template.label();
+            String name = template.name().trim();
             if (name.length() > MAX_NAME) {
                 out.add("A block name can be up to " + MAX_NAME + " characters.");
             } else if (name.chars().anyMatch(Character::isISOControl)) {
                 out.add("A block name has a character it can’t hold.");
             }
-            boolean lengthOk = t.lessonMinutes() != null && LESSON_LENGTHS.contains(t.lessonMinutes());
-            if (t.startTime() == null) {
-                out.add(l + " needs a start time.");
+            boolean lengthOk = template.lessonMinutes() != null && LESSON_LENGTHS.contains(template.lessonMinutes());
+            if (template.startTime() == null) {
+                out.add(label + " needs a start time.");
             }
             if (!lengthOk) {
-                out.add(l + " needs a lesson length.");
+                out.add(label + " needs a lesson length.");
             }
-            if (t.startTime() != null && lengthOk) {
-                if (t.endTime() == null && !t.startTime().isBefore(Slots.DEFAULT_END)) {
-                    out.add(l + " needs an end time.");
-                } else if (t.endTime() != null && !t.endTime().isAfter(t.startTime())) {
-                    out.add(l + " ends before it starts.");
-                } else if (slots(t).isEmpty()) {
-                    out.add(l + " is too short for one " + t.lessonMinutes() + "-minute lesson.");
+            if (template.startTime() != null && lengthOk) {
+                if (template.endTime() == null && !template.startTime().isBefore(Slots.DEFAULT_END)) {
+                    out.add(label + " needs an end time.");
+                } else if (template.endTime() != null && !template.endTime().isAfter(template.startTime())) {
+                    out.add(label + " ends before it starts.");
+                } else if (slots(template).isEmpty()) {
+                    out.add(label + " is too short for one " + template.lessonMinutes() + "-minute lesson.");
                 }
             }
-            if (t.days().isEmpty()) {
-                out.add(l + " has no days selected. Pick at least one day.");
+            if (template.days().isEmpty()) {
+                out.add(label + " has no days selected. Pick at least one day.");
             }
-            if (t.priceMinor() == null || t.priceMinor() < 0) {
-                out.add(l + " needs a price.");
-            } else if (t.priceMinor() > MAX_PRICE_MINOR) {
-                out.add(l + "’s price must be under $10,000.");
+            if (template.priceMinor() == null || template.priceMinor() < 0) {
+                out.add(label + " needs a price.");
+            } else if (template.priceMinor() > MAX_PRICE_MINOR) {
+                out.add(label + "’s price must be under $10,000.");
             }
-            if (t.maxSkaters() == null || t.maxSkaters() < 1 || t.maxSkaters() > MAX_SKATERS) {
-                out.add(l + " can have 1 or " + MAX_SKATERS + " skaters per lesson.");
+            if (template.maxSkaters() == null || template.maxSkaters() < 1 || template.maxSkaters() > MAX_SKATERS) {
+                out.add(label + " can have 1 or " + MAX_SKATERS + " skaters per lesson.");
             }
-            if (t.iceType() == null) {
-                out.add(l + " has no ice type. Pick one.");
+            if (template.iceType() == null) {
+                out.add(label + " has no ice type. Pick one.");
             }
-            if (timesValid(t) && !t.days().isEmpty() && t.days().stream().allMatch(d -> runs(t, d).isEmpty())) {
-                out.add("Every time in " + l + " is switched off. Switch some back on, or delete the block.");
+            if (timesValid(template) && !template.days().isEmpty()
+                    && template.days().stream().allMatch(day -> runs(template, day).isEmpty())) {
+                out.add("Every time in " + label + " is switched off. Switch some back on, or delete the block.");
             }
         }
         out.addAll(overlaps(templates));
@@ -108,16 +109,18 @@ public final class ScheduleRules {
     private static List<String> overlaps(List<BlockTemplate> templates) {
         List<String> out = new ArrayList<>();
         for (DayOfWeek day : WEEK) {
-            for (int i = 0; i < templates.size(); i++) {
-                BlockTemplate a = templates.get(i);
-                if (!timesValid(a) || !a.days().contains(day)) {
+            for (int index = 0; index < templates.size(); index++) {
+                BlockTemplate block = templates.get(index);
+                if (!timesValid(block) || !block.days().contains(day)) {
                     continue;
                 }
-                for (int j = i + 1; j < templates.size(); j++) {
-                    BlockTemplate b = templates.get(j);
-                    if (timesValid(b) && b.days().contains(day) && overlap(runs(a, day), runs(b, day))) {
-                        out.add(dayName(day) + ": " + a.label() + " (" + range(a.startTime(), a.effectiveEnd()) + ") and "
-                                + b.label() + " (" + range(b.startTime(), b.effectiveEnd()) + ") overlap in time.");
+                for (int laterIndex = index + 1; laterIndex < templates.size(); laterIndex++) {
+                    BlockTemplate laterBlock = templates.get(laterIndex);
+                    if (timesValid(laterBlock) && laterBlock.days().contains(day)
+                            && overlap(runs(block, day), runs(laterBlock, day))) {
+                        out.add(dayName(day) + ": " + block.label() + " (" + range(block.startTime(), block.effectiveEnd())
+                                + ") and " + laterBlock.label() + " ("
+                                + range(laterBlock.startTime(), laterBlock.effectiveEnd()) + ") overlap in time.");
                     }
                 }
             }
@@ -125,10 +128,10 @@ public final class ScheduleRules {
         return out;
     }
 
-    private static boolean overlap(List<int[]> a, List<int[]> b) {
-        for (int[] x : a) {
-            for (int[] y : b) {
-                if (x[0] < y[1] && y[0] < x[1]) {
+    private static boolean overlap(List<int[]> runs, List<int[]> otherRuns) {
+        for (int[] run : runs) {
+            for (int[] otherRun : otherRuns) {
+                if (run[0] < otherRun[1] && otherRun[0] < run[1]) {
                     return true;
                 }
             }
@@ -144,21 +147,21 @@ public final class ScheduleRules {
      */
     public static Map<DayOfWeek, List<ScheduleBlock>> blocks(List<BlockTemplate> templates) {
         Map<DayOfWeek, List<ScheduleBlock>> out = new EnumMap<>(DayOfWeek.class);
-        for (BlockTemplate t : templates) {
-            if (!timesValid(t)) {
+        for (BlockTemplate template : templates) {
+            if (!timesValid(template)) {
                 continue;
             }
-            String name = t.name().trim().isEmpty() ? null : t.name().trim();
-            for (DayOfWeek d : t.days()) {
-                for (int[] r : runs(t, d)) {
-                    out.computeIfAbsent(d, k -> new ArrayList<>()).add(new ScheduleBlock(t.seq(), name,
-                            Slots.time(r[0]), Slots.time(r[1]), t.lessonMinutes(),
-                            t.priceMinor() == null ? 0 : t.priceMinor(), 0,
-                            t.maxSkaters() == null ? 1 : t.maxSkaters(), t.iceType()));
+            String name = template.name().trim().isEmpty() ? null : template.name().trim();
+            for (DayOfWeek day : template.days()) {
+                for (int[] run : runs(template, day)) {
+                    out.computeIfAbsent(day, ignored -> new ArrayList<>()).add(new ScheduleBlock(template.seq(), name,
+                            Slots.time(run[0]), Slots.time(run[1]), template.lessonMinutes(),
+                            template.priceMinor() == null ? 0 : template.priceMinor(), 0,
+                            template.maxSkaters() == null ? 1 : template.maxSkaters(), template.iceType()));
                 }
             }
         }
-        out.values().forEach(l -> l.sort(Comparator.comparing(ScheduleBlock::startTime)));
+        out.values().forEach(dayBlocks -> dayBlocks.sort(Comparator.comparing(ScheduleBlock::startTime)));
         return out;
     }
 
@@ -180,10 +183,10 @@ public final class ScheduleRules {
     /** The templates the editor shows for a stored schedule, ordered by {@code seq}. See the class note. */
     public static List<BlockTemplate> fromWeekly(WeeklySchedule weekly) {
         Map<Integer, Map<DayOfWeek, List<ScheduleBlock>>> bySeq = new TreeMap<>();
-        for (DayOfWeek d : WEEK) {
-            for (ScheduleBlock b : weekly.blocksOn(d)) {
-                bySeq.computeIfAbsent(b.seq(), k -> new EnumMap<>(DayOfWeek.class))
-                        .computeIfAbsent(d, k -> new ArrayList<>()).add(b);
+        for (DayOfWeek day : WEEK) {
+            for (ScheduleBlock block : weekly.blocksOn(day)) {
+                bySeq.computeIfAbsent(block.seq(), ignored -> new EnumMap<>(DayOfWeek.class))
+                        .computeIfAbsent(day, ignored -> new ArrayList<>()).add(block);
             }
         }
         List<BlockTemplate> out = new ArrayList<>();
@@ -192,21 +195,21 @@ public final class ScheduleRules {
             LocalTime start = LocalTime.MAX;
             LocalTime end = LocalTime.MIN;
             for (List<ScheduleBlock> bs : days.values()) {
-                for (ScheduleBlock b : bs) {
-                    start = b.startTime().isBefore(start) ? b.startTime() : start;
-                    end = b.endTime().isAfter(end) ? b.endTime() : end;
+                for (ScheduleBlock block : bs) {
+                    start = block.startTime().isBefore(start) ? block.startTime() : start;
+                    end = block.endTime().isAfter(end) ? block.endTime() : end;
                 }
             }
             List<LocalTime> all = Slots.expand(start, end, first.lessonMinutes());
             Map<DayOfWeek, Set<LocalTime>> off = new EnumMap<>(DayOfWeek.class);
-            days.forEach((d, bs) -> {
-                Set<LocalTime> o = new HashSet<>();
-                for (LocalTime s : all) {
-                    if (bs.stream().noneMatch(b -> !s.isBefore(b.startTime()) && s.isBefore(b.endTime()))) {
-                        o.add(s);
+            days.forEach((day, bs) -> {
+                Set<LocalTime> dayOff = new HashSet<>();
+                for (LocalTime slot : all) {
+                    if (bs.stream().noneMatch(block -> !slot.isBefore(block.startTime()) && slot.isBefore(block.endTime()))) {
+                        dayOff.add(slot);
                     }
                 }
-                off.put(d, o);
+                off.put(day, dayOff);
             });
             out.add(new BlockTemplate(seq, first.blockName() == null ? "" : first.blockName(), start, end,
                     first.lessonMinutes(), first.priceMinor(), first.maxSkaters(), first.iceType(),
@@ -223,56 +226,57 @@ public final class ScheduleRules {
     // ---------------------------------------------------------------- wording
 
     /** {@code 6–11:30 AM}, {@code 10 AM–5 PM}: the first meridiem is dropped when both match. */
-    public static String range(LocalTime a, LocalTime b) {
-        String ma = meridiem(a);
-        String mb = meridiem(b);
-        return ma.equals(mb) ? clock(a) + "–" + clock(b) + " " + mb : clock(a) + " " + ma + "–" + clock(b) + " " + mb;
+    public static String range(LocalTime from, LocalTime to) {
+        String ma = meridiem(from);
+        String mb = meridiem(to);
+        return ma.equals(mb) ? clock(from) + "–" + clock(to) + " " + mb : clock(from) + " " + ma + "–" + clock(to) + " " + mb;
     }
 
-    private static String clock(LocalTime t) {
-        int h = t.getHour() % 12 == 0 ? 12 : t.getHour() % 12;
-        return t.getMinute() == 0 ? Integer.toString(h) : h + ":" + String.format("%02d", t.getMinute());
+    private static String clock(LocalTime time) {
+        int hour = time.getHour() % 12 == 0 ? 12 : time.getHour() % 12;
+        return time.getMinute() == 0 ? Integer.toString(hour) : hour + ":" + String.format("%02d", time.getMinute());
     }
 
-    private static String meridiem(LocalTime t) {
-        return t.getHour() < 12 ? "AM" : "PM";
+    private static String meridiem(LocalTime time) {
+        return time.getHour() < 12 ? "AM" : "PM";
     }
 
-    private static String dayName(DayOfWeek d) {
-        return d.getDisplayName(TextStyle.FULL, Locale.US);
+    private static String dayName(DayOfWeek day) {
+        return day.getDisplayName(TextStyle.FULL, Locale.US);
     }
 
     // ---------------------------------------------------------------- helpers
 
-    private static boolean timesValid(BlockTemplate t) {
-        if (t.startTime() == null || t.lessonMinutes() == null || !LESSON_LENGTHS.contains(t.lessonMinutes())) {
+    private static boolean timesValid(BlockTemplate template) {
+        if (template.startTime() == null || template.lessonMinutes() == null
+                || !LESSON_LENGTHS.contains(template.lessonMinutes())) {
             return false;
         }
-        if (t.endTime() != null && !t.endTime().isAfter(t.startTime())) {
+        if (template.endTime() != null && !template.endTime().isAfter(template.startTime())) {
             return false;
         }
-        return !slots(t).isEmpty();
+        return !slots(template).isEmpty();
     }
 
-    private static List<LocalTime> slots(BlockTemplate t) {
-        return Slots.expand(t.startTime(), t.effectiveEnd(), t.lessonMinutes());
+    private static List<LocalTime> slots(BlockTemplate template) {
+        return Slots.expand(template.startTime(), template.effectiveEnd(), template.lessonMinutes());
     }
 
     /** Contiguous runs of the slots left on, as {start, end} minutes. */
-    private static List<int[]> runs(BlockTemplate t, DayOfWeek day) {
+    private static List<int[]> runs(BlockTemplate template, DayOfWeek day) {
         List<int[]> out = new ArrayList<>();
-        int len = t.lessonMinutes();
+        int len = template.lessonMinutes();
         int[] cur = null;
-        for (LocalTime s : slots(t)) {
-            if (t.isOff(day, s)) {
+        for (LocalTime slot : slots(template)) {
+            if (template.isOff(day, slot)) {
                 cur = null;
                 continue;
             }
-            int m = Slots.minutes(s);
-            if (cur != null && cur[1] == m) {
-                cur[1] = m + len;
+            int minutes = Slots.minutes(slot);
+            if (cur != null && cur[1] == minutes) {
+                cur[1] = minutes + len;
             } else {
-                cur = new int[] {m, m + len};
+                cur = new int[] {minutes, minutes + len};
                 out.add(cur);
             }
         }

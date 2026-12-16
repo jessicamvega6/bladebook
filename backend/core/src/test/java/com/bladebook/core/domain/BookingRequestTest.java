@@ -22,13 +22,13 @@ class BookingRequestTest {
 
     @Test
     void picksAreParsedSortedAndDuplicatesDropped() {
-        BookingRequest r = BookingRequest.parse("coach-1", "ava-1", KEY,
+        BookingRequest request = BookingRequest.parse("coach-1", "ava-1", KEY,
                 List.of(pick("2026-11-18", "16:30"), pick("2026-11-16", "06:00"), pick("2026-11-18", "16:30")));
-        assertThat(r.picks()).containsExactly(
+        assertThat(request.picks()).containsExactly(
                 new BookingRequest.Pick(LocalDate.of(2026, 11, 16), LocalTime.of(6, 0)),
                 new BookingRequest.Pick(LocalDate.of(2026, 11, 18), LocalTime.of(16, 30)));
-        assertThat(r.idempotencyKey()).isEqualTo(KEY);
-        assertThat(r.dates()).containsExactly(LocalDate.of(2026, 11, 16), LocalDate.of(2026, 11, 18));
+        assertThat(request.idempotencyKey()).isEqualTo(KEY);
+        assertThat(request.dates()).containsExactly(LocalDate.of(2026, 11, 16), LocalDate.of(2026, 11, 18));
     }
 
     @Test
@@ -42,9 +42,9 @@ class BookingRequestTest {
     @Test
     void atMostFiftyPicks() {
         List<BookingRequest.PickInput> many = new ArrayList<>();
-        LocalDate d = LocalDate.of(2026, 11, 16);
-        for (int i = 0; i < 51; i++) {
-            many.add(pick(d.plusDays(i).toString(), "06:00"));
+        LocalDate first = LocalDate.of(2026, 11, 16);
+        for (int day = 0; day < 51; day++) {
+            many.add(pick(first.plusDays(day).toString(), "06:00"));
         }
         assertThatThrownBy(() -> BookingRequest.parse("coach-1", "ava-1", KEY, many))
                 .isInstanceOf(DomainException.class).hasMessage("Book up to 50 lessons at a time.");
@@ -77,28 +77,29 @@ class BookingRequestTest {
 
     @Test
     void aRepeatingPickBooksItsWeekdayEveryNWeeksUpToTheEndDate() {
-        BookingRequest r = repeating(2, "2026-12-14", new PickInput("2026-11-16", "06:00"));
-        assertThat(r.occurrences()).extracting(o -> o.date().toString())
+        BookingRequest request = repeating(2, "2026-12-14", new PickInput("2026-11-16", "06:00"));
+        assertThat(request.occurrences()).extracting(occurrence -> occurrence.date().toString())
                 .containsExactly("2026-11-16", "2026-11-30", "2026-12-14");
-        assertThat(r.occurrences()).allMatch(o -> o.intervalWeeks() == 2 && o.recurrenceId().equals(r.occurrences().get(0).recurrenceId()));
+        assertThat(request.occurrences()).allMatch(occurrence -> occurrence.intervalWeeks() == 2
+                && occurrence.recurrenceId().equals(request.occurrences().get(0).recurrenceId()));
     }
 
     @Test
     void eachWeekdayAndTimeIsItsOwnSeriesAndTheIdFollowsTheKey() {
-        BookingRequest r = repeating(1, "2026-11-25", new PickInput("2026-11-16", "06:00"), new PickInput("2026-11-18", "16:00"));
-        assertThat(r.occurrences()).hasSize(4);
-        assertThat(r.occurrences().stream().map(BookingRequest.Occurrence::recurrenceId).distinct()).hasSize(2);
+        BookingRequest request = repeating(1, "2026-11-25", new PickInput("2026-11-16", "06:00"), new PickInput("2026-11-18", "16:00"));
+        assertThat(request.occurrences()).hasSize(4);
+        assertThat(request.occurrences().stream().map(BookingRequest.Occurrence::recurrenceId).distinct()).hasSize(2);
         BookingRequest again = repeating(1, "2026-11-25", new PickInput("2026-11-16", "06:00"));
-        assertThat(again.occurrences().get(0).recurrenceId()).isEqualTo(r.occurrences().get(0).recurrenceId());
+        assertThat(again.occurrences().get(0).recurrenceId()).isEqualTo(request.occurrences().get(0).recurrenceId());
         BookingRequest otherKey = BookingRequest.parse("coach", "ava", "key-87654321", List.of(new PickInput("2026-11-16", "06:00")), true, 1, "2026-11-25");
-        assertThat(otherKey.occurrences().get(0).recurrenceId()).isNotEqualTo(r.occurrences().get(0).recurrenceId());
+        assertThat(otherKey.occurrences().get(0).recurrenceId()).isNotEqualTo(request.occurrences().get(0).recurrenceId());
     }
 
     @Test
     void withoutRepeatEachPickIsOneDateWithNoSeries() {
-        BookingRequest r = BookingRequest.parse("coach", "ava", "key-12345678", List.of(new PickInput("2026-11-16", "06:00")), false, 1, "2027-01-01");
-        assertThat(r.repeat()).isNull();
-        assertThat(r.occurrences()).singleElement().satisfies(o -> assertThat(o.recurrenceId()).isNull());
+        BookingRequest request = BookingRequest.parse("coach", "ava", "key-12345678", List.of(new PickInput("2026-11-16", "06:00")), false, 1, "2027-01-01");
+        assertThat(request.repeat()).isNull();
+        assertThat(request.occurrences()).singleElement().satisfies(occurrence -> assertThat(occurrence.recurrenceId()).isNull());
     }
 
     @Test
@@ -116,8 +117,8 @@ class BookingRequestTest {
     @Test
     void atMostThreeHundredDates() {
         PickInput[] seven = new PickInput[7];
-        for (int i = 0; i < 7; i++) {
-            seven[i] = new PickInput(java.time.LocalDate.of(2026, 11, 16).plusDays(i).toString(), "06:00");
+        for (int day = 0; day < 7; day++) {
+            seven[day] = new PickInput(java.time.LocalDate.of(2026, 11, 16).plusDays(day).toString(), "06:00");
         }
         assertThatThrownBy(() -> repeating(1, "2027-11-16", seven)).hasMessage("That’s more than 300 lessons. Pick an earlier end date.");
     }

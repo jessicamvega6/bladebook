@@ -30,20 +30,20 @@ public final class LinkToken {
     public static String hash(String token) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 is missing", e);
+        } catch (NoSuchAlgorithmException error) {
+            throw new IllegalStateException("SHA-256 is missing", error);
         }
     }
 
     /** The hash of a token from a request, or {@code null} if there's no usable token. */
     public static String hashOrNull(String token) {
-        String t = token == null ? "" : token.trim();
-        return t.isEmpty() || t.length() > MAX_LENGTH ? null : hash(t);
+        String trimmed = token == null ? "" : token.trim();
+        return trimmed.isEmpty() || trimmed.length() > MAX_LENGTH ? null : hash(trimmed);
     }
 
     /** Compares two hashes in constant time; a missing one never matches. */
-    public static boolean same(String a, String b) {
-        return a != null && b != null
-                && MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
+    public static boolean same(String hash, String otherHash) {
+        return hash != null && otherHash != null
+                && MessageDigest.isEqual(hash.getBytes(StandardCharsets.UTF_8), otherHash.getBytes(StandardCharsets.UTF_8));
     }
 }

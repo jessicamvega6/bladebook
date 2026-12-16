@@ -50,11 +50,11 @@ public record LessonTime(LocalDate lessonDate, LocalTime startTime, Instant star
     }
 
     /** The same lesson as the schedule would make it: length, price, fee, currency, notice, skaters, block, ice. */
-    public boolean sameStamps(LessonTime o) {
-        return durationMinutes == o.durationMinutes && priceMinor == o.priceMinor
-                && missedLessonFeeMinor == o.missedLessonFeeMinor && requiredNoticeHours == o.requiredNoticeHours
-                && maxSkaters == o.maxSkaters && blockSeq == o.blockSeq && iceType == o.iceType
-                && Objects.equals(currency, o.currency) && Objects.equals(startsAtUtc, o.startsAtUtc);
+    public boolean sameStamps(LessonTime other) {
+        return durationMinutes == other.durationMinutes && priceMinor == other.priceMinor
+                && missedLessonFeeMinor == other.missedLessonFeeMinor && requiredNoticeHours == other.requiredNoticeHours
+                && maxSkaters == other.maxSkaters && blockSeq == other.blockSeq && iceType == other.iceType
+                && Objects.equals(currency, other.currency) && Objects.equals(startsAtUtc, other.startsAtUtc);
     }
 
     /**

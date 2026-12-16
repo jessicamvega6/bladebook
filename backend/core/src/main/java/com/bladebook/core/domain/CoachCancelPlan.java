@@ -32,7 +32,7 @@ public record CoachCancelPlan(List<Cancel> cancels, List<LessonTime> holdOpen, i
 
         /** Booked seats get a line; an unanswered invitation is removed with no record (S11). */
         public List<Seat> bookedSeats() {
-            return seats.stream().filter(s -> s.seatStatus() == Seat.Status.BOOKED).toList();
+            return seats.stream().filter(seat -> seat.seatStatus() == Seat.Status.BOOKED).toList();
         }
     }
 
@@ -43,33 +43,34 @@ public record CoachCancelPlan(List<Cancel> cancels, List<LessonTime> holdOpen, i
 
     public static CoachCancelPlan of(CoachCancelRequest request, List<LessonTime> times, List<Seat> seats, Instant now) {
         Map<String, List<Seat>> byTime = new HashMap<>();
-        for (Seat s : seats) {
-            byTime.computeIfAbsent(LessonTime.key(s.lessonDate(), s.startTime()), k -> new ArrayList<>()).add(s);
+        for (Seat seat : seats) {
+            byTime.computeIfAbsent(LessonTime.key(seat.lessonDate(), seat.startTime()), ignored -> new ArrayList<>())
+                    .add(seat);
         }
         List<Cancel> cancels = new ArrayList<>();
         List<LessonTime> holdOpen = new ArrayList<>();
         int skipped = 0;
         if (request.scope() == ChangeBatch.Source.WEEK) {
-            for (LessonTime t : times) {
-                if (t.lessonDate().isBefore(request.first()) || t.lessonDate().isAfter(request.last())) {
+            for (LessonTime time : times) {
+                if (time.lessonDate().isBefore(request.first()) || time.lessonDate().isAfter(request.last())) {
                     continue;
                 }
-                List<Seat> in = byTime.getOrDefault(t.key(), List.of());
-                if (cancellable(t, in, now)) {
-                    cancels.add(new Cancel(t, in, AfterCancel.HOLD));
-                } else if (t.lessonStatus() == LessonTime.Status.OPEN && t.startsAtUtc().isAfter(now)) {
-                    holdOpen.add(t);
+                List<Seat> in = byTime.getOrDefault(time.key(), List.of());
+                if (cancellable(time, in, now)) {
+                    cancels.add(new Cancel(time, in, AfterCancel.HOLD));
+                } else if (time.lessonStatus() == LessonTime.Status.OPEN && time.startsAtUtc().isAfter(now)) {
+                    holdOpen.add(time);
                 }
             }
             return new CoachCancelPlan(cancels, holdOpen, 0);
         }
         Map<String, LessonTime> byKey = new HashMap<>();
-        times.forEach(t -> byKey.put(t.key(), t));
-        for (CoachCancelRequest.Pick p : request.picks()) {
-            LessonTime t = byKey.get(LessonTime.key(p.date(), p.startTime()));
-            List<Seat> in = t == null ? List.of() : byTime.getOrDefault(t.key(), List.of());
-            if (t != null && cancellable(t, in, now)) {
-                cancels.add(new Cancel(t, in, p.after()));
+        times.forEach(time -> byKey.put(time.key(), time));
+        for (CoachCancelRequest.Pick pick : request.picks()) {
+            LessonTime time = byKey.get(LessonTime.key(pick.date(), pick.startTime()));
+            List<Seat> in = time == null ? List.of() : byTime.getOrDefault(time.key(), List.of());
+            if (time != null && cancellable(time, in, now)) {
+                cancels.add(new Cancel(time, in, pick.after()));
             } else {
                 skipped++;
             }
@@ -78,9 +79,10 @@ public record CoachCancelPlan(List<Cancel> cancels, List<LessonTime> holdOpen, i
     }
 
     /** Booked, not started, someone in it, and nobody checked in or marked a no-show. */
-    static boolean cancellable(LessonTime t, List<Seat> seats, Instant now) {
-        return t.lessonStatus() == LessonTime.Status.BOOKED && t.startsAtUtc().isAfter(now) && !seats.isEmpty()
-                && seats.stream().noneMatch(s -> s.seatStatus() == Seat.Status.CHECKED_IN || s.seatStatus() == Seat.Status.NO_SHOW);
+    static boolean cancellable(LessonTime time, List<Seat> seats, Instant now) {
+        return time.lessonStatus() == LessonTime.Status.BOOKED && time.startsAtUtc().isAfter(now) && !seats.isEmpty()
+                && seats.stream().noneMatch(seat -> seat.seatStatus() == Seat.Status.CHECKED_IN
+                        || seat.seatStatus() == Seat.Status.NO_SHOW);
     }
 
     public boolean isEmpty() {
@@ -90,12 +92,12 @@ public record CoachCancelPlan(List<Cancel> cancels, List<LessonTime> holdOpen, i
     /** The families with a booked seat cancelled: each gets one email. */
     public Set<String> clientIds() {
         Set<String> out = new LinkedHashSet<>();
-        cancels.forEach(c -> c.bookedSeats().forEach(s -> out.add(s.clientId())));
+        cancels.forEach(cancel -> cancel.bookedSeats().forEach(seat -> out.add(seat.clientId())));
         return out;
     }
 
     public int heldCount() {
-        return (int) cancels.stream().filter(c -> c.after() == AfterCancel.HOLD).count() + holdOpen.size();
+        return (int) cancels.stream().filter(cancel -> cancel.after() == AfterCancel.HOLD).count() + holdOpen.size();
     }
 
     public LocalDate firstDate() {
@@ -108,8 +110,8 @@ public record CoachCancelPlan(List<Cancel> cancels, List<LessonTime> holdOpen, i
 
     private List<LocalDate> dates() {
         List<LocalDate> out = new ArrayList<>();
-        cancels.forEach(c -> out.add(c.time().lessonDate()));
-        holdOpen.forEach(t -> out.add(t.lessonDate()));
+        cancels.forEach(cancel -> out.add(cancel.time().lessonDate()));
+        holdOpen.forEach(time -> out.add(time.lessonDate()));
         return out;
     }
 }

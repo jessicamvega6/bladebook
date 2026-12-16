@@ -62,17 +62,17 @@ public final class RegistrationRules {
 
         List<NewSkater> skaters = new ArrayList<>();
         int links = 0;
-        for (int i = 0; i < asked.size(); i++) {
-            SkaterRequest s = asked.get(i);
-            String name = rel == ClientRelationship.SELF ? first + " " + last : skaterName(i, s.name());
-            SkatingOrg org = SkatingOrg.parse(s.skatingOrg());
+        for (int index = 0; index < asked.size(); index++) {
+            SkaterRequest skater = asked.get(index);
+            String name = rel == ClientRelationship.SELF ? first + " " + last : skaterName(index, skater.name());
+            SkatingOrg org = SkatingOrg.parse(skater.skatingOrg());
             String number;
             try {
-                number = numbers.clean(org, s.registrationNumber());
-            } catch (DomainException e) {
-                throw DomainException.invalid("skaters." + i + "." + e.field(), e.getMessage());
+                number = numbers.clean(org, skater.registrationNumber());
+            } catch (DomainException error) {
+                throw DomainException.invalid("skaters." + index + "." + error.field(), error.getMessage());
             }
-            List<CoachCode> joins = skaterCoaches(i, name, s.coachCodes(), codes);
+            List<CoachCode> joins = skaterCoaches(index, name, skater.coachCodes(), codes);
             links += joins.size();
             skaters.add(new NewSkater(name, rel == ClientRelationship.GUARDIAN, org, number, joins));
         }
@@ -90,8 +90,8 @@ public final class RegistrationRules {
 
     private static List<CoachCode> codes(List<String> typed) {
         Set<CoachCode> codes = new LinkedHashSet<>();
-        for (String t : typed == null ? List.<String>of() : typed) {
-            codes.add(code(t));
+        for (String typedCode : typed == null ? List.<String>of() : typed) {
+            codes.add(code(typedCode));
         }
         if (codes.isEmpty()) {
             throw DomainException.invalid("coachCodes", "Enter your coach’s code.");
@@ -106,41 +106,41 @@ public final class RegistrationRules {
     public static CoachCode code(String typed) {
         try {
             return CoachCode.parse(typed);
-        } catch (DomainException e) {
+        } catch (DomainException error) {
             throw DomainException.invalid("coachCodes", NO_SUCH_COACH);
         }
     }
 
-    private static String skaterName(int i, String typed) {
-        return skaterName("skaters." + i + ".name", typed);
+    private static String skaterName(int index, String typed) {
+        return skaterName("skaters." + index + ".name", typed);
     }
 
     /** A skater's full name: trimmed, present, at most 80 characters, no control characters. */
     public static String skaterName(String field, String typed) {
-        String v = typed == null ? "" : typed.trim();
-        if (v.isEmpty()) {
+        String trimmed = typed == null ? "" : typed.trim();
+        if (trimmed.isEmpty()) {
             throw DomainException.invalid(field, "Enter the skater’s full name.");
         }
-        if (v.length() > MAX_SKATER_NAME) {
+        if (trimmed.length() > MAX_SKATER_NAME) {
             throw DomainException.invalid(field, "Keep the name to " + MAX_SKATER_NAME + " characters.");
         }
-        if (v.chars().anyMatch(Character::isISOControl)) {
+        if (trimmed.chars().anyMatch(Character::isISOControl)) {
             throw DomainException.invalid(field, "The name has a character it can't hold.");
         }
-        return v;
+        return trimmed;
     }
 
-    private static List<CoachCode> skaterCoaches(int i, String name, List<String> typed, List<CoachCode> signUp) {
+    private static List<CoachCode> skaterCoaches(int index, String name, List<String> typed, List<CoachCode> signUp) {
         Set<CoachCode> joins = new LinkedHashSet<>();
-        for (String t : typed == null ? List.<String>of() : typed) {
-            CoachCode c = code(t);
-            if (!signUp.contains(c)) {
-                throw DomainException.invalid("skaters." + i + ".coachCodes", "Pick coaches from the codes you entered.");
+        for (String typedCode : typed == null ? List.<String>of() : typed) {
+            CoachCode coachCode = code(typedCode);
+            if (!signUp.contains(coachCode)) {
+                throw DomainException.invalid("skaters." + index + ".coachCodes", "Pick coaches from the codes you entered.");
             }
-            joins.add(c);
+            joins.add(coachCode);
         }
         if (joins.isEmpty()) {
-            throw DomainException.invalid("skaters." + i + ".coachCodes", "Pick at least one coach for " + name + ".");
+            throw DomainException.invalid("skaters." + index + ".coachCodes", "Pick at least one coach for " + name + ".");
         }
         return new ArrayList<>(joins);
     }

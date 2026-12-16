@@ -13,8 +13,8 @@ class NewSkaterTest {
     @Test
     void itsCoachesAreACopy() {
         List<CoachCode> codes = new ArrayList<>(List.of(CoachCode.parse("7K2QM9XT")));
-        NewSkater s = new NewSkater("Ava Park", true, SkatingOrg.USFS, "1234567", codes);
+        NewSkater skater = new NewSkater("Ava Park", true, SkatingOrg.USFS, "1234567", codes);
         codes.clear();
-        assertThat(s.coachCodes()).hasSize(1);
+        assertThat(skater.coachCodes()).hasSize(1);
     }
 }

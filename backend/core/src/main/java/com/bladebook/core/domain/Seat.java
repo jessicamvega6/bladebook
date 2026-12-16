@@ -86,9 +86,9 @@ public record Seat(String coachId, LocalDate lessonDate, LocalTime startTime, St
                 recurrenceId == null ? 0 : intervalWeeks);
     }
 
-    public Seat withShare(Share s) {
+    public Seat withShare(Share share) {
         return new Seat(coachId, lessonDate, startTime, studentId, clientId, studentName, seatStatus, startsAtUtc, coachTz,
-                durationMinutes, joinedAt, idempotencyKey, recurrenceId, bookedIntervalWeeks, s);
+                durationMinutes, joinedAt, idempotencyKey, recurrenceId, bookedIntervalWeeks, share);
     }
 
     /**

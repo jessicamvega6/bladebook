@@ -20,12 +20,12 @@ class WeeklyScheduleTest {
         monday.add(new ScheduleBlock(1, null, LocalTime.of(6, 0), LocalTime.of(7, 0), 30, 0, 0, 1, IceType.PUBLIC));
         Map<DayOfWeek, List<ScheduleBlock>> days = new HashMap<>();
         days.put(DayOfWeek.MONDAY, monday);
-        WeeklySchedule w = new WeeklySchedule(days, 1);
+        WeeklySchedule schedule = new WeeklySchedule(days, 1);
         monday.clear();
 
-        assertThat(w.blocksOn(DayOfWeek.MONDAY)).hasSize(1);
-        assertThat(w.blocksOn(DayOfWeek.TUESDAY)).isEmpty();
-        assertThat(w.isEmpty()).isFalse();
+        assertThat(schedule.blocksOn(DayOfWeek.MONDAY)).hasSize(1);
+        assertThat(schedule.blocksOn(DayOfWeek.TUESDAY)).isEmpty();
+        assertThat(schedule.isEmpty()).isFalse();
         assertThat(new WeeklySchedule(Map.of(DayOfWeek.MONDAY, List.of()), 1).isEmpty()).isTrue();
     }
 }
