@@ -1,7 +1,7 @@
 package com.bladebook.core.service;
 
-import com.bladebook.core.data.AccessLog;
-import com.bladebook.core.data.AccessLogCapture;
+import com.bladebook.core.accesslog.AccessLog;
+import com.bladebook.core.accesslog.AccessLogCapture;
 
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.domain.DomainException;

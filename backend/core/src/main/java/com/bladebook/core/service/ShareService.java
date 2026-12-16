@@ -1,6 +1,6 @@
 package com.bladebook.core.service;
 
-import com.bladebook.core.data.AccessLog;
+import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.data.BookingRepository;
 import com.bladebook.core.data.CancellationRepository;
 import com.bladebook.core.data.ClientContext;

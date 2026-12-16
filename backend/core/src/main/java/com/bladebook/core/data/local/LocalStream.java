@@ -1,4 +1,4 @@
-package com.bladebook.core.data;
+package com.bladebook.core.data.local;
 
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -54,7 +54,7 @@ public final class LocalStream implements DynamoDbClient {
     private final ThreadLocal<Set<Key>> written = ThreadLocal.withInitial(LinkedHashSet::new);
     private volatile boolean on;
 
-    LocalStream(DynamoDbClient db) {
+    public LocalStream(DynamoDbClient db) {
         this.db = db;
     }
 

@@ -1,4 +1,4 @@
-package com.bladebook.core.data;
+package com.bladebook.core.accesslog;
 
 import java.time.Clock;
 import java.util.ArrayList;

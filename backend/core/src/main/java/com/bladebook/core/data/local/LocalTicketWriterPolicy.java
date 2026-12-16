@@ -1,5 +1,6 @@
-package com.bladebook.core.data;
+package com.bladebook.core.data.local;
 
+import com.bladebook.core.data.SupportRepository;
 import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -16,11 +17,11 @@ import java.util.Map;
  * {@link SupportRepository#ATTRIBUTES} only, returning nothing. Every other call, reads included, isn't overridden, so
  * the SDK's default refuses it.
  */
-final class LocalTicketWriterPolicy implements DynamoDbClient {
+public final class LocalTicketWriterPolicy implements DynamoDbClient {
 
     private final DynamoDbClient db;
 
-    LocalTicketWriterPolicy(DynamoDbClient db) {
+    public LocalTicketWriterPolicy(DynamoDbClient db) {
         this.db = db;
     }
 
