@@ -44,22 +44,22 @@ class FamilyRepositoryTest {
 
         ClientContext family = FamilyTestData.register(f, List.of(ava, jack), dana, ben);
 
-        FamilyAccount a = families.account(family).orElseThrow();
-        assertThat(a.profile().fullName()).isEqualTo("Sarah Park");
-        assertThat(a.skaters()).containsExactlyInAnyOrder(ava, jack);
-        assertThat(a.links()).hasSize(4).allSatisfy(l -> {
-            assertThat(l.status()).isEqualTo(StudentStatus.PENDING);
-            assertThat(l.coachFirstName()).isEqualTo("Dana");
+        FamilyAccount account = families.account(family).orElseThrow();
+        assertThat(account.profile().fullName()).isEqualTo("Sarah Park");
+        assertThat(account.skaters()).containsExactlyInAnyOrder(ava, jack);
+        assertThat(account.links()).hasSize(4).allSatisfy(link -> {
+            assertThat(link.status()).isEqualTo(StudentStatus.PENDING);
+            assertThat(link.coachFirstName()).isEqualTo("Dana");
         });
 
         List<StudentRecord> danas = students.list(dana);
         assertThat(danas).extracting(StudentRecord::studentName).containsExactlyInAnyOrder("Ava Park", "Jack Park");
-        StudentRecord r = danas.get(0);
-        assertThat(r.status()).isEqualTo(StudentStatus.PENDING);
-        assertThat(r.clientId()).isEqualTo(family.clientId());
-        assertThat(r.clientName()).isEqualTo("Sarah Park");
-        assertThat(r.clientEmail()).isEqualTo("sarah@example.com");
-        assertThat(r.signedUpAt()).isEqualTo(FamilyTestData.SIGNED_UP);
+        StudentRecord student = danas.get(0);
+        assertThat(student.status()).isEqualTo(StudentStatus.PENDING);
+        assertThat(student.clientId()).isEqualTo(family.clientId());
+        assertThat(student.clientName()).isEqualTo("Sarah Park");
+        assertThat(student.clientEmail()).isEqualTo("sarah@example.com");
+        assertThat(student.signedUpAt()).isEqualTo(FamilyTestData.SIGNED_UP);
         assertThat(students.list(ben)).hasSize(2);
     }
 
@@ -67,12 +67,12 @@ class FamilyRepositoryTest {
     void registeringTwiceIsAConflictAndWritesNothingMore() {
         Skater ava = FamilyTestData.skater("Ava Park");
         ClientContext family = FamilyTestData.register(f, List.of(ava), dana);
-        FamilyProfile p = FamilyTestData.profile(family);
+        FamilyProfile profile = FamilyTestData.profile(family);
         Skater lily = FamilyTestData.skater("Lily Park");
 
-        assertThatThrownBy(() -> families.register(family, p, List.of(lily),
-                List.of(FamilyTestData.pending(dana.coachId(), lily, p)), List.of(FamilyTestData.found(dana.coachId()))))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.reason()).isEqualTo(DomainException.Reason.CONFLICT));
+        assertThatThrownBy(() -> families.register(family, profile, List.of(lily),
+                List.of(FamilyTestData.pending(dana.coachId(), lily, profile)), List.of(FamilyTestData.found(dana.coachId()))))
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.reason()).isEqualTo(DomainException.Reason.CONFLICT));
 
         assertThat(families.account(family).orElseThrow().skaters()).containsExactly(ava);
         assertThat(students.list(dana)).hasSize(1);
@@ -100,12 +100,12 @@ class FamilyRepositoryTest {
         new SyncRepository(f.clients, f.table).setLinkStatus(family.clientId(), dana.coachId(), ava.studentId(), StudentStatus.ACTIVE);
 
         LinkedCoach approved = families.linkedCoaches(family).get(0);
-        CoachPublicProfile p = families.coachProfile(family, approved).orElseThrow();
+        CoachPublicProfile coachProfile = families.coachProfile(family, approved).orElseThrow();
 
         assertThat(approved.active()).isTrue();
-        assertThat(p.firstName()).isEqualTo("Dana");
-        assertThat(p.shownPhone()).isEqualTo("(205) 555-0142");
-        assertThat(p.shownEmail()).isNull();
+        assertThat(coachProfile.firstName()).isEqualTo("Dana");
+        assertThat(coachProfile.shownPhone()).isEqualTo("(205) 555-0142");
+        assertThat(coachProfile.shownEmail()).isNull();
     }
 
     @Test
@@ -114,48 +114,48 @@ class FamilyRepositoryTest {
 
         families.updateContact(family, "Sara", "Park-Lee", "(205) 555-0100");
 
-        FamilyProfile p = families.account(family).orElseThrow().profile();
-        assertThat(p.fullName()).isEqualTo("Sara Park-Lee");
-        assertThat(p.phone()).isEqualTo("(205) 555-0100");
-        assertThat(p.email()).isEqualTo("sarah@example.com");
+        FamilyProfile profile = families.account(family).orElseThrow().profile();
+        assertThat(profile.fullName()).isEqualTo("Sara Park-Lee");
+        assertThat(profile.phone()).isEqualTo("(205) 555-0100");
+        assertThat(profile.email()).isEqualTo("sarah@example.com");
     }
 
     @Test
     void contactDetailsNeedAnAccount() {
         assertThatThrownBy(() -> families.updateContact(new ClientContext(UUID.randomUUID().toString()), "A", "B", "2055550100"))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.reason()).isEqualTo(DomainException.Reason.NOT_FOUND));
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.reason()).isEqualTo(DomainException.Reason.NOT_FOUND));
     }
 
     @Test
     void linksReadBackAsLinks() {
         Skater ava = FamilyTestData.skater("Ava Park");
         ClientContext family = FamilyTestData.register(f, List.of(ava), dana);
-        SkaterLink l = families.account(family).orElseThrow().links().get(0);
-        assertThat(l.coachId()).isEqualTo(dana.coachId());
-        assertThat(l.studentId()).isEqualTo(ava.studentId());
-        assertThat(l.studentName()).isEqualTo("Ava Park");
+        SkaterLink link = families.account(family).orElseThrow().links().get(0);
+        assertThat(link.coachId()).isEqualTo(dana.coachId());
+        assertThat(link.studentId()).isEqualTo(ava.studentId());
+        assertThat(link.studentName()).isEqualTo("Ava Park");
     }
 
     @Test
     void eachCoachIsWrittenInItsOwnTransactionAndALaterFailureNamesTheMissedCoach() {
         Skater ava = FamilyTestData.skater("Ava Park");
         ClientContext family = new ClientContext(UUID.randomUUID().toString());
-        FamilyProfile p = FamilyTestData.profile(family);
+        FamilyProfile profile = FamilyTestData.profile(family);
         // Ava's record is already with Ben, so Ben's transaction fails; Dana's, written first, stands (I30).
         f.clients.forSetup().putItem(software.amazon.awssdk.services.dynamodb.model.PutItemRequest.builder().tableName(f.table)
-                .item(FamilyItems.studentItem(FamilyTestData.pending(ben.coachId(), ava, p))).build());
+                .item(FamilyItems.studentItem(FamilyTestData.pending(ben.coachId(), ava, profile))).build());
 
-        assertThatThrownBy(() -> families.register(family, p, List.of(ava),
-                List.of(FamilyTestData.pending(dana.coachId(), ava, p), FamilyTestData.pending(ben.coachId(), ava, p)),
+        assertThatThrownBy(() -> families.register(family, profile, List.of(ava),
+                List.of(FamilyTestData.pending(dana.coachId(), ava, profile), FamilyTestData.pending(ben.coachId(), ava, profile)),
                 List.of(FamilyTestData.found(dana.coachId()), FamilyTestData.found(ben.coachId()))))
-                .isInstanceOfSatisfying(DomainException.class, e -> {
-                    assertThat(e.reason()).isEqualTo(DomainException.Reason.CONFLICT);
-                    assertThat(e.getMessage()).contains("You’re signed up", "Coach Dana", "Profile → Add a coach");
+                .isInstanceOfSatisfying(DomainException.class, error -> {
+                    assertThat(error.reason()).isEqualTo(DomainException.Reason.CONFLICT);
+                    assertThat(error.getMessage()).contains("You’re signed up", "Coach Dana", "Profile → Add a coach");
                 });
 
-        FamilyAccount a = families.account(family).orElseThrow();
-        assertThat(a.skaters()).containsExactly(ava);
-        assertThat(a.links()).extracting(SkaterLink::coachId).containsExactly(dana.coachId());
+        FamilyAccount account = families.account(family).orElseThrow();
+        assertThat(account.skaters()).containsExactly(ava);
+        assertThat(account.links()).extracting(SkaterLink::coachId).containsExactly(dana.coachId());
         assertThat(students.list(dana)).extracting(StudentRecord::studentName).containsExactly("Ava Park");
     }
 
@@ -163,10 +163,10 @@ class FamilyRepositoryTest {
     void aRecordForACoachThatWasntResolvedIsRefusedBeforeAnythingIsWritten() {
         Skater ava = FamilyTestData.skater("Ava Park");
         ClientContext family = new ClientContext(UUID.randomUUID().toString());
-        FamilyProfile p = FamilyTestData.profile(family);
+        FamilyProfile profile = FamilyTestData.profile(family);
 
-        assertThatThrownBy(() -> families.register(family, p, List.of(ava),
-                List.of(FamilyTestData.pending(ben.coachId(), ava, p)), List.of(FamilyTestData.found(dana.coachId()))))
+        assertThatThrownBy(() -> families.register(family, profile, List.of(ava),
+                List.of(FamilyTestData.pending(ben.coachId(), ava, profile)), List.of(FamilyTestData.found(dana.coachId()))))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(families.account(family)).isEmpty();
     }

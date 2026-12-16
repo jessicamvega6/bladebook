@@ -80,13 +80,13 @@ public final class BookingRepository {
         if (!coach.active()) {
             return Optional.empty();
         }
-        Map<String, AttributeValue> m = db(ctx, coach).getItem(get(coach, "PROFILE",
+        Map<String, AttributeValue> item = db(ctx, coach).getItem(get(coach, "PROFILE",
                 List.of("firstName", "lastName", "coachTimezone", "requiredNoticeHours"))).item();
-        if (m == null || m.isEmpty()) {
+        if (item == null || item.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(new CoachClock(FamilyItems.str(m, "firstName"), FamilyItems.str(m, "lastName"),
-                FamilyItems.str(m, "coachTimezone"), Integer.parseInt(m.get("requiredNoticeHours").n())));
+        return Optional.of(new CoachClock(FamilyItems.str(item, "firstName"), FamilyItems.str(item, "lastName"),
+                FamilyItems.str(item, "coachTimezone"), Integer.parseInt(item.get("requiredNoticeHours").n())));
     }
 
     /** Lesson times from {@code from} to {@code to} inclusive, in key order: free or taken, and the price. */
@@ -95,8 +95,8 @@ public final class BookingRepository {
             return List.of();
         }
         List<AvailableTime> out = new ArrayList<>();
-        for (Map<String, AttributeValue> m : range(ctx, coach, LESSON + from, LESSON + to + "#~", TIME_FIELDS)) {
-            out.add(time(m));
+        for (Map<String, AttributeValue> item : range(ctx, coach, LESSON + from, LESSON + to + "#~", TIME_FIELDS)) {
+            out.add(time(item));
         }
         return out;
     }
@@ -112,20 +112,21 @@ public final class BookingRepository {
         }
         Map<String, String> names = names(TIME_FIELDS);
         List<String> all = new ArrayList<>(new java.util.LinkedHashSet<>(keys));
-        for (int i = 0; i < all.size(); i += 100) {
+        for (int chunkStart = 0; chunkStart < all.size(); chunkStart += 100) {
             List<Map<String, AttributeValue>> want = new ArrayList<>();
-            for (String k : all.subList(i, Math.min(all.size(), i + 100))) {
-                want.add(FamilyItems.key("COACH#" + coach.coachId(), k));
+            for (String key : all.subList(chunkStart, Math.min(all.size(), chunkStart + 100))) {
+                want.add(FamilyItems.key("COACH#" + coach.coachId(), key));
             }
             Map<String, KeysAndAttributes> request = Map.of(table, KeysAndAttributes.builder().keys(want).consistentRead(true)
                     .projectionExpression(String.join(", ", names.keySet())).expressionAttributeNames(names).build());
             while (request != null && !request.isEmpty()) {
-                BatchGetItemResponse r = db(ctx, coach).batchGetItem(BatchGetItemRequest.builder().requestItems(request).build());
-                r.responses().getOrDefault(table, List.of()).forEach(m -> {
-                    AvailableTime t = time(m);
-                    out.put(t.key(), t);
+                BatchGetItemResponse response = db(ctx, coach)
+                        .batchGetItem(BatchGetItemRequest.builder().requestItems(request).build());
+                response.responses().getOrDefault(table, List.of()).forEach(item -> {
+                    AvailableTime availableTime = time(item);
+                    out.put(availableTime.key(), availableTime);
                 });
-                request = r.hasUnprocessedKeys() && !r.unprocessedKeys().isEmpty() ? r.unprocessedKeys() : null;
+                request = response.hasUnprocessedKeys() && !response.unprocessedKeys().isEmpty() ? response.unprocessedKeys() : null;
             }
         }
         return out;
@@ -141,14 +142,14 @@ public final class BookingRepository {
         if (!coach.active()) {
             return out;
         }
-        for (Map<String, AttributeValue> m : range(ctx, coach, "SCHEDULE#TEMP#", "SCHEDULE#TEMP#~",
+        for (Map<String, AttributeValue> item : range(ctx, coach, "SCHEDULE#TEMP#", "SCHEDULE#TEMP#~",
                 List.of("tempKind", "scheduleName", "startDate", "endDate"))) {
-            LocalDate a = LocalDate.parse(FamilyItems.str(m, "startDate"));
-            LocalDate b = LocalDate.parse(FamilyItems.str(m, "endDate"));
-            if (!b.isBefore(from) && !a.isAfter(to)) {
-                String kind = FamilyItems.str(m, "tempKind");
-                String name = FamilyItems.str(m, "scheduleName");
-                out.add(new Special(kind, name == null || name.isBlank() ? ("TIME_OFF".equals(kind) ? "Time off" : "Special schedule") : name, a, b));
+            LocalDate startDate = LocalDate.parse(FamilyItems.str(item, "startDate"));
+            LocalDate endDate = LocalDate.parse(FamilyItems.str(item, "endDate"));
+            if (!endDate.isBefore(from) && !startDate.isAfter(to)) {
+                String kind = FamilyItems.str(item, "tempKind");
+                String name = FamilyItems.str(item, "scheduleName");
+                out.add(new Special(kind, name == null || name.isBlank() ? ("TIME_OFF".equals(kind) ? "Time off" : "Special schedule") : name, startDate, endDate));
             }
         }
         return out;
@@ -159,8 +160,8 @@ public final class BookingRepository {
         if (!coach.active()) {
             return Optional.empty();
         }
-        Map<String, AttributeValue> m = db(ctx, coach).getItem(get(coach, ScheduleRepository.DEFAULT, List.of("days", "scheduleVersion"))).item();
-        return m == null || m.isEmpty() ? Optional.empty() : Optional.of(ScheduleRepository.weekly(m));
+        Map<String, AttributeValue> item = db(ctx, coach).getItem(get(coach, ScheduleRepository.DEFAULT, List.of("days", "scheduleVersion"))).item();
+        return item == null || item.isEmpty() ? Optional.empty() : Optional.of(ScheduleRepository.weekly(item));
     }
 
     /** Date overrides from {@code from} to {@code to}, by date. */
@@ -169,10 +170,10 @@ public final class BookingRepository {
         if (!coach.active()) {
             return out;
         }
-        for (Map<String, AttributeValue> m : range(ctx, coach, ScheduleRepository.DATE + from, ScheduleRepository.DATE + to,
+        for (Map<String, AttributeValue> item : range(ctx, coach, ScheduleRepository.DATE + from, ScheduleRepository.DATE + to,
                 List.of("SK", "blocks"))) {
-            out.put(LocalDate.parse(m.get("SK").s().substring(ScheduleRepository.DATE.length())),
-                    m.containsKey("blocks") ? ScheduleRepository.blocks(m.get("blocks")) : List.of());
+            out.put(LocalDate.parse(item.get("SK").s().substring(ScheduleRepository.DATE.length())),
+                    item.containsKey("blocks") ? ScheduleRepository.blocks(item.get("blocks")) : List.of());
         }
         return out;
     }
@@ -239,31 +240,31 @@ public final class BookingRepository {
                     .conditionExpression("attribute_not_exists(SK)").build()).build());
             items.add(rosterCheck(skater.coachId(), partner.studentId()));
         }
-        Map<String, AttributeValue> v = new HashMap<>();
-        v.put(":open", FamilyItems.s(LessonTime.Status.OPEN.name()));
-        v.put(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()));
-        v.put(":start", FamilyItems.s(time.startsAtUtc().toString()));
-        v.put(":len", AttributeValue.fromN(Integer.toString(time.durationMinutes())));
+        Map<String, AttributeValue> values = new HashMap<>();
+        values.put(":open", FamilyItems.s(LessonTime.Status.OPEN.name()));
+        values.put(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()));
+        values.put(":start", FamilyItems.s(time.startsAtUtc().toString()));
+        values.put(":len", AttributeValue.fromN(Integer.toString(time.durationMinutes())));
         // Whole seconds: Instant text sorts by time only at the same precision as startsAtUtc's.
-        v.put(":now", FamilyItems.s(now.truncatedTo(ChronoUnit.SECONDS).toString()));
-        v.put(":places", AttributeValue.fromN(Integer.toString(places)));
-        v.put(":paying", AttributeValue.fromN(Integer.toString(order.size())));
-        v.put(":order", AttributeValue.fromL(order.stream().map(FamilyItems::s).toList()));
+        values.put(":now", FamilyItems.s(now.truncatedTo(ChronoUnit.SECONDS).toString()));
+        values.put(":places", AttributeValue.fromN(Integer.toString(places)));
+        values.put(":paying", AttributeValue.fromN(Integer.toString(order.size())));
+        values.put(":order", AttributeValue.fromL(order.stream().map(FamilyItems::s).toList()));
         // An open time holds nobody, so it has room for these places exactly when maxSkaters allows them.
         items.add(0, TransactWriteItem.builder().update(Update.builder().tableName(table)
                 .key(FamilyItems.key("COACH#" + skater.coachId(), time.key()))
                 .conditionExpression("lessonStatus = :open AND startsAtUtc = :start AND durationMinutes = :len"
                         + " AND startsAtUtc > :now AND maxSkaters >= :places")
                 .updateExpression("SET lessonStatus = :booked, seatsTaken = :places, shareCount = :paying, joinOrder = :order")
-                .expressionAttributeValues(v).build()).build());
+                .expressionAttributeValues(values).build()).build());
         items.add(1, TransactWriteItem.builder().put(Put.builder().tableName(table).item(SeatItems.item(seat))
                 .conditionExpression("attribute_not_exists(SK)").build()).build());
         try {
             db(ctx, skater.coach()).transactWriteItems(TransactWriteItemsRequest.builder().transactItems(items).build());
             return BookingOutcome.BOOKED;
-        } catch (TransactionCanceledException e) {
-            if (!e.hasCancellationReasons() || e.cancellationReasons().stream().noneMatch(r -> "ConditionalCheckFailed".equals(r.code()))) {
-                throw e;
+        } catch (TransactionCanceledException error) {
+            if (!error.hasCancellationReasons() || error.cancellationReasons().stream().noneMatch(reason -> "ConditionalCheckFailed".equals(reason.code()))) {
+                throw error;
             }
             return attribute(ctx, skater, time.lessonDate(), time.startTime(), idempotencyKey);
         }
@@ -336,11 +337,11 @@ public final class BookingRepository {
 
     /** Why a date didn't book, from the family's own seat for that skater and time, read strongly consistent. */
     public BookingOutcome attribute(ClientContext ctx, LinkedSkater skater, LocalDate date, LocalTime start, String idempotencyKey) {
-        Map<String, AttributeValue> m = db(ctx, skater.coach()).getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
+        Map<String, AttributeValue> item = db(ctx, skater.coach()).getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
                 .key(FamilyItems.key("COACH#" + skater.coachId(), Seat.key(date, start, skater.studentId())))
                 .projectionExpression("#k").expressionAttributeNames(Map.of("#k", "idempotencyKey")).build()).item();
-        boolean exists = m != null && !m.isEmpty();
-        return BookingOutcome.afterFailure(exists, exists ? FamilyItems.str(m, "idempotencyKey") : null, idempotencyKey);
+        boolean exists = item != null && !item.isEmpty();
+        return BookingOutcome.afterFailure(exists, exists ? FamilyItems.str(item, "idempotencyKey") : null, idempotencyKey);
     }
 
     // ------------------------------------------------------------- the family's seats
@@ -353,13 +354,13 @@ public final class BookingRepository {
         List<Seat> out = new ArrayList<>();
         Map<String, AttributeValue> start = null;
         do {
-            QueryResponse r = clients.clientFor(ctx).query(QueryRequest.builder().tableName(table).indexName(LocalTable.GSI1)
+            QueryResponse response = clients.clientFor(ctx).query(QueryRequest.builder().tableName(table).indexName(LocalTable.GSI1)
                     .keyConditionExpression("GSI1PK = :pk AND GSI1SK BETWEEN :a AND :b")
                     .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()),
                             ":a", FamilyItems.s(SeatItems.SEAT + from), ":b", FamilyItems.s(SeatItems.SEAT + to + "#~")))
                     .exclusiveStartKey(start).build());
-            r.items().forEach(m -> out.add(SeatItems.seat(m)));
-            start = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            response.items().forEach(item -> out.add(SeatItems.seat(item)));
+            start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
         return out;
     }
@@ -383,15 +384,15 @@ public final class BookingRepository {
         List<Map<String, AttributeValue>> out = new ArrayList<>();
         Map<String, AttributeValue> start = null;
         do {
-            QueryResponse r = db(ctx, coach).query(QueryRequest.builder().tableName(table).consistentRead(true)
+            QueryResponse response = db(ctx, coach).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .select(Select.SPECIFIC_ATTRIBUTES).projectionExpression(String.join(", ", names.keySet()))
                     .expressionAttributeNames(names)
                     .keyConditionExpression("PK = :pk AND SK BETWEEN :a AND :b")
                     .expressionAttributeValues(Map.of(":pk", FamilyItems.s("COACH#" + coach.coachId()),
                             ":a", FamilyItems.s(from), ":b", FamilyItems.s(to)))
                     .exclusiveStartKey(start).build());
-            out.addAll(r.items());
-            start = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            out.addAll(response.items());
+            start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
         return out;
     }
@@ -406,27 +407,28 @@ public final class BookingRepository {
     /** {@code #a0 -> lessonDate}, ...: every name goes through a placeholder, so none can collide with a reserved word. */
     private static Map<String, String> names(List<String> fields) {
         Map<String, String> out = new java.util.LinkedHashMap<>();
-        for (int i = 0; i < fields.size(); i++) {
-            out.put("#a" + i, fields.get(i));
+        for (int index = 0; index < fields.size(); index++) {
+            out.put("#a" + index, fields.get(index));
         }
         return out;
     }
 
-    private static AvailableTime time(Map<String, AttributeValue> m) {
+    private static AvailableTime time(Map<String, AttributeValue> item) {
         List<String> order = new ArrayList<>();
-        if (m.containsKey("joinOrder")) {
-            m.get("joinOrder").l().forEach(a -> order.add(a.s()));
+        if (item.containsKey("joinOrder")) {
+            item.get("joinOrder").l().forEach(joined -> order.add(joined.s()));
         }
-        return new AvailableTime(LocalDate.parse(FamilyItems.str(m, "lessonDate")), LocalTime.parse(FamilyItems.str(m, "startTime")),
-                Instant.parse(FamilyItems.str(m, "startsAtUtc")), FamilyItems.str(m, "coachTz"), n(m, "durationMinutes"),
-                n(m, "priceMinor"), FamilyItems.str(m, "currency"),
-                LessonTime.Status.OPEN.name().equals(FamilyItems.str(m, "lessonStatus")),
-                m.containsKey("shareCount") ? n(m, "shareCount") : 0, order, n(m, "blockSeq"), n(m, "requiredNoticeHours"),
-                m.containsKey("maxSkaters") && n(m, "maxSkaters") >= 2, m.containsKey("seatsTaken") ? n(m, "seatsTaken") : 0);
+        return new AvailableTime(LocalDate.parse(FamilyItems.str(item, "lessonDate")), LocalTime.parse(FamilyItems.str(item, "startTime")),
+                Instant.parse(FamilyItems.str(item, "startsAtUtc")), FamilyItems.str(item, "coachTz"), n(item, "durationMinutes"),
+                n(item, "priceMinor"), FamilyItems.str(item, "currency"),
+                LessonTime.Status.OPEN.name().equals(FamilyItems.str(item, "lessonStatus")),
+                item.containsKey("shareCount") ? n(item, "shareCount") : 0, order, n(item, "blockSeq"), n(item, "requiredNoticeHours"),
+                item.containsKey("maxSkaters") && n(item, "maxSkaters") >= 2,
+                item.containsKey("seatsTaken") ? n(item, "seatsTaken") : 0);
     }
 
-    private static int n(Map<String, AttributeValue> m, String k) {
-        return Integer.parseInt(m.get(k).n());
+    private static int n(Map<String, AttributeValue> item, String name) {
+        return Integer.parseInt(item.get(name).n());
     }
 
     private DynamoDbClient db(ClientContext ctx, LinkedCoach coach) {

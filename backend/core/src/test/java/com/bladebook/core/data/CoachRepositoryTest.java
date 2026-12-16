@@ -51,10 +51,10 @@ class CoachRepositoryTest {
 
     @Test
     void aProfileWithAConfirmedEmailWritesProfileAndCode() {
-        CoachProfile p = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").build();
-        repo.create(ctx, p);
+        CoachProfile coachProfile = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").build();
+        repo.create(ctx, coachProfile);
 
-        assertThat(repo.find(ctx)).contains(p);
+        assertThat(repo.find(ctx)).contains(coachProfile);
         Map<String, AttributeValue> code = codeItem("7K2Q-M9XT");
         assertThat(code.get("coachId").s()).isEqualTo(ctx.coachId());
         assertThat(code.get("coachFirstName").s()).isEqualTo("Dana");
@@ -65,21 +65,21 @@ class CoachRepositoryTest {
 
     @Test
     void aProfileWaitingForItsBusinessEmailWritesNoCode() {
-        CoachProfile p = profile("7K2Q-M9XT").pendingBusinessEmails(java.util.Map.of("lessons@dana.com", com.bladebook.core.domain.BusinessEmails.Link.none())).build();
-        repo.create(ctx, p);
+        CoachProfile coachProfile = profile("7K2Q-M9XT").pendingBusinessEmails(java.util.Map.of("lessons@dana.com", com.bladebook.core.domain.BusinessEmails.Link.none())).build();
+        repo.create(ctx, coachProfile);
 
-        assertThat(repo.find(ctx)).contains(p);
+        assertThat(repo.find(ctx)).contains(coachProfile);
         assertThat(codeItem("7K2Q-M9XT")).isEmpty();
     }
 
     @Test
     void theProfileStoresEveryFieldItIsGiven() {
-        CoachProfile p = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").phone("(205) 555-0142")
+        CoachProfile coachProfile = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").phone("(205) 555-0142")
                 .currency(CoachProfile.Currency.CAD).paymentInstructions("Cash at the rink.")
                 .payments(PaymentTypes.none().withHandle(Type.VENMO, "@dana").switchOn(Type.VENMO)
                         .withHandle(Type.CASHAPP, "$dana").switchOn(Type.CASH))
                 .build();
-        repo.create(ctx, p);
+        repo.create(ctx, coachProfile);
 
         Map<String, AttributeValue> item = raw(ctx.partitionKey(), "PROFILE");
         assertThat(item.get("coachTimezone").s()).isEqualTo("America/Chicago");
@@ -89,7 +89,7 @@ class CoachRepositoryTest {
         assertThat(item.get("cashappHandle").s()).isEqualTo("$dana");
         assertThat(item.get("smsCancellationAlerts").bool()).isFalse();
         assertThat(item).doesNotContainKey("profilePhotoKey");
-        assertThat(repo.find(ctx)).contains(p);
+        assertThat(repo.find(ctx)).contains(coachProfile);
     }
 
     @Test
@@ -122,10 +122,10 @@ class CoachRepositoryTest {
 
     @Test
     void renamingKeepsTheCodeItemsNameInStep() {
-        CoachProfile p = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").build();
-        repo.create(ctx, p);
+        CoachProfile coachProfile = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").build();
+        repo.create(ctx, coachProfile);
 
-        CoachProfile renamed = p.toBuilder().firstName("Danielle").lastName("Whit").phone("205-555-0142")
+        CoachProfile renamed = coachProfile.toBuilder().firstName("Danielle").lastName("Whit").phone("205-555-0142")
                 .coachTimezone("America/New_York").build();
         repo.updateDetails(ctx, renamed);
 
@@ -136,9 +136,9 @@ class CoachRepositoryTest {
 
     @Test
     void renamingWhileTheCodeIsNotWorkingWritesNoCode() {
-        CoachProfile p = profile("7K2Q-M9XT").pendingBusinessEmails(java.util.Map.of("lessons@dana.com", com.bladebook.core.domain.BusinessEmails.Link.none())).build();
-        repo.create(ctx, p);
-        repo.updateDetails(ctx, p.toBuilder().firstName("Danielle").build());
+        CoachProfile coachProfile = profile("7K2Q-M9XT").pendingBusinessEmails(java.util.Map.of("lessons@dana.com", com.bladebook.core.domain.BusinessEmails.Link.none())).build();
+        repo.create(ctx, coachProfile);
+        repo.updateDetails(ctx, coachProfile.toBuilder().firstName("Danielle").build());
 
         assertThat(repo.find(ctx).orElseThrow().firstName()).isEqualTo("Danielle");
         assertThat(codeItem("7K2Q-M9XT")).isEmpty();
@@ -146,19 +146,19 @@ class CoachRepositoryTest {
 
     @Test
     void clearingThePhoneRemovesIt() {
-        CoachProfile p = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").phone("205-555-0142").build();
-        repo.create(ctx, p);
-        repo.updateDetails(ctx, p.toBuilder().phone(null).build());
+        CoachProfile coachProfile = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").phone("205-555-0142").build();
+        repo.create(ctx, coachProfile);
+        repo.updateDetails(ctx, coachProfile.toBuilder().phone(null).build());
 
         assertThat(raw(ctx.partitionKey(), "PROFILE")).doesNotContainKey("phone");
     }
 
     @Test
     void clearingAShownPhoneStopsShowingIt() {
-        CoachProfile p = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").phone("205-555-0142").build();
-        repo.create(ctx, p);
+        CoachProfile coachProfile = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").phone("205-555-0142").build();
+        repo.create(ctx, coachProfile);
         repo.updateVisibility(ctx, true, false);
-        repo.updateDetails(ctx, p.toBuilder().phone(null).build());
+        repo.updateDetails(ctx, coachProfile.toBuilder().phone(null).build());
 
         assertThat(repo.find(ctx).orElseThrow().displayPhoneToClients()).isFalse();
         // Shown only while there is a phone: a switch from a page that still had one is refused.
@@ -169,8 +169,8 @@ class CoachRepositoryTest {
 
     @Test
     void updatingDetailsWithNoProfileIsNotFound() {
-        CoachProfile p = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").build();
-        assertThatThrownBy(() -> repo.updateDetails(ctx, p))
+        CoachProfile coachProfile = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").build();
+        assertThatThrownBy(() -> repo.updateDetails(ctx, coachProfile))
                 .isInstanceOf(DomainException.class)
                 .extracting("reason").isEqualTo(DomainException.Reason.NOT_FOUND);
     }
@@ -179,11 +179,11 @@ class CoachRepositoryTest {
 
     @Test
     void paymentsAreReplacedAndAKeptHandleSurvivesSwitchingOff() {
-        CoachProfile p = profile("7K2Q-M9XT").businessEmail("dana@gmail.com")
+        CoachProfile coachProfile = profile("7K2Q-M9XT").businessEmail("dana@gmail.com")
                 .payments(PaymentTypes.none().withHandle(Type.VENMO, "@dana").switchOn(Type.VENMO)).build();
-        repo.create(ctx, p);
+        repo.create(ctx, coachProfile);
 
-        PaymentTypes next = p.payments().switchOff(Type.VENMO).switchOn(Type.CASH);
+        PaymentTypes next = coachProfile.payments().switchOff(Type.VENMO).switchOn(Type.CASH);
         repo.updatePayments(ctx, "Cash please", next);
 
         CoachProfile saved = repo.find(ctx).orElseThrow();
@@ -205,10 +205,10 @@ class CoachRepositoryTest {
 
     @Test
     void rotatingAWorkingCodeRetiresTheOldOneAtOnce() {
-        CoachProfile p = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").build();
-        repo.create(ctx, p);
+        CoachProfile coachProfile = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").build();
+        repo.create(ctx, coachProfile);
 
-        repo.replaceCode(ctx, p, CoachCode.parse("AAAA-BBBB"));
+        repo.replaceCode(ctx, coachProfile, CoachCode.parse("AAAA-BBBB"));
 
         assertThat(repo.find(ctx).orElseThrow().coachCode()).isEqualTo(CoachCode.parse("AAAA-BBBB"));
         assertThat(codeItem("7K2Q-M9XT")).isEmpty();
@@ -217,10 +217,10 @@ class CoachRepositoryTest {
 
     @Test
     void rotatingANotYetWorkingCodeOnlyChangesTheProfile() {
-        CoachProfile p = profile("7K2Q-M9XT").pendingBusinessEmails(java.util.Map.of("lessons@dana.com", com.bladebook.core.domain.BusinessEmails.Link.none())).build();
-        repo.create(ctx, p);
+        CoachProfile coachProfile = profile("7K2Q-M9XT").pendingBusinessEmails(java.util.Map.of("lessons@dana.com", com.bladebook.core.domain.BusinessEmails.Link.none())).build();
+        repo.create(ctx, coachProfile);
 
-        repo.replaceCode(ctx, p, CoachCode.parse("AAAA-BBBB"));
+        repo.replaceCode(ctx, coachProfile, CoachCode.parse("AAAA-BBBB"));
 
         assertThat(repo.find(ctx).orElseThrow().coachCode()).isEqualTo(CoachCode.parse("AAAA-BBBB"));
         assertThat(codeItem("AAAA-BBBB")).isEmpty();
@@ -244,12 +244,12 @@ class CoachRepositoryTest {
 
     @Test
     void rotatingFromAStaleProfileIsAConflict() {
-        CoachProfile p = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").build();
-        repo.create(ctx, p);
-        repo.replaceCode(ctx, p, CoachCode.parse("AAAA-BBBB"));
+        CoachProfile coachProfile = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").build();
+        repo.create(ctx, coachProfile);
+        repo.replaceCode(ctx, coachProfile, CoachCode.parse("AAAA-BBBB"));
 
-        // p still says 7K2Q-M9XT: a second tab rotating at the same time
-        assertThatThrownBy(() -> repo.replaceCode(ctx, p, CoachCode.parse("CCCC-DDDD")))
+        // coachProfile still says 7K2Q-M9XT: a second tab rotating at the same time
+        assertThatThrownBy(() -> repo.replaceCode(ctx, coachProfile, CoachCode.parse("CCCC-DDDD")))
                 .isInstanceOf(DomainException.class)
                 .extracting("reason").isEqualTo(DomainException.Reason.CONFLICT);
         assertThat(codeItem("AAAA-BBBB")).isNotEmpty();
@@ -271,12 +271,12 @@ class CoachRepositoryTest {
 
     @Test
     void aWaitingAddressIsStoredWithOnlyItsTokensHashAndExpiry() {
-        CoachProfile p = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").build();
-        repo.create(ctx, p);
-        CoachProfile next = p.toBuilder().businessEmails(p.businessEmails().add("lessons@dana.com", link()))
+        CoachProfile coachProfile = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").build();
+        repo.create(ctx, coachProfile);
+        CoachProfile next = coachProfile.toBuilder().businessEmails(coachProfile.businessEmails().add("lessons@dana.com", link()))
                 .businessEmailsVersion(1).build();
 
-        repo.saveBusinessEmails(ctx, p, next);
+        repo.saveBusinessEmails(ctx, coachProfile, next);
 
         assertThat(repo.find(ctx)).contains(next);
         Map<String, AttributeValue> entry = raw(ctx.partitionKey(), "PROFILE").get("pendingBusinessEmails").m().get("lessons@dana.com").m();
@@ -287,11 +287,12 @@ class CoachRepositoryTest {
 
     @Test
     void confirmingANewCoachsAddressWritesTheCode() {
-        CoachProfile p = waiting("7K2Q-M9XT");
-        repo.create(ctx, p);
-        CoachProfile next = p.toBuilder().businessEmails(p.businessEmails().confirm(HASH, NOW)).businessEmailsVersion(1).build();
+        CoachProfile coachProfile = waiting("7K2Q-M9XT");
+        repo.create(ctx, coachProfile);
+        CoachProfile next = coachProfile.toBuilder().businessEmails(coachProfile.businessEmails().confirm(HASH, NOW))
+                .businessEmailsVersion(1).build();
 
-        repo.saveBusinessEmails(ctx, p, next);
+        repo.saveBusinessEmails(ctx, coachProfile, next);
 
         CoachProfile saved = repo.find(ctx).orElseThrow();
         assertThat(saved.businessEmail()).isEqualTo("lessons@dana.com");
@@ -304,12 +305,12 @@ class CoachRepositoryTest {
 
     @Test
     void activatingWithANewCodeStoresThatCode() {
-        CoachProfile p = waiting("7K2Q-M9XT");
-        repo.create(ctx, p);
-        CoachProfile next = p.toBuilder().businessEmails(p.businessEmails().choose("dana@gmail.com"))
+        CoachProfile coachProfile = waiting("7K2Q-M9XT");
+        repo.create(ctx, coachProfile);
+        CoachProfile next = coachProfile.toBuilder().businessEmails(coachProfile.businessEmails().choose("dana@gmail.com"))
                 .coachCode(CoachCode.parse("AAAA-BBBB")).businessEmailsVersion(1).build();
 
-        repo.saveBusinessEmails(ctx, p, next);
+        repo.saveBusinessEmails(ctx, coachProfile, next);
 
         assertThat(repo.find(ctx).orElseThrow().coachCode()).isEqualTo(CoachCode.parse("AAAA-BBBB"));
         assertThat(codeItem("AAAA-BBBB")).isNotEmpty();
@@ -318,13 +319,14 @@ class CoachRepositoryTest {
 
     @Test
     void savingFromAStaleListIsAConflictSoALinkWorksOnce() {
-        CoachProfile p = waiting("7K2Q-M9XT");
-        repo.create(ctx, p);
-        CoachProfile next = p.toBuilder().businessEmails(p.businessEmails().confirm(HASH, NOW)).businessEmailsVersion(1).build();
-        repo.saveBusinessEmails(ctx, p, next);
+        CoachProfile coachProfile = waiting("7K2Q-M9XT");
+        repo.create(ctx, coachProfile);
+        CoachProfile next = coachProfile.toBuilder().businessEmails(coachProfile.businessEmails().confirm(HASH, NOW))
+                .businessEmailsVersion(1).build();
+        repo.saveBusinessEmails(ctx, coachProfile, next);
 
         // a second tab confirming from the same read
-        assertThatThrownBy(() -> repo.saveBusinessEmails(ctx, p, next))
+        assertThatThrownBy(() -> repo.saveBusinessEmails(ctx, coachProfile, next))
                 .isInstanceOf(DomainException.class)
                 .extracting("reason").isEqualTo(DomainException.Reason.CONFLICT);
         assertThat(repo.find(ctx)).contains(next);
@@ -332,10 +334,10 @@ class CoachRepositoryTest {
 
     @Test
     void aChangeOnceTheCodeWorksLeavesTheCodeAlone() {
-        CoachProfile p = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").build();
-        repo.create(ctx, p);
-        CoachProfile added = p.toBuilder().businessEmails(p.businessEmails().add("lessons@dana.com", link())).businessEmailsVersion(1).build();
-        repo.saveBusinessEmails(ctx, p, added);
+        CoachProfile coachProfile = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").build();
+        repo.create(ctx, coachProfile);
+        CoachProfile added = coachProfile.toBuilder().businessEmails(coachProfile.businessEmails().add("lessons@dana.com", link())).businessEmailsVersion(1).build();
+        repo.saveBusinessEmails(ctx, coachProfile, added);
         CoachProfile switched = added.toBuilder().businessEmails(added.businessEmails().confirm(HASH, NOW)).businessEmailsVersion(2).build();
 
         repo.saveBusinessEmails(ctx, added, switched);
@@ -363,13 +365,13 @@ class CoachRepositoryTest {
     void anAddressLeftWaitingBeforeBatch14ReadsAsAnExpiredLinkAndGoesOnTheNextSave() {
         Map<String, AttributeValue> item = new java.util.HashMap<>(CoachRepository.toItem(profile("7K2Q-M9XT").build()));
         item.put("pendingBusinessEmail", AttributeValue.fromS("old@dana.com"));
-        f.clients.forSetup().putItem(r -> r.tableName(f.table).item(item));
+        f.clients.forSetup().putItem(request -> request.tableName(f.table).item(item));
 
-        CoachProfile p = repo.find(ctx).orElseThrow();
-        assertThat(p.pendingBusinessEmails()).containsExactly(Map.entry("old@dana.com", com.bladebook.core.domain.BusinessEmails.Link.none()));
+        CoachProfile coachProfile = repo.find(ctx).orElseThrow();
+        assertThat(coachProfile.pendingBusinessEmails()).containsExactly(Map.entry("old@dana.com", com.bladebook.core.domain.BusinessEmails.Link.none()));
 
-        CoachProfile next = p.toBuilder().businessEmails(p.businessEmails().resend("old@dana.com", link(), NOW)).businessEmailsVersion(1).build();
-        repo.saveBusinessEmails(ctx, p, next);
+        CoachProfile next = coachProfile.toBuilder().businessEmails(coachProfile.businessEmails().resend("old@dana.com", link(), NOW)).businessEmailsVersion(1).build();
+        repo.saveBusinessEmails(ctx, coachProfile, next);
 
         assertThat(raw(ctx.partitionKey(), "PROFILE")).doesNotContainKey("pendingBusinessEmail");
         assertThat(repo.find(ctx)).contains(next);
@@ -385,9 +387,9 @@ class CoachRepositoryTest {
 
     @Test
     void theProfileMustBelongToTheCaller() {
-        CoachProfile p = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").build();
+        CoachProfile coachProfile = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").build();
         AccessContext other = new AccessContext(UUID.randomUUID().toString());
-        assertThatThrownBy(() -> repo.create(other, p)).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> repo.updateDetails(other, p)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> repo.create(other, coachProfile)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> repo.updateDetails(other, coachProfile)).isInstanceOf(IllegalArgumentException.class);
     }
 }

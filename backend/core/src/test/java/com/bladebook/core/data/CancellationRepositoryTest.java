@@ -50,16 +50,16 @@ class CancellationRepositoryTest {
         bookings = new BookingRepository(f.clients, f.table);
         schedules = new ScheduleRepository(f.clients, f.table);
         dana = FamilyTestData.coach(f, "Dana", "7K2Q-M9XT");
-        Skater k = FamilyTestData.skater("Ava Park");
-        park = FamilyTestData.register(f, List.of(k), dana);
-        FamilyTestData.approve(f, dana, park, k);
-        ava = new ClientLinks(f.clients, f.table).requireActive(park, dana.coachId(), k.studentId());
+        Skater skater = FamilyTestData.skater("Ava Park");
+        park = FamilyTestData.register(f, List.of(skater), dana);
+        FamilyTestData.approve(f, dana, park, skater);
+        ava = new ClientLinks(f.clients, f.table).requireActive(park, dana.coachId(), skater.studentId());
         FamilyTestData.openTime(f, dana, MONDAY, SIX, 5000, 1);
         FamilyTestData.openTime(f, dana, MONDAY, LocalTime.of(6, 30), 5000, 1);
     }
 
     private AvailableTime time(LocalTime start) {
-        return bookings.times(park, ava.coach(), MONDAY, MONDAY).stream().filter(t -> t.startTime().equals(start)).findFirst().orElseThrow();
+        return bookings.times(park, ava.coach(), MONDAY, MONDAY).stream().filter(available -> available.startTime().equals(start)).findFirst().orElseThrow();
     }
 
     private Seat book(LocalTime start) {
@@ -72,7 +72,7 @@ class CancellationRepositoryTest {
     }
 
     private LessonTime stored(LocalTime start) {
-        return schedules.lessonTimes(dana, MONDAY, MONDAY).stream().filter(t -> t.startTime().equals(start)).findFirst().orElseThrow();
+        return schedules.lessonTimes(dana, MONDAY, MONDAY).stream().filter(lessonTime -> lessonTime.startTime().equals(start)).findFirst().orElseThrow();
     }
 
     // ------------------------------------------------------------------ the family
@@ -88,29 +88,29 @@ class CancellationRepositoryTest {
     @Test
     void aFamilyCancelMovesTheSeatToALineAndReopensTheTime() {
         Seat seat = book(SIX);
-        ChangeBatch b = batch(ChangeBatch.Source.LESSON, ChangeBatch.By.CLIENT, park.clientId(), ChangeBatch.Execution.EXECUTED);
-        CancellationLine line = CancellationLine.of(b, seat, 5000, "USD", NOW);
+        ChangeBatch batch = batch(ChangeBatch.Source.LESSON, ChangeBatch.By.CLIENT, park.clientId(), ChangeBatch.Execution.EXECUTED);
+        CancellationLine line = CancellationLine.of(batch, seat, 5000, "USD", NOW);
 
-        assertThat(cancels.cancelByFamily(park, ava, b, seat, line, NOW)).isTrue();
+        assertThat(cancels.cancelByFamily(park, ava, batch, seat, line, NOW)).isTrue();
 
         assertThat(cancels.ownSeat(park, ava, MONDAY, SIX)).isEmpty();
         assertThat(schedules.seats(dana, MONDAY, MONDAY)).isEmpty();
-        LessonTime t = stored(SIX);
-        assertThat(t.lessonStatus()).isEqualTo(LessonTime.Status.OPEN);
-        assertThat(t.seatsTaken()).isZero();
+        LessonTime lessonTime = stored(SIX);
+        assertThat(lessonTime.lessonStatus()).isEqualTo(LessonTime.Status.OPEN);
+        assertThat(lessonTime.seatsTaken()).isZero();
         assertThat(time(SIX).free()).isTrue();
         assertThat(time(SIX).joinOrder()).isEmpty();
 
         assertThat(cancels.lines(dana)).containsExactly(line);
         assertThat(cancels.lines(dana).get(0).noticeHours()).isEqualTo(21);
-        assertThat(cancels.batches(dana)).containsExactly(b);
+        assertThat(cancels.batches(dana)).containsExactly(batch);
     }
 
     @Test
     void theSameSkaterCanBookTheTimeAgainAfterCancelling() {
         Seat seat = book(SIX);
-        ChangeBatch b = batch(ChangeBatch.Source.LESSON, ChangeBatch.By.CLIENT, park.clientId(), ChangeBatch.Execution.EXECUTED);
-        cancels.cancelByFamily(park, ava, b, seat, CancellationLine.of(b, seat, 5000, "USD", NOW), NOW);
+        ChangeBatch batch = batch(ChangeBatch.Source.LESSON, ChangeBatch.By.CLIENT, park.clientId(), ChangeBatch.Execution.EXECUTED);
+        cancels.cancelByFamily(park, ava, batch, seat, CancellationLine.of(batch, seat, 5000, "USD", NOW), NOW);
 
         assertThat(book(SIX).seatStatus()).isEqualTo(Seat.Status.BOOKED);
         assertThat(stored(SIX).lessonStatus()).isEqualTo(LessonTime.Status.BOOKED);
@@ -119,8 +119,8 @@ class CancellationRepositoryTest {
     @Test
     void aSecondCancelOfTheSameSeatWritesNothing() {
         Seat seat = book(SIX);
-        ChangeBatch b = batch(ChangeBatch.Source.LESSON, ChangeBatch.By.CLIENT, park.clientId(), ChangeBatch.Execution.EXECUTED);
-        cancels.cancelByFamily(park, ava, b, seat, CancellationLine.of(b, seat, 5000, "USD", NOW), NOW);
+        ChangeBatch batch = batch(ChangeBatch.Source.LESSON, ChangeBatch.By.CLIENT, park.clientId(), ChangeBatch.Execution.EXECUTED);
+        cancels.cancelByFamily(park, ava, batch, seat, CancellationLine.of(batch, seat, 5000, "USD", NOW), NOW);
 
         ChangeBatch again = batch(ChangeBatch.Source.LESSON, ChangeBatch.By.CLIENT, park.clientId(), ChangeBatch.Execution.EXECUTED);
         assertThat(cancels.cancelByFamily(park, ava, again, seat, CancellationLine.of(again, seat, 5000, "USD", NOW), NOW)).isFalse();
@@ -132,9 +132,9 @@ class CancellationRepositoryTest {
     void aLessonThatHasStartedCantBeCancelled() {
         Seat seat = book(SIX);
         Instant started = Instant.parse("2026-11-16T12:00:00Z");
-        ChangeBatch b = new ChangeBatch(UUID.randomUUID().toString(), started, ChangeBatch.Source.LESSON, ChangeBatch.By.CLIENT,
+        ChangeBatch batch = new ChangeBatch(UUID.randomUUID().toString(), started, ChangeBatch.Source.LESSON, ChangeBatch.By.CLIENT,
                 park.clientId(), MONDAY, MONDAY, 1, 1, ChangeBatch.Execution.EXECUTED);
-        assertThat(cancels.cancelByFamily(park, ava, b, seat, CancellationLine.of(b, seat, 5000, "USD", started), started)).isFalse();
+        assertThat(cancels.cancelByFamily(park, ava, batch, seat, CancellationLine.of(batch, seat, 5000, "USD", started), started)).isFalse();
         assertThat(schedules.seats(dana, MONDAY, MONDAY)).hasSize(1);
         assertThat(stored(SIX).lessonStatus()).isEqualTo(LessonTime.Status.BOOKED);
         assertThat(cancels.lines(dana)).isEmpty();
@@ -145,48 +145,49 @@ class CancellationRepositoryTest {
         Seat seat = book(SIX);
         Map<String, AttributeValue> item = new HashMap<>(SeatItems.item(seat));
         item.put("seatStatus", AttributeValue.fromS("CHECKED_IN"));
-        f.clients.forSetup().putItem(b -> b.tableName(f.table).item(item));
+        f.clients.forSetup().putItem(request -> request.tableName(f.table).item(item));
 
-        ChangeBatch b = batch(ChangeBatch.Source.LESSON, ChangeBatch.By.CLIENT, park.clientId(), ChangeBatch.Execution.EXECUTED);
-        assertThat(cancels.cancelByFamily(park, ava, b, seat, CancellationLine.of(b, seat, 5000, "USD", NOW), NOW)).isFalse();
+        ChangeBatch batch = batch(ChangeBatch.Source.LESSON, ChangeBatch.By.CLIENT, park.clientId(), ChangeBatch.Execution.EXECUTED);
+        assertThat(cancels.cancelByFamily(park, ava, batch, seat, CancellationLine.of(batch, seat, 5000, "USD", NOW), NOW)).isFalse();
         assertThat(schedules.seats(dana, MONDAY, MONDAY)).hasSize(1);
     }
 
     // ------------------------------------------------------------------- the coach
 
     private CoachCancelPlan.Cancel planned(LocalTime start, AfterCancel after) {
-        LessonTime t = stored(start);
-        List<Seat> seats = schedules.seats(dana, MONDAY, MONDAY).stream().filter(s -> s.startTime().equals(start)).toList();
-        return new CoachCancelPlan.Cancel(t, seats, after);
+        LessonTime lessonTime = stored(start);
+        List<Seat> seats = schedules.seats(dana, MONDAY, MONDAY).stream()
+                .filter(candidate -> candidate.startTime().equals(start)).toList();
+        return new CoachCancelPlan.Cancel(lessonTime, seats, after);
     }
 
     @Test
     void theCoachReleasesALessonInOneTransactionWithItsHeader() {
         Seat seat = book(SIX);
-        ChangeBatch b = batch(ChangeBatch.Source.LESSON, ChangeBatch.By.COACH, dana.coachId(), ChangeBatch.Execution.EXECUTED);
-        CancellationLine line = CancellationLine.of(b, seat, 5000, "USD", NOW);
+        ChangeBatch batch = batch(ChangeBatch.Source.LESSON, ChangeBatch.By.COACH, dana.coachId(), ChangeBatch.Execution.EXECUTED);
+        CancellationLine line = CancellationLine.of(batch, seat, 5000, "USD", NOW);
 
-        assertThat(cancels.cancelByCoach(dana, b, planned(SIX, AfterCancel.RELEASE), List.of(line), b, NOW)).isTrue();
+        assertThat(cancels.cancelByCoach(dana, batch, planned(SIX, AfterCancel.RELEASE), List.of(line), batch, NOW)).isTrue();
 
         assertThat(stored(SIX).lessonStatus()).isEqualTo(LessonTime.Status.OPEN);
         assertThat(schedules.seats(dana, MONDAY, MONDAY)).isEmpty();
         assertThat(cancels.lines(dana)).extracting(CancellationLine::cancelledBy).containsExactly(ChangeBatch.By.COACH);
-        assertThat(cancels.batches(dana)).containsExactly(b);
+        assertThat(cancels.batches(dana)).containsExactly(batch);
     }
 
     @Test
     void theCoachHoldsALessonAndFamiliesSeeItTaken() {
         Seat seat = book(SIX);
-        ChangeBatch b = batch(ChangeBatch.Source.DAY, ChangeBatch.By.COACH, dana.coachId(), ChangeBatch.Execution.PLANNED);
-        cancels.start(dana, b);
+        ChangeBatch batch = batch(ChangeBatch.Source.DAY, ChangeBatch.By.COACH, dana.coachId(), ChangeBatch.Execution.PLANNED);
+        cancels.start(dana, batch);
 
-        assertThat(cancels.cancelByCoach(dana, b, planned(SIX, AfterCancel.HOLD), List.of(CancellationLine.of(b, seat, 5000, "USD", NOW)),
+        assertThat(cancels.cancelByCoach(dana, batch, planned(SIX, AfterCancel.HOLD), List.of(CancellationLine.of(batch, seat, 5000, "USD", NOW)),
                 null, NOW)).isTrue();
-        cancels.finish(dana, b.executed(1, 1));
+        cancels.finish(dana, batch.executed(1, 1));
 
-        LessonTime t = stored(SIX);
-        assertThat(t.lessonStatus()).isEqualTo(LessonTime.Status.HELD);
-        assertThat(t.seatsTaken()).isZero();
+        LessonTime lessonTime = stored(SIX);
+        assertThat(lessonTime.lessonStatus()).isEqualTo(LessonTime.Status.HELD);
+        assertThat(lessonTime.seatsTaken()).isZero();
         assertThat(time(SIX).free()).isFalse();
         assertThat(cancels.batches(dana)).extracting(ChangeBatch::executionStatus).containsExactly(ChangeBatch.Execution.EXECUTED);
     }
@@ -195,11 +196,12 @@ class CancellationRepositoryTest {
     void aCoachCancelOfALessonTheFamilyAlreadyCancelledWritesNothing() {
         Seat seat = book(SIX);
         CoachCancelPlan.Cancel asRead = planned(SIX, AfterCancel.HOLD);
-        ChangeBatch fb = batch(ChangeBatch.Source.LESSON, ChangeBatch.By.CLIENT, park.clientId(), ChangeBatch.Execution.EXECUTED);
-        cancels.cancelByFamily(park, ava, fb, seat, CancellationLine.of(fb, seat, 5000, "USD", NOW), NOW);
+        ChangeBatch familyBatch = batch(ChangeBatch.Source.LESSON, ChangeBatch.By.CLIENT, park.clientId(),
+                ChangeBatch.Execution.EXECUTED);
+        cancels.cancelByFamily(park, ava, familyBatch, seat, CancellationLine.of(familyBatch, seat, 5000, "USD", NOW), NOW);
 
-        ChangeBatch b = batch(ChangeBatch.Source.LESSON, ChangeBatch.By.COACH, dana.coachId(), ChangeBatch.Execution.EXECUTED);
-        assertThat(cancels.cancelByCoach(dana, b, asRead, List.of(CancellationLine.of(b, seat, 5000, "USD", NOW)), b, NOW)).isFalse();
+        ChangeBatch batch = batch(ChangeBatch.Source.LESSON, ChangeBatch.By.COACH, dana.coachId(), ChangeBatch.Execution.EXECUTED);
+        assertThat(cancels.cancelByCoach(dana, batch, asRead, List.of(CancellationLine.of(batch, seat, 5000, "USD", NOW)), batch, NOW)).isFalse();
         assertThat(stored(SIX).lessonStatus()).isEqualTo(LessonTime.Status.OPEN);
         assertThat(cancels.lines(dana)).hasSize(1);
     }
@@ -209,15 +211,16 @@ class CancellationRepositoryTest {
         Seat seat = book(SIX);
         Seat invited = new Seat(dana.coachId(), MONDAY, SIX, "zoe-1", "other-family", "Zoe O.", Seat.Status.INVITED,
                 seat.startsAtUtc(), seat.coachTz(), 30, BOOKED_AT, "key-87654321");
-        f.clients.forSetup().putItem(b -> b.tableName(f.table).item(SeatItems.item(invited)));
+        f.clients.forSetup().putItem(request -> request.tableName(f.table).item(SeatItems.item(invited)));
         // The invitation holds a place (ADR-031 decision 5).
-        f.clients.forSetup().updateItem(b -> b.tableName(f.table).key(FamilyItems.key("COACH#" + dana.coachId(), LessonTime.key(MONDAY, SIX)))
+        f.clients.forSetup().updateItem(request -> request.tableName(f.table).key(FamilyItems.key("COACH#" + dana.coachId(), LessonTime.key(MONDAY, SIX)))
                 .updateExpression("SET seatsTaken = :two").expressionAttributeValues(Map.of(":two", AttributeValue.fromN("2"))));
 
-        ChangeBatch b = batch(ChangeBatch.Source.LESSON, ChangeBatch.By.COACH, dana.coachId(), ChangeBatch.Execution.EXECUTED);
-        CoachCancelPlan.Cancel c = planned(SIX, AfterCancel.RELEASE);
-        assertThat(c.seats()).hasSize(2);
-        assertThat(cancels.cancelByCoach(dana, b, c, List.of(CancellationLine.of(b, seat, 5000, "USD", NOW)), b, NOW)).isTrue();
+        ChangeBatch batch = batch(ChangeBatch.Source.LESSON, ChangeBatch.By.COACH, dana.coachId(), ChangeBatch.Execution.EXECUTED);
+        CoachCancelPlan.Cancel cancel = planned(SIX, AfterCancel.RELEASE);
+        assertThat(cancel.seats()).hasSize(2);
+        assertThat(cancels.cancelByCoach(dana, batch, cancel, List.of(CancellationLine.of(batch, seat, 5000, "USD", NOW)), batch, NOW))
+                .isTrue();
 
         assertThat(schedules.seats(dana, MONDAY, MONDAY)).isEmpty();
         assertThat(cancels.lines(dana)).extracting(CancellationLine::studentId).containsExactly(ava.studentId());

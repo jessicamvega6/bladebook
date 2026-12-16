@@ -36,28 +36,28 @@ class TableRecordTest {
                 {"PK":{"S":"COACH#c1"},"SK":{"S":"SEAT#2026-11-16#06:00#s1"},"seatStatus":{"S":"BOOKED"},"priceMinor":{"N":"5000"},
                  "isMinor":{"BOOL":true},"gone":{"NULL":true},"blob":{"B":"aGk="},"pendingLeave":{"M":{"leaveId":{"S":"l1"}}},
                  "days":{"L":[{"S":"MON"},{"N":"2"}]},"tags":{"SS":["a","b"]},"nums":{"NS":["1","2"]},"blobs":{"BS":["aGk="]}}""";
-        TableRecord r = TableRecord.parse(event("INSERT", keys("COACH#c1", "SEAT#2026-11-16#06:00#s1"), image, null));
+        TableRecord tableRecord = TableRecord.parse(event("INSERT", keys("COACH#c1", "SEAT#2026-11-16#06:00#s1"), image, null));
 
-        assertThat(r.change()).isEqualTo(TableRecord.Change.INSERT);
-        assertThat(r.pk()).isEqualTo("COACH#c1");
-        assertThat(r.sk()).isEqualTo("SEAT#2026-11-16#06:00#s1");
-        assertThat(r.partitionId()).isEqualTo("c1");
-        assertThat(r.newString("seatStatus")).contains("BOOKED");
-        assertThat(r.newString("priceMinor")).isEmpty(); // a number isn't a string
-        assertThat(r.oldString("seatStatus")).isEmpty();
-        assertThat(r.hasNewImage()).isTrue();
-        assertThat(r.hasOldImage()).isFalse();
+        assertThat(tableRecord.change()).isEqualTo(TableRecord.Change.INSERT);
+        assertThat(tableRecord.pk()).isEqualTo("COACH#c1");
+        assertThat(tableRecord.sk()).isEqualTo("SEAT#2026-11-16#06:00#s1");
+        assertThat(tableRecord.partitionId()).isEqualTo("c1");
+        assertThat(tableRecord.newString("seatStatus")).contains("BOOKED");
+        assertThat(tableRecord.newString("priceMinor")).isEmpty(); // a number isn't a string
+        assertThat(tableRecord.oldString("seatStatus")).isEmpty();
+        assertThat(tableRecord.hasNewImage()).isTrue();
+        assertThat(tableRecord.hasOldImage()).isFalse();
 
-        Map<String, AttributeValue> m = TableRecord.image(JsonMapper.builder().build().readTree(image));
-        assertThat(m.get("priceMinor").n()).isEqualTo("5000");
-        assertThat(m.get("isMinor").bool()).isTrue();
-        assertThat(m.get("gone").nul()).isTrue();
-        assertThat(m.get("blob").b()).isEqualTo(SdkBytes.fromUtf8String("hi"));
-        assertThat(m.get("pendingLeave").m().get("leaveId").s()).isEqualTo("l1");
-        assertThat(m.get("days").l()).containsExactly(AttributeValue.fromS("MON"), AttributeValue.fromN("2"));
-        assertThat(m.get("tags").ss()).containsExactly("a", "b");
-        assertThat(m.get("nums").ns()).containsExactly("1", "2");
-        assertThat(m.get("blobs").bs()).containsExactly(SdkBytes.fromUtf8String("hi"));
+        Map<String, AttributeValue> attributes = TableRecord.image(JsonMapper.builder().build().readTree(image));
+        assertThat(attributes.get("priceMinor").n()).isEqualTo("5000");
+        assertThat(attributes.get("isMinor").bool()).isTrue();
+        assertThat(attributes.get("gone").nul()).isTrue();
+        assertThat(attributes.get("blob").b()).isEqualTo(SdkBytes.fromUtf8String("hi"));
+        assertThat(attributes.get("pendingLeave").m().get("leaveId").s()).isEqualTo("l1");
+        assertThat(attributes.get("days").l()).containsExactly(AttributeValue.fromS("MON"), AttributeValue.fromN("2"));
+        assertThat(attributes.get("tags").ss()).containsExactly("a", "b");
+        assertThat(attributes.get("nums").ns()).containsExactly("1", "2");
+        assertThat(attributes.get("blobs").bs()).containsExactly(SdkBytes.fromUtf8String("hi"));
     }
 
     @Test
@@ -65,12 +65,12 @@ class TableRecordTest {
         String bare = """
                 {"eventName":"MODIFY","dynamodb":{"Keys":%s,"NewImage":{"clientName":{"S":"Kim Lee"}},"OldImage":{"clientName":{"S":"Kim"}}}}"""
                 .formatted(keys("CLIENT#f1", "PROFILE"));
-        TableRecord r = TableRecord.parse(bare);
-        assertThat(r.change()).isEqualTo(TableRecord.Change.MODIFY);
-        assertThat(r.partitionId()).isEqualTo("f1");
-        assertThat(r.newString("clientName")).contains("Kim Lee");
-        assertThat(r.oldString("clientName")).contains("Kim");
-        assertThat(r.oldStudent()).isEmpty(); // not a coach's skater record
+        TableRecord tableRecord = TableRecord.parse(bare);
+        assertThat(tableRecord.change()).isEqualTo(TableRecord.Change.MODIFY);
+        assertThat(tableRecord.partitionId()).isEqualTo("f1");
+        assertThat(tableRecord.newString("clientName")).contains("Kim Lee");
+        assertThat(tableRecord.oldString("clientName")).contains("Kim");
+        assertThat(tableRecord.oldStudent()).isEmpty(); // not a coach's skater record
     }
 
     @Test
@@ -81,22 +81,22 @@ class TableRecordTest {
                  "clientRelationship":{"S":"GUARDIAN"},"clientName":{"S":"Kim Lee"},"clientEmail":{"S":"lee@example.com"},
                  "clientPhone":{"S":"(205) 555-0122"},"skatingOrg":{"S":"USFS"},"registrationNumber":{"S":"1234567"},
                  "signedUpAt":{"S":"2026-11-09T15:00:00Z"}}""";
-        TableRecord r = TableRecord.parse(event("REMOVE", keys("COACH#c1", "STUDENT#s1"), null, old));
-        assertThat(r.newStudent()).isEmpty();
-        assertThat(r.oldStudent()).hasValueSatisfying(s -> {
-            assertThat(s.coachId()).isEqualTo("c1");
-            assertThat(s.studentId()).isEqualTo("s1");
-            assertThat(s.clientId()).isEqualTo("f1");
-            assertThat(s.status()).isEqualTo(StudentStatus.PENDING);
-            assertThat(s.clientEmail()).isEqualTo("lee@example.com");
+        TableRecord tableRecord = TableRecord.parse(event("REMOVE", keys("COACH#c1", "STUDENT#s1"), null, old));
+        assertThat(tableRecord.newStudent()).isEmpty();
+        assertThat(tableRecord.oldStudent()).hasValueSatisfying(student -> {
+            assertThat(student.coachId()).isEqualTo("c1");
+            assertThat(student.studentId()).isEqualTo("s1");
+            assertThat(student.clientId()).isEqualTo("f1");
+            assertThat(student.status()).isEqualTo(StudentStatus.PENDING);
+            assertThat(student.clientEmail()).isEqualTo("lee@example.com");
         });
     }
 
     @Test
     void itsTextGivesTheKeysAndNeverTheImages() {
-        TableRecord r = TableRecord.parse(event("MODIFY", keys("CLIENT#f1", "PROFILE"),
+        TableRecord tableRecord = TableRecord.parse(event("MODIFY", keys("CLIENT#f1", "PROFILE"),
                 "{\"clientEmail\":{\"S\":\"lee@example.com\"}}", null));
-        assertThat(r.toString()).contains("CLIENT#f1", "PROFILE").doesNotContain("lee@example.com");
+        assertThat(tableRecord.toString()).contains("CLIENT#f1", "PROFILE").doesNotContain("lee@example.com");
     }
 
     @Test

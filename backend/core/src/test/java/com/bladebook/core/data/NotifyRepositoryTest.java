@@ -16,7 +16,7 @@ class NotifyRepositoryTest {
     private final NotifyRepository repo = new NotifyRepository(f.clients, f.table);
 
     private void put(String pk, String sk) {
-        f.clients.forSetup().putItem(b -> b.tableName(f.table).item(Map.of("PK", AttributeValue.fromS(pk), "SK", AttributeValue.fromS(sk))));
+        f.clients.forSetup().putItem(request -> request.tableName(f.table).item(Map.of("PK", AttributeValue.fromS(pk), "SK", AttributeValue.fromS(sk))));
     }
 
     private static final java.time.Instant T0 = java.time.Instant.parse("2026-11-16T15:00:00Z");

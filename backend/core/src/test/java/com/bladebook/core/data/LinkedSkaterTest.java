@@ -9,14 +9,14 @@ class LinkedSkaterTest {
 
     @Test
     void carriesTheSkaterTheirCoachAndAnActiveLinkedCoach() {
-        LinkedSkater s = new LinkedSkater("family-1", "coach-1", "ava-1", "Ava Park", "Dana");
-        assertThat(s.clientId()).isEqualTo("family-1");
-        assertThat(s.coachId()).isEqualTo("coach-1");
-        assertThat(s.studentId()).isEqualTo("ava-1");
-        assertThat(s.studentName()).isEqualTo("Ava Park");
-        assertThat(s.coachFirstName()).isEqualTo("Dana");
-        assertThat(s.coach().coachId()).isEqualTo("coach-1");
-        assertThat(s.coach().active()).isTrue();
+        LinkedSkater linked = new LinkedSkater("family-1", "coach-1", "ava-1", "Ava Park", "Dana");
+        assertThat(linked.clientId()).isEqualTo("family-1");
+        assertThat(linked.coachId()).isEqualTo("coach-1");
+        assertThat(linked.studentId()).isEqualTo("ava-1");
+        assertThat(linked.studentName()).isEqualTo("Ava Park");
+        assertThat(linked.coachFirstName()).isEqualTo("Dana");
+        assertThat(linked.coach().coachId()).isEqualTo("coach-1");
+        assertThat(linked.coach().active()).isTrue();
     }
 
     @Test

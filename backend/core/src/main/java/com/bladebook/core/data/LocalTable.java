@@ -100,35 +100,37 @@ public final class LocalTable {
         int changed = 0;
         Map<String, AttributeValue> start = null;
         do {
-            ScanResponse r = db.scan(ScanRequest.builder().tableName(table)
+            ScanResponse response = db.scan(ScanRequest.builder().tableName(table)
                     .filterExpression("begins_with(SK, :seat) AND seatStatus <> :invited AND (attribute_not_exists(GSI2PK)"
                             + " OR ((attribute_not_exists(paymentStatus) OR paymentStatus = :unpaid) AND attribute_not_exists(GSI3PK)))")
                     .expressionAttributeValues(Map.of(":seat", AttributeValue.fromS(SeatItems.SEAT), ":invited", AttributeValue.fromS("INVITED"),
                             ":unpaid", AttributeValue.fromS("UNPAID")))
                     .exclusiveStartKey(start).build());
-            for (Map<String, AttributeValue> m : r.items()) {
-                String coachId = m.get("PK").s().substring("COACH#".length());
-                LocalDate date = LocalDate.parse(m.get("lessonDate").s());
-                Map<String, AttributeValue> v = new HashMap<>();
-                SeatItems.dateIndex(coachId, date, LocalTime.parse(m.get("startTime").s())).forEach((k, x) -> v.put(":" + k, x));
+            for (Map<String, AttributeValue> item : response.items()) {
+                String coachId = item.get("PK").s().substring("COACH#".length());
+                LocalDate date = LocalDate.parse(item.get("lessonDate").s());
+                Map<String, AttributeValue> values = new HashMap<>();
+                SeatItems.dateIndex(coachId, date, LocalTime.parse(item.get("startTime").s()))
+                        .forEach((placeholder, attribute) -> values.put(":" + placeholder, attribute));
                 String set = "SET GSI2PK = :GSI2PK, GSI2SK = :GSI2SK";
-                if (!m.containsKey("GSI2PK")) {
-                    v.put(":old", AttributeValue.fromS("before-batch-13"));
+                if (!item.containsKey("GSI2PK")) {
+                    values.put(":old", AttributeValue.fromS("before-batch-13"));
                     set += ", confirmationSent = if_not_exists(confirmationSent, :old)";
-                    if ("CHECKED_IN".equals(m.get("seatStatus").s())) {
+                    if ("CHECKED_IN".equals(item.get("seatStatus").s())) {
                         set += ", paymentReminderSent = if_not_exists(paymentReminderSent, :old)";
                     }
                 }
-                String status = m.containsKey("paymentStatus") ? m.get("paymentStatus").s() : "UNPAID";
+                String status = item.containsKey("paymentStatus") ? item.get("paymentStatus").s() : "UNPAID";
                 if ("UNPAID".equals(status)) {
-                    SeatItems.unpaidIndex(coachId, date, m.get("studentId").s()).forEach((k, x) -> v.put(":" + k, x));
+                    SeatItems.unpaidIndex(coachId, date, item.get("studentId").s())
+                            .forEach((placeholder, attribute) -> values.put(":" + placeholder, attribute));
                     set += ", GSI3PK = :GSI3PK, GSI3SK = :GSI3SK";
                 }
-                db.updateItem(UpdateItemRequest.builder().tableName(table).key(Map.of("PK", m.get("PK"), "SK", m.get("SK")))
-                        .updateExpression(set).expressionAttributeValues(v).build());
+                db.updateItem(UpdateItemRequest.builder().tableName(table).key(Map.of("PK", item.get("PK"), "SK", item.get("SK")))
+                        .updateExpression(set).expressionAttributeValues(values).build());
                 changed++;
             }
-            start = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
         return changed;
     }
@@ -143,7 +145,7 @@ public final class LocalTable {
     private static void addIfMissing(DynamoDbClient db, String table, String name) {
         List<GlobalSecondaryIndexDescription> gsis = db.describeTable(DescribeTableRequest.builder().tableName(table).build())
                 .table().globalSecondaryIndexes();
-        if (gsis != null && gsis.stream().anyMatch(g -> name.equals(g.indexName()))) {
+        if (gsis != null && gsis.stream().anyMatch(gsi -> name.equals(gsi.indexName()))) {
             return;
         }
         waitForIndexes(db, table);
@@ -157,15 +159,15 @@ public final class LocalTable {
 
     /** DynamoDB builds one new index at a time; wait until none is still being made. */
     private static void waitForIndexes(DynamoDbClient db, String table) {
-        for (int i = 0; i < 600; i++) {
+        for (int attempt = 0; attempt < 600; attempt++) {
             List<GlobalSecondaryIndexDescription> gsis = db.describeTable(DescribeTableRequest.builder().tableName(table).build())
                     .table().globalSecondaryIndexes();
-            if (gsis == null || gsis.stream().allMatch(g -> g.indexStatus() == IndexStatus.ACTIVE)) {
+            if (gsis == null || gsis.stream().allMatch(gsi -> gsi.indexStatus() == IndexStatus.ACTIVE)) {
                 return;
             }
             try {
                 Thread.sleep(100);
-            } catch (InterruptedException e) {
+            } catch (InterruptedException error) {
                 Thread.currentThread().interrupt();
                 return;
             }

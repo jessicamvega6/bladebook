@@ -54,9 +54,9 @@ class SyncRepositoryTest {
     void theLinkFollowsADeclineOnce() {
         java.time.Instant signedUpAt = students.list(dana).get(0).signedUpAt();
         assertThat(sync.deleteLink(family.clientId(), dana.coachId(), ava.studentId(), signedUpAt)).isTrue();
-        FamilyAccount a = families.account(family).orElseThrow();
-        assertThat(a.links()).isEmpty();
-        assertThat(a.skaters()).containsExactly(ava); // the account and the skater stay
+        FamilyAccount account = families.account(family).orElseThrow();
+        assertThat(account.links()).isEmpty();
+        assertThat(account.skaters()).containsExactly(ava); // the account and the skater stay
         assertThat(sync.deleteLink(family.clientId(), dana.coachId(), ava.studentId(), signedUpAt)).isFalse(); // a repeat
     }
 
@@ -64,12 +64,12 @@ class SyncRepositoryTest {
     void theDeclineEmailIsClaimedOnceOnTheLinkAndCanBeGivenBack() {
         java.time.Instant signedUpAt = students.list(dana).get(0).signedUpAt();
         java.time.Instant now = java.time.Instant.parse("2026-11-23T12:00:00Z");
-        String c = family.clientId(), coach = dana.coachId(), s = ava.studentId();
+        String clientId = family.clientId(), coach = dana.coachId(), studentId = ava.studentId();
 
-        assertThat(sync.claimDeclineEmail(c, coach, s, signedUpAt, now)).isEqualTo(SyncRepository.DeclineStep.SEND);
-        assertThat(sync.claimDeclineEmail(c, coach, s, signedUpAt, now.plusSeconds(30))).isEqualTo(SyncRepository.DeclineStep.WAIT);
-        sync.releaseDeclineEmail(c, coach, s, signedUpAt); // SES didn't take it
-        assertThat(sync.claimDeclineEmail(c, coach, s, signedUpAt, now.plusSeconds(60))).isEqualTo(SyncRepository.DeclineStep.SEND);
+        assertThat(sync.claimDeclineEmail(clientId, coach, studentId, signedUpAt, now)).isEqualTo(SyncRepository.DeclineStep.SEND);
+        assertThat(sync.claimDeclineEmail(clientId, coach, studentId, signedUpAt, now.plusSeconds(30))).isEqualTo(SyncRepository.DeclineStep.WAIT);
+        sync.releaseDeclineEmail(clientId, coach, studentId, signedUpAt); // SES didn't take it
+        assertThat(sync.claimDeclineEmail(clientId, coach, studentId, signedUpAt, now.plusSeconds(60))).isEqualTo(SyncRepository.DeclineStep.SEND);
         assertThat(families.account(family).orElseThrow().links()).hasSize(1); // the link stays until the email has gone
     }
 
@@ -77,12 +77,12 @@ class SyncRepositoryTest {
     void aClaimOlderThanAnyRunIsAbandonedAndOnlyTheLinkGoes() {
         java.time.Instant signedUpAt = students.list(dana).get(0).signedUpAt();
         java.time.Instant now = java.time.Instant.parse("2026-11-23T12:00:00Z");
-        String c = family.clientId(), coach = dana.coachId(), s = ava.studentId();
-        sync.claimDeclineEmail(c, coach, s, signedUpAt, now);
+        String clientId = family.clientId(), coach = dana.coachId(), studentId = ava.studentId();
+        sync.claimDeclineEmail(clientId, coach, studentId, signedUpAt, now);
 
-        assertThat(sync.claimDeclineEmail(c, coach, s, signedUpAt, now.plus(SyncRepository.DECLINE_EMAIL_ABANDONED).minusSeconds(1)))
+        assertThat(sync.claimDeclineEmail(clientId, coach, studentId, signedUpAt, now.plus(SyncRepository.DECLINE_EMAIL_ABANDONED).minusSeconds(1)))
                 .isEqualTo(SyncRepository.DeclineStep.WAIT);
-        assertThat(sync.claimDeclineEmail(c, coach, s, signedUpAt, now.plus(SyncRepository.DECLINE_EMAIL_ABANDONED)))
+        assertThat(sync.claimDeclineEmail(clientId, coach, studentId, signedUpAt, now.plus(SyncRepository.DECLINE_EMAIL_ABANDONED)))
                 .isEqualTo(SyncRepository.DeclineStep.DELETE);
     }
 
@@ -90,11 +90,11 @@ class SyncRepositoryTest {
     void noClaimOnALinkThatIsGoneOrALaterSignUps() {
         java.time.Instant signedUpAt = students.list(dana).get(0).signedUpAt();
         java.time.Instant now = java.time.Instant.parse("2026-11-23T12:00:00Z");
-        String c = family.clientId(), coach = dana.coachId(), s = ava.studentId();
+        String clientId = family.clientId(), coach = dana.coachId(), studentId = ava.studentId();
 
-        assertThat(sync.claimDeclineEmail(c, coach, s, signedUpAt.minusSeconds(60), now)).isEqualTo(SyncRepository.DeclineStep.NOTHING);
-        sync.deleteLink(c, coach, s, signedUpAt);
-        assertThat(sync.claimDeclineEmail(c, coach, s, signedUpAt, now)).isEqualTo(SyncRepository.DeclineStep.NOTHING);
+        assertThat(sync.claimDeclineEmail(clientId, coach, studentId, signedUpAt.minusSeconds(60), now)).isEqualTo(SyncRepository.DeclineStep.NOTHING);
+        sync.deleteLink(clientId, coach, studentId, signedUpAt);
+        assertThat(sync.claimDeclineEmail(clientId, coach, studentId, signedUpAt, now)).isEqualTo(SyncRepository.DeclineStep.NOTHING);
     }
 
     @Test
@@ -107,14 +107,14 @@ class SyncRepositoryTest {
     @Test
     void contactChangesReachEveryCoachsRecordOfTheFamilysSkaters() {
         families.updateContact(family, "Sara", "Park-Lee", "(205) 555-0100");
-        FamilyAccount a = sync.account(family.clientId()).orElseThrow();
+        FamilyAccount account = sync.account(family.clientId()).orElseThrow();
 
-        int copied = sync.copyContact(a);
+        int copied = sync.copyContact(account);
 
-        StudentRecord r = students.list(dana).get(0);
+        StudentRecord student = students.list(dana).get(0);
         assertThat(copied).isEqualTo(1);
-        assertThat(r.clientName()).isEqualTo("Sara Park-Lee");
-        assertThat(r.clientPhone()).isEqualTo("(205) 555-0100");
+        assertThat(student.clientName()).isEqualTo("Sara Park-Lee");
+        assertThat(student.clientPhone()).isEqualTo("(205) 555-0100");
     }
 
     @Test
@@ -123,13 +123,13 @@ class SyncRepositoryTest {
         Skater other = FamilyTestData.skater("Owen Hart");
         FamilyTestData.register(f, List.of(other), dana);
         families.updateContact(family, "Sara", "Park-Lee", "(205) 555-0100");
-        FamilyAccount a = sync.account(family.clientId()).orElseThrow();
-        FamilyProfile p = a.profile();
-        FamilyAccount forged = new FamilyAccount(p, a.skaters(), List.of(
+        FamilyAccount account = sync.account(family.clientId()).orElseThrow();
+        FamilyProfile profile = account.profile();
+        FamilyAccount forged = new FamilyAccount(profile, account.skaters(), List.of(
                 new com.bladebook.core.domain.SkaterLink(dana.coachId(), other.studentId(), "Owen Hart", StudentStatus.PENDING, "Dana", "Whitfield")));
 
         assertThat(sync.copyContact(forged)).isZero();
-        assertThat(students.list(dana)).filteredOn(r -> r.studentId().equals(other.studentId()))
-                .allSatisfy(r -> assertThat(r.clientName()).isEqualTo("Sarah Park"));
+        assertThat(students.list(dana)).filteredOn(student -> student.studentId().equals(other.studentId()))
+                .allSatisfy(student -> assertThat(student.clientName()).isEqualTo("Sarah Park"));
     }
 }

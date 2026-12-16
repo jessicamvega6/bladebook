@@ -91,9 +91,9 @@ public final class ScheduleRepository {
     static WeeklySchedule weekly(Map<String, AttributeValue> item) {
         Map<DayOfWeek, List<ScheduleBlock>> days = new EnumMap<>(DayOfWeek.class);
         Map<String, AttributeValue> stored = item.containsKey("days") ? item.get("days").m() : Map.of();
-        DAY_KEYS.forEach((day, k) -> {
-            if (stored.containsKey(k)) {
-                days.put(day, blocks(stored.get(k)));
+        DAY_KEYS.forEach((day, dayKey) -> {
+            if (stored.containsKey(dayKey)) {
+                days.put(day, blocks(stored.get(dayKey)));
             }
         });
         return new WeeklySchedule(days, Long.parseLong(item.get("scheduleVersion").n()));
@@ -108,9 +108,9 @@ public final class ScheduleRepository {
     public void saveDefault(AccessContext ctx, WeeklySchedule schedule) {
         Map<String, AttributeValue> item = new HashMap<>(key(ctx, DEFAULT));
         Map<String, AttributeValue> days = new LinkedHashMap<>();
-        DAY_KEYS.forEach((day, k) -> {
+        DAY_KEYS.forEach((day, dayKey) -> {
             if (!schedule.blocksOn(day).isEmpty()) {
-                days.put(k, blocksAttr(schedule.blocksOn(day)));
+                days.put(dayKey, blocksAttr(schedule.blocksOn(day)));
             }
         });
         item.put("days", AttributeValue.fromM(days));
@@ -124,7 +124,7 @@ public final class ScheduleRepository {
         }
         try {
             db(ctx).putItem(put.build());
-        } catch (ConditionalCheckFailedException e) {
+        } catch (ConditionalCheckFailedException error) {
             throw DomainException.conflict("Your schedule changed in another window. Reload the page and try again.");
         }
     }
@@ -158,9 +158,9 @@ public final class ScheduleRepository {
     }
 
     public Optional<TempSchedule> temp(AccessContext ctx, String tempId) {
-        Map<String, AttributeValue> m = db(ctx).getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
+        Map<String, AttributeValue> item = db(ctx).getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
                 .key(key(ctx, TempSchedule.key(tempId))).build()).item();
-        return m == null || m.isEmpty() ? Optional.empty() : Optional.of(tempFrom(m));
+        return item == null || item.isEmpty() ? Optional.empty() : Optional.of(tempFrom(item));
     }
 
     /**
@@ -172,14 +172,14 @@ public final class ScheduleRepository {
      * @param previous the version opened for editing, or {@code null} for a new one
      * @throws DomainException CONFLICT if another time off or special schedule took one of the dates meanwhile
      */
-    public void saveTemp(AccessContext ctx, TempSchedule t, TempSchedule previous) {
+    public void saveTemp(AccessContext ctx, TempSchedule temp, TempSchedule previous) {
         if (previous != null) {
-            for (LocalDate d : previous.dates()) {
-                if (t.dateBlocks().containsKey(d)) {
+            for (LocalDate date : previous.dates()) {
+                if (temp.dateBlocks().containsKey(date)) {
                     continue; // rewritten in place below
                 }
                 try {
-                    db(ctx).deleteItem(DeleteItemRequest.builder().tableName(table).key(key(ctx, DATE + d))
+                    db(ctx).deleteItem(DeleteItemRequest.builder().tableName(table).key(key(ctx, DATE + date))
                             .conditionExpression("tempId = :id").expressionAttributeValues(Map.of(":id", s(previous.tempId()))).build());
                 } catch (ConditionalCheckFailedException gone) {
                     // Already gone or someone else's: nothing to remove.
@@ -187,87 +187,90 @@ public final class ScheduleRepository {
             }
         }
         List<TransactWriteItem> writes = new ArrayList<>();
-        t.dateBlocks().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(e -> {
-            Map<String, AttributeValue> item = new HashMap<>(key(ctx, DATE + e.getKey()));
-            item.put("blocks", blocksAttr(e.getValue()));
-            item.put("tempId", s(t.tempId()));
+        temp.dateBlocks().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
+            Map<String, AttributeValue> item = new HashMap<>(key(ctx, DATE + entry.getKey()));
+            item.put("blocks", blocksAttr(entry.getValue()));
+            item.put("tempId", s(temp.tempId()));
             writes.add(TransactWriteItem.builder().put(Put.builder().tableName(table).item(item)
                     .conditionExpression("attribute_not_exists(SK) OR tempId = :id")
-                    .expressionAttributeValues(Map.of(":id", s(t.tempId()))).build()).build());
+                    .expressionAttributeValues(Map.of(":id", s(temp.tempId()))).build()).build());
         });
-        for (int i = 0; i < writes.size(); i += DATE_CHUNK) {
+        for (int chunkStart = 0; chunkStart < writes.size(); chunkStart += DATE_CHUNK) {
             try {
                 db(ctx).transactWriteItems(TransactWriteItemsRequest.builder()
-                        .transactItems(writes.subList(i, Math.min(writes.size(), i + DATE_CHUNK))).build());
-            } catch (TransactionCanceledException e) {
+                        .transactItems(writes.subList(chunkStart, Math.min(writes.size(), chunkStart + DATE_CHUNK))).build());
+            } catch (TransactionCanceledException error) {
                 throw DomainException.conflict("Another time off or special schedule was saved on these dates. Reload the page and try again.");
             }
         }
-        db(ctx).putItem(PutItemRequest.builder().tableName(table).item(tempItem(ctx, t)).build());
+        db(ctx).putItem(PutItemRequest.builder().tableName(table).item(tempItem(ctx, temp)).build());
     }
 
     /**
      * Deletes time off or a special schedule: its date items (only those still carrying its {@code tempId}) first,
      * then its header (ADR-MASTER section 6). The weekly schedule applies to those dates again.
      */
-    public void deleteTemp(AccessContext ctx, TempSchedule t) {
-        for (LocalDate d : t.dates()) {
+    public void deleteTemp(AccessContext ctx, TempSchedule temp) {
+        for (LocalDate date : temp.dates()) {
             try {
-                db(ctx).deleteItem(DeleteItemRequest.builder().tableName(table).key(key(ctx, DATE + d))
-                        .conditionExpression("tempId = :id").expressionAttributeValues(Map.of(":id", s(t.tempId()))).build());
+                db(ctx).deleteItem(DeleteItemRequest.builder().tableName(table).key(key(ctx, DATE + date))
+                        .conditionExpression("tempId = :id").expressionAttributeValues(Map.of(":id", s(temp.tempId()))).build());
             } catch (ConditionalCheckFailedException gone) {
                 // Already gone or someone else's: nothing to remove.
             }
         }
-        db(ctx).deleteItem(DeleteItemRequest.builder().tableName(table).key(key(ctx, t.key())).build());
+        db(ctx).deleteItem(DeleteItemRequest.builder().tableName(table).key(key(ctx, temp.key())).build());
     }
 
-    private static Map<String, AttributeValue> tempItem(AccessContext ctx, TempSchedule t) {
-        Map<String, AttributeValue> m = new HashMap<>(key(ctx, t.key()));
-        m.put("tempId", s(t.tempId()));
-        m.put("tempKind", s(t.kind().name()));
-        m.put("scheduleName", s(t.name()));
-        m.put("startDate", s(t.startDate().toString()));
-        m.put("endDate", s(t.endDate().toString()));
+    private static Map<String, AttributeValue> tempItem(AccessContext ctx, TempSchedule temp) {
+        Map<String, AttributeValue> item = new HashMap<>(key(ctx, temp.key()));
+        item.put("tempId", s(temp.tempId()));
+        item.put("tempKind", s(temp.kind().name()));
+        item.put("scheduleName", s(temp.name()));
+        item.put("startDate", s(temp.startDate().toString()));
+        item.put("endDate", s(temp.endDate().toString()));
         List<AttributeValue> templates = new ArrayList<>();
-        for (BlockTemplate b : t.templates()) {
-            Map<String, AttributeValue> x = new HashMap<>();
-            x.put("seq", n(b.seq()));
-            x.put("blockName", s(b.name()));
-            x.put("startTime", s(b.startTime().toString()));
-            x.put("endTime", s(b.effectiveEnd().toString()));
-            x.put("lessonMinutes", n(b.lessonMinutes()));
-            x.put("priceMinor", n(b.priceMinor()));
-            x.put("maxSkaters", n(b.maxSkaters()));
-            x.put("iceType", s(b.iceType().name()));
+        for (BlockTemplate template : temp.templates()) {
+            Map<String, AttributeValue> templateItem = new HashMap<>();
+            templateItem.put("seq", n(template.seq()));
+            templateItem.put("blockName", s(template.name()));
+            templateItem.put("startTime", s(template.startTime().toString()));
+            templateItem.put("endTime", s(template.effectiveEnd().toString()));
+            templateItem.put("lessonMinutes", n(template.lessonMinutes()));
+            templateItem.put("priceMinor", n(template.priceMinor()));
+            templateItem.put("maxSkaters", n(template.maxSkaters()));
+            templateItem.put("iceType", s(template.iceType().name()));
             Map<String, AttributeValue> off = new HashMap<>();
-            t.off().getOrDefault(b.seq(), Map.of()).forEach((d, times) ->
-                    off.put(d.toString(), AttributeValue.fromL(times.stream().sorted().map(tt -> s(tt.toString())).toList())));
-            x.put("off", AttributeValue.fromM(off));
-            templates.add(AttributeValue.fromM(x));
+            temp.off().getOrDefault(template.seq(), Map.of()).forEach((date, times) ->
+                    off.put(date.toString(), AttributeValue.fromL(times.stream().sorted()
+                            .map(offTime -> s(offTime.toString())).toList())));
+            templateItem.put("off", AttributeValue.fromM(off));
+            templates.add(AttributeValue.fromM(templateItem));
         }
-        m.put("templates", AttributeValue.fromL(templates));
-        return m;
+        item.put("templates", AttributeValue.fromL(templates));
+        return item;
     }
 
-    private static TempSchedule tempFrom(Map<String, AttributeValue> m) {
+    private static TempSchedule tempFrom(Map<String, AttributeValue> item) {
         List<BlockTemplate> templates = new ArrayList<>();
         Map<Integer, Map<LocalDate, java.util.Set<LocalTime>>> off = new HashMap<>();
-        if (m.containsKey("templates")) {
-            for (AttributeValue v : m.get("templates").l()) {
-                Map<String, AttributeValue> x = v.m();
-                int seq = i(x, "seq");
-                templates.add(new BlockTemplate(seq, x.get("blockName").s(), LocalTime.parse(x.get("startTime").s()),
-                        LocalTime.parse(x.get("endTime").s()), i(x, "lessonMinutes"), i(x, "priceMinor"), i(x, "maxSkaters"),
-                        IceType.valueOf(x.get("iceType").s()), java.util.Set.of(), Map.of()));
+        if (item.containsKey("templates")) {
+            for (AttributeValue value : item.get("templates").l()) {
+                Map<String, AttributeValue> templateItem = value.m();
+                int seq = i(templateItem, "seq");
+                templates.add(new BlockTemplate(seq, templateItem.get("blockName").s(),
+                        LocalTime.parse(templateItem.get("startTime").s()), LocalTime.parse(templateItem.get("endTime").s()),
+                        i(templateItem, "lessonMinutes"), i(templateItem, "priceMinor"), i(templateItem, "maxSkaters"),
+                        IceType.valueOf(templateItem.get("iceType").s()), java.util.Set.of(), Map.of()));
                 Map<LocalDate, java.util.Set<LocalTime>> byDate = new HashMap<>();
-                x.getOrDefault("off", AttributeValue.fromM(Map.of())).m().forEach((d, times) ->
-                        byDate.put(LocalDate.parse(d), new java.util.HashSet<>(times.l().stream().map(tt -> LocalTime.parse(tt.s())).toList())));
+                templateItem.getOrDefault("off", AttributeValue.fromM(Map.of())).m().forEach((dateText, times) ->
+                        byDate.put(LocalDate.parse(dateText), new java.util.HashSet<>(times.l().stream().map(timeValue -> LocalTime.parse(timeValue.s())).toList())));
                 off.put(seq, byDate);
             }
         }
-        return new TempSchedule(m.get("tempId").s(), TempSchedule.Kind.valueOf(m.get("tempKind").s()), m.get("scheduleName").s(),
-                LocalDate.parse(m.get("startDate").s()), LocalDate.parse(m.get("endDate").s()), templates, off);
+        return new TempSchedule(item.get("tempId").s(), TempSchedule.Kind.valueOf(item.get("tempKind").s()),
+                item.get("scheduleName").s(),
+                LocalDate.parse(item.get("startDate").s()), LocalDate.parse(item.get("endDate").s()), templates, off);
     }
 
     // ----------------------------------------------------------- lesson times
@@ -297,30 +300,30 @@ public final class ScheduleRepository {
     public Applied apply(AccessContext ctx, ScheduleChange plan) {
         int[] done = new int[4]; // added, removed, replaced, skipped
         List<Write> writes = new ArrayList<>();
-        for (LessonTime t : plan.add()) {
-            writes.add(new Write(0, TransactWriteItem.builder().put(Put.builder().tableName(table).item(lessonItem(ctx, t))
+        for (LessonTime lessonTime : plan.add()) {
+            writes.add(new Write(0, TransactWriteItem.builder().put(Put.builder().tableName(table).item(lessonItem(ctx, lessonTime))
                     .conditionExpression("attribute_not_exists(SK)").build()).build()));
         }
-        for (LessonTime t : plan.remove()) {
+        for (LessonTime lessonTime : plan.remove()) {
             writes.add(new Write(1, TransactWriteItem.builder().delete(Delete.builder().tableName(table)
-                    .key(key(ctx, t.key())).conditionExpression("lessonStatus = :s")
-                    .expressionAttributeValues(Map.of(":s", s(t.lessonStatus().name()))).build()).build()));
+                    .key(key(ctx, lessonTime.key())).conditionExpression("lessonStatus = :s")
+                    .expressionAttributeValues(Map.of(":s", s(lessonTime.lessonStatus().name()))).build()).build()));
         }
-        for (LessonTime t : plan.replace()) {
-            writes.add(new Write(2, TransactWriteItem.builder().put(Put.builder().tableName(table).item(lessonItem(ctx, t))
+        for (LessonTime lessonTime : plan.replace()) {
+            writes.add(new Write(2, TransactWriteItem.builder().put(Put.builder().tableName(table).item(lessonItem(ctx, lessonTime))
                     .conditionExpression("lessonStatus = :s")
                     .expressionAttributeValues(Map.of(":s", s(LessonTime.Status.OPEN.name()))).build()).build()));
         }
-        for (int i = 0; i < writes.size(); i += CHUNK) {
-            List<Write> chunk = writes.subList(i, Math.min(writes.size(), i + CHUNK));
+        for (int chunkStart = 0; chunkStart < writes.size(); chunkStart += CHUNK) {
+            List<Write> chunk = writes.subList(chunkStart, Math.min(writes.size(), chunkStart + CHUNK));
             try {
                 db(ctx).transactWriteItems(TransactWriteItemsRequest.builder()
-                        .transactItems(chunk.stream().map(w -> w.item).toList()).build());
-                chunk.forEach(w -> done[w.kind]++);
-            } catch (TransactionCanceledException e) {
+                        .transactItems(chunk.stream().map(write -> write.item).toList()).build());
+                chunk.forEach(write -> done[write.kind]++);
+            } catch (TransactionCanceledException error) {
                 // Something changed since the read: write this chunk one at a time, skipping what no longer fits.
-                for (Write w : chunk) {
-                    done[one(ctx, w.item) ? w.kind : 3]++;
+                for (Write write : chunk) {
+                    done[one(ctx, write.item) ? write.kind : 3]++;
                 }
             }
         }
@@ -343,22 +346,24 @@ public final class ScheduleRepository {
      */
     public Rolled roll(AccessContext ctx, List<LessonTime> add, Long defaultVersion, Map<LocalDate, List<ScheduleBlock>> overrides) {
         Map<LocalDate, List<LessonTime>> byDate = new java.util.TreeMap<>();
-        add.forEach(t -> byDate.computeIfAbsent(t.lessonDate(), d -> new ArrayList<>()).add(t));
+        add.forEach(lessonTime -> byDate.computeIfAbsent(lessonTime.lessonDate(), ignored -> new ArrayList<>()).add(lessonTime));
         int added = 0;
         boolean stale = false;
-        for (Map.Entry<LocalDate, List<LessonTime>> e : byDate.entrySet()) {
-            List<TransactWriteItem> checks = plannedFrom(ctx, e.getKey(), defaultVersion, overrides.get(e.getKey()));
-            List<LessonTime> times = e.getValue();
+        for (Map.Entry<LocalDate, List<LessonTime>> entry : byDate.entrySet()) {
+            List<TransactWriteItem> checks = plannedFrom(ctx, entry.getKey(), defaultVersion, overrides.get(entry.getKey()));
+            List<LessonTime> times = entry.getValue();
             int chunk = CHUNK - checks.size();
-            for (int i = 0; i < times.size(); i += chunk) {
+            for (int chunkStart = 0; chunkStart < times.size(); chunkStart += chunk) {
                 List<TransactWriteItem> items = new ArrayList<>(checks);
-                times.subList(i, Math.min(times.size(), i + chunk)).forEach(t -> items.add(TransactWriteItem.builder()
-                        .put(Put.builder().tableName(table).item(lessonItem(ctx, t)).conditionExpression("attribute_not_exists(SK)").build()).build()));
+                times.subList(chunkStart, Math.min(times.size(), chunkStart + chunk))
+                        .forEach(lessonTime -> items.add(TransactWriteItem.builder()
+                                .put(Put.builder().tableName(table).item(lessonItem(ctx, lessonTime))
+                                        .conditionExpression("attribute_not_exists(SK)").build()).build()));
                 try {
                     db(ctx).transactWriteItems(TransactWriteItemsRequest.builder().transactItems(items).build());
                     added += items.size() - checks.size();
                 } catch (TransactionCanceledException ex) {
-                    if (!ex.hasCancellationReasons() || ex.cancellationReasons().stream().noneMatch(r -> "ConditionalCheckFailed".equals(r.code()))) {
+                    if (!ex.hasCancellationReasons() || ex.cancellationReasons().stream().noneMatch(reason -> "ConditionalCheckFailed".equals(reason.code()))) {
                         throw ex;
                     }
                     stale = true;
@@ -390,20 +395,20 @@ public final class ScheduleRepository {
     }
 
     /** One conditional write. False if its condition failed. */
-    private boolean one(AccessContext ctx, TransactWriteItem w) {
+    private boolean one(AccessContext ctx, TransactWriteItem write) {
         try {
-            if (w.put() != null) {
-                db(ctx).putItem(PutItemRequest.builder().tableName(table).item(w.put().item())
-                        .conditionExpression(w.put().conditionExpression())
-                        .expressionAttributeValues(w.put().expressionAttributeValues().isEmpty() ? null : w.put().expressionAttributeValues())
+            if (write.put() != null) {
+                db(ctx).putItem(PutItemRequest.builder().tableName(table).item(write.put().item())
+                        .conditionExpression(write.put().conditionExpression())
+                        .expressionAttributeValues(write.put().expressionAttributeValues().isEmpty() ? null : write.put().expressionAttributeValues())
                         .build());
             } else {
-                db(ctx).deleteItem(DeleteItemRequest.builder().tableName(table).key(w.delete().key())
-                        .conditionExpression(w.delete().conditionExpression())
-                        .expressionAttributeValues(w.delete().expressionAttributeValues()).build());
+                db(ctx).deleteItem(DeleteItemRequest.builder().tableName(table).key(write.delete().key())
+                        .conditionExpression(write.delete().conditionExpression())
+                        .expressionAttributeValues(write.delete().expressionAttributeValues()).build());
             }
             return true;
-        } catch (ConditionalCheckFailedException e) {
+        } catch (ConditionalCheckFailedException error) {
             return false;
         }
     }
@@ -412,64 +417,65 @@ public final class ScheduleRepository {
 
     static AttributeValue blocksAttr(List<ScheduleBlock> blocks) {
         List<AttributeValue> out = new ArrayList<>();
-        for (ScheduleBlock b : blocks) {
-            Map<String, AttributeValue> m = new HashMap<>();
-            m.put("seq", n(b.seq()));
-            if (b.blockName() != null) {
-                m.put("blockName", s(b.blockName()));
+        for (ScheduleBlock block : blocks) {
+            Map<String, AttributeValue> item = new HashMap<>();
+            item.put("seq", n(block.seq()));
+            if (block.blockName() != null) {
+                item.put("blockName", s(block.blockName()));
             }
-            m.put("startTime", s(b.startTime().toString()));
-            m.put("endTime", s(b.endTime().toString()));
-            m.put("lessonMinutes", n(b.lessonMinutes()));
-            m.put("priceMinor", n(b.priceMinor()));
-            m.put("missedLessonFeeMinor", n(b.missedLessonFeeMinor()));
-            m.put("maxSkaters", n(b.maxSkaters()));
-            m.put("iceType", s(b.iceType().name()));
-            out.add(AttributeValue.fromM(m));
+            item.put("startTime", s(block.startTime().toString()));
+            item.put("endTime", s(block.endTime().toString()));
+            item.put("lessonMinutes", n(block.lessonMinutes()));
+            item.put("priceMinor", n(block.priceMinor()));
+            item.put("missedLessonFeeMinor", n(block.missedLessonFeeMinor()));
+            item.put("maxSkaters", n(block.maxSkaters()));
+            item.put("iceType", s(block.iceType().name()));
+            out.add(AttributeValue.fromM(item));
         }
         return AttributeValue.fromL(out);
     }
 
     static List<ScheduleBlock> blocks(AttributeValue list) {
         List<ScheduleBlock> out = new ArrayList<>();
-        for (AttributeValue v : list.l()) {
-            Map<String, AttributeValue> m = v.m();
-            out.add(new ScheduleBlock(i(m, "seq"), m.containsKey("blockName") ? m.get("blockName").s() : null,
-                    LocalTime.parse(m.get("startTime").s()), LocalTime.parse(m.get("endTime").s()), i(m, "lessonMinutes"),
-                    i(m, "priceMinor"), i(m, "missedLessonFeeMinor"), i(m, "maxSkaters"), IceType.valueOf(m.get("iceType").s())));
+        for (AttributeValue value : list.l()) {
+            Map<String, AttributeValue> item = value.m();
+            out.add(new ScheduleBlock(i(item, "seq"), item.containsKey("blockName") ? item.get("blockName").s() : null,
+                    LocalTime.parse(item.get("startTime").s()), LocalTime.parse(item.get("endTime").s()), i(item, "lessonMinutes"),
+                    i(item, "priceMinor"), i(item, "missedLessonFeeMinor"), i(item, "maxSkaters"),
+                    IceType.valueOf(item.get("iceType").s())));
         }
         return out;
     }
 
-    static Map<String, AttributeValue> lessonItem(AccessContext ctx, LessonTime t) {
-        Map<String, AttributeValue> m = new HashMap<>(key(ctx, t.key()));
-        m.put("lessonStatus", s(t.lessonStatus().name()));
-        m.put("lessonDate", s(t.lessonDate().toString()));
-        m.put("startTime", s(t.startTime().toString()));
-        m.put("startsAtUtc", s(t.startsAtUtc().toString()));
-        m.put("coachTz", s(t.coachTz()));
-        m.put("durationMinutes", n(t.durationMinutes()));
-        m.put("priceMinor", n(t.priceMinor()));
-        m.put("currency", s(t.currency()));
-        m.put("missedLessonFeeMinor", n(t.missedLessonFeeMinor()));
-        m.put("requiredNoticeHours", n(t.requiredNoticeHours()));
-        m.put("maxSkaters", n(t.maxSkaters()));
-        m.put("seatsTaken", n(t.seatsTaken()));
-        m.put("shareCount", n(0));
-        m.put("blockSeq", n(t.blockSeq()));
-        m.put("iceType", s(t.iceType().name()));
-        m.put("scheduleVersion", n(t.scheduleVersion()));
-        return m;
+    static Map<String, AttributeValue> lessonItem(AccessContext ctx, LessonTime lessonTime) {
+        Map<String, AttributeValue> item = new HashMap<>(key(ctx, lessonTime.key()));
+        item.put("lessonStatus", s(lessonTime.lessonStatus().name()));
+        item.put("lessonDate", s(lessonTime.lessonDate().toString()));
+        item.put("startTime", s(lessonTime.startTime().toString()));
+        item.put("startsAtUtc", s(lessonTime.startsAtUtc().toString()));
+        item.put("coachTz", s(lessonTime.coachTz()));
+        item.put("durationMinutes", n(lessonTime.durationMinutes()));
+        item.put("priceMinor", n(lessonTime.priceMinor()));
+        item.put("currency", s(lessonTime.currency()));
+        item.put("missedLessonFeeMinor", n(lessonTime.missedLessonFeeMinor()));
+        item.put("requiredNoticeHours", n(lessonTime.requiredNoticeHours()));
+        item.put("maxSkaters", n(lessonTime.maxSkaters()));
+        item.put("seatsTaken", n(lessonTime.seatsTaken()));
+        item.put("shareCount", n(0));
+        item.put("blockSeq", n(lessonTime.blockSeq()));
+        item.put("iceType", s(lessonTime.iceType().name()));
+        item.put("scheduleVersion", n(lessonTime.scheduleVersion()));
+        return item;
     }
 
-    static LessonTime lessonFrom(Map<String, AttributeValue> m) {
-        return new LessonTime(LocalDate.parse(m.get("lessonDate").s()), LocalTime.parse(m.get("startTime").s()),
-                Instant.parse(m.get("startsAtUtc").s()), m.get("coachTz").s(), i(m, "durationMinutes"), i(m, "priceMinor"),
-                m.get("currency").s(), i(m, "missedLessonFeeMinor"), i(m, "requiredNoticeHours"), i(m, "maxSkaters"),
-                i(m, "seatsTaken"), i(m, "blockSeq"), IceType.valueOf(m.get("iceType").s()),
-                Long.parseLong(m.get("scheduleVersion").n()), LessonTime.Status.valueOf(m.get("lessonStatus").s()),
-                m.containsKey("shareCount") ? i(m, "shareCount") : 0,
-                m.containsKey("joinOrder") ? m.get("joinOrder").l().stream().map(AttributeValue::s).toList() : List.of());
+    static LessonTime lessonFrom(Map<String, AttributeValue> item) {
+        return new LessonTime(LocalDate.parse(item.get("lessonDate").s()), LocalTime.parse(item.get("startTime").s()),
+                Instant.parse(item.get("startsAtUtc").s()), item.get("coachTz").s(), i(item, "durationMinutes"), i(item, "priceMinor"),
+                item.get("currency").s(), i(item, "missedLessonFeeMinor"), i(item, "requiredNoticeHours"), i(item, "maxSkaters"),
+                i(item, "seatsTaken"), i(item, "blockSeq"), IceType.valueOf(item.get("iceType").s()),
+                Long.parseLong(item.get("scheduleVersion").n()), LessonTime.Status.valueOf(item.get("lessonStatus").s()),
+                item.containsKey("shareCount") ? i(item, "shareCount") : 0,
+                item.containsKey("joinOrder") ? item.get("joinOrder").l().stream().map(AttributeValue::s).toList() : List.of());
     }
 
     // ---------------------------------------------------------------- helpers
@@ -478,12 +484,12 @@ public final class ScheduleRepository {
         List<Map<String, AttributeValue>> out = new ArrayList<>();
         Map<String, AttributeValue> start = null;
         do {
-            QueryResponse r = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
+            QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND SK BETWEEN :a AND :b")
                     .expressionAttributeValues(Map.of(":pk", s(ctx.partitionKey()), ":a", s(from), ":b", s(to)))
                     .exclusiveStartKey(start).build());
-            out.addAll(r.items());
-            start = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            out.addAll(response.items());
+            start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
         return out;
     }
@@ -573,15 +579,15 @@ public final class ScheduleRepository {
         return Map.of("PK", s(ctx.partitionKey()), "SK", s(sk));
     }
 
-    private static AttributeValue s(String v) {
-        return AttributeValue.fromS(v);
+    private static AttributeValue s(String value) {
+        return AttributeValue.fromS(value);
     }
 
-    private static AttributeValue n(long v) {
-        return AttributeValue.fromN(Long.toString(v));
+    private static AttributeValue n(long value) {
+        return AttributeValue.fromN(Long.toString(value));
     }
 
-    private static int i(Map<String, AttributeValue> m, String k) {
-        return Integer.parseInt(m.get(k).n());
+    private static int i(Map<String, AttributeValue> item, String name) {
+        return Integer.parseInt(item.get(name).n());
     }
 }

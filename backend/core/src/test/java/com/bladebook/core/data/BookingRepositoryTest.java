@@ -57,7 +57,7 @@ class BookingRepositoryTest {
 
     private AvailableTime time(LocalTime start) {
         return bookings.times(park, avaWithDana.coach(), MONDAY, MONDAY).stream()
-                .filter(t -> t.startTime().equals(start)).findFirst().orElseThrow();
+                .filter(available -> available.startTime().equals(start)).findFirst().orElseThrow();
     }
 
     @Test
@@ -87,16 +87,16 @@ class BookingRepositoryTest {
 
         List<Seat> seats = schedules.seats(dana, MONDAY, MONDAY);
         assertThat(seats).hasSize(1);
-        Seat s = seats.get(0);
-        assertThat(s.key()).isEqualTo("SEAT#2026-11-16#06:00#" + ava.studentId());
-        assertThat(s.studentName()).isEqualTo("Ava P.");
-        assertThat(s.clientId()).isEqualTo(park.clientId());
-        assertThat(s.seatStatus()).isEqualTo(Seat.Status.BOOKED);
-        assertThat(s.idempotencyKey()).isEqualTo(key);
-        assertThat(s.joinedAt()).isEqualTo(NOW);
-        assertThat(s.startsAtUtc()).isEqualTo(Instant.parse("2026-11-16T12:00:00Z"));
-        assertThat(s.durationMinutes()).isEqualTo(30);
-        assertThat(s.coachTz()).isEqualTo("America/Chicago");
+        Seat seat = seats.get(0);
+        assertThat(seat.key()).isEqualTo("SEAT#2026-11-16#06:00#" + ava.studentId());
+        assertThat(seat.studentName()).isEqualTo("Ava P.");
+        assertThat(seat.clientId()).isEqualTo(park.clientId());
+        assertThat(seat.seatStatus()).isEqualTo(Seat.Status.BOOKED);
+        assertThat(seat.idempotencyKey()).isEqualTo(key);
+        assertThat(seat.joinedAt()).isEqualTo(NOW);
+        assertThat(seat.startsAtUtc()).isEqualTo(Instant.parse("2026-11-16T12:00:00Z"));
+        assertThat(seat.durationMinutes()).isEqualTo(30);
+        assertThat(seat.coachTz()).isEqualTo("America/Chicago");
     }
 
     @Test
@@ -205,18 +205,18 @@ class BookingRepositoryTest {
 
     @Test
     void theCoachsNameZoneAndNoticeAreReadable() {
-        BookingRepository.CoachClock c = bookings.coach(park, avaWithDana.coach()).orElseThrow();
-        assertThat(c.firstName()).isEqualTo("Dana");
-        assertThat(c.lastName()).isEqualTo("Whitfield");
-        assertThat(c.coachTimezone()).isEqualTo("America/Chicago");
-        assertThat(c.requiredNoticeHours()).isEqualTo(24);
+        BookingRepository.CoachClock clock = bookings.coach(park, avaWithDana.coach()).orElseThrow();
+        assertThat(clock.firstName()).isEqualTo("Dana");
+        assertThat(clock.lastName()).isEqualTo("Whitfield");
+        assertThat(clock.coachTimezone()).isEqualTo("America/Chicago");
+        assertThat(clock.requiredNoticeHours()).isEqualTo(24);
     }
 
-    private static <T> T get(Future<T> f) {
+    private static <T> T get(Future<T> future) {
         try {
-            return f.get();
-        } catch (Exception e) {
-            throw new IllegalStateException(e);
+            return future.get();
+        } catch (Exception error) {
+            throw new IllegalStateException(error);
         }
     }
 }

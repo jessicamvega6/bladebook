@@ -32,8 +32,8 @@ class TenantClientsAwsTest {
         final List<AssumeRoleRequest> calls = new ArrayList<>();
 
         @Override
-        public AssumeRoleResponse assumeRole(AssumeRoleRequest r) {
-            calls.add(r);
+        public AssumeRoleResponse assumeRole(AssumeRoleRequest request) {
+            calls.add(request);
             return AssumeRoleResponse.builder().credentials(Credentials.builder().accessKeyId("AKIA").secretAccessKey("s")
                     .sessionToken("t").expiration(Instant.now().plusSeconds(3600)).build()).build();
         }
@@ -48,8 +48,8 @@ class TenantClientsAwsTest {
         }
     }
 
-    private static Map<String, String> tags(AssumeRoleRequest r) {
-        return r.tags().stream().collect(Collectors.toMap(Tag::key, Tag::value));
+    private static Map<String, String> tags(AssumeRoleRequest request) {
+        return request.tags().stream().collect(Collectors.toMap(Tag::key, Tag::value));
     }
 
     /** Batch 32b: every client writes the correlation ID on the items it puts or updates. */
@@ -72,12 +72,12 @@ class TenantClientsAwsTest {
         DynamoDbClient db = clients.clientFor(new AccessContext(COACH));
 
         clients.sessions().resolve(db);
-        AssumeRoleRequest r = sts.calls.get(0);
-        assertThat(r.roleArn()).isEqualTo(ROLES.coachTenant());
-        assertThat(tags(r)).isEqualTo(Map.of("coachId", COACH));
-        assertThat(r.sourceIdentity()).isEqualTo(COACH);
-        assertThat(r.roleSessionName()).isEqualTo("coach-" + COACH);
-        assertThat(r.durationSeconds()).isEqualTo(3600);
+        AssumeRoleRequest request = sts.calls.get(0);
+        assertThat(request.roleArn()).isEqualTo(ROLES.coachTenant());
+        assertThat(tags(request)).isEqualTo(Map.of("coachId", COACH));
+        assertThat(request.sourceIdentity()).isEqualTo(COACH);
+        assertThat(request.roleSessionName()).isEqualTo("coach-" + COACH);
+        assertThat(request.durationSeconds()).isEqualTo(3600);
     }
 
     @Test
@@ -102,37 +102,37 @@ class TenantClientsAwsTest {
     void theCodeLookupIsUntaggedWithNoSourceIdentity() {
         TenantClients clients = TenantClients.aws(ROLES, new FakeSts());
         clients.forCodeLookup();
-        AssumeRoleRequest r = clients.sessions().requests().get(0);
-        assertThat(r.roleArn()).isEqualTo(ROLES.codeLookup());
-        assertThat(r.hasTags()).isFalse();
-        assertThat(r.sourceIdentity()).isNull();
+        AssumeRoleRequest request = clients.sessions().requests().get(0);
+        assertThat(request.roleArn()).isEqualTo(ROLES.codeLookup());
+        assertThat(request.hasTags()).isFalse();
+        assertThat(request.sourceIdentity()).isNull();
     }
 
     @Test
     void theTicketWriterIsUntaggedWithNoSourceIdentity() {
         TenantClients clients = TenantClients.aws(ROLES, new FakeSts());
         clients.forTicketWriter();
-        AssumeRoleRequest r = clients.sessions().requests().get(0);
-        assertThat(r.roleArn()).isEqualTo(ROLES.supportTicketWriter());
-        assertThat(r.roleSessionName()).isEqualTo("support-ticket-writer");
-        assertThat(r.hasTags()).isFalse();
-        assertThat(r.sourceIdentity()).isNull();
+        AssumeRoleRequest request = clients.sessions().requests().get(0);
+        assertThat(request.roleArn()).isEqualTo(ROLES.supportTicketWriter());
+        assertThat(request.roleSessionName()).isEqualTo("support-ticket-writer");
+        assertThat(request.hasTags()).isFalse();
+        assertThat(request.sourceIdentity()).isNull();
     }
 
     @Test
     void aSessionIsReusedForTheSameTagsAndNotForOthers() {
         TenantClients clients = TenantClients.aws(ROLES, new FakeSts());
-        DynamoDbClient a = clients.clientFor(new AccessContext(COACH));
-        assertThat(clients.clientFor(new AccessContext(COACH))).isSameAs(a);
-        assertThat(clients.clientFor(new AccessContext("someone-else"))).isNotSameAs(a);
+        DynamoDbClient client = clients.clientFor(new AccessContext(COACH));
+        assertThat(clients.clientFor(new AccessContext(COACH))).isSameAs(client);
+        assertThat(clients.clientFor(new AccessContext("someone-else"))).isNotSameAs(client);
         assertThat(clients.sessions().requests()).hasSize(2);
     }
 
     @Test
     void theCacheKeepsAtMostMaxSessions() {
         TenantClients clients = TenantClients.aws(ROLES, new FakeSts());
-        for (int i = 0; i <= TenantClients.MAX_SESSIONS; i++) {
-            clients.clientFor(new AccessContext("coach-" + i));
+        for (int index = 0; index <= TenantClients.MAX_SESSIONS; index++) {
+            clients.clientFor(new AccessContext("coach-" + index));
         }
         List<AssumeRoleRequest> kept = clients.sessions().requests();
         assertThat(kept).hasSize(TenantClients.MAX_SESSIONS);

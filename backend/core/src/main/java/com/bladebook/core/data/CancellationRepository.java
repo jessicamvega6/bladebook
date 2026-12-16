@@ -67,7 +67,7 @@ public final class CancellationRepository {
      * is still this family's and still booked, so a stale read fails the write rather than touching anything else.
      */
     public Optional<Seat> ownSeat(ClientContext ctx, LinkedSkater skater, LocalDate date, LocalTime start) {
-        QueryResponse r = clients.clientFor(ctx).query(QueryRequest.builder().tableName(table).indexName("GSI1")
+        QueryResponse response = clients.clientFor(ctx).query(QueryRequest.builder().tableName(table).indexName("GSI1")
                 .keyConditionExpression("GSI1PK = :c AND GSI1SK = :s")
                 .filterExpression("PK = :p AND studentId = :k")
                 .expressionAttributeValues(Map.of(
@@ -76,7 +76,7 @@ public final class CancellationRepository {
                         ":p", FamilyItems.s("COACH#" + skater.coachId()),
                         ":k", FamilyItems.s(skater.studentId())))
                 .build());
-        return r.items().stream().filter(m -> skater.clientId().equals(FamilyItems.str(m, "clientId")))
+        return response.items().stream().filter(item -> skater.clientId().equals(FamilyItems.str(item, "clientId")))
                 .findFirst().map(SeatItems::seat);
     }
 
@@ -135,34 +135,34 @@ public final class CancellationRepository {
 
     /** A joined lesson one skater leaves: one place freed, and for an in-time leave the staying family's question. */
     private TransactWriteItem leaveShared(String coachId, Seat seat, ShareRepository.PendingLeave pending, Instant now) {
-        Map<String, AttributeValue> v = new HashMap<>();
-        v.put(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()));
-        v.put(":one", AttributeValue.fromN("1"));
-        v.put(":two", AttributeValue.fromN("2"));
-        v.put(":now", FamilyItems.s(seconds(now)));
+        Map<String, AttributeValue> values = new HashMap<>();
+        values.put(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()));
+        values.put(":one", AttributeValue.fromN("1"));
+        values.put(":two", AttributeValue.fromN("2"));
+        values.put(":now", FamilyItems.s(seconds(now)));
         String set = "SET seatsTaken = :one";
         if (pending != null) {
             // In time: the staying skater's lesson is private at the full price at once, and their family is asked to keep
             // it or cancel free by the answer-by time; no answer keeps it (owner, 2026-11-23). joinOrder keeps the leaver
             // until the answer, so the email can say what the share was. Nothing is due for the sweep.
-            v.put(":p", AttributeValue.fromM(ShareRepository.pendingLeaveItem(pending)));
+            values.put(":p", AttributeValue.fromM(ShareRepository.pendingLeaveItem(pending)));
             set += ", shareCount = :one, pendingLeave = :p";
         }
         return TransactWriteItem.builder().update(Update.builder().tableName(table)
                 .key(FamilyItems.key("COACH#" + coachId, LessonTime.key(seat.lessonDate(), seat.startTime())))
                 .conditionExpression("lessonStatus = :booked AND seatsTaken = :two AND shareCount = :two AND startsAtUtc > :now"
                         + " AND attribute_not_exists(pendingLeave)")
-                .updateExpression(set).expressionAttributeValues(v).build()).build();
+                .updateExpression(set).expressionAttributeValues(values).build()).build();
     }
 
     /** A family's batch header, {@code PLANNED}, in the coach's partition. */
     public void startForFamily(ClientContext ctx, LinkedSkater skater, ChangeBatch planned) {
-        clients.clientFor(ctx, skater.coach()).putItem(b -> b.tableName(table).item(CancellationItems.header(skater.coachId(), planned))
+        clients.clientFor(ctx, skater.coach()).putItem(request -> request.tableName(table).item(CancellationItems.header(skater.coachId(), planned))
                 .conditionExpression("attribute_not_exists(SK)"));
     }
 
     public void finishForFamily(ClientContext ctx, LinkedSkater skater, ChangeBatch executed) {
-        clients.clientFor(ctx, skater.coach()).putItem(b -> b.tableName(table).item(CancellationItems.header(skater.coachId(), executed)));
+        clients.clientFor(ctx, skater.coach()).putItem(request -> request.tableName(table).item(CancellationItems.header(skater.coachId(), executed)));
     }
 
     // ---------------------------------------------------------------------- the coach
@@ -176,12 +176,12 @@ public final class CancellationRepository {
     public boolean cancelByCoach(AccessContext ctx, ChangeBatch batch, CoachCancelPlan.Cancel cancel, List<CancellationLine> lines,
                                  ChangeBatch header, Instant now) {
         List<TransactWriteItem> items = new ArrayList<>();
-        for (Seat s : cancel.seats()) {
-            items.add(deleteSeat(s, now, null, null));
+        for (Seat seat : cancel.seats()) {
+            items.add(deleteSeat(seat, now, null, null));
         }
         items.add(lessonAfter(ctx.coachId(), cancel.time().lessonDate(), cancel.time().startTime(), cancel.seats().size(),
                 cancel.after(), now));
-        lines.forEach(l -> items.add(put(CancellationItems.line(ctx.coachId(), l))));
+        lines.forEach(line -> items.add(put(CancellationItems.line(ctx.coachId(), line))));
         if (header != null) {
             items.add(put(CancellationItems.header(ctx.coachId(), header)));
         }
@@ -190,31 +190,31 @@ public final class CancellationRepository {
 
     /** Cancel rest of week: an open time that hasn't started becomes {@code HELD}, if it's still open and empty. */
     public boolean holdOpen(AccessContext ctx, LessonTime time, Instant now) {
-        Map<String, AttributeValue> v = new HashMap<>();
-        v.put(":open", FamilyItems.s(LessonTime.Status.OPEN.name()));
-        v.put(":held", FamilyItems.s(LessonTime.Status.HELD.name()));
-        v.put(":zero", AttributeValue.fromN("0"));
-        v.put(":now", FamilyItems.s(seconds(now)));
+        Map<String, AttributeValue> values = new HashMap<>();
+        values.put(":open", FamilyItems.s(LessonTime.Status.OPEN.name()));
+        values.put(":held", FamilyItems.s(LessonTime.Status.HELD.name()));
+        values.put(":zero", AttributeValue.fromN("0"));
+        values.put(":now", FamilyItems.s(seconds(now)));
         try {
             clients.clientFor(ctx).updateItem(UpdateItemRequest.builder().tableName(table)
                     .key(FamilyItems.key("COACH#" + ctx.coachId(), time.key()))
                     .conditionExpression("lessonStatus = :open AND seatsTaken = :zero AND startsAtUtc > :now")
-                    .updateExpression("SET lessonStatus = :held").expressionAttributeValues(v).build());
+                    .updateExpression("SET lessonStatus = :held").expressionAttributeValues(values).build());
             return true;
-        } catch (ConditionalCheckFailedException e) {
+        } catch (ConditionalCheckFailedException error) {
             return false;
         }
     }
 
     /** A batch larger than one lesson: the header first, {@code PLANNED}, then each lesson, then {@link #finish}. */
     public void start(AccessContext ctx, ChangeBatch planned) {
-        clients.clientFor(ctx).putItem(b -> b.tableName(table).item(CancellationItems.header(ctx.coachId(), planned))
+        clients.clientFor(ctx).putItem(request -> request.tableName(table).item(CancellationItems.header(ctx.coachId(), planned))
                 .conditionExpression("attribute_not_exists(SK)"));
     }
 
     /** The header marked {@code EXECUTED} last, with what was actually done. */
     public void finish(AccessContext ctx, ChangeBatch executed) {
-        clients.clientFor(ctx).putItem(b -> b.tableName(table).item(CancellationItems.header(ctx.coachId(), executed)));
+        clients.clientFor(ctx).putItem(request -> request.tableName(table).item(CancellationItems.header(ctx.coachId(), executed)));
     }
 
     /** The coach's change-batch headers, oldest first. */
@@ -230,36 +230,36 @@ public final class CancellationRepository {
     // --------------------------------------------------------------------- helpers
 
     /** Delete one seat as it was read: same status and join time, and not started. Optionally still the family's. */
-    private TransactWriteItem deleteSeat(Seat s, Instant now, String clientParam, String clientId) {
-        Map<String, AttributeValue> v = new HashMap<>();
-        v.put(":st", FamilyItems.s(s.seatStatus().name()));
-        v.put(":joined", FamilyItems.s(s.joinedAt().toString()));
-        v.put(":now", FamilyItems.s(seconds(now)));
+    private TransactWriteItem deleteSeat(Seat seat, Instant now, String clientParam, String clientId) {
+        Map<String, AttributeValue> values = new HashMap<>();
+        values.put(":st", FamilyItems.s(seat.seatStatus().name()));
+        values.put(":joined", FamilyItems.s(seat.joinedAt().toString()));
+        values.put(":now", FamilyItems.s(seconds(now)));
         String cond = "seatStatus = :st AND joinedAt = :joined AND startsAtUtc > :now";
         if (clientParam != null) {
-            v.put(clientParam, FamilyItems.s(clientId));
+            values.put(clientParam, FamilyItems.s(clientId));
             cond += " AND clientId = " + clientParam;
         }
         return TransactWriteItem.builder().delete(Delete.builder().tableName(table)
-                .key(FamilyItems.key("COACH#" + s.coachId(), s.key())).conditionExpression(cond)
-                .expressionAttributeValues(v).build()).build();
+                .key(FamilyItems.key("COACH#" + seat.coachId(), seat.key())).conditionExpression(cond)
+                .expressionAttributeValues(values).build()).build();
     }
 
     /** The lesson time once {@code leaving} seats have gone, all of them: released ({@code OPEN}) or held. */
     private TransactWriteItem lessonAfter(String coachId, LocalDate date, LocalTime start, int leaving, AfterCancel after, Instant now) {
-        Map<String, AttributeValue> v = new HashMap<>();
-        v.put(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()));
-        v.put(":n", AttributeValue.fromN(Integer.toString(leaving)));
-        v.put(":now", FamilyItems.s(seconds(now)));
-        v.put(":after", FamilyItems.s(after.lessonStatus(0).name()));
-        v.put(":zero", AttributeValue.fromN("0"));
-        v.put(":none", AttributeValue.fromL(List.of()));
+        Map<String, AttributeValue> values = new HashMap<>();
+        values.put(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()));
+        values.put(":n", AttributeValue.fromN(Integer.toString(leaving)));
+        values.put(":now", FamilyItems.s(seconds(now)));
+        values.put(":after", FamilyItems.s(after.lessonStatus(0).name()));
+        values.put(":zero", AttributeValue.fromN("0"));
+        values.put(":none", AttributeValue.fromL(List.of()));
         return TransactWriteItem.builder().update(Update.builder().tableName(table)
                 .key(FamilyItems.key("COACH#" + coachId, LessonTime.key(date, start)))
                 .conditionExpression("lessonStatus = :booked AND seatsTaken = :n AND startsAtUtc > :now")
                 .updateExpression("SET lessonStatus = :after, seatsTaken = :zero, shareCount = :zero, joinOrder = :none"
                         + " REMOVE pendingLeave, GSI4PK, GSI4SK, dueKind, dueAt")
-                .expressionAttributeValues(v).build()).build();
+                .expressionAttributeValues(values).build()).build();
     }
 
     private TransactWriteItem put(Map<String, AttributeValue> item) {
@@ -271,9 +271,9 @@ public final class CancellationRepository {
         try {
             db.transactWriteItems(TransactWriteItemsRequest.builder().transactItems(items).build());
             return true;
-        } catch (TransactionCanceledException e) {
-            if (!e.hasCancellationReasons() || e.cancellationReasons().stream().noneMatch(r -> "ConditionalCheckFailed".equals(r.code()))) {
-                throw e;
+        } catch (TransactionCanceledException error) {
+            if (!error.hasCancellationReasons() || error.cancellationReasons().stream().noneMatch(reason -> "ConditionalCheckFailed".equals(reason.code()))) {
+                throw error;
             }
             return false;
         }
@@ -283,12 +283,12 @@ public final class CancellationRepository {
         List<Map<String, AttributeValue>> out = new ArrayList<>();
         Map<String, AttributeValue> start = null;
         do {
-            QueryResponse r = clients.clientFor(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
+            QueryResponse response = clients.clientFor(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND begins_with(SK, :p)")
                     .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()), ":p", FamilyItems.s(prefix)))
                     .exclusiveStartKey(start).build());
-            out.addAll(r.items());
-            start = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            out.addAll(response.items());
+            start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
         return out;
     }

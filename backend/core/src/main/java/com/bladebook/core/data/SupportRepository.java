@@ -41,19 +41,19 @@ public final class SupportRepository {
     }
 
     /** Puts the ticket, as a new item only: an existing key is never overwritten. */
-    public void save(SupportTicket t) {
+    public void save(SupportTicket ticket) {
         Map<String, AttributeValue> item = new LinkedHashMap<>();
         item.put("PK", s(PARTITION));
-        item.put("SK", s("TICKET#" + t.createdAt() + "#" + t.ticketId()));
-        item.put("ticketId", s(t.ticketId()));
-        item.put("createdAt", s(t.createdAt().toString()));
-        item.put("side", s(t.side().name()));
-        item.put("firstName", s(t.firstName()));
-        item.put("lastName", s(t.lastName()));
-        item.put("loginEmail", s(t.loginEmail()));
-        item.put("memberName", s(t.memberName()));
-        item.put("memberCount", AttributeValue.fromN(Integer.toString(t.memberCount())));
-        item.put("phoneLast4", s(t.phoneLast4()));
+        item.put("SK", s("TICKET#" + ticket.createdAt() + "#" + ticket.ticketId()));
+        item.put("ticketId", s(ticket.ticketId()));
+        item.put("createdAt", s(ticket.createdAt().toString()));
+        item.put("side", s(ticket.side().name()));
+        item.put("firstName", s(ticket.firstName()));
+        item.put("lastName", s(ticket.lastName()));
+        item.put("loginEmail", s(ticket.loginEmail()));
+        item.put("memberName", s(ticket.memberName()));
+        item.put("memberCount", AttributeValue.fromN(Integer.toString(ticket.memberCount())));
+        item.put("phoneLast4", s(ticket.phoneLast4()));
         item.put("ticketStatus", s("OPEN"));
         clients.forTicketWriter().putItem(PutItemRequest.builder()
                 .tableName(table)
@@ -69,14 +69,14 @@ public final class SupportRepository {
                 throw new IllegalStateException("bladebook/support-ticket-attributes.json is missing");
             }
             List<String> out = new ArrayList<>();
-            JsonMapper.builder().build().readTree(in).get("attributes").forEach(n -> out.add(n.asString()));
+            JsonMapper.builder().build().readTree(in).get("attributes").forEach(attribute -> out.add(attribute.asString()));
             return List.copyOf(out);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+        } catch (IOException error) {
+            throw new UncheckedIOException(error);
         }
     }
 
-    private static AttributeValue s(String v) {
-        return AttributeValue.fromS(v);
+    private static AttributeValue s(String value) {
+        return AttributeValue.fromS(value);
     }
 }

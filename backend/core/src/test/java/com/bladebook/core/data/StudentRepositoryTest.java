@@ -38,9 +38,9 @@ class StudentRepositoryTest {
 
     @Test
     void approvingMakesTheSkaterActive() {
-        StudentRecord r = students.approve(dana, ava.studentId());
+        StudentRecord student = students.approve(dana, ava.studentId());
 
-        assertThat(r.status()).isEqualTo(StudentStatus.ACTIVE);
+        assertThat(student.status()).isEqualTo(StudentStatus.ACTIVE);
         assertThat(students.list(dana).get(0).status()).isEqualTo(StudentStatus.ACTIVE);
     }
 
@@ -62,7 +62,7 @@ class StudentRepositoryTest {
     void anApprovedSkaterCantBeDeclined() {
         students.approve(dana, ava.studentId());
         assertThatThrownBy(() -> students.decline(dana, ava.studentId()))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.reason()).isEqualTo(DomainException.Reason.CONFLICT));
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.reason()).isEqualTo(DomainException.Reason.CONFLICT));
         assertThat(students.list(dana)).hasSize(1);
     }
 
@@ -70,15 +70,15 @@ class StudentRepositoryTest {
     void aSkaterWhoIsntThereIsAConflictEitherWay() {
         AccessContext ben = FamilyTestData.coach(f, "Ben", "4R8T-WH6C");
         assertThatThrownBy(() -> students.approve(ben, ava.studentId()))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.reason()).isEqualTo(DomainException.Reason.CONFLICT));
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.reason()).isEqualTo(DomainException.Reason.CONFLICT));
         assertThatThrownBy(() -> students.decline(ben, ava.studentId()))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.reason()).isEqualTo(DomainException.Reason.CONFLICT));
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.reason()).isEqualTo(DomainException.Reason.CONFLICT));
         assertThat(students.list(dana)).hasSize(1);
     }
 
     @Test
     void anIdThatCouldEscapeTheKeyIsRefused() {
         assertThatThrownBy(() -> students.approve(dana, "x#PROFILE"))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.reason()).isEqualTo(DomainException.Reason.INVALID));
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.reason()).isEqualTo(DomainException.Reason.INVALID));
     }
 }

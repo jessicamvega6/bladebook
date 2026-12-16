@@ -143,43 +143,44 @@ public final class SyncRepository {
      * @return how many records were updated
      */
     public int copyContact(FamilyAccount account) {
-        FamilyProfile p = account.profile();
-        int n = 0;
-        for (SkaterLink l : account.links()) {
+        FamilyProfile profile = account.profile();
+        int copied = 0;
+        for (SkaterLink link : account.links()) {
             try {
                 clients.forConsumer().updateItem(UpdateItemRequest.builder().tableName(table)
-                        .key(FamilyItems.studentKey(l.coachId(), l.studentId()))
+                        .key(FamilyItems.studentKey(link.coachId(), link.studentId()))
                         .conditionExpression("clientId = :c")
                         .updateExpression("SET clientName = :n, clientPhone = :p, clientEmail = :e")
-                        .expressionAttributeValues(Map.of(":c", FamilyItems.s(p.clientId()), ":n", FamilyItems.s(p.fullName()),
-                                ":p", FamilyItems.s(p.phone()), ":e", FamilyItems.s(p.email()))).build());
-                n++;
+                        .expressionAttributeValues(Map.of(":c", FamilyItems.s(profile.clientId()),
+                                ":n", FamilyItems.s(profile.fullName()),
+                                ":p", FamilyItems.s(profile.phone()), ":e", FamilyItems.s(profile.email()))).build());
+                copied++;
             } catch (ConditionalCheckFailedException notTheirs) {
                 // declined meanwhile, or never this family's record
             }
         }
-        return n;
+        return copied;
     }
 
     private static final RandomGenerator RANDOM = new SecureRandom();
 
     /** @see com.bladebook.core.service.FamilySyncService#issueShareCodes */
     public int issueShareCodes(FamilyAccount account) {
-        int n = 0;
-        for (Skater k : account.skaters()) {
-            if (k.shareCode() == null && issue(account.profile().clientId(), k)) {
-                n++;
+        int issued = 0;
+        for (Skater skater : account.skaters()) {
+            if (skater.shareCode() == null && issue(account.profile().clientId(), skater)) {
+                issued++;
             }
         }
-        return n;
+        return issued;
     }
 
-    private boolean issue(String clientId, Skater k) {
+    private boolean issue(String clientId, Skater skater) {
         for (int attempt = 0; attempt < 20; attempt++) {
-            String code = ShareCode.generate(k.name(), RANDOM);
+            String code = ShareCode.generate(skater.name(), RANDOM);
             Map<String, AttributeValue> item = new HashMap<>(FamilyItems.key(ShareRepository.SKATERCODE + code, "CODE"));
-            item.put("studentId", FamilyItems.s(k.studentId()));
-            item.put("studentName", FamilyItems.s(DisplayName.of(k.name())));
+            item.put("studentId", FamilyItems.s(skater.studentId()));
+            item.put("studentName", FamilyItems.s(DisplayName.of(skater.name())));
             try {
                 clients.forConsumer().putItem(PutItemRequest.builder().tableName(table).item(item)
                         .conditionExpression("attribute_not_exists(PK)").build());
@@ -188,7 +189,7 @@ public final class SyncRepository {
             }
             try {
                 clients.forConsumer().updateItem(UpdateItemRequest.builder().tableName(table)
-                        .key(FamilyItems.key("CLIENT#" + clientId, FamilyItems.SKATER + k.studentId()))
+                        .key(FamilyItems.key("CLIENT#" + clientId, FamilyItems.SKATER + skater.studentId()))
                         .conditionExpression("attribute_exists(PK) AND attribute_not_exists(shareCode)")
                         .updateExpression("SET shareCode = :c")
                         .expressionAttributeValues(Map.of(":c", FamilyItems.s(code))).build());

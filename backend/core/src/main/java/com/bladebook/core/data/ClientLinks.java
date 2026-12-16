@@ -45,12 +45,12 @@ public final class ClientLinks {
         if (!safe(coachId) || !safe(studentId)) {
             neverLinked(ctx, coachId, studentId, operation);
         }
-        Map<String, AttributeValue> m = clients.clientFor(ctx).getItem(GetItemRequest.builder().tableName(table)
+        Map<String, AttributeValue> item = clients.clientFor(ctx).getItem(GetItemRequest.builder().tableName(table)
                 .consistentRead(true).key(FamilyItems.linkKey(ctx.clientId(), coachId, studentId)).build()).item();
-        if (m == null || m.isEmpty()) {
+        if (item == null || item.isEmpty()) {
             neverLinked(ctx, coachId, studentId, operation);
         }
-        SkaterLink link = FamilyItems.link(m);
+        SkaterLink link = FamilyItems.link(item);
         if (link.status() != StudentStatus.ACTIVE) {
             throw DomainException.conflict(first(link.studentName()) + "’s lessons are no longer available to book. Contact Coach "
                     + link.coachFirstName() + ".");
