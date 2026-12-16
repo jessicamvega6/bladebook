@@ -156,7 +156,9 @@ export class TenantRoles extends Construct {
     // Untagged: no identity exists before sign-in. Its trust gives no sts:TagSession, so no session can carry a tag.
     this.codeLookup = this.tenantRole('CodeLookup', 'code-lookup: before sign-in, a coach code\'s name fields only.', {
       Version: '2012-10-17',
-      Statement: [{ Effect: 'Allow', Principal: { AWS: [this.apiClientRole, ...gate].map((r) => r.roleArn) }, Action: 'sts:AssumeRole' }],
+      Statement: [{
+        Effect: 'Allow', Principal: { AWS: [this.apiClientRole, ...gate].map((role) => role.roleArn) }, Action: 'sts:AssumeRole',
+      }],
     }, [codeRead('CoachCodeRead', 'CODE#', CODE_ATTRIBUTES)]);
 
     // ------------------------------------------------------------------------------------------ support-ticket-writer
@@ -170,7 +172,7 @@ export class TenantRoles extends Construct {
         Version: '2012-10-17',
         Statement: [{
           Effect: 'Allow',
-          Principal: { AWS: [this.apiCoachRole, this.apiClientRole, ...gate].map((r) => r.roleArn) },
+          Principal: { AWS: [this.apiCoachRole, this.apiClientRole, ...gate].map((role) => role.roleArn) },
           Action: 'sts:AssumeRole',
         }],
       }, [new iam.PolicyStatement({
@@ -216,7 +218,7 @@ export class TenantRoles extends Construct {
  * with the person's `sub` as source identity (ADR-MASTER §16).
  */
 function trust(callers: iam.IRole[], keys: string[], required: string): object {
-  const principal = { AWS: callers.map((c) => c.roleArn) };
+  const principal = { AWS: callers.map((caller) => caller.roleArn) };
   return {
     Version: '2012-10-17',
     Statement: [
@@ -238,12 +240,12 @@ function trust(callers: iam.IRole[], keys: string[], required: string): object {
 
 /** An untagged session with no source identity: before sign-in there's nobody to name. */
 function assumeUntagged(roles: iam.IRole[]): iam.PolicyStatement {
-  return new iam.PolicyStatement({ actions: ['sts:AssumeRole'], resources: roles.map((r) => r.roleArn) });
+  return new iam.PolicyStatement({ actions: ['sts:AssumeRole'], resources: roles.map((role) => role.roleArn) });
 }
 
 function assume(roles: iam.IRole[]): iam.PolicyStatement {
   return new iam.PolicyStatement({
     actions: ['sts:AssumeRole', 'sts:TagSession', 'sts:SetSourceIdentity'],
-    resources: roles.map((r) => r.roleArn),
+    resources: roles.map((role) => role.roleArn),
   });
 }

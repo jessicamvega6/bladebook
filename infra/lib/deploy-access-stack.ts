@@ -58,7 +58,7 @@ export class DeployAccessStack extends Stack {
       }),
     );
     // The same denies here, as a second layer (ADR-032, I13).
-    for (const s of dataDenyStatements(cfg)) this.role.addToPolicy(iam.PolicyStatement.fromJson(s));
+    for (const statement of dataDenyStatements(cfg)) this.role.addToPolicy(iam.PolicyStatement.fromJson(statement));
 
     new CfnOutput(this, 'DeployRoleArn', { value: this.role.roleArn });
   }

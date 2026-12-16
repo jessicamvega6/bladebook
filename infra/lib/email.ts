@@ -23,12 +23,14 @@ interface TemplateFile {
 /** Every built template, by name. */
 export function templateFiles(): TemplateFile[] {
   return readdirSync(templatesDir)
-    .filter((f) => f.endsWith('.json'))
+    .filter((fileName) => fileName.endsWith('.json'))
     .sort()
-    .map((f) => {
-      const t = JSON.parse(readFileSync(join(templatesDir, f), 'utf8')) as TemplateFile;
-      if (`${t.TemplateName}.json` !== f) throw new Error(`${f} holds the template ${t.TemplateName}`);
-      return t;
+    .map((fileName) => {
+      const template = JSON.parse(readFileSync(join(templatesDir, fileName), 'utf8')) as TemplateFile;
+      if (`${template.TemplateName}.json` !== fileName) {
+        throw new Error(`${fileName} holds the template ${template.TemplateName}`);
+      }
+      return template;
     });
 }
 
@@ -48,13 +50,13 @@ export class Email extends Construct {
     super(scope, id);
     this.from = `lessons@${props.domain}`;
     this.noReply = `no-reply@${props.domain}`;
-    for (const t of templateFiles()) {
-      this.templates.set(t.TemplateName, new ses.CfnTemplate(this, t.TemplateName, {
+    for (const template of templateFiles()) {
+      this.templates.set(template.TemplateName, new ses.CfnTemplate(this, template.TemplateName, {
         template: {
-          templateName: t.TemplateName,
-          subjectPart: t.TemplateContent.Subject,
-          htmlPart: t.TemplateContent.Html,
-          textPart: t.TemplateContent.Text,
+          templateName: template.TemplateName,
+          subjectPart: template.TemplateContent.Subject,
+          htmlPart: template.TemplateContent.Html,
+          textPart: template.TemplateContent.Text,
         },
       }));
     }

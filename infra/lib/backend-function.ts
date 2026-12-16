@@ -38,64 +38,64 @@ export interface BackendFunctionProps {
 
 /** A dead-letter queue: encrypted, TLS only, kept 14 days (ADR-MASTER §19). */
 export function deadLetterQueue(scope: Construct, id: string, removalPolicy: RemovalPolicy): sqs.Queue {
-  const q = new sqs.Queue(scope, id, {
+  const queue = new sqs.Queue(scope, id, {
     encryption: sqs.QueueEncryption.SQS_MANAGED,
     enforceSSL: true,
     retentionPeriod: Duration.days(14),
     removalPolicy,
   });
-  Validations.of(q).acknowledge({
+  Validations.of(queue).acknowledge({
     id: 'AwsSolutions-SQS3',
     reason: 'This is a dead-letter queue; it needs none of its own (ADR-MASTER §19).',
   });
-  return q;
+  return queue;
 }
 
-export function backendFunction(scope: Construct, p: BackendFunctionProps): lambda.Function {
-  const name = `${p.prefix}-${p.name}`;
-  const role = new iam.Role(scope, `${p.handler}Role`, {
+export function backendFunction(scope: Construct, props: BackendFunctionProps): lambda.Function {
+  const name = `${props.prefix}-${props.name}`;
+  const role = new iam.Role(scope, `${props.handler}Role`, {
     assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com'),
-    description: `${p.name}: ${p.description} (ADR-MASTER §2).`,
+    description: `${props.name}: ${props.description} (ADR-MASTER §2).`,
   });
-  const logGroup = new logs.LogGroup(scope, `${p.handler}Logs`, {
+  const logGroup = new logs.LogGroup(scope, `${props.handler}Logs`, {
     logGroupName: `/aws/lambda/${name}`,
     retention: logs.RetentionDays.ONE_MONTH,
-    removalPolicy: p.removalPolicy,
+    removalPolicy: props.removalPolicy,
   });
   // Its own log group only (not AWSLambdaBasicExecutionRole's every group).
   role.addToPolicy(new iam.PolicyStatement({ actions: ['logs:CreateLogStream', 'logs:PutLogEvents'], resources: [logGroup.logGroupArn] }));
-  for (const s of p.dynamo) role.addToPolicy(s);
+  for (const statement of props.dynamo) role.addToPolicy(statement);
   // Its own streams in the access-log group: no reading (ADR-MASTER §18; I12).
-  if (p.accessLog) {
+  if (props.accessLog) {
     role.addToPolicy(new iam.PolicyStatement({
       actions: ['logs:CreateLogStream', 'logs:PutLogEvents'],
-      resources: [p.accessLog.logGroupArn],
+      resources: [props.accessLog.logGroupArn],
     }));
   }
-  const sends = p.email !== undefined && p.templates.length > 0;
-  if (sends) p.email!.sendOnly(role, [...p.templates]);
+  const sends = props.email !== undefined && props.templates.length > 0;
+  if (sends) props.email!.sendOnly(role, [...props.templates]);
 
-  const fn = new lambda.Function(scope, p.handler, {
+  const fn = new lambda.Function(scope, props.handler, {
     functionName: name,
-    description: `${p.description} (ADR-MASTER §2)`,
+    description: `${props.description} (ADR-MASTER §2)`,
     runtime: lambda.Runtime.JAVA_17_AL2023,
     architecture: lambda.Architecture.ARM_64,
-    handler: `com.bladebook.consumers.handler.${p.handler}::handleRequest`,
-    code: p.code,
+    handler: `com.bladebook.consumers.handler.${props.handler}::handleRequest`,
+    code: props.code,
     role,
     memorySize: 1024,
-    timeout: p.timeout,
+    timeout: props.timeout,
     logGroup,
     retryAttempts: 2,
-    ...(p.deadLetters ? { deadLetterQueue: p.deadLetters } : {}),
+    ...(props.deadLetters ? { deadLetterQueue: props.deadLetters } : {}),
     environment: {
-      BLADEBOOK_TABLE: p.table.tableName,
-      BLADEBOOK_COACHSITEURL: p.coachSiteUrl.replace(/\/$/, ''),
-      BLADEBOOK_FAMILYSITEURL: p.familySiteUrl.replace(/\/$/, ''),
-      ...(p.accessLog ? { BLADEBOOK_ACCESSLOGGROUP: p.accessLog.logGroupName } : {}),
-      ...(sends ? { BLADEBOOK_MAIL_FROM: p.email!.from, BLADEBOOK_MAIL_NOREPLY: p.email!.noReply } : {}),
+      BLADEBOOK_TABLE: props.table.tableName,
+      BLADEBOOK_COACHSITEURL: props.coachSiteUrl.replace(/\/$/, ''),
+      BLADEBOOK_FAMILYSITEURL: props.familySiteUrl.replace(/\/$/, ''),
+      ...(props.accessLog ? { BLADEBOOK_ACCESSLOGGROUP: props.accessLog.logGroupName } : {}),
+      ...(sends ? { BLADEBOOK_MAIL_FROM: props.email!.from, BLADEBOOK_MAIL_NOREPLY: props.email!.noReply } : {}),
       JAVA_TOOL_OPTIONS: '-XX:+TieredCompilation -XX:TieredStopAtLevel=1',
-      ...p.environment,
+      ...props.environment,
     },
   });
   Validations.of(fn).acknowledge({

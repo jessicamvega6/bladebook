@@ -120,11 +120,11 @@ export interface ConsumerSpec {
 /** Item actions on the table (or `index`), held to the partitions whose keys start with `prefixes`. */
 const allow = (actions: string[], prefixes: string[], table: string, opts: { index?: string; attributes?: string[] } = {}) =>
   new iam.PolicyStatement({
-    actions: actions.map((a) => `dynamodb:${a}`),
+    actions: actions.map((action) => `dynamodb:${action}`),
     resources: [opts.index ? `${table}/index/${opts.index}` : table],
     conditions: {
       'ForAllValues:StringLike': {
-        'dynamodb:LeadingKeys': prefixes.map((p) => `${p}*`),
+        'dynamodb:LeadingKeys': prefixes.map((prefix) => `${prefix}*`),
         ...(opts.attributes ? { 'dynamodb:Attributes': opts.attributes } : {}),
       },
     },
@@ -149,41 +149,44 @@ export const CONSUMERS: readonly ConsumerSpec[] = [
   {
     name: 'consumer-booking-confirmation', handler: 'BookingConfirmation', event: 'LessonBooked',
     templates: ['booking-confirmation'],
-    dynamo: (t) => [allow(['GetItem', 'Query'], [COACH, CLIENT], t), allow(['UpdateItem'], [COACH], t)],
+    dynamo: (table) => [allow(['GetItem', 'Query'], [COACH, CLIENT], table), allow(['UpdateItem'], [COACH], table)],
   },
   {
     name: 'consumer-payment-reminder', handler: 'PaymentReminder', event: 'CheckInRecorded',
     templates: ['payment-reminder'],
-    dynamo: (t) => [allow(['GetItem', 'Query'], [COACH, CLIENT], t), allow(['UpdateItem'], [COACH], t)],
+    dynamo: (table) => [allow(['GetItem', 'Query'], [COACH, CLIENT], table), allow(['UpdateItem'], [COACH], table)],
   },
   {
     name: 'consumer-schedule-change', handler: 'ScheduleChange', event: 'ScheduleChanged', templates: [],
     // ConditionCheckItem: a re-price checks the seats it was planned for in its transaction (2026-11-21).
-    dynamo: (t) => [allow(['GetItem', 'Query', 'PutItem', 'UpdateItem', 'DeleteItem', 'ConditionCheckItem'], [COACH], t)],
+    dynamo: (table) => [
+      allow(['GetItem', 'Query', 'PutItem', 'UpdateItem', 'DeleteItem', 'ConditionCheckItem'], [COACH], table),
+    ],
     timeout: Duration.minutes(5),
   },
   {
     name: 'consumer-change-notifier', handler: 'ChangeNotifier', event: 'LessonsChanged',
     templates: ['lesson-cancelled-by-coach', 'schedule-change', 'coach-lessons-passed', 'share-dates-cancelled',
       'coach-late-cancellation', 'share-other-cant-make-it'],
-    dynamo: (t) => [allow(['GetItem', 'Query'], [COACH, CLIENT], t), allow(['UpdateItem'], [COACH], t)],
+    dynamo: (table) => [allow(['GetItem', 'Query'], [COACH, CLIENT], table), allow(['UpdateItem'], [COACH], table)],
   },
   {
     name: 'consumer-student-link', handler: 'StudentLink', event: 'StudentChanged',
     templates: ['signup-declined'],
-    dynamo: (t) => [allow(['GetItem'], [COACH, CLIENT], t), allow(['UpdateItem', 'DeleteItem'], [CLIENT], t)],
+    dynamo: (table) => [allow(['GetItem'], [COACH, CLIENT], table), allow(['UpdateItem', 'DeleteItem'], [CLIENT], table)],
   },
   {
     name: 'consumer-family-sync', handler: 'FamilySync', event: 'FamilyChanged', templates: [],
-    dynamo: (t) => [allow(['Query'], [CLIENT], t), allow(['UpdateItem'], [COACH, CLIENT], t),
-      allow(['PutItem', 'DeleteItem'], ['SKATERCODE#'], t)],
+    dynamo: (table) => [allow(['Query'], [CLIENT], table), allow(['UpdateItem'], [COACH, CLIENT], table),
+      allow(['PutItem', 'DeleteItem'], ['SKATERCODE#'], table)],
   },
   {
     name: 'consumer-invite', handler: 'Invite', event: 'SharedLessonChanged',
     templates: ['share-invitation', 'share-joined', 'share-invitation-declined', 'share-invitation-withdrawn',
       'share-no-longer-available'],
-    dynamo: (t) => [allow(['GetItem', 'Query'], [COACH, CLIENT], t), allow(['Query'], [CLIENT], t, { index: 'GSI1' }),
-      allow(['UpdateItem'], [COACH], t, { attributes: INVITE_ATTRIBUTES })],
+    dynamo: (table) => [allow(['GetItem', 'Query'], [COACH, CLIENT], table),
+      allow(['Query'], [CLIENT], table, { index: 'GSI1' }),
+      allow(['UpdateItem'], [COACH], table, { attributes: INVITE_ATTRIBUTES })],
   },
 ];
 

@@ -33,8 +33,8 @@ export function testAccounts(base: string, counts: { coaches: number; clients: n
     local.includes('+') ? `${local}-${name.replace(/^dev-/, '')}@${domain}` : `${local}+${name}@${domain}`;
   const letters = 'abcdefghijklmnopqrstuvwxyz';
   if (counts.coaches > letters.length) throw new Error('at most 26 test coaches');
-  const coaches = Array.from({ length: counts.coaches }, (_, i) => `dev-coach-${letters[i]}`);
-  const clients = Array.from({ length: counts.clients }, (_, i) => `dev-client-${i + 1}`);
+  const coaches = Array.from({ length: counts.coaches }, (_, index) => `dev-coach-${letters[index]}`);
+  const clients = Array.from({ length: counts.clients }, (_, index) => `dev-client-${index + 1}`);
   return [
     ...coaches.map((name) => ({ name, email: address(name), group: 'Coach' as const })),
     ...clients.map((name) => ({ name, email: address(name), group: 'Client' as const })),

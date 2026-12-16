@@ -70,11 +70,13 @@ function withWafOverride(app: App, cfg: EnvConfig): EnvConfig {
 
 /** ADR-MASTER §19: alarms in dev only to prove they fire, with `-c alarms=on` for one deploy; never off in production. */
 function withAlarmsOverride(app: App, cfg: EnvConfig): EnvConfig {
-  const v = app.node.tryGetContext('alarms') as string | undefined;
-  if (v === undefined) return cfg;
-  if (v !== 'on' && v !== 'off') throw new Error(`alarms must be on or off, not ${v}`);
-  if (v === 'off' && cfg.retainData) throw new Error(`${cfg.envName}: alarms live in production permanently (ADR-MASTER §19)`);
-  return { ...cfg, alarms: v === 'on' };
+  const setting = app.node.tryGetContext('alarms') as string | undefined;
+  if (setting === undefined) return cfg;
+  if (setting !== 'on' && setting !== 'off') throw new Error(`alarms must be on or off, not ${setting}`);
+  if (setting === 'off' && cfg.retainData) {
+    throw new Error(`${cfg.envName}: alarms live in production permanently (ADR-MASTER §19)`);
+  }
+  return { ...cfg, alarms: setting === 'on' };
 }
 
 /** cdk-nag's AWS Solutions rules run on every synth; a finding fails it (ADR-001 A4, ADR-032). */

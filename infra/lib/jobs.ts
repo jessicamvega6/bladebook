@@ -28,7 +28,7 @@ const COACH = 'COACH#*';
 const CLIENT = 'CLIENT#*';
 
 const keys = (actions: string[], resource: string, prefixes: string[]): iam.PolicyStatement => new iam.PolicyStatement({
-  actions: actions.map((a) => `dynamodb:${a}`),
+  actions: actions.map((action) => `dynamodb:${action}`),
   resources: [resource],
   conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': prefixes } },
 });
@@ -49,10 +49,10 @@ export const JOBS: readonly JobSpec[] = [
   {
     name: 'sched-day-reminder', handler: 'DayReminder', templates: ['day-of-reminder', 'coach-morning'],
     description: '~7:00 AM: the families\' day-of reminders and the coaches\' morning emails',
-    dynamo: (t) => [
-      keys(['Query'], `${t}/index/GSI2`, ['DATE#*']),
-      keys(['GetItem'], t, [COACH, CLIENT]),
-      keys(['UpdateItem'], t, [COACH]),
+    dynamo: (table) => [
+      keys(['Query'], `${table}/index/GSI2`, ['DATE#*']),
+      keys(['GetItem'], table, [COACH, CLIENT]),
+      keys(['UpdateItem'], table, [COACH]),
     ],
     schedules: [{ rule: 'sched-day-reminder', cron: 'cron(0 7 * * ? *)' }],
     deadLetters: true, timeout: Duration.minutes(5),
@@ -60,9 +60,9 @@ export const JOBS: readonly JobSpec[] = [
   {
     name: 'sched-unpaid-reminder', handler: 'UnpaidReminder', templates: ['coach-unpaid-weekly'],
     description: 'Monday morning: long-unpaid lessons, to the coach',
-    dynamo: (t) => [
-      new iam.PolicyStatement({ actions: ['dynamodb:Scan'], resources: [`${t}/index/GSI3`] }),
-      keys(['GetItem', 'Query', 'UpdateItem'], t, [COACH]),
+    dynamo: (table) => [
+      new iam.PolicyStatement({ actions: ['dynamodb:Scan'], resources: [`${table}/index/GSI3`] }),
+      keys(['GetItem', 'Query', 'UpdateItem'], table, [COACH]),
     ],
     schedules: [{ rule: 'sched-unpaid-reminder', cron: 'cron(0 8 ? * MON *)' }],
     deadLetters: true, timeout: Duration.minutes(5),
@@ -70,11 +70,11 @@ export const JOBS: readonly JobSpec[] = [
   {
     name: 'sched-lesson-roller', handler: 'LessonRoller', templates: [],
     description: 'nightly: lesson times stored ~15 months ahead; and sched-year-close, January 1 to 7',
-    dynamo: (t) => [
+    dynamo: (table) => [
       // Listing the coaches: the keys only (ADR-MASTER §2).
       new iam.PolicyStatement({
         actions: ['dynamodb:Scan'],
-        resources: [t],
+        resources: [table],
         conditions: {
           'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['PK', 'SK'] },
           StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
@@ -82,7 +82,7 @@ export const JOBS: readonly JobSpec[] = [
       }),
       // Only adds: lesson times and CLOSEDYEAR# items, each under attribute_not_exists (held by the code). A lesson time
       // is added only while the schedule it was planned from is unchanged, checked in the same transaction (2026-11-21).
-      keys(['GetItem', 'Query', 'PutItem', 'ConditionCheckItem'], t, [COACH]),
+      keys(['GetItem', 'Query', 'PutItem', 'ConditionCheckItem'], table, [COACH]),
     ],
     schedules: [
       { rule: 'sched-lesson-roller', cron: 'cron(30 2 * * ? *)' },
@@ -95,9 +95,9 @@ export const JOBS: readonly JobSpec[] = [
     name: 'sched-drift-check', handler: 'DriftCheck', templates: [],
     description: 'nightly, reading only: stuck change batches and missed cancellations (ADR-MASTER §19)',
     // Read-only: no writes at all. It finishes a stuck batch by invoking consumer-schedule-change (granted below).
-    dynamo: (t) => [
-      keys(['Query'], `${t}/index/GSI2`, ['DATE#*']),
-      keys(['GetItem', 'Query'], t, [COACH]),
+    dynamo: (table) => [
+      keys(['Query'], `${table}/index/GSI2`, ['DATE#*']),
+      keys(['GetItem', 'Query'], table, [COACH]),
     ],
     // After the roller (2:30 AM), so it checks a full store.
     schedules: [{ rule: 'sched-drift-check', cron: 'cron(0 3 * * ? *)' }],
@@ -106,9 +106,9 @@ export const JOBS: readonly JobSpec[] = [
   {
     name: 'sched-deadline-sweep', handler: 'DeadlineSweep', templates: [],
     description: 'hourly: shared-lesson deadlines (GSI4)',
-    dynamo: (t) => [
-      keys(['Query'], `${t}/index/GSI4`, ['DUE']),
-      keys(['GetItem', 'PutItem', 'UpdateItem', 'DeleteItem'], t, [COACH]),
+    dynamo: (table) => [
+      keys(['Query'], `${table}/index/GSI4`, ['DUE']),
+      keys(['GetItem', 'PutItem', 'UpdateItem', 'DeleteItem'], table, [COACH]),
     ],
     schedules: [{ rule: 'sched-deadline-sweep', cron: 'cron(0 * * * ? *)' }],
     deadLetters: false, timeout: Duration.minutes(5),
@@ -174,18 +174,18 @@ export class Jobs extends Construct {
       schedulerRole.addToPolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [fn.functionArn] }));
       deadLetters?.grantSendMessages(schedulerRole);
 
-      for (const s of spec.schedules) {
-        new scheduler.CfnSchedule(this, `${s.rule}Schedule`, {
-          name: `${props.prefix}-${s.rule}`,
-          description: `${s.rule} (ADR-MASTER §14)`,
-          scheduleExpression: s.cron,
+      for (const schedule of spec.schedules) {
+        new scheduler.CfnSchedule(this, `${schedule.rule}Schedule`, {
+          name: `${props.prefix}-${schedule.rule}`,
+          description: `${schedule.rule} (ADR-MASTER §14)`,
+          scheduleExpression: schedule.cron,
           scheduleExpressionTimezone: LAUNCH_TZ,
           flexibleTimeWindow: { mode: 'OFF' },
           target: {
             arn: fn.functionArn,
             roleArn: schedulerRole.roleArn,
             // The time it's for, which the job turns into its date: a re-run or a late run works on its own date.
-            input: JSON.stringify({ job: s.rule, scheduledTime: '<aws.scheduler.scheduled-time>' }),
+            input: JSON.stringify({ job: schedule.rule, scheduledTime: '<aws.scheduler.scheduled-time>' }),
             retryPolicy: { maximumRetryAttempts: 2, maximumEventAgeInSeconds: 3600 },
             ...(deadLetters ? { deadLetterConfig: { arn: deadLetters.queueArn } } : {}),
           },
