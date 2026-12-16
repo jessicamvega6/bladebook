@@ -28,15 +28,15 @@ export interface FakeAuth extends Auth {
   reset(): void;
 }
 
-let n = 0;
+let tokenCount = 0;
 
 /**
  * An ID token's shape, with the email and `auth_time` (when the password was entered, in seconds) in its claims (not
  * signed: the tests' APIs are fetch mocks).
  */
 export function tokenFor(email: string, at = Date.now()): string {
-  n += 1;
-  return `h.${btoa(JSON.stringify({ email, auth_time: Math.floor(at / 1000), n }))}.s`;
+  tokenCount += 1;
+  return `h.${btoa(JSON.stringify({ email, auth_time: Math.floor(at / 1000), n: tokenCount }))}.s`;
 }
 
 const emailOf = (token: string): string => {
@@ -47,97 +47,97 @@ function fake(): FakeAuth {
   // A log-in waiting for its code, and a turn-on waiting for its first code.
   let pending: string | null = null;
   let settingUp: string | null = null;
-  const a: FakeAuth = {
+  const auth: FakeAuth = {
     token: null,
     calls: [],
     taken: new Set(),
     unconfirmed: new Set(),
     mfa: new Set(),
     signedInAs(email, at) {
-      a.token = tokenFor(email, at);
-      return a.token;
+      auth.token = tokenFor(email, at);
+      return auth.token;
     },
     reset() {
-      a.token = null;
-      a.calls = [];
-      a.taken = new Set();
-      a.unconfirmed = new Set();
-      a.mfa = new Set();
+      auth.token = null;
+      auth.calls = [];
+      auth.taken = new Set();
+      auth.unconfirmed = new Set();
+      auth.mfa = new Set();
       pending = null;
       settingUp = null;
     },
     async ready() { /* nothing to load */ },
-    async idToken() { return a.token; },
+    async idToken() { return auth.token; },
     // The access token is the ID token's stand-in with a marker, so a test can tell the two headers apart.
-    async tokens() { return a.token ? { id: a.token, access: `access.${a.token}` } : null; },
-    async refresh() { return a.token; },
+    async tokens() { return auth.token ? { id: auth.token, access: `access.${auth.token}` } : null; },
+    async refresh() { return auth.token; },
     async signIn(email, password) {
-      a.calls.push(`signIn ${email}`);
+      auth.calls.push(`signIn ${email}`);
       if (password === 'wrong') throw failure('WRONG_PASSWORD');
-      if (a.unconfirmed.has(email.trim())) return 'confirm-email';
-      if (a.mfa.has(email.trim())) { pending = email.trim(); return 'code'; }
-      a.token = tokenFor(email.trim());
+      if (auth.unconfirmed.has(email.trim())) return 'confirm-email';
+      if (auth.mfa.has(email.trim())) { pending = email.trim(); return 'code'; }
+      auth.token = tokenFor(email.trim());
       return 'done';
     },
     async signUp(email) {
-      a.calls.push(`signUp ${email}`);
-      if (a.taken.has(email.trim())) throw failure('EMAIL_TAKEN');
-      a.unconfirmed.add(email.trim());
+      auth.calls.push(`signUp ${email}`);
+      if (auth.taken.has(email.trim())) throw failure('EMAIL_TAKEN');
+      auth.unconfirmed.add(email.trim());
     },
     async confirmSignUp(email, code) {
-      a.calls.push(`confirmSignUp ${email} ${code}`);
+      auth.calls.push(`confirmSignUp ${email} ${code}`);
       if (code !== '123456') throw failure('WRONG_CODE');
-      a.unconfirmed.delete(email.trim());
-      a.token = tokenFor(email.trim());
+      auth.unconfirmed.delete(email.trim());
+      auth.token = tokenFor(email.trim());
     },
-    async resendSignUpCode(email) { a.calls.push(`resendSignUpCode ${email}`); },
-    async forgotPassword(email) { a.calls.push(`forgotPassword ${email}`); },
+    async resendSignUpCode(email) { auth.calls.push(`resendSignUpCode ${email}`); },
+    async forgotPassword(email) { auth.calls.push(`forgotPassword ${email}`); },
     async confirmForgotPassword(email, code) {
-      a.calls.push(`confirmForgotPassword ${email} ${code}`);
+      auth.calls.push(`confirmForgotPassword ${email} ${code}`);
       if (code !== '123456') throw failure('WRONG_CODE');
     },
     async changePassword(oldPassword) {
-      a.calls.push('changePassword');
+      auth.calls.push('changePassword');
       if (oldPassword === 'wrong') throw failure('WRONG_PASSWORD');
     },
     async confirmPassword(email, password, code) {
-      a.calls.push(`confirmPassword ${email}${code ? ` ${code}` : ''}`);
+      auth.calls.push(`confirmPassword ${email}${code ? ` ${code}` : ''}`);
       if (password === 'wrong') throw failure('WRONG_PASSWORD');
-      if (a.mfa.has(email) && code !== MFA_CODE) throw failure('WRONG_MFA_CODE');
-      a.token = tokenFor(email);
+      if (auth.mfa.has(email) && code !== MFA_CODE) throw failure('WRONG_MFA_CODE');
+      auth.token = tokenFor(email);
     },
     async confirmSignInCode(code) {
-      a.calls.push(`confirmSignInCode ${code}`);
+      auth.calls.push(`confirmSignInCode ${code}`);
       if (!pending) throw failure('SIGN_IN_EXPIRED');
       if (code !== MFA_CODE) throw failure('WRONG_MFA_CODE');
-      a.token = tokenFor(pending);
+      auth.token = tokenFor(pending);
       pending = null;
     },
     async mfaOn() {
-      return !!a.token && a.mfa.has(emailOf(a.token));
+      return !!auth.token && auth.mfa.has(emailOf(auth.token));
     },
     async startMfa(email) {
-      a.calls.push(`startMfa ${email}`);
+      auth.calls.push(`startMfa ${email}`);
       settingUp = email;
       return { key: 'TESTKEY', uri: `otpauth://totp/BladeBook:${encodeURIComponent(email)}?secret=TESTKEY&issuer=BladeBook` };
     },
     async finishMfa(code) {
-      a.calls.push(`finishMfa ${code}`);
+      auth.calls.push(`finishMfa ${code}`);
       if (code !== MFA_CODE) throw failure('WRONG_SETUP_CODE');
-      if (settingUp) a.mfa.add(settingUp);
+      if (settingUp) auth.mfa.add(settingUp);
       settingUp = null;
     },
     async turnOffMfa() {
-      const email = a.token ? emailOf(a.token) : '';
-      a.calls.push(`turnOffMfa ${email}`);
-      a.mfa.delete(email);
+      const email = auth.token ? emailOf(auth.token) : '';
+      auth.calls.push(`turnOffMfa ${email}`);
+      auth.mfa.delete(email);
     },
     async signOut() {
-      a.calls.push('signOut');
-      a.token = null;
+      auth.calls.push('signOut');
+      auth.token = null;
     },
   };
-  return a;
+  return auth;
 }
 
 export const fakes = { coach: fake(), family: fake() };
