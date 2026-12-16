@@ -2143,10 +2143,12 @@ technical.*
 - SMS to families: day-of and payment reminders, the cancellation digest, shared-lesson and
   price-change texts, the family's opt-in and its confirmation → `FeatureDecriptions/Client Sign Up`, `FeatureDecriptions/SMS Messages.md`.
 - The *"just booked"* email for a booking cancelled by a save made after its preview → `FeatureDecriptions/Schedule Creater.md`.
-- Late-cancellation and no-show **charges**, the MF field in the editor, a definite fee amount at
-  booking and in confirmations, the `NoShowRecorded` payment reminder~~, chargeable `CANCELLED#`
-  lines with payment fields and GSI3 entries~~ *(chargeable `CANCELLED#` lines are MVP since Batch 36,
-  2026-12-06; ADR-015 amended)*.
+- The **missed-lesson fee** (`missedLessonFeeMinor`): the MF field in the editor, a definite fee amount at
+  booking and in confirmations, and the `NoShowRecorded` fee reminder. ~~Late-cancellation and no-show
+  **charges**, chargeable `CANCELLED#` lines with payment fields and GSI3 entries~~ *(Changed 2026-12-16:
+  a family's late cancellation is charged at the skater's seat price in MVP since Batch 36, 2026-12-06,
+  ADR-015 amended, and a no-show already stays unpaid at the seat price. What the fee adds to those
+  is open in `docs/specs/phase-2/missed-lesson-fee.md`.)*
 - **An invitation ended by the coach's cancel:** record it (a `SEATEND#` line) and tell the
   invited family. In MVP the invited seat is deleted with no record or email (Ending an
   invitation, 2026-11-08).
@@ -2155,9 +2157,11 @@ technical.*
 - Personal prices (`priceMinorOverride`) and discounts.
 - A manual *send payment reminder* action, with `paymentReminderCount` and `lastPaymentReminderAt`
   and a rate limit → `FeatureDecriptions/Coach Payment Section on Dashboard.md`.
-- The coach's view of cancellations after the fact (owner, 2026-11-12; gap G-29), alongside the family's below.
-- Families seeing their own unpaid history and cancellation history → `FeatureDecriptions/C_Client Payments.md`,
-  `FeatureDecriptions/cancelation.md`.
+- ~~The coach's view of cancellations after the fact (owner, 2026-11-12; gap G-29), alongside the family's below.~~
+  *(MVP since Batch 36, 2026-12-06: the Cancelled tab on the coach's Lessons page; ADR-015 amended.)*
+- Families seeing their own ~~unpaid history and~~ cancellation history → ~~`FeatureDecriptions/C_Client Payments.md`,~~
+  `FeatureDecriptions/cancelation.md`. *(Unpaid history is MVP since 2026-12-03: the family Payments page,
+  Batch 34, `FeatureDecriptions/Family Pay Buttons.md`.)*
 - "Also coached by" for coaches (`otherCoaches`, with a one-off backfill) and the disclosure line
   when adding a coach → `FeatureDecriptions/ClientProfileView`.
 - Removing a skater (from one coach or all) and what the family sees → `FeatureDecriptions/ClientProfileView`.

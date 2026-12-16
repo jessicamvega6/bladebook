@@ -1,6 +1,9 @@
-# Spec: A family cancels their own lesson from the week view (Phase 2)
+# Spec: A family cancels their own lesson from the week view (~~Phase 2~~ withdrawn)
 
-**Status:** Draft — 2026-11-16
+**Status:** Draft — 2026-11-16. **Withdrawn 2026-12-16:** families have had no week view since
+2026-11-11, only a day view with a week strip (`FeatureDecriptions/Bookings:`), so there's nowhere for
+this to happen. A family cancels from My bookings (MVP). If cancelling from the day view is wanted,
+it needs a new spec. Kept for reference only.
 **Sources:** `FeatureDecriptions/cancelation.md` ("Make note for phase 2", "Client cancelation",
 "Shared lessons", "Cancelations cannot happen on bookings in the past or happening now"); ADR-009
 (decisions 1, 2, 9, 11); ADR-031 (decisions 2, 5, 8); ADR-033 decision 4; ADR-MASTER §8 ("Leaving",
