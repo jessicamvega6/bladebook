@@ -82,7 +82,7 @@ function lpFields(base, signup) {
       <p><small>On your booking page</small>“${esc(book)}”</p>
       ${mail ? `<p><small>In the payment reminder, for a lesson today</small>“${esc(mail)}”</p>` : ''}</div>`
     : o.fee || o.block ? `<div class="lp-preview lp-preview--none">${ic('info', 14)} Fill in the amount and days to see what families are told.</div>`
-    : `<div class="lp-preview lp-preview--none">${ic('info', 14)} Both are off, so families see nothing about late payments.</div>`;
+    : `<div class="lp-preview lp-preview--none">${ic('info', 14)} Both are off, so families see nothing about late payments or blocked booking.</div>`;
   return `<div class="lp-fields">${feeCtl}${amt}${blockCtl}${days}${preview}</div>`;
 }
 const lpNightly = 'Checked every night at 2 AM Central time. Changing these never changes a fee already added.';
