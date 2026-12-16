@@ -1,0 +1,2 @@
+/* Batch 38: a late-payment fee, split out under the lesson. */
+.bb .pay-row__main .pay-fee { display: inline-flex; align-items: center; gap: 4px; color: var(--warning-text, var(--text-2)); font-weight: 600; }

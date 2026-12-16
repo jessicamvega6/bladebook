@@ -28,7 +28,7 @@ let state = freshState();
    attendance and payment. skatersIn() flattens them: k is -1 for the booking skater, else the index in l.with,
    and ref is the object to change. */
 const skatersIn = l => !l || !l.sid ? [] : [{ k: -1, ref: l }, ...(l.with || []).map((w, k) => ({ k, ref: w }))]
-  .map(({ k, ref }) => ({ id: l.id, k, ref, sid: ref.sid, status: ref.status, pay: ref.pay, paidBy: ref.paidBy, reported: ref.reported, paidAt: ref.paidAt, price: ref.price, iso: l.iso, t: l.t, len: l.len, recurring: l.recurring, lesson: l }));
+  .map(({ k, ref }) => ({ id: l.id, k, ref, sid: ref.sid, status: ref.status, pay: ref.pay, paidBy: ref.paidBy, reported: ref.reported, paidAt: ref.paidAt, price: ref.price, fee: ref.fee, feeWaived: ref.feeWaived, iso: l.iso, t: l.t, len: l.len, recurring: l.recurring, lesson: l }));
 const isShared = l => !!(l && l.with && l.with.length);
 /** "Sam R. & Leo M." (short) or "Sam Rivera & Leo Martin". */
 const whoIn = (l, short = true) => l && l.sid ? skatersIn(l).map(p => short ? shortName(student(p.sid).name) : student(p.sid).name).join(' & ') : 'Held';
@@ -142,6 +142,7 @@ SCREENS.signup = () => {
     ${TXT('su-instr', 'How families pay you', 'profile.instructions', { hint: 'Included in payment reminders. BladeBook doesn’t take payments itself.' })}
     <div class="fieldset"><div class="label">Payment types <span class="label__opt">Optional</span></div>${payTypeRows('su')}<div class="hint">Switch on each way families can pay you. You can change these any time from your profile.</div></div>
     ${banner('warning', 'Check your handles before you save', 'BladeBook doesn’t verify payment handles and isn’t responsible for payments sent to an incorrect one.')}
+    ${lpSignupSection()}
     ${B(a.bizSame ? 'Finish setup' : 'Save and continue', 'primary', 'signupNext', { block: true, lg: true })}`),
     help('Why a business email?', `It’s the only address families see. Emails go out as “${esc(p.first)} ${esc(p.last)} via BladeBook” and replies come to you. Your login email stays private unless you choose it here.`),
     { steps: 2, ctx: 'Coach sign up', right: '' });

@@ -1,0 +1,11 @@
+/* Batch 38: the late-payment fee settings, its split amount and waive link on Payments. */
+.bb .lp-fields { display: flex; flex-direction: column; gap: 14px; }
+.bb .lp-signup .lp-fields { margin-top: 6px; }
+.bb .lp-preview { display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border-radius: 14px; background: var(--primary-tint); border: 1px solid var(--primary-border); font-size: 14px; color: var(--text); }
+.bb .lp-preview__label { display: flex; align-items: center; gap: 6px; font-weight: 700; color: var(--primary-soft-text); }
+.bb .lp-preview p { margin: 0; }
+.bb .lp-preview p small { display: block; color: var(--text-3); font-size: 12px; }
+.bb .lp-preview--none { flex-direction: row; align-items: center; background: var(--surface-2); border-color: var(--border); color: var(--text-2); }
+.bb td.money .mp-sub { font-weight: 400; white-space: nowrap; }
+.bb .lp-waive { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; }
+.bb .lp-head { margin: 10px 0 2px; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
