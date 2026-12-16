@@ -2,6 +2,7 @@ package com.bladebook.core.data;
 
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
 import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
 import software.amazon.awssdk.http.SdkHttpClient;
 import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
 import software.amazon.awssdk.regions.Region;
@@ -37,6 +38,10 @@ import java.util.function.Supplier;
 public final class TenantClients {
 
     private static final Set<String> LOCAL_HOSTS = Set.of("localhost", "127.0.0.1", "[::1]", "::1");
+
+    /** Every client writes the correlation ID on each item it puts or updates (Batch 32b). */
+    private static final ClientOverrideConfiguration STAMP =
+            ClientOverrideConfiguration.builder().addExecutionInterceptor(new RequestIdStamp()).build();
 
     /** Sessions kept per container. A Lambda container serves one request at a time, so this is ample. */
     static final int MAX_SESSIONS = 256;
@@ -77,6 +82,7 @@ public final class TenantClients {
                 .region(Region.US_EAST_1)
                 .credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create("local", "local")))
                 .httpClient(UrlConnectionHttpClient.create())
+                .overrideConfiguration(STAMP)
                 .build();
         return new TenantClients(new LocalStream(client), null);
     }
@@ -293,7 +299,7 @@ public final class TenantClients {
             if (c == null) {
                 synchronized (this) {
                     if (own == null) {
-                        own = DynamoDbClient.builder().region(region).httpClient(http).build();
+                        own = DynamoDbClient.builder().region(region).httpClient(http).overrideConfiguration(STAMP).build();
                     }
                     c = own;
                 }
@@ -321,7 +327,8 @@ public final class TenantClients {
             this.request = request;
             this.credentials = credentials;
             // The shared HTTP client isn't closed with this client: the SDK leaves a client it was given open.
-            this.db = DynamoDbClient.builder().region(region).httpClient(http).credentialsProvider(credentials).build();
+            this.db = DynamoDbClient.builder().region(region).httpClient(http).credentialsProvider(credentials)
+                    .overrideConfiguration(STAMP).build();
         }
 
         void close() {

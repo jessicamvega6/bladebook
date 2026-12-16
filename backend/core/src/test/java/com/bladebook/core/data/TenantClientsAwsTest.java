@@ -52,6 +52,19 @@ class TenantClientsAwsTest {
         return r.tags().stream().collect(Collectors.toMap(Tag::key, Tag::value));
     }
 
+    /** Batch 32b: every client writes the correlation ID on the items it puts or updates. */
+    @Test
+    void everyClientCarriesTheRequestIdStamp() {
+        TenantClients clients = TenantClients.aws(ROLES, new FakeSts());
+        TenantClients consumer = TenantClients.consumer(new FakeSts());
+        for (DynamoDbClient db : List.of(clients.clientFor(new AccessContext(COACH)), clients.clientFor(new ClientContext(FAMILY)),
+                clients.clientFor(new ClientContext(FAMILY), new LinkedCoach(COACH, StudentStatus.ACTIVE)),
+                clients.forCodeLookup(), clients.forTicketWriter(), consumer.forConsumer())) {
+            assertThat(db.serviceClientConfiguration().overrideConfiguration().executionInterceptors())
+                    .hasAtLeastOneElementOfType(RequestIdStamp.class);
+        }
+    }
+
     @Test
     void aCoachsRequestIsACoachTenantSessionTaggedWithTheirSub() {
         FakeSts sts = new FakeSts();
