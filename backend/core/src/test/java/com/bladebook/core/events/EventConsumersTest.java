@@ -1,8 +1,9 @@
 package com.bladebook.core.events;
 
-import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.accesslog.AccessLogCapture;
+import com.bladebook.core.accesslog.RequestIds;
+import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.DynamoDbLocal;
 import com.bladebook.core.domain.CoachCode;
@@ -17,6 +18,8 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -112,7 +115,8 @@ class EventConsumersTest {
                 record("REMOVE", "COACH#" + coachId, "STUDENT#s1", null, student(coachId, "PENDING")), "req-9"))
                 .hasMessageContaining("not accepted");
         // Marked failed: it may have read these fields before failing, or none of them (2026-11-23).
-        assertThat(log.only("StudentChanged:failed").requestId()).isEqualTo("req-9");
+        // A removal carries no requestId, so the line has the run's own correlation ID (Batch 32b).
+        assertThat(log.only("StudentChanged:failed").requestId()).isEqualTo("bladebook-dev-consumer-student-link:req-9");
     }
 
     @Test
@@ -177,7 +181,7 @@ class EventConsumersTest {
         AccessLog.Line line = log.only("StudentChanged");
         assertThat(line.role()).isEqualTo("consumer");
         assertThat(line.actor()).isEqualTo("bladebook-dev-consumer-student-link");
-        assertThat(line.requestId()).isEqualTo("req-1");
+        assertThat(line.requestId()).isEqualTo("bladebook-dev-consumer-student-link:req-1"); // a removal: the run's own ID
         assertThat(line.ids()).isEqualTo(Map.of("coachId", java.util.Set.of(coachId), "studentId", java.util.Set.of("s1"),
                 "clientId", java.util.Set.of("f1")));
         assertThat(line.fields()).containsExactly("clientEmail", "clientName", "studentName");
@@ -274,5 +278,49 @@ class EventConsumersTest {
         assertThatThrownBy(() -> consumers.run(EventConsumers.Event.LessonBooked, "{\"reconcile\":\"" + coachId + "\"}", "x"))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(EventConsumers.reconcileRequest("{\"detail\":{}}")).isNull();
+    }
+
+    // ------------------------------------------------------------------------------- the correlation ID (Batch 32b)
+
+    private static String withRequestId(String image, String requestId) {
+        return image.replaceFirst("\\{", "{\"requestId\":{\"S\":\"" + requestId + "\"},");
+    }
+
+    @Test
+    void theRunTakesTheRecordsRequestIdSoItsOwnWritesKeepIt() {
+        String coachId = coach();
+        link(coachId, "2026-11-09T15:00:00Z");
+        String approved = record("MODIFY", "COACH#" + coachId, "STUDENT#s1",
+                withRequestId(student(coachId, "ACTIVE"), "api-req-7"), student(coachId, "PENDING"));
+        consumers.run(EventConsumers.Event.StudentChanged, approved, "lambda-1");
+
+        var link = f.clients.forSetup().getItem(b -> b.tableName(f.table).consistentRead(true).key(Map.of(
+                "PK", AttributeValue.fromS("CLIENT#f1"), "SK", AttributeValue.fromS("STUDENT#" + coachId + "#s1")))).item();
+        assertThat(link.get("requestId").s()).isEqualTo("api-req-7");
+        assertThat(log.only("StudentChanged").requestId()).isEqualTo("api-req-7"); // the access log line too
+        assertThat(RequestIds.current()).isNull(); // ended with the run
+    }
+
+    @Test
+    void aRecordWithNoRequestIdRunsUnderTheFunctionsOwnIdAndItEndsEvenOnFailure() {
+        String coachId = coach();
+        List<String> seen = new ArrayList<>();
+        EventConsumers failing = new EventConsumers("bladebook-dev-consumer-student-link", f.clients, f.table, e -> {
+            seen.add(RequestIds.current());
+            throw new IllegalStateException("SES is unavailable");
+        }, new NotificationService.Links("https://app.bladebook.test", "https://family.bladebook.test"), Clock.fixed(NOW, ZoneOffset.UTC));
+        link(coachId, "2026-11-09T15:00:00Z");
+        // A removal has no new image, so nothing carries the ID of the request that removed it.
+        assertThatThrownBy(() -> failing.run(EventConsumers.Event.StudentChanged,
+                record("REMOVE", "COACH#" + coachId, "STUDENT#s1", null, student(coachId, "PENDING")), "lambda-9"));
+        assertThat(seen).containsExactly("bladebook-dev-consumer-student-link:lambda-9");
+        assertThat(RequestIds.current()).isNull();
+    }
+
+    @Test
+    void aReconcileKeepsTheIdOfWhatAskedForIt() {
+        assertThat(EventConsumers.correlationId("{\"reconcile\":\"c1\",\"requestId\":\"sched-drift-check:abc\"}", null,
+                "f", "lambda-1")).isEqualTo("sched-drift-check:abc");
+        assertThat(EventConsumers.correlationId("{\"reconcile\":\"c1\"}", null, "f", "lambda-1")).isEqualTo("f:lambda-1");
     }
 }

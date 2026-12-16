@@ -16,7 +16,7 @@ final class Jobs {
     }
 
     static void run(ScheduledRuns.Job expected, InputStream in, Context context) throws IOException {
-        ScheduledRuns.Outcome o = get().run(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+        ScheduledRuns.Outcome o = get().run(new String(in.readAllBytes(), StandardCharsets.UTF_8), context.getAwsRequestId());
         if (o.job() != expected && !(expected == ScheduledRuns.Job.LESSON_ROLLER && o.job() == ScheduledRuns.Job.YEAR_CLOSE)) {
             throw new IllegalStateException(o.job().rule + " was sent to " + expected.rule + "'s function");
         }

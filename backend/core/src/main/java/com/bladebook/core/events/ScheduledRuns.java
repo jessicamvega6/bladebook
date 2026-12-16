@@ -2,10 +2,12 @@ package com.bladebook.core.events;
 
 import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.accesslog.CloudWatchAccessLog;
+import com.bladebook.core.accesslog.RequestIds;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.FinancialRepository;
 import com.bladebook.core.data.NotifyRepository;
 import com.bladebook.core.data.PaymentRepository;
+import com.bladebook.core.data.RequestIdStamp;
 import com.bladebook.core.data.ScheduleRepository;
 import com.bladebook.core.data.ShareRepository;
 import com.bladebook.core.data.StudentRepository;
@@ -20,6 +22,14 @@ import com.bladebook.core.service.ScheduleChangeService;
 import com.bladebook.core.service.ScheduledJobs;
 import com.bladebook.core.service.SeatEvents;
 import com.bladebook.core.service.SesMailer;
+import software.amazon.awssdk.core.SdkBytes;
+import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
+import software.amazon.awssdk.regions.providers.DefaultAwsRegionProviderChain;
+import software.amazon.awssdk.services.lambda.LambdaClient;
+import software.amazon.awssdk.services.lambda.model.InvocationType;
+import software.amazon.awssdk.services.lambda.model.InvokeResponse;
+import software.amazon.awssdk.services.ssm.SsmClient;
+import software.amazon.awssdk.services.ssm.model.ParameterNotFoundException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -34,14 +44,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
-import software.amazon.awssdk.regions.providers.DefaultAwsRegionProviderChain;
-import software.amazon.awssdk.core.SdkBytes;
-import software.amazon.awssdk.services.lambda.LambdaClient;
-import software.amazon.awssdk.services.lambda.model.InvocationType;
-import software.amazon.awssdk.services.lambda.model.InvokeResponse;
-import software.amazon.awssdk.services.ssm.SsmClient;
-import software.amazon.awssdk.services.ssm.model.ParameterNotFoundException;
 
 /**
  * The scheduled jobs on AWS (ADR-MASTER sections 2 and 14): EventBridge Scheduler invokes each {@code sched-*} function
@@ -179,7 +181,20 @@ public final class ScheduledRuns {
                 threshold, Clock.systemUTC(), lambdaReconciler(env.apply("BLADEBOOK_RECONCILEFUNCTION")));
     }
 
-    /** Invokes {@code consumer-schedule-change} with {@code {"reconcile": coachId}} and waits for it; none if unset. */
+    /**
+     * {@code {"reconcile": coachId, "requestId": <this run's ID>}}: the reconcile keeps the drift check's correlation ID, so
+     * its writes are found with the run that asked for them (Batch 32b).
+     */
+    static String reconcilePayload(String coachId, String requestId) {
+        Map<String, String> payload = new LinkedHashMap<>();
+        payload.put("reconcile", coachId);
+        if (requestId != null) {
+            payload.put(RequestIdStamp.ATTRIBUTE, requestId);
+        }
+        return JSON.writeValueAsString(payload);
+    }
+
+    /** Invokes {@code consumer-schedule-change} with {@link #reconcilePayload} and waits for it; none if unset. */
     private static Reconciler lambdaReconciler(String fn) {
         if (fn == null || fn.isBlank()) {
             return coachId -> {
@@ -190,7 +205,7 @@ public final class ScheduledRuns {
                 .region(new DefaultAwsRegionProviderChain().getRegion()).build();
         return coachId -> {
             InvokeResponse r = lambda.invoke(i -> i.functionName(fn).invocationType(InvocationType.REQUEST_RESPONSE)
-                    .payload(SdkBytes.fromUtf8String(JSON.writeValueAsString(Map.of("reconcile", coachId)))));
+                    .payload(SdkBytes.fromUtf8String(reconcilePayload(coachId, RequestIds.current()))));
             if (r.functionError() != null) {
                 throw new IllegalStateException("consumer-schedule-change failed for a coach: " + r.functionError());
             }
@@ -227,7 +242,17 @@ public final class ScheduledRuns {
      * One run, from the Scheduler's input: {@code {"job": "<rule name>", "scheduledTime": "<ISO instant>"}}. Throws if the
      * job fails, an email it didn't get accepted included, so Lambda retries it (or, for a job with a queue, puts it there).
      */
-    public Outcome run(String json) {
+    public Outcome run(String json, String lambdaRequestId) {
+        RequestIds.begin(RequestIds.forJob(function, lambdaRequestId)); // ADR-010 d8, Batch 32b
+        try {
+            return run(json);
+        } finally {
+            RequestIds.end();
+        }
+    }
+
+    /** One run with no correlation ID: its writes carry no {@code requestId}. Tests only. */
+    Outcome run(String json) {
         JsonNode in = JSON.readTree(Objects.requireNonNull(json, "json"));
         if (!in.has("job") || !in.has("scheduledTime")) {
             throw new IllegalArgumentException("a Scheduler input needs job and scheduledTime");

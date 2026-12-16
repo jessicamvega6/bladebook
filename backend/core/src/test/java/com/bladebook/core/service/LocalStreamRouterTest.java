@@ -1,8 +1,8 @@
 package com.bladebook.core.service;
 
 import com.bladebook.core.data.DynamoDbLocal;
-import com.bladebook.core.data.local.LocalStream;
 import com.bladebook.core.data.NotifyRepository;
+import com.bladebook.core.data.local.LocalStream;
 import org.junit.jupiter.api.Test;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
