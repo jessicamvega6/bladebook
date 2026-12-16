@@ -2906,7 +2906,7 @@ delivery confirmation needs SES event destinations and is not in MVP.
 | 1 | **Coach signup** (self-serve; timezone + currency captured here), coach auth, student roster, and the **PENDING confirmation queue** | ADR-002, ADR-016 |
 | 2 | Client **self-registration with a `coachCode`**, including multiple children in one sign-up, **one or more coach codes at sign-up** (ADR-025 h), and **adding further coaches** later; a skater can have several coaches, each approving separately (ADR-025); each skater gives one registration number (US Figure Skating, USA Hockey or Learn to Skate USA), checked for shape only | ADR-002, ADR-025, ADR-029 |
 | 3 | Coach **schedule editor**, reached from two dashboard buttons — *Edit weekly schedule* and *Add time off or a special schedule*. Time off is a name and a date range, nothing else; a special schedule is the tabbed form (SOD, EOD, lesson length, cost, **rink** — fixed to Pelham Civic Center (PCC) in Phase 1 — and **ice type**, required and never shown to families) with a live slot calendar and per-slot selection | ADR-008; `FeatureDecriptions/Schedule Creater.md` |
-| 4 | **Monthly calendar + Sun–Sat week view**, for both coach and client, with prev/next navigation | ADR-006 |
+| 4 | **Monthly calendar** for both coach and client, with prev/next navigation; the coach also gets a **Sun–Sat week view**, and the client opens a day, whose strip shows its week (owner, 2026-11-11) | ADR-006 |
 | 5 | Clients book open lesson times **up to three months ahead** (the months the booking page shows, checked by the system) — **single or recurring with an end date** (≤12 months after the first pick), partial success reported per skipped date. Every booking is private; the booking family can **invite another family's skater by share code** to share it, up to the block's `maxSkaters` (default 1, at most 2 — a setting that may be raised; the lesson's set price is split evenly between the skaters, ADR-026 amended 2026-10-13). Only a skater the coach has accepted can be invited or added as a sibling (ADR-033). Either family can leave under the same rules; after an in-time leave the staying family keeps the lesson at the full price or cancels with no charge — for a series, **Keep all** or **Cancel all remaining dates**, or date by date — and a kept lesson is a **freed place** that can take a one-lesson invite. Deadlines (expiry and the answer-by time) are acted on by an **hourly sweep** | ADR-006, ADR-026, ADR-031, ADR-033 |
 | 6 | **Validation, impact preview and explicit acceptance** before any schedule save — covering default *and* temporary changes, cancellations *and* re-pricing, with a large-price-change warning, an **odd-cents warning** when a shared block's price doesn't split evenly, and the change's status shown until it finishes | ADR-008, ADR-020, ADR-010 d5l, ADR-031 d13 |
 | 7 | **Cancellation records** + notification with send/failure state, routed by actor | ADR-006, ADR-009 |
@@ -2935,8 +2935,10 @@ delivery confirmation needs SES event destinations and is not in MVP.
 - **SMS to clients**: day-of and payment reminders, the cancellation digest, shared-lesson
   invitation and price-change texts, with the client's opt-in and its confirmation (ADR-007,
   amended 2026-10-12). MVP's only text is the coach's late-cancellation alert.
-- **Client views of their own history**: unpaid lessons (ADR-003) and cancellations (ADR-006).
-  MVP is coach-only and email-only.
+- **A client's view of their own cancellation history** (ADR-006). In MVP a family learns of a
+  cancellation only by email. *(Changed 2026-12-16: a family's unpaid lessons are MVP, on the
+  family Payments page, Batch 34, `FeatureDecriptions/Family Pay Buttons.md`; the coach's view
+  of cancellations is MVP, the Cancelled tab on Lessons, Batch 36, ADR-015 amended 2026-12-06.)*
 - **Skate Canada and Hockey Canada numbers** at sign-up. Phase 1 takes US Figure Skating, USA
   Hockey or Learn to Skate USA (ADR-029, amended 2026-10-16).
 - **Financial page: past years on screen, and a detailed per-lesson export** with skater names (a logged PII read, ADR-012). The summary export is MVP (ADR-030 d7).
@@ -2966,16 +2968,14 @@ delivery confirmation needs SES event destinations and is not in MVP.
   stamped onto every lesson time, so a later change leaves earlier lessons in the original
   currency — correct, but it means the payment dashboard must render a mixed list without
   totalling it.
-- **Late-cancellation and no-show charges** (ADR-015). One rule covers both, and **only the
-  client pays, for their own late cancellation or a no-show** — never for a coach or
-  schedule-change cancellation. A late cancellation is charged whichever screen made it, so
-  recurrence management charges for an occurrence inside the threshold too, and says so in
-  its confirmation (ADR-015 d1a). Until then every cancel confirmation says a late
-  cancellation "may incur" a fee. The amount is
-  set **per block in the schedule builder** and stamped on the lesson time alongside
-  `priceMinor`, so the client sees it at the point of booking; `0` means no charge. The
-  work is not the fee but the plumbing: `CANCELLED#` records gain a payment lifecycle and
-  GSI3 membership, since a late cancellation moves its seat to a `CANCELLED#` line and a no-show does not (ADR-031 d2).
+- **The missed-lesson fee** (ADR-015). A separate amount, set **per block in the schedule
+  builder** and stamped on the lesson time alongside `priceMinor`, so the client sees it at the
+  point of booking; `0` means no fee. **Only the client pays, for their own late cancellation or
+  a no-show**, never for a coach or schedule-change cancellation. The plumbing is already MVP:
+  since Batch 36 (ADR-015 amended 2026-12-06) a family's late cancellation is charged at the
+  skater's seat price, at the coach's discretion, on a `CANCELLED#` line with a payment
+  lifecycle and GSI3 membership, and a no-show stays unpaid at the seat price. Whether the fee
+  replaces those amounts or is added to them is open (`docs/specs/phase-2/missed-lesson-fee.md`).
 - **Cancellation reasons** — distinct email templates for sick, emergency, vacation.
 - **The consent-link roster join for shared lessons**: inviting a skater new to the coach,
   `AWAITING_COACH` seats, the warning and its 9pm timing, the banners, the late-confirmation
@@ -2987,7 +2987,6 @@ delivery confirmation needs SES event destinations and is not in MVP.
   own function (`sched-daily-report`), IAM role and re-run rule. The coach analytics dashboard
   below depends on its archive.
 - **Turning off the coach's morning email** — a switch on the email templates page. MVP sends it on every lesson day with no way to turn it off (ADR-023, amended 2026-10-13).
-- **Cancelling from the week view** as a client, when the booking is theirs.
 - **In-app payments** (Stripe/AWS integration) — explicitly *not* an MVP goal. Introduces refunds/credits, which the current no-ledger payment model cannot express.
 - Waitlists / package plans.
 - **Named, reusable schedule templates** ("summer camp", "off-season") — the temporary-schedule entity ADR-006 deliberately dissolved, returning in a more useful form.

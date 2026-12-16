@@ -47,16 +47,13 @@ The Booking Page will show a calendar view with the months available on the righ
     C_Coach Schedule Hub.md.)
     *Ruled by the owner 2026-11-09.* The ADR named the Forest theme's `--stage` grey; the rule stands, in Harbor's no-lessons style.
     *(from ADR-008 Open, moved 2026-11-08)*
-*Calendar and week view (decided 2026-08-15):*
-  Both the coach and the family get a monthly calendar and a week view. The month marks every date where the
-    schedule does something unusual (a date that differs from the coach's weekly schedule).
-  The week view runs Sunday to Saturday, with previous and next. Clicking any date in the month opens that day;
-    a week link opens the week. *Ruled by the owner 2026-11-09.* *Changed 2026-11-11 by the owner: the family's
-    booking calendar has no week links; a family opens a day, and the day view's strip shows its week. The coach's
-    calendar keeps them.* (Replaces ADR-006's "opens the week that contains it"; the coach's calendar
-    works the same way, owner 2026-11-08.)
+*Calendar (decided 2026-08-15; changed 2026-11-11 by the owner):*
+  The family gets a monthly calendar. The month marks every date where the schedule does something unusual (a
+    date that differs from the coach's weekly schedule). Clicking any date in the month opens that day, and the
+    day view's strip shows its week, Sunday to Saturday, with previous and next. *Ruled by the owner 2026-11-09
+    and 2026-11-11.* (The coach's own calendar is in Coach Dashboard on website.md.)
   Each day in a week stands on its own. In the owner's worked example, a family clicking Mon 17 Aug 2026 sees
-    Sun 16 – Sat 22, with 16–18 from the weekly schedule and 19–22 from date changes, and "next" moves to
+    a strip of Sun 16 – Sat 22, with 16–18 from the weekly schedule and 19–22 from date changes, and "next" moves to
     Sun 23 – Sat 29, where 23–25 are changed and 26–29 are not.
   The family's calendar is for booking and shows only whether a time is free, never who holds a taken one.
   *(from ADR-006 §3, moved 2026-11-08)*
