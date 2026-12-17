@@ -128,3 +128,26 @@ Found by surveying the code against the row. Each waits on the owner's ruling un
   - Several writes to one item between two looks are one record in the test; on AWS each is its own record, and each
     consumer is already safe to run twice (ADR-010 decision 2).
   - Still to do in 32b: the dev checks, then the PRs once #140 merges.
+- **Checked on dev, 32b, the Logs Insights query, 2026-12-17** (dev running main with 32b): the coach removed a
+  weekly time a test family was booked into and saved (`PUT /api/coach/schedule`, request
+  `f043b70d-7c73-4f69-a990-431d4444f255`).
+  - **The consumers: passed.** One query on that `requestId` over the three log groups found
+    `consumer-schedule-change` (*ScheduleChanged: 13 lessons cancelled or re-priced*, 16:35:03 Central) and
+    `consumer-change-notifier` a second later (*LessonsChanged: 1 emails sent*). The change batch carried the save's
+    ID to the notifier. The lines held counts and internal IDs only.
+  - A pair a minute earlier (`2a44e9a6…`) had the notifier run before `consumer-schedule-change`, which then found 0
+    to change. That's what a cancellation made in the API itself, then a date override, would look like: the second run
+    finding nothing is the designed run-twice safety. Not traced further.
+  - The ID in the browser's Network tab must come from the `PUT`, not the `GET` that reloads the page after it: each
+    call has its own ID, and a read writes nothing, so no consumer ever carries it.
+  - **The API: not passed, open.** On a successful request `api-coach` writes one line to its own log group, and it
+    carries no `requestId`: it is aws-serverless-java-container's request log line (Apache combined format,
+    `ApacheCombinedServletLogFormatter`), written outside `RequestIdFilter`. The row's "finds the API's line" can't pass
+    as written. Owner to choose: give that line the ID, or reword the check to cover the consumers only.
+  - **Personal data in that line: open.** Its message is the client's address (`getRemoteAddr()`, most likely
+    CloudFront's rather than the person's), the signed-in user's Cognito `sub` (twice), the time, the method and path
+    (no query string), the status and size, the **`Referer`** (the full page address, query string included, since
+    the API is on the website's own origin) and the **`User-Agent`**. Lambda keeps it a month. `LogDenylistTest` reads
+    BladeBook's own log calls only, so it doesn't see this line. Owner to choose whether to keep, trim or turn it off.
+  - The trace query is now a panel and a saved query on the morning dashboard (PR #151).
+  - Still to do in 32b: the two open items above, the forced-500 *(ref …)* check, and the repeated save on dev.
