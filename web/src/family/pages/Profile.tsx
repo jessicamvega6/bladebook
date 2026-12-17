@@ -106,7 +106,7 @@ export function Profile({ family, api, onChange, onSignOut, onError }: {
           </div>
         </div>
         {/* Save sits with the fields it saves, not at the foot of the page (Polish List, 2026-12-17). */}
-        <div className="actions"><div /><div className="actions__r"><Button disabled={busy} onClick={save}>Save</Button></div></div>
+        <Button block disabled={busy} onClick={save}>Save</Button>
         <div className="fieldset"><div className="label">Text reminders <Badge>Phase 2</Badge></div><div className="hint">Texts come in Phase 2. Until then every reminder and cancellation comes by email.</div></div>
         <div className="fieldset"><div className="label">Profile picture <Badge>Phase 2</Badge></div>
           <div className="photo-pick"><Avatar name={`${contact.firstName} ${contact.lastName}`} size="lg" /><Button variant="secondary" sm disabled>Choose a picture</Button><span className="hint">Picking a picture comes in Phase 2.</span></div>
