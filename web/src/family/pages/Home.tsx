@@ -140,16 +140,15 @@ function Lessons({ lessons, multi }: { lessons: MyLesson[] | null; multi: boolea
   if (!lessons) return <Card title="Today"><Loading /></Card>;
   const now = Date.now();
   const today = lessons.filter((lesson) => lesson.date === todayIn(lesson.coachTz));
-  // Coming up starts tomorrow: today's lessons are in the Today card (owner, 2026-11-11).
+  // Coming up starts tomorrow: today's lessons are in the Today card (owner, 2026-11-11). The Today card says nothing
+  // about later lessons; those are Coming up's (Polish List, 2026-12-17).
   const next = lessons
     .filter((lesson) => lesson.date !== todayIn(lesson.coachTz) && Date.parse(lesson.startsAtUtc) > now).slice(0, 4);
-  const first = next[0];
   return (
     <>
       <Card title="Today" sub={new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} flush className="ac-lessons">
         {today.length ? today.map((lesson) => <LessonRow key={lesson.coachId + lesson.studentId + lesson.date + lesson.startTime} l={lesson} multi={multi} showDate={false} />)
-          : <div className="pempty"><span className="pempty__icon"><Icon name="calendar" size={22} /></span><b>No lessons today</b>
-              <span className="muted">{first ? `Next: ${firstName(first.studentName)}, ${dateOf(first.date)} at ${formatTime(first.startTime)}` : 'Nothing booked yet.'}</span></div>}
+          : <div className="pempty"><span className="pempty__icon"><Icon name="calendar" size={22} /></span><b>No lessons today</b></div>}
       </Card>
       <Card title="Coming up" flush className="ac-lessons" action={<a className="link" href="#/bookings">All bookings</a>}>
         {next.length ? next.map((lesson) => <LessonRow key={lesson.coachId + lesson.studentId + lesson.date + lesson.startTime} l={lesson} multi={multi} showDate />)

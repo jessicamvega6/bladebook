@@ -58,7 +58,9 @@ test('an approved family can book from Home, and sees what’s coming up', () =>
     .toEqual(['#/book', '#/book']);
   const today = screen.getByRole('heading', { name: 'Today' }).closest('section')!;
   expect(today).toHaveTextContent('No lessons today');
-  expect(today).toHaveTextContent('Next: Ava, Mon, Nov 16 at 7:00 AM');
+  // Only today: the next lesson is in Coming up, not here (Polish List, 2026-12-17).
+  expect(today).not.toHaveTextContent('Next:');
+  expect(today).not.toHaveTextContent('Nov 16');
   const next = screen.getByRole('heading', { name: 'Coming up' }).closest('section')!;
   // The date sits to the right of the name, not under the time (owner, 2026-11-11).
   expect(within(next).getByText('Ava Park').closest('.row__title')).toHaveTextContent('Ava ParkMon, Nov 16');
@@ -88,6 +90,6 @@ test('a lesson today is under Today only, not Coming up; with two coaches each l
 
 test('nothing booked yet points to booking', () => {
   render(<Home family={APPROVED} lessons={[]} />);
-  expect(screen.getByText('Nothing booked yet.')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Today' }).closest('section')!).toHaveTextContent(/^Today.*No lessons today$/);
   expect(screen.getByRole('heading', { name: 'Coming up' }).closest('section')!).toHaveTextContent('Nothing booked');
 });

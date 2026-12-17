@@ -44,9 +44,10 @@ prefer if you know.
   (`web/src/family/pages/Home.tsx`).~~ *Done 2026-12-17 (branch `lookRefactor`)*
 - [ ] My bookings: remove the **Shared lesson** badge from a lesson once the original invitee
   has left it, so it's no longer shown as "shared" as it is a private lesson now.
-- [ ] Home page, **Today** card: remove any text about upcoming lessons (e.g. "Next: Sully, Wed,
+- [x] ~~Home page, **Today** card: remove any text about upcoming lessons (e.g. "Next: Sully, Wed,
   Nov 18 at 5am" under "No lessons today"). The Today card is only about what's happening
-  today; upcoming lessons belong in **Coming up** (`web/src/family/pages/Home.tsx:144`).
+  today; upcoming lessons belong in **Coming up** (`web/src/family/pages/Home.tsx:144`).~~
+  *Done 2026-12-17 (branch `lookRefactor`)*
 - [ ] Profile, **Your coaches**: the dashed border around **Add a coach** is wonky. The dots
   are missing from the bottom-left and bottom-right corners (`web/src/family/pages/Profile.tsx`).
 - [ ] Profile, **Add a coach**: if the code entered belongs to a coach this family is already
