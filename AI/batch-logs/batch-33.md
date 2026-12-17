@@ -79,8 +79,32 @@ From the plan's row 33 and `FeatureDecriptions/Coach Who Is Also a Parent.md` (e
   `RespondToAuthChallenge` and `confirmSignIn` to its own. Tests: `auth.test.ts` (the note on both steps, none on the
   next sign-in or on `confirmPassword`, and its key and value match `PostConfirmation.java`'s); web 416 pass, `tsc`
   clean.
-- **Next:** step 5, both websites' 403 ask the question (Harbor `screens-other-side.*`); then step 6, the family
-  log-in's code step.
+- **Ruled by the owner, 2026-12-17 (during the batch, not part of it):** the coming licence gate sits on the coach
+  profile step in `api-coach`, not in the trigger, so a family adding the coach side passes it the same way
+  (`docs/Open-Pending.md` §2; the feature note). No ADR (owner).
+- **Built, steps 5 and 6, 2026-12-17:**
+  - **One shared page, `web/src/shared/components/OtherSide.tsx`,** in each website's own shell, worded as the Harbor
+    designs (`client/` and `coach/screens-other-side.*`; their CSS copied into `harbor.css`): the question, *Type
+    your password again* (email locked), and the code step with *Continue* when two-step sign-in is on. No logs out
+    with the API's reason; *Log out instead* on the later steps does the same. Yes signs in again with
+    `{ addOtherSide: true }`, then takes a fresh token (`auth.refresh()`), which now carries the group.
+  - **Asked only of an account holding the other website's group** (`groupsFromToken`, new in `shared/auth`): a
+    403 for any other account (one that never got a group, say) logs out as before, so nobody is told "you have a
+    coach account" wrongly. The rinkside page isn't touched and keeps today's refusal.
+  - **Family website:** after Yes, the family API answers `NO_ACCOUNT` and sign-up opens at coach codes, logged in
+    (the existing path), with the design's *You can now sign up as a family* banner above the card.
+  - **Coach website:** after Yes, the coach API answers `NO_PROFILE` and step 3 (*How families reach you*) opens
+    with *Your login email is already verified*. Names are asked there when step 1's aren't kept, as before.
+  - **Step 6, the family log-in's code step** (design: client `login-code`): the password, then the app's code,
+    with *Log in as someone else* and *Back to log in*; a wrong code clears the boxes, an expired one goes back to
+    the password. It replaces the refusal ("can't take two-step sign-in yet"). Its help is the coach website's
+    *Lost your phone?*, not the design's "turn it on under Profile", since families can't until Batch 35.
+  - **Test stand-in** (`web/src/test/fakeAuth.ts`): tokens carry `cognito:groups`, and a sign-in with the note adds
+    the website's group once its last step is done, as the trigger does.
+  - Tests: web 427 pass (11 new: on each website the question, No, Yes, Yes with the code, and an account in neither
+    group; the family log-in's code step and Back to log in), `tsc` clean, build passes.
+- **Next:** step 7's last tests, every API route with a token holding both groups; then deploy to dev and try both
+  directions with the test accounts.
 
 ### How to measure (dev)
 

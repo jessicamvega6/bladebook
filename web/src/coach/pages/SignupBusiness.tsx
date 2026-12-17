@@ -20,7 +20,13 @@ export function payErrors(errors: Record<string, string>): Partial<Record<Paymen
  * {@code onDone(profile, note)}: the profile is saved. {@code note}: saved, but something after it didn't happen (its
  * confirmation email wasn't sent), for Today to say; Today offers Resend.
  */
-export function SignupBusiness({ api, loginEmail, onDone }: { api: CoachApi; loginEmail: string; onDone: (profile: Profile, note?: string) => void }) {
+export function SignupBusiness({ api, loginEmail, addedSide, onDone }: {
+  api: CoachApi;
+  loginEmail: string;
+  /** A family who just added the coach side (Batch 33; design: signup-from-family): their login email is already verified. */
+  addedSide?: boolean;
+  onDone: (profile: Profile, note?: string) => void;
+}) {
   const names = savedNames();
   const [firstName, setFirst] = useState(names.firstName);
   const [lastName, setLast] = useState(names.lastName);
@@ -72,6 +78,11 @@ export function SignupBusiness({ api, loginEmail, onDone }: { api: CoachApi; log
         It’s the only address families see. Emails go out as “{firstName || 'You'} {lastName} via BladeBook” and replies
         come to you. Your login email stays private unless you choose it here.
       </Help>}>
+      {addedSide && (
+        <Banner tone="success" title="Your login email is already verified">
+          It’s the one you use on your family website. Now tell families how to reach and pay you.
+        </Banner>
+      )}
       <Card>
         <form onSubmit={submit} noValidate>
           <h1 className="h1">How families reach you</h1>

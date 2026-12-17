@@ -1,6 +1,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { groupsFromToken } from '../shared/auth';
 import { fakes, MFA_CODE } from '../test/fakeAuth';
 import { App } from './App';
 import type { Profile } from './api';
@@ -151,6 +152,81 @@ test('after a coach logs out, the next sign-in never shows that coach’s Today:
   expect(await screen.findByText('This is a family account. Log in on the family site.')).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument();
   expect(fakes.coach.token).toBeNull();
+});
+
+/** The coach API as it answers by the token's groups: 403 without Coach, then NO_PROFILE until step 3 is saved. */
+function coachApiByGroup() {
+  vi.stubGlobal('fetch', vi.fn(() => (groupsFromToken(fakes.coach.token ?? '').includes('Coach')
+    ? json(404, { error: 'NO_PROFILE', message: 'Finish setting up your account first.' })
+    : json(403, { error: 'FORBIDDEN', message: 'This sign-in can\'t use the coach website.' }))));
+}
+
+async function familyLogsIn(email = 'grace.chen@example.com') {
+  fakes.coach.groups.set(email, ['Client']);
+  coachApiByGroup();
+  render(<App />);
+  await userEvent.type(await screen.findByLabelText('Login email'), email);
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+}
+
+test('a family logging in here is asked whether they’re also signing up as a coach (Batch 33)', async () => {
+  await familyLogsIn();
+  expect(await screen.findByRole('heading', { name: 'Are you a skater or parent also signing up for BladeBook as a coach?' })).toBeInTheDocument();
+  expect(screen.getByText(/You logged in as/)).toHaveTextContent('You logged in as grace.chen@example.com, which has a family account.');
+  expect(screen.queryByRole('link', { name: /family website/i })).not.toBeInTheDocument(); // no link to the other site
+});
+
+test('No logs the family out with the API’s reason', async () => {
+  await familyLogsIn();
+  await userEvent.click(await screen.findByRole('button', { name: 'No, log out' }));
+  expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+  expect(screen.getByText('This sign-in can\'t use the coach website.')).toBeInTheDocument();
+  expect(fakes.coach.token).toBeNull();
+});
+
+test('Yes: the password again with the note, then coach sign-up at the business details, email already verified', async () => {
+  await familyLogsIn();
+  await userEvent.click(await screen.findByRole('button', { name: 'Yes, sign up as a coach' }));
+  expect(await screen.findByRole('heading', { name: 'Type your password again' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Login email')).toHaveValue('grace.chen@example.com');
+  expect(screen.getByLabelText('Login email')).toBeDisabled();
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(await screen.findByRole('heading', { name: 'How families reach you' })).toBeInTheDocument();
+  expect(screen.getByText('Your login email is already verified')).toBeInTheDocument();
+  expect(fakes.coach.calls).toContain('signIn grace.chen@example.com +addOtherSide');
+  expect(groupsFromToken(fakes.coach.token!)).toEqual(['Client', 'Coach']);
+});
+
+test('Yes with two-step sign-in on: the code carries the note too', async () => {
+  fakes.coach.mfa.add('grace.chen@example.com');
+  fakes.coach.groups.set('grace.chen@example.com', ['Client']);
+  coachApiByGroup();
+  render(<App />);
+  await userEvent.type(await screen.findByLabelText('Login email'), 'grace.chen@example.com');
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  await userEvent.type(await screen.findByLabelText('Code'), MFA_CODE);
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Yes, sign up as a coach' }));
+  await userEvent.type(await screen.findByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  await userEvent.type(await screen.findByLabelText('Code'), MFA_CODE);
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(await screen.findByRole('heading', { name: 'How families reach you' })).toBeInTheDocument();
+  expect(fakes.coach.calls).toContain(`confirmSignInCode ${MFA_CODE} +addOtherSide`);
+});
+
+test('an account in neither group isn’t asked: logged out as before', async () => {
+  fakes.coach.groups.set('lost@example.com', []);
+  coachApiByGroup();
+  render(<App />);
+  await userEvent.type(await screen.findByLabelText('Login email'), 'lost@example.com');
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByText('This sign-in can\'t use the coach website.')).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: /Are you a skater/ })).not.toBeInTheDocument();
 });
 
 test('a signed-in coach with no profile gets step 3, and a different email leads to step 4', async () => {
