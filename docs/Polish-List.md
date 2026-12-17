@@ -58,9 +58,9 @@ prefer if you know.
 - [x] ~~Profile: make the **Add a skater** and **Add a coach** buttons more distinct. Right now
   they're plain dashed add-rows that blend into the cards (`Profile.tsx:162`, `Profile.tsx:237`).~~
   *Not needed 2026-12-17 (owner): insetting them for the dashed-border fix above made them stand out enough.*
-- [ ] Profile: move the **Save** button for the family's details (name, email, mobile) up to
+- [x] ~~Profile: move the **Save** button for the family's details (name, email, mobile) up to
   that part of the form. It currently sits at the very bottom beside **Log out**, far from the
-  fields it saves (`Profile.tsx:135`).
+  fields it saves (`Profile.tsx:135`).~~ *Done 2026-12-17 (branch `lookRefactor`)*
 
 ## Rinkside app
 
