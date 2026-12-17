@@ -1198,6 +1198,10 @@ describe('auth-post-confirmation (ADR-023 d10)', () => {
   test('the user pool calls it on confirmation, named by the function\'s own fixed ARN', () => {
     const pool = Object.values(dev.identity.findResources('AWS::Cognito::UserPool'))[0]!;
     assert.match(JSON.stringify(pool.Properties.LambdaConfig.PostConfirmation), /function:bladebook-dev-auth-post-confirmation/);
+    // Batch 33: the same function takes the post-authentication slot (owner, 2026-11-30, option A); nothing else.
+    assert.deepEqual(JSON.stringify(pool.Properties.LambdaConfig.PostAuthentication),
+      JSON.stringify(pool.Properties.LambdaConfig.PostConfirmation));
+    assert.deepEqual(Object.keys(pool.Properties.LambdaConfig).sort(), ['PostAuthentication', 'PostConfirmation']);
     const [, f] = fn();
     assert.equal(f.Properties.Handler, 'com.bladebook.consumers.handler.PostConfirmation::handleRequest');
     assert.equal(f.Properties.Timeout, 5); // Cognito's own wait

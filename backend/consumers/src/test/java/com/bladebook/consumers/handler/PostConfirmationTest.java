@@ -44,4 +44,16 @@ class PostConfirmationTest {
         assertThat(handler.handle(event("PostConfirmation_ConfirmForgotPassword", "coach-client"))).isNull();
         assertThat(added).isEmpty();
     }
+
+    @Test
+    void aSignInIsHandedStraightBackWithNothingThatCanFail() {
+        // Batch 33's cold-start test: the post-authentication slot runs on every sign-in, and an error there fails
+        // the sign-in. Until the note is built, a sign-in reads no settings and calls nothing, on any app client.
+        PostConfirmation bare = new PostConfirmation(
+                name -> { throw new AssertionError("a sign-in read " + name); },
+                (pool, user, group) -> { throw new AssertionError("a sign-in added " + group); });
+        for (String client : List.of("coach-client", "family-client", "someone-else", "")) {
+            assertThat(bare.handle(event("PostAuthentication_Authentication", client))).isNull();
+        }
+    }
 }

@@ -103,11 +103,18 @@ export class IdentityStack extends Stack {
     // needs it as its trigger: so the pool names it by its ARN, built from its fixed name, not by a reference, and
     // CloudFormation sees no loop. Cognito calls it synchronously and waits 5 seconds; a failure fails the
     // confirmation and the person tries again, so it has no dead-letter queue.
+    // Batch 33 (owner, 2026-11-30, option A): the same function takes the post-authentication slot, telling the two
+    // apart by triggerSource. It runs on every sign-in, on both websites and the rinkside page, and an error or a
+    // wait past 5 seconds fails that sign-in. For now a sign-in is handed straight back, so dev can measure what a
+    // cold start adds before anything is built on it.
     const triggerName = `${prefix}-auth-post-confirmation`;
     const triggerArn = Stack.of(this).formatArn({
       service: 'lambda', resource: 'function', resourceName: triggerName, arnFormat: ArnFormat.COLON_RESOURCE_NAME,
     });
-    (this.userPool.node.defaultChild as cognito.CfnUserPool).lambdaConfig = { postConfirmation: triggerArn };
+    (this.userPool.node.defaultChild as cognito.CfnUserPool).lambdaConfig = {
+      postConfirmation: triggerArn,
+      postAuthentication: triggerArn,
+    };
     const triggerLogs = new logs.LogGroup(this, 'PostConfirmationLogs', {
       logGroupName: `/aws/lambda/${triggerName}`,
       retention: logs.RetentionDays.ONE_MONTH,

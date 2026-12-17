@@ -24,6 +24,10 @@ import java.util.logging.Logger;
  * synchronously and waits 5 seconds. It confirms the account first, so a failure here leaves it confirmed with no group:
  * the call is held inside those 5 seconds (the SDK's own retries included), its errors page the owner, and the owner
  * adds the group by hand ({@code docs/runbooks/stuck-account.md}; I27).
+ *
+ * <p>Since Batch 33 it is also the pool's post-authentication trigger (owner, 2026-11-30, option A), so it runs on every
+ * sign-in, and an error or a wait past 5 seconds fails that sign-in. Until the "add the other side" note is built, a
+ * sign-in is handed straight back: it reads no settings and calls nothing, which is what dev's cold-start test measures.
  */
 public final class PostConfirmation implements RequestStreamHandler {
 
@@ -61,7 +65,7 @@ public final class PostConfirmation implements RequestStreamHandler {
         out.write(event); // Cognito wants its event back
     }
 
-    /** The group added, or null if this wasn't a sign-up confirmation. */
+    /** The group added, or null if this wasn't a sign-up confirmation (a sign-in, or a confirmed password reset). */
     String handle(JsonNode event) {
         if (!"PostConfirmation_ConfirmSignUp".equals(event.path("triggerSource").asString())) {
             return null; // e.g. a confirmed password reset: the account already has its group
