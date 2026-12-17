@@ -8,6 +8,7 @@
  * payment types that coach shows, and Go to. Batch 5: each lesson's price, My bookings in Go to and "All bookings"
  * on Coming up. Payments is Phase 2. Batch 11: shared-lesson invitations to answer, and the staying family's cards.
  */
+import { useState } from 'react';
 import { Avatar, Badge, Banner, Card, Icon, Row } from '../../shared/components/harbor';
 import { repeatsText } from '../../shared/logic/booking';
 import { firstName, joinNames } from '../../shared/logic/names';
@@ -171,6 +172,45 @@ function GoTo() {
   );
 }
 
+/** Where Home keeps the banners dismissed in this tab: this tab only, like the sign-in (ADR-023). */
+const DISMISSED_KEY = 'bladebook.family.home.dismissed';
+
+function readDismissed(): string[] {
+  try {
+    const stored: unknown = JSON.parse(window.sessionStorage.getItem(DISMISSED_KEY) ?? '[]');
+    return Array.isArray(stored) ? stored.filter((entry): entry is string => typeof entry === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * One banner per coach still to approve some skaters. Each can be dismissed for the rest of this tab's visit (Polish
+ * List, 2026-12-17); it comes back if that coach's list of waiting skaters changes, since that's news.
+ */
+function WaitingBanners({ coaches }: { coaches: Family['coaches'] }) {
+  const [dismissed, setDismissed] = useState<string[]>(readDismissed);
+  const dismiss = (bannerKey: string) => {
+    const next = [...dismissed, bannerKey];
+    setDismissed(next);
+    try { window.sessionStorage.setItem(DISMISSED_KEY, JSON.stringify(next)); } catch { /* hidden until reload only */ }
+  };
+  return (
+    <>
+      {coaches.filter((coach) => coach.waitingNames.length).map((coach) => {
+        const bannerKey = `waiting:${coach.firstName} ${coach.lastName}:${[...coach.waitingNames].sort().join(',')}`;
+        if (dismissed.includes(bannerKey)) return null;
+        return (
+          <Banner key={coach.firstName + coach.lastName} tone="warning" onDismiss={() => dismiss(bannerKey)}
+            title={`${names(coach.waitingNames)} ${coach.waitingNames.length === 1 ? 'is' : 'are'} waiting for Coach ${coach.firstName}’s approval`}>
+            You can book with Coach {coach.firstName} once they approve.
+          </Banner>
+        );
+      })}
+    </>
+  );
+}
+
 /**
  * {@code invitations}: shared-lesson invitations for the family's skaters (Batch 11). {@code sharing}: the calls the staying
  * family's cards need; without it they aren't shown.
@@ -189,11 +229,7 @@ export function Home({ family, lessons = null, invitations = [], sharing }: {
         <h1 className="h1">{greeting}, {family.contact.firstName}</h1>
         <p className="lede">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
       </div><div className="phead__actions"><a className="btn btn--primary" href="#/book"><Icon name="calendar" /><span>Book a lesson</span></a></div></div>
-      {family.coaches.filter((coach) => coach.waitingNames.length).map((coach) => (
-        <Banner key={coach.firstName + coach.lastName} tone="warning" title={`${names(coach.waitingNames)} ${coach.waitingNames.length === 1 ? 'is' : 'are'} waiting for Coach ${coach.firstName}’s approval`}>
-          You can book with Coach {coach.firstName} once they approve.
-        </Banner>
-      ))}
+      <WaitingBanners coaches={family.coaches} />
       <InvitationsCard invitations={invitations} />
       {sharing && lessons && <WaitingCards lessons={lessons} api={sharing.api} onChanged={sharing.onChanged} onError={sharing.onError} />}
       <div className="split split--today">

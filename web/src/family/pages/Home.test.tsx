@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Family } from '../api';
 import { APPROVED, LESSONS, TWO_COACHES, WAITING } from '../testData';
@@ -38,6 +39,26 @@ test('once a coach approves, their chosen contact details and payment types show
   expect(screen.getByText('Venmo @dana-skates')).toBeInTheDocument();
   expect(screen.getByText('Cash')).toBeInTheDocument();
   expect(screen.getByText('Approved')).toBeInTheDocument();
+});
+
+test('a waiting-for-approval banner can be dismissed for this tab, and comes back when the waiting list changes', async () => {
+  window.sessionStorage.clear();
+  const { unmount } = render(<Home family={APPROVED} />);
+  await userEvent.click(within(screen.getByText('Jack is waiting for Coach Dana’s approval').closest('.banner')!)
+    .getByRole('button', { name: 'Dismiss' }));
+  expect(screen.queryByText('Jack is waiting for Coach Dana’s approval')).not.toBeInTheDocument();
+  unmount();
+
+  // Back on Home in the same tab: still dismissed.
+  const again = render(<Home family={APPROVED} />);
+  expect(screen.queryByText('Jack is waiting for Coach Dana’s approval')).not.toBeInTheDocument();
+  again.unmount();
+
+  // Another skater now waiting for the same coach is news, so the banner shows again.
+  const more: Family = { ...APPROVED, coaches: APPROVED.coaches.map((coach) => coach.waitingNames.length ? { ...coach, waitingNames: [...coach.waitingNames, 'Ava Park'] } : coach) };
+  render(<Home family={more} />);
+  expect(screen.getByText('Jack and Ava are waiting for Coach Dana’s approval')).toBeInTheDocument();
+  window.sessionStorage.clear();
 });
 
 test('a skater a coach declined is shown with no coach', () => {
