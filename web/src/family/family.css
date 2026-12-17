@@ -84,6 +84,9 @@
 /* One card per coach on Home; waiting coaches listed on the waiting home (owner, 2026-10-13). */
 .bb .ac-login .field + .field { margin-top: 18px; }
 .bb .ac-login .fine { margin: 12px 0 22px; }
+/* An add-row in a flush card (Profile's Add a skater, Add a coach): inset from the card's edges, so its rounded
+   dashed border isn't clipped at the card's bottom corners (Polish List, 2026-12-17). */
+.bb .card--flush .addrow { width: auto; margin: 12px 16px 16px; }
 /* Home's Today and Coming up cards: room under the last lesson row (Polish List, 2026-12-17). */
 .bb .ac-lessons > .card__body { padding-bottom: 10px; }
 .bb .ac-cardshead { font-size: 13px; font-weight: var(--w-bold); color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; padding: 2px 4px; }

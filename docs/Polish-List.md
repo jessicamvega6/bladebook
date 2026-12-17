@@ -48,8 +48,9 @@ prefer if you know.
   Nov 18 at 5am" under "No lessons today"). The Today card is only about what's happening
   today; upcoming lessons belong in **Coming up** (`web/src/family/pages/Home.tsx:144`).~~
   *Done 2026-12-17 (branch `lookRefactor`)*
-- [ ] Profile, **Your coaches**: the dashed border around **Add a coach** is wonky. The dots
-  are missing from the bottom-left and bottom-right corners (`web/src/family/pages/Profile.tsx`).
+- [x] ~~Profile, **Your coaches**: the dashed border around **Add a coach** is wonky. The dots
+  are missing from the bottom-left and bottom-right corners (`web/src/family/pages/Profile.tsx`).~~
+  *Done 2026-12-17 (branch `lookRefactor`): **Add a skater** had it too; both now sit inset from the card's edges.*
 - [ ] Profile, **Add a coach**: if the code entered belongs to a coach this family is already
   with, say so plainly (a duplicate message, e.g. "You're already with Coach Kim"). Today it
   only shows "Already Coach Kim's student" beside each skater, which is easy to miss
