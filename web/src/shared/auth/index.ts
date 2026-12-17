@@ -109,6 +109,15 @@ export function signedInAt(token: string): number | null {
   return typeof at === 'number' ? at * 1000 : null;
 }
 
+/**
+ * The account's Cognito groups inside a token (`Coach`, `Client`). Only for choosing what to show: the APIs check the
+ * verified claim (ADR-023 d7). Batch 33 asks its question only of an account that has the other website's group.
+ */
+export function groupsFromToken(token: string): string[] {
+  const groups = claims(token)['cognito:groups'];
+  return Array.isArray(groups) ? groups.filter((group): group is string => typeof group === 'string') : [];
+}
+
 /** The login email inside a token. */
 export function emailFromToken(token: string): string {
   const email = claims(token).email;
