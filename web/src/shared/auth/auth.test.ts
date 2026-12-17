@@ -149,6 +149,42 @@ test('two-step sign-in: the password asks for the app\'s code; a wrong code says
   expect(await authApi.idToken()).toBe('tok-1');
 });
 
+test('a sign-in that adds the other side carries the note on every answer step, and only that sign-in (Batch 33)', async () => {
+  const NOTE = { clientMetadata: { addOtherSide: 'yes' } };
+  // Without two-step sign-in: the password's answer carries it.
+  signInWrites('tok-1');
+  let authApi = await auth();
+  await authApi.signIn('dana@example.com', 'Right-pw1', { addOtherSide: true });
+  expect(amplify.signIn).toHaveBeenLastCalledWith(
+    { username: 'dana@example.com', password: 'Right-pw1', options: { authFlowType: 'USER_SRP_AUTH', ...NOTE } });
+  // With it: the code's answer carries it too, since Cognito runs the trigger after the last step.
+  signInWithCode('tok-2');
+  authApi = await auth();
+  expect(await authApi.signIn('dana@example.com', 'Right-pw1', { addOtherSide: true })).toBe('code');
+  expect(amplify.signIn).toHaveBeenLastCalledWith(
+    { username: 'dana@example.com', password: 'Right-pw1', options: { authFlowType: 'USER_SRP_AUTH', ...NOTE } });
+  await authApi.confirmSignInCode('654321');
+  expect(amplify.confirmSignIn).toHaveBeenLastCalledWith({ challengeResponse: '654321', options: NOTE });
+  // The next, ordinary sign-in carries nothing, on either step.
+  expect(await authApi.signIn('dana@example.com', 'Right-pw1')).toBe('code');
+  expect(amplify.signIn).toHaveBeenLastCalledWith(
+    { username: 'dana@example.com', password: 'Right-pw1', options: { authFlowType: 'USER_SRP_AUTH' } });
+  await authApi.confirmSignInCode('654321');
+  expect(amplify.confirmSignIn).toHaveBeenLastCalledWith({ challengeResponse: '654321' });
+  // Signing in again before a save never adds a side.
+  await authApi.confirmPassword('dana@example.com', 'Right-pw1', '654321');
+  expect(JSON.stringify(amplify.signIn.mock.lastCall)).not.toContain('addOtherSide');
+  expect(JSON.stringify(amplify.confirmSignIn.mock.lastCall)).not.toContain('addOtherSide');
+});
+
+test('the note is the one auth-post-confirmation reads (PostConfirmation.java)', async () => {
+  const { readFileSync } = await import('node:fs');
+  // Tests run from web/.
+  const java = readFileSync(`${process.cwd()}/../backend/consumers/src/main/java/com/bladebook/consumers/handler/PostConfirmation.java`, 'utf8');
+  expect(java).toContain('NOTE_KEY = "addOtherSide"');
+  expect(java).toContain('NOTE_VALUE = "yes"');
+});
+
 test('signing in again with two-step sign-in on takes the code too; a wrong or missing code changes nothing', async () => {
   signInWrites('tok-1');
   const authApi = await auth();

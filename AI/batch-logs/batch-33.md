@@ -71,8 +71,16 @@ From the plan's row 33 and `FeatureDecriptions/Coach Who Is Also a Parent.md` (e
   - Tests: `PostConfirmationTest` 11 (the note both ways, its exact value, the group never from the metadata, an
     unknown client, a group already held, the note on a confirmation, each job's failure line); infra 164 (the
     filter, both alarms, and that the Java lines match `alarms.ts`'s); backend core and consumers 1,168 pass.
-- **Next:** step 4, `web/src/shared/auth/cognito.ts` sends the note on every answer step; then the two questions
-  (step 5) and the family log-in's code step (step 6).
+- **Built, step 4, 2026-12-17:** `Auth.signIn` takes `{ addOtherSide: true }` (`web/src/shared/auth/index.ts`).
+  `cognito.ts` then sends `clientMetadata: { addOtherSide: 'yes' }` on the password's answer and keeps it for that
+  sign-in's code step (`confirmSignInCode`), since Cognito runs the trigger after the last answer (one `REPORT` line
+  on dev with two-step sign-in on). Each new sign-in sets the note afresh; signing in again before a save
+  (`confirmPassword`) never carries it. Checked in Amplify 6's code that SRP passes `clientMetadata` to
+  `RespondToAuthChallenge` and `confirmSignIn` to its own. Tests: `auth.test.ts` (the note on both steps, none on the
+  next sign-in or on `confirmPassword`, and its key and value match `PostConfirmation.java`'s); web 416 pass, `tsc`
+  clean.
+- **Next:** step 5, both websites' 403 ask the question (Harbor `screens-other-side.*`); then step 6, the family
+  log-in's code step.
 
 ### How to measure (dev)
 

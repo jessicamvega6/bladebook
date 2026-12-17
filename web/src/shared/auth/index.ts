@@ -20,6 +20,13 @@ export { failure as authFailure } from './errors';
  */
 export type SignInResult = 'done' | 'confirm-email' | 'code';
 
+/**
+ * Batch 33: a sign-in made after the person answers Yes to the other website's question (a coach adding the family side,
+ * or a family adding the coach side). It carries a note that `auth-post-confirmation` reads to add this website's group;
+ * the group comes from the app client, never from the note.
+ */
+export interface SignInOptions { addOtherSide?: boolean }
+
 /** Turning two-step sign-in on: the key to type into the app, and the otpauth:// address its QR code holds. */
 export interface MfaSetup { key: string; uri: string }
 
@@ -35,7 +42,8 @@ export interface Auth {
   tokens(): Promise<Tokens | null>;
   /** A fresh ID token now: after the email is confirmed, so it carries the account's group (ADR-023 d10). */
   refresh(): Promise<string | null>;
-  signIn(email: string, password: string): Promise<SignInResult>;
+  /** With `addOtherSide`, the note goes on the password's answer and on the code's, if one follows (Batch 33). */
+  signIn(email: string, password: string, options?: SignInOptions): Promise<SignInResult>;
   /** Creates the account; Cognito emails a 6-digit code. */
   signUp(email: string, password: string): Promise<void>;
   /** Confirms the email with its code, then signs in (in the same page load as `signUp`). */
