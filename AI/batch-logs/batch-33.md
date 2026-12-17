@@ -51,8 +51,10 @@ From the plan's row 33 and `FeatureDecriptions/Coach Who Is Also a Parent.md` (e
     feature note's open point on which answer step fires it; the note still goes on both steps.
   - Seen in passing, not this batch: the family API's first request after sign-in (`me`) took 6.83 s cold, 0.42 s
     warm.
-- **Waiting on the owner:** whether this is fast enough to build on, or which fix (SnapStart, or a lighter-language
-  function).
+- **Ruled by the owner, 2026-12-17:** fast enough to build on, as it is: no SnapStart, no change of language. Go on
+  to step 2.
+- **Merged in `lookRefactor`, 2026-12-17** (owner's ask): eight family-website polish commits (Polish List 5–13),
+  carried on this branch.
 
 ### How to measure (dev)
 
