@@ -35,28 +35,32 @@ prefer if you know.
 
 ## Family app
 
-- [ ] Book page: remove the **Taller = longer lesson** note from the legend
-  (`web/src/family/pages/Book.tsx:452`).
-- [ ] Log in page: add more space between the **Password** field, the **Forgot/change password**
-  link and the **Log in** button; they sit too close together (`web/src/family/pages/Login.tsx:62`).
-- [ ] Home page: add padding to the bottom of the **Today** and **Coming up** cards
-  (`web/src/family/pages/Home.tsx`).
+- [x] ~~Book page: remove the **Taller = longer lesson** note from the legend
+  (`web/src/family/pages/Book.tsx:452`).~~ *Done 2026-12-17 (branch `lookRefactor`)*
+- [x] ~~Log in page: add more space between the **Password** field, the **Forgot/change password**
+  link and the **Log in** button; they sit too close together (`web/src/family/pages/Login.tsx:62`).~~
+  *Done 2026-12-17 (branch `lookRefactor`)*
+- [x] ~~Home page: add padding to the bottom of the **Today** and **Coming up** cards
+  (`web/src/family/pages/Home.tsx`).~~ *Done 2026-12-17 (branch `lookRefactor`)*
 - [ ] My bookings: remove the **Shared lesson** badge from a lesson once the original invitee
   has left it, so it's no longer shown as "shared" as it is a private lesson now.
-- [ ] Home page, **Today** card: remove any text about upcoming lessons (e.g. "Next: Sully, Wed,
+- [x] ~~Home page, **Today** card: remove any text about upcoming lessons (e.g. "Next: Sully, Wed,
   Nov 18 at 5am" under "No lessons today"). The Today card is only about what's happening
-  today; upcoming lessons belong in **Coming up** (`web/src/family/pages/Home.tsx:144`).
-- [ ] Profile, **Your coaches**: the dashed border around **Add a coach** is wonky. The dots
-  are missing from the bottom-left and bottom-right corners (`web/src/family/pages/Profile.tsx`).
+  today; upcoming lessons belong in **Coming up** (`web/src/family/pages/Home.tsx:144`).~~
+  *Done 2026-12-17 (branch `lookRefactor`)*
+- [x] ~~Profile, **Your coaches**: the dashed border around **Add a coach** is wonky. The dots
+  are missing from the bottom-left and bottom-right corners (`web/src/family/pages/Profile.tsx`).~~
+  *Done 2026-12-17 (branch `lookRefactor`): **Add a skater** had it too; both now sit inset from the card's edges.*
 - [ ] Profile, **Add a coach**: if the code entered belongs to a coach this family is already
   with, say so plainly (a duplicate message, e.g. "You're already with Coach Kim"). Today it
   only shows "Already Coach Kim's student" beside each skater, which is easy to miss
   (`web/src/family/pages/Profile.tsx:275`).
-- [ ] Profile: make the **Add a skater** and **Add a coach** buttons more distinct. Right now
-  they're plain dashed add-rows that blend into the cards (`Profile.tsx:162`, `Profile.tsx:237`).
-- [ ] Profile: move the **Save** button for the family's details (name, email, mobile) up to
+- [x] ~~Profile: make the **Add a skater** and **Add a coach** buttons more distinct. Right now
+  they're plain dashed add-rows that blend into the cards (`Profile.tsx:162`, `Profile.tsx:237`).~~
+  *Not needed 2026-12-17 (owner): insetting them for the dashed-border fix above made them stand out enough.*
+- [x] ~~Profile: move the **Save** button for the family's details (name, email, mobile) up to
   that part of the form. It currently sits at the very bottom beside **Log out**, far from the
-  fields it saves (`Profile.tsx:135`).
+  fields it saves (`Profile.tsx:135`).~~ *Done 2026-12-17 (branch `lookRefactor`)*
 
 ## Rinkside app
 

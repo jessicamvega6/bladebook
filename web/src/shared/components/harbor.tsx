@@ -59,7 +59,10 @@ export function Brand() {
 type Tone = 'success' | 'warning' | 'danger' | 'info';
 const TONE_ICON: Record<Tone, string> = { success: 'check', warning: 'alert', danger: 'alert', info: 'info' };
 
-export function Banner({ tone, title, children, icon }: { tone: Tone; title?: ReactNode; children?: ReactNode; icon?: string }) {
+/** {@code onDismiss}: shows a close button that calls it; the page decides how long the banner stays hidden. */
+export function Banner({ tone, title, children, icon, onDismiss }: {
+  tone: Tone; title?: ReactNode; children?: ReactNode; icon?: string; onDismiss?: () => void;
+}) {
   return (
     <div className={`banner banner--${tone}`} role={tone === 'danger' ? 'alert' : 'status'}>
       <span className="banner__icon"><Icon name={icon ?? TONE_ICON[tone]} size={18} /></span>
@@ -67,6 +70,7 @@ export function Banner({ tone, title, children, icon }: { tone: Tone; title?: Re
         {title && <div className="banner__title">{title}</div>}
         {children && <div className="banner__body">{children}</div>}
       </div>
+      {onDismiss && <button type="button" className="iconbtn iconbtn--sm banner__close" aria-label="Dismiss" onClick={onDismiss}><Icon name="x" size={14} /></button>}
     </div>
   );
 }

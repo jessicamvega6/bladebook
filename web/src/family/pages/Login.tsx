@@ -60,7 +60,7 @@ export function Login({ onSignedIn, onVerify, notice, noticeTone = 'info' }: {
         You need a code from your coach to sign up. <a className="link" href="#/signup">Sign up with a coach code</a>.
       </Help>}>
       <Card>
-        <form onSubmit={submit} noValidate>
+        <form className="ac-login" onSubmit={submit} noValidate>
           <h1 className="h1">Log in</h1>
           <p className="lede">Book lessons and see your skaters’ schedule.</p>
           {notice && <Banner tone={noticeTone}>{notice}</Banner>}
