@@ -182,13 +182,16 @@ export function Field({ label, value, onChange, type = 'text', hint, error, opti
   );
 }
 
-export function TextArea({ label, value, onChange, hint, error, rows = 3 }: Omit<FieldProps, 'type'> & { rows?: number }) {
+/** {@code intro} is a line shown between the label and the box; {@code hint} sits below the box. */
+export function TextArea({ label, value, onChange, hint, error, intro, rows = 3 }: Omit<FieldProps, 'type'> & { rows?: number; intro?: ReactNode }) {
   const id = useId();
+  const describedBy = [intro ? `${id}-intro` : null, hint || error ? `${id}-hint` : null].filter(Boolean).join(' ') || undefined;
   return (
     <div className={`field${error ? ' field--error' : ''}`}>
       <label className="label" htmlFor={id}>{label}</label>
+      {intro && <div id={`${id}-intro`} className="hint">{intro}</div>}
       <textarea id={id} className="ctl ctl--area" rows={rows} value={value} onChange={(event) => onChange(event.target.value)}
-        aria-invalid={error ? true : undefined} aria-describedby={`${id}-hint`} />
+        aria-invalid={error ? true : undefined} aria-describedby={describedBy} />
       {(hint || error) && <div id={`${id}-hint`} className={`hint${error ? ' hint--error' : ''}`}>{error ? <><Icon name="alert" size={14} />{error}</> : hint}</div>}
     </div>
   );
