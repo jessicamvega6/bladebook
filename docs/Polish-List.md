@@ -35,12 +35,13 @@ prefer if you know.
 
 ## Family app
 
-- [ ] Book page: remove the **Taller = longer lesson** note from the legend
-  (`web/src/family/pages/Book.tsx:452`).
-- [ ] Log in page: add more space between the **Password** field, the **Forgot/change password**
-  link and the **Log in** button; they sit too close together (`web/src/family/pages/Login.tsx:62`).
-- [ ] Home page: add padding to the bottom of the **Today** and **Coming up** cards
-  (`web/src/family/pages/Home.tsx`).
+- [x] ~~Book page: remove the **Taller = longer lesson** note from the legend
+  (`web/src/family/pages/Book.tsx:452`).~~ *Done 2026-12-17 (branch `lookRefactor`)*
+- [x] ~~Log in page: add more space between the **Password** field, the **Forgot/change password**
+  link and the **Log in** button; they sit too close together (`web/src/family/pages/Login.tsx:62`).~~
+  *Done 2026-12-17 (branch `lookRefactor`)*
+- [x] ~~Home page: add padding to the bottom of the **Today** and **Coming up** cards
+  (`web/src/family/pages/Home.tsx`).~~ *Done 2026-12-17 (branch `lookRefactor`)*
 - [ ] My bookings: remove the **Shared lesson** badge from a lesson once the original invitee
   has left it, so it's no longer shown as "shared" as it is a private lesson now.
 - [ ] Home page, **Today** card: remove any text about upcoming lessons (e.g. "Next: Sully, Wed,

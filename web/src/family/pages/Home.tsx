@@ -146,12 +146,12 @@ function Lessons({ lessons, multi }: { lessons: MyLesson[] | null; multi: boolea
   const first = next[0];
   return (
     <>
-      <Card title="Today" sub={new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} flush>
+      <Card title="Today" sub={new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} flush className="ac-lessons">
         {today.length ? today.map((lesson) => <LessonRow key={lesson.coachId + lesson.studentId + lesson.date + lesson.startTime} l={lesson} multi={multi} showDate={false} />)
           : <div className="pempty"><span className="pempty__icon"><Icon name="calendar" size={22} /></span><b>No lessons today</b>
               <span className="muted">{first ? `Next: ${firstName(first.studentName)}, ${dateOf(first.date)} at ${formatTime(first.startTime)}` : 'Nothing booked yet.'}</span></div>}
       </Card>
-      <Card title="Coming up" flush action={<a className="link" href="#/bookings">All bookings</a>}>
+      <Card title="Coming up" flush className="ac-lessons" action={<a className="link" href="#/bookings">All bookings</a>}>
         {next.length ? next.map((lesson) => <LessonRow key={lesson.coachId + lesson.studentId + lesson.date + lesson.startTime} l={lesson} multi={multi} showDate />)
           : <div className="pempty"><b>Nothing booked</b><span className="muted"><a className="link" href="#/book">Book a lesson</a></span></div>}
       </Card>
