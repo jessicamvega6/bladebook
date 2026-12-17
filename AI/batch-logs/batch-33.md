@@ -55,6 +55,24 @@ From the plan's row 33 and `FeatureDecriptions/Coach Who Is Also a Parent.md` (e
   to step 2.
 - **Merged in `lookRefactor`, 2026-12-17** (owner's ask): eight family-website polish commits (Polish List 5–13),
   carried on this branch.
+- **Built, steps 2 and 3, 2026-12-17** (branch `feature/batch-33-other-side`):
+  - **The note:** Cognito `clientMetadata` `addOtherSide: "yes"`, exactly. Any other key or value, or none, is a
+    plain sign-in, handed straight back.
+  - **`PostConfirmation.handle`:** a sign-in (`PostAuthentication_Authentication`) with the note adds the group of
+    the app client signed in through (`groupFor`, the confirmation's own rule); through an unknown app client it
+    throws, so that sign-in fails. It reads no groups (owner, 2026-11-30): adding one the account already has isn't
+    an error in Cognito. A confirmation ignores the note.
+  - **Each job pages apart:** a failure logs `post-authentication failed, the sign-in was refused` or
+    `post-confirmation failed, the account has no group` (the error's type, never its message, per Batch 32b's
+    denylist), then rethrows. `infra/lib/alarms.ts`: **`post-authentication-errors`** pages on the first sign-in line;
+    **`post-confirmation-errors`** is now Lambda's `Errors` less those lines (metric math), so it still pages on a
+    timeout or a failed start, which log no line. `docs/runbooks/stuck-account.md` says so, and now names the alarm
+    correctly (it said `auth-post-confirmation-errors`).
+  - Tests: `PostConfirmationTest` 11 (the note both ways, its exact value, the group never from the metadata, an
+    unknown client, a group already held, the note on a confirmation, each job's failure line); infra 164 (the
+    filter, both alarms, and that the Java lines match `alarms.ts`'s); backend core and consumers 1,168 pass.
+- **Next:** step 4, `web/src/shared/auth/cognito.ts` sends the note on every answer step; then the two questions
+  (step 5) and the family log-in's code step (step 6).
 
 ### How to measure (dev)
 
