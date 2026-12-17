@@ -7,6 +7,7 @@ import software.amazon.awssdk.core.interceptor.ExecutionAttributes;
 import software.amazon.awssdk.core.interceptor.ExecutionInterceptor;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.BatchWriteItemRequest;
+import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.PutItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.PutRequest;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
@@ -45,51 +46,52 @@ public final class RequestIdStamp implements ExecutionInterceptor {
         if (id == null) {
             return request;
         }
-        if (request instanceof PutItemRequest p) {
-            return p.toBuilder().item(withId(p.item(), id)).build();
+        if (request instanceof PutItemRequest put) {
+            return put.toBuilder().item(withId(put.item(), id)).build();
         }
-        if (request instanceof UpdateItemRequest u) {
-            return u.toBuilder()
-                    .updateExpression(withSet(u.updateExpression()))
-                    .expressionAttributeNames(withName(u.expressionAttributeNames()))
-                    .expressionAttributeValues(withValue(u.expressionAttributeValues(), id))
+        if (request instanceof UpdateItemRequest update) {
+            return update.toBuilder()
+                    .updateExpression(withSet(update.updateExpression()))
+                    .expressionAttributeNames(withName(update.expressionAttributeNames()))
+                    .expressionAttributeValues(withValue(update.expressionAttributeValues(), id))
                     .build();
         }
-        if (request instanceof TransactWriteItemsRequest t) {
-            List<TransactWriteItem> items = new ArrayList<>(t.transactItems().size());
-            for (TransactWriteItem i : t.transactItems()) {
-                items.add(stamp(i, id));
+        if (request instanceof TransactWriteItemsRequest transaction) {
+            List<TransactWriteItem> items = new ArrayList<>(transaction.transactItems().size());
+            for (TransactWriteItem transactItem : transaction.transactItems()) {
+                items.add(stamp(transactItem, id));
             }
-            return t.toBuilder().transactItems(items).build();
+            return transaction.toBuilder().transactItems(items).build();
         }
-        if (request instanceof BatchWriteItemRequest b) {
+        if (request instanceof BatchWriteItemRequest batch) {
             Map<String, List<WriteRequest>> tables = new LinkedHashMap<>();
-            b.requestItems().forEach((table, writes) -> {
+            batch.requestItems().forEach((table, writes) -> {
                 List<WriteRequest> out = new ArrayList<>(writes.size());
-                for (WriteRequest w : writes) {
-                    out.add(w.putRequest() == null ? w : w.toBuilder()
-                            .putRequest(PutRequest.builder().item(withId(w.putRequest().item(), id)).build()).build());
+                for (WriteRequest write : writes) {
+                    out.add(write.putRequest() == null ? write : write.toBuilder()
+                            .putRequest(PutRequest.builder().item(withId(write.putRequest().item(), id)).build()).build());
                 }
                 tables.put(table, out);
             });
-            return b.toBuilder().requestItems(tables).build();
+            return batch.toBuilder().requestItems(tables).build();
         }
         return request;
     }
 
-    private static TransactWriteItem stamp(TransactWriteItem i, String id) {
-        if (i.put() != null) {
-            return i.toBuilder().put(i.put().toBuilder().item(withId(i.put().item(), id)).build()).build();
+    private static TransactWriteItem stamp(TransactWriteItem transactItem, String id) {
+        if (transactItem.put() != null) {
+            Put put = transactItem.put();
+            return transactItem.toBuilder().put(put.toBuilder().item(withId(put.item(), id)).build()).build();
         }
-        if (i.update() != null) {
-            Update u = i.update();
-            return i.toBuilder().update(u.toBuilder()
-                    .updateExpression(withSet(u.updateExpression()))
-                    .expressionAttributeNames(withName(u.expressionAttributeNames()))
-                    .expressionAttributeValues(withValue(u.expressionAttributeValues(), id))
+        if (transactItem.update() != null) {
+            Update update = transactItem.update();
+            return transactItem.toBuilder().update(update.toBuilder()
+                    .updateExpression(withSet(update.updateExpression()))
+                    .expressionAttributeNames(withName(update.expressionAttributeNames()))
+                    .expressionAttributeValues(withValue(update.expressionAttributeValues(), id))
                     .build()).build();
         }
-        return i;
+        return transactItem;
     }
 
     private static Map<String, AttributeValue> withId(Map<String, AttributeValue> item, String id) {
@@ -129,11 +131,11 @@ public final class RequestIdStamp implements ExecutionInterceptor {
 
     private static int setKeyword(String expression) {
         String upper = expression.toUpperCase(Locale.ROOT);
-        for (int i = upper.indexOf("SET"); i >= 0; i = upper.indexOf("SET", i + 1)) {
-            boolean startsWord = i == 0 || Character.isWhitespace(upper.charAt(i - 1));
-            boolean endsWord = i + 3 < upper.length() && Character.isWhitespace(upper.charAt(i + 3));
+        for (int index = upper.indexOf("SET"); index >= 0; index = upper.indexOf("SET", index + 1)) {
+            boolean startsWord = index == 0 || Character.isWhitespace(upper.charAt(index - 1));
+            boolean endsWord = index + 3 < upper.length() && Character.isWhitespace(upper.charAt(index + 3));
             if (startsWord && endsWord) {
-                return i;
+                return index;
             }
         }
         return -1;

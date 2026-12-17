@@ -181,6 +181,15 @@ export class Api extends Construct {
       cloudWatchRole: true,
       cloudWatchRoleRemovalPolicy: RemovalPolicy.RETAIN,
     });
+    // API Gateway's own errors (a throttle, the authorizer's 401, a function that failed or timed out) carry the
+    // request's ID like the functions' do (ADR-010 d8, Batch 32b). No error code: the websites read them as
+    // unexpected, so the coach website and the rinkside page show the reference.
+    for (const [id, type] of [['Default4xx', apigw.ResponseType.DEFAULT_4XX], ['Default5xx', apigw.ResponseType.DEFAULT_5XX]] as const) {
+      this.restApi.addGatewayResponse(id, {
+        type,
+        templates: { 'application/json': '{"message":$context.error.messageString,"requestId":"$context.requestId"}' },
+      });
+    }
     const authorizer = new apigw.CognitoUserPoolsAuthorizer(this, 'Authorizer', {
       cognitoUserPools: [props.userPool],
       // Spring checks the audience, the group and the sign-in age again (ADR-MASTER §15).

@@ -33,13 +33,13 @@ public final class ShareDtos {
 
     /** {@code status}: OPEN, or EXPIRED once every date has started (worked out from the clock, B8). */
     public record InvitationDto(String inviteId, String coachId, String coachFirstName, String coachLastName, String studentId,
-                                String studentName, String hostName, String invitedByName, boolean series, List<InvitationDateDto> dates,
+                                String studentName, String inviterSkater, String inviterName, boolean series, List<InvitationDateDto> dates,
                                 Integer priceMinor, Integer shareMinor, int skaters, String currency, String status,
                                 List<InvitationClashDto> clashes) {
         public static InvitationDto of(ShareService.Invitation invitation) {
             return new InvitationDto(invitation.inviteId(), invitation.coachId(), invitation.coachFirstName(),
                     invitation.coachLastName(), invitation.studentId(), invitation.studentName(),
-                    invitation.hostName(), invitation.invitedByName(), invitation.series(),
+                    invitation.inviterSkater(), invitation.inviterName(), invitation.series(),
                     invitation.dates().stream().map(invitationDate -> new InvitationDateDto(invitationDate.date().toString(),
                             invitationDate.startTime().toString(), invitationDate.durationMinutes(),
                             invitationDate.startsAtUtc().toString(), invitationDate.open())).toList(),
@@ -54,14 +54,13 @@ public final class ShareDtos {
     public record InviteBody(String inviteId) {
     }
 
-    public record AnsweredDto(String studentName, String coachFirstName, String hostName, List<String> done, List<String> skipped) {
+    public record AnsweredDto(String studentName, String coachFirstName, List<String> done, List<String> skipped) {
         public static AnsweredDto of(ShareService.Answered answered) {
-            return new AnsweredDto(answered.studentName(), answered.coachFirstName(), answered.hostName(),
-                    dates(answered.done()), dates(answered.skipped()));
+            return new AnsweredDto(answered.studentName(), answered.coachFirstName(), dates(answered.done()), dates(answered.skipped()));
         }
 
         public static AnsweredDto of(CancellationService.Answered answered) {
-            return new AnsweredDto(null, null, null, dates(answered.done()), dates(answered.skipped()));
+            return new AnsweredDto(null, null, dates(answered.done()), dates(answered.skipped()));
         }
     }
 

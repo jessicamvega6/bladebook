@@ -27,8 +27,8 @@ class LocalTicketWriterPolicyTest {
         final List<PutItemRequest> puts = new ArrayList<>();
 
         @Override
-        public PutItemResponse putItem(PutItemRequest r) {
-            puts.add(r);
+        public PutItemResponse putItem(PutItemRequest request) {
+            puts.add(request);
             return PutItemResponse.builder().build();
         }
 
@@ -45,20 +45,20 @@ class LocalTicketWriterPolicyTest {
     private final Recorder db = new Recorder();
     private final LocalTicketWriterPolicy writer = new LocalTicketWriterPolicy(db);
 
-    private static AttributeValue s(String v) {
-        return AttributeValue.builder().s(v).build();
+    private static AttributeValue text(String value) {
+        return AttributeValue.builder().s(value).build();
     }
 
     private static PutItemRequest ticket(Map<String, AttributeValue> item) {
         return PutItemRequest.builder().tableName("t").item(item).build();
     }
 
-    private static final Map<String, AttributeValue> TICKET = Map.of("PK", s(SupportRepository.PARTITION), "SK", s("TICKET#1"));
+    private static final Map<String, AttributeValue> TICKET = Map.of("PK", text(SupportRepository.PARTITION), "SK", text("TICKET#1"));
 
     private static void assertDenied(Runnable call, String what) {
         assertThatThrownBy(call::run).isInstanceOf(DynamoDbException.class)
                 .hasMessageContaining("support-ticket-writer").hasMessageContaining(what)
-                .satisfies(e -> assertThat(((DynamoDbException) e).awsErrorDetails().errorCode()).isEqualTo("AccessDeniedException"));
+                .satisfies(error -> assertThat(((DynamoDbException) error).awsErrorDetails().errorCode()).isEqualTo("AccessDeniedException"));
     }
 
     @AfterEach
@@ -72,7 +72,7 @@ class LocalTicketWriterPolicyTest {
         RequestIds.begin("req-1");
         writer.putItem(ticket(TICKET));
         assertThat(db.puts).hasSize(1);
-        assertThat(db.puts.get(0).item()).containsEntry("requestId", s("req-1"));
+        assertThat(db.puts.get(0).item()).containsEntry("requestId", text("req-1"));
     }
 
     @Test
@@ -83,15 +83,15 @@ class LocalTicketWriterPolicyTest {
 
     @Test
     void aPutOutsideTheSupportPartitionIsRefused() {
-        assertDenied(() -> writer.putItem(ticket(Map.of("PK", s("COACH#c1"), "SK", s("PROFILE")))), "outside SUPPORT");
-        assertDenied(() -> writer.putItem(ticket(Map.of("SK", s("TICKET#1")))), "outside SUPPORT");
+        assertDenied(() -> writer.putItem(ticket(Map.of("PK", text("COACH#c1"), "SK", text("PROFILE")))), "outside SUPPORT");
+        assertDenied(() -> writer.putItem(ticket(Map.of("SK", text("TICKET#1")))), "outside SUPPORT");
         assertThat(db.puts).isEmpty();
     }
 
     @Test
     void anAttributeATicketDoesntHaveIsRefused() {
-        assertDenied(() -> writer.putItem(ticket(Map.of("PK", s(SupportRepository.PARTITION), "SK", s("TICKET#1"),
-                "notATicketField", s("x")))), "attribute a ticket doesn't have");
+        assertDenied(() -> writer.putItem(ticket(Map.of("PK", text(SupportRepository.PARTITION), "SK", text("TICKET#1"),
+                "notATicketField", text("x")))), "attribute a ticket doesn't have");
         assertThat(db.puts).isEmpty();
     }
 

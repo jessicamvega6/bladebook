@@ -162,7 +162,7 @@ class ShareApiTest {
         Res inv = call("GET", "/api/client/invitations", chen, null);
         assertThat(inv.body()).hasSize(1);
         JsonNode invitation = inv.body().get(0);
-        assertThat(invitation.get("hostName").asString()).isEqualTo("Ava P.");
+        assertThat(invitation.get("inviterSkater").asString()).isEqualTo("Ava P.");
         assertThat(invitation.get("shareMinor").asInt()).isEqualTo(2500);
 
         Res ok = call("POST", "/api/client/invitations/accept", chen,

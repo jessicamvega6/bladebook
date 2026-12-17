@@ -30,8 +30,8 @@ public final class LocalTicketWriterPolicy implements DynamoDbClient {
     @Override
     public PutItemResponse putItem(PutItemRequest request) {
         // AWS checks the item as it arrives, requestId added (Batch 32b), so this checks the same.
-        PutItemRequest r = (PutItemRequest) RequestIdStamp.stamp(request, RequestIds.current());
-        Map<String, AttributeValue> item = r.item();
+        PutItemRequest stamped = (PutItemRequest) RequestIdStamp.stamp(request, RequestIds.current());
+        Map<String, AttributeValue> item = stamped.item();
         AttributeValue pk = item.get("PK");
         if (pk == null || !SupportRepository.PARTITION.equals(pk.s())) {
             throw denied("PutItem outside " + SupportRepository.PARTITION);
@@ -39,10 +39,10 @@ public final class LocalTicketWriterPolicy implements DynamoDbClient {
         if (!SupportRepository.ATTRIBUTES.containsAll(item.keySet())) {
             throw denied("PutItem of an attribute a ticket doesn't have");
         }
-        if (r.returnValues() != null && r.returnValues() != ReturnValue.NONE) {
+        if (stamped.returnValues() != null && stamped.returnValues() != ReturnValue.NONE) {
             throw denied("PutItem returning the old item");
         }
-        return db.putItem(r);
+        return db.putItem(stamped);
     }
 
     private static DynamoDbException denied(String what) {

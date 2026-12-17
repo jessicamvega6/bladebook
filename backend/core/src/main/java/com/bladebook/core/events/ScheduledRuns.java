@@ -42,8 +42,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.logging.Logger;
 
 /**
  * The scheduled jobs on AWS (ADR-MASTER sections 2 and 14): EventBridge Scheduler invokes each {@code sched-*} function
@@ -123,6 +125,7 @@ public final class ScheduledRuns {
     /** The metrics' namespace. The {@code Function} dimension (its name carries the environment) tells them apart. */
     static final String NAMESPACE = "BladeBook";
 
+    private static final Logger LOG = Logger.getLogger(ScheduledRuns.class.getName());
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final String function;
@@ -245,7 +248,11 @@ public final class ScheduledRuns {
     public Outcome run(String json, String lambdaRequestId) {
         RequestIds.begin(RequestIds.forJob(function, lambdaRequestId)); // ADR-010 d8, Batch 32b
         try {
-            return run(json);
+            Outcome outcome = run(json);
+            // Counts only (ADR-MASTER section 18). The completion metric is its own line, written by the handler.
+            // Sorted, so each run's line reads the same.
+            LOG.info(outcome.job().rule + " for " + outcome.date() + ": " + new TreeMap<>(outcome.counts()));
+            return outcome;
         } finally {
             RequestIds.end();
         }

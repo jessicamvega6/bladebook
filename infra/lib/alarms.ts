@@ -188,7 +188,8 @@ export class Alarms extends Construct {
     const refusals = [...props.consumers.values(), ...props.jobs.values()].map((fn, i) => {
       const filter = new logs.MetricFilter(this, `EmailRefused${i}`, {
         logGroup: logs.LogGroup.fromLogGroupName(this, `EmailRefusedLogs${i}`, `/aws/lambda/${fn.functionName}`),
-        filterPattern: logs.FilterPattern.literal(`"${EMAIL_REFUSED_LINE}"`),
+        // Lines are JSON (Batch 32b): the message field starts with the line, then the template.
+        filterPattern: logs.FilterPattern.stringValue('$.message', '=', `${EMAIL_REFUSED_LINE}*`),
         metricNamespace: NAMESPACE,
         metricName: 'EmailsRefused',
         metricValue: '1',
@@ -205,7 +206,7 @@ export class Alarms extends Construct {
     const sessionChecks = props.apis.map((fn, i) => {
       const filter = new logs.MetricFilter(this, `SessionCheckUnavailable${i}`, {
         logGroup: logs.LogGroup.fromLogGroupName(this, `SessionCheckLogs${i}`, `/aws/lambda/${fn.functionName}`),
-        filterPattern: logs.FilterPattern.literal(`"${SESSION_CHECK_UNAVAILABLE_LINE}"`),
+        filterPattern: logs.FilterPattern.stringValue('$.message', '=', `${SESSION_CHECK_UNAVAILABLE_LINE}*`),
         metricNamespace: NAMESPACE,
         metricName: 'SessionCheckUnavailable',
         metricValue: '1',
