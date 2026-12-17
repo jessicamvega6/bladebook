@@ -33,8 +33,26 @@ From the plan's row 33 and `FeatureDecriptions/Coach Who Is Also a Parent.md` (e
     `PostConfirmation_ConfirmSignUp`; a new test pins that a sign-in reads no settings and calls nothing, on any app
     client, and the infra test checks both slots name the function and no third trigger is set.
   - Tests: infra 163 pass; `PostConfirmationTest` passes.
-- **Still to do for step 1:** deploy `bladebook-dev-identity` and measure (below), then the owner rules whether it
-  is fast enough.
+- **Merged 2026-12-17 (#148)** and deployed to dev.
+- **Measured on dev, 2026-12-17** (owner signing in; the function's `REPORT` lines; a cold start forced each time by
+  changing the function's description, set back afterwards):
+
+  | Sign-in | Cold: start + run = added | Warm | Browser, Cognito's request |
+  |---|---|---|---|
+  | Family website | 628–876 ms + 55–57 ms = 0.69–0.93 s (three runs) | 3–6 ms | cold 1.87 s, warm 0.37 s |
+  | Coach website | 589 ms + 63 ms = 0.65 s | — | — |
+  | Coach, two-step sign-in on | — | 3 ms | warm 0.35 s |
+  | Rinkside page | 846 ms + 59 ms = 0.91 s | 3 ms | — |
+
+  - **Worst cold start: 0.93 s in the function, about 1.5 s in the browser** (1.87 s against 0.37 s warm; the rest
+    is Lambda setting up a fresh copy, which `Init Duration` doesn't count). Under a third of Cognito's 5 seconds.
+    Memory used 110–114 MB of 2048.
+  - **With two-step sign-in on, the trigger runs once**, after the code step (one `REPORT` line). This settles the
+    feature note's open point on which answer step fires it; the note still goes on both steps.
+  - Seen in passing, not this batch: the family API's first request after sign-in (`me`) took 6.83 s cold, 0.42 s
+    warm.
+- **Waiting on the owner:** whether this is fast enough to build on, or which fix (SnapStart, or a lighter-language
+  function).
 
 ### How to measure (dev)
 
