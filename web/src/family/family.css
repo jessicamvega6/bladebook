@@ -82,6 +82,7 @@
 .bb .ac-check--done { cursor: default; background: var(--surface-2); align-items: center; }
 .bb .ac-check--done .check__text { flex: 1; }
 /* One card per coach on Home; waiting coaches listed on the waiting home (owner, 2026-10-13). */
+.bb .ac-login .field + .field { margin-top: 18px; }
 .bb .ac-login .fine { margin: 12px 0 22px; }
 /* Home's Today and Coming up cards: room under the last lesson row (Polish List, 2026-12-17). */
 .bb .ac-lessons > .card__body { padding-bottom: 10px; }
