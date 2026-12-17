@@ -109,7 +109,8 @@ export function SignupBusiness({ api, loginEmail, onDone }: { api: CoachApi; log
             <div className="hint">Chosen once. Every lesson is priced in it.</div>
           </div>
           <TextArea label="How families pay you" value={instructions} onChange={setInstructions} error={errors.paymentInstructions}
-            hint="Included in payment reminders. BladeBook doesn’t take payments itself." />
+            intro="The below text is included in payment reminder emails."
+            hint="BladeBook doesn’t take payments itself." />
           <div className="fieldset">
             <div className="label">Payment types <span className="label__opt">Optional</span></div>
             <PaymentTypeRows value={types} onChange={setTypes} kept={new Set()} errors={payErrors(errors)} />
