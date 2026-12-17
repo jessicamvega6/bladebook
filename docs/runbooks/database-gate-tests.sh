@@ -213,12 +213,22 @@ run_tests() {
   else
     printf '%-5s %-8s %s\n' PASS 021-4v "nothing from the denied transaction was written" | tee -a "$RESULTS"
   fi
+  # Each item carries requestId, as core's RequestIdStamp writes it on every put and update (Batch 32b): a code write
+  # without it in the policy's list was refused in dev while this row, sending none, still passed (2026-12-17).
   tx=$(jq -nc --arg t "$TABLE" --arg a "$COACH_A" --arg c "$C_A" --arg r "$RUN" '[
-    {Put:{TableName:$t, Item:{PK:{S:$a}, SK:{S:("TEST#021-5-"+$r)}}}},
+    {Put:{TableName:$t, Item:{PK:{S:$a}, SK:{S:("TEST#021-5-"+$r)}, firstName:{S:"Gate"}, requestId:{S:"gate"}}}},
     {Put:{TableName:$t, Item:{PK:{S:("CODE#GATE"+$r)}, SK:{S:"CODE"}, coachId:{S:$c}, coachFirstName:{S:"Gate"},
-          coachLastName:{S:"Test"}}, ConditionExpression:"attribute_not_exists(PK)"}}]')
+          coachLastName:{S:"Test"}, requestId:{S:"gate"}}, ConditionExpression:"attribute_not_exists(PK)"}}]')
   wrote "$COACH_A" "TEST#021-5-$RUN"; wrote "CODE#GATE$RUN" CODE
-  check 021-5  ALLOW "Transaction: own item plus a CODE# claim" transact "$COACH" "$tx"
+  check 021-5  ALLOW "Transaction: own item plus a CODE# claim, as the app stamps them" transact "$COACH" "$tx"
+  # A rename keeps the code's name in step (CoachRepository.updateDetails), stamped the same way.
+  check 021-5b ALLOW "Rename on the CODE# claim, with requestId" ddb "$COACH" update-item --key "$(key "CODE#GATE$RUN" CODE)" \
+                                                                 --update-expression "SET coachFirstName = :f, requestId = :q" \
+                                                                 --condition-expression "coachId = :id" \
+                                                                 --expression-attribute-values "$(jq -nc --arg c "$C_A" '{":f":{S:"Gate2"},":q":{S:"gate"},":id":{S:$c}}')"
+  # requestId opens nothing else: a code item with a profile field is still refused (its condition can't pass either).
+  check 021-5c DENY  "CODE# put with loginEmail"               ddb "$COACH" put-item --condition-expression "attribute_exists(PK)" \
+                                                                 --item "$(jq -nc --arg r "$RUN" '{PK:{S:("CODE#GATEX"+$r)}, SK:{S:"CODE"}, loginEmail:{S:"x"}, requestId:{S:"gate"}}')"
   check 021-6a DENY  "PutItem under CLIENT#"                   ddb "$COACH" put-item --item "$(key "$FAMILY_A" "TEST#021-6a-$RUN")"
   check 021-6b DENY  "Query GSI1"                              qi "$COACH" GSI1 "$FAMILY_A"
   check 021-6c DENY  "Query GSI2"                              qi "$COACH" GSI2 "DATE#${SEAT_A:5:10}"
@@ -327,7 +337,7 @@ run_tests() {
   echo | tee -a "$RESULTS"
   echo "== Batch 28b/28c · support-ticket-writer: a new SUPPORT item in the support table, nothing else; no tenant role reaches it ==" | tee -a "$RESULTS"
   local ticket extra
-  ticket=$(jq -nc --arg r "$RUN" '{PK:{S:"SUPPORT"}, SK:{S:("TEST#28b-"+$r)}, ticketId:{S:"gate"}, ticketStatus:{S:"OPEN"}}')
+  ticket=$(jq -nc --arg r "$RUN" '{PK:{S:"SUPPORT"}, SK:{S:("TEST#28b-"+$r)}, ticketId:{S:"gate"}, ticketStatus:{S:"OPEN"}, requestId:{S:"gate"}}')
   extra=$(jq -nc --arg r "$RUN" '{PK:{S:"SUPPORT"}, SK:{S:("TEST#28b-x-"+$r)}, ticketStatus:{S:"CLOSED"}, outcome:{S:"TURNED_OFF"}}')
   wrote SUPPORT "TEST#28b-$RUN"; wrote SUPPORT "TEST#28b-x-$RUN"; wrote SUPPORT "TEST#28b-c-$RUN"; wrote SUPPORT "TEST#28b-f-$RUN"
   check 28b-1a ALLOW "writer: put a new ticket"                sddb "$WRITER" put-item --item "$ticket" --condition-expression "attribute_not_exists(PK)"

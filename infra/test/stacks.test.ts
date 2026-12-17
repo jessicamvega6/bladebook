@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { SUPPORT_TICKET_ATTRIBUTES } from '../lib/tenant-roles.ts';
+import { CODE_ATTRIBUTES, CODE_WRITE_ATTRIBUTES, REQUEST_ID_ATTRIBUTE, SUPPORT_TICKET_ATTRIBUTES } from '../lib/tenant-roles.ts';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { Match } from 'aws-cdk-lib/assertions';
@@ -566,6 +566,27 @@ describe('the database gate (ADR-MASTER §16, ADR-022)', () => {
     assert.ok(!JSON.stringify(own!.Resource).match(/GSI[124]/));
     assert.ok(!actions(code!).includes('dynamodb:GetItem'), 'no reads of CODE# items');
     assert.equal(code!.Condition!.StringEqualsIfExists!['dynamodb:ReturnValues'], 'NONE');
+    // The code's fields and the stamped correlation ID: without it every CODE# write was refused (dev, 2026-12-17).
+    assert.deepEqual(code!.Condition!['ForAllValues:StringLike']!['dynamodb:Attributes'], [...CODE_WRITE_ATTRIBUTES]);
+    assert.ok(CODE_WRITE_ATTRIBUTES.includes(REQUEST_ID_ATTRIBUTE));
+    assert.ok(!CODE_ATTRIBUTES.includes(REQUEST_ID_ATTRIBUTE), 'requestId is written, never read by a family');
+  });
+
+  test('every write held to a list of attributes allows requestId, which core stamps on each put and update (Batch 32b)', () => {
+    const writes = ['dynamodb:PutItem', 'dynamodb:UpdateItem'];
+    const statements = [
+      ...Object.values(roles).flatMap((role) => ((role.Properties.Policies ?? []) as { PolicyDocument: { Statement: Statement[] } }[])
+        .flatMap((policy) => policy.PolicyDocument.Statement)),
+      ...Object.values(policies).flatMap((policy) => policy.Properties.PolicyDocument.Statement as Statement[]),
+    ];
+    const limited = statements.filter((statement) => actions(statement).some((action) => writes.includes(action))
+      && Object.values(statement.Condition ?? {}).some((operator) => operator['dynamodb:Attributes'] !== undefined));
+    // coach-tenant's CODE# write, support-ticket-writer and consumer-invite: a new one must be added here on purpose.
+    assert.equal(limited.length, 3, JSON.stringify(limited.map((statement) => statement.Sid ?? statement.Action)));
+    for (const statement of limited) {
+      const allowed = Object.values(statement.Condition!).flatMap((operator) => (operator['dynamodb:Attributes'] ?? []) as string[]);
+      assert.ok(allowed.includes(REQUEST_ID_ATTRIBUTE), `${JSON.stringify(statement.Sid ?? statement.Action)} must allow requestId`);
+    }
   });
 
   test('client-tenant: reads of the coach\'s partition need an ACTIVE link, a projection and the allowlist', () => {
