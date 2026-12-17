@@ -18,14 +18,14 @@ class FamilyTokenRulesTest {
     private final FamilyTokenRules rules = new FamilyTokenRules("family-app", Duration.ofMinutes(60));
 
     private static Map<String, Object> familyToken() {
-        Map<String, Object> c = new HashMap<>();
-        c.put("sub", "5a2e");
-        c.put("token_use", "id");
-        c.put("aud", List.of("family-app"));
-        c.put("cognito:groups", List.of("Client"));
-        c.put("email", "sarah@example.com");
-        c.put("auth_time", NOW.minusSeconds(60));
-        return c;
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("sub", "5a2e");
+        claims.put("token_use", "id");
+        claims.put("aud", List.of("family-app"));
+        claims.put("cognito:groups", List.of("Client"));
+        claims.put("email", "sarah@example.com");
+        claims.put("auth_time", NOW.minusSeconds(60));
+        return claims;
     }
 
     @Test
@@ -35,16 +35,16 @@ class FamilyTokenRulesTest {
 
     @Test
     void aCoachsTokenIsForbidden() {
-        Map<String, Object> c = familyToken();
-        c.put("cognito:groups", List.of("Coach"));
-        assertThat(rules.check(c, NOW)).isEqualTo(Outcome.FORBIDDEN);
+        Map<String, Object> claims = familyToken();
+        claims.put("cognito:groups", List.of("Coach"));
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.FORBIDDEN);
     }
 
     @Test
     void aTokenFromTheCoachAppClientIsForbidden() {
-        Map<String, Object> c = familyToken();
-        c.put("aud", "coach-app");
-        assertThat(rules.check(c, NOW)).isEqualTo(Outcome.FORBIDDEN);
+        Map<String, Object> claims = familyToken();
+        claims.put("aud", "coach-app");
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.FORBIDDEN);
     }
 
     @Test
@@ -59,12 +59,12 @@ class FamilyTokenRulesTest {
 
     @Test
     void sixtyMinutesAfterThePasswordTheFamilySignsInAgain() {
-        Map<String, Object> c = familyToken();
-        c.put("auth_time", NOW.minus(Duration.ofMinutes(61)).getEpochSecond());
-        assertThat(rules.check(c, NOW)).isEqualTo(Outcome.SIGN_IN_AGAIN);
-        c.put("auth_time", NOW.minus(Duration.ofMinutes(59)).getEpochSecond());
-        assertThat(rules.check(c, NOW)).isEqualTo(Outcome.OK);
-        c.remove("auth_time");
-        assertThat(rules.check(c, NOW)).isEqualTo(Outcome.SIGN_IN_AGAIN);
+        Map<String, Object> claims = familyToken();
+        claims.put("auth_time", NOW.minus(Duration.ofMinutes(61)).getEpochSecond());
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.SIGN_IN_AGAIN);
+        claims.put("auth_time", NOW.minus(Duration.ofMinutes(59)).getEpochSecond());
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.OK);
+        claims.remove("auth_time");
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.SIGN_IN_AGAIN);
     }
 }

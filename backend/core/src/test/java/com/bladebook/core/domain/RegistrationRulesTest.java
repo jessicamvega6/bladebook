@@ -27,14 +27,14 @@ class RegistrationRulesTest {
 
     @Test
     void aGuardianRegistersTwoChildrenWithOneCoach() {
-        Registration r = RULES.check(guardian(List.of(DANA), List.of(skater("Ava Park", DANA), skater(" Jack Park ", DANA))));
+        Registration registration = RULES.check(guardian(List.of(DANA), List.of(skater("Ava Park", DANA), skater(" Jack Park ", DANA))));
 
-        assertThat(r.relationship()).isEqualTo(ClientRelationship.GUARDIAN);
-        assertThat(r.coachCodes()).containsExactly(CoachCode.parse(DANA));
-        assertThat(r.skaters()).extracting(NewSkater::name).containsExactly("Ava Park", "Jack Park");
-        assertThat(r.skaters()).allSatisfy(s -> {
-            assertThat(s.isMinor()).isTrue();
-            assertThat(s.coachCodes()).containsExactly(CoachCode.parse(DANA));
+        assertThat(registration.relationship()).isEqualTo(ClientRelationship.GUARDIAN);
+        assertThat(registration.coachCodes()).containsExactly(CoachCode.parse(DANA));
+        assertThat(registration.skaters()).extracting(NewSkater::name).containsExactly("Ava Park", "Jack Park");
+        assertThat(registration.skaters()).allSatisfy(newSkater -> {
+            assertThat(newSkater.isMinor()).isTrue();
+            assertThat(newSkater.coachCodes()).containsExactly(CoachCode.parse(DANA));
         });
     }
 
@@ -43,10 +43,10 @@ class RegistrationRulesTest {
         RegistrationRequest req = new RegistrationRequest(" Priya ", "Shah", "205-555-0144", "SELF", List.of(DANA),
                 List.of(new SkaterRequest("ignored", "USA_HOCKEY", "2027 kq48 15mx 3t", List.of(DANA))));
 
-        Registration r = RULES.check(req);
+        Registration registration = RULES.check(req);
 
-        assertThat(r.firstName()).isEqualTo("Priya");
-        NewSkater me = r.skaters().get(0);
+        assertThat(registration.firstName()).isEqualTo("Priya");
+        NewSkater me = registration.skaters().get(0);
         assertThat(me.name()).isEqualTo("Priya Shah");
         assertThat(me.isMinor()).isFalse();
         assertThat(me.skatingOrg()).isEqualTo(SkatingOrg.USA_HOCKEY);
@@ -62,25 +62,25 @@ class RegistrationRulesTest {
 
     @Test
     void eachSkaterJoinsTheCoachesTheyTicked() {
-        Registration r = RULES.check(guardian(List.of(DANA, BEN),
+        Registration registration = RULES.check(guardian(List.of(DANA, BEN),
                 List.of(skater("Ava Park", DANA, BEN), skater("Jack Park", BEN))));
 
-        assertThat(r.coachCodes()).hasSize(2);
-        assertThat(r.skaters().get(1).coachCodes()).containsExactly(CoachCode.parse(BEN));
+        assertThat(registration.coachCodes()).hasSize(2);
+        assertThat(registration.skaters().get(1).coachCodes()).containsExactly(CoachCode.parse(BEN));
     }
 
     @Test
     void theSameCoachTypedTwoWaysCountsOnce() {
-        Registration r = RULES.check(guardian(List.of(DANA, "7k2qm9xt"), List.of(skater("Ava Park", DANA))));
-        assertThat(r.coachCodes()).hasSize(1);
+        Registration registration = RULES.check(guardian(List.of(DANA, "7k2qm9xt"), List.of(skater("Ava Park", DANA))));
+        assertThat(registration.coachCodes()).hasSize(1);
     }
 
     @Test
     void aSkaterMustPickAtLeastOneCoach() {
         assertThatThrownBy(() -> RULES.check(guardian(List.of(DANA), List.of(skater("Ava Park")))))
-                .isInstanceOfSatisfying(DomainException.class, e -> {
-                    assertThat(e.getMessage()).isEqualTo("Pick at least one coach for Ava Park.");
-                    assertThat(e.field()).isEqualTo("skaters.0.coachCodes");
+                .isInstanceOfSatisfying(DomainException.class, error -> {
+                    assertThat(error.getMessage()).isEqualTo("Pick at least one coach for Ava Park.");
+                    assertThat(error.field()).isEqualTo("skaters.0.coachCodes");
                 });
     }
 
@@ -93,25 +93,25 @@ class RegistrationRulesTest {
     @Test
     void aGuardianAddsAtLeastOneSkater() {
         assertThatThrownBy(() -> RULES.check(guardian(List.of(DANA), List.of())))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getMessage()).isEqualTo("Add at least one skater."));
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.getMessage()).isEqualTo("Add at least one skater."));
     }
 
     @Test
     void signUpNeedsOneToTenCoaches() {
         assertThatThrownBy(() -> RULES.check(guardian(List.of(), List.of(skater("Ava Park")))))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.field()).isEqualTo("coachCodes"));
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.field()).isEqualTo("coachCodes"));
         List<String> eleven = new ArrayList<>();
-        for (int i = 0; i < 11; i++) {
-            eleven.add("AAAAAAA" + CoachCode.ALPHABET.charAt(i));
+        for (int coach = 0; coach < 11; coach++) {
+            eleven.add("AAAAAAA" + CoachCode.ALPHABET.charAt(coach));
         }
         assertThatThrownBy(() -> RULES.check(guardian(eleven, List.of(skater("Ava Park", DANA)))))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.field()).isEqualTo("coachCodes"));
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.field()).isEqualTo("coachCodes"));
     }
 
     @Test
     void aMalformedCoachCodeDoesNotMatchACoach() {
         assertThatThrownBy(() -> RULES.check(guardian(List.of("MIA-4K7QX"), List.of(skater("Ava Park", "MIA-4K7QX")))))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getMessage())
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.getMessage())
                         .isEqualTo("That code doesn’t match a coach. Check it with your coach. Codes are 8 letters and numbers."));
     }
 
@@ -119,31 +119,31 @@ class RegistrationRulesTest {
     void aBadNumberNamesTheSkaterField() {
         SkaterRequest bad = new SkaterRequest("Jack Park", "USA_HOCKEY", "2027", List.of(DANA));
         assertThatThrownBy(() -> RULES.check(guardian(List.of(DANA), List.of(skater("Ava Park", DANA), bad))))
-                .isInstanceOfSatisfying(DomainException.class, e -> {
-                    assertThat(e.field()).isEqualTo("skaters.1.registrationNumber");
-                    assertThat(e.getMessage()).isEqualTo("USA Hockey numbers are 14 characters: 9 digits and 5 letters.");
+                .isInstanceOfSatisfying(DomainException.class, error -> {
+                    assertThat(error.field()).isEqualTo("skaters.1.registrationNumber");
+                    assertThat(error.getMessage()).isEqualTo("USA Hockey numbers are 14 characters: 9 digits and 5 letters.");
                 });
     }
 
     @Test
     void aSkatersNameIsRequiredAndKeptShort() {
         assertThatThrownBy(() -> RULES.check(guardian(List.of(DANA), List.of(skater("  ", DANA)))))
-                .isInstanceOfSatisfying(DomainException.class, e -> {
-                    assertThat(e.getMessage()).isEqualTo("Enter the skater’s full name.");
-                    assertThat(e.field()).isEqualTo("skaters.0.name");
+                .isInstanceOfSatisfying(DomainException.class, error -> {
+                    assertThat(error.getMessage()).isEqualTo("Enter the skater’s full name.");
+                    assertThat(error.field()).isEqualTo("skaters.0.name");
                 });
         String long81 = String.join("", Collections.nCopies(81, "a"));
         assertThatThrownBy(() -> RULES.check(guardian(List.of(DANA), List.of(skater(long81, DANA)))))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getMessage()).isEqualTo("Keep the name to 80 characters."));
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.getMessage()).isEqualTo("Keep the name to 80 characters."));
     }
 
     @Test
     void aMobileNumberIsRequired() {
         RegistrationRequest req = new RegistrationRequest("Sarah", "Park", " ", "GUARDIAN", List.of(DANA), List.of(skater("Ava Park", DANA)));
         assertThatThrownBy(() -> RULES.check(req))
-                .isInstanceOfSatisfying(DomainException.class, e -> {
-                    assertThat(e.field()).isEqualTo("phone");
-                    assertThat(e.getMessage()).isEqualTo("Enter a mobile phone number.");
+                .isInstanceOfSatisfying(DomainException.class, error -> {
+                    assertThat(error.field()).isEqualTo("phone");
+                    assertThat(error.getMessage()).isEqualTo("Enter a mobile phone number.");
                 });
     }
 
@@ -151,23 +151,23 @@ class RegistrationRulesTest {
     void whoTheLessonsAreForMustBeChosen() {
         RegistrationRequest req = new RegistrationRequest("Sarah", "Park", "(205) 555-0196", null, List.of(DANA), List.of(skater("Ava Park", DANA)));
         assertThatThrownBy(() -> RULES.check(req))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.field()).isEqualTo("relationship"));
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.field()).isEqualTo("relationship"));
     }
 
     @Test
     void oneSignUpWritesAtMostOneHundredItems() {
         // 1 profile + 6 skaters + 2 items (link and STUDENT#) per skater per coach: 6 skaters x 8 coaches = 103.
         List<String> codes = new ArrayList<>();
-        for (int i = 0; i < 8; i++) {
-            codes.add("BBBBBBB" + CoachCode.ALPHABET.charAt(i));
+        for (int coach = 0; coach < 8; coach++) {
+            codes.add("BBBBBBB" + CoachCode.ALPHABET.charAt(coach));
         }
         String[] all = codes.toArray(new String[0]);
         List<SkaterRequest> six = new ArrayList<>();
-        for (int i = 0; i < 6; i++) {
-            six.add(skater("Skater " + i, all));
+        for (int skaterNumber = 0; skaterNumber < 6; skaterNumber++) {
+            six.add(skater("Skater " + skaterNumber, all));
         }
         assertThatThrownBy(() -> RULES.check(guardian(codes, six)))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getMessage())
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.getMessage())
                         .isEqualTo("That’s more than one sign-up can send. Send fewer skaters or coaches now; you can add the rest later."));
         assertThat(RegistrationRules.itemCount(6, 8 * 6)).isEqualTo(103);
     }
@@ -175,8 +175,8 @@ class RegistrationRulesTest {
     @Test
     void aGuardianAddsAtMostTenSkaters() {
         List<SkaterRequest> eleven = new ArrayList<>();
-        for (int i = 0; i < 11; i++) {
-            eleven.add(skater("Skater " + i, DANA));
+        for (int skaterNumber = 0; skaterNumber < 11; skaterNumber++) {
+            eleven.add(skater("Skater " + skaterNumber, DANA));
         }
         assertThatThrownBy(() -> RULES.check(guardian(List.of(DANA), eleven))).isInstanceOf(DomainException.class);
     }

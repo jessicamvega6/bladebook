@@ -69,7 +69,7 @@ export function dataDenyStatements(cfg: EnvConfig): DenyStatement[] {
       Sid: 'NoDataObjects',
       Effect: 'Deny',
       Action: OBJECT_READS,
-      Resource: DATA_BUCKETS.map((b) => `arn:aws:s3:::${dataBucketPattern(cfg, b)}*/*`),
+      Resource: DATA_BUCKETS.map((bucket) => `arn:aws:s3:::${dataBucketPattern(cfg, bucket)}*/*`),
     },
   ];
 }

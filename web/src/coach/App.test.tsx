@@ -124,7 +124,7 @@ test('after a coach logs out, the next sign-in never shows that coach’s Today:
   fakes.coach.signedInAs('dana@gmail.com');
   window.location.hash = '#/today';
   // The family's profile request is held open, so the page between sign-in and the answer can be checked.
-  let answerFamily: (r: Response) => void = () => undefined;
+  let answerFamily: (response: Response) => void = () => undefined;
   let profiles = 0;
   vi.stubGlobal('fetch', vi.fn((url: string) => {
     if (url === '/api/coach/students') return json(200, { active: [], pending: [] });
@@ -469,10 +469,10 @@ test('the third wrong password in Sign in again signs the coach out, saying why 
   render(<App />);
 
   const box = await screen.findByRole('dialog', { name: 'Sign in again' });
-  for (let i = 0; i < 3; i += 1) {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
     await userEvent.type(within(box).getByLabelText('Password'), 'wrong');
     await userEvent.click(within(box).getByRole('button', { name: 'Sign in again' }));
-    if (i < 2) await within(box).findByText('That email and password don’t match. Check them and try again.');
+    if (attempt < 2) await within(box).findByText('That email and password don’t match. Check them and try again.');
   }
   expect(await screen.findByText('You were signed out after too many wrong passwords. Your changes weren’t saved.')).toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument();
@@ -585,7 +585,7 @@ test('with two-step sign-in on, Stay signed in? asks for the code too; a wrong c
   render(<App />);
   const box = await screen.findByRole('dialog', { name: 'Stay signed in?' });
   const code = await within(box).findByLabelText('Code from your authenticator app');
-  for (let i = 0; i < 3; i++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     await userEvent.type(within(box).getByLabelText('Password'), 'Right-pw1');
     await userEvent.type(code, '111111');
     await userEvent.click(within(box).getByRole('button', { name: 'Stay signed in' }));

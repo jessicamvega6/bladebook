@@ -63,7 +63,7 @@ class RecurrenceServiceTest {
         new ScheduleChangeService(repo, t.coaches, clock).apply(dana);
         park = FamilyTestSupport.newFamily();
         t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE), FamilyTestSupport.kid("Ava Park", DANA_CODE)));
-        t.studentRepo.list(dana).forEach(r -> t.links.approved(t.studentRepo.approve(dana, r.studentId())));
+        t.studentRepo.list(dana).forEach(student -> t.links.approved(t.studentRepo.approve(dana, student.studentId())));
         String ava = t.familyService.view(park).skaters().get(0).studentId();
         // Mondays at 6:00, Nov 16 to Dec 21: six lessons.
         rid = booking.book(park, BookingRequest.parse(dana.coachId(), ava, "series-key-0001",
@@ -72,34 +72,34 @@ class RecurrenceServiceTest {
     }
 
     private List<String> left() {
-        return booking.myBookings(park).upcoming().stream().map(l -> l.lesson().date().toString()).toList();
+        return booking.myBookings(park).upcoming().stream().map(booked -> booked.lesson().date().toString()).toList();
     }
 
     @Test
     void endingEarlierCancelsTheLaterDatesAsOneBatch() {
-        RecurrenceService.Changed c = service.change(park, dana.coachId(), rid, "END_EARLIER", "2026-12-07", null);
-        assertThat(c.cancelled()).isEqualTo(2);
-        assertThat(c.after().endDate()).isEqualTo(LocalDate.of(2026, 12, 7));
+        RecurrenceService.Changed changed = service.change(park, dana.coachId(), rid, "END_EARLIER", "2026-12-07", null);
+        assertThat(changed.cancelled()).isEqualTo(2);
+        assertThat(changed.after().endDate()).isEqualTo(LocalDate.of(2026, 12, 7));
         assertThat(left()).containsExactly("2026-11-23", "2026-11-30", "2026-12-07");
-        ChangeBatch b = cancelRepo.batches(dana).get(0);
-        assertThat(b.batchSource()).isEqualTo(ChangeBatch.Source.RECURRENCE);
-        assertThat(b.lessonCount()).isEqualTo(2);
-        assertThat(b.executionStatus()).isEqualTo(ChangeBatch.Execution.EXECUTED);
+        ChangeBatch batch = cancelRepo.batches(dana).get(0);
+        assertThat(batch.batchSource()).isEqualTo(ChangeBatch.Source.RECURRENCE);
+        assertThat(batch.lessonCount()).isEqualTo(2);
+        assertThat(batch.executionStatus()).isEqualTo(ChangeBatch.Execution.EXECUTED);
     }
 
     @Test
     void lessOftenKeepsTheNextLessonAndEveryOtherAfterIt() {
-        RecurrenceService.Changed c = service.change(park, dana.coachId(), rid, "LESS_OFTEN", null, 2);
-        assertThat(c.cancelled()).isEqualTo(2);
+        RecurrenceService.Changed changed = service.change(park, dana.coachId(), rid, "LESS_OFTEN", null, 2);
+        assertThat(changed.cancelled()).isEqualTo(2);
         assertThat(left()).containsExactly("2026-11-23", "2026-12-07", "2026-12-21");
-        assertThat(booking.myBookings(park).upcoming()).allMatch(l -> l.intervalWeeks() == 2);
+        assertThat(booking.myBookings(park).upcoming()).allMatch(booked -> booked.intervalWeeks() == 2);
     }
 
     @Test
     void stoppingCancelsEverythingStillToComeAndEndsTheSeries() {
-        RecurrenceService.Changed c = service.change(park, dana.coachId(), rid, "STOP", null, null);
-        assertThat(c.cancelled()).isEqualTo(5);
-        assertThat(c.after().status()).isEqualTo(Recurrence.Status.ENDED);
+        RecurrenceService.Changed changed = service.change(park, dana.coachId(), rid, "STOP", null, null);
+        assertThat(changed.cancelled()).isEqualTo(5);
+        assertThat(changed.after().status()).isEqualTo(Recurrence.Status.ENDED);
         assertThat(left()).isEmpty();
         assertThat(booking.myBookings(park).series()).isEmpty();
         assertThatThrownBy(() -> service.change(park, dana.coachId(), rid, "STOP", null, null)).hasMessage("That repeating lesson has ended.");
@@ -129,13 +129,13 @@ class RecurrenceServiceTest {
         return new BookingRepository(t.f.clients, t.f.table).recurrences().list(park).get(0);
     }
 
-    private Map<String, AttributeValue> lessonKey(LocalDate d) {
-        return Map.of("PK", AttributeValue.fromS("COACH#" + dana.coachId()), "SK", AttributeValue.fromS(LessonTime.key(d, LocalTime.of(6, 0))));
+    private Map<String, AttributeValue> lessonKey(LocalDate date) {
+        return Map.of("PK", AttributeValue.fromS("COACH#" + dana.coachId()), "SK", AttributeValue.fromS(LessonTime.key(date, LocalTime.of(6, 0))));
     }
 
     /** Someone else's booking or cancel on that lesson time since it was read: its seat count moves on. */
-    private Runnable moves(LocalDate d) {
-        return () -> t.f.clients.forSetup().updateItem(b -> b.tableName(t.f.table).key(lessonKey(d))
+    private Runnable moves(LocalDate date) {
+        return () -> t.f.clients.forSetup().updateItem(request -> request.tableName(t.f.table).key(lessonKey(date))
                 .updateExpression("SET seatsTaken = seatsTaken + :one").expressionAttributeValues(Map.of(":one", AttributeValue.fromN("1"))));
     }
 
@@ -177,8 +177,8 @@ class RecurrenceServiceTest {
         assertThat(header().status()).isEqualTo(Recurrence.Status.ACTIVE);
 
         // Straight away, not after ABANDONED: the claim was let go.
-        RecurrenceService.Changed c = service.change(park, dana.coachId(), rid, "STOP", null, null);
-        assertThat(c.cancelled()).isEqualTo(3);
+        RecurrenceService.Changed changed = service.change(park, dana.coachId(), rid, "STOP", null, null);
+        assertThat(changed.cancelled()).isEqualTo(3);
         assertThat(header().status()).isEqualTo(Recurrence.Status.ENDED);
         assertThat(left()).isEmpty();
     }
@@ -186,7 +186,7 @@ class RecurrenceServiceTest {
     @Test
     void aChangeInProgressElsewhereRefusesThisOneUntilItsMarkerIsAbandoned() {
         // Another window has claimed the series and not finished: as it would look mid-change.
-        t.f.clients.forSetup().updateItem(b -> b.tableName(t.f.table)
+        t.f.clients.forSetup().updateItem(request -> request.tableName(t.f.table)
                 .key(Map.of("PK", AttributeValue.fromS(park.partitionKey()), "SK", AttributeValue.fromS(header().key())))
                 .updateExpression("SET changingId = :id, changingSince = :at")
                 .expressionAttributeValues(Map.of(":id", AttributeValue.fromS("other-window"), ":at", AttributeValue.fromS(now.get().toString()))));
@@ -201,13 +201,13 @@ class RecurrenceServiceTest {
 
     @Test
     void aDateThatChangedSinceItWasReadIsReadAgainAndCancelled() {
-        LocalDate d = LocalDate.of(2026, 11, 30);
+        LocalDate date = LocalDate.of(2026, 11, 30);
         java.util.concurrent.atomic.AtomicBoolean once = new java.util.concurrent.atomic.AtomicBoolean();
         // The seat is written again since it was read (its join time moves on), still booked.
         Runnable onceMoves = () -> {
             if (once.compareAndSet(false, true)) {
-                String seat = new BookingRepository(t.f.clients, t.f.table).familySeats(park, d, d).get(0).key();
-                t.f.clients.forSetup().updateItem(b -> b.tableName(t.f.table)
+                String seat = new BookingRepository(t.f.clients, t.f.table).familySeats(park, date, date).get(0).key();
+                t.f.clients.forSetup().updateItem(request -> request.tableName(t.f.table)
                         .key(Map.of("PK", AttributeValue.fromS("COACH#" + dana.coachId()), "SK", AttributeValue.fromS(seat)))
                         .updateExpression("SET joinedAt = :j").expressionAttributeValues(Map.of(":j", AttributeValue.fromS("2026-11-16T15:00:01Z"))));
             }
@@ -221,8 +221,8 @@ class RecurrenceServiceTest {
 
     @Test
     void aDateThatStillWontCancelLeavesTheSeriesAsItWasAndSaysSo() {
-        LocalDate d = LocalDate.of(2026, 11, 30);
-        WriteRaces.beforeNextWrites(java.util.Collections.nCopies(30, moves(d)).toArray(Runnable[]::new));
+        LocalDate date = LocalDate.of(2026, 11, 30);
+        WriteRaces.beforeNextWrites(java.util.Collections.nCopies(30, moves(date)).toArray(Runnable[]::new));
 
         assertThatThrownBy(() -> service.change(park, dana.coachId(), rid, "STOP", null, null))
                 .isInstanceOf(DomainException.class).hasMessage(CancellationService.CHANGED);
@@ -231,7 +231,7 @@ class RecurrenceServiceTest {
 
         // Nothing is left claimed: trying again works.
         WriteRaces.clear();
-        t.f.clients.forSetup().updateItem(b -> b.tableName(t.f.table).key(lessonKey(d))
+        t.f.clients.forSetup().updateItem(request -> request.tableName(t.f.table).key(lessonKey(date))
                 .updateExpression("SET seatsTaken = :one").expressionAttributeValues(Map.of(":one", AttributeValue.fromN("1"))));
         assertThat(service.change(park, dana.coachId(), rid, "STOP", null, null).cancelled()).isEqualTo(1);
         assertThat(header().status()).isEqualTo(Recurrence.Status.ENDED);
@@ -240,7 +240,7 @@ class RecurrenceServiceTest {
     @Test
     void someoneElsesSeriesIsNotFoundAndAWrongChoiceIsRefused() {
         assertThatThrownBy(() -> service.change(park, dana.coachId(), "nope", "STOP", null, null))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.reason()).isEqualTo(DomainException.Reason.NO_SUCH_ITEM));
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.reason()).isEqualTo(DomainException.Reason.NO_SUCH_ITEM));
         assertThatThrownBy(() -> service.change(park, dana.coachId(), rid, "MORE", null, null)).hasMessage("Choose how to change it.");
         assertThatThrownBy(() -> service.change(park, dana.coachId(), rid, "LESS_OFTEN", null, 1)).hasMessage("Pick a less frequent option.");
     }

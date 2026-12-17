@@ -22,15 +22,15 @@ export const PAY_TYPES: Array<{ type: PaymentTypeName; label: string; prefix: st
 
 /** Every type, in a fixed order, from whatever the API sent (missing ones off). */
 export function allTypes(from: PaymentType[] = []): PaymentType[] {
-  return PAY_TYPES.map(({ type }) => from.find((t) => t.type === type) ?? { type, on: false, handle: null });
+  return PAY_TYPES.map(({ type }) => from.find((saved) => saved.type === type) ?? { type, on: false, handle: null });
 }
 
 /** The handle without its prefix, for the box. */
 export function withoutPrefix(handle: string | null, prefix: string): string {
-  let h = (handle ?? '').trim();
-  if (prefix === 'paypal.me/') h = h.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/^paypal\.me\//i, '');
-  else while (prefix && h.startsWith(prefix)) h = h.slice(prefix.length);
-  return h;
+  let bare = (handle ?? '').trim();
+  if (prefix === 'paypal.me/') bare = bare.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/^paypal\.me\//i, '');
+  else while (prefix && bare.startsWith(prefix)) bare = bare.slice(prefix.length);
+  return bare;
 }
 
 /** What the coach typed, stored with its prefix; empty stays empty. */
@@ -49,36 +49,37 @@ interface Props {
 
 export function PaymentTypeRows({ value, onChange, kept, errors = {} }: Props) {
   const [verify, setVerify] = useState<PaymentTypeName | null>(null);
-  const get = (type: PaymentTypeName) => value.find((t) => t.type === type)!;
+  const get = (type: PaymentTypeName) => value.find((paymentType) => paymentType.type === type)!;
   const set = (type: PaymentTypeName, patch: Partial<PaymentType>) =>
-    onChange(value.map((t) => (t.type === type ? { ...t, ...patch } : t)));
+    onChange(value.map((paymentType) => (paymentType.type === type ? { ...paymentType, ...patch } : paymentType)));
 
   const toggle = (type: PaymentTypeName, hasHandle: boolean) => {
-    const t = get(type);
-    if (t.on) return set(type, { on: false });
-    if (hasHandle && t.handle?.trim() && kept.has(type)) return setVerify(type);
+    const current = get(type);
+    if (current.on) return set(type, { on: false });
+    if (hasHandle && current.handle?.trim() && kept.has(type)) return setVerify(type);
     set(type, { on: true });
   };
 
-  const verifying = verify ? PAY_TYPES.find((p) => p.type === verify)! : null;
+  const verifying = verify ? PAY_TYPES.find((option) => option.type === verify)! : null;
 
   return (
     <>
       {PAY_TYPES.map(({ type, label, prefix, placeholder }) => {
-        const t = get(type);
+        const current = get(type);
         const hasHandle = !!prefix;
-        const filled = !!t.handle?.trim();
+        const filled = !!current.handle?.trim();
         const sub = !hasHandle ? 'Families can pay you in cash at the rink.'
-          : t.on && filled ? 'Shown to approved families, and a choice when you mark a lesson paid.'
-            : t.on ? 'Add your handle below to finish switching it on.'
+          : current.on && filled ? 'Shown to approved families, and a choice when you mark a lesson paid.'
+            : current.on ? 'Add your handle below to finish switching it on.'
               : filled && kept.has(type) ? 'Off. Your handle is kept; switching it back on asks you to check it’s still right.'
                 : 'Switch it on, then add your handle.';
         return (
           <div className="paytype" key={type}>
-            <Toggle label={label} on={t.on} sub={sub} onToggle={() => toggle(type, hasHandle)} />
-            {hasHandle && t.on && (
+            <Toggle label={label} on={current.on} sub={sub} onToggle={() => toggle(type, hasHandle)} />
+            {hasHandle && current.on && (
               <Field label={`${label} handle`} prefix={prefix} placeholder={placeholder} error={errors[type]}
-                value={withoutPrefix(t.handle, prefix)} onChange={(v) => set(type, { handle: withPrefix(v, prefix) })} />
+                value={withoutPrefix(current.handle, prefix)}
+                onChange={(typed) => set(type, { handle: withPrefix(typed, prefix) })} />
             )}
           </div>
         );
@@ -90,7 +91,7 @@ export function PaymentTypeRows({ value, onChange, kept, errors = {} }: Props) {
           <p className="fine">Approved families will see it and send money to it. Check it, or change it, before switching {verifying.label} back on.</p>
           <Field label={`${verifying.label} handle`} prefix={verifying.prefix} placeholder={verifying.placeholder}
             value={withoutPrefix(get(verifying.type).handle, verifying.prefix)}
-            onChange={(v) => set(verifying.type, { handle: withPrefix(v, verifying.prefix) })} />
+            onChange={(typed) => set(verifying.type, { handle: withPrefix(typed, verifying.prefix) })} />
           <div className="dialog__actions">
             <Button variant="secondary" onClick={() => setVerify(null)}>Cancel</Button>
             <Button disabled={!get(verifying.type).handle?.trim()} onClick={() => {

@@ -23,17 +23,17 @@ class CoachProfileTest {
     @Test
     void theBusinessEmailListReadsAndWritesThroughTheProfile() {
         java.time.Instant now = java.time.Instant.parse("2026-11-16T14:00:00Z");
-        CoachProfile p = dana().businessEmail("dana@gmail.com").build();
-        BusinessEmails next = p.businessEmails().add("lessons@dana.com", BusinessEmails.Link.sentAt(LinkToken.hash("t"), now));
+        CoachProfile profile = dana().businessEmail("dana@gmail.com").build();
+        BusinessEmails next = profile.businessEmails().add("lessons@dana.com", BusinessEmails.Link.sentAt(LinkToken.hash("t"), now));
 
-        CoachProfile after = p.toBuilder().businessEmails(next).build();
+        CoachProfile after = profile.toBuilder().businessEmails(next).build();
 
         assertThat(after.businessEmail()).isEqualTo("dana@gmail.com");
         assertThat(after.pendingBusinessEmails()).containsOnlyKeys("lessons@dana.com");
         assertThat(after.pendingBusinessEmail()).isEqualTo("lessons@dana.com");
         assertThat(after.businessEmails().login()).isEqualTo("dana@gmail.com");
-        assertThat(after).isNotEqualTo(p);
-        assertThat(p.pendingBusinessEmail()).isNull();
+        assertThat(after).isNotEqualTo(profile);
+        assertThat(profile.pendingBusinessEmail()).isNull();
     }
 
     @Test
@@ -46,12 +46,12 @@ class CoachProfileTest {
 
     @Test
     void defaultsMatchTheAdr() {
-        CoachProfile p = dana().businessEmail("dana@gmail.com").build();
-        assertThat(p.requiredNoticeHours()).isEqualTo(24);
-        assertThat(p.payments()).isEqualTo(PaymentTypes.none());
-        assertThat(p.displayPhoneToClients()).isFalse();
-        assertThat(p.displayEmailToClients()).isFalse();
-        assertThat(p.smsCancellationAlerts()).isFalse();
+        CoachProfile profile = dana().businessEmail("dana@gmail.com").build();
+        assertThat(profile.requiredNoticeHours()).isEqualTo(24);
+        assertThat(profile.payments()).isEqualTo(PaymentTypes.none());
+        assertThat(profile.displayPhoneToClients()).isFalse();
+        assertThat(profile.displayEmailToClients()).isFalse();
+        assertThat(profile.smsCancellationAlerts()).isFalse();
     }
 
     @Test
@@ -68,8 +68,8 @@ class CoachProfileTest {
 
     @Test
     void toBuilderCopiesEveryField() {
-        CoachProfile p = dana().businessEmail("dana@gmail.com").phone("205-555-0142").paymentInstructions("Cash")
+        CoachProfile profile = dana().businessEmail("dana@gmail.com").phone("205-555-0142").paymentInstructions("Cash")
                 .payments(PaymentTypes.none().switchOn(PaymentTypes.Type.CASH)).build();
-        assertThat(p.toBuilder().build()).isEqualTo(p);
+        assertThat(profile.toBuilder().build()).isEqualTo(profile);
     }
 }

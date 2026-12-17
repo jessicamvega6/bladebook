@@ -29,30 +29,30 @@ public final class FamilyStanding {
     }
 
     public boolean waiting() {
-        return links.stream().noneMatch(l -> l.status() == StudentStatus.ACTIVE);
+        return links.stream().noneMatch(link -> link.status() == StudentStatus.ACTIVE);
     }
 
     /** The family's standing with one coach, or empty when none of its skaters is with that coach. */
     public Optional<StudentStatus> statusWith(String coachId) {
-        List<SkaterLink> with = links.stream().filter(l -> l.coachId().equals(coachId)).toList();
+        List<SkaterLink> with = links.stream().filter(link -> link.coachId().equals(coachId)).toList();
         if (with.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(with.stream().anyMatch(l -> l.status() == StudentStatus.ACTIVE)
+        return Optional.of(with.stream().anyMatch(link -> link.status() == StudentStatus.ACTIVE)
                 ? StudentStatus.ACTIVE : StudentStatus.PENDING);
     }
 
     /** Every coach any skater is with or waiting for, in the order first seen. */
     public List<String> coachIds() {
         Set<String> ids = new LinkedHashSet<>();
-        links.forEach(l -> ids.add(l.coachId()));
+        links.forEach(link -> ids.add(link.coachId()));
         return new ArrayList<>(ids);
     }
 
     /** The family's skaters still waiting for this coach. */
     public List<SkaterLink> waitingWith(String coachId) {
         return links.stream()
-                .filter(l -> l.coachId().equals(coachId) && l.status() == StudentStatus.PENDING)
+                .filter(link -> link.coachId().equals(coachId) && link.status() == StudentStatus.PENDING)
                 .toList();
     }
 }

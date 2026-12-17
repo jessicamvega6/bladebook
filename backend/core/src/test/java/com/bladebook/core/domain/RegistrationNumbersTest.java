@@ -23,18 +23,18 @@ class RegistrationNumbersTest {
     @TestFactory
     List<DynamicTest> sharedCases() {
         List<DynamicTest> tests = new ArrayList<>();
-        for (JsonNode c : load().get("cases")) {
-            SkatingOrg org = SkatingOrg.parse(c.get("org").asString());
-            String typed = c.get("typed").asString();
-            JsonNode expect = c.get("expect");
-            tests.add(DynamicTest.dynamicTest(c.get("name").asString(), () -> {
+        for (JsonNode testCase : load().get("cases")) {
+            SkatingOrg org = SkatingOrg.parse(testCase.get("org").asString());
+            String typed = testCase.get("typed").asString();
+            JsonNode expect = testCase.get("expect");
+            tests.add(DynamicTest.dynamicTest(testCase.get("name").asString(), () -> {
                 if (expect.has("number")) {
                     assertThat(NO_SEASON_CHECK.clean(org, typed)).isEqualTo(expect.get("number").asString());
                 } else {
                     assertThatThrownBy(() -> NO_SEASON_CHECK.clean(org, typed))
-                            .isInstanceOfSatisfying(DomainException.class, e -> {
-                                assertThat(e.getMessage()).isEqualTo(expect.get("problem").asString());
-                                assertThat(e.field()).isEqualTo("registrationNumber");
+                            .isInstanceOfSatisfying(DomainException.class, error -> {
+                                assertThat(error.getMessage()).isEqualTo(expect.get("problem").asString());
+                                assertThat(error.field()).isEqualTo("registrationNumber");
                             });
                 }
             }));
@@ -51,7 +51,7 @@ class RegistrationNumbersTest {
 
         RegistrationNumbers sixth = RegistrationNumbers.withSeasonCheck(4, 6);
         assertThatThrownBy(() -> sixth.clean(SkatingOrg.USA_HOCKEY, "2027KQ4815MX3T"))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.getMessage())
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.getMessage())
                         .isEqualTo("That isn’t this season’s USA Hockey number. Check the skater’s current card."));
     }
 
@@ -69,15 +69,15 @@ class RegistrationNumbersTest {
     @Test
     void aMissingOrganisationIsInvalid() {
         assertThatThrownBy(() -> NO_SEASON_CHECK.clean(null, "1234567"))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.field()).isEqualTo("skatingOrg"));
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.field()).isEqualTo("skatingOrg"));
     }
 
     private static JsonNode load() {
         Path dir = Path.of("").toAbsolutePath();
         while (dir != null) {
-            Path f = dir.resolve("registration-number-cases.json");
-            if (Files.exists(f)) {
-                return JsonMapper.builder().build().readTree(f.toFile());
+            Path file = dir.resolve("registration-number-cases.json");
+            if (Files.exists(file)) {
+                return JsonMapper.builder().build().readTree(file.toFile());
             }
             dir = dir.getParent();
         }

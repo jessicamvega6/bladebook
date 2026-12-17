@@ -78,9 +78,9 @@ public record BookingRequest(String coachId, String studentId, String idempotenc
      */
     public static BookingRequest parse(String coachId, String studentId, String idempotencyKey, List<PickInput> inputs,
                                        Boolean repeat, Integer everyWeeks, String until) {
-        BookingRequest r = parse(coachId, studentId, idempotencyKey, inputs);
+        BookingRequest single = parse(coachId, studentId, idempotencyKey, inputs);
         if (repeat == null || !repeat) {
-            return r;
+            return single;
         }
         if (everyWeeks == null || everyWeeks < 1 || everyWeeks > 4) {
             throw DomainException.invalid("everyWeeks", "Pick how often it repeats.");
@@ -88,20 +88,21 @@ public record BookingRequest(String coachId, String studentId, String idempotenc
         LocalDate end;
         try {
             end = until == null ? null : LocalDate.parse(until);
-        } catch (DateTimeParseException e) {
+        } catch (DateTimeParseException error) {
             end = null;
         }
         if (end == null) {
             throw DomainException.invalid("until", "Pick an end date.");
         }
-        LocalDate first = r.picks().get(0).date();
+        LocalDate first = single.picks().get(0).date();
         if (end.isBefore(first)) {
             throw DomainException.invalid("until", "The end date is before your first lesson.");
         }
         if (end.isAfter(first.plusDays(365))) {
             throw DomainException.invalid("until", "A repeating booking can run up to 12 months.");
         }
-        BookingRequest out = new BookingRequest(coachId, studentId, idempotencyKey, r.picks(), new Repeat(everyWeeks, end));
+        BookingRequest out = new BookingRequest(coachId, studentId, idempotencyKey, single.picks(),
+                new Repeat(everyWeeks, end));
         if (out.occurrences().size() > MAX_OCCURRENCES) {
             throw DomainException.invalid("until", "That’s more than " + MAX_OCCURRENCES + " lessons. Pick an earlier end date.");
         }
@@ -115,14 +116,14 @@ public record BookingRequest(String coachId, String studentId, String idempotenc
      */
     public List<Occurrence> occurrences() {
         TreeSet<Occurrence> out = new TreeSet<>(Comparator.comparing(Occurrence::date).thenComparing(Occurrence::startTime));
-        for (Pick p : picks) {
+        for (Pick pick : picks) {
             if (repeat == null) {
-                out.add(new Occurrence(p.date(), p.startTime(), null, 0));
+                out.add(new Occurrence(pick.date(), pick.startTime(), null, 0));
                 continue;
             }
-            String rid = recurrenceId(idempotencyKey, p.date().getDayOfWeek(), p.startTime());
-            for (LocalDate d = p.date(); !d.isAfter(repeat.until()); d = d.plusWeeks(repeat.everyWeeks())) {
-                out.add(new Occurrence(d, p.startTime(), rid, repeat.everyWeeks()));
+            String rid = recurrenceId(idempotencyKey, pick.date().getDayOfWeek(), pick.startTime());
+            for (LocalDate date = pick.date(); !date.isAfter(repeat.until()); date = date.plusWeeks(repeat.everyWeeks())) {
+                out.add(new Occurrence(date, pick.startTime(), rid, repeat.everyWeeks()));
             }
         }
         return new ArrayList<>(out);
@@ -143,7 +144,7 @@ public record BookingRequest(String coachId, String studentId, String idempotenc
         }
         try {
             return new Pick(LocalDate.parse(in.date()), LocalTime.parse(in.startTime()));
-        } catch (DateTimeParseException e) {
+        } catch (DateTimeParseException error) {
             throw DomainException.invalid("picks", UNREADABLE);
         }
     }

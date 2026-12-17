@@ -9,10 +9,10 @@ const ALPHABET = 'ABCDEFGHJKMNPQRTVWXYZ2346789';
 
 /** A share code as typed, in its stored form ("MIA-4K7QX"), or null when it can't be one (3 letters, then 5 from the set). */
 export function normaliseShareCode(typed: string): string | null {
-  const v = typed.replace(/[\s-]/g, '').toUpperCase();
-  if (v.length !== 8 || !/^[A-Z]{3}$/.test(v.slice(0, 3))) return null;
-  for (const c of v.slice(3)) if (!ALPHABET.includes(c)) return null;
-  return `${v.slice(0, 3)}-${v.slice(3)}`;
+  const code = typed.replace(/[\s-]/g, '').toUpperCase();
+  if (code.length !== 8 || !/^[A-Z]{3}$/.test(code.slice(0, 3))) return null;
+  for (const character of code.slice(3)) if (!ALPHABET.includes(character)) return null;
+  return `${code.slice(0, 3)}-${code.slice(3)}`;
 }
 
 /**

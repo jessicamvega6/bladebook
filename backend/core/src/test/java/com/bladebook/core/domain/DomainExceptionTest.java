@@ -8,10 +8,10 @@ class DomainExceptionTest {
 
     @Test
     void invalidCarriesTheField() {
-        DomainException e = DomainException.invalid("phone", "Enter a phone number with 10 digits.");
-        assertThat(e.reason()).isEqualTo(DomainException.Reason.INVALID);
-        assertThat(e.field()).isEqualTo("phone");
-        assertThat(e.getMessage()).isEqualTo("Enter a phone number with 10 digits.");
+        DomainException exception = DomainException.invalid("phone", "Enter a phone number with 10 digits.");
+        assertThat(exception.reason()).isEqualTo(DomainException.Reason.INVALID);
+        assertThat(exception.field()).isEqualTo("phone");
+        assertThat(exception.getMessage()).isEqualTo("Enter a phone number with 10 digits.");
     }
 
     @Test
@@ -23,8 +23,8 @@ class DomainExceptionTest {
 
     @Test
     void noSuchItemIsItsOwnReasonSoItIsntMistakenForAMissingAccount() {
-        DomainException e = DomainException.noSuchItem("That skater couldn’t be found.");
-        assertThat(e.reason()).isEqualTo(DomainException.Reason.NO_SUCH_ITEM);
-        assertThat(e.field()).isNull();
+        DomainException exception = DomainException.noSuchItem("That skater couldn’t be found.");
+        assertThat(exception.reason()).isEqualTo(DomainException.Reason.NO_SUCH_ITEM);
+        assertThat(exception.field()).isNull();
     }
 }

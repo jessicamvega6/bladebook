@@ -9,7 +9,7 @@ import { KEY_PREFIX, TabStorage, addWrongPassword, clearWrongPasswords, wrongPas
 vi.unmock('./cognito');
 
 const amplify = vi.hoisted(() => ({
-  storage: null as null | { setItem(k: string, v: string): Promise<void>; getItem(k: string): Promise<string | null> },
+  storage: null as null | { setItem(key: string, value: string): Promise<void>; getItem(key: string): Promise<string | null> },
   configure: vi.fn(),
   signIn: vi.fn(),
   signOut: vi.fn(async () => undefined),
@@ -23,7 +23,7 @@ const amplify = vi.hoisted(() => ({
 
 vi.mock('aws-amplify', () => ({ Amplify: { configure: amplify.configure } }));
 vi.mock('aws-amplify/auth/cognito', () => ({
-  cognitoUserPoolsTokenProvider: { setKeyValueStorage: (s: typeof amplify.storage) => { amplify.storage = s; } },
+  cognitoUserPoolsTokenProvider: { setKeyValueStorage: (storage: typeof amplify.storage) => { amplify.storage = storage; } },
 }));
 vi.mock('aws-amplify/auth', () => ({
   signIn: amplify.signIn,
@@ -54,8 +54,10 @@ beforeEach(() => {
   localStorage.clear();
   vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ region: 'us-east-1', userPoolId: 'us-east-1_X', appClientId: 'client123' }))));
   amplify.fetchAuthSession.mockImplementation(async () => {
-    const t = await amplify.storage!.getItem(KEY);
-    return { tokens: t ? { idToken: { toString: () => t }, accessToken: { toString: () => `access-${t}` } } : undefined };
+    const token = await amplify.storage!.getItem(KEY);
+    return {
+      tokens: token ? { idToken: { toString: () => token }, accessToken: { toString: () => `access-${token}` } } : undefined,
+    };
   });
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); });
@@ -68,57 +70,57 @@ async function auth() {
 
 test('it configures the website\'s own app client and keeps the tokens in this tab, never localStorage', async () => {
   signInWrites('tok-1');
-  const a = await auth();
-  expect(await a.signIn('dana@example.com', 'Right-pw1')).toBe('done');
+  const authApi = await auth();
+  expect(await authApi.signIn('dana@example.com', 'Right-pw1')).toBe('done');
   expect(amplify.configure).toHaveBeenCalledWith({
     Auth: { Cognito: { userPoolId: 'us-east-1_X', userPoolClientId: 'client123', loginWith: { email: true } } },
   });
   expect(amplify.storage?.constructor.name).toBe('TabStorage');
   expect(sessionStorage.getItem(KEY)).toBe('tok-1');
   expect(localStorage.length).toBe(0);
-  expect(await a.idToken()).toBe('tok-1');
+  expect(await authApi.idToken()).toBe('tok-1');
 });
 
 test('the APIs get both tokens of one session: the ID token and its access token (ADR-023, amended 2026-11-25)', async () => {
   signInWrites('tok-1');
-  const a = await auth();
-  expect(await a.tokens()).toBeNull();
-  await a.signIn('dana@example.com', 'Right-pw1');
-  expect(await a.tokens()).toEqual({ id: 'tok-1', access: 'access-tok-1' });
-  await a.signOut();
-  expect(await a.tokens()).toBeNull();
+  const authApi = await auth();
+  expect(await authApi.tokens()).toBeNull();
+  await authApi.signIn('dana@example.com', 'Right-pw1');
+  expect(await authApi.tokens()).toEqual({ id: 'tok-1', access: 'access-tok-1' });
+  await authApi.signOut();
+  expect(await authApi.tokens()).toBeNull();
 });
 
 test('a session without an access token counts as signed out', async () => {
   signInWrites('tok-1');
-  const a = await auth();
-  await a.signIn('dana@example.com', 'Right-pw1');
+  const authApi = await auth();
+  await authApi.signIn('dana@example.com', 'Right-pw1');
   amplify.fetchAuthSession.mockImplementation(async () => ({ tokens: { idToken: { toString: () => 'tok-1' } } }));
-  expect(await a.tokens()).toBeNull();
-  expect(await a.idToken()).toBeNull();
+  expect(await authApi.tokens()).toBeNull();
+  expect(await authApi.idToken()).toBeNull();
 });
 
 test('every sign-in is Secure Remote Password, so the password never leaves the browser', async () => {
   signInWrites('tok-1');
-  const a = await auth();
-  await a.signIn('dana@example.com', 'Right-pw1');
-  await a.confirmPassword('dana@example.com', 'Right-pw1');
+  const authApi = await auth();
+  await authApi.signIn('dana@example.com', 'Right-pw1');
+  await authApi.confirmPassword('dana@example.com', 'Right-pw1');
   for (const [input] of amplify.signIn.mock.calls) expect(input.options).toEqual({ authFlowType: 'USER_SRP_AUTH' });
 });
 
 test('signing in again with a wrong password leaves the tab signed in as it was; a right one replaces the tokens', async () => {
   signInWrites('tok-1');
-  const a = await auth();
-  await a.signIn('dana@example.com', 'Right-pw1');
+  const authApi = await auth();
+  await authApi.signIn('dana@example.com', 'Right-pw1');
 
   signInWrites('tok-2');
-  await expect(a.confirmPassword('dana@example.com', 'wrong')).rejects.toMatchObject({ code: 'WRONG_PASSWORD' });
+  await expect(authApi.confirmPassword('dana@example.com', 'wrong')).rejects.toMatchObject({ code: 'WRONG_PASSWORD' });
   expect(sessionStorage.getItem(KEY)).toBe('tok-1');
-  expect(await a.idToken()).toBe('tok-1');
+  expect(await authApi.idToken()).toBe('tok-1');
 
-  await a.confirmPassword('dana@example.com', 'Right-pw1');
+  await authApi.confirmPassword('dana@example.com', 'Right-pw1');
   expect(sessionStorage.getItem(KEY)).toBe('tok-2');
-  expect(await a.idToken()).toBe('tok-2');
+  expect(await authApi.idToken()).toBe('tok-2');
   expect(amplify.signOut).toHaveBeenCalledTimes(1); // only the first log-in's clean start: signing in again never signs out
 });
 
@@ -138,57 +140,58 @@ function signInWithCode(token: string) {
 
 test('two-step sign-in: the password asks for the app\'s code; a wrong code says so, a slow one starts again (Batch 28a)', async () => {
   signInWithCode('tok-1');
-  const a = await auth();
-  expect(await a.signIn('dana@example.com', 'Right-pw1')).toBe('code');
-  await expect(a.confirmSignInCode('111111')).rejects.toMatchObject({ code: 'WRONG_MFA_CODE', message: 'That code didn’t work. Type the code the app shows now. Each one only lasts 30 seconds.' });
-  await expect(a.confirmSignInCode('expire')).rejects.toMatchObject({ code: 'SIGN_IN_EXPIRED', message: 'That took too long. Log in again.' });
-  await a.confirmSignInCode(' 654321 ');
+  const authApi = await auth();
+  expect(await authApi.signIn('dana@example.com', 'Right-pw1')).toBe('code');
+  await expect(authApi.confirmSignInCode('111111')).rejects.toMatchObject({ code: 'WRONG_MFA_CODE', message: 'That code didn’t work. Type the code the app shows now. Each one only lasts 30 seconds.' });
+  await expect(authApi.confirmSignInCode('expire')).rejects.toMatchObject({ code: 'SIGN_IN_EXPIRED', message: 'That took too long. Log in again.' });
+  await authApi.confirmSignInCode(' 654321 ');
   expect(amplify.confirmSignIn).toHaveBeenLastCalledWith({ challengeResponse: '654321' });
-  expect(await a.idToken()).toBe('tok-1');
+  expect(await authApi.idToken()).toBe('tok-1');
 });
 
 test('signing in again with two-step sign-in on takes the code too; a wrong or missing code changes nothing', async () => {
   signInWrites('tok-1');
-  const a = await auth();
-  await a.signIn('dana@example.com', 'Right-pw1');
+  const authApi = await auth();
+  await authApi.signIn('dana@example.com', 'Right-pw1');
   signInWithCode('tok-2');
-  await expect(a.confirmPassword('dana@example.com', 'Right-pw1', '111111')).rejects.toMatchObject({ code: 'WRONG_MFA_CODE' });
-  await expect(a.confirmPassword('dana@example.com', 'Right-pw1')).rejects.toMatchObject({ code: 'WRONG_MFA_CODE' });
-  expect(await a.idToken()).toBe('tok-1');
-  await a.confirmPassword('dana@example.com', 'Right-pw1', '654321');
-  expect(await a.idToken()).toBe('tok-2');
+  await expect(authApi.confirmPassword('dana@example.com', 'Right-pw1', '111111'))
+    .rejects.toMatchObject({ code: 'WRONG_MFA_CODE' });
+  await expect(authApi.confirmPassword('dana@example.com', 'Right-pw1')).rejects.toMatchObject({ code: 'WRONG_MFA_CODE' });
+  expect(await authApi.idToken()).toBe('tok-1');
+  await authApi.confirmPassword('dana@example.com', 'Right-pw1', '654321');
+  expect(await authApi.idToken()).toBe('tok-2');
 });
 
 test('turning it on: a new key and its otpauth address, then the first code; turning it off', async () => {
   signInWrites('tok-1');
-  const a = await auth();
-  await a.signIn('dana@example.com', 'Right-pw1');
+  const authApi = await auth();
+  await authApi.signIn('dana@example.com', 'Right-pw1');
   amplify.fetchMFAPreference.mockResolvedValue({ enabled: undefined });
-  expect(await a.mfaOn()).toBe(false);
+  expect(await authApi.mfaOn()).toBe(false);
   amplify.setUpTOTP.mockResolvedValue({ sharedSecret: 'ABCDEFGH', getSetupUri: (app: string, who: string) => new URL(`otpauth://totp/${app}:${who}?secret=ABCDEFGH&issuer=${app}`) });
-  expect(await a.startMfa(' dana@example.com ')).toEqual({ key: 'ABCDEFGH', uri: 'otpauth://totp/BladeBook:dana@example.com?secret=ABCDEFGH&issuer=BladeBook' });
+  expect(await authApi.startMfa(' dana@example.com ')).toEqual({ key: 'ABCDEFGH', uri: 'otpauth://totp/BladeBook:dana@example.com?secret=ABCDEFGH&issuer=BladeBook' });
   amplify.verifyTOTPSetup.mockRejectedValueOnce(Object.assign(new Error('Code mismatch'), { name: 'EnableSoftwareTokenMFAException' }));
-  await expect(a.finishMfa('111111')).rejects.toMatchObject({ code: 'WRONG_SETUP_CODE' });
+  await expect(authApi.finishMfa('111111')).rejects.toMatchObject({ code: 'WRONG_SETUP_CODE' });
   expect(amplify.updateMFAPreference).not.toHaveBeenCalled();
   amplify.verifyTOTPSetup.mockResolvedValueOnce(undefined);
-  await a.finishMfa('654321');
+  await authApi.finishMfa('654321');
   expect(amplify.updateMFAPreference).toHaveBeenLastCalledWith({ totp: 'PREFERRED' });
   amplify.fetchMFAPreference.mockResolvedValue({ enabled: ['TOTP'], preferred: 'TOTP' });
-  expect(await a.mfaOn()).toBe(true);
-  await a.turnOffMfa();
+  expect(await authApi.mfaOn()).toBe(true);
+  await authApi.turnOffMfa();
   expect(amplify.updateMFAPreference).toHaveBeenLastCalledWith({ totp: 'DISABLED' });
 });
 
 test('a second factor BladeBook doesn\'t offer gets a plain message', async () => {
   amplify.signIn.mockResolvedValue({ isSignedIn: false, nextStep: { signInStep: 'CONFIRM_SIGN_IN_WITH_SMS_CODE' } });
-  const a = await auth();
-  await expect(a.signIn('dana@example.com', 'Right-pw1')).rejects.toMatchObject({ code: 'MFA' });
+  const authApi = await auth();
+  await expect(authApi.signIn('dana@example.com', 'Right-pw1')).rejects.toMatchObject({ code: 'MFA' });
 });
 
 test('an account that never verified its email is sent to the code', async () => {
   amplify.signIn.mockResolvedValue({ isSignedIn: false, nextStep: { signInStep: 'CONFIRM_SIGN_UP' } });
-  const a = await auth();
-  expect(await a.signIn('dana@example.com', 'Right-pw1')).toBe('confirm-email');
+  const authApi = await auth();
+  expect(await authApi.signIn('dana@example.com', 'Right-pw1')).toBe('confirm-email');
 });
 
 test('Cognito\'s answers in BladeBook\'s words; an unknown email reads like a wrong password', async () => {
@@ -205,27 +208,27 @@ test('Cognito\'s answers in BladeBook\'s words; an unknown email reads like a wr
 });
 
 test('the tab storage: staged writes stay in memory until committed; clear removes only the sign-in\'s keys', async () => {
-  const s = new TabStorage();
+  const storage = new TabStorage();
   sessionStorage.setItem('bb.other', 'kept');
-  await s.setItem(KEY, 'a');
-  s.stage();
-  expect(await s.getItem(KEY)).toBeNull(); // staged, the sign-in sees no one signed in
-  await s.setItem(KEY, 'b');
+  await storage.setItem(KEY, 'a');
+  storage.stage();
+  expect(await storage.getItem(KEY)).toBeNull(); // staged, the sign-in sees no one signed in
+  await storage.setItem(KEY, 'b');
   expect(sessionStorage.getItem(KEY)).toBe('a');
-  s.discard();
-  expect(await s.getItem(KEY)).toBe('a');
-  s.stage();
-  await s.setItem(KEY, 'c');
-  s.commit();
+  storage.discard();
+  expect(await storage.getItem(KEY)).toBe('a');
+  storage.stage();
+  await storage.setItem(KEY, 'c');
+  storage.commit();
   expect(sessionStorage.getItem(KEY)).toBe('c');
-  await s.clear();
+  await storage.clear();
   expect(sessionStorage.getItem(KEY)).toBeNull();
   expect(sessionStorage.getItem('bb.other')).toBe('kept');
   expect(localStorage.length).toBe(0);
 });
 
 test('wrong passwords in a row are counted in this tab, next to the sign-in, and go with it (I33)', async () => {
-  const s = new TabStorage();
+  const storage = new TabStorage();
   expect(wrongPasswords()).toBe(0);
   expect(addWrongPassword()).toBe(1);
   expect(addWrongPassword()).toBe(2);
@@ -234,11 +237,11 @@ test('wrong passwords in a row are counted in this tab, next to the sign-in, and
   clearWrongPasswords();                                           // a right password
   expect(wrongPasswords()).toBe(0);
   addWrongPassword();
-  s.stage();
-  await s.clear();                                                 // staged: the tab is left alone
-  s.discard();
+  storage.stage();
+  await storage.clear();                                                 // staged: the tab is left alone
+  storage.discard();
   expect(wrongPasswords()).toBe(1);
-  await s.clear();                                                 // signing out
+  await storage.clear();                                                 // signing out
   expect(wrongPasswords()).toBe(0);
 });
 
@@ -263,19 +266,19 @@ test('where the tab\'s storage refuses the count, the third wrong password still
 
 test('logging out clears this tab\'s sign-in even when Cognito never answers the revoke', async () => {
   signInWrites('tok-1');
-  const a = await auth();
-  await a.signIn('dana@example.com', 'Right-pw1');
+  const authApi = await auth();
+  await authApi.signIn('dana@example.com', 'Right-pw1');
   amplify.signOut.mockImplementation(() => new Promise(() => { /* offline: the revoke never answers */ }));
   vi.useFakeTimers();
   try {
-    const out = a.signOut();
+    const out = authApi.signOut();
     await vi.advanceTimersByTimeAsync(3000);
     await out;
   } finally {
     vi.useRealTimers();
   }
   expect(sessionStorage.getItem(KEY)).toBeNull();
-  expect(await a.idToken()).toBeNull();
+  expect(await authApi.idToken()).toBeNull();
 });
 
 test('signedInAt reads auth_time (seconds) from a token as milliseconds; a token without it, or not a token, gives null', async () => {

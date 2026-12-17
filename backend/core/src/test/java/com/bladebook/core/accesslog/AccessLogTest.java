@@ -47,13 +47,13 @@ class AccessLogTest {
         AccessLog.end();
 
         assertThat(writes).hasSize(1);
-        AccessLog.Line l = writes.get(0).get(0);
-        assertThat(l.requestId()).isEqualTo("req-1");
-        assertThat(l.source()).isEqualTo("203.0.113.7");
-        assertThat(l.role()).isEqualTo("coach");
-        assertThat(l.actor()).isEqualTo("coach-1");
-        assertThat(l.ids()).isEqualTo(Map.of("studentId", Set.of("s1", "s2")));
-        assertThat(l.json()).isEqualTo("{\"time\":\"2026-11-17T12:00:00Z\",\"requestId\":\"req-1\",\"source\":\"203.0.113.7\","
+        AccessLog.Line line = writes.get(0).get(0);
+        assertThat(line.requestId()).isEqualTo("req-1");
+        assertThat(line.source()).isEqualTo("203.0.113.7");
+        assertThat(line.role()).isEqualTo("coach");
+        assertThat(line.actor()).isEqualTo("coach-1");
+        assertThat(line.ids()).isEqualTo(Map.of("studentId", Set.of("s1", "s2")));
+        assertThat(line.json()).isEqualTo("{\"time\":\"2026-11-17T12:00:00Z\",\"requestId\":\"req-1\",\"source\":\"203.0.113.7\","
                 + "\"role\":\"coach\",\"actor\":\"coach-1\",\"operation\":\"students\",\"ids\":{\"studentId\":[\"s1\",\"s2\"]},"
                 + "\"fields\":[\"studentName\"]}");
     }
@@ -86,7 +86,7 @@ class AccessLogTest {
         AccessLog.coachRead(COACH, "students", new AccessLog.Ids(), List.of());
         assertThat(writes).isEmpty();
         AccessLog.security("family", "family-1", "never-linked-book", new AccessLog.Ids().add("coachId", "c1"));
-        assertThat(writes).singleElement().satisfies(w -> assertThat(w.get(0).operation()).isEqualTo("security:never-linked-book"));
+        assertThat(writes).singleElement().satisfies(written -> assertThat(written.get(0).operation()).isEqualTo("security:never-linked-book"));
     }
 
     @Test
@@ -96,6 +96,6 @@ class AccessLogTest {
         Thread other = new Thread(() -> AccessLog.coachRead(COACH, "other", new AccessLog.Ids(), List.of("name")));
         other.start();
         other.join();
-        assertThat(writes).singleElement().satisfies(w -> assertThat(w.get(0).requestId()).isNull());
+        assertThat(writes).singleElement().satisfies(written -> assertThat(written.get(0).requestId()).isNull());
     }
 }

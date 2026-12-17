@@ -18,9 +18,10 @@ const VIEW: PaymentsDto = {
   choices: ['VENMO', 'OTHER'], currency: 'USD', thisYear: 2026,
 };
 
-function serve(onPost: (path: string, body: Record<string, unknown>) => Response = (_p, b) =>
-  new Response(JSON.stringify(row(b.startTime as string, b.studentId as string, { status: 'PAID', paidVia: (b.paidVia as PaymentRowDto['paidVia']) ?? null,
-    paidViaOther: (b.paidViaOther as string | null) ?? null })), { status: 200 })) {
+function serve(onPost: (path: string, body: Record<string, unknown>) => Response = (_path, body) =>
+  new Response(JSON.stringify(row(body.startTime as string, body.studentId as string, { status: 'PAID',
+    paidVia: (body.paidVia as PaymentRowDto['paidVia']) ?? null,
+    paidViaOther: (body.paidViaOther as string | null) ?? null })), { status: 200 })) {
   const posts: Array<{ path: string; body: Record<string, unknown> }> = [];
   vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
     if (init?.method === 'POST') {
@@ -65,7 +66,8 @@ test('Mark paid asks how they paid, from the coach’s types and Other, and says
   const ava = (await screen.findByText('Ava Park')).closest('tr')!;
   await userEvent.click(within(ava).getByRole('button', { name: 'Mark paid' }));
   const dialog = screen.getByRole('dialog', { name: 'Mark paid' });
-  expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual(['Venmo', 'Other', 'Cancel', 'Mark paid']);
+  expect(within(dialog).getAllByRole('button').map((button) => button.textContent))
+    .toEqual(['Venmo', 'Other', 'Cancel', 'Mark paid']);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Venmo' }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Mark paid' }));
   expect(await screen.findByText('Ava Park, Nov 16: marked paid by Venmo.')).toBeInTheDocument();
@@ -175,7 +177,7 @@ test('Undo on a payment that counted in a closed year asks first; other paid les
   await userEvent.click(within(ava).getByRole('button', { name: 'Undo' }));
   const dialog = screen.getByRole('dialog', { name: 'Undo a payment from 2025?' });
   expect(dialog).toHaveTextContent('2025 is closed, so its figures won’t change. Undoing this takes $45 off 2026’s figures, in this month.');
-  expect(within(dialog).getAllByRole('button').map((b) => b.textContent)).toEqual(['Cancel', 'Undo payment']);
+  expect(within(dialog).getAllByRole('button').map((button) => button.textContent)).toEqual(['Cancel', 'Undo payment']);
   await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
   expect(posts).toEqual([]);
   await userEvent.click(within(ava).getByRole('button', { name: 'Undo' }));
@@ -209,7 +211,7 @@ test('a lesson from before last year is view only: a paid one says so, an unpaid
   expect(within(ava).queryByRole('link')).not.toBeInTheDocument();              // …but can't be changed
 
   const jack = screen.getByText('Jack Park').closest('tr')!;
-  expect(within(jack).getAllByRole('button').map((b) => b.textContent)).toEqual(['Waive']);
+  expect(within(jack).getAllByRole('button').map((button) => button.textContent)).toEqual(['Waive']);
   expect(within(screen.getByText('Mia Rossi').closest('tr')!).getByText('Final')).toBeInTheDocument();
 
   const leo = screen.getByText('Leo Martin').closest('tr')!;                    // last year's lesson stays editable

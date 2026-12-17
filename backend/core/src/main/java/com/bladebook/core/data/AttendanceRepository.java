@@ -46,10 +46,10 @@ public final class AttendanceRepository {
                     .expressionAttributeValues(Map.of(":booked", FamilyItems.s(Seat.Status.BOOKED.name()), ":st", FamilyItems.s(outcome.name()),
                             ":at", FamilyItems.s(outcomeAt.toString()), ":now", FamilyItems.s(now.toString()))).build());
             return Capture.RECORDED;
-        } catch (ConditionalCheckFailedException e) {
-            Map<String, AttributeValue> m = db(ctx).getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
+        } catch (ConditionalCheckFailedException error) {
+            Map<String, AttributeValue> item = db(ctx).getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
                     .key(FamilyItems.key(ctx.partitionKey(), seatKey)).build()).item();
-            return m == null || m.isEmpty() ? Capture.GONE : Capture.ALREADY_RECORDED;
+            return item == null || item.isEmpty() ? Capture.GONE : Capture.ALREADY_RECORDED;
         }
     }
 
@@ -62,7 +62,7 @@ public final class AttendanceRepository {
                     .expressionAttributeValues(Map.of(":booked", FamilyItems.s("BOOKED"), ":in", FamilyItems.s("CHECKED_IN"),
                             ":no", FamilyItems.s("NO_SHOW"), ":st", FamilyItems.s(outcome.name()), ":now", FamilyItems.s(now.toString()))).build());
             return true;
-        } catch (ConditionalCheckFailedException e) {
+        } catch (ConditionalCheckFailedException error) {
             return false;
         }
     }
@@ -72,15 +72,15 @@ public final class AttendanceRepository {
         List<SeatOutcome> out = new ArrayList<>();
         Map<String, AttributeValue> start = null;
         do {
-            QueryResponse r = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
+            QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND SK BETWEEN :a AND :b")
                     .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()),
                             ":a", FamilyItems.s(SeatItems.SEAT + from), ":b", FamilyItems.s(SeatItems.SEAT + to + "#~")))
                     .exclusiveStartKey(start).build());
-            for (Map<String, AttributeValue> m : r.items()) {
-                out.add(new SeatOutcome(SeatItems.seat(m), m.containsKey("outcomeAt") ? Instant.parse(m.get("outcomeAt").s()) : null));
+            for (Map<String, AttributeValue> item : response.items()) {
+                out.add(new SeatOutcome(SeatItems.seat(item), item.containsKey("outcomeAt") ? Instant.parse(item.get("outcomeAt").s()) : null));
             }
-            start = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
         return out;
     }

@@ -56,7 +56,7 @@ public class FamilyController {
      */
     private FamilyResponse withShareCodes(ClientContext ctx, FamilyService.FamilyView view) {
         LocalEventDispatcher local = localEvents.getIfAvailable();
-        if (local == null || view.skaters().stream().allMatch(s -> s.shareCode() != null)) {
+        if (local == null || view.skaters().stream().allMatch(skater -> skater.shareCode() != null)) {
             return FamilyResponse.of(view);
         }
         local.skatersChanged(ctx);
@@ -67,9 +67,9 @@ public class FamilyController {
     @PutMapping("/api/client/me/contact")
     public FamilyResponse contact(@AuthenticationPrincipal Jwt jwt, @RequestBody ContactBody body) {
         ClientContext ctx = CurrentFamily.of(jwt);
-        FamilyResponse r = FamilyResponse.of(families.updateContact(ctx, body.firstName(), body.lastName(), body.phone()));
-        localEvents.ifAvailable(e -> e.familyChanged(ctx));
-        return r;
+        FamilyResponse response = FamilyResponse.of(families.updateContact(ctx, body.firstName(), body.lastName(), body.phone()));
+        localEvents.ifAvailable(dispatcher -> dispatcher.familyChanged(ctx));
+        return response;
     }
 
     /** Profile → Add a skater (A9; ADR-025 item k): waiting for each approved coach picked, or with none yet. */

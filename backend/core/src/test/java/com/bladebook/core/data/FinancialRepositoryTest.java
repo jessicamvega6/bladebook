@@ -82,11 +82,12 @@ class FinancialRepositoryTest {
 
     @Test
     void correctionsAreReadByWhenTheyWereMadeWithADaysMarginEachSide() {
-        FinancialRepository.Undone a = undone("2026-01-01T05:00:00Z", "SEAT#2025-12-01#06:00#s1");   // Dec 31 in Chicago
-        FinancialRepository.Undone b = undone("2026-03-10T15:00:00.123Z", "SEAT#2025-12-08#06:00#s1");
-        FinancialRepository.Undone c = undone("2027-02-10T15:00:00Z", "SEAT#2026-12-08#06:00#s1");
-        for (FinancialRepository.Undone u : List.of(a, b, c)) {
-            f.clients.forSetup().putItem(p -> p.tableName(f.table).item(FinancialRepository.correctionItem(dana, u)));
+        FinancialRepository.Undone newYearsEve = undone("2026-01-01T05:00:00Z", "SEAT#2025-12-01#06:00#s1");   // Dec 31 in Chicago
+        FinancialRepository.Undone march = undone("2026-03-10T15:00:00.123Z", "SEAT#2025-12-08#06:00#s1");
+        FinancialRepository.Undone nextYear = undone("2027-02-10T15:00:00Z", "SEAT#2026-12-08#06:00#s1");
+        for (FinancialRepository.Undone correction : List.of(newYearsEve, march, nextYear)) {
+            f.clients.forSetup().putItem(request -> request.tableName(f.table)
+                    .item(FinancialRepository.correctionItem(dana, correction)));
         }
         List<FinancialSummary.Correction> got = repo.corrections(dana, Instant.parse("2026-01-01T06:00:00Z"),
                 Instant.parse("2027-01-01T06:00:00Z"));
@@ -99,7 +100,7 @@ class FinancialRepositoryTest {
     }
 
     private static FinancialRepository.Undone undone(String at, String seatKey) {
-        String[] k = seatKey.split("#");
-        return new FinancialRepository.Undone(Instant.parse(at), seatKey, LocalDate.parse(k[1]), LocalTime.parse(k[2]), k[3], 4000, "USD", 2025);
+        String[] keyParts = seatKey.split("#");
+        return new FinancialRepository.Undone(Instant.parse(at), seatKey, LocalDate.parse(keyParts[1]), LocalTime.parse(keyParts[2]), keyParts[3], 4000, "USD", 2025);
     }
 }

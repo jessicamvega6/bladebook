@@ -37,8 +37,8 @@ class ShareCodeTest {
 
     @Test
     void twoDrawsDifferInTheRandomPart() {
-        Random r = new Random(7);
-        assertThat(ShareCode.generate("Mia Rossi", r)).isNotEqualTo(ShareCode.generate("Mia Rossi", r));
+        Random random = new Random(7);
+        assertThat(ShareCode.generate("Mia Rossi", random)).isNotEqualTo(ShareCode.generate("Mia Rossi", random));
     }
 
     @Test

@@ -261,18 +261,18 @@ export class AppStack extends Stack {
  * findings, with the reasons (ADR-032: every finding has a written reason).
  */
 function acknowledgeSiteUpload(stack: Stack, buckets: s3.IBucket[]): void {
-  const upload = stack.node.children.find((c) => c.node.id.startsWith('Custom::CDKBucketDeployment'));
+  const upload = stack.node.children.find((child) => child.node.id.startsWith('Custom::CDKBucketDeployment'));
   if (!upload) throw new Error('no site upload function: did BucketDeployment change?');
   const reason = 'CDK\'s BucketDeployment function, which copies the built website from CDK\'s asset bucket into the site '
     + 'bucket and clears CloudFront\'s copies (17c). Its role is written by CDK, limited to those two buckets and invalidations.';
   Validations.of(upload).acknowledge(
     { id: 'AwsSolutions-IAM4[Policy::arn:<AWS::Partition>:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole]', reason },
     ...['s3:Abort*', 's3:DeleteObject*', 's3:GetBucket*', 's3:GetObject*', 's3:List*']
-      .map((a) => ({ id: `AwsSolutions-IAM5[Action::${a}]`, reason })),
+      .map((action) => ({ id: `AwsSolutions-IAM5[Action::${action}]`, reason })),
     { id: 'AwsSolutions-IAM5[Resource::*]', reason: `${reason} CloudFront invalidations can't be limited to a distribution.` },
     { id: `AwsSolutions-IAM5[Resource::arn:<AWS::Partition>:s3:::cdk-hnb659fds-assets-${stack.account}-${stack.region}/*]`, reason },
-    ...buckets.map((b) => ({
-      id: `AwsSolutions-IAM5[Resource::<${stack.getLogicalId(b.node.defaultChild as CfnElement)}.Arn>/*]`, reason,
+    ...buckets.map((bucket) => ({
+      id: `AwsSolutions-IAM5[Resource::<${stack.getLogicalId(bucket.node.defaultChild as CfnElement)}.Arn>/*]`, reason,
     })),
     { id: 'AwsSolutions-L1', reason: 'CDK picks the upload function\'s runtime; it moves with aws-cdk-lib.' },
   );

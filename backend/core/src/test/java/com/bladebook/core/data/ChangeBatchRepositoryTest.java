@@ -19,21 +19,21 @@ class ChangeBatchRepositoryTest {
 
     @Test
     void theLatestScheduleChangeIsFoundAndACoachCancelIsnt() {
-        DynamoDbLocal.Fixture f = DynamoDbLocal.freshTable();
+        DynamoDbLocal.Fixture fixture = DynamoDbLocal.freshTable();
         AccessContext ctx = new AccessContext(UUID.randomUUID().toString());
-        ChangeBatchRepository repo = new ChangeBatchRepository(f.clients, f.table);
+        ChangeBatchRepository repo = new ChangeBatchRepository(fixture.clients, fixture.table);
         assertThat(repo.latest(ctx)).isEmpty();
 
         ChangeBatch older = batch(ChangeBatch.Source.DEFAULT, Instant.parse("2026-11-10T15:00:00Z"));
         ChangeBatch newer = batch(ChangeBatch.Source.DATE_OVERRIDE, Instant.parse("2026-11-11T15:00:00Z"));
         repo.begin(ctx, older);
         repo.begin(ctx, newer);
-        new CancellationRepository(f.clients, f.table).start(ctx, batch(ChangeBatch.Source.DAY, Instant.parse("2026-11-12T15:00:00Z")));
+        new CancellationRepository(fixture.clients, fixture.table).start(ctx, batch(ChangeBatch.Source.DAY, Instant.parse("2026-11-12T15:00:00Z")));
 
-        assertThat(repo.latest(ctx)).hasValueSatisfying(l -> {
-            assertThat(l.batch()).isEqualTo(newer);
-            assertThat(l.planStatus()).isEqualTo("WRITING");
-            assertThat(l.passed()).isEmpty();
+        assertThat(repo.latest(ctx)).hasValueSatisfying(latest -> {
+            assertThat(latest.batch()).isEqualTo(newer);
+            assertThat(latest.planStatus()).isEqualTo("WRITING");
+            assertThat(latest.passed()).isEmpty();
         });
         repo.finish(ctx, newer.executed(1, 1));
         assertThat(repo.latest(ctx).orElseThrow().batch().executionStatus()).isEqualTo(ChangeBatch.Execution.EXECUTED);

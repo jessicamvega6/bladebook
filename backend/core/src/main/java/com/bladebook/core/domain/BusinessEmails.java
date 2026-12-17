@@ -84,7 +84,8 @@ public final class BusinessEmails {
 
     /** The waiting address whose link went out last, if any: the one the "not working yet" banner names. */
     public Optional<String> newestPending() {
-        return pending.entrySet().stream().max(Comparator.comparing(e -> e.getValue().expiresAt())).map(Map.Entry::getKey);
+        return pending.entrySet().stream().max(Comparator.comparing(entry -> entry.getValue().expiresAt()))
+                .map(Map.Entry::getKey);
     }
 
     /** "Use a new address": the address waits for its link. Families keep the current address until then. */
@@ -96,9 +97,9 @@ public final class BusinessEmails {
             throw DomainException.invalid("address", "You can keep up to " + MAX_ADDRESSES
                     + " addresses besides your login email. Remove one first.");
         }
-        Map<String, Link> p = new LinkedHashMap<>(pending);
-        p.put(address, link);
-        return new BusinessEmails(login, current, confirmed, p);
+        Map<String, Link> waiting = new LinkedHashMap<>(pending);
+        waiting.put(address, link);
+        return new BusinessEmails(login, current, confirmed, waiting);
     }
 
     /** "Resend link": a new link replaces the old one, which stops working. */
@@ -107,14 +108,15 @@ public final class BusinessEmails {
         if (now.isBefore(pending.get(key).sentAt().plus(RESEND_WAIT))) {
             throw DomainException.conflict("We sent a link a moment ago. Check that inbox (and its spam folder), or try again in a minute.");
         }
-        Map<String, Link> p = new LinkedHashMap<>(pending);
-        p.put(key, link);
-        return new BusinessEmails(login, current, confirmed, p);
+        Map<String, Link> waiting = new LinkedHashMap<>(pending);
+        waiting.put(key, link);
+        return new BusinessEmails(login, current, confirmed, waiting);
     }
 
     /** The waiting address a token's hash is for, if its link still works. Changes nothing. */
     public Optional<String> find(String tokenHash, Instant now) {
-        return pending.entrySet().stream().filter(e -> e.getValue().matches(tokenHash) && !e.getValue().expired(now))
+        return pending.entrySet().stream()
+                .filter(entry -> entry.getValue().matches(tokenHash) && !entry.getValue().expired(now))
                 .map(Map.Entry::getKey).findFirst();
     }
 
@@ -124,11 +126,11 @@ public final class BusinessEmails {
      */
     public BusinessEmails confirm(String tokenHash, Instant now) {
         String address = find(tokenHash, now).orElseThrow(() -> DomainException.conflict(LINK_DOESNT_WORK));
-        Map<String, Link> p = new LinkedHashMap<>(pending);
-        p.remove(address);
-        List<String> c = new ArrayList<>(confirmed);
-        c.add(address);
-        return new BusinessEmails(login, address, c, p);
+        Map<String, Link> waiting = new LinkedHashMap<>(pending);
+        waiting.remove(address);
+        List<String> confirmedNow = new ArrayList<>(confirmed);
+        confirmedNow.add(address);
+        return new BusinessEmails(login, address, confirmedNow, waiting);
     }
 
     /** Picks a confirmed address, or the login email, as the business email. */
@@ -136,7 +138,7 @@ public final class BusinessEmails {
         if (ProfileRules.sameAddress(address, login)) {
             return new BusinessEmails(login, login, confirmed, pending);
         }
-        String key = confirmed.stream().filter(a -> ProfileRules.sameAddress(a, address)).findFirst()
+        String key = confirmed.stream().filter(listed -> ProfileRules.sameAddress(listed, address)).findFirst()
                 .orElseThrow(() -> DomainException.invalid("address", pendingKey(address).isPresent()
                         ? "Use the link we emailed to that address to confirm it first."
                         : "That address isn’t on your list."));
@@ -153,23 +155,24 @@ public final class BusinessEmails {
         }
         Optional<String> waiting = pendingKey(address);
         if (waiting.isPresent()) {
-            Map<String, Link> p = new LinkedHashMap<>(pending);
-            p.remove(waiting.get());
-            return new BusinessEmails(login, current, confirmed, p);
+            Map<String, Link> stillWaiting = new LinkedHashMap<>(pending);
+            stillWaiting.remove(waiting.get());
+            return new BusinessEmails(login, current, confirmed, stillWaiting);
         }
-        List<String> c = new ArrayList<>(confirmed);
-        if (!c.removeIf(a -> ProfileRules.sameAddress(a, address))) {
+        List<String> confirmedNow = new ArrayList<>(confirmed);
+        if (!confirmedNow.removeIf(listed -> ProfileRules.sameAddress(listed, address))) {
             throw DomainException.invalid("address", "That address isn’t on your list.");
         }
-        return new BusinessEmails(login, current, c, pending);
+        return new BusinessEmails(login, current, confirmedNow, pending);
     }
 
     private boolean onList(String address) {
-        return ProfileRules.sameAddress(address, login) || confirmed.stream().anyMatch(a -> ProfileRules.sameAddress(a, address))
+        return ProfileRules.sameAddress(address, login)
+                || confirmed.stream().anyMatch(listed -> ProfileRules.sameAddress(listed, address))
                 || pendingKey(address).isPresent();
     }
 
     private Optional<String> pendingKey(String address) {
-        return pending.keySet().stream().filter(a -> ProfileRules.sameAddress(a, address)).findFirst();
+        return pending.keySet().stream().filter(listed -> ProfileRules.sameAddress(listed, address)).findFirst();
     }
 }

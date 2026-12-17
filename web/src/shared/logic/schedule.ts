@@ -42,22 +42,27 @@ export interface Block {
 
 // ------------------------------------------------------------------ times
 
-export const toMinutes = (t: string): number => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-export const toTime = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+export const toMinutes = (time: string): number => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+export const toTime = (minutes: number): string =>
+  `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
 /** Every quarter hour from 12:00 AM to 11:45 PM (ADR-MASTER section 6). */
-export const QUARTER_HOURS: string[] = Array.from({ length: 96 }, (_, i) => toTime(i * 15));
+export const QUARTER_HOURS: string[] = Array.from({ length: 96 }, (_, quarter) => toTime(quarter * 15));
 
-const hour12 = (m: number) => { const h = Math.floor(m / 60) % 12; return h === 0 ? 12 : h; };
-const meridiem = (m: number) => (m < 720 ? 'AM' : 'PM');
-const clock = (m: number) => (m % 60 === 0 ? `${hour12(m)}` : `${hour12(m)}:${String(m % 60).padStart(2, '0')}`);
+const hour12 = (minutes: number) => { const hour = Math.floor(minutes / 60) % 12; return hour === 0 ? 12 : hour; };
+const meridiem = (minutes: number) => (minutes < 720 ? 'AM' : 'PM');
+const clock = (minutes: number) =>
+  (minutes % 60 === 0 ? `${hour12(minutes)}` : `${hour12(minutes)}:${String(minutes % 60).padStart(2, '0')}`);
 
 /** "6:30 AM". */
-export const formatTime = (t: string): string => { const m = toMinutes(t); return `${hour12(m)}:${String(m % 60).padStart(2, '0')} ${meridiem(m)}`; };
+export const formatTime = (time: string): string => {
+  const minutes = toMinutes(time);
+  return `${hour12(minutes)}:${String(minutes % 60).padStart(2, '0')} ${meridiem(minutes)}`;
+};
 
 /** "6–11:30 AM", "10 AM–5 PM": the first meridiem is dropped when both match. */
-export function range(a: string, b: string): string {
-  const ma = toMinutes(a), mb = toMinutes(b);
+export function range(start: string, end: string): string {
+  const ma = toMinutes(start), mb = toMinutes(end);
   return meridiem(ma) === meridiem(mb)
     ? `${clock(ma)}–${clock(mb)} ${meridiem(mb)}`
     : `${clock(ma)} ${meridiem(ma)}–${clock(mb)} ${meridiem(mb)}`;
@@ -71,96 +76,112 @@ export function slots(start: string | null, end: string | null, minutes: number 
   const len = minutes && minutes > 0 ? minutes : 30;
   const to = toMinutes(end ?? DEFAULT_END);
   const out: string[] = [];
-  for (let t = toMinutes(start); t + len <= to; t += len) out.push(toTime(t));
+  for (let slotStart = toMinutes(start); slotStart + len <= to; slotStart += len) out.push(toTime(slotStart));
   return out;
 }
 
-const effectiveEnd = (t: Template) => t.endTime ?? DEFAULT_END;
-const templateSlots = (t: Template) => slots(t.startTime, effectiveEnd(t), t.lessonMinutes);
-export const isOff = (t: Template, day: number, slot: string) => (t.off[String(day)] ?? []).includes(slot);
+const effectiveEnd = (template: Template) => template.endTime ?? DEFAULT_END;
+const templateSlots = (template: Template) => slots(template.startTime, effectiveEnd(template), template.lessonMinutes);
+export const isOff = (template: Template, day: number, slot: string) => (template.off[String(day)] ?? []).includes(slot);
 
 /** Contiguous runs of the slots left on, as [start, end] minutes. */
-function runs(t: Template, day: number): Array<[number, number]> {
-  const len = t.lessonMinutes ?? 30;
+function runs(template: Template, day: number): Array<[number, number]> {
+  const len = template.lessonMinutes ?? 30;
   const out: Array<[number, number]> = [];
   let cur: [number, number] | null = null;
-  for (const s of templateSlots(t)) {
-    if (isOff(t, day, s)) { cur = null; continue; }
-    const m = toMinutes(s);
-    if (cur && cur[1] === m) cur[1] = m + len;
-    else { cur = [m, m + len]; out.push(cur); }
+  for (const slot of templateSlots(template)) {
+    if (isOff(template, day, slot)) { cur = null; continue; }
+    const slotStart = toMinutes(slot);
+    if (cur && cur[1] === slotStart) cur[1] = slotStart + len;
+    else { cur = [slotStart, slotStart + len]; out.push(cur); }
   }
   return out;
 }
 
-function timesValid(t: Template): boolean {
-  if (!t.startTime || t.lessonMinutes == null || !(LESSON_LENGTHS as readonly number[]).includes(t.lessonMinutes)) return false;
-  if (t.endTime && toMinutes(t.endTime) <= toMinutes(t.startTime)) return false;
-  return templateSlots(t).length > 0;
+function timesValid(template: Template): boolean {
+  if (!template.startTime || template.lessonMinutes == null) return false;
+  if (!(LESSON_LENGTHS as readonly number[]).includes(template.lessonMinutes)) return false;
+  if (template.endTime && toMinutes(template.endTime) <= toMinutes(template.startTime)) return false;
+  return templateSlots(template).length > 0;
 }
 
 /** Each day's stored blocks: one per contiguous run of slots left on (ADR-008 d4). */
 export function templateBlocks(templates: Template[]): Record<string, Block[]> {
   const out: Record<string, Block[]> = {};
-  for (const t of templates) {
-    if (!timesValid(t)) continue;
-    for (const d of t.days) {
-      for (const [s, e] of runs(t, d)) (out[String(d)] ??= []).push({ seq: t.seq, startTime: toTime(s), endTime: toTime(e) });
+  for (const template of templates) {
+    if (!timesValid(template)) continue;
+    for (const day of template.days) {
+      for (const [runStart, runEnd] of runs(template, day)) {
+        (out[String(day)] ??= []).push({ seq: template.seq, startTime: toTime(runStart), endTime: toTime(runEnd) });
+      }
     }
   }
-  for (const k of Object.keys(out)) out[k].sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
+  for (const day of Object.keys(out)) out[day].sort((left, right) => toMinutes(left.startTime) - toMinutes(right.startTime));
   return out;
 }
 
 /** How many lessons a template makes on a day. */
-export const lessonsOn = (t: Template, day: number): number =>
-  timesValid(t) && t.days.includes(day) ? templateSlots(t).filter((s) => !isOff(t, day, s)).length : 0;
+export const lessonsOn = (template: Template, day: number): number =>
+  timesValid(template) && template.days.includes(day)
+    ? templateSlots(template).filter((slot) => !isOff(template, day, slot)).length
+    : 0;
 
 // ------------------------------------------------------------- validation
 
-export const label = (t: Template): string => (t.name.trim() ? t.name.trim() : `Block ${t.seq}`);
+export const label = (template: Template): string => (template.name.trim() ? template.name.trim() : `Block ${template.seq}`);
 
 /** Everything that stops a save, worded as the server words it. Empty means it can be saved. */
 export function problems(templates: Template[]): string[] {
   if (!templates.length) return ['Add at least one block.'];
   const out: string[] = [];
   const seqs = new Set<number>();
-  for (const t of templates) {
-    if (t.seq <= 0 || seqs.has(t.seq)) { out.push('Two blocks have the same number. Reload the page and try again.'); break; }
-    seqs.add(t.seq);
+  for (const template of templates) {
+    if (template.seq <= 0 || seqs.has(template.seq)) {
+      out.push('Two blocks have the same number. Reload the page and try again.');
+      break;
+    }
+    seqs.add(template.seq);
   }
-  for (const t of templates) {
-    const l = label(t);
-    const name = t.name.trim();
+  for (const template of templates) {
+    const labelText = label(template);
+    const name = template.name.trim();
     if (name.length > MAX_NAME) out.push(`A block name can be up to ${MAX_NAME} characters.`);
     else if (/[\u0000-\u001f\u007f-\u009f]/.test(name)) out.push('A block name has a character it can’t hold.');
-    const lengthOk = t.lessonMinutes != null && (LESSON_LENGTHS as readonly number[]).includes(t.lessonMinutes);
-    if (!t.startTime) out.push(`${l} needs a start time.`);
-    if (!lengthOk) out.push(`${l} needs a lesson length.`);
-    if (t.startTime && lengthOk) {
-      if (!t.endTime && toMinutes(t.startTime) >= toMinutes(DEFAULT_END)) out.push(`${l} needs an end time.`);
-      else if (t.endTime && toMinutes(t.endTime) <= toMinutes(t.startTime)) out.push(`${l} ends before it starts.`);
-      else if (!templateSlots(t).length) out.push(`${l} is too short for one ${t.lessonMinutes}-minute lesson.`);
+    const lengthOk = template.lessonMinutes != null
+      && (LESSON_LENGTHS as readonly number[]).includes(template.lessonMinutes);
+    if (!template.startTime) out.push(`${labelText} needs a start time.`);
+    if (!lengthOk) out.push(`${labelText} needs a lesson length.`);
+    if (template.startTime && lengthOk) {
+      if (!template.endTime && toMinutes(template.startTime) >= toMinutes(DEFAULT_END)) {
+        out.push(`${labelText} needs an end time.`);
+      } else if (template.endTime && toMinutes(template.endTime) <= toMinutes(template.startTime)) {
+        out.push(`${labelText} ends before it starts.`);
+      } else if (!templateSlots(template).length) {
+        out.push(`${labelText} is too short for one ${template.lessonMinutes}-minute lesson.`);
+      }
     }
-    if (!t.days.length) out.push(`${l} has no days selected. Pick at least one day.`);
-    if (t.priceMinor == null || t.priceMinor < 0) out.push(`${l} needs a price.`);
-    else if (t.priceMinor > MAX_PRICE_MINOR) out.push(`${l}’s price must be under $10,000.`);
-    if (t.maxSkaters == null || t.maxSkaters < 1 || t.maxSkaters > MAX_SKATERS) out.push(`${l} can have 1 or ${MAX_SKATERS} skaters per lesson.`);
-    if (!t.iceType) out.push(`${l} has no ice type. Pick one.`);
-    if (timesValid(t) && t.days.length && t.days.every((d) => runs(t, d).length === 0)) {
-      out.push(`Every time in ${l} is switched off. Switch some back on, or delete the block.`);
+    if (!template.days.length) out.push(`${labelText} has no days selected. Pick at least one day.`);
+    if (template.priceMinor == null || template.priceMinor < 0) out.push(`${labelText} needs a price.`);
+    else if (template.priceMinor > MAX_PRICE_MINOR) out.push(`${labelText}’s price must be under $10,000.`);
+    if (template.maxSkaters == null || template.maxSkaters < 1 || template.maxSkaters > MAX_SKATERS) {
+      out.push(`${labelText} can have 1 or ${MAX_SKATERS} skaters per lesson.`);
+    }
+    if (!template.iceType) out.push(`${labelText} has no ice type. Pick one.`);
+    if (timesValid(template) && template.days.length && template.days.every((day) => runs(template, day).length === 0)) {
+      out.push(`Every time in ${labelText} is switched off. Switch some back on, or delete the block.`);
     }
   }
   for (let day = 0; day < 7; day++) {
-    for (let i = 0; i < templates.length; i++) {
-      const a = templates[i];
-      if (!timesValid(a) || !a.days.includes(day)) continue;
-      for (let j = i + 1; j < templates.length; j++) {
-        const b = templates[j];
-        if (!timesValid(b) || !b.days.includes(day)) continue;
-        const clash = runs(a, day).some(([as, ae]) => runs(b, day).some(([bs, be]) => as < be && bs < ae));
+    for (let index = 0; index < templates.length; index++) {
+      const first = templates[index];
+      if (!timesValid(first) || !first.days.includes(day)) continue;
+      for (let otherIndex = index + 1; otherIndex < templates.length; otherIndex++) {
+        const second = templates[otherIndex];
+        if (!timesValid(second) || !second.days.includes(day)) continue;
+        const clash = runs(first, day).some(([as, ae]) => runs(second, day).some(([bs, be]) => as < be && bs < ae));
         if (clash) {
-          out.push(`${DAYS_LONG[day]}: ${label(a)} (${range(a.startTime!, effectiveEnd(a))}) and ${label(b)} (${range(b.startTime!, effectiveEnd(b))}) overlap in time.`);
+          out.push(`${DAYS_LONG[day]}: ${label(first)} (${range(first.startTime!, effectiveEnd(first))}) and `
+            + `${label(second)} (${range(second.startTime!, effectiveEnd(second))}) overlap in time.`);
         }
       }
     }
@@ -169,7 +190,8 @@ export function problems(templates: Template[]): string[] {
 }
 
 /** One above the highest seq: numbers are never reused or renumbered (ADR-008 d2a). */
-export const nextSeq = (templates: Template[]): number => templates.reduce((m, t) => Math.max(m, t.seq), 0) + 1;
+export const nextSeq = (templates: Template[]): number =>
+  templates.reduce((highest, template) => Math.max(highest, template.seq), 0) + 1;
 
 // ------------------------------------------------------------------ money
 
@@ -181,18 +203,18 @@ export function formatMoney(minor: number): string {
 
 /** A typed price in cents; null when blank; undefined when it can't be read. */
 export function parseMoney(typed: string): number | null | undefined {
-  const s = typed.trim().replace(/^\$/, '').replace(/,/g, '');
-  if (!s) return null;
-  const m = /^(\d{1,6})(?:\.(\d{1,2}))?$/.exec(s);
-  if (!m) return undefined;
-  return Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
+  const cleaned = typed.trim().replace(/^\$/, '').replace(/,/g, '');
+  if (!cleaned) return null;
+  const match = /^(\d{1,6})(?:\.(\d{1,2}))?$/.exec(cleaned);
+  if (!match) return undefined;
+  return Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
 }
 
 /** The odd-cents warning (ADR-031 d13): shown when a shared lesson's price doesn't split evenly. */
 export function oddCentsWarning(priceMinor: number | null, maxSkaters: number | null): string | null {
   if (priceMinor == null || !maxSkaters || maxSkaters < 2 || priceMinor % maxSkaters === 0) return null;
   const base = Math.floor(priceMinor / maxSkaters), extra = priceMinor % maxSkaters;
-  const shares = Array.from({ length: maxSkaters }, (_, i) => formatMoney(base + (i < extra ? 1 : 0)));
+  const shares = Array.from({ length: maxSkaters }, (_, index) => formatMoney(base + (index < extra ? 1 : 0)));
   const list = shares.length === 2 ? `${shares[0]} and ${shares[1]}` : `${shares.slice(0, -1).join(', ')} and ${shares[shares.length - 1]}`;
   const who = extra === 1 ? 'One family' : `${extra} families`;
   return `Split ${maxSkaters} ways, ${formatMoney(priceMinor)} is ${list}. ${who} will pay a cent more.`;
@@ -201,21 +223,35 @@ export function oddCentsWarning(priceMinor: number | null, maxSkaters: number | 
 // ------------------------------------------------------------------ dates
 
 /** Plain calendar dates as "YYYY-MM-DD", with no time zone in them. */
-const parse = (iso: string) => { const [y, m, d] = iso.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
+const parse = (iso: string) => {
+  const [year, month, day] = iso.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day));
+};
 const iso = (dt: Date) => dt.toISOString().slice(0, 10);
 
-export const addDays = (date: string, n: number): string => { const d = parse(date); d.setUTCDate(d.getUTCDate() + n); return iso(d); };
+export const addDays = (date: string, days: number): string => {
+  const day = parse(date);
+  day.setUTCDate(day.getUTCDate() + days);
+  return iso(day);
+};
 export const dayOfWeek = (date: string): number => parse(date).getUTCDay();
 /** The Sunday that starts the date's Sunday–Saturday week. */
 export const weekStart = (date: string): string => addDays(date, -dayOfWeek(date));
 export const monthStart = (date: string): string => `${date.slice(0, 8)}01`;
-export const addMonths = (first: string, n: number): string => { const d = parse(first); d.setUTCMonth(d.getUTCMonth() + n, 1); return iso(d); };
+export const addMonths = (first: string, months: number): string => {
+  const day = parse(first);
+  day.setUTCMonth(day.getUTCMonth() + months, 1);
+  return iso(day);
+};
 export const monthEnd = (first: string): string => addDays(addMonths(first, 1), -1);
 
 /** "Nov 8". */
-export const shortDate = (date: string): string => { const d = parse(date); return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`; };
+export const shortDate = (date: string): string => { const day = parse(date); return `${MONTHS[day.getUTCMonth()]} ${day.getUTCDate()}`; };
 /** "Monday, November 9". */
-export const longDate = (date: string): string => { const d = parse(date); return `${DAYS_LONG[d.getUTCDay()]}, ${MONTHS_LONG[d.getUTCMonth()]} ${d.getUTCDate()}`; };
+export const longDate = (date: string): string => {
+  const day = parse(date);
+  return `${DAYS_LONG[day.getUTCDay()]}, ${MONTHS_LONG[day.getUTCMonth()]} ${day.getUTCDate()}`;
+};
 
 /** Today's date in the coach's time zone, never the browser's. */
 export function todayIn(timeZone: string, now: Date = new Date()): string {
@@ -229,29 +265,31 @@ export const MAX_SPECIAL_DAYS = 31;
 export const MAX_TIME_OFF_DAYS = 366;
 
 /** Every date from {@code a} to {@code b} inclusive, at most {@code max}. */
-export function datesBetween(a: string, b: string, max = MAX_TIME_OFF_DAYS + 1): string[] {
+export function datesBetween(from: string, to: string, max = MAX_TIME_OFF_DAYS + 1): string[] {
   const out: string[] = [];
-  if (!a || !b || b < a) return out;
-  for (let d = a; d <= b && out.length < max; d = addDays(d, 1)) out.push(d);
+  if (!from || !to || to < from) return out;
+  for (let day = from; day <= to && out.length < max; day = addDays(day, 1)) out.push(day);
   return out;
 }
 
 /** "Dec 21", "Dec 21 – 27", "Nov 30 – Dec 4": the design's date ranges. */
-export function dateRange(a: string, b: string): string {
-  if (a === b) return shortDate(a);
-  return a.slice(0, 7) === b.slice(0, 7) ? `${shortDate(a)} – ${Number(b.slice(8))}` : `${shortDate(a)} – ${shortDate(b)}`;
+export function dateRange(from: string, to: string): string {
+  if (from === to) return shortDate(from);
+  return from.slice(0, 7) === to.slice(0, 7)
+    ? `${shortDate(from)} – ${Number(to.slice(8))}`
+    : `${shortDate(from)} – ${shortDate(to)}`;
 }
 
 /** A special schedule's block on one date: the weekday's rules with that date's times off ({@code off} is keyed by date). */
-export const forDate = (t: Template, date: string): Template => {
+export const forDate = (template: Template, date: string): Template => {
   const dow = dayOfWeek(date);
-  return { ...t, days: [dow], off: { [String(dow)]: t.off[date] ?? [] } };
+  return { ...template, days: [dow], off: { [String(dow)]: template.off[date] ?? [] } };
 };
 
 /** A special schedule's block checks: the weekly ones, on one day standing for every date, worded for dates. */
 export function specialProblems(templates: Template[]): string[] {
-  return problems(templates.map((t) => ({ ...t, days: [1], off: {} })))
-    .map((p) => (p.startsWith('Monday: ') ? `On these dates, ${p.slice('Monday: '.length)}` : p));
+  return problems(templates.map((template) => ({ ...template, days: [1], off: {} })))
+    .map((problem) => (problem.startsWith('Monday: ') ? `On these dates, ${problem.slice('Monday: '.length)}` : problem));
 }
 
 export interface TempSummary { tempId: string; kind: 'TIME_OFF' | 'SPECIAL'; displayName: string; startDate: string; endDate: string }
@@ -261,20 +299,21 @@ export interface TempSummary { tempId: string; kind: 'TIME_OFF' | 'SPECIAL'; dis
 export const timeOffStarted = (savedStart: string | null, today: string): boolean => !!savedStart && savedStart <= today;
 export const TIME_OFF_STARTED = 'This time off has already started, so its first day stays.';
 
-/** The dates from today on that are in range a but not in range b, as [first, last] runs (design: onlyIn()). */
-export function onlyIn(a: { sd: string; ed: string }, b: { sd: string; ed: string }, today: string): Array<[string, string]> {
+/** The dates from today on that are in range `included` but not in range `excluded`, as [first, last] runs (design: onlyIn()). */
+export function onlyIn(included: { sd: string; ed: string }, excluded: { sd: string; ed: string }, today: string):
+  Array<[string, string]> {
   const out: Array<[string, string]> = [];
   let run: [string, string] | null = null;
-  for (const d of datesBetween(a.sd, a.ed)) {
-    if (d >= today && (d < b.sd || d > b.ed)) {
-      if (run) run[1] = d; else out.push(run = [d, d]);
+  for (const day of datesBetween(included.sd, included.ed)) {
+    if (day >= today && (day < excluded.sd || day > excluded.ed)) {
+      if (run) run[1] = day; else out.push(run = [day, day]);
     } else run = null;
   }
   return out;
 }
 
 /** "Nov 20 and Nov 27 – 28". */
-export const runsText = (runs: Array<[string, string]>): string => runs.map(([x, y]) => dateRange(x, y)).join(' and ');
+export const runsText = (runs: Array<[string, string]>): string => runs.map(([from, to]) => dateRange(from, to)).join(' and ');
 
 export function tempProblems(kind: TempSummary['kind'], name: string, sd: string, ed: string, others: TempSummary[], today: string,
   self: string | null, savedStart: string | null): string[] {
@@ -290,11 +329,12 @@ export function tempProblems(kind: TempSummary['kind'], name: string, sd: string
   const days = datesBetween(sd, ed).length;
   if (off && days > MAX_TIME_OFF_DAYS) out.push(`Time off can be at most ${MAX_TIME_OFF_DAYS} days. Add another for the rest.`);
   else if (!off && days > MAX_SPECIAL_DAYS) out.push(`A special schedule can be at most ${MAX_SPECIAL_DAYS} days.`);
-  for (const o of others) {
-    if (o.tempId === self) continue;
-    const s = sd > o.startDate ? sd : o.startDate, e = ed < o.endDate ? ed : o.endDate;
-    if (s <= e) {
-      out.push(`These dates overlap ${o.displayName} (${dateRange(o.startDate, o.endDate)}) on ${dateRange(s, e)}. Edit ${o.displayName} to change those days, or choose dates outside it.`);
+  for (const other of others) {
+    if (other.tempId === self) continue;
+    const overlapStart = sd > other.startDate ? sd : other.startDate, overlapEnd = ed < other.endDate ? ed : other.endDate;
+    if (overlapStart <= overlapEnd) {
+      out.push(`These dates overlap ${other.displayName} (${dateRange(other.startDate, other.endDate)}) on `
+        + `${dateRange(overlapStart, overlapEnd)}. Edit ${other.displayName} to change those days, or choose dates outside it.`);
     }
   }
   return out;

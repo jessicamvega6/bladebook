@@ -149,30 +149,30 @@ public final class CoachProfileService {
      *
      * @param loginEmail from the verified token, never the request body
      */
-    public CoachProfile completeSignup(AccessContext ctx, String loginEmail, BusinessDetails d) {
+    public CoachProfile completeSignup(AccessContext ctx, String loginEmail, BusinessDetails details) {
         String login = ProfileRules.email("loginEmail", loginEmail);
-        boolean useLogin = d.useLoginEmail || ProfileRules.sameAddress(d.businessEmail, login);
-        String pending = useLogin ? null : ProfileRules.email("businessEmail", d.businessEmail);
+        boolean useLogin = details.useLoginEmail || ProfileRules.sameAddress(details.businessEmail, login);
+        String pending = useLogin ? null : ProfileRules.email("businessEmail", details.businessEmail);
         String token = pending == null ? null : mail.tokens().get();
 
-        CoachProfile.Builder b = CoachProfile.builder()
+        CoachProfile.Builder builder = CoachProfile.builder()
                 .coachId(ctx.coachId())
-                .firstName(ProfileRules.name("firstName", d.firstName))
-                .lastName(ProfileRules.name("lastName", d.lastName))
+                .firstName(ProfileRules.name("firstName", details.firstName))
+                .lastName(ProfileRules.name("lastName", details.lastName))
                 .loginEmail(login)
                 .businessEmail(useLogin ? login : null)
                 .pendingBusinessEmails(pending == null ? Map.of()
                         : Map.of(pending, BusinessEmails.Link.sentAt(LinkToken.hash(token), mail.clock().instant())))
-                .phone(ProfileRules.coachPhone(d.phone))
-                .coachTimezone(ProfileRules.timezone(d.coachTimezone))
-                .currency(ProfileRules.currency(d.currency))
-                .paymentInstructions(ProfileRules.instructions(d.payments.instructions))
-                .payments(PaymentTypes.of(d.payments.switchedOn, d.payments.handles));
+                .phone(ProfileRules.coachPhone(details.phone))
+                .coachTimezone(ProfileRules.timezone(details.coachTimezone))
+                .currency(ProfileRules.currency(details.currency))
+                .paymentInstructions(ProfileRules.instructions(details.payments.instructions))
+                .payments(PaymentTypes.of(details.payments.switchedOn, details.payments.handles));
 
         CoachProfile created = withFreshCode(code -> {
-            CoachProfile p = b.coachCode(code).build();
-            repo.create(ctx, p);
-            return p;
+            CoachProfile profile = builder.coachCode(code).build();
+            repo.create(ctx, profile);
+            return profile;
         }, null);
         if (pending != null) {
             sendLink(created, pending, token);
@@ -182,21 +182,21 @@ public final class CoachProfileService {
 
     // ---------------------------------------------------------------- profile
 
-    public CoachProfile updateDetails(AccessContext ctx, Details d) {
+    public CoachProfile updateDetails(AccessContext ctx, Details details) {
         CoachProfile current = profile(ctx);
         CoachProfile next = current.toBuilder()
-                .firstName(ProfileRules.name("firstName", d.firstName))
-                .lastName(ProfileRules.name("lastName", d.lastName))
-                .phone(ProfileRules.coachPhone(d.phone))
-                .coachTimezone(ProfileRules.timezone(d.coachTimezone))
+                .firstName(ProfileRules.name("firstName", details.firstName))
+                .lastName(ProfileRules.name("lastName", details.lastName))
+                .phone(ProfileRules.coachPhone(details.phone))
+                .coachTimezone(ProfileRules.timezone(details.coachTimezone))
                 .build();
         repo.updateDetails(ctx, next);
         return next;
     }
 
-    public CoachProfile updatePayments(AccessContext ctx, Payments p) {
-        String instructions = ProfileRules.instructions(p.instructions);
-        PaymentTypes payments = PaymentTypes.of(p.switchedOn, p.handles);
+    public CoachProfile updatePayments(AccessContext ctx, Payments request) {
+        String instructions = ProfileRules.instructions(request.instructions);
+        PaymentTypes payments = PaymentTypes.of(request.switchedOn, request.handles);
         CoachProfile current = profile(ctx);
         repo.updatePayments(ctx, instructions, payments);
         return current.toBuilder().paymentInstructions(instructions).payments(payments).build();
@@ -235,15 +235,17 @@ public final class CoachProfileService {
      * the current one until it's confirmed (ADR-016, amended 2026-10-13).
      */
     public CoachProfile addBusinessEmail(AccessContext ctx, String address, String replaces) {
-        String a = ProfileRules.email("address", address);
+        String checkedAddress = ProfileRules.email("address", address);
         CoachProfile current = profile(ctx);
         BusinessEmails list = current.businessEmails();
-        if (replaces != null && !replaces.isBlank() && list.pending().keySet().stream().anyMatch(k -> ProfileRules.sameAddress(k, replaces))) {
+        if (replaces != null && !replaces.isBlank() && list.pending().keySet().stream()
+                .anyMatch(pendingAddress -> ProfileRules.sameAddress(pendingAddress, replaces))) {
             list = list.remove(replaces);
         }
         String token = mail.tokens().get();
-        CoachProfile next = save(ctx, current, list.add(a, BusinessEmails.Link.sentAt(LinkToken.hash(token), mail.clock().instant())));
-        sendLink(next, a, token);
+        CoachProfile next = save(ctx, current,
+                list.add(checkedAddress, BusinessEmails.Link.sentAt(LinkToken.hash(token), mail.clock().instant())));
+        sendLink(next, checkedAddress, token);
         return next;
     }
 
@@ -254,7 +256,8 @@ public final class CoachProfileService {
         Instant now = mail.clock().instant();
         BusinessEmails next = current.businessEmails().resend(address, BusinessEmails.Link.sentAt(LinkToken.hash(token), now), now);
         CoachProfile saved = save(ctx, current, next);
-        String key = next.pending().keySet().stream().filter(k -> ProfileRules.sameAddress(k, address)).findFirst().orElseThrow();
+        String key = next.pending().keySet().stream()
+                .filter(pendingAddress -> ProfileRules.sameAddress(pendingAddress, address)).findFirst().orElseThrow();
         sendLink(saved, key, token);
         return saved;
     }
@@ -313,14 +316,15 @@ public final class CoachProfileService {
      * the code the coach has already seen; only a clash gives them a new one.
      */
     private CoachProfile save(AccessContext ctx, CoachProfile current, BusinessEmails list) {
-        CoachProfile.Builder b = current.toBuilder().businessEmails(list).businessEmailsVersion(current.businessEmailsVersion() + 1);
+        CoachProfile.Builder builder = current.toBuilder().businessEmails(list)
+                .businessEmailsVersion(current.businessEmailsVersion() + 1);
         try {
-            CoachProfile next = b.build();
+            CoachProfile next = builder.build();
             repo.saveBusinessEmails(ctx, current, next);
             return next;
         } catch (CodeTakenException taken) {
             return withFreshCode(code -> {
-                CoachProfile next = b.coachCode(code).build();
+                CoachProfile next = builder.coachCode(code).build();
                 repo.saveBusinessEmails(ctx, current, next);
                 return next;
             }, current.coachCode());
@@ -341,8 +345,8 @@ public final class CoachProfileService {
         data.put("expiresAt", EmailFormat.dateTime(link.expiresAt(), coach.coachTimezone()));
         try {
             mail.mailer().send(new Email("business-email-confirmation", address, "BladeBook", null, data));
-        } catch (RuntimeException e) {
-            LOG.log(Level.WARNING, "email not accepted: business-email-confirmation", e);
+        } catch (RuntimeException error) {
+            LOG.log(Level.WARNING, "email not accepted: business-email-confirmation", error);
             throw DomainException.conflict("We saved the address but couldn’t send its email. Try Resend link in a minute.");
         }
     }

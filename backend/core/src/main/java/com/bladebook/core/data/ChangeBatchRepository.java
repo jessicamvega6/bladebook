@@ -57,19 +57,19 @@ public final class ChangeBatchRepository {
     }
 
     public void begin(AccessContext ctx, ChangeBatch planned) {
-        db(ctx).putItem(b -> b.tableName(table).item(CancellationItems.header(ctx.coachId(), planned, "WRITING"))
+        db(ctx).putItem(request -> request.tableName(table).item(CancellationItems.header(ctx.coachId(), planned, "WRITING"))
                 .conditionExpression("attribute_not_exists(SK)"));
     }
 
     /** Every line, {@code PLANNED}; then the header {@code COMPLETE}: nothing is carried out before that. */
     public void plan(AccessContext ctx, ChangeBatch batch, List<CancellationLine> cancels, List<RepriceLine> reprices) {
         List<Map<String, AttributeValue>> items = new ArrayList<>();
-        cancels.forEach(l -> items.add(CancellationItems.line(ctx.coachId(), l)));
-        reprices.forEach(l -> items.add(CancellationItems.reprice(ctx.coachId(), l)));
+        cancels.forEach(line -> items.add(CancellationItems.line(ctx.coachId(), line)));
+        reprices.forEach(line -> items.add(CancellationItems.reprice(ctx.coachId(), line)));
         for (Map<String, AttributeValue> item : items) {
-            db(ctx).putItem(b -> b.tableName(table).item(item));
+            db(ctx).putItem(request -> request.tableName(table).item(item));
         }
-        db(ctx).putItem(b -> b.tableName(table).item(CancellationItems.header(ctx.coachId(), batch, "COMPLETE")));
+        db(ctx).putItem(request -> request.tableName(table).item(CancellationItems.header(ctx.coachId(), batch, "COMPLETE")));
     }
 
     /**
@@ -80,25 +80,25 @@ public final class ChangeBatchRepository {
      */
     public boolean cancel(AccessContext ctx, LessonTime time, List<Seat> seats, LessonTime replacement, List<String> lineKeys, Instant now) {
         List<TransactWriteItem> items = new ArrayList<>();
-        for (Seat s : seats) {
+        for (Seat seat : seats) {
             items.add(TransactWriteItem.builder().delete(Delete.builder().tableName(table)
-                    .key(FamilyItems.key("COACH#" + ctx.coachId(), s.key()))
+                    .key(FamilyItems.key("COACH#" + ctx.coachId(), seat.key()))
                     .conditionExpression("seatStatus = :st AND seatStatus IN (:booked, :invited) AND joinedAt = :j AND startsAtUtc > :now")
-                    .expressionAttributeValues(Map.of(":st", FamilyItems.s(s.seatStatus().name()), ":j", FamilyItems.s(s.joinedAt().toString()),
+                    .expressionAttributeValues(Map.of(":st", FamilyItems.s(seat.seatStatus().name()), ":j", FamilyItems.s(seat.joinedAt().toString()),
                             ":booked", FamilyItems.s(Seat.Status.BOOKED.name()), ":invited", FamilyItems.s(Seat.Status.INVITED.name()),
                             ":now", FamilyItems.s(seconds(now)))).build()).build());
         }
-        Map<String, AttributeValue> v = Map.of(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()),
+        Map<String, AttributeValue> values = Map.of(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()),
                 ":n", AttributeValue.fromN(Integer.toString(seats.size())), ":now", FamilyItems.s(seconds(now)));
         String cond = "lessonStatus = :booked AND seatsTaken = :n AND startsAtUtc > :now";
         if (replacement == null) {
             items.add(TransactWriteItem.builder().delete(Delete.builder().tableName(table)
-                    .key(FamilyItems.key("COACH#" + ctx.coachId(), time.key())).conditionExpression(cond).expressionAttributeValues(v).build()).build());
+                    .key(FamilyItems.key("COACH#" + ctx.coachId(), time.key())).conditionExpression(cond).expressionAttributeValues(values).build()).build());
         } else {
             items.add(TransactWriteItem.builder().put(Put.builder().tableName(table).item(ScheduleRepository.lessonItem(ctx, replacement))
-                    .conditionExpression(cond).expressionAttributeValues(v).build()).build());
+                    .conditionExpression(cond).expressionAttributeValues(values).build()).build());
         }
-        lineKeys.forEach(k -> items.add(executed(ctx, k)));
+        lineKeys.forEach(lineKey -> items.add(executed(ctx, lineKey)));
         return write(db(ctx), items);
     }
 
@@ -109,12 +109,12 @@ public final class ChangeBatchRepository {
      */
     public boolean reprice(AccessContext ctx, LessonTime time, List<Seat> booked, int newPriceMinor, List<String> lineKeys, Instant now) {
         List<TransactWriteItem> items = new ArrayList<>();
-        for (Seat s : booked) {
+        for (Seat seat : booked) {
             items.add(TransactWriteItem.builder().conditionCheck(ConditionCheck.builder().tableName(table)
-                    .key(FamilyItems.key("COACH#" + ctx.coachId(), s.key()))
+                    .key(FamilyItems.key("COACH#" + ctx.coachId(), seat.key()))
                     .conditionExpression("seatStatus = :booked AND joinedAt = :j")
                     .expressionAttributeValues(Map.of(":booked", FamilyItems.s(Seat.Status.BOOKED.name()),
-                            ":j", FamilyItems.s(s.joinedAt().toString()))).build()).build());
+                            ":j", FamilyItems.s(seat.joinedAt().toString()))).build()).build());
         }
         items.add(TransactWriteItem.builder().update(Update.builder().tableName(table)
                 .key(FamilyItems.key("COACH#" + ctx.coachId(), time.key()))
@@ -128,7 +128,7 @@ public final class ChangeBatchRepository {
                         ":new", AttributeValue.fromN(Integer.toString(newPriceMinor)), ":now", FamilyItems.s(seconds(now)),
                         ":seats", AttributeValue.fromN(Integer.toString(time.seatsTaken())),
                         ":shares", AttributeValue.fromN(Integer.toString(time.shareCount())))).build()).build());
-        lineKeys.forEach(k -> items.add(executed(ctx, k)));
+        lineKeys.forEach(lineKey -> items.add(executed(ctx, lineKey)));
         return write(db(ctx), items);
     }
 
@@ -137,10 +137,10 @@ public final class ChangeBatchRepository {
      * {@code CHECKED_IN} (someone in the lesson is checked in or a no-show, so a bulk action keeps it; 2026-11-21).
      */
     public void skip(AccessContext ctx, List<String> lineKeys, String reason) {
-        for (String k : lineKeys) {
+        for (String lineKey : lineKeys) {
             try {
                 // Only a line still PLANNED: one carried out stays EXECUTED, and a missing one isn't made.
-                db(ctx).updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key("COACH#" + ctx.coachId(), k))
+                db(ctx).updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key("COACH#" + ctx.coachId(), lineKey))
                         .conditionExpression("executionStatus = :planned")
                         .updateExpression("SET executionStatus = :sk, skippedReason = :r")
                         .expressionAttributeValues(Map.of(":planned", FamilyItems.s(ChangeBatch.Execution.PLANNED.name()),
@@ -153,7 +153,7 @@ public final class ChangeBatchRepository {
     }
 
     public void finish(AccessContext ctx, ChangeBatch executed) {
-        db(ctx).putItem(b -> b.tableName(table).item(CancellationItems.header(ctx.coachId(), executed, "COMPLETE")));
+        db(ctx).putItem(request -> request.tableName(table).item(CancellationItems.header(ctx.coachId(), executed, "COMPLETE")));
     }
 
     /**
@@ -162,7 +162,8 @@ public final class ChangeBatchRepository {
      */
     public List<ChangeBatch> unfinished(AccessContext ctx, Instant before) {
         return query(ctx, CancellationItems.BATCH).stream().map(CancellationItems::batch)
-                .filter(b -> b.executionStatus() != ChangeBatch.Execution.EXECUTED && b.createdAt().isBefore(before)).toList();
+                .filter(batch -> batch.executionStatus() != ChangeBatch.Execution.EXECUTED
+                        && batch.createdAt().isBefore(before)).toList();
     }
 
     /**
@@ -177,13 +178,13 @@ public final class ChangeBatchRepository {
         Set<String> families = new HashSet<>();
         int done = 0;
         for (String prefix : List.of(CancellationItems.LINE, CancellationItems.REPRICED)) {
-            for (Map<String, AttributeValue> m : query(ctx, prefix + stuck.stamp() + "#" + stuck.batchId() + "#")) {
-                String status = FamilyItems.str(m, "executionStatus");
+            for (Map<String, AttributeValue> item : query(ctx, prefix + stuck.stamp() + "#" + stuck.batchId() + "#")) {
+                String status = FamilyItems.str(item, "executionStatus");
                 if (ChangeBatch.Execution.PLANNED.name().equals(status)) {
-                    planned.add(m.get("SK").s());
+                    planned.add(item.get("SK").s());
                 } else if (ChangeBatch.Execution.EXECUTED.name().equals(status)) {
                     done++;
-                    String client = FamilyItems.str(m, "clientId");
+                    String client = FamilyItems.str(item, "clientId");
                     if (client != null) {
                         families.add(client);
                     }
@@ -200,34 +201,35 @@ public final class ChangeBatchRepository {
         Map<String, AttributeValue> found = null;
         Map<String, AttributeValue> start = null;
         do {
-            QueryResponse r = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true).scanIndexForward(false)
+            QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true).scanIndexForward(false)
                     .keyConditionExpression("PK = :pk AND begins_with(SK, :p)")
                     .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()), ":p", FamilyItems.s(CancellationItems.BATCH)))
                     .exclusiveStartKey(start).build());
-            for (Map<String, AttributeValue> m : r.items()) {
-                String source = FamilyItems.str(m, "batchSource");
+            for (Map<String, AttributeValue> item : response.items()) {
+                String source = FamilyItems.str(item, "batchSource");
                 if ("DEFAULT".equals(source) || "DATE_OVERRIDE".equals(source)) {
-                    found = m;
+                    found = item;
                     break;
                 }
             }
-            start = found == null && r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            start = found == null && response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty()
+                    ? response.lastEvaluatedKey() : null;
         } while (start != null);
         if (found == null) {
             return Optional.empty();
         }
-        ChangeBatch b = CancellationItems.batch(found);
+        ChangeBatch batch = CancellationItems.batch(found);
         List<CancellationLine> passed = new ArrayList<>();
         List<CancellationLine> checkedIn = new ArrayList<>();
-        for (Map<String, AttributeValue> m : query(ctx, CancellationItems.LINE + b.stamp() + "#" + b.batchId())) {
-            String why = FamilyItems.str(m, "skippedReason");
+        for (Map<String, AttributeValue> item : query(ctx, CancellationItems.LINE + batch.stamp() + "#" + batch.batchId())) {
+            String why = FamilyItems.str(item, "skippedReason");
             if (LESSON_PASSED.equals(why)) {
-                passed.add(CancellationItems.lineFrom(m));
+                passed.add(CancellationItems.lineFrom(item));
             } else if (CHECKED_IN.equals(why)) {
-                checkedIn.add(CancellationItems.lineFrom(m));
+                checkedIn.add(CancellationItems.lineFrom(item));
             }
         }
-        return Optional.of(new Latest(b, FamilyItems.str(found, "planStatus"), passed, checkedIn));
+        return Optional.of(new Latest(batch, FamilyItems.str(found, "planStatus"), passed, checkedIn));
     }
 
     /** The batch's re-price lines, oldest first. */
@@ -248,9 +250,9 @@ public final class ChangeBatchRepository {
         try {
             db.transactWriteItems(TransactWriteItemsRequest.builder().transactItems(items).build());
             return true;
-        } catch (TransactionCanceledException e) {
-            if (!e.hasCancellationReasons() || e.cancellationReasons().stream().noneMatch(r -> "ConditionalCheckFailed".equals(r.code()))) {
-                throw e;
+        } catch (TransactionCanceledException error) {
+            if (!error.hasCancellationReasons() || error.cancellationReasons().stream().noneMatch(reason -> "ConditionalCheckFailed".equals(reason.code()))) {
+                throw error;
             }
             return false;
         }
@@ -260,12 +262,12 @@ public final class ChangeBatchRepository {
         List<Map<String, AttributeValue>> out = new ArrayList<>();
         Map<String, AttributeValue> start = null;
         do {
-            QueryResponse r = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
+            QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND begins_with(SK, :p)")
                     .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()), ":p", FamilyItems.s(prefix)))
                     .exclusiveStartKey(start).build());
-            out.addAll(r.items());
-            start = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            out.addAll(response.items());
+            start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
         return out;
     }

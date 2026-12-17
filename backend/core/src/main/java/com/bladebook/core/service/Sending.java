@@ -27,15 +27,15 @@ final class Sending {
         try {
             mailer.send(email);
             return true;
-        } catch (MessageRejectedException e) {
+        } catch (MessageRejectedException error) {
             // infra's email-refused alarm watches for this line (EMAIL_REFUSED_LINE in infra/lib/alarms.ts): keep them the same.
-            LOG.log(Level.WARNING, "email refused by SES, not retried: " + email.template(), e);
+            LOG.log(Level.WARNING, "email refused by SES, not retried: " + email.template(), error);
             rejected.run();
             return false;
-        } catch (RuntimeException e) {
-            LOG.log(Level.WARNING, "email not accepted, to be retried: " + email.template(), e);
+        } catch (RuntimeException error) {
+            LOG.log(Level.WARNING, "email not accepted, to be retried: " + email.template(), error);
             failed.run();
-            throw new EmailNotAccepted(email.template(), e);
+            throw new EmailNotAccepted(email.template(), error);
         }
     }
 
@@ -57,9 +57,9 @@ final class Sending {
         int of(IntSupplier send) {
             try {
                 return send.getAsInt();
-            } catch (EmailNotAccepted e) {
-                count += e.count();
-                first = first == null ? e : first;
+            } catch (EmailNotAccepted error) {
+                count += error.count();
+                first = first == null ? error : first;
                 return 0;
             }
         }

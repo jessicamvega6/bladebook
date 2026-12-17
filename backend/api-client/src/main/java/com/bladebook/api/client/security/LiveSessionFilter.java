@@ -59,9 +59,9 @@ public final class LiveSessionFilter extends OncePerRequestFilter {
         Jwt access;
         try {
             access = decoder.decode(accessToken);
-        } catch (BadJwtException e) {
+        } catch (BadJwtException error) {
             return SessionCheck.Outcome.SIGNED_OUT;
-        } catch (JwtException e) {
+        } catch (JwtException error) {
             return SessionCheck.Outcome.UNAVAILABLE; // the pool's keys couldn't be fetched
         }
         return check.check(access.getClaims(), idTokenSub, accessToken);

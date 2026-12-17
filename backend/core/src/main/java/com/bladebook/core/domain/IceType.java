@@ -19,7 +19,7 @@ public enum IceType {
         }
         try {
             return valueOf(value.trim());
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException error) {
             throw DomainException.invalid("iceType", "Pick an ice type from the list.");
         }
     }

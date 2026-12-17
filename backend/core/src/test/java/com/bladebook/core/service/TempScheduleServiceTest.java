@@ -28,11 +28,11 @@ class TempScheduleServiceTest {
 
     @BeforeEach
     void setUp() {
-        FamilyTestSupport t = new FamilyTestSupport();
-        ScheduleRepository repo = new ScheduleRepository(t.f.clients, t.f.table);
+        FamilyTestSupport support = new FamilyTestSupport();
+        ScheduleRepository repo = new ScheduleRepository(support.f.clients, support.f.table);
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        temps = new TempScheduleService(repo, t.coaches, new ScheduleChangeService(repo, t.coaches, clock), clock);
-        dana = t.coach("Dana", "7K2Q-M9XT");
+        temps = new TempScheduleService(repo, support.coaches, new ScheduleChangeService(repo, support.coaches, clock), clock);
+        dana = support.coach("Dana", "7K2Q-M9XT");
     }
 
     private static TempSchedule off(String name, String from, String to) {
@@ -60,7 +60,7 @@ class TempScheduleServiceTest {
     @Test
     void problemsComeBackTogetherAndNothingIsSaved() {
         assertThatThrownBy(() -> temps.save(dana, off("", "2026-11-05", "2026-11-04")))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.field()).isEqualTo("dates"))
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.field()).isEqualTo("dates"))
                 .hasMessage("The last day is before the first day.");
         assertThat(temps.upcoming(dana)).isEmpty();
     }

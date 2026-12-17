@@ -62,9 +62,9 @@ public record ScheduleChange(List<LessonTime> add, List<LessonTime> remove, List
 
     public static ScheduleChange plan(List<LessonTime> existing, List<LessonTime> desired, Instant now) {
         Map<String, LessonTime> have = new HashMap<>();
-        for (LessonTime t : existing) {
-            if (t.startsAtUtc().isAfter(now)) {
-                have.put(t.key(), t);
+        for (LessonTime time : existing) {
+            if (time.startsAtUtc().isAfter(now)) {
+                have.put(time.key(), time);
             }
         }
         List<LessonTime> add = new ArrayList<>();
@@ -73,45 +73,45 @@ public record ScheduleChange(List<LessonTime> add, List<LessonTime> remove, List
         List<Reprice> reprice = new ArrayList<>();
         List<Reprice> kept = new ArrayList<>();
         Map<String, LessonTime> want = new HashMap<>();
-        for (LessonTime d : desired) {
-            if (!d.startsAtUtc().isAfter(now)) {
+        for (LessonTime wanted : desired) {
+            if (!wanted.startsAtUtc().isAfter(now)) {
                 continue;
             }
-            want.put(d.key(), d);
-            LessonTime h = have.get(d.key());
-            if (h == null) {
-                add.add(d);
-            } else if (h.lessonStatus() == LessonTime.Status.OPEN) {
-                LessonTime next = priced(h, d, now);
-                if (!next.sameStamps(h)) {
+            want.put(wanted.key(), wanted);
+            LessonTime had = have.get(wanted.key());
+            if (had == null) {
+                add.add(wanted);
+            } else if (had.lessonStatus() == LessonTime.Status.OPEN) {
+                LessonTime next = priced(had, wanted, now);
+                if (!next.sameStamps(had)) {
                     replace.add(next);
                 }
-            } else if (h.lessonStatus() == LessonTime.Status.BOOKED) {
-                if (h.durationMinutes() != d.durationMinutes() || !h.startsAtUtc().equals(d.startsAtUtc())) {
-                    cancel.add(new Cancel(h, d));
-                } else if (d.priceMinor() != h.priceMinor()) {
-                    Reprice r = new Reprice(h, d.priceMinor());
-                    (r.increase() && insideNotice(h, now) ? kept : reprice).add(r);
+            } else if (had.lessonStatus() == LessonTime.Status.BOOKED) {
+                if (had.durationMinutes() != wanted.durationMinutes() || !had.startsAtUtc().equals(wanted.startsAtUtc())) {
+                    cancel.add(new Cancel(had, wanted));
+                } else if (wanted.priceMinor() != had.priceMinor()) {
+                    Reprice newPrice = new Reprice(had, wanted.priceMinor());
+                    (newPrice.increase() && insideNotice(had, now) ? kept : reprice).add(newPrice);
                 }
             }
         }
         List<LessonTime> remove = new ArrayList<>();
-        for (LessonTime h : existing) {
-            if (!h.startsAtUtc().isAfter(now) || want.containsKey(h.key())) {
+        for (LessonTime had : existing) {
+            if (!had.startsAtUtc().isAfter(now) || want.containsKey(had.key())) {
                 continue;
             }
-            if (h.lessonStatus() == LessonTime.Status.BOOKED) {
-                cancel.add(new Cancel(h, null));
+            if (had.lessonStatus() == LessonTime.Status.BOOKED) {
+                cancel.add(new Cancel(had, null));
             } else {
-                remove.add(h);
+                remove.add(had);
             }
         }
         return new ScheduleChange(add, remove, replace, cancel, reprice, kept);
     }
 
     /** Starts no later than the notice period from now: a price increase doesn't reach it. */
-    static boolean insideNotice(LessonTime t, Instant now) {
-        return !t.startsAtUtc().isAfter(now.plus(Duration.ofHours(t.requiredNoticeHours())));
+    static boolean insideNotice(LessonTime time, Instant now) {
+        return !time.startsAtUtc().isAfter(now.plus(Duration.ofHours(time.requiredNoticeHours())));
     }
 
     /** {@code wanted}, keeping the old price if it's an increase inside the notice period. */

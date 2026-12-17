@@ -30,30 +30,31 @@ public final class ProfileRules {
     }
 
     public static String name(String field, String value) {
-        String v = value == null ? "" : value.trim();
-        if (v.isEmpty()) {
+        String trimmed = value == null ? "" : value.trim();
+        if (trimmed.isEmpty()) {
             throw DomainException.invalid(field, "Enter a name.");
         }
-        if (v.length() > MAX_NAME) {
+        if (trimmed.length() > MAX_NAME) {
             throw DomainException.invalid(field, "Keep the name to " + MAX_NAME + " characters.");
         }
-        if (v.chars().anyMatch(Character::isISOControl)) {
+        if (trimmed.chars().anyMatch(Character::isISOControl)) {
             throw DomainException.invalid(field, "The name has a character it can't hold.");
         }
-        return v;
+        return trimmed;
     }
 
     public static String email(String field, String value) {
-        String v = value == null ? "" : value.trim();
-        if (v.isEmpty() || v.length() > MAX_EMAIL || !EMAIL.matcher(v).matches()) {
+        String trimmed = value == null ? "" : value.trim();
+        if (trimmed.isEmpty() || trimmed.length() > MAX_EMAIL || !EMAIL.matcher(trimmed).matches()) {
             throw DomainException.invalid(field, "Enter an email address like name@example.com.");
         }
-        return v;
+        return trimmed;
     }
 
     /** Email addresses compare without case. */
-    public static boolean sameAddress(String a, String b) {
-        return a != null && b != null && a.trim().toLowerCase(Locale.ROOT).equals(b.trim().toLowerCase(Locale.ROOT));
+    public static boolean sameAddress(String address, String otherAddress) {
+        return address != null && otherAddress != null
+                && address.trim().toLowerCase(Locale.ROOT).equals(otherAddress.trim().toLowerCase(Locale.ROOT));
     }
 
     /**
@@ -61,24 +62,24 @@ public final class ProfileRules {
      * support checks its last 4 digits. Same format as {@link #phone}.
      */
     public static String coachPhone(String value) {
-        String v = phone(value);
-        if (v == null) {
+        String checked = phone(value);
+        if (checked == null) {
             throw DomainException.invalid("phone", "Enter a phone number with its area code, like (205) 555-0142.");
         }
-        return v;
+        return checked;
     }
 
     /** Optional. 10 to 15 digits, with spaces, dashes, dots, brackets or a leading +. */
     public static String phone(String value) {
-        String v = value == null ? "" : value.trim();
-        if (v.isEmpty()) {
+        String trimmed = value == null ? "" : value.trim();
+        if (trimmed.isEmpty()) {
             return null;
         }
-        long digits = v.chars().filter(Character::isDigit).count();
-        if (!PHONE_CHARS.matcher(v).matches() || digits < 10 || digits > 15) {
+        long digits = trimmed.chars().filter(Character::isDigit).count();
+        if (!PHONE_CHARS.matcher(trimmed).matches() || digits < 10 || digits > 15) {
             throw DomainException.invalid("phone", "Enter a phone number with its area code, like (205) 555-0142.");
         }
-        return v;
+        return trimmed;
     }
 
     public static String timezone(String value) {
@@ -100,16 +101,17 @@ public final class ProfileRules {
 
     /** Optional free text. Newlines and tabs are kept; other control characters are refused. */
     public static String instructions(String value) {
-        String v = value == null ? "" : value.trim();
-        if (v.isEmpty()) {
+        String trimmed = value == null ? "" : value.trim();
+        if (trimmed.isEmpty()) {
             return null;
         }
-        if (v.length() > MAX_INSTRUCTIONS) {
+        if (trimmed.length() > MAX_INSTRUCTIONS) {
             throw DomainException.invalid("paymentInstructions", "Keep this to " + MAX_INSTRUCTIONS + " characters.");
         }
-        if (v.chars().anyMatch(c -> Character.isISOControl(c) && c != '\n' && c != '\r' && c != '\t')) {
+        if (trimmed.chars().anyMatch(character -> Character.isISOControl(character)
+                && character != '\n' && character != '\r' && character != '\t')) {
             throw DomainException.invalid("paymentInstructions", "This has a character it can't hold.");
         }
-        return v;
+        return trimmed;
     }
 }

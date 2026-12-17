@@ -25,7 +25,7 @@ import { ChangeReview } from './ScheduleReview';
 import { Loading } from '../../shared/components/Loading';
 
 /** "11:30 AM" kept on one line, for the narrow break note in the week view. */
-const unbroken = (t: string) => formatTime(t).replace(' ', '\u00a0');
+const unbroken = (time: string) => formatTime(time).replace(' ', '\u00a0');
 
 /** Pelham Civic Center's ice types (ADR-MASTER section 6). Families never see them. */
 const ICE_TYPES = [
@@ -35,14 +35,16 @@ const ICE_TYPES = [
 ] as const;
 const RINK = 'Pelham Civic Center (PCC)';
 
-const iceShort = (id: string | null) => ICE_TYPES.find((x) => x.id === id)?.short;
-const skatersText = (n: number | null) => (n && n > 1 ? `up to ${n} skaters` : '1 skater');
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-const dayList = (t: { days: number[] }) => [...t.days].sort().map((d) => DAYS[d]).join(' · ');
+const iceShort = (id: string | null) => ICE_TYPES.find((ice) => ice.id === id)?.short;
+const skatersText = (count: number | null) => (count && count > 1 ? `up to ${count} skaters` : '1 skater');
+const plural = (count: number, one: string, many = `${one}s`) => `${count} ${count === 1 ? one : many}`;
+const dayList = (template: { days: number[] }) => [...template.days].sort().map((day) => DAYS[day]).join(' · ');
 
 /** A special schedule's dates and name, as typed. */
 interface Dates { sd: string; ed: string; name: string }
-export const summary = (t: TempDto): TempSummary => ({ tempId: t.tempId!, kind: t.kind, displayName: t.displayName ?? t.name, startDate: t.startDate, endDate: t.endDate });
+export const summary = (temp: TempDto): TempSummary => ({
+  tempId: temp.tempId!, kind: temp.kind, displayName: temp.displayName ?? temp.name, startDate: temp.startDate, endDate: temp.endDate,
+});
 
 /** The editor's copy of a template: the price is kept as typed. */
 interface Draft extends Omit<Template, 'priceMinor'> {
@@ -53,12 +55,13 @@ interface Draft extends Omit<Template, 'priceMinor'> {
 const DEFAULT_START = '05:00';
 const DEFAULT_END = '19:00';
 
-const toDraft = (t: TemplateDto): Draft => ({
-  ...t, startTime: t.startTime ?? DEFAULT_START, endTime: t.endTime ?? DEFAULT_END, priceText: t.priceMinor == null ? '' : formatMoney(t.priceMinor).slice(1).replace(/,/g, ''),
+const toDraft = (template: TemplateDto): Draft => ({
+  ...template, startTime: template.startTime ?? DEFAULT_START, endTime: template.endTime ?? DEFAULT_END,
+  priceText: template.priceMinor == null ? '' : formatMoney(template.priceMinor).slice(1).replace(/,/g, ''),
 });
-const toTemplate = (d: Draft): Template => {
-  const price = parseMoney(d.priceText);
-  const { priceText: _, ...rest } = d;
+const toTemplate = (draft: Draft): Template => {
+  const price = parseMoney(draft.priceText);
+  const { priceText: _, ...rest } = draft;
   return { ...rest, priceMinor: price === undefined ? null : price };
 };
 /** S4 as amended by the owner (2026-11-09): a new block starts 5:00 AM to 7:00 PM, with length and days cleared. */
@@ -66,13 +69,14 @@ const blankDraft = (seq: number): Draft => ({
   seq, name: '', startTime: DEFAULT_START, endTime: DEFAULT_END, lessonMinutes: null, priceText: '', maxSkaters: 1, iceType: null, days: [], off: {},
 });
 
-const weekLessons = (ts: Template[]) => ts.reduce((n, t) => n + [0, 1, 2, 3, 4, 5, 6].reduce((m, d) => m + lessonsOn(t, d), 0), 0);
+const weekLessons = (ts: Template[]) =>
+  ts.reduce((total, template) => total + [0, 1, 2, 3, 4, 5, 6].reduce((sum, day) => sum + lessonsOn(template, day), 0), 0);
 
-function useSchedule(api: ScheduleApi, onError: (e: unknown) => void) {
+function useSchedule(api: ScheduleApi, onError: (error: unknown) => void) {
   const [data, setData] = useState<ScheduleDto | null>(null);
   useEffect(() => {
     let live = true;
-    api.schedule().then((d) => live && setData(d)).catch((e: unknown) => live && onError(e));
+    api.schedule().then((schedule) => live && setData(schedule)).catch((error: unknown) => live && onError(error));
     return () => { live = false; };
   }, [api, onError]);
   return data;
@@ -81,18 +85,18 @@ function useSchedule(api: ScheduleApi, onError: (e: unknown) => void) {
 // ------------------------------------------------------------------ hub
 
 export function ScheduleHub({ api, profile, flash, onError }: {
-  api: ScheduleApi; profile: Profile; flash: string; onError: (e: unknown) => void;
+  api: ScheduleApi; profile: Profile; flash: string; onError: (error: unknown) => void;
 }) {
   const data = useSchedule(api, onError);
   const [temps, setTemps] = useState<TempDto[] | null>(null);
   useEffect(() => {
     let live = true;
-    api.temps().then((t) => live && setTemps(t)).catch((e: unknown) => live && onError(e));
+    api.temps().then((list) => live && setTemps(list)).catch((error: unknown) => live && onError(error));
     return () => { live = false; };
   }, [api, onError]);
   const templates = data?.templates ?? [];
-  const asTemplates = templates.map((t) => t as Template);
-  const days = [...new Set(templates.flatMap((t) => t.days))].sort().map((d) => DAYS[d]).join(' · ');
+  const asTemplates = templates.map((template) => template as Template);
+  const days = [...new Set(templates.flatMap((template) => template.days))].sort().map((day) => DAYS[day]).join(' · ');
   return (
     <>
       {flash && <Banner tone="success" title={flash} />}
@@ -118,15 +122,15 @@ export function ScheduleHub({ api, profile, flash, onError }: {
       )}
       {temps && temps.length > 0 && (
         <Card title="Time off and special schedules" flush>
-          {temps.map((t) => (
-            <div key={t.tempId} className="row">
+          {temps.map((temp) => (
+            <div key={temp.tempId} className="row">
               <div className="row__main">
-                <span className={`roundicon${t.kind === 'SPECIAL' ? ' roundicon--alt' : ''}`}><Icon name={t.kind === 'SPECIAL' ? 'spark' : 'calOff'} size={16} /></span>
-                <div><div className="row__title">{t.displayName ?? t.name}</div><div className="row__sub">{t.kind === 'SPECIAL' ? 'Special schedule' : 'No lessons'}</div></div>
+                <span className={`roundicon${temp.kind === 'SPECIAL' ? ' roundicon--alt' : ''}`}><Icon name={temp.kind === 'SPECIAL' ? 'spark' : 'calOff'} size={16} /></span>
+                <div><div className="row__title">{temp.displayName ?? temp.name}</div><div className="row__sub">{temp.kind === 'SPECIAL' ? 'Special schedule' : 'No lessons'}</div></div>
               </div>
-              <div className="row__side"><span className="muted num">{dateRange(t.startDate, t.endDate)}</span>
-                <a className="btn btn--ghost btn--sm" href={`#/schedule/${t.kind === 'SPECIAL' ? 'special' : 'time-off'}/${t.tempId}`}><span>Edit</span></a>
-                <a className="btn btn--ghost btn--sm" href={`#/schedule/delete/${t.tempId}`} aria-label={`Delete ${t.displayName ?? t.name}`}><Icon name="trash" size={14} /><span>Delete</span></a></div>
+              <div className="row__side"><span className="muted num">{dateRange(temp.startDate, temp.endDate)}</span>
+                <a className="btn btn--ghost btn--sm" href={`#/schedule/${temp.kind === 'SPECIAL' ? 'special' : 'time-off'}/${temp.tempId}`}><span>Edit</span></a>
+                <a className="btn btn--ghost btn--sm" href={`#/schedule/delete/${temp.tempId}`} aria-label={`Delete ${temp.displayName ?? temp.name}`}><Icon name="trash" size={14} /><span>Delete</span></a></div>
             </div>
           ))}
         </Card>
@@ -141,7 +145,8 @@ export function ScheduleHub({ api, profile, flash, onError }: {
  * schedule change, then the save status.
  */
 export function DeleteDates({ api, profile, tempId, onSaved, onToken, onError }: {
-  api: ScheduleApi; profile: Profile; tempId: string; onSaved: (s: Saved) => void; onToken: (token: string) => void; onError: (e: unknown) => void;
+  api: ScheduleApi; profile: Profile; tempId: string; onSaved: (saved: Saved) => void; onToken: (token: string) => void;
+  onError: (error: unknown) => void;
 }) {
   const [temp, setTemp] = useState<TempDto | null>(null);
   const [preview, setPreview] = useState<PreviewDto | null>(null);
@@ -149,8 +154,8 @@ export function DeleteDates({ api, profile, tempId, onSaved, onToken, onError }:
   useEffect(() => {
     let live = true;
     Promise.all([api.temp(tempId), api.previewDelete(tempId)])
-      .then(([t, p]) => { if (live) { setTemp(t); setPreview(p); } })
-      .catch((e: unknown) => live && onError(e));
+      .then(([found, deletePreview]) => { if (live) { setTemp(found); setPreview(deletePreview); } })
+      .catch((error: unknown) => live && onError(error));
     return () => { live = false; };
   }, [api, tempId, onError]);
   if (!temp) return <Loading />;
@@ -162,7 +167,13 @@ export function DeleteDates({ api, profile, tempId, onSaved, onToken, onError }:
     <>
       <ChangeReview what={what} preview={preview} noticeHours={profile.requiredNoticeHours} errors={save.errors} busy={save.busy}
         onBack={() => { window.location.hash = '#/schedule'; }}
-        onAccept={() => { const since = Date.now(); void save.run(api, async (a) => { await a.deleteTemp(tempId); onSaved({ lessons: preview ? touched(preview) : 0, families: preview?.families ?? 0, since }); }); }} />
+        onAccept={() => {
+          const since = Date.now();
+          void save.run(api, async (client) => {
+            await client.deleteTemp(tempId);
+            onSaved({ lessons: preview ? touched(preview) : 0, families: preview?.families ?? 0, since });
+          });
+        }} />
       {save.dialog}
     </>
   );
@@ -193,7 +204,8 @@ export function ChooseDates() {
  * something changes, a first day that has passed stays, and only the dates added or given back change anything.
  */
 export function TimeOffForm({ api, profile, tempId, onSaved, onToken, onError }: {
-  api: ScheduleApi; profile: Profile; tempId?: string; onSaved: (s: Saved) => void; onToken: (token: string) => void; onError: (e: unknown) => void;
+  api: ScheduleApi; profile: Profile; tempId?: string; onSaved: (saved: Saved) => void; onToken: (token: string) => void;
+  onError: (error: unknown) => void;
 }) {
   const today = todayIn(profile.coachTimezone);
   const [temps, setTemps] = useState<TempDto[] | null>(null);
@@ -211,7 +223,7 @@ export function TimeOffForm({ api, profile, tempId, onSaved, onToken, onError }:
         setTemps(list);
         if (one) { setOrig(one); setForm({ name: one.name, sd: one.startDate, ed: one.endDate }); }
       })
-      .catch((e: unknown) => live && onError(e));
+      .catch((error: unknown) => live && onError(error));
     return () => { live = false; };
   }, [api, tempId, onError]);
   const editing = tempId != null;
@@ -228,11 +240,11 @@ export function TimeOffForm({ api, profile, tempId, onSaved, onToken, onError }:
     if (!valid || same) return;
     let live = true;
     setCount(null);
-    const t = window.setTimeout(() => {
+    const timer = window.setTimeout(() => {
       api.previewTemp({ tempId: tempId ?? null, kind: 'TIME_OFF', name: form.name, startDate: form.sd, endDate: form.ed, templates: [] })
-        .then((p) => live && setCount(p.cancel.length)).catch(() => live && setCount(null));
+        .then((counted) => live && setCount(counted.cancel.length)).catch(() => live && setCount(null));
     }, 250);
-    return () => { live = false; window.clearTimeout(t); };
+    return () => { live = false; window.clearTimeout(timer); };
   }, [api, valid, same, tempId, form.name, form.sd, form.ed]);
 
   if (!loaded) return <Loading />;
@@ -244,7 +256,13 @@ export function TimeOffForm({ api, profile, tempId, onSaved, onToken, onError }:
           preview={preview} timeOff givenBack={freed}
           noticeHours={profile.requiredNoticeHours} errors={save.errors} busy={save.busy}
           onBack={() => { save.setErrors([]); setStep('edit'); }}
-          onAccept={() => { const since = Date.now(); void save.run(api, async (a) => { await a.saveTemp(body); onSaved({ lessons: preview?.cancel.length ?? 0, families: preview?.families ?? 0, since }); }); }} />
+          onAccept={() => {
+            const since = Date.now();
+            void save.run(api, async (client) => {
+              await client.saveTemp(body);
+              onSaved({ lessons: preview?.cancel.length ?? 0, families: preview?.families ?? 0, since });
+            });
+          }} />
         {save.dialog}
       </>
     );
@@ -254,7 +272,8 @@ export function TimeOffForm({ api, profile, tempId, onSaved, onToken, onError }:
     setPreview(null);
     window.scrollTo(0, 0);
     api.previewTemp(body).then(setPreview)
-      .catch((e: unknown) => (e instanceof ApiError && e.status === 400 ? save.setErrors(e.message.split('\n')) : onError(e)));
+      .catch((error: unknown) => (error instanceof ApiError && error.status === 400
+        ? save.setErrors(error.message.split('\n')) : onError(error)));
   };
   const backTo = editing ? '#/schedule' : '#/schedule/dates';
   const started = editing && timeOffStarted(orig?.startDate ?? null, today);
@@ -271,7 +290,7 @@ export function TimeOffForm({ api, profile, tempId, onSaved, onToken, onError }:
       </div>
       <Card>
         <div className="field"><label className="label" htmlFor="away-name">Name <span className="label__opt">Optional</span></label>
-          <input id="away-name" className="ctl" maxLength={MAX_NAME} value={form.name} placeholder="e.g. Fall break" onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
+          <input id="away-name" className="ctl" maxLength={MAX_NAME} value={form.name} placeholder="e.g. Fall break" onChange={(event) => setForm({ ...form, name: event.target.value })} /></div>
         <div className="grid2">
           {started ? (
             <div className="field"><label className="label" htmlFor="away-sd">First day off</label>
@@ -279,12 +298,13 @@ export function TimeOffForm({ api, profile, tempId, onSaved, onToken, onError }:
               <div className="hint" id="away-sd-hint"><Icon name="lock" size={12} />Already started, so the first day stays.</div></div>
           ) : (
             <div className="field"><label className="label" htmlFor="away-sd">First day off</label>
-              <input id="away-sd" type="date" className={`ctl${errs.length ? ' is-error' : ''}`} value={form.sd} onChange={(e) => setForm({ ...form, sd: e.target.value })} /></div>
+              <input id="away-sd" type="date" className={`ctl${errs.length ? ' is-error' : ''}`} value={form.sd} onChange={(event) => setForm({ ...form, sd: event.target.value })} /></div>
           )}
           <div className="field"><label className="label" htmlFor="away-ed">Last day off</label>
-            <input id="away-ed" type="date" className={`ctl${errs.length ? ' is-error' : ''}`} value={form.ed} onChange={(e) => setForm({ ...form, ed: e.target.value })} /></div>
+            <input id="away-ed" type="date" className={`ctl${errs.length ? ' is-error' : ''}`} value={form.ed} onChange={(event) => setForm({ ...form, ed: event.target.value })} /></div>
         </div>
-        {errs.length ? <Banner tone="danger" title="These dates can’t be used">{errs.map((m) => <div key={m}>{m}</div>)}</Banner>
+        {errs.length ? <Banner tone="danger" title="These dates can’t be used">
+          {errs.map((message) => <div key={message}>{message}</div>)}</Banner>
           : same ? <Banner tone="info" title="Nothing has changed yet">Change the name or a date to review it.</Banner>
             : count == null ? <p className="muted" aria-busy="true">Checking your booked lessons…</p>
               : count ? <Banner tone="warning" title={`${plural(count, 'booked lesson')} will be cancelled`}>{onAdded}You’ll see exactly which on the next step. Nothing changes until you accept.</Banner>
@@ -314,7 +334,7 @@ export { SIGNED_OUT_WRONG_PASSWORDS, WRONG_PASSWORDS_ALLOWED } from '../componen
  * retries with the new sign-in. Wrong passwords follow components/PasswordAgain's rule: the third in a row signs the
  * coach out, edits lost (owner, I33).
  */
-export function useGuardedSave(profile: Profile, onToken: (t: string) => void, onError: (e: unknown) => void) {
+export function useGuardedSave(profile: Profile, onToken: (token: string) => void, onError: (error: unknown) => void) {
   const [reauth, setReauth] = useState<null | ((api: ScheduleApi) => Promise<void>)>(null);
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
@@ -323,10 +343,10 @@ export function useGuardedSave(profile: Profile, onToken: (t: string) => void, o
     setErrors([]);
     try {
       await save(withApi);
-    } catch (e) {
-      if (e instanceof ApiError && e.code === 'SIGN_IN_TO_SAVE') setReauth(() => save);
-      else if (e instanceof ApiError && (e.status === 400 || e.status === 409)) setErrors(e.message.split('\n'));
-      else onError(e);
+    } catch (error) {
+      if (error instanceof ApiError && error.code === 'SIGN_IN_TO_SAVE') setReauth(() => save);
+      else if (error instanceof ApiError && (error.status === 400 || error.status === 409)) setErrors(error.message.split('\n'));
+      else onError(error);
     } finally {
       setBusy(false);
     }
@@ -338,20 +358,20 @@ export function useGuardedSave(profile: Profile, onToken: (t: string) => void, o
   const [signingIn, setSigningIn] = useState(false);
   const closeReauth = () => { setReauth(null); setPassword(''); setCode(''); setReauthError(''); };
   /** The password again (Cognito, from the browser; ADR-023 d11), then the same save with the new sign-in. */
-  const signInAndSave = async (e: FormEvent) => {
-    e.preventDefault();
+  const signInAndSave = async (event: FormEvent) => {
+    event.preventDefault();
     const save = reauth;
     if (!save) return;
     if (!password) { setReauthError('Enter your password.'); return; }
     if (mfa && code.length !== 6) { setReauthError('Type the 6-digit code from your authenticator app.'); return; }
     setSigningIn(true);
     setReauthError('');
-    const r = await passwordAgain(profile.loginEmail, password, mfa ? code : undefined);
+    const check = await passwordAgain(profile.loginEmail, password, mfa ? code : undefined);
     setSigningIn(false);
-    if (!r.ok) {
+    if (!check.ok) {
       setPassword('');
       setCode('');
-      if ('out' in r) { closeReauth(); onError(r.out); } else setReauthError(r.message);
+      if ('out' in check) { closeReauth(); onError(check.out); } else setReauthError(check.message);
       return;
     }
     closeReauth();
@@ -379,10 +399,10 @@ export function useGuardedSave(profile: Profile, onToken: (t: string) => void, o
   return { run, busy, errors, setErrors, dialog };
 }
 
-const touched = (p: PreviewDto) => p.cancel.length + p.reprice.length;
+const touched = (changes: PreviewDto) => changes.cancel.length + changes.reprice.length;
 
 export function WeeklyEditor(props: {
-  api: ScheduleApi; profile: Profile; onSaved: (s: Saved) => void; onToken: (token: string) => void; onError: (e: unknown) => void;
+  api: ScheduleApi; profile: Profile; onSaved: (saved: Saved) => void; onToken: (token: string) => void; onError: (error: unknown) => void;
 }) {
   return <ScheduleEditor {...props} special={undefined} />;
 }
@@ -393,8 +413,8 @@ export function WeeklyEditor(props: {
  * date, its columns are real dates, and a time switched off is off on that date only.
  */
 export function ScheduleEditor({ api, profile, special, onSaved, onToken, onError }: {
-  api: ScheduleApi; profile: Profile; special: string | null | undefined; onSaved: (s: Saved) => void;
-  onToken: (token: string) => void; onError: (e: unknown) => void;
+  api: ScheduleApi; profile: Profile; special: string | null | undefined; onSaved: (saved: Saved) => void;
+  onToken: (token: string) => void; onError: (error: unknown) => void;
 }) {
   const temp = special !== undefined;
   const today = todayIn(profile.coachTimezone);
@@ -415,20 +435,25 @@ export function ScheduleEditor({ api, profile, special, onSaved, onToken, onErro
     let live = true;
     Promise.all([api.temps(), special ? api.temp(special) : Promise.resolve(null)])
       .then(([list, one]) => { if (live) { setTemps(list); setOpened(one); } })
-      .catch((e: unknown) => live && onError(e));
+      .catch((error: unknown) => live && onError(error));
     return () => { live = false; };
   }, [api, temp, special, onError]);
 
   useEffect(() => {
     if (drafts || !data || !temps || (special && !opened)) return;
     let ds: Draft[];
-    let d: Dates = { sd: '', ed: '', name: '' };
+    let initialDates: Dates = { sd: '', ed: '', name: '' };
     if (!temp) ds = data.templates.length ? data.templates.map(toDraft) : [blankDraft(1)];
-    else if (opened) { ds = opened.templates.map(toDraft); d = { sd: opened.startDate, ed: opened.endDate, name: opened.name }; }
-    else { ds = [{ ...blankDraft(1), startTime: '10:00', endTime: '14:00', lessonMinutes: 60, priceText: '80' }]; d = { sd: addDays(today, 1), ed: addDays(today, 5), name: '' }; }
+    else if (opened) {
+      ds = opened.templates.map(toDraft);
+      initialDates = { sd: opened.startDate, ed: opened.endDate, name: opened.name };
+    } else {
+      ds = [{ ...blankDraft(1), startTime: '10:00', endTime: '14:00', lessonMinutes: 60, priceText: '80' }];
+      initialDates = { sd: addDays(today, 1), ed: addDays(today, 5), name: '' };
+    }
     setDrafts(ds);
-    setDates(d);
-    setSnapshot({ drafts: ds, dates: d });
+    setDates(initialDates);
+    setSnapshot({ drafts: ds, dates: initialDates });
     setActive(ds[0].seq);
   }, [data, temps, opened, drafts, temp, special, today]);
 
@@ -438,28 +463,29 @@ export function ScheduleEditor({ api, profile, special, onSaved, onToken, onErro
     ? [...tempProblems('SPECIAL', dates.name, dates.sd, dates.ed, (temps ?? []).map(summary), today, special ?? null, opened?.startDate ?? null), ...specialProblems(templates)]
     : problems(templates)), [temp, dates, temps, today, special, opened, templates]);
 
-  const update = useCallback((seq: number, change: (d: Draft) => Draft) => {
-    setDrafts((ds) => ds && ds.map((d) => (d.seq === seq ? change(d) : d)));
+  const update = useCallback((seq: number, change: (draft: Draft) => Draft) => {
+    setDrafts((ds) => ds && ds.map((draft) => (draft.seq === seq ? change(draft) : draft)));
   }, []);
 
   if (!data || !drafts) return <Loading />;
 
   const asTemp = (): TempDto => ({ tempId: special ?? null, kind: 'SPECIAL', name: dates.name, startDate: dates.sd, endDate: dates.ed,
-    templates: templates.map((t) => ({ ...t, days: [] })) });
+    templates: templates.map((template) => ({ ...template, days: [] })) });
   const review = () => {
     setStep('review');
     setPreview(null);
     save.setErrors([]);
     window.scrollTo(0, 0);
-    (temp ? api.previewTemp(asTemp()) : api.previewWeekly(templates.map((t) => ({ ...t }))))
+    (temp ? api.previewTemp(asTemp()) : api.previewWeekly(templates.map((template) => ({ ...template }))))
       .then(setPreview)
-      .catch((e: unknown) => (e instanceof ApiError && e.status === 400 ? save.setErrors(e.message.split('\n')) : onError(e)));
+      .catch((error: unknown) => (error instanceof ApiError && error.status === 400
+        ? save.setErrors(error.message.split('\n')) : onError(error)));
   };
   const accept = () => {
     const since = Date.now();
     void save.run(api, async (withApi) => {
       if (temp) await withApi.saveTemp(asTemp());
-      else await withApi.saveSchedule(data.scheduleVersion, templates.map((t) => ({ ...t })));
+      else await withApi.saveSchedule(data.scheduleVersion, templates.map((template) => ({ ...template })));
       onSaved({ lessons: preview ? touched(preview) : 0, families: preview?.families ?? 0, since });
     });
   };
@@ -477,7 +503,7 @@ export function ScheduleEditor({ api, profile, special, onSaved, onToken, onErro
     );
   }
 
-  const current = drafts.find((d) => d.seq === active) ?? drafts[0];
+  const current = drafts.find((draft) => draft.seq === active) ?? drafts[0];
   const cur = toTemplate(current);
   const addBlock = () => {
     const seq = nextSeq(templates);
@@ -486,7 +512,7 @@ export function ScheduleEditor({ api, profile, special, onSaved, onToken, onErro
   };
   const deleteBlock = (seq: number) => {
     if (drafts.length < 2) return;
-    const rest = drafts.filter((d) => d.seq !== seq);
+    const rest = drafts.filter((draft) => draft.seq !== seq);
     setDrafts(rest);
     if (active === seq) setActive(rest[0].seq);
   };
@@ -496,25 +522,34 @@ export function ScheduleEditor({ api, profile, special, onSaved, onToken, onErro
     setActive(snapshot.drafts[0].seq);
   };
   /** {@code key}: the weekday ("1") on the weekly schedule, the date on a special schedule. */
-  const toggleSlot = (seq: number, key: string, t: string) => {
-    update(seq, (d) => {
-      const list = d.off[key] ?? [];
-      const off = { ...d.off, [key]: list.includes(t) ? list.filter((x) => x !== t) : [...list, t] };
-      return { ...d, off, lessonMinutes: d.lessonMinutes ?? 30 }; // S6: no length yet means 30
+  const toggleSlot = (seq: number, key: string, time: string) => {
+    update(seq, (draft) => {
+      const list = draft.off[key] ?? [];
+      const off = { ...draft.off, [key]: list.includes(time) ? list.filter((offTime) => offTime !== time) : [...list, time] };
+      return { ...draft, off, lessonMinutes: draft.lessonMinutes ?? 30 }; // S6: no length yet means 30
     });
     setActive(seq);
   };
   const perCol = temp
-    ? cols.map((iso) => templates.reduce((m, t) => { const n = lessonsOn(forDate(t, iso), dayOfWeek(iso)); return [m[0] + n, m[1] + n * (t.priceMinor ?? 0)]; }, [0, 0]))
-    : [0, 1, 2, 3, 4, 5, 6].map((day) => templates.reduce((m, t) => { const n = lessonsOn(t, day); return [m[0] + n, m[1] + n * (t.priceMinor ?? 0)]; }, [0, 0]));
-  const total = perCol.reduce((n, c) => n + c[0], 0);
-  const cash = perCol.reduce((n, c) => n + c[1], 0);
+    ? cols.map((iso) => templates.reduce((sums, template) => {
+      const lessonCount = lessonsOn(forDate(template, iso), dayOfWeek(iso));
+      return [sums[0] + lessonCount, sums[1] + lessonCount * (template.priceMinor ?? 0)];
+    }, [0, 0]))
+    : [0, 1, 2, 3, 4, 5, 6].map((day) => templates.reduce((sums, template) => {
+      const lessonCount = lessonsOn(template, day);
+      return [sums[0] + lessonCount, sums[1] + lessonCount * (template.priceMinor ?? 0)];
+    }, [0, 0]));
+  const total = perCol.reduce((sum, column) => sum + column[0], 0);
+  const cash = perCol.reduce((sum, column) => sum + column[1], 0);
   const priceUnreadable = parseMoney(current.priceText) === undefined;
   const odd = oddCentsWarning(cur.priceMinor, cur.maxSkaters);
   const idx = drafts.indexOf(current) + 1;
-  const savedPrice = (temp ? opened?.templates : data.templates)?.find((t) => t.seq === current.seq)?.priceMinor;
+  const savedPrice = (temp ? opened?.templates : data.templates)?.find((template) => template.seq === current.seq)?.priceMinor;
   const okTitle = temp ? `${plural(cols.length, 'date')} · ${plural(total, 'lesson')}` : `No clashes · ${plural(total, 'lesson')} a week`;
-  const dayFor = (d: Draft, iso: string): Draft => { const dow = dayOfWeek(iso); return { ...d, days: [dow], off: { [String(dow)]: d.off[iso] ?? [] } }; };
+  const dayFor = (draft: Draft, iso: string): Draft => {
+    const dow = dayOfWeek(iso);
+    return { ...draft, days: [dow], off: { [String(dow)]: draft.off[iso] ?? [] } };
+  };
 
   return (
     <>
@@ -534,29 +569,30 @@ export function ScheduleEditor({ api, profile, special, onSaved, onToken, onErro
             <Card title="Which dates" sub="Applies to every date in the range. Can’t overlap another one.">
               <div className="grid2">
                 <div className="field"><label className="label" htmlFor="t-sd">Start date</label>
-                  <input id="t-sd" type="date" className="ctl" value={dates.sd} onChange={(e) => setDates({ ...dates, sd: e.target.value })} /></div>
+                  <input id="t-sd" type="date" className="ctl" value={dates.sd} onChange={(event) => setDates({ ...dates, sd: event.target.value })} /></div>
                 <div className="field"><label className="label" htmlFor="t-ed">End date</label>
-                  <input id="t-ed" type="date" className="ctl" value={dates.ed} onChange={(e) => setDates({ ...dates, ed: e.target.value })} /></div>
+                  <input id="t-ed" type="date" className="ctl" value={dates.ed} onChange={(event) => setDates({ ...dates, ed: event.target.value })} /></div>
               </div>
               <div className="field"><label className="label" htmlFor="t-name">Name <span className="label__opt">Optional</span></label>
-                <input id="t-name" className="ctl" maxLength={MAX_NAME} value={dates.name} placeholder="e.g. Fall clinic" onChange={(e) => setDates({ ...dates, name: e.target.value })} /></div>
+                <input id="t-name" className="ctl" maxLength={MAX_NAME} value={dates.name} placeholder="e.g. Fall clinic" onChange={(event) => setDates({ ...dates, name: event.target.value })} /></div>
             </Card>
           )}
           <Card title="Blocks" sub="Each block has one lesson length, price and ice type.">
-            {drafts.map((d) => {
-              const t = toTemplate(d), on = d.seq === current.seq;
-              const times = d.startTime ? `${formatTime(d.startTime)} – ${formatTime(d.endTime ?? '19:00')}` : 'No times yet';
+            {drafts.map((draft) => {
+              const template = toTemplate(draft), on = draft.seq === current.seq;
+              const times = draft.startTime
+                ? `${formatTime(draft.startTime)} – ${formatTime(draft.endTime ?? '19:00')}` : 'No times yet';
               return (
-                <div key={d.seq} className={`block${on ? ' is-editing' : ''}`}>
+                <div key={draft.seq} className={`block${on ? ' is-editing' : ''}`}>
                   <span className={`block__bar${on ? '' : ' block__bar--other'}`} />
-                  <button type="button" className="block__text" onClick={() => setActive(d.seq)} aria-pressed={on}>
-                    <span className="block__name">{label(t)} {on && <span className="badge badge--primary">Editing</span>}</span>
+                  <button type="button" className="block__text" onClick={() => setActive(draft.seq)} aria-pressed={on}>
+                    <span className="block__name">{label(template)} {on && <span className="badge badge--primary">Editing</span>}</span>
                     <span className="block__meta">
-                      {temp ? 'Every date' : dayList(d) || 'No days yet'} · {times} · {d.lessonMinutes ? `${d.lessonMinutes} min` : 'No length yet'} · {t.priceMinor != null ? formatMoney(t.priceMinor) : 'No price yet'} · {skatersText(d.maxSkaters)} · {iceShort(d.iceType) ?? 'No ice type yet'}
+                      {temp ? 'Every date' : dayList(draft) || 'No days yet'} · {times} · {draft.lessonMinutes ? `${draft.lessonMinutes} min` : 'No length yet'} · {template.priceMinor != null ? formatMoney(template.priceMinor) : 'No price yet'} · {skatersText(draft.maxSkaters)} · {iceShort(draft.iceType) ?? 'No ice type yet'}
                     </span>
                   </button>
                   {drafts.length > 1 && (
-                    <button type="button" className="iconbtn iconbtn--sm" onClick={() => deleteBlock(d.seq)} aria-label={`Delete ${label(t)}`}>
+                    <button type="button" className="iconbtn iconbtn--sm" onClick={() => deleteBlock(draft.seq)} aria-label={`Delete ${label(template)}`}>
                       <Icon name="trash" size={15} />
                     </button>
                   )}
@@ -575,19 +611,19 @@ export function ScheduleEditor({ api, profile, special, onSaved, onToken, onErro
               <div className="field">
                 <label className="label" htmlFor="b-name">Name <span className="label__opt">Optional</span></label>
                 <input id="b-name" className="ctl" maxLength={MAX_NAME} value={current.name} placeholder={`Block ${current.seq}`}
-                  onChange={(e) => update(current.seq, (d) => ({ ...d, name: e.target.value }))} />
+                  onChange={(event) => update(current.seq, (draft) => ({ ...draft, name: event.target.value }))} />
               </div>
               <div className="grid2">
-                <TimeSelect id="b-sod" text="Starts" value={current.startTime} onChange={(v) => update(current.seq, (d) => ({ ...d, startTime: v, off: {} }))} />
-                <TimeSelect id="b-eod" text="Ends" value={current.endTime} onChange={(v) => update(current.seq, (d) => ({ ...d, endTime: v }))} />
+                <TimeSelect id="b-sod" text="Starts" value={current.startTime} onChange={(time) => update(current.seq, (draft) => ({ ...draft, startTime: time, off: {} }))} />
+                <TimeSelect id="b-eod" text="Ends" value={current.endTime} onChange={(time) => update(current.seq, (draft) => ({ ...draft, endTime: time }))} />
               </div>
               <div className="grid2">
                 <div className="field">
                   <label className="label" htmlFor="b-len">Lesson length</label>
                   <select id="b-len" className="ctl" value={current.lessonMinutes ?? ''}
-                    onChange={(e) => update(current.seq, (d) => ({ ...d, lessonMinutes: e.target.value ? Number(e.target.value) : null, off: {} }))}>
+                    onChange={(event) => update(current.seq, (draft) => ({ ...draft, lessonMinutes: event.target.value ? Number(event.target.value) : null, off: {} }))}>
                     {current.lessonMinutes == null && <option value="">Pick a length</option>}
-                    {LESSON_LENGTHS.map((l) => <option key={l} value={l}>{l} minutes</option>)}
+                    {LESSON_LENGTHS.map((minutes) => <option key={minutes} value={minutes}>{minutes} minutes</option>)}
                   </select>
                 </div>
                 <div className={`field${priceUnreadable ? ' field--error' : ''}`}>
@@ -595,7 +631,7 @@ export function ScheduleEditor({ api, profile, special, onSaved, onToken, onErro
                   <div className="ctl ctl--money"><span>$</span>
                     <input id="b-cost" inputMode="decimal" value={current.priceText} placeholder="50"
                       aria-invalid={priceUnreadable || undefined} aria-describedby="b-cost-hint"
-                      onChange={(e) => update(current.seq, (d) => ({ ...d, priceText: e.target.value }))} />
+                      onChange={(event) => update(current.seq, (draft) => ({ ...draft, priceText: event.target.value }))} />
                     <span className="ctl__unit">{profile.currency}</span>
                   </div>
                   {priceUnreadable ? <div id="b-cost-hint" className="hint hint--error"><Icon name="alert" size={14} />Enter a price like 50 or 45.50.</div>
@@ -607,9 +643,9 @@ export function ScheduleEditor({ api, profile, special, onSaved, onToken, onErro
               <div className="field">
                 <label className="label" htmlFor="b-max">Skaters per lesson</label>
                 <select id="b-max" className="ctl" value={current.maxSkaters ?? 1}
-                  onChange={(e) => update(current.seq, (d) => ({ ...d, maxSkaters: Number(e.target.value) }))}>
-                  {Array.from({ length: MAX_SKATERS }, (_, k) => k + 1).map((n) => (
-                    <option key={n} value={n}>{n === 1 ? '1 — private lesson' : `${n} — can be shared`}</option>
+                  onChange={(event) => update(current.seq, (draft) => ({ ...draft, maxSkaters: Number(event.target.value) }))}>
+                  {Array.from({ length: MAX_SKATERS }, (_, index) => index + 1).map((count) => (
+                    <option key={count} value={count}>{count === 1 ? '1 — private lesson' : `${count} — can be shared`}</option>
                   ))}
                 </select>
                 <div className="hint">Families don’t see this. On times in a block that allows 2, they see a “share this lesson” box.</div>
@@ -622,9 +658,9 @@ export function ScheduleEditor({ api, profile, special, onSaved, onToken, onErro
               <div className={`field${current.iceType ? '' : ' field--error'}`}>
                 <label className="label" htmlFor="b-ice">Ice type</label>
                 <select id="b-ice" className={`ctl${current.iceType ? '' : ' is-error'}`} value={current.iceType ?? ''}
-                  onChange={(e) => update(current.seq, (d) => ({ ...d, iceType: e.target.value || null }))}>
+                  onChange={(event) => update(current.seq, (draft) => ({ ...draft, iceType: event.target.value || null }))}>
                   {!current.iceType && <option value="" disabled>Pick an ice type</option>}
-                  {ICE_TYPES.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  {ICE_TYPES.map((ice) => <option key={ice.id} value={ice.id}>{ice.name}</option>)}
                 </select>
                 <div className="hint">Families don’t see this. The rink fee depends on it. BladeBook keeps the list for each rink.</div>
               </div>
@@ -632,12 +668,14 @@ export function ScheduleEditor({ api, profile, special, onSaved, onToken, onErro
                 <div className="fieldset">
                   <div className="label" id="days-l">Days</div>
                   <div className="days" role="group" aria-labelledby="days-l">
-                    {DAYS.map((name, i) => {
-                      const on = current.days.includes(i);
-                      const other = drafts.some((x) => x.seq !== current.seq && x.days.includes(i));
+                    {DAYS.map((name, day) => {
+                      const on = current.days.includes(day);
+                      const other = drafts.some((draft) => draft.seq !== current.seq && draft.days.includes(day));
                       return (
                         <button key={name} type="button" className={`day${on ? ' is-on' : ''}${other ? ' has-other' : ''}`} aria-pressed={on} aria-label={name}
-                          onClick={() => update(current.seq, (d) => ({ ...d, days: on ? d.days.filter((x) => x !== i) : [...d.days, i].sort() }))}>
+                          onClick={() => update(current.seq, (draft) => ({
+                            ...draft, days: on ? draft.days.filter((picked) => picked !== day) : [...draft.days, day].sort(),
+                          }))}>
                           {name[0]}
                         </button>
                       );
@@ -647,7 +685,8 @@ export function ScheduleEditor({ api, profile, special, onSaved, onToken, onErro
                 </div>
               )}
               {errs.length
-                ? <Banner tone="danger" title="Fix this before you can review">{errs.map((m) => <div key={m}>{m}</div>)}</Banner>
+                ? <Banner tone="danger" title="Fix this before you can review">
+                  {errs.map((message) => <div key={message}>{message}</div>)}</Banner>
                 : <Banner tone="success" title={okTitle}>You’ll see any booked lessons this affects before saving.</Banner>}
             </div>
           </section>
@@ -656,8 +695,9 @@ export function ScheduleEditor({ api, profile, special, onSaved, onToken, onErro
         <Card title={temp ? 'These dates' : 'Every week, all blocks together'} sub={temp ? 'Columns are real dates.' : 'Columns are weekdays. This shape repeats every week.'}>
           <div className="wkbar">
             <div className="seg" role="group" aria-label="Preview">
-              {(['All blocks', 'This block only'] as const).map((m, i) => (
-                <button key={m} type="button" className={`seg__opt${onlyThis === (i === 1) ? ' is-on' : ''}`} aria-pressed={onlyThis === (i === 1)} onClick={() => setOnlyThis(i === 1)}>{m}</button>
+              {(['All blocks', 'This block only'] as const).map((mode, index) => (
+                <button key={mode} type="button" className={`seg__opt${onlyThis === (index === 1) ? ' is-on' : ''}`} aria-pressed={onlyThis === (index === 1)}
+                  onClick={() => setOnlyThis(index === 1)}>{mode}</button>
               ))}
             </div>
             <div className="legend">
@@ -668,14 +708,15 @@ export function ScheduleEditor({ api, profile, special, onSaved, onToken, onErro
           </div>
           <div className="wk-scroll"><div className="wk">
             {temp
-              ? cols.map((iso, i) => (
+              ? cols.map((iso, index) => (
                 <WeekColumn key={iso} name={`${DAYS[dayOfWeek(iso)]} ${Number(iso.slice(8))}`} head={<>{DAYS[dayOfWeek(iso)]} <b>{Number(iso.slice(8))}</b></>}
-                  day={dayOfWeek(iso)} drafts={(onlyThis ? [current] : drafts).map((d) => dayFor(d, iso))} totals={perCol[i]!}
-                  activeSeq={current.seq} onToggle={(seq, _day, t) => toggleSlot(seq, iso, t)} />
+                  day={dayOfWeek(iso)} drafts={(onlyThis ? [current] : drafts).map((draft) => dayFor(draft, iso))}
+                  totals={perCol[index]!}
+                  activeSeq={current.seq} onToggle={(seq, _day, time) => toggleSlot(seq, iso, time)} />
               ))
               : DAYS.map((name, day) => (
                 <WeekColumn key={name} name={name} day={day} drafts={onlyThis ? [current] : drafts} totals={perCol[day]!}
-                  activeSeq={current.seq} onToggle={(seq, d, t) => toggleSlot(seq, String(d), t)} />
+                  activeSeq={current.seq} onToggle={(seq, weekday, time) => toggleSlot(seq, String(weekday), time)} />
               ))}
           </div></div>
           <div className="wktotal"><span>Tap a time to switch it off. An off time is your break.</span><b className="num">{plural(total, 'lesson')} {temp ? 'over these dates' : 'a week'} · {formatMoney(cash)}</b></div>
@@ -693,52 +734,53 @@ export function ScheduleEditor({ api, profile, special, onSaved, onToken, onErro
 
 /** Always holds a time: there's no blank choice, so what the coach sees is what's sent. */
 function TimeSelect({ id, text, value, onChange }: {
-  id: string; text: string; value: string | null; onChange: (v: string) => void;
+  id: string; text: string; value: string | null; onChange: (time: string) => void;
 }) {
   return (
     <div className="field">
       <label className="label" htmlFor={id}>{text}</label>
-      <select id={id} className="ctl" value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
-        {QUARTER_HOURS.map((t) => <option key={t} value={t}>{formatTime(t)}</option>)}
+      <select id={id} className="ctl" value={value ?? ''} onChange={(event) => onChange(event.target.value)}>
+        {QUARTER_HOURS.map((time) => <option key={time} value={time}>{formatTime(time)}</option>)}
       </select>
     </div>
   );
 }
 
 function WeekColumn({ name, head, day, drafts, totals, activeSeq, onToggle }: {
-  name: string; head?: ReactNode; day: number; drafts: Draft[]; totals: number[]; activeSeq: number; onToggle: (seq: number, day: number, t: string) => void;
+  name: string; head?: ReactNode; day: number; drafts: Draft[]; totals: number[]; activeSeq: number; onToggle: (seq: number, day: number, time: string) => void;
 }) {
-  const runs = drafts.filter((d) => d.days.includes(day) && d.startTime).sort((a, b) => toMinutes(a.startTime!) - toMinutes(b.startTime!));
-  const [n, cash] = totals as [number, number];
+  const runs = drafts.filter((draft) => draft.days.includes(day) && draft.startTime)
+    .sort((first, second) => toMinutes(first.startTime!) - toMinutes(second.startTime!));
+  const [lessonCount, cash] = totals as [number, number];
   if (!runs.length) {
     return <div className="wk__col wk__col--off"><div className="wk__dow">{head ?? name}</div><div className="wk__none"><Icon name="ban" /><span>No lessons</span></div></div>;
   }
   return (
     <div className="wk__col">
       <div className="wk__dow">{head ?? name}</div>
-      {runs.map((d, k) => {
-        const t = toTemplate(d);
-        const end = d.endTime ?? '19:00';
-        const prev = runs[k - 1];
+      {runs.map((draft, index) => {
+        const template = toTemplate(draft);
+        const end = draft.endTime ?? '19:00';
+        const prev = runs[index - 1];
         const prevEnd = prev ? prev.endTime ?? '19:00' : null;
-        const act = d.seq === activeSeq;
+        const act = draft.seq === activeSeq;
         return (
-          <div key={d.seq} style={{ display: 'contents' }}>
-            {prevEnd && toMinutes(d.startTime!) > toMinutes(prevEnd) && <span className="wk__break">Break {unbroken(prevEnd)} – {unbroken(d.startTime!)}</span>}
-            <div className={`wk__tag${act ? ' wk__tag--edit' : ''}`}>{d.lessonMinutes ?? 30} min · {t.priceMinor != null ? formatMoney(t.priceMinor) : '—'}</div>
-            {slots(d.startTime, end, d.lessonMinutes).map((s) => {
-              const off = isOff(t, day, s);
+          <div key={draft.seq} style={{ display: 'contents' }}>
+            {prevEnd && toMinutes(draft.startTime!) > toMinutes(prevEnd) && <span className="wk__break">Break {unbroken(prevEnd)} – {unbroken(draft.startTime!)}</span>}
+            <div className={`wk__tag${act ? ' wk__tag--edit' : ''}`}>{draft.lessonMinutes ?? 30} min · {template.priceMinor != null ? formatMoney(template.priceMinor) : '—'}</div>
+            {slots(draft.startTime, end, draft.lessonMinutes).map((slot) => {
+              const off = isOff(template, day, slot);
               return (
-                <button key={s} type="button" className={`wslot${off ? ' wslot--off' : act ? ' wslot--edit' : ''}${(d.lessonMinutes ?? 30) >= 60 ? ' wslot--60' : ''}`}
-                  aria-pressed={!off} aria-label={`${name} ${formatTime(s)} ${off ? 'switched off' : 'on'}`} onClick={() => onToggle(d.seq, day, s)}>
-                  {formatTime(s)}
+                <button key={slot} type="button" className={`wslot${off ? ' wslot--off' : act ? ' wslot--edit' : ''}${(draft.lessonMinutes ?? 30) >= 60 ? ' wslot--60' : ''}`}
+                  aria-pressed={!off} aria-label={`${name} ${formatTime(slot)} ${off ? 'switched off' : 'on'}`} onClick={() => onToggle(draft.seq, day, slot)}>
+                  {formatTime(slot)}
                 </button>
               );
             })}
           </div>
         );
       })}
-      <div className="wk__foot num">{n} · {formatMoney(cash)}</div>
+      <div className="wk__foot num">{lessonCount} · {formatMoney(cash)}</div>
     </div>
   );
 }

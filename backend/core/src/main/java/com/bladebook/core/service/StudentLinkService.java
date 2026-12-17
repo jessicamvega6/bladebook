@@ -57,17 +57,17 @@ public final class StudentLinkService {
      * @throws DeclineEmailInProgress another run holds the claim
      */
     public boolean declined(StudentRecord before, DeclineEmail email) {
-        String c = before.clientId(), coach = before.coachId(), s = before.studentId();
-        return switch (sync.claimDeclineEmail(c, coach, s, before.signedUpAt(), clock.instant())) {
+        String clientId = before.clientId(), coach = before.coachId(), studentId = before.studentId();
+        return switch (sync.claimDeclineEmail(clientId, coach, studentId, before.signedUpAt(), clock.instant())) {
             case NOTHING -> false;
             case WAIT -> throw new DeclineEmailInProgress();
             case DELETE -> {
-                sync.deleteLink(c, coach, s, before.signedUpAt());
+                sync.deleteLink(clientId, coach, studentId, before.signedUpAt());
                 yield false;
             }
             case SEND -> {
-                boolean sent = email.send(() -> sync.releaseDeclineEmail(c, coach, s, before.signedUpAt()));
-                sync.deleteLink(c, coach, s, before.signedUpAt());
+                boolean sent = email.send(() -> sync.releaseDeclineEmail(clientId, coach, studentId, before.signedUpAt()));
+                sync.deleteLink(clientId, coach, studentId, before.signedUpAt());
                 yield sent;
             }
         };

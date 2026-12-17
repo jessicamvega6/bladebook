@@ -50,24 +50,25 @@ class ProfileApiTest {
 
     record Res(int status, JsonNode body) {
         String s(String field) {
-            JsonNode n = body.get(field);
-            return n == null || n.isNull() ? null : n.asString();
+            JsonNode node = body.get(field);
+            return node == null || node.isNull() ? null : node.asString();
         }
     }
 
     private Res call(String method, String path, String token, String json) throws IOException, InterruptedException {
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .method(method, json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json))
                 .header("Content-Type", "application/json");
         if (token != null) {
-            b.header("Authorization", "Bearer " + token);
+            builder.header("Authorization", "Bearer " + token);
             String access = stub.accessToken(token);
             if (access != null) {
-                b.header(SessionCheck.HEADER, access);
+                builder.header(SessionCheck.HEADER, access);
             }
         }
-        HttpResponse<String> r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
-        return new Res(r.statusCode(), r.body().isEmpty() ? JSON.createObjectNode() : JSON.readTree(r.body()));
+        HttpResponse<String> response = HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        return new Res(response.statusCode(),
+                response.body().isEmpty() ? JSON.createObjectNode() : JSON.readTree(response.body()));
     }
 
     private static String newEmail() {
@@ -86,16 +87,16 @@ class ProfileApiTest {
 
     @Test
     void healthNeedsNoToken() throws Exception {
-        Res r = call("GET", "/api/coach/health", null, null);
-        assertThat(r.status()).isEqualTo(200);
-        assertThat(r.s("status")).isEqualTo("ok");
+        Res response = call("GET", "/api/coach/health", null, null);
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(response.s("status")).isEqualTo("ok");
     }
 
     @Test
     void theLocalStubIssuesACoachToken() throws Exception {
-        Res r = call("POST", "/api/coach/local/token", null, "{\"loginEmail\":\"dana@example.com\"}");
-        assertThat(r.status()).isEqualTo(200);
-        assertThat(call("GET", "/api/coach/profile", r.s("idToken"), null).status()).isEqualTo(404);
+        Res response = call("POST", "/api/coach/local/token", null, "{\"loginEmail\":\"dana@example.com\"}");
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(call("GET", "/api/coach/profile", response.s("idToken"), null).status()).isEqualTo(404);
     }
 
     @Test
@@ -120,9 +121,9 @@ class ProfileApiTest {
     @Test
     void aFamilysTokenIsForbidden() throws Exception {
         String family = stub.token(newEmail(), List.of("Client"), "local-coach-app", Instant.now());
-        Res r = call("GET", "/api/coach/profile", family, null);
-        assertThat(r.status()).isEqualTo(403);
-        assertThat(r.s("error")).isEqualTo("FORBIDDEN");
+        Res response = call("GET", "/api/coach/profile", family, null);
+        assertThat(response.status()).isEqualTo(403);
+        assertThat(response.s("error")).isEqualTo("FORBIDDEN");
     }
 
     @Test
@@ -134,18 +135,18 @@ class ProfileApiTest {
     @Test
     void aSignInOlderThanSixtyMinutesMustSignInAgain() throws Exception {
         String old = stub.token(newEmail(), List.of("Coach"), "local-coach-app", Instant.now().minus(Duration.ofMinutes(61)));
-        Res r = call("GET", "/api/coach/profile", old, null);
-        assertThat(r.status()).isEqualTo(401);
-        assertThat(r.s("error")).isEqualTo("SIGN_IN_AGAIN");
+        Res response = call("GET", "/api/coach/profile", old, null);
+        assertThat(response.status()).isEqualTo(401);
+        assertThat(response.s("error")).isEqualTo("SIGN_IN_AGAIN");
     }
 
     // ---- sign-up step 3 ----
 
     @Test
     void beforeSignupTheProfileIsNotFound() throws Exception {
-        Res r = call("GET", "/api/coach/profile", stub.coachToken(newEmail()), null);
-        assertThat(r.status()).isEqualTo(404);
-        assertThat(r.s("error")).isEqualTo("NO_PROFILE");
+        Res response = call("GET", "/api/coach/profile", stub.coachToken(newEmail()), null);
+        assertThat(response.status()).isEqualTo(404);
+        assertThat(response.s("error")).isEqualTo("NO_PROFILE");
     }
 
     @Test
@@ -153,28 +154,28 @@ class ProfileApiTest {
         String email = newEmail();
         String token = stub.coachToken(email);
 
-        Res r = call("POST", "/api/coach/signup", token, signup(true, null));
+        Res response = call("POST", "/api/coach/signup", token, signup(true, null));
 
-        assertThat(r.status()).isEqualTo(201);
-        assertThat(r.s("loginEmail")).isEqualTo(email);
-        assertThat(r.s("businessEmail")).isEqualTo(email);
-        assertThat(r.body().get("codeWorks").asBoolean()).isTrue();
-        assertThat(r.s("coachCode")).matches("[A-Z2-9]{4}-[A-Z2-9]{4}");
-        assertThat(r.s("initials")).isEqualTo("DW");
-        assertThat(r.body().get("requiredNoticeHours").asInt()).isEqualTo(24);
-        assertThat(r.body().get("paymentTypes").toString()).contains("\"VENMO\"", "@dana");
-        assertThat(call("GET", "/api/coach/profile", token, null).body()).isEqualTo(r.body());
+        assertThat(response.status()).isEqualTo(201);
+        assertThat(response.s("loginEmail")).isEqualTo(email);
+        assertThat(response.s("businessEmail")).isEqualTo(email);
+        assertThat(response.body().get("codeWorks").asBoolean()).isTrue();
+        assertThat(response.s("coachCode")).matches("[A-Z2-9]{4}-[A-Z2-9]{4}");
+        assertThat(response.s("initials")).isEqualTo("DW");
+        assertThat(response.body().get("requiredNoticeHours").asInt()).isEqualTo(24);
+        assertThat(response.body().get("paymentTypes").toString()).contains("\"VENMO\"", "@dana");
+        assertThat(call("GET", "/api/coach/profile", token, null).body()).isEqualTo(response.body());
     }
 
     @Test
     void signingUpWithADifferentEmailLeavesTheCodeNotWorkingUntilConfirmed() throws Exception {
         String token = stub.coachToken(newEmail());
 
-        Res r = call("POST", "/api/coach/signup", token, signup(false, "lessons@dana.example.com"));
-        assertThat(r.status()).isEqualTo(201);
-        assertThat(r.s("businessEmail")).isNull();
-        assertThat(r.s("pendingBusinessEmail")).isEqualTo("lessons@dana.example.com");
-        assertThat(r.body().get("codeWorks").asBoolean()).isFalse();
+        Res response = call("POST", "/api/coach/signup", token, signup(false, "lessons@dana.example.com"));
+        assertThat(response.status()).isEqualTo(201);
+        assertThat(response.s("businessEmail")).isNull();
+        assertThat(response.s("pendingBusinessEmail")).isEqualTo("lessons@dana.example.com");
+        assertThat(response.body().get("codeWorks").asBoolean()).isFalse();
 
         // the stand-in is gone (SC-2 closed)
         assertThat(call("POST", "/api/coach/local/business-email/confirm", token, null).status()).isIn(404, 405);
@@ -248,8 +249,9 @@ class ProfileApiTest {
         String sam = stub.coachToken(newEmail());
         call("POST", "/api/coach/signup", sam, signup(true, null));
 
-        Res r = call("POST", "/api/coach/profile/business-email/confirm", sam, "{\"token\":\"" + link.substring(link.lastIndexOf('/') + 1) + "\"}");
-        assertThat(r.status()).isEqualTo(409);
+        Res response = call("POST", "/api/coach/profile/business-email/confirm", sam,
+                "{\"token\":\"" + link.substring(link.lastIndexOf('/') + 1) + "\"}");
+        assertThat(response.status()).isEqualTo(409);
         assertThat(call("GET", "/api/coach/profile", dana, null).body().get("codeWorks").asBoolean()).isFalse();
         assertThat(call("POST", "/api/coach/profile/business-email/confirm", null, "{\"token\":\"x\"}").status()).isEqualTo(401);
     }
@@ -257,8 +259,8 @@ class ProfileApiTest {
     /** The link in the newest confirmation email to {@code address}, from the local outbox (SC-21). */
     private String linkTo(String address) {
         return outbox.list().stream().map(LocalOutbox.Sent::email)
-                .filter(e -> e.template().equals("business-email-confirmation") && e.to().equals(address))
-                .map(e -> (String) e.data().get("confirmUrl")).findFirst().orElseThrow();
+                .filter(message -> message.template().equals("business-email-confirmation") && message.to().equals(address))
+                .map(message -> (String) message.data().get("confirmUrl")).findFirst().orElseThrow();
     }
 
     @Test
@@ -267,11 +269,11 @@ class ProfileApiTest {
         String token = stub.coachToken(email);
         call("POST", "/api/coach/signup", token, signup(false, "lessons@dana.example.com"));
 
-        Res r = call("POST", "/api/coach/profile/business-email/use-login", token, null);
+        Res response = call("POST", "/api/coach/profile/business-email/use-login", token, null);
 
-        assertThat(r.status()).isEqualTo(200);
-        assertThat(r.s("businessEmail")).isEqualTo(email);
-        assertThat(r.body().get("codeWorks").asBoolean()).isTrue();
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(response.s("businessEmail")).isEqualTo(email);
+        assertThat(response.body().get("codeWorks").asBoolean()).isTrue();
         assertThat(call("POST", "/api/coach/profile/business-email/use-login", token, null).status()).isEqualTo(409);
     }
 
@@ -279,17 +281,17 @@ class ProfileApiTest {
     void signingUpTwiceIsAConflict() throws Exception {
         String token = stub.coachToken(newEmail());
         call("POST", "/api/coach/signup", token, signup(true, null));
-        Res r = call("POST", "/api/coach/signup", token, signup(true, null));
-        assertThat(r.status()).isEqualTo(409);
+        Res response = call("POST", "/api/coach/signup", token, signup(true, null));
+        assertThat(response.status()).isEqualTo(409);
     }
 
     @Test
     void aBadFieldIsNamedInTheError() throws Exception {
         String token = stub.coachToken(newEmail());
-        Res r = call("POST", "/api/coach/signup", token, signup(true, null).replace("America/Chicago", "Mars/Base"));
-        assertThat(r.status()).isEqualTo(400);
-        assertThat(r.s("error")).isEqualTo("INVALID");
-        assertThat(r.s("field")).isEqualTo("coachTimezone");
+        Res response = call("POST", "/api/coach/signup", token, signup(true, null).replace("America/Chicago", "Mars/Base"));
+        assertThat(response.status()).isEqualTo(400);
+        assertThat(response.s("error")).isEqualTo("INVALID");
+        assertThat(response.s("field")).isEqualTo("coachTimezone");
     }
 
     @Test
@@ -321,15 +323,15 @@ class ProfileApiTest {
         String token = stub.coachToken(newEmail());
         call("POST", "/api/coach/signup", token, signup(true, null));
 
-        Res r = call("PUT", "/api/coach/profile/details", token,
+        Res response = call("PUT", "/api/coach/profile/details", token,
                 "{\"firstName\":\"Danielle\",\"lastName\":\"Whitfield\",\"phone\":\"205-555-0199\",\"coachTimezone\":\"America/Toronto\",\"currency\":\"CAD\"}");
 
-        assertThat(r.status()).isEqualTo(200);
-        assertThat(r.s("firstName")).isEqualTo("Danielle");
-        assertThat(r.s("initials")).isEqualTo("DW");
-        assertThat(r.s("phone")).isEqualTo("205-555-0199");
-        assertThat(r.s("coachTimezone")).isEqualTo("America/Toronto");
-        assertThat(r.s("currency")).isEqualTo("USD");
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(response.s("firstName")).isEqualTo("Danielle");
+        assertThat(response.s("initials")).isEqualTo("DW");
+        assertThat(response.s("phone")).isEqualTo("205-555-0199");
+        assertThat(response.s("coachTimezone")).isEqualTo("America/Toronto");
+        assertThat(response.s("currency")).isEqualTo("USD");
     }
 
     @Test
@@ -337,11 +339,11 @@ class ProfileApiTest {
         String token = stub.coachToken(newEmail());
         call("POST", "/api/coach/signup", token, signup(true, null));
 
-        Res r = call("PUT", "/api/coach/profile/payments", token,
+        Res response = call("PUT", "/api/coach/profile/payments", token,
                 "{\"paymentInstructions\":null,\"paymentTypes\":[{\"type\":\"PAYPAL\",\"on\":true,\"handle\":\"\"}]}");
 
-        assertThat(r.status()).isEqualTo(400);
-        assertThat(r.s("field")).isEqualTo("paypalHandle");
+        assertThat(response.status()).isEqualTo(400);
+        assertThat(response.s("field")).isEqualTo("paypalHandle");
     }
 
     @Test
@@ -349,12 +351,12 @@ class ProfileApiTest {
         String token = stub.coachToken(newEmail());
         call("POST", "/api/coach/signup", token, signup(true, null));
 
-        Res r = call("PUT", "/api/coach/profile/payments", token,
+        Res response = call("PUT", "/api/coach/profile/payments", token,
                 "{\"paymentInstructions\":\"Cash only now.\",\"paymentTypes\":[{\"type\":\"CASH\",\"on\":true},{\"type\":\"VENMO\",\"on\":false,\"handle\":\"@dana\"}]}");
 
-        assertThat(r.status()).isEqualTo(200);
-        assertThat(r.s("paymentInstructions")).isEqualTo("Cash only now.");
-        JsonNode venmo = r.body().get("paymentTypes").get(2);
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(response.s("paymentInstructions")).isEqualTo("Cash only now.");
+        JsonNode venmo = response.body().get("paymentTypes").get(2);
         assertThat(venmo.get("type").asString()).isEqualTo("VENMO");
         assertThat(venmo.get("on").asBoolean()).isFalse();
         assertThat(venmo.get("handle").asString()).isEqualTo("@dana");
@@ -367,10 +369,10 @@ class ProfileApiTest {
         assertThat(start.body().get("showPhone").asBoolean()).isFalse();
         assertThat(start.body().get("showEmail").asBoolean()).isFalse();
 
-        Res r = call("PUT", "/api/coach/profile/visibility", token, "{\"showPhone\":true,\"showEmail\":true}");
+        Res response = call("PUT", "/api/coach/profile/visibility", token, "{\"showPhone\":true,\"showEmail\":true}");
 
-        assertThat(r.status()).isEqualTo(200);
-        assertThat(r.body().get("showPhone").asBoolean()).isTrue();
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(response.body().get("showPhone").asBoolean()).isTrue();
         assertThat(call("GET", "/api/coach/profile", token, null).body().get("showEmail").asBoolean()).isTrue();
     }
 
@@ -379,10 +381,10 @@ class ProfileApiTest {
         String token = stub.coachToken(newEmail());
         String before = call("POST", "/api/coach/signup", token, signup(true, null)).s("coachCode");
 
-        Res r = call("POST", "/api/coach/profile/code/rotate", token, null);
+        Res response = call("POST", "/api/coach/profile/code/rotate", token, null);
 
-        assertThat(r.status()).isEqualTo(200);
-        assertThat(r.s("coachCode")).isNotEqualTo(before);
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(response.s("coachCode")).isNotEqualTo(before);
     }
 
     @Test

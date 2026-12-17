@@ -15,21 +15,21 @@ const bookedFor = (startTime: string, who: string, family: string, familyId: str
   ...booked(startTime), skaters: [{ studentId: who, shortName: `${who} P.`, fullName: who, familyName: family, familyId }],
 });
 
-function days(from: string, n: number, lessons: (date: string) => LessonDto[]) {
+function days(from: string, count: number, lessons: (date: string) => LessonDto[]) {
   const out: CalendarDto['days'] = [];
-  const d = new Date(`${from}T00:00:00Z`);
-  for (let i = 0; i < n; i++) {
-    const date = d.toISOString().slice(0, 10);
+  const cursor = new Date(`${from}T00:00:00Z`);
+  for (let index = 0; index < count; index++) {
+    const date = cursor.toISOString().slice(0, 10);
     out.push({ date, override: false, lessons: lessons(date) });
-    d.setUTCDate(d.getUTCDate() + 1);
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
   return out;
 }
 
 function serve(body: CalendarDto) {
-  const f = vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status: 200 })));
-  vi.stubGlobal('fetch', f);
-  return f;
+  const fetchMock = vi.fn(() => Promise.resolve(new Response(JSON.stringify(body), { status: 200 })));
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -38,11 +38,11 @@ afterEach(() => vi.unstubAllGlobals());
 const BASE = { coachTimezone: 'America/Chicago', today: '2026-11-09', now: '06:40', hasSchedule: true };
 
 test('the week shows each open time, greys the past ones, and asks for exactly that week', async () => {
-  const f = serve({ ...BASE, days: days('2026-11-08', 7, (d) => (d === '2026-11-09' ? [open('06:00'), open('07:00', 60)] : [])) });
+  const fetchMock = serve({ ...BASE, days: days('2026-11-08', 7, (date) => (date === '2026-11-09' ? [open('06:00'), open('07:00', 60)] : [])) });
   render(<Calendar api={scheduleApi('t')} route={{ view: 'week', date: '2026-11-08' }} onError={vi.fn()} />);
 
   expect(await screen.findByRole('heading', { name: 'Week of Nov 8' })).toBeInTheDocument();
-  expect(f).toHaveBeenCalledWith('/api/coach/calendar?from=2026-11-08&to=2026-11-14', expect.anything());
+  expect(fetchMock).toHaveBeenCalledWith('/api/coach/calendar?from=2026-11-08&to=2026-11-14', expect.anything());
   const past = screen.getByText('6:00 AM').closest('.wl');
   expect(past).toHaveClass('wl--open', 'wl--past');
   expect(screen.getByText('7:00 AM · 60m').closest('.wl')).not.toHaveClass('wl--past');
@@ -53,11 +53,11 @@ test('the week shows each open time, greys the past ones, and asks for exactly t
 });
 
 test('clicking a month date opens that day (S7), and open times left are counted', async () => {
-  const f = serve({ ...BASE, days: days('2026-11-01', 35, (d) => (d >= '2026-11-09' && d <= '2026-11-10' ? [open('06:00'), open('09:00')] : [])) });
+  const fetchMock = serve({ ...BASE, days: days('2026-11-01', 35, (date) => (date >= '2026-11-09' && date <= '2026-11-10' ? [open('06:00'), open('09:00')] : [])) });
   render(<Calendar api={scheduleApi('t')} route={{ view: 'month', date: '2026-11-01' }} onError={vi.fn()} />);
 
   expect(await screen.findByText('November: 0 lessons booked, 3 open times left.')).toBeInTheDocument(); // today's 6:00 is past
-  expect(f).toHaveBeenCalledWith('/api/coach/calendar?from=2026-11-01&to=2026-12-05', expect.anything());
+  expect(fetchMock).toHaveBeenCalledWith('/api/coach/calendar?from=2026-11-01&to=2026-12-05', expect.anything());
   expect(screen.getByRole('link', { name: 'Tuesday, November 10: 0 booked, 2 open' })).toHaveAttribute('href', '#/calendar/day/2026-11-10');
 });
 
@@ -79,7 +79,7 @@ test('a coach with no schedule is prompted to build one', async () => {
 });
 
 test('a booked time names the skater: short in the week, in full with the family in the day', async () => {
-  serve({ ...BASE, days: days('2026-11-15', 7, (d) => (d === '2026-11-16' ? [booked('07:00'), open('07:30')] : [])) });
+  serve({ ...BASE, days: days('2026-11-15', 7, (date) => (date === '2026-11-16' ? [booked('07:00'), open('07:30')] : [])) });
   const week = render(<Calendar api={scheduleApi('t')} route={{ view: 'week', date: '2026-11-15' }} onError={vi.fn()} />);
   expect(await screen.findByText('Ava P.')).toBeInTheDocument();
   expect(screen.getByText('Ava P.').closest('.wl')).not.toHaveClass('wl--open');
@@ -95,22 +95,22 @@ test('a booked time names the skater: short in the week, in full with the family
 /** The calendar answers GETs; a POST to cancel records its body and answers {@code result}. */
 function serveWithCancel(body: CalendarDto, result: unknown = { cancelled: 1, held: 0, openHeld: 0, families: 1, skipped: 0 }) {
   const sent: unknown[] = [];
-  const f = vi.fn((url: string, init?: RequestInit) => {
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     if (url === '/api/coach/calendar/cancel') {
       sent.push(JSON.parse(init!.body as string));
       return Promise.resolve(new Response(JSON.stringify(result), { status: 200 }));
     }
     return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
   });
-  vi.stubGlobal('fetch', f);
-  return { f, sent };
+  vi.stubGlobal('fetch', fetchMock);
+  return { fetchMock, sent };
 }
 
 // Sunday, November 15 to Saturday the 21st; it's Monday the 16th at 6:40 AM.
 const WEEK = { ...BASE, today: '2026-11-16', now: '06:40' };
 
 test('tapping a booked lesson in the week opens the preview, asking release or hold, and confirming cancels it', async () => {
-  const { sent } = serveWithCancel({ ...WEEK, days: days('2026-11-15', 7, (d) => (d === '2026-11-17' ? [booked('07:00'), open('07:30')] : [])) });
+  const { sent } = serveWithCancel({ ...WEEK, days: days('2026-11-15', 7, (date) => (date === '2026-11-17' ? [booked('07:00'), open('07:30')] : [])) });
   render(<Calendar api={scheduleApi('t')} route={{ view: 'week', date: '2026-11-15' }} onError={vi.fn()} />);
 
   await userEvent.click(await screen.findByRole('button', { name: /Ava P\./ }));
@@ -130,7 +130,7 @@ test('tapping a booked lesson in the week opens the preview, asking release or h
 });
 
 test('Back leaves the preview without cancelling anything', async () => {
-  const { sent } = serveWithCancel({ ...WEEK, days: days('2026-11-15', 7, (d) => (d === '2026-11-17' ? [booked('07:00')] : [])) });
+  const { sent } = serveWithCancel({ ...WEEK, days: days('2026-11-15', 7, (date) => (date === '2026-11-17' ? [booked('07:00')] : [])) });
   render(<Calendar api={scheduleApi('t')} route={{ view: 'week', date: '2026-11-15' }} onError={vi.fn()} />);
   await userEvent.click(await screen.findByRole('button', { name: /Ava P\./ }));
   await userEvent.click(screen.getByRole('button', { name: 'Back' }));
@@ -139,7 +139,7 @@ test('Back leaves the preview without cancelling anything', async () => {
 });
 
 test('Cancel day makes the day time off: no release-or-hold, and families counted once (I24)', async () => {
-  const { sent } = serveWithCancel({ ...WEEK, days: days('2026-11-15', 7, (d) => (d === '2026-11-16'
+  const { sent } = serveWithCancel({ ...WEEK, days: days('2026-11-15', 7, (date) => (date === '2026-11-16'
     ? [bookedFor('06:00', 'Mia', 'Gina Rossi', 'rossi'), bookedFor('07:00', 'Ava', 'Sarah Park', 'park'), bookedFor('07:30', 'Jack', 'Sarah Park', 'park')]
     : [])) }, { cancelled: 2, held: 0, openHeld: 0, families: 1, skipped: 0 });
   render(<Calendar api={scheduleApi('t')} route={{ view: 'week', date: '2026-11-15' }} onError={vi.fn()} />);
@@ -162,7 +162,7 @@ test('Cancel day makes the day time off: no release-or-hold, and families counte
 });
 
 test('a day with only open times can be cancelled: it lists them and becomes time off (owner, 2026-11-20)', async () => {
-  const { sent } = serveWithCancel({ ...WEEK, days: days('2026-11-15', 7, (d) => (d === '2026-11-17' ? [open('16:00'), open('16:30')] : [])) },
+  const { sent } = serveWithCancel({ ...WEEK, days: days('2026-11-15', 7, (date) => (date === '2026-11-17' ? [open('16:00'), open('16:30')] : [])) },
     { cancelled: 0, held: 0, openHeld: 0, families: 0, skipped: 0 });
   render(<Calendar api={scheduleApi('t')} route={{ view: 'week', date: '2026-11-15' }} onError={vi.fn()} />);
 
@@ -177,8 +177,8 @@ test('a day with only open times can be cancelled: it lists them and becomes tim
 });
 
 test('Cancel rest of week states the range and count, and makes it time off with no question (I24)', async () => {
-  const { sent } = serveWithCancel({ ...WEEK, days: days('2026-11-15', 7, (d) => (d === '2026-11-16' ? [booked('06:00'), open('08:00')]
-    : d === '2026-11-18' ? [booked('07:00'), open('07:30')] : [])) }, { cancelled: 1, held: 0, openHeld: 0, families: 1, skipped: 0 });
+  const { sent } = serveWithCancel({ ...WEEK, days: days('2026-11-15', 7, (date) => (date === '2026-11-16' ? [booked('06:00'), open('08:00')]
+    : date === '2026-11-18' ? [booked('07:00'), open('07:30')] : [])) }, { cancelled: 1, held: 0, openHeld: 0, families: 1, skipped: 0 });
   render(<Calendar api={scheduleApi('t')} route={{ view: 'week', date: '2026-11-15' }} onError={vi.fn()} />);
 
   await userEvent.click(await screen.findByRole('button', { name: 'Cancel rest of week: Mon, Nov 16 – Wed, Nov 18 (1 lesson, 2 open times)' }));
@@ -193,7 +193,7 @@ test('Cancel rest of week states the range and count, and makes it time off with
 });
 
 test('a future week says to tap a lesson; the day view has Cancel on each lesson and Cancel this day', async () => {
-  serveWithCancel({ ...WEEK, days: days('2026-11-22', 7, (d) => (d === '2026-11-23' ? [booked('07:00')] : [])) });
+  serveWithCancel({ ...WEEK, days: days('2026-11-22', 7, (date) => (date === '2026-11-23' ? [booked('07:00')] : [])) });
   const week = render(<Calendar api={scheduleApi('t')} route={{ view: 'week', date: '2026-11-22' }} onError={vi.fn()} />);
   expect(await screen.findByText('Nov 22 – Nov 28. Tap a booked lesson to cancel just that one.')).toBeInTheDocument();
   week.unmount();
@@ -206,10 +206,10 @@ test('a future week says to tap a lesson; the day view has Cancel on each lesson
 });
 
 test('a lesson gone since the preview shows the server’s message on the preview', async () => {
-  const f = vi.fn((url: string) => url === '/api/coach/calendar/cancel'
+  const fetchMock = vi.fn((url: string) => url === '/api/coach/calendar/cancel'
     ? Promise.resolve(new Response(JSON.stringify({ error: 'CONFLICT', message: 'These lessons have already started or were cancelled.' }), { status: 409 }))
-    : Promise.resolve(new Response(JSON.stringify({ ...WEEK, days: days('2026-11-15', 7, (d) => (d === '2026-11-17' ? [booked('07:00')] : [])) }), { status: 200 })));
-  vi.stubGlobal('fetch', f);
+    : Promise.resolve(new Response(JSON.stringify({ ...WEEK, days: days('2026-11-15', 7, (date) => (date === '2026-11-17' ? [booked('07:00')] : [])) }), { status: 200 })));
+  vi.stubGlobal('fetch', fetchMock);
   const onError = vi.fn();
   render(<Calendar api={scheduleApi('t')} route={{ view: 'week', date: '2026-11-15' }} onError={onError} />);
   await userEvent.click(await screen.findByRole('button', { name: /Ava P\./ }));
@@ -221,21 +221,23 @@ test('a lesson gone since the preview shows the server’s message on the previe
 test('time off and a special schedule are named on the week and day views', async () => {
   const off = { kind: 'TIME_OFF' as const, name: 'Thanksgiving break', startDate: '2026-11-22', endDate: '2026-11-28' };
   const camp = { kind: 'SPECIAL' as const, name: 'Holiday camp', startDate: '2026-11-17', endDate: '2026-11-18' };
-  const body = { ...WEEK, days: days('2026-11-15', 7, (d) => (d === '2026-11-17' ? [open('09:00')] : [])) };
-  body.days = body.days.map((d) => ({ ...d, special: d.date === '2026-11-17' || d.date === '2026-11-18' ? camp : d.date === '2026-11-21' ? off : null }));
+  const body = { ...WEEK, days: days('2026-11-15', 7, (date) => (date === '2026-11-17' ? [open('09:00')] : [])) };
+  body.days = body.days.map((day) => ({
+    ...day, special: day.date === '2026-11-17' || day.date === '2026-11-18' ? camp : day.date === '2026-11-21' ? off : null,
+  }));
   serveWithCancel(body);
   const week = render(<Calendar api={scheduleApi('t')} route={{ view: 'week', date: '2026-11-15' }} onError={vi.fn()} />);
   expect(await screen.findAllByText('Holiday camp')).toHaveLength(2);
   expect(screen.getByText('Thanksgiving break')).toBeInTheDocument();
   week.unmount();
 
-  serveWithCancel({ ...WEEK, days: days('2026-11-21', 1, () => []).map((d) => ({ ...d, special: off })) });
+  serveWithCancel({ ...WEEK, days: days('2026-11-21', 1, () => []).map((day) => ({ ...day, special: off })) });
   const day = render(<Calendar api={scheduleApi('t')} route={{ view: 'day', date: '2026-11-21' }} onError={vi.fn()} />);
   expect(await screen.findByText('Time off: Thanksgiving break')).toBeInTheDocument();
   expect(screen.getByText('Nov 22 – Nov 28. Families can’t book these days.')).toBeInTheDocument();
   day.unmount();
 
-  serveWithCancel({ ...WEEK, days: days('2026-11-17', 1, () => [open('09:00')]).map((d) => ({ ...d, special: camp })) });
+  serveWithCancel({ ...WEEK, days: days('2026-11-17', 1, () => [open('09:00')]).map((day) => ({ ...day, special: camp })) });
   render(<Calendar api={scheduleApi('t')} route={{ view: 'day', date: '2026-11-17' }} onError={vi.fn()} />);
   expect(await screen.findByText('Special schedule: Holiday camp')).toBeInTheDocument();
   expect(screen.getByText('Nov 17 – Nov 18. These times replace your weekly schedule.')).toBeInTheDocument();

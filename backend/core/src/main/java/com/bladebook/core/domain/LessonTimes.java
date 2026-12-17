@@ -35,26 +35,26 @@ public final class LessonTimes {
                                         int requiredNoticeHours, Instant now) {
         long version = weekly == null ? 0 : weekly.scheduleVersion();
         List<LessonTime> out = new ArrayList<>();
-        for (LocalDate d = from; !d.isAfter(to); d = d.plusDays(1)) {
-            for (ScheduleBlock b : ScheduleForDate.blocks(d, weekly, overrides)) {
-                for (LocalTime t : b.slots()) {
-                    Instant start = startOf(d, t, b.lessonMinutes(), zone);
+        for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
+            for (ScheduleBlock block : ScheduleForDate.blocks(date, weekly, overrides)) {
+                for (LocalTime slot : block.slots()) {
+                    Instant start = startOf(date, slot, block.lessonMinutes(), zone);
                     if (start == null || !start.isAfter(now)) {
                         continue;
                     }
-                    out.add(new LessonTime(d, t, start, zone.getId(), b.lessonMinutes(), b.priceMinor(), currency,
-                            b.missedLessonFeeMinor(), requiredNoticeHours, b.maxSkaters(), 0, b.seq(), b.iceType(),
-                            version, LessonTime.Status.OPEN));
+                    out.add(new LessonTime(date, slot, start, zone.getId(), block.lessonMinutes(), block.priceMinor(),
+                            currency, block.missedLessonFeeMinor(), requiredNoticeHours, block.maxSkaters(), 0,
+                            block.seq(), block.iceType(), version, LessonTime.Status.OPEN));
                 }
             }
         }
-        out.sort((a, b) -> a.key().compareTo(b.key()));
+        out.sort((time, otherTime) -> time.key().compareTo(otherTime.key()));
         return out;
     }
 
     /** The moment the lesson starts, or {@code null} if it can't be held that day (see the class note). */
-    static Instant startOf(LocalDate date, LocalTime t, int minutes, ZoneId zone) {
-        LocalDateTime local = date.atTime(t);
+    static Instant startOf(LocalDate date, LocalTime time, int minutes, ZoneId zone) {
+        LocalDateTime local = date.atTime(time);
         if (zone.getRules().getValidOffsets(local).isEmpty()) {
             return null;
         }

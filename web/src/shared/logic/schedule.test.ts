@@ -12,45 +12,47 @@ import {
 type RawTemplate = Record<string, unknown>;
 
 /** A template as the cases write it: a left-out field takes the default "_about" names. */
-function template(t: RawTemplate): Template {
+function template(raw: RawTemplate): Template {
   return {
-    seq: t.seq as number,
-    name: 'name' in t ? (t.name as string) : '',
-    startTime: t.startTime as string | null,
-    endTime: t.endTime as string | null,
-    lessonMinutes: t.lessonMinutes as number | null,
-    priceMinor: 'priceMinor' in t ? (t.priceMinor as number | null) : 5000,
-    maxSkaters: 'maxSkaters' in t ? (t.maxSkaters as number | null) : 1,
-    iceType: 'iceType' in t ? (t.iceType as string | null) : 'PUBLIC',
-    days: t.days as number[],
-    off: (t.off as Record<string, string[]>) ?? {},
+    seq: raw.seq as number,
+    name: 'name' in raw ? (raw.name as string) : '',
+    startTime: raw.startTime as string | null,
+    endTime: raw.endTime as string | null,
+    lessonMinutes: raw.lessonMinutes as number | null,
+    priceMinor: 'priceMinor' in raw ? (raw.priceMinor as number | null) : 5000,
+    maxSkaters: 'maxSkaters' in raw ? (raw.maxSkaters as number | null) : 1,
+    iceType: 'iceType' in raw ? (raw.iceType as string | null) : 'PUBLIC',
+    days: raw.days as number[],
+    off: (raw.off as Record<string, string[]>) ?? {},
   };
 }
 
 describe('slot expansion (shared cases)', () => {
-  test.each(cases.slotExpansion.map((c) => [c.name, c] as const))('%s', (_, c) => {
-    expect(slots(c.startTime, c.endTime, c.lessonMinutes)).toEqual(c.expect);
+  test.each(cases.slotExpansion.map((testCase) => [testCase.name, testCase] as const))('%s', (_, testCase) => {
+    expect(slots(testCase.startTime, testCase.endTime, testCase.lessonMinutes)).toEqual(testCase.expect);
   });
 });
 
 describe('templates become blocks (shared cases)', () => {
-  test.each(cases.templateBlocks.map((c) => [c.name, c] as const))('%s', (_, c) => {
-    const got = templateBlocks((c.templates as RawTemplate[]).map(template));
-    const flat = (m: Record<string, Array<{ seq: number; startTime: string; endTime: string }>>) =>
-      Object.entries(m).flatMap(([d, bs]) => bs.map((b) => `${d} ${b.seq} ${b.startTime}-${b.endTime}`)).sort();
-    expect(flat(got)).toEqual(flat(c.expect as unknown as Record<string, Array<{ seq: number; startTime: string; endTime: string }>>));
+  test.each(cases.templateBlocks.map((testCase) => [testCase.name, testCase] as const))('%s', (_, testCase) => {
+    const got = templateBlocks((testCase.templates as RawTemplate[]).map(template));
+    const flat = (blocksByDay: Record<string, Array<{ seq: number; startTime: string; endTime: string }>>) =>
+      Object.entries(blocksByDay)
+        .flatMap(([day, blocks]) => blocks.map((block) => `${day} ${block.seq} ${block.startTime}-${block.endTime}`)).sort();
+    type BlocksByDay = Record<string, Array<{ seq: number; startTime: string; endTime: string }>>;
+    expect(flat(got)).toEqual(flat(testCase.expect as unknown as BlocksByDay));
   });
 });
 
 describe('validation (shared cases)', () => {
-  test.each(cases.validation.map((c) => [c.name, c] as const))('%s', (_, c) => {
-    expect(problems((c.templates as RawTemplate[]).map(template))).toEqual(c.expect);
+  test.each(cases.validation.map((testCase) => [testCase.name, testCase] as const))('%s', (_, testCase) => {
+    expect(problems((testCase.templates as RawTemplate[]).map(template))).toEqual(testCase.expect);
   });
 });
 
 describe('week start (shared cases)', () => {
-  test.each(cases.weekStart.map((c) => [c.name, c] as const))('%s', (_, c) => {
-    expect(weekStart(c.date)).toBe(c.expect);
+  test.each(cases.weekStart.map((testCase) => [testCase.name, testCase] as const))('%s', (_, testCase) => {
+    expect(weekStart(testCase.date)).toBe(testCase.expect);
   });
 });
 
@@ -140,10 +142,11 @@ describe('time off and special schedules', () => {
   });
 
   test('a special schedule’s blocks are checked once for every date, and a time off on one date stays on that date', () => {
-    const a: Template = { seq: 1, name: 'Morning ice', startTime: '06:00', endTime: '11:00', lessonMinutes: 60, priceMinor: 5000, maxSkaters: 1, iceType: 'PUBLIC', days: [], off: { '2026-12-22': ['07:00'] } };
-    const b: Template = { ...a, seq: 2, name: '', startTime: '10:00', endTime: '17:00' };
-    expect(specialProblems([a, b])).toEqual(['On these dates, Morning ice (6–11 AM) and Block 2 (10 AM–5 PM) overlap in time.']);
-    expect(lessonsOn(forDate(a, '2026-12-21'), 1)).toBe(5);
-    expect(lessonsOn(forDate(a, '2026-12-22'), 2)).toBe(4);
+    const morning: Template = { seq: 1, name: 'Morning ice', startTime: '06:00', endTime: '11:00', lessonMinutes: 60, priceMinor: 5000, maxSkaters: 1, iceType: 'PUBLIC', days: [], off: { '2026-12-22': ['07:00'] } };
+    const overlapping: Template = { ...morning, seq: 2, name: '', startTime: '10:00', endTime: '17:00' };
+    expect(specialProblems([morning, overlapping]))
+      .toEqual(['On these dates, Morning ice (6–11 AM) and Block 2 (10 AM–5 PM) overlap in time.']);
+    expect(lessonsOn(forDate(morning, '2026-12-21'), 1)).toBe(5);
+    expect(lessonsOn(forDate(morning, '2026-12-22'), 2)).toBe(4);
   });
 });

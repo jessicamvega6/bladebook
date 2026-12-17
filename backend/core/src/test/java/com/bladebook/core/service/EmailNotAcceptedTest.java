@@ -23,7 +23,7 @@ class EmailNotAcceptedTest {
 
     @Test
     void sesRefusingTheMessageIsFinalAndTheRunGoesOn() {
-        Mailer refused = e -> {
+        Mailer refused = ignored -> {
             throw MessageRejectedException.builder().message("Email address is not verified.").build();
         };
         assertThat(Sending.send(refused, EMAIL, () -> done.add("marked failed"), () -> done.add("given back"))).isFalse();
@@ -32,7 +32,7 @@ class EmailNotAcceptedTest {
 
     @Test
     void anyOtherFailureGivesTheGuardBackAndThrows() {
-        Mailer down = e -> {
+        Mailer down = ignored -> {
             throw new IllegalStateException("SES is unavailable");
         };
         assertThatThrownBy(() -> Sending.send(down, EMAIL, () -> done.add("marked failed"), () -> done.add("given back")))
@@ -52,7 +52,8 @@ class EmailNotAcceptedTest {
         assertThat(unsent.of(() -> {
             throw new EmailNotAccepted("coach-morning", new IllegalStateException("throttled"));
         })).isZero();
-        assertThatThrownBy(unsent::throwIfAny).isInstanceOfSatisfying(EmailNotAccepted.class, e -> assertThat(e.count()).isEqualTo(2))
+        assertThatThrownBy(unsent::throwIfAny)
+                .isInstanceOfSatisfying(EmailNotAccepted.class, error -> assertThat(error.count()).isEqualTo(2))
                 .hasMessageStartingWith("2 emails not accepted");
     }
 

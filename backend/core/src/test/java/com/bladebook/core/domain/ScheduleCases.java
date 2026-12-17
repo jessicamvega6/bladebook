@@ -27,19 +27,19 @@ final class ScheduleCases {
     }
 
     static JsonNode section(String name) {
-        JsonNode n = ROOT.get(name);
-        if (n == null || !n.isArray() || n.isEmpty()) {
+        JsonNode cases = ROOT.get(name);
+        if (cases == null || !cases.isArray() || cases.isEmpty()) {
             throw new IllegalStateException("schedule-cases.json has no cases under " + name);
         }
-        return n;
+        return cases;
     }
 
     private static JsonNode load() {
         Path dir = Path.of("").toAbsolutePath();
         while (dir != null) {
-            Path f = dir.resolve("schedule-cases.json");
-            if (Files.exists(f)) {
-                return JsonMapper.builder().build().readTree(f.toFile());
+            Path file = dir.resolve("schedule-cases.json");
+            if (Files.exists(file)) {
+                return JsonMapper.builder().build().readTree(file.toFile());
             }
             dir = dir.getParent();
         }
@@ -52,55 +52,57 @@ final class ScheduleCases {
         return index == 0 ? DayOfWeek.SUNDAY : DayOfWeek.of(index);
     }
 
-    static LocalTime time(JsonNode n) {
-        return n == null || n.isNull() ? null : LocalTime.parse(n.asString());
+    static LocalTime time(JsonNode node) {
+        return node == null || node.isNull() ? null : LocalTime.parse(node.asString());
     }
 
-    static Integer integer(JsonNode n) {
-        return n == null || n.isNull() ? null : n.asInt();
+    static Integer integer(JsonNode node) {
+        return node == null || node.isNull() ? null : node.asInt();
     }
 
     /** A template as the fixture writes it; a left-out field takes the default its "_about" names. */
-    static BlockTemplate template(JsonNode t) {
+    static BlockTemplate template(JsonNode template) {
         Set<DayOfWeek> days = EnumSet.noneOf(DayOfWeek.class);
-        for (JsonNode d : t.get("days")) {
-            days.add(day(d.asInt()));
+        for (JsonNode dayIndex : template.get("days")) {
+            days.add(day(dayIndex.asInt()));
         }
         Map<DayOfWeek, Set<LocalTime>> off = new HashMap<>();
-        JsonNode offs = t.get("off");
+        JsonNode offs = template.get("off");
         if (offs != null) {
-            for (Map.Entry<String, JsonNode> e : offs.properties()) {
+            for (Map.Entry<String, JsonNode> entry : offs.properties()) {
                 Set<LocalTime> times = new LinkedHashSet<>();
-                for (JsonNode x : e.getValue()) {
-                    times.add(LocalTime.parse(x.asString()));
+                for (JsonNode timeNode : entry.getValue()) {
+                    times.add(LocalTime.parse(timeNode.asString()));
                 }
-                off.put(day(Integer.parseInt(e.getKey())), times);
+                off.put(day(Integer.parseInt(entry.getKey())), times);
             }
         }
         return new BlockTemplate(
-                t.get("seq").asInt(),
-                t.has("name") ? t.get("name").asString() : "",
-                time(t.get("startTime")),
-                time(t.get("endTime")),
-                integer(t.get("lessonMinutes")),
-                t.has("priceMinor") ? integer(t.get("priceMinor")) : Integer.valueOf(5000),
-                t.has("maxSkaters") ? integer(t.get("maxSkaters")) : Integer.valueOf(1),
-                t.has("iceType") ? (t.get("iceType").isNull() ? null : IceType.valueOf(t.get("iceType").asString())) : IceType.PUBLIC,
+                template.get("seq").asInt(),
+                template.has("name") ? template.get("name").asString() : "",
+                time(template.get("startTime")),
+                time(template.get("endTime")),
+                integer(template.get("lessonMinutes")),
+                template.has("priceMinor") ? integer(template.get("priceMinor")) : Integer.valueOf(5000),
+                template.has("maxSkaters") ? integer(template.get("maxSkaters")) : Integer.valueOf(1),
+                template.has("iceType")
+                        ? (template.get("iceType").isNull() ? null : IceType.valueOf(template.get("iceType").asString()))
+                        : IceType.PUBLIC,
                 days, off);
     }
 
     static List<BlockTemplate> templates(JsonNode arr) {
         List<BlockTemplate> out = new ArrayList<>();
-        for (JsonNode t : arr) {
-            out.add(template(t));
+        for (JsonNode template : arr) {
+            out.add(template(template));
         }
         return out;
     }
 
     static List<String> strings(JsonNode arr) {
         List<String> out = new ArrayList<>();
-        for (JsonNode s : arr) {
-            out.add(s.asString());
+        for (JsonNode string : arr) {
+            out.add(string.asString());
         }
         return out;
     }

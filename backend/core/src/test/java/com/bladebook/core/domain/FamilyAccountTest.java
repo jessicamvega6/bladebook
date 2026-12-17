@@ -11,10 +11,11 @@ class FamilyAccountTest {
 
     @Test
     void itsStandingComesFromItsLinks() {
-        FamilyProfile p = new FamilyProfile("sub", "Sarah", "Park", "s@example.com", "2055550196", ClientRelationship.GUARDIAN, Instant.EPOCH);
-        FamilyAccount a = new FamilyAccount(p, List.of(),
+        FamilyProfile profile = new FamilyProfile("sub", "Sarah", "Park", "s@example.com", "2055550196",
+                ClientRelationship.GUARDIAN, Instant.EPOCH);
+        FamilyAccount account = new FamilyAccount(profile, List.of(),
                 List.of(new SkaterLink("dana", "ava", "Ava Park", StudentStatus.PENDING, "Dana", "Whitfield")));
 
-        assertThat(a.standing().waiting()).isTrue();
+        assertThat(account.standing().waiting()).isTrue();
     }
 }

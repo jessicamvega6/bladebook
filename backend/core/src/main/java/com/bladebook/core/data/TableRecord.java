@@ -121,56 +121,56 @@ public final class TableRecord {
     }
 
     private static Optional<String> str(Map<String, AttributeValue> image, String attribute) {
-        AttributeValue v = image.get(attribute);
-        return v == null || v.s() == null ? Optional.empty() : Optional.of(v.s());
+        AttributeValue value = image.get(attribute);
+        return value == null || value.s() == null ? Optional.empty() : Optional.of(value.s());
     }
 
     // ------------------------------------------------------------------------------------------- DynamoDB's JSON
 
     static Map<String, AttributeValue> image(JsonNode node) {
-        Map<String, AttributeValue> m = new LinkedHashMap<>();
+        Map<String, AttributeValue> image = new LinkedHashMap<>();
         if (node == null || node.isNull()) {
-            return m;
+            return image;
         }
-        for (Map.Entry<String, JsonNode> e : node.properties()) {
-            m.put(e.getKey(), value(e.getValue()));
+        for (Map.Entry<String, JsonNode> entry : node.properties()) {
+            image.put(entry.getKey(), value(entry.getValue()));
         }
-        return m;
+        return image;
     }
 
     static AttributeValue value(JsonNode typed) {
         if (typed == null || !typed.isObject() || typed.size() != 1) {
             throw new IllegalArgumentException("not a typed DynamoDB value");
         }
-        Map.Entry<String, JsonNode> e = typed.properties().iterator().next();
-        JsonNode v = e.getValue();
-        return switch (e.getKey()) {
-            case "S" -> AttributeValue.fromS(v.asString());
-            case "N" -> AttributeValue.fromN(v.asString());
-            case "BOOL" -> AttributeValue.fromBool(v.asBoolean());
+        Map.Entry<String, JsonNode> entry = typed.properties().iterator().next();
+        JsonNode content = entry.getValue();
+        return switch (entry.getKey()) {
+            case "S" -> AttributeValue.fromS(content.asString());
+            case "N" -> AttributeValue.fromN(content.asString());
+            case "BOOL" -> AttributeValue.fromBool(content.asBoolean());
             case "NULL" -> AttributeValue.fromNul(true);
-            case "B" -> AttributeValue.fromB(SdkBytes.fromByteArray(Base64.getDecoder().decode(v.asString())));
-            case "M" -> AttributeValue.fromM(image(v));
+            case "B" -> AttributeValue.fromB(SdkBytes.fromByteArray(Base64.getDecoder().decode(content.asString())));
+            case "M" -> AttributeValue.fromM(image(content));
             case "L" -> {
-                List<AttributeValue> l = new ArrayList<>();
-                v.forEach(x -> l.add(value(x)));
-                yield AttributeValue.fromL(l);
+                List<AttributeValue> values = new ArrayList<>();
+                content.forEach(element -> values.add(value(element)));
+                yield AttributeValue.fromL(values);
             }
-            case "SS" -> AttributeValue.fromSs(strings(v));
-            case "NS" -> AttributeValue.fromNs(strings(v));
+            case "SS" -> AttributeValue.fromSs(strings(content));
+            case "NS" -> AttributeValue.fromNs(strings(content));
             case "BS" -> {
-                List<SdkBytes> l = new ArrayList<>();
-                v.forEach(x -> l.add(SdkBytes.fromByteArray(Base64.getDecoder().decode(x.asString()))));
-                yield AttributeValue.fromBs(l);
+                List<SdkBytes> values = new ArrayList<>();
+                content.forEach(element -> values.add(SdkBytes.fromByteArray(Base64.getDecoder().decode(element.asString()))));
+                yield AttributeValue.fromBs(values);
             }
-            default -> throw new IllegalArgumentException("unknown DynamoDB type " + e.getKey());
+            default -> throw new IllegalArgumentException("unknown DynamoDB type " + entry.getKey());
         };
     }
 
     private static List<String> strings(JsonNode array) {
-        List<String> l = new ArrayList<>();
-        array.forEach(x -> l.add(x.asString()));
-        return l;
+        List<String> values = new ArrayList<>();
+        array.forEach(element -> values.add(element.asString()));
+        return values;
     }
 
     @Override

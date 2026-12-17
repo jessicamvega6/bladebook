@@ -67,26 +67,28 @@ public final class TodayBoard {
     public TodayBoard(List<LessonTime> lessonTimes, List<BoardSeat> seats, Map<String, String> names, String currency, Instant now) {
         this.currency = currency;
         this.now = now;
-        lessonTimes.forEach(t -> times.put(t.key(), t));
+        lessonTimes.forEach(time -> times.put(time.key(), time));
         Map<String, List<BoardSeat>> byTime = new LinkedHashMap<>();
-        for (BoardSeat s : seats) {
-            if (s.seat().seatStatus() != Seat.Status.INVITED) {
-                byTime.computeIfAbsent(LessonTime.key(s.seat().lessonDate(), s.seat().startTime()), k -> new ArrayList<>()).add(s);
+        for (BoardSeat boardSeat : seats) {
+            if (boardSeat.seat().seatStatus() != Seat.Status.INVITED) {
+                byTime.computeIfAbsent(LessonTime.key(boardSeat.seat().lessonDate(), boardSeat.seat().startTime()),
+                        ignored -> new ArrayList<>()).add(boardSeat);
             }
         }
         byTime.forEach((key, in) -> {
-            in.sort(Comparator.comparing((BoardSeat s) -> s.seat().joinedAt()).thenComparing(s -> s.seat().studentId()));
-            List<String> order = in.stream().map(s -> s.seat().studentId()).toList();
-            LessonTime t = times.get(key);
+            in.sort(Comparator.comparing((BoardSeat boardSeat) -> boardSeat.seat().joinedAt())
+                    .thenComparing(boardSeat -> boardSeat.seat().studentId()));
+            List<String> order = in.stream().map(boardSeat -> boardSeat.seat().studentId()).toList();
+            LessonTime time = times.get(key);
             List<Skater> out = new ArrayList<>();
-            for (BoardSeat s : in) {
-                Seat seat = s.seat();
-                int amount = t == null ? 0 : t.shareFor(t.priceMinor(), seat.studentId(), order);
+            for (BoardSeat boardSeat : in) {
+                Seat seat = boardSeat.seat();
+                int amount = time == null ? 0 : time.shareFor(time.priceMinor(), seat.studentId(), order);
                 out.add(new Skater(seat.studentId(), names.getOrDefault(seat.studentId(), seat.studentName()), amount,
-                        t == null ? currency : t.currency(),
+                        time == null ? currency : time.currency(),
                         Attendance.statusOf(seat.seatStatus(), seat.startsAtUtc(), seat.durationMinutes(), now)));
                 seatOf.put(seat.key(), seat);
-                paymentOf.put(seat.key(), s.payment());
+                paymentOf.put(seat.key(), boardSeat.payment());
             }
             skaters.put(key, out);
         });
@@ -95,18 +97,19 @@ public final class TodayBoard {
     /** {@code date}'s booked and held lesson times, earliest first; the first booked one not yet started is next. */
     public List<Lesson> day(LocalDate date) {
         List<LessonTime> on = times.values().stream()
-                .filter(t -> t.lessonDate().equals(date) && t.lessonStatus() != LessonTime.Status.OPEN)
+                .filter(time -> time.lessonDate().equals(date) && time.lessonStatus() != LessonTime.Status.OPEN)
                 .sorted(Comparator.comparing(LessonTime::startTime)).toList();
         List<Lesson> out = new ArrayList<>();
         boolean nextFound = false;
-        for (LessonTime t : on) {
-            List<Skater> in = t.lessonStatus() == LessonTime.Status.HELD ? List.of() : skaters.getOrDefault(t.key(), List.of());
-            if (t.lessonStatus() == LessonTime.Status.BOOKED && in.isEmpty()) {
+        for (LessonTime time : on) {
+            List<Skater> in = time.lessonStatus() == LessonTime.Status.HELD
+                    ? List.of() : skaters.getOrDefault(time.key(), List.of());
+            if (time.lessonStatus() == LessonTime.Status.BOOKED && in.isEmpty()) {
                 continue;
             }
-            boolean next = !nextFound && !in.isEmpty() && t.startsAtUtc().isAfter(now);
+            boolean next = !nextFound && !in.isEmpty() && time.startsAtUtc().isAfter(now);
             nextFound |= next;
-            out.add(new Lesson(t, in, next));
+            out.add(new Lesson(time, in, next));
         }
         return out;
     }
@@ -118,25 +121,28 @@ public final class TodayBoard {
      */
     public Figures booked(LocalDate from, LocalDate to) {
         List<String> seatKeys = seatOf.values().stream()
-                .filter(s -> !s.lessonDate().isBefore(from) && !s.lessonDate().isAfter(to))
-                .filter(s -> {
-                    LessonTime t = times.get(LessonTime.key(s.lessonDate(), s.startTime()));
-                    return t == null || t.lessonStatus() != LessonTime.Status.HELD;
+                .filter(seat -> !seat.lessonDate().isBefore(from) && !seat.lessonDate().isAfter(to))
+                .filter(seat -> {
+                    LessonTime time = times.get(LessonTime.key(seat.lessonDate(), seat.startTime()));
+                    return time == null || time.lessonStatus() != LessonTime.Status.HELD;
                 })
                 .map(Seat::key).toList();
-        long lessonTimes = seatKeys.stream().map(seatOf::get).map(s -> LessonTime.key(s.lessonDate(), s.startTime())).distinct().count();
+        long lessonTimes = seatKeys.stream().map(seatOf::get)
+                .map(seat -> LessonTime.key(seat.lessonDate(), seat.startTime())).distinct().count();
         return new Figures((int) lessonTimes, figures(seatKeys).amounts());
     }
 
     /** Every skater's lesson that has started and is still unpaid, no-shows included (ADR-015 d4). */
     public Figures unpaid() {
         return figures(seatOf.values().stream()
-                .filter(s -> s.hasStarted(now) && paymentOf.get(s.key()) == Payment.Status.UNPAID).map(Seat::key).toList());
+                .filter(seat -> seat.hasStarted(now) && paymentOf.get(seat.key()) == Payment.Status.UNPAID)
+                .map(Seat::key).toList());
     }
 
     /** The first date after {@code date} with a booked skater, if any of the seats given has one. */
     public Optional<LocalDate> nextLessonAfter(LocalDate date) {
-        return seatOf.values().stream().map(Seat::lessonDate).filter(d -> d.isAfter(date)).min(Comparator.naturalOrder());
+        return seatOf.values().stream().map(Seat::lessonDate).filter(lessonDate -> lessonDate.isAfter(date))
+                .min(Comparator.naturalOrder());
     }
 
     private Figures figures(List<String> seatKeys) {
@@ -144,8 +150,8 @@ public final class TodayBoard {
         for (String key : seatKeys) {
             Seat seat = seatOf.get(key);
             skaters.get(LessonTime.key(seat.lessonDate(), seat.startTime())).stream()
-                    .filter(k -> k.studentId().equals(seat.studentId()))
-                    .forEach(k -> amounts.add(new Payment.Amount(k.amountMinor(), k.currency())));
+                    .filter(skater -> skater.studentId().equals(seat.studentId()))
+                    .forEach(skater -> amounts.add(new Payment.Amount(skater.amountMinor(), skater.currency())));
         }
         return new Figures(seatKeys.size(), Payment.totals(amounts));
     }

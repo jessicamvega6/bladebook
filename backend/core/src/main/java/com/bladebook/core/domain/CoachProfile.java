@@ -44,28 +44,28 @@ public final class CoachProfile {
     private final boolean displayEmailToClients;
     private final boolean smsCancellationAlerts;
 
-    private CoachProfile(Builder b) {
-        this.coachId = Objects.requireNonNull(b.coachId, "coachId");
-        this.firstName = Objects.requireNonNull(b.firstName, "firstName");
-        this.lastName = Objects.requireNonNull(b.lastName, "lastName");
-        this.loginEmail = Objects.requireNonNull(b.loginEmail, "loginEmail");
-        this.businessEmail = b.businessEmail;
-        this.confirmedBusinessEmails = List.copyOf(b.confirmedBusinessEmails);
-        this.pendingBusinessEmails = Map.copyOf(b.pendingBusinessEmails);
-        this.businessEmailsVersion = b.businessEmailsVersion;
-        this.phone = b.phone;
-        this.coachTimezone = Objects.requireNonNull(b.coachTimezone, "coachTimezone");
-        this.currency = Objects.requireNonNull(b.currency, "currency");
-        if (b.requiredNoticeHours < MIN_NOTICE_HOURS) {
+    private CoachProfile(Builder builder) {
+        this.coachId = Objects.requireNonNull(builder.coachId, "coachId");
+        this.firstName = Objects.requireNonNull(builder.firstName, "firstName");
+        this.lastName = Objects.requireNonNull(builder.lastName, "lastName");
+        this.loginEmail = Objects.requireNonNull(builder.loginEmail, "loginEmail");
+        this.businessEmail = builder.businessEmail;
+        this.confirmedBusinessEmails = List.copyOf(builder.confirmedBusinessEmails);
+        this.pendingBusinessEmails = Map.copyOf(builder.pendingBusinessEmails);
+        this.businessEmailsVersion = builder.businessEmailsVersion;
+        this.phone = builder.phone;
+        this.coachTimezone = Objects.requireNonNull(builder.coachTimezone, "coachTimezone");
+        this.currency = Objects.requireNonNull(builder.currency, "currency");
+        if (builder.requiredNoticeHours < MIN_NOTICE_HOURS) {
             throw DomainException.invalid("requiredNoticeHours", "Notice must be at least 24 hours.");
         }
-        this.requiredNoticeHours = b.requiredNoticeHours;
-        this.coachCode = Objects.requireNonNull(b.coachCode, "coachCode");
-        this.paymentInstructions = b.paymentInstructions;
-        this.payments = Objects.requireNonNull(b.payments, "payments");
-        this.displayPhoneToClients = b.displayPhoneToClients;
-        this.displayEmailToClients = b.displayEmailToClients;
-        this.smsCancellationAlerts = b.smsCancellationAlerts;
+        this.requiredNoticeHours = builder.requiredNoticeHours;
+        this.coachCode = Objects.requireNonNull(builder.coachCode, "coachCode");
+        this.paymentInstructions = builder.paymentInstructions;
+        this.payments = Objects.requireNonNull(builder.payments, "payments");
+        this.displayPhoneToClients = builder.displayPhoneToClients;
+        this.displayEmailToClients = builder.displayEmailToClients;
+        this.smsCancellationAlerts = builder.smsCancellationAlerts;
     }
 
     public static Builder builder() {
@@ -73,26 +73,26 @@ public final class CoachProfile {
     }
 
     public Builder toBuilder() {
-        Builder b = new Builder();
-        b.coachId = coachId;
-        b.firstName = firstName;
-        b.lastName = lastName;
-        b.loginEmail = loginEmail;
-        b.businessEmail = businessEmail;
-        b.confirmedBusinessEmails = confirmedBusinessEmails;
-        b.pendingBusinessEmails = pendingBusinessEmails;
-        b.businessEmailsVersion = businessEmailsVersion;
-        b.phone = phone;
-        b.coachTimezone = coachTimezone;
-        b.currency = currency;
-        b.requiredNoticeHours = requiredNoticeHours;
-        b.coachCode = coachCode;
-        b.paymentInstructions = paymentInstructions;
-        b.payments = payments;
-        b.displayPhoneToClients = displayPhoneToClients;
-        b.displayEmailToClients = displayEmailToClients;
-        b.smsCancellationAlerts = smsCancellationAlerts;
-        return b;
+        Builder builder = new Builder();
+        builder.coachId = coachId;
+        builder.firstName = firstName;
+        builder.lastName = lastName;
+        builder.loginEmail = loginEmail;
+        builder.businessEmail = businessEmail;
+        builder.confirmedBusinessEmails = confirmedBusinessEmails;
+        builder.pendingBusinessEmails = pendingBusinessEmails;
+        builder.businessEmailsVersion = businessEmailsVersion;
+        builder.phone = phone;
+        builder.coachTimezone = coachTimezone;
+        builder.currency = currency;
+        builder.requiredNoticeHours = requiredNoticeHours;
+        builder.coachCode = coachCode;
+        builder.paymentInstructions = paymentInstructions;
+        builder.payments = payments;
+        builder.displayPhoneToClients = displayPhoneToClients;
+        builder.displayEmailToClients = displayEmailToClients;
+        builder.smsCancellationAlerts = smsCancellationAlerts;
+        return builder;
     }
 
     /** The code works (its {@code CODE#} item exists) only once there is a confirmed business email. */
@@ -136,26 +136,26 @@ public final class CoachProfile {
     public boolean smsCancellationAlerts() { return smsCancellationAlerts; }
 
     @Override
-    public boolean equals(Object o) {
-        if (!(o instanceof CoachProfile)) {
+    public boolean equals(Object other) {
+        if (!(other instanceof CoachProfile)) {
             return false;
         }
-        CoachProfile p = (CoachProfile) o;
-        return requiredNoticeHours == p.requiredNoticeHours
-                && displayPhoneToClients == p.displayPhoneToClients
-                && displayEmailToClients == p.displayEmailToClients
-                && smsCancellationAlerts == p.smsCancellationAlerts
-                && coachId.equals(p.coachId) && firstName.equals(p.firstName) && lastName.equals(p.lastName)
-                && loginEmail.equals(p.loginEmail)
-                && Objects.equals(businessEmail, p.businessEmail)
-                && confirmedBusinessEmails.equals(p.confirmedBusinessEmails)
-                && pendingBusinessEmails.equals(p.pendingBusinessEmails)
-                && businessEmailsVersion == p.businessEmailsVersion
-                && Objects.equals(phone, p.phone)
-                && coachTimezone.equals(p.coachTimezone) && currency == p.currency
-                && coachCode.equals(p.coachCode)
-                && Objects.equals(paymentInstructions, p.paymentInstructions)
-                && payments.equals(p.payments);
+        CoachProfile that = (CoachProfile) other;
+        return requiredNoticeHours == that.requiredNoticeHours
+                && displayPhoneToClients == that.displayPhoneToClients
+                && displayEmailToClients == that.displayEmailToClients
+                && smsCancellationAlerts == that.smsCancellationAlerts
+                && coachId.equals(that.coachId) && firstName.equals(that.firstName) && lastName.equals(that.lastName)
+                && loginEmail.equals(that.loginEmail)
+                && Objects.equals(businessEmail, that.businessEmail)
+                && confirmedBusinessEmails.equals(that.confirmedBusinessEmails)
+                && pendingBusinessEmails.equals(that.pendingBusinessEmails)
+                && businessEmailsVersion == that.businessEmailsVersion
+                && Objects.equals(phone, that.phone)
+                && coachTimezone.equals(that.coachTimezone) && currency == that.currency
+                && coachCode.equals(that.coachCode)
+                && Objects.equals(paymentInstructions, that.paymentInstructions)
+                && payments.equals(that.payments);
     }
 
     @Override
@@ -192,32 +192,35 @@ public final class CoachProfile {
         private Builder() {
         }
 
-        public Builder coachId(String v) { coachId = v; return this; }
-        public Builder firstName(String v) { firstName = v; return this; }
-        public Builder lastName(String v) { lastName = v; return this; }
-        public Builder loginEmail(String v) { loginEmail = v; return this; }
-        public Builder businessEmail(String v) { businessEmail = v; return this; }
-        public Builder confirmedBusinessEmails(List<String> v) { confirmedBusinessEmails = v; return this; }
-        public Builder pendingBusinessEmails(Map<String, BusinessEmails.Link> v) { pendingBusinessEmails = v; return this; }
-        public Builder businessEmailsVersion(long v) { businessEmailsVersion = v; return this; }
-
-        /** Takes the current address and both lists from {@code b}; the login email isn't changed. */
-        public Builder businessEmails(BusinessEmails b) {
-            businessEmail = b.current();
-            confirmedBusinessEmails = b.confirmed();
-            pendingBusinessEmails = new LinkedHashMap<>(b.pending());
+        public Builder coachId(String value) { coachId = value; return this; }
+        public Builder firstName(String value) { firstName = value; return this; }
+        public Builder lastName(String value) { lastName = value; return this; }
+        public Builder loginEmail(String value) { loginEmail = value; return this; }
+        public Builder businessEmail(String value) { businessEmail = value; return this; }
+        public Builder confirmedBusinessEmails(List<String> value) { confirmedBusinessEmails = value; return this; }
+        public Builder pendingBusinessEmails(Map<String, BusinessEmails.Link> value) {
+            pendingBusinessEmails = value;
             return this;
         }
-        public Builder phone(String v) { phone = v; return this; }
-        public Builder coachTimezone(String v) { coachTimezone = v; return this; }
-        public Builder currency(Currency v) { currency = v; return this; }
-        public Builder requiredNoticeHours(int v) { requiredNoticeHours = v; return this; }
-        public Builder coachCode(CoachCode v) { coachCode = v; return this; }
-        public Builder paymentInstructions(String v) { paymentInstructions = v; return this; }
-        public Builder payments(PaymentTypes v) { payments = v; return this; }
-        public Builder displayPhoneToClients(boolean v) { displayPhoneToClients = v; return this; }
-        public Builder displayEmailToClients(boolean v) { displayEmailToClients = v; return this; }
-        public Builder smsCancellationAlerts(boolean v) { smsCancellationAlerts = v; return this; }
+        public Builder businessEmailsVersion(long value) { businessEmailsVersion = value; return this; }
+
+        /** Takes the current address and both lists from {@code emails}; the login email isn't changed. */
+        public Builder businessEmails(BusinessEmails emails) {
+            businessEmail = emails.current();
+            confirmedBusinessEmails = emails.confirmed();
+            pendingBusinessEmails = new LinkedHashMap<>(emails.pending());
+            return this;
+        }
+        public Builder phone(String value) { phone = value; return this; }
+        public Builder coachTimezone(String value) { coachTimezone = value; return this; }
+        public Builder currency(Currency value) { currency = value; return this; }
+        public Builder requiredNoticeHours(int value) { requiredNoticeHours = value; return this; }
+        public Builder coachCode(CoachCode value) { coachCode = value; return this; }
+        public Builder paymentInstructions(String value) { paymentInstructions = value; return this; }
+        public Builder payments(PaymentTypes value) { payments = value; return this; }
+        public Builder displayPhoneToClients(boolean value) { displayPhoneToClients = value; return this; }
+        public Builder displayEmailToClients(boolean value) { displayEmailToClients = value; return this; }
+        public Builder smsCancellationAlerts(boolean value) { smsCancellationAlerts = value; return this; }
 
         public CoachProfile build() {
             return new CoachProfile(this);

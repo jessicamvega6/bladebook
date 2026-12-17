@@ -10,15 +10,15 @@ type Sent = { coachId: string; studentId: string; idempotencyKey: string; picks:
 
 const booked = (body: Sent, outcomes: Record<string, BookResult['picks'][number]['outcome']> = {}): BookResult => ({
   coachFirstName: body.coachId === 'ben' ? 'Ben' : 'Dana', studentName: 'Ava Park',
-  picks: body.picks.map((p) => {
-    const outcome = outcomes[`${p.date} ${p.startTime}`] ?? 'BOOKED';
-    return { ...p, outcome, message: outcome === 'UNAVAILABLE' ? 'That time was taken or no longer exists.' : null,
+  picks: body.picks.map((pick) => {
+    const outcome = outcomes[`${pick.date} ${pick.startTime}`] ?? 'BOOKED';
+    return { ...pick, outcome, message: outcome === 'UNAVAILABLE' ? 'That time was taken or no longer exists.' : null,
       durationMinutes: 30, priceMinor: 5000, currency: 'USD' };
   }),
 });
 
 /** A fake api-client. {@code book} answers each booking request; the default books everything. */
-function server(family: Family, pages: Record<string, BookingPage>, book: (b: Sent) => Promise<Response> = (b) => json(200, booked(b))) {
+function server(family: Family, pages: Record<string, BookingPage>, book: (request: Sent) => Promise<Response> = (request) => json(200, booked(request))) {
   const sent: Sent[] = [];
   const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     if (url === '/api/client/me') return json(200, family);
@@ -58,7 +58,7 @@ describe('1 · pick a day', () => {
     // Only Ava is bookable: Jack still waits for Coach Dana.
     expect(screen.getByText('Booking for').parentElement).toHaveTextContent('Ava Park');
     const months = screen.getByRole('heading', { name: 'Months' }).closest('section')!;
-    expect(within(months).getAllByRole('button').map((b) => b.textContent)).toEqual([
+    expect(within(months).getAllByRole('button').map((button) => button.textContent)).toEqual([
       'November4 open times', 'December1 open time', 'January0 open times']);
     // The 16th: 6:00 and 7:30 open; 6:30 taken; 7:00 is Ava's.
     const sixteenth = screen.getByRole('button', { name: 'Monday, November 16, 2 open times, Ava has a lesson' });
@@ -175,7 +175,8 @@ describe('2 · pick your times', () => {
 
 describe('3 · confirm and 4 · result', () => {
   test('booking sends one request with a key and shows what was booked and what wasn’t', async () => {
-    const { sent } = server(APPROVED, { dana: DANA_PAGE }, (b) => json(200, booked(b, { '2026-11-16 07:30': 'UNAVAILABLE' })));
+    const { sent } = server(APPROVED, { dana: DANA_PAGE },
+      (request) => json(200, booked(request, { '2026-11-16 07:30': 'UNAVAILABLE' })));
     open('#/book/day/2026-11-16');
     await userEvent.click(await screen.findByRole('button', { name: /^6:00 AM/ }));
     await userEvent.click(screen.getByRole('button', { name: /^7:30 AM/ }));
@@ -206,9 +207,9 @@ describe('3 · confirm and 4 · result', () => {
   });
 
   test('a time that can be shared offers the share box; Book waits for the code to check out, then sends it (Batch 11)', async () => {
-    const page = { ...DANA_PAGE, times: DANA_PAGE.times.map((t) => (t.startTime === '06:00' && t.date === '2026-11-16' ? { ...t, shareable: true } : t)) };
+    const page = { ...DANA_PAGE, times: DANA_PAGE.times.map((time) => (time.startTime === '06:00' && time.date === '2026-11-16' ? { ...time, shareable: true } : time)) };
     const { sent } = server(APPROVED, { dana: page },
-      (b) => json(200, { ...booked(b), shared: { displayName: 'Mia C.', sibling: false, lessons: 1 } }));
+      (request) => json(200, { ...booked(request), shared: { displayName: 'Mia C.', sibling: false, lessons: 1 } }));
     open('#/book/day/2026-11-16');
     await userEvent.click(await screen.findByRole('button', { name: /^6:00 AM/ }));
     await userEvent.click(screen.getByRole('button', { name: /^7:30 AM/ }));
@@ -229,12 +230,13 @@ describe('3 · confirm and 4 · result', () => {
   });
 
   test('repeating a pick books it every N weeks to the end date and the result shows the series', async () => {
-    const { sent } = server(APPROVED, { dana: DANA_PAGE }, (b) => {
+    const { sent } = server(APPROVED, { dana: DANA_PAGE }, (request) => {
       const dates = ['2026-11-16', '2026-11-30', '2026-12-14'];
       return json(200, { coachFirstName: 'Dana', studentName: 'Ava Park',
-        picks: dates.map((d) => ({ date: d, startTime: '06:00', outcome: d === '2026-11-30' ? 'UNAVAILABLE' : 'BOOKED',
-          message: d === '2026-11-30' ? 'That time was taken or no longer exists.' : null, durationMinutes: 30, priceMinor: 5000, currency: 'USD', recurrenceId: 'r1' })),
-        series: [{ recurrenceId: 'r1', weekday: 'MONDAY', startTime: '06:00', intervalWeeks: b.everyWeeks, first: '2026-11-16', until: b.until }] });
+        picks: dates.map((lessonDate) => ({
+          date: lessonDate, startTime: '06:00', outcome: lessonDate === '2026-11-30' ? 'UNAVAILABLE' : 'BOOKED',
+          message: lessonDate === '2026-11-30' ? 'That time was taken or no longer exists.' : null, durationMinutes: 30, priceMinor: 5000, currency: 'USD', recurrenceId: 'r1' })),
+        series: [{ recurrenceId: 'r1', weekday: 'MONDAY', startTime: '06:00', intervalWeeks: request.everyWeeks, first: '2026-11-16', until: request.until }] });
     });
     open('#/book/day/2026-11-16');
     await userEvent.click(await screen.findByRole('button', { name: /^6:00 AM/ }));
@@ -264,7 +266,7 @@ describe('3 · confirm and 4 · result', () => {
   });
 
   test('a time already the skater’s is recognised and never booked twice', async () => {
-    server(APPROVED, { dana: DANA_PAGE }, (b) => json(200, booked(b, { '2026-11-16 06:00': 'ALREADY_BOOKED' })));
+    server(APPROVED, { dana: DANA_PAGE }, (request) => json(200, booked(request, { '2026-11-16 06:00': 'ALREADY_BOOKED' })));
     open('#/book/day/2026-11-16');
     await userEvent.click(await screen.findByRole('button', { name: /^6:00 AM/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -277,7 +279,7 @@ describe('3 · confirm and 4 · result', () => {
   test('a booking that fails is retried with the same key, so nothing is booked twice', async () => {
     let calls = 0;
     const { sent } = server(APPROVED, { dana: DANA_PAGE },
-      (b) => (++calls <= 2 ? json(500, { error: 'SERVER', message: 'Something went wrong on our side. Try again.' }) : json(200, booked(b))));
+      (request) => (++calls <= 2 ? json(500, { error: 'SERVER', message: 'Something went wrong on our side. Try again.' }) : json(200, booked(request))));
     open('#/book/day/2026-11-16');
     await userEvent.click(await screen.findByRole('button', { name: /^6:00 AM/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
@@ -290,7 +292,7 @@ describe('3 · confirm and 4 · result', () => {
 
     expect(await screen.findByRole('heading', { name: '1 lesson booked for Ava' })).toBeInTheDocument();
     expect(sent).toHaveLength(3);
-    expect(new Set(sent.map((s) => s.idempotencyKey)).size).toBe(1);
+    expect(new Set(sent.map((request) => request.idempotencyKey)).size).toBe(1);
   });
 });
 
@@ -313,7 +315,7 @@ describe('more than one coach', () => {
     await userEvent.click(within(dialog).getByRole('button', { name: 'Book 2 lessons' }));
 
     expect(await screen.findByRole('heading', { name: '2 lessons booked for Ava' })).toBeInTheDocument();
-    expect(sent.map((s) => s.coachId)).toEqual(['dana', 'ben']);
+    expect(sent.map((request) => request.coachId)).toEqual(['dana', 'ben']);
     expect(sent[0]!.idempotencyKey).not.toBe(sent[1]!.idempotencyKey);
     expect(screen.getByText('Coach Dana')).toBeInTheDocument();
     expect(screen.getByText('Coach Ben')).toBeInTheDocument();

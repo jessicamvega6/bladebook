@@ -85,12 +85,13 @@ public final class CancellationService {
             AvailableTime time = time(ctx, skater, date, start);
             ChangeBatch batch = new ChangeBatch(UUID.randomUUID().toString(), now, ChangeBatch.Source.LESSON, ChangeBatch.By.CLIENT,
                     ctx.clientId(), date, date, 1, 1, ChangeBatch.Execution.EXECUTED);
-            FamilyCancels.Done d = one.cancel(ctx, skater, seat, time, batch, batch, now);
-            if (d.withdrawn() != null) {
-                one.markWithdrawn(ctx, skater, List.of(d.withdrawn()), now);
+            FamilyCancels.Done result = one.cancel(ctx, skater, seat, time, batch, batch, now);
+            if (result.withdrawn() != null) {
+                one.markWithdrawn(ctx, skater, List.of(result.withdrawn()), now);
             }
-            if (d.done()) {
-                return new FamilyCancel(Outcome.CANCELLED, d.late(), skater.coachFirstName(), skater.studentName(), date, start, d.leave());
+            if (result.done()) {
+                return new FamilyCancel(Outcome.CANCELLED, result.late(), skater.coachFirstName(), skater.studentName(), date, start,
+                        result.leave());
             }
         }
         throw DomainException.conflict(CHANGED);
@@ -106,13 +107,14 @@ public final class CancellationService {
         Instant now = clock.instant();
         List<Seat> waiting = new ArrayList<>();
         List<LocalDate> skipped = new ArrayList<>();
-        for (LocalDate d : dates.stream().distinct().sorted().toList()) {
-            Optional<Seat> s = cancels.ownSeat(ctx, skater, d, start);
-            if (s.isPresent() && s.get().seatStatus() == Seat.Status.BOOKED && !s.get().hasStarted(now)
-                    && s.get().share().choiceAnswerBy() != null && !Sharing.noAnswer(s.get().share().choiceAnswerBy(), now)) {
-                waiting.add(s.get());
+        for (LocalDate date : dates.stream().distinct().sorted().toList()) {
+            Optional<Seat> seat = cancels.ownSeat(ctx, skater, date, start);
+            if (seat.isPresent() && seat.get().seatStatus() == Seat.Status.BOOKED && !seat.get().hasStarted(now)
+                    && seat.get().share().choiceAnswerBy() != null
+                    && !Sharing.noAnswer(seat.get().share().choiceAnswerBy(), now)) {
+                waiting.add(seat.get());
             } else {
-                skipped.add(d);
+                skipped.add(date);
             }
         }
         List<LocalDate> done = new ArrayList<>();
@@ -121,13 +123,14 @@ public final class CancellationService {
                     ctx.clientId(), waiting.get(0).lessonDate(), waiting.get(waiting.size() - 1).lessonDate(), waiting.size(), 1,
                     ChangeBatch.Execution.PLANNED).withNotes(java.util.Map.of("kind", ChangeBatch.STAYING_CANCEL));
             cancels.startForFamily(ctx, skater, batch);
-            for (Seat s : waiting) {
-                AvailableTime t = bookings.timesAt(ctx, skater.coach(), List.of(LessonTime.key(s.lessonDate(), s.startTime())))
-                        .get(LessonTime.key(s.lessonDate(), s.startTime()));
-                if (t != null && one.cancel(ctx, skater, s, t, batch, null, now).done()) {
-                    done.add(s.lessonDate());
+            for (Seat seat : waiting) {
+                AvailableTime time = bookings
+                        .timesAt(ctx, skater.coach(), List.of(LessonTime.key(seat.lessonDate(), seat.startTime())))
+                        .get(LessonTime.key(seat.lessonDate(), seat.startTime()));
+                if (time != null && one.cancel(ctx, skater, seat, time, batch, null, now).done()) {
+                    done.add(seat.lessonDate());
                 } else {
-                    skipped.add(s.lessonDate());
+                    skipped.add(seat.lessonDate());
                 }
             }
             cancels.finishForFamily(ctx, skater, batch.executed(done.size(), done.isEmpty() ? 0 : 1));

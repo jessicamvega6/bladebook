@@ -120,48 +120,49 @@ public final class FinancialSummary {
         Instant closedAt = closesAt(year, coachZone);
         int last = closed ? 12 : today.getMonthValue();
         List<Month> months = new ArrayList<>();
-        for (int m = 1; m <= last; m++) {
-            YearMonth ym = YearMonth.of(year, m);
+        for (int monthNumber = 1; monthNumber <= last; monthNumber++) {
+            YearMonth ym = YearMonth.of(year, monthNumber);
             boolean has = false;
             int paid = 0;
             int earlier = 0;
             int undone = 0;
-            List<Payment.Amount> g = new ArrayList<>();
-            List<Payment.Amount> u = new ArrayList<>();
+            List<Payment.Amount> grossAmounts = new ArrayList<>();
+            List<Payment.Amount> unpaidAmounts = new ArrayList<>();
             List<Payment.Amount> eg = new ArrayList<>();
             List<Payment.Amount> ug = new ArrayList<>();
-            for (Entry e : entries) {
-                Payment.Amount a = new Payment.Amount(e.amountMinor(), e.currency());
-                if (e.lessonDate().getYear() < year) {
-                    if (e.status() == Payment.Status.PAID && e.paidAt() != null && !e.paidAt().isBefore(opensAt)
-                            && e.paidAt().isBefore(closedAt) && YearMonth.from(e.paidAt().atZone(coachZone)).equals(ym)) {
+            for (Entry entry : entries) {
+                Payment.Amount amount = new Payment.Amount(entry.amountMinor(), entry.currency());
+                if (entry.lessonDate().getYear() < year) {
+                    if (entry.status() == Payment.Status.PAID && entry.paidAt() != null && !entry.paidAt().isBefore(opensAt)
+                            && entry.paidAt().isBefore(closedAt) && YearMonth.from(entry.paidAt().atZone(coachZone)).equals(ym)) {
                         paid++;
                         earlier++;
-                        g.add(a);
-                        eg.add(a);
+                        grossAmounts.add(amount);
+                        eg.add(amount);
                     }
                     continue;
                 }
-                if (!YearMonth.from(e.lessonDate()).equals(ym)) {
+                if (!YearMonth.from(entry.lessonDate()).equals(ym)) {
                     continue;
                 }
                 has = true;
-                if (e.status() == Payment.Status.PAID && (e.paidAt() == null || e.paidAt().isBefore(closedAt))) {
+                if (entry.status() == Payment.Status.PAID && (entry.paidAt() == null || entry.paidAt().isBefore(closedAt))) {
                     paid++;
-                    g.add(a);
-                } else if (e.status() == Payment.Status.UNPAID) {
-                    u.add(a);
+                    grossAmounts.add(amount);
+                } else if (entry.status() == Payment.Status.UNPAID) {
+                    unpaidAmounts.add(amount);
                 }
             }
-            for (Correction c : corrections) {
-                if (!c.at().isBefore(opensAt) && c.at().isBefore(closedAt) && YearMonth.from(c.at().atZone(coachZone)).equals(ym)) {
+            for (Correction correction : corrections) {
+                if (!correction.at().isBefore(opensAt) && correction.at().isBefore(closedAt)
+                        && YearMonth.from(correction.at().atZone(coachZone)).equals(ym)) {
                     undone++;
-                    g.add(new Payment.Amount(-c.amountMinor(), c.currency()));
-                    ug.add(new Payment.Amount(c.amountMinor(), c.currency()));
+                    grossAmounts.add(new Payment.Amount(-correction.amountMinor(), correction.currency()));
+                    ug.add(new Payment.Amount(correction.amountMinor(), correction.currency()));
                 }
             }
-            months.add(new Month(ym, has, paid - undone, Payment.totals(g), Payment.totals(u), earlier, Payment.totals(eg), undone,
-                    Payment.totals(ug)));
+            months.add(new Month(ym, has, paid - undone, Payment.totals(grossAmounts), Payment.totals(unpaidAmounts), earlier,
+                    Payment.totals(eg), undone, Payment.totals(ug)));
         }
         return totals(year, closed, today, months, true);
     }
@@ -178,9 +179,9 @@ public final class FinancialSummary {
             throw new IllegalArgumentException("A saved year has twelve months, not " + months.size());
         }
         List<Month> out = new ArrayList<>();
-        for (Month m : months) {
-            out.add(new Month(m.month(), m.hasLessons(), m.paidLessons(), m.gross(), Map.of(), m.earlierLessons(), m.earlierGross(),
-                    m.undoneLessons(), m.undoneGross()));
+        for (Month month : months) {
+            out.add(new Month(month.month(), month.hasLessons(), month.paidLessons(), month.gross(), Map.of(),
+                    month.earlierLessons(), month.earlierGross(), month.undoneLessons(), month.undoneGross()));
         }
         return totals(year, true, today, out, false);
     }
@@ -193,16 +194,16 @@ public final class FinancialSummary {
         Map<String, Long> unpaid = new HashMap<>();
         Map<String, Long> earlierGross = new HashMap<>();
         Map<String, Long> undoneGross = new HashMap<>();
-        for (Month m : months) {
-            paidLessons += m.paidLessons();
-            earlierLessons += m.earlierLessons();
-            undoneLessons += m.undoneLessons();
-            m.gross().forEach((c, v) -> gross.merge(c, v, Long::sum));
+        for (Month month : months) {
+            paidLessons += month.paidLessons();
+            earlierLessons += month.earlierLessons();
+            undoneLessons += month.undoneLessons();
+            month.gross().forEach((currency, minor) -> gross.merge(currency, minor, Long::sum));
             if (withUnpaid) {
-                m.unpaid().forEach((c, v) -> unpaid.merge(c, v, Long::sum));
+                month.unpaid().forEach((currency, minor) -> unpaid.merge(currency, minor, Long::sum));
             }
-            m.earlierGross().forEach((c, v) -> earlierGross.merge(c, v, Long::sum));
-            m.undoneGross().forEach((c, v) -> undoneGross.merge(c, v, Long::sum));
+            month.earlierGross().forEach((currency, minor) -> earlierGross.merge(currency, minor, Long::sum));
+            month.undoneGross().forEach((currency, minor) -> undoneGross.merge(currency, minor, Long::sum));
         }
         return new Summary(year, closed, today, months, paidLessons, gross, unpaid, earlierLessons, earlierGross, undoneLessons,
                 undoneGross);
@@ -216,23 +217,26 @@ public final class FinancialSummary {
      * years ("Paid in 2026 for 2025 lessons"; owner, 2026-11-25): only last year's lessons can be paid late or
      * undone (Batch 27).
      */
-    public static String csv(Summary s, String currency) {
+    public static String csv(Summary summary, String currency) {
         StringBuilder out = new StringBuilder();
-        int y = s.year();
+        int year = summary.year();
         line(out, "Month", "Paid lessons", "Gross received (" + currency + ")",
-                "Paid in " + y + " for " + (y - 1) + " lessons (" + currency + ")",
-                "Taken off in " + y + " for " + (y - 1) + " lessons marked unpaid (" + currency + ")");
-        for (Month m : s.months()) {
-            String label = m.month().getMonth().getDisplayName(TextStyle.FULL, Locale.US) + " " + s.year();
-            if (!s.closed() && m.month().equals(YearMonth.from(s.today()))) {
-                label += " (to " + s.today().getMonth().getDisplayName(TextStyle.SHORT, Locale.US) + " " + s.today().getDayOfMonth() + ")";
+                "Paid in " + year + " for " + (year - 1) + " lessons (" + currency + ")",
+                "Taken off in " + year + " for " + (year - 1) + " lessons marked unpaid (" + currency + ")");
+        for (Month month : summary.months()) {
+            String label = month.month().getMonth().getDisplayName(TextStyle.FULL, Locale.US) + " " + summary.year();
+            if (!summary.closed() && month.month().equals(YearMonth.from(summary.today()))) {
+                label += " (to " + summary.today().getMonth().getDisplayName(TextStyle.SHORT, Locale.US) + " "
+                        + summary.today().getDayOfMonth() + ")";
             }
-            line(out, label, String.valueOf(m.paidLessons()), decimal(m.gross().getOrDefault(currency, 0L), currency),
-                    decimal(m.earlierGross().getOrDefault(currency, 0L), currency), decimal(m.undoneGross().getOrDefault(currency, 0L), currency));
+            line(out, label, String.valueOf(month.paidLessons()), decimal(month.gross().getOrDefault(currency, 0L), currency),
+                    decimal(month.earlierGross().getOrDefault(currency, 0L), currency),
+                    decimal(month.undoneGross().getOrDefault(currency, 0L), currency));
         }
-        line(out, s.year() + (s.closed() ? " total" : " to date"), String.valueOf(s.paidLessons()),
-                decimal(s.gross().getOrDefault(currency, 0L), currency),
-                decimal(s.earlierGross().getOrDefault(currency, 0L), currency), decimal(s.undoneGross().getOrDefault(currency, 0L), currency));
+        line(out, summary.year() + (summary.closed() ? " total" : " to date"), String.valueOf(summary.paidLessons()),
+                decimal(summary.gross().getOrDefault(currency, 0L), currency),
+                decimal(summary.earlierGross().getOrDefault(currency, 0L), currency),
+                decimal(summary.undoneGross().getOrDefault(currency, 0L), currency));
         return out.toString();
     }
 

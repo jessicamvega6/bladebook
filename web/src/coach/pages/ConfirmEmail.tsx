@@ -18,33 +18,33 @@ type State =
   | { kind: 'refused'; message: string };
 
 export function ConfirmEmail({ api, token, profile, onChange, onError }: {
-  api: CoachApi; token: string; profile: Profile; onChange: (p: Profile) => void; onError: (e: unknown) => void;
+  api: CoachApi; token: string; profile: Profile; onChange: (profile: Profile) => void; onError: (error: unknown) => void;
 }) {
   const [state, setState] = useState<State>({ kind: 'checking' });
   const [busy, setBusy] = useState(false);
 
   // A refused link (used, replaced, expired, another coach's) is a 409 with the reason; anything else goes to the app.
-  const refusedOr = (e: unknown) => {
-    if (e instanceof ApiError && e.status === 409) setState({ kind: 'refused', message: e.message });
-    else onError(e);
+  const refusedOr = (error: unknown) => {
+    if (error instanceof ApiError && error.status === 409) setState({ kind: 'refused', message: error.message });
+    else onError(error);
   };
 
   useEffect(() => {
     let live = true;
     api.checkLink(token)
-      .then((r) => live && setState({ kind: 'ready', address: r.address }))
-      .catch((e: unknown) => live && refusedOr(e));
+      .then((link) => live && setState({ kind: 'ready', address: link.address }))
+      .catch((error: unknown) => live && refusedOr(error));
     return () => { live = false; };
   }, [api, token]); // refusedOr only reads its arguments and the setters
 
   const confirm = async () => {
     setBusy(true);
     try {
-      const r = await api.confirmLink(token);
-      setState({ kind: 'done', address: r.address, codeStarted: !profile.codeWorks && r.profile.codeWorks });
-      onChange(r.profile);
-    } catch (e) {
-      refusedOr(e);
+      const confirmed = await api.confirmLink(token);
+      setState({ kind: 'done', address: confirmed.address, codeStarted: !profile.codeWorks && confirmed.profile.codeWorks });
+      onChange(confirmed.profile);
+    } catch (error) {
+      refusedOr(error);
     } finally {
       setBusy(false);
     }

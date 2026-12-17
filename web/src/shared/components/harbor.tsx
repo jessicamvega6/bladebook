@@ -127,7 +127,7 @@ interface FieldProps {
   inputMode?: 'numeric' | 'text' | 'email';
   label: ReactNode;
   value: string;
-  onChange: (v: string) => void;
+  onChange: (value: string) => void;
   type?: string;
   hint?: ReactNode;
   error?: string;
@@ -156,14 +156,14 @@ export function Field({ label, value, onChange, type = 'text', hint, error, opti
       {(() => {
         const input = (
           <input id={id} className={`ctl${error ? ' is-error' : ''}${mono ? ' mono' : ''}`} type={reveal && shown ? 'text' : type} value={value} placeholder={placeholder} maxLength={maxLength} inputMode={inputMode}
-            autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} onPaste={noPaste ? (e) => e.preventDefault() : undefined}
+            autoComplete={autoComplete} onChange={(event) => onChange(event.target.value)} onPaste={noPaste ? (event) => event.preventDefault() : undefined}
             aria-invalid={error ? true : undefined} aria-describedby={hint || error ? hintId : undefined} />
         );
         if (reveal) {
           return (
             <div className="ctl-reveal">{input}
               <button type="button" className="ctl-reveal__btn" aria-controls={id} aria-pressed={shown}
-                aria-label={shown ? 'Hide password' : 'Show password'} onClick={() => setShown((v) => !v)}>{shown ? 'Hide' : 'Show'}</button>
+                aria-label={shown ? 'Hide password' : 'Show password'} onClick={() => setShown((wasShown) => !wasShown)}>{shown ? 'Hide' : 'Show'}</button>
             </div>
           );
         }
@@ -183,7 +183,7 @@ export function TextArea({ label, value, onChange, hint, error, rows = 3 }: Omit
   return (
     <div className={`field${error ? ' field--error' : ''}`}>
       <label className="label" htmlFor={id}>{label}</label>
-      <textarea id={id} className="ctl ctl--area" rows={rows} value={value} onChange={(e) => onChange(e.target.value)}
+      <textarea id={id} className="ctl ctl--area" rows={rows} value={value} onChange={(event) => onChange(event.target.value)}
         aria-invalid={error ? true : undefined} aria-describedby={`${id}-hint`} />
       {(hint || error) && <div id={`${id}-hint`} className={`hint${error ? ' hint--error' : ''}`}>{error ? <><Icon name="alert" size={14} />{error}</> : hint}</div>}
     </div>
@@ -191,14 +191,14 @@ export function TextArea({ label, value, onChange, hint, error, rows = 3 }: Omit
 }
 
 export function Select({ label, value, onChange, options, hint, error }: {
-  label: ReactNode; value: string; onChange: (v: string) => void; options: ReadonlyArray<{ id: string; label: string }>; hint?: ReactNode; error?: string;
+  label: ReactNode; value: string; onChange: (value: string) => void; options: ReadonlyArray<{ id: string; label: string }>; hint?: ReactNode; error?: string;
 }) {
   const id = useId();
   return (
     <div className={`field${error ? ' field--error' : ''}`}>
       <label className="label" htmlFor={id}>{label}</label>
-      <select id={id} className="ctl" value={value} onChange={(e) => onChange(e.target.value)} aria-invalid={error ? true : undefined}>
-        {options.map((o) => <option key={o.id} value={o.id}>{o.label}</option>)}
+      <select id={id} className="ctl" value={value} onChange={(event) => onChange(event.target.value)} aria-invalid={error ? true : undefined}>
+        {options.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
       </select>
       {(hint || error) && <div className={`hint${error ? ' hint--error' : ''}`}>{error ? <><Icon name="alert" size={14} />{error}</> : hint}</div>}
     </div>
@@ -206,11 +206,11 @@ export function Select({ label, value, onChange, options, hint, error }: {
 }
 
 /** Segmented control (design's SEG). */
-export function Seg({ options, selected, onSelect, label }: { options: string[]; selected: number; onSelect: (i: number) => void; label: string }) {
+export function Seg({ options, selected, onSelect, label }: { options: string[]; selected: number; onSelect: (index: number) => void; label: string }) {
   return (
     <div className="seg seg--block" role="group" aria-label={label}>
-      {options.map((o, i) => (
-        <button key={o} type="button" className={`seg__opt${i === selected ? ' is-on' : ''}`} aria-pressed={i === selected} onClick={() => onSelect(i)}>{o}</button>
+      {options.map((option, index) => (
+        <button key={option} type="button" className={`seg__opt${index === selected ? ' is-on' : ''}`} aria-pressed={index === selected} onClick={() => onSelect(index)}>{option}</button>
       ))}
     </div>
   );
@@ -234,14 +234,14 @@ export function Toggle({ label, on, sub, onToggle }: { label: string; on: boolea
 export function Stepper({ steps, current }: { steps: string[]; current: number }) {
   return (
     <ol className="stepper" aria-label="Sign-up steps">
-      {steps.map((s, i) => {
-        const st = i < current ? 'done' : i === current ? 'current' : 'todo';
+      {steps.map((step, index) => {
+        const st = index < current ? 'done' : index === current ? 'current' : 'todo';
         return (
-          <Fragment key={s}>
-            {i > 0 && <li className="step__line" aria-hidden="true" />}
+          <Fragment key={step}>
+            {index > 0 && <li className="step__line" aria-hidden="true" />}
             <li className={`step step--${st}`} aria-current={st === 'current' ? 'step' : undefined}>
-              <span className="step__dot">{st === 'done' ? <Icon name="check" size={13} /> : i + 1}</span>
-              <span className="step__label">{s}</span>
+              <span className="step__dot">{st === 'done' ? <Icon name="check" size={13} /> : index + 1}</span>
+              <span className="step__label">{step}</span>
             </li>
           </Fragment>
         );
@@ -259,7 +259,7 @@ export function Dialog({ children, onClose, labelledBy }: { children: ReactNode;
   useEffect(() => {
     const first = ref.current?.querySelector<HTMLElement>('input, button');
     first?.focus();
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current(); };
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') close.current(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
@@ -290,7 +290,7 @@ export function Row({ title, sub, lead, side, muted }: { title: ReactNode; sub?:
 export function Check({ label, sub, checked, onChange, disabled }: { label: ReactNode; sub?: ReactNode; checked: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
   return (
     <label className="check">
-      <input type="checkbox" className="check__input" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
+      <input type="checkbox" className="check__input" checked={checked} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
       <span className="check__text"><span className="check__label">{label}</span>{sub && <span className="check__sub">{sub}</span>}</span>
     </label>
   );

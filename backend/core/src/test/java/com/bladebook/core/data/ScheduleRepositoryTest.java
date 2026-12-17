@@ -36,10 +36,10 @@ class ScheduleRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        DynamoDbLocal.Fixture f = DynamoDbLocal.freshTable();
-        repo = new ScheduleRepository(f.clients, f.table);
-        db = f.clients.forSetup();
-        table = f.table;
+        DynamoDbLocal.Fixture fixture = DynamoDbLocal.freshTable();
+        repo = new ScheduleRepository(fixture.clients, fixture.table);
+        db = fixture.clients.forSetup();
+        table = fixture.table;
         ctx = new AccessContext(UUID.randomUUID().toString());
     }
 
@@ -60,9 +60,9 @@ class ScheduleRepositoryTest {
 
     private static final LocalDate MON = LocalDate.of(2026, 11, 9);
 
-    private void setStatus(LessonTime t, String status) {
+    private void setStatus(LessonTime lessonTime, String status) {
         db.updateItem(UpdateItemRequest.builder().tableName(table)
-                .key(Map.of("PK", AttributeValue.fromS(ctx.partitionKey()), "SK", AttributeValue.fromS(t.key())))
+                .key(Map.of("PK", AttributeValue.fromS(ctx.partitionKey()), "SK", AttributeValue.fromS(lessonTime.key())))
                 .updateExpression("SET lessonStatus = :s").expressionAttributeValues(Map.of(":s", AttributeValue.fromS(status)))
                 .build());
     }
@@ -87,7 +87,7 @@ class ScheduleRepositoryTest {
         assertThat(repo.findDefault(ctx).orElseThrow().scheduleVersion()).isEqualTo(2);
 
         assertThatThrownBy(() -> repo.saveDefault(ctx, week(2)))   // read version 1 in another window
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.reason()).isEqualTo(DomainException.Reason.CONFLICT));
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.reason()).isEqualTo(DomainException.Reason.CONFLICT));
         assertThatThrownBy(() -> repo.saveDefault(ctx, week(1)))   // thought there was none yet
                 .isInstanceOf(DomainException.class);
     }
@@ -130,21 +130,22 @@ class ScheduleRepositoryTest {
 
     @Test
     void addedLessonTimesReadBackInTheirDateRange() {
-        LessonTime a = lesson(MON, 6, 5000);
-        LessonTime b = lesson(MON.plusDays(6), 23, 5000);
-        LessonTime c = lesson(MON.plusDays(7), 6, 5000);
-        ScheduleRepository.Applied done = repo.apply(ctx, new ScheduleChange(List.of(a, b, c), List.of(), List.of()));
+        LessonTime monday = lesson(MON, 6, 5000);
+        LessonTime sunday = lesson(MON.plusDays(6), 23, 5000);
+        LessonTime nextMonday = lesson(MON.plusDays(7), 6, 5000);
+        ScheduleRepository.Applied done = repo.apply(ctx,
+                new ScheduleChange(List.of(monday, sunday, nextMonday), List.of(), List.of()));
 
         assertThat(done.added()).isEqualTo(3);
-        assertThat(repo.lessonTimes(ctx, MON, MON.plusDays(6))).containsExactly(a, b);
+        assertThat(repo.lessonTimes(ctx, MON, MON.plusDays(6))).containsExactly(monday, sunday);
     }
 
     @Test
     void manyLessonTimesAreWrittenInChunks() {
         List<LessonTime> many = new ArrayList<>();
-        for (int d = 0; d < 15; d++) {
-            for (int h = 0; h < 17; h++) {
-                many.add(lesson(MON.plusDays(d), h + 6, 5000));
+        for (int day = 0; day < 15; day++) {
+            for (int hour = 0; hour < 17; hour++) {
+                many.add(lesson(MON.plusDays(day), hour + 6, 5000));
             }
         }
         repo.apply(ctx, new ScheduleChange(many, List.of(), List.of()));
@@ -153,11 +154,11 @@ class ScheduleRepositoryTest {
 
     @Test
     void addingATimeThatAlreadyExistsLeavesItAlone() {
-        LessonTime a = lesson(MON, 6, 5000);
-        repo.apply(ctx, new ScheduleChange(List.of(a), List.of(), List.of()));
-        setStatus(a, "BOOKED");
+        LessonTime existing = lesson(MON, 6, 5000);
+        repo.apply(ctx, new ScheduleChange(List.of(existing), List.of(), List.of()));
+        setStatus(existing, "BOOKED");
 
-        ScheduleRepository.Applied done = repo.apply(ctx, new ScheduleChange(List.of(a, lesson(MON, 7, 5000)), List.of(), List.of()));
+        ScheduleRepository.Applied done = repo.apply(ctx, new ScheduleChange(List.of(existing, lesson(MON, 7, 5000)), List.of(), List.of()));
 
         assertThat(done.added()).isEqualTo(1);
         assertThat(done.skipped()).isEqualTo(1);
@@ -200,10 +201,11 @@ class ScheduleRepositoryTest {
 
     @Test
     void aLessonTimeStoresEveryAttributeTheModelNames() {
-        LessonTime a = lesson(MON, 6, 5000);
-        repo.apply(ctx, new ScheduleChange(List.of(a), List.of(), List.of()));
+        LessonTime lessonTime = lesson(MON, 6, 5000);
+        repo.apply(ctx, new ScheduleChange(List.of(lessonTime), List.of(), List.of()));
         Map<String, AttributeValue> item = db.getItem(GetItemRequest.builder().tableName(table)
-                .key(Map.of("PK", AttributeValue.fromS(ctx.partitionKey()), "SK", AttributeValue.fromS(a.key()))).build()).item();
+                .key(Map.of("PK", AttributeValue.fromS(ctx.partitionKey()), "SK", AttributeValue.fromS(lessonTime.key())))
+                .build()).item();
         assertThat(item).containsKeys("lessonStatus", "lessonDate", "startTime", "startsAtUtc", "coachTz", "durationMinutes",
                 "priceMinor", "currency", "missedLessonFeeMinor", "requiredNoticeHours", "maxSkaters", "seatsTaken",
                 "shareCount", "blockSeq", "iceType", "scheduleVersion");
@@ -219,8 +221,8 @@ class ScheduleRepositoryTest {
 
     @Test
     void startsAtUtcIsKeptToTheSecond() {
-        LessonTime a = lesson(MON, 6, 5000);
-        repo.apply(ctx, new ScheduleChange(List.of(a), List.of(), List.of()));
+        LessonTime lessonTime = lesson(MON, 6, 5000);
+        repo.apply(ctx, new ScheduleChange(List.of(lessonTime), List.of(), List.of()));
         assertThat(repo.lessonTimes(ctx, MON, MON).get(0).startsAtUtc()).isEqualTo(Instant.parse("2026-11-09T12:00:00Z"));
     }
 
@@ -230,7 +232,7 @@ class ScheduleRepositoryTest {
                 com.bladebook.core.domain.TempSchedule.Kind.TIME_OFF, "Sabbatical", LocalDate.of(2026, 12, 1), LocalDate.of(2027, 3, 31),
                 List.of(), java.util.Map.of());
         repo.saveTemp(ctx, off, null);
-        assertThat(repo.overrides(ctx, LocalDate.of(2026, 12, 1), LocalDate.of(2027, 3, 31))).hasSize(121).allSatisfy((d, b) -> assertThat(b).isEmpty());
+        assertThat(repo.overrides(ctx, LocalDate.of(2026, 12, 1), LocalDate.of(2027, 3, 31))).hasSize(121).allSatisfy((date, blocks) -> assertThat(blocks).isEmpty());
         assertThat(repo.temps(ctx)).containsExactly(off);
 
         com.bladebook.core.domain.TempSchedule shorter = new com.bladebook.core.domain.TempSchedule("t1",
@@ -243,14 +245,14 @@ class ScheduleRepositoryTest {
 
     @Test
     void anotherOnesDatesArentOverwritten() {
-        com.bladebook.core.domain.TempSchedule a = new com.bladebook.core.domain.TempSchedule("a",
+        com.bladebook.core.domain.TempSchedule first = new com.bladebook.core.domain.TempSchedule("a",
                 com.bladebook.core.domain.TempSchedule.Kind.TIME_OFF, "", LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 2), List.of(), java.util.Map.of());
-        com.bladebook.core.domain.TempSchedule b = new com.bladebook.core.domain.TempSchedule("b",
+        com.bladebook.core.domain.TempSchedule overlapping = new com.bladebook.core.domain.TempSchedule("b",
                 com.bladebook.core.domain.TempSchedule.Kind.TIME_OFF, "", LocalDate.of(2026, 12, 2), LocalDate.of(2026, 12, 3), List.of(), java.util.Map.of());
-        repo.saveTemp(ctx, a, null);
-        org.assertj.core.api.Assertions.assertThatThrownBy(() -> repo.saveTemp(ctx, b, null))
+        repo.saveTemp(ctx, first, null);
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> repo.saveTemp(ctx, overlapping, null))
                 .isInstanceOf(com.bladebook.core.domain.DomainException.class);
-        assertThat(repo.temps(ctx)).containsExactly(a);
+        assertThat(repo.temps(ctx)).containsExactly(first);
     }
 
     // ------------------------------------------------------------------ the schedule-change lease

@@ -30,13 +30,13 @@ const WEEK: RinkWeek = {
   ],
 };
 const DAY: RinkDay = { coachFirstName: 'Dana', coachTimezone: 'America/Chicago', today: '2026-11-16', now: '06:35', lessons: [] };
-const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 function server(over: Record<string, (init?: RequestInit) => Response> = {}) {
   const calls: Array<{ url: string; method: string; body: unknown }> = [];
   vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
     calls.push({ url, method: init?.method ?? 'GET', body: init?.body ? JSON.parse(init.body as string) : null });
-    const key = Object.keys(over).find((k) => url.startsWith(k));
+    const key = Object.keys(over).find((prefix) => url.startsWith(prefix));
     if (key) return Promise.resolve(over[key]!(init));
     if (url === '/api/coach/rinkside/today') return Promise.resolve(json(DAY));
     if (url === '/api/coach/rinkside/week') return Promise.resolve(json(WEEK));
@@ -44,7 +44,7 @@ function server(over: Record<string, (init?: RequestInit) => Response> = {}) {
   }));
   return calls;
 }
-const cancels = (calls: ReturnType<typeof server>) => calls.filter((c) => c.url === '/api/coach/rinkside/cancel');
+const cancels = (calls: ReturnType<typeof server>) => calls.filter((call) => call.url === '/api/coach/rinkside/cancel');
 
 beforeEach(() => {
   sessionStorage.clear(); localStorage.clear();
@@ -94,7 +94,7 @@ test('one lesson: its own confirmation asks release or hold and sends LESSON', a
   expect(cancels(calls)).toHaveLength(1);
   expect(cancels(calls)[0]!.body).toEqual({ scope: 'LESSON', picks: [{ date: '2026-11-18', startTime: '06:00', after: 'HOLD' }] });
   // The week and today are read again afterwards.
-  await waitFor(() => expect(calls.filter((c) => c.url === '/api/coach/rinkside/week')).toHaveLength(2));
+  await waitFor(() => expect(calls.filter((call) => call.url === '/api/coach/rinkside/week')).toHaveLength(2));
 });
 
 test('a whole day is time off: one confirmation, no release-or-hold, sent as DAY (I24)', async () => {
@@ -135,7 +135,7 @@ test('Cancel rest of week lists everything it closes as time off, asks nothing p
   expect(within(sheet).getByRole('heading', { name: 'Cancel the rest of the week?' })).toBeInTheDocument();
   const rows = within(sheet).getAllByRole('listitem');
   expect(rows).toHaveLength(4);
-  expect(rows.every((r) => r.textContent!.endsWith('Time off'))).toBe(true);
+  expect(rows.every((row) => row.textContent!.endsWith('Time off'))).toBe(true);
   expect(rows[3]).toHaveTextContent('Today · 10:30 AMOpen');
   expect(within(sheet).queryByRole('button', { name: 'Release' })).not.toBeInTheDocument();
   expect(sheet).toHaveTextContent('Kate Martin, Ana Rivera, Lily Chen will be emailed. Your weekly schedule doesn’t change, so next week is untouched.');
@@ -174,7 +174,7 @@ test('with no signal the Week tab shows no lessons, only that the week needs a c
   expect(screen.getByRole('link', { name: 'Go to Today' })).toHaveAttribute('href', '#/today');
   expect(screen.getByText('No signal', { selector: '.phone__sub' })).toBeInTheDocument();
   expect(screen.queryByText('Sam R. and Mia C.')).not.toBeInTheDocument();
-  expect(calls.find((c) => c.url === '/api/coach/rinkside/week')).toBeUndefined();
+  expect(calls.find((call) => call.url === '/api/coach/rinkside/week')).toBeUndefined();
 });
 
 test('losing signal on the Week tab hides the week; signal back reads it again', async () => {
@@ -188,7 +188,7 @@ test('losing signal on the Week tab hides the week; signal back reads it again',
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
   act(() => { window.dispatchEvent(new Event('online')); });
   expect(await screen.findByText('Sam R. and Mia C.')).toBeInTheDocument();
-  expect(calls.filter((c) => c.url === '/api/coach/rinkside/week').length).toBeGreaterThanOrEqual(2);
+  expect(calls.filter((call) => call.url === '/api/coach/rinkside/week').length).toBeGreaterThanOrEqual(2);
 });
 
 test('a week that can’t be reached is treated as no signal', async () => {

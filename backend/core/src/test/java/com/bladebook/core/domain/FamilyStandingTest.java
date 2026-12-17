@@ -19,24 +19,24 @@ class FamilyStandingTest {
 
     @Test
     void aFamilyWithEverySkaterPendingIsWaiting() {
-        FamilyStanding s = FamilyStanding.of(List.of(
+        FamilyStanding standing = FamilyStanding.of(List.of(
                 link("dana", "ava", StudentStatus.PENDING),
                 link("dana", "jack", StudentStatus.PENDING)));
 
-        assertThat(s.waiting()).isTrue();
-        assertThat(s.statusWith("dana")).contains(StudentStatus.PENDING);
+        assertThat(standing.waiting()).isTrue();
+        assertThat(standing.statusWith("dana")).contains(StudentStatus.PENDING);
     }
 
     @Test
     void oneApprovedSkaterWithOneCoachEndsTheWait() {
-        FamilyStanding s = FamilyStanding.of(List.of(
+        FamilyStanding standing = FamilyStanding.of(List.of(
                 link("dana", "ava", StudentStatus.ACTIVE),
                 link("dana", "jack", StudentStatus.PENDING),
                 link("ben", "jack", StudentStatus.PENDING)));
 
-        assertThat(s.waiting()).isFalse();
-        assertThat(s.statusWith("dana")).contains(StudentStatus.ACTIVE);
-        assertThat(s.statusWith("ben")).contains(StudentStatus.PENDING);
+        assertThat(standing.waiting()).isFalse();
+        assertThat(standing.statusWith("dana")).contains(StudentStatus.ACTIVE);
+        assertThat(standing.statusWith("ben")).contains(StudentStatus.PENDING);
     }
 
     @Test
@@ -52,12 +52,12 @@ class FamilyStandingTest {
 
     @Test
     void coachesAreListedOnceInTheOrderFirstSeen() {
-        FamilyStanding s = FamilyStanding.of(List.of(
+        FamilyStanding standing = FamilyStanding.of(List.of(
                 link("dana", "ava", StudentStatus.PENDING),
                 link("ben", "ava", StudentStatus.PENDING),
                 link("dana", "jack", StudentStatus.PENDING)));
 
-        assertThat(s.coachIds()).containsExactly("dana", "ben");
-        assertThat(s.waitingWith("dana")).extracting(SkaterLink::studentId).containsExactly("ava", "jack");
+        assertThat(standing.coachIds()).containsExactly("dana", "ben");
+        assertThat(standing.waitingWith("dana")).extracting(SkaterLink::studentId).containsExactly("ava", "jack");
     }
 }

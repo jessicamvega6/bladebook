@@ -28,19 +28,19 @@ class ScheduleServiceTest {
 
     @BeforeEach
     void setUp() {
-        DynamoDbLocal.Fixture f = DynamoDbLocal.freshTable();
-        coaches = new CoachRepository(f.clients, f.table);
-        service = new ScheduleService(new ScheduleRepository(f.clients, f.table), coaches);
+        DynamoDbLocal.Fixture fixture = DynamoDbLocal.freshTable();
+        coaches = new CoachRepository(fixture.clients, fixture.table);
+        service = new ScheduleService(new ScheduleRepository(fixture.clients, fixture.table), coaches);
         ctx = new AccessContext(UUID.randomUUID().toString());
         ScheduleTestSupport.signUp(coaches, ctx);
     }
 
     @Test
     void aNewCoachHasNoScheduleAtVersionZero() {
-        ScheduleService.ScheduleView v = service.schedule(ctx);
-        assertThat(v.templates()).isEmpty();
-        assertThat(v.scheduleVersion()).isZero();
-        assertThat(v.exists()).isFalse();
+        ScheduleService.ScheduleView view = service.schedule(ctx);
+        assertThat(view.templates()).isEmpty();
+        assertThat(view.scheduleVersion()).isZero();
+        assertThat(view.exists()).isFalse();
     }
 
     @Test
@@ -66,16 +66,17 @@ class ScheduleServiceTest {
         service.save(ctx, 0, List.of(mondayMornings(5000)));
         service.save(ctx, 1, List.of(mondayMornings(6000)));
         assertThatThrownBy(() -> service.save(ctx, 1, List.of(mondayMornings(7000))))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.reason()).isEqualTo(DomainException.Reason.CONFLICT));
+                .isInstanceOfSatisfying(DomainException.class,
+                        error -> assertThat(error.reason()).isEqualTo(DomainException.Reason.CONFLICT));
         assertThat(service.schedule(ctx).templates().get(0).priceMinor()).isEqualTo(6000);
     }
 
     @Test
     void anInvalidScheduleIsRefusedWithEveryProblemAndNothingIsWritten() {
         assertThatThrownBy(() -> service.save(ctx, 0, List.of(mondayMornings(5000), days(2, EnumSet.of(DayOfWeek.MONDAY), 7, 9))))
-                .isInstanceOfSatisfying(DomainException.class, e -> {
-                    assertThat(e.field()).isEqualTo("blocks");
-                    assertThat(e.getMessage()).isEqualTo("Monday: Morning ice (6–8 AM) and Block 2 (7–9 AM) overlap in time.");
+                .isInstanceOfSatisfying(DomainException.class, error -> {
+                    assertThat(error.field()).isEqualTo("blocks");
+                    assertThat(error.getMessage()).isEqualTo("Monday: Morning ice (6–8 AM) and Block 2 (7–9 AM) overlap in time.");
                 });
         assertThat(service.schedule(ctx).exists()).isFalse();
     }
@@ -89,6 +90,7 @@ class ScheduleServiceTest {
     void aCoachWhoHasntFinishedSignUpCantSave() {
         AccessContext stranger = new AccessContext(UUID.randomUUID().toString());
         assertThatThrownBy(() -> service.save(stranger, 0, List.of(mondayMornings(5000))))
-                .isInstanceOfSatisfying(DomainException.class, e -> assertThat(e.reason()).isEqualTo(DomainException.Reason.NOT_FOUND));
+                .isInstanceOfSatisfying(DomainException.class,
+                        error -> assertThat(error.reason()).isEqualTo(DomainException.Reason.NOT_FOUND));
     }
 }

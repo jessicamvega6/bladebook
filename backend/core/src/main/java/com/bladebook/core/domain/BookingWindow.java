@@ -31,11 +31,11 @@ public record BookingWindow(LocalDate first, LocalDate last) {
 
     /** @throws DomainException INVALID if any date is outside the window */
     public void requireAll(Collection<LocalDate> dates) {
-        for (LocalDate d : dates) {
-            if (d.isBefore(first)) {
+        for (LocalDate date : dates) {
+            if (date.isBefore(first)) {
                 throw DomainException.invalid("picks", PASSED);
             }
-            if (d.isAfter(last)) {
+            if (date.isAfter(last)) {
                 throw DomainException.invalid("picks", TOO_FAR);
             }
         }

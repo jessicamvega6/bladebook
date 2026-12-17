@@ -15,7 +15,7 @@ import { WizardShell } from '../components/Shells';
 import { fieldErrors } from './SignupBusiness';
 
 export function SignupConfirm({ api, profile, onChange, onFinish }: {
-  api: CoachApi; profile: Profile; onChange: (p: Profile) => void; onFinish: () => void;
+  api: CoachApi; profile: Profile; onChange: (profile: Profile) => void; onFinish: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -40,20 +40,23 @@ export function SignupConfirm({ api, profile, onChange, onFinish }: {
     try {
       onChange(await call());
       done?.();
-    } catch (e) {
-      const f = fieldErrors(e);
-      if (f.address) setAddressErr(f.address);
-      else setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+    } catch (failure) {
+      const problems = fieldErrors(failure);
+      if (problems.address) setAddressErr(problems.address);
+      else setError(failure instanceof Error ? failure.message : 'Something went wrong. Try again.');
     } finally {
       setBusy(false);
     }
   };
 
   const change = () => {
-    const a = address.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)) { setAddressErr('Enter an email address like you@example.com.'); return; }
+    const newAddress = address.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newAddress)) { setAddressErr('Enter an email address like you@example.com.'); return; }
     setAddressErr('');
-    run(() => api.addBusinessEmail(a, waiting ?? undefined), () => { setChanging(false); setFlash(`We sent a link to ${a}.`); });
+    run(() => api.addBusinessEmail(newAddress, waiting ?? undefined), () => {
+      setChanging(false);
+      setFlash(`We sent a link to ${newAddress}.`);
+    });
   };
 
   return (

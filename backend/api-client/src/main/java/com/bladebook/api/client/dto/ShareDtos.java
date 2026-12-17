@@ -19,8 +19,8 @@ public final class ShareDtos {
     }
 
     public record ShareCheckResponse(String displayName, boolean onCoachRoster) {
-        public static ShareCheckResponse of(ShareService.ShareCheck c) {
-            return new ShareCheckResponse(c.displayName(), c.onCoachRoster());
+        public static ShareCheckResponse of(ShareService.ShareCheck check) {
+            return new ShareCheckResponse(check.displayName(), check.onCoachRoster());
         }
     }
 
@@ -36,14 +36,18 @@ public final class ShareDtos {
                                 String studentName, String inviterSkater, String inviterName, boolean series, List<InvitationDateDto> dates,
                                 Integer priceMinor, Integer shareMinor, int skaters, String currency, String status,
                                 List<InvitationClashDto> clashes) {
-        public static InvitationDto of(ShareService.Invitation i) {
-            return new InvitationDto(i.inviteId(), i.coachId(), i.coachFirstName(), i.coachLastName(), i.studentId(), i.studentName(),
-                    i.inviterSkater(), i.inviterName(), i.series(),
-                    i.dates().stream().map(d -> new InvitationDateDto(d.date().toString(), d.startTime().toString(), d.durationMinutes(),
-                            d.startsAtUtc().toString(), d.open())).toList(),
-                    i.priceMinor(), i.shareMinor(), i.skaters(), i.currency(), i.status(),
-                    i.clashes().stream().map(c -> new InvitationClashDto(c.date().toString(), c.startTime().toString(), c.otherCoachFirstName(),
-                            c.otherStart().toString(), c.otherDurationMinutes())).toList());
+        public static InvitationDto of(ShareService.Invitation invitation) {
+            return new InvitationDto(invitation.inviteId(), invitation.coachId(), invitation.coachFirstName(),
+                    invitation.coachLastName(), invitation.studentId(), invitation.studentName(),
+                    invitation.inviterSkater(), invitation.inviterName(), invitation.series(),
+                    invitation.dates().stream().map(invitationDate -> new InvitationDateDto(invitationDate.date().toString(),
+                            invitationDate.startTime().toString(), invitationDate.durationMinutes(),
+                            invitationDate.startsAtUtc().toString(), invitationDate.open())).toList(),
+                    invitation.priceMinor(), invitation.shareMinor(), invitation.skaters(), invitation.currency(),
+                    invitation.status(),
+                    invitation.clashes().stream().map(clash -> new InvitationClashDto(clash.date().toString(),
+                            clash.startTime().toString(), clash.otherCoachFirstName(), clash.otherStart().toString(),
+                            clash.otherDurationMinutes())).toList());
         }
     }
 
@@ -51,12 +55,12 @@ public final class ShareDtos {
     }
 
     public record AnsweredDto(String studentName, String coachFirstName, List<String> done, List<String> skipped) {
-        public static AnsweredDto of(ShareService.Answered a) {
-            return new AnsweredDto(a.studentName(), a.coachFirstName(), dates(a.done()), dates(a.skipped()));
+        public static AnsweredDto of(ShareService.Answered answered) {
+            return new AnsweredDto(answered.studentName(), answered.coachFirstName(), dates(answered.done()), dates(answered.skipped()));
         }
 
-        public static AnsweredDto of(CancellationService.Answered a) {
-            return new AnsweredDto(null, null, dates(a.done()), dates(a.skipped()));
+        public static AnsweredDto of(CancellationService.Answered answered) {
+            return new AnsweredDto(null, null, dates(answered.done()), dates(answered.skipped()));
         }
     }
 
@@ -69,8 +73,8 @@ public final class ShareDtos {
     }
 
     public record FilledDto(String displayName, boolean sibling) {
-        public static FilledDto of(ShareService.Filled f) {
-            return new FilledDto(f.displayName(), f.sibling());
+        public static FilledDto of(ShareService.Filled filled) {
+            return new FilledDto(filled.displayName(), filled.sibling());
         }
     }
 

@@ -51,7 +51,7 @@ export function synthWithSecurityChecks(cfgs: readonly EnvConfig[], context: Rec
   try {
     app.synth();
     return undefined;
-  } catch (e) {
-    return e as Error;
+  } catch (error) {
+    return error as Error;
   }
 }

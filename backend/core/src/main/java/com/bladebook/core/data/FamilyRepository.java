@@ -71,8 +71,8 @@ public final class FamilyRepository {
         }
         List<TransactWriteItem> own = new ArrayList<>();
         own.add(put(FamilyItems.profileItem(profile)));
-        for (Skater k : skaters) {
-            own.add(put(FamilyItems.skaterItem(ctx.clientId(), profile.relationship(), k)));
+        for (Skater skater : skaters) {
+            own.add(put(FamilyItems.skaterItem(ctx.clientId(), profile.relationship(), skater)));
         }
         perCoach(ctx, own, students, coaches, ALREADY, "You’re signed up");
     }
@@ -84,10 +84,10 @@ public final class FamilyRepository {
      *
      * @param coaches the family's own approved coaches picked, from its links
      */
-    public void addSkater(ClientContext ctx, ClientRelationship rel, Skater k, List<StudentRecord> students,
+    public void addSkater(ClientContext ctx, ClientRelationship rel, Skater skater, List<StudentRecord> students,
                           List<CodeRepository.Found> coaches) {
-        perCoach(ctx, List.of(put(FamilyItems.skaterItem(ctx.clientId(), rel, k))), students, coaches,
-                "That skater was just added. Reload the page.", k.name() + " is added");
+        perCoach(ctx, List.of(put(FamilyItems.skaterItem(ctx.clientId(), rel, skater))), students, coaches,
+                "That skater was just added. Reload the page.", skater.name() + " is added");
     }
 
     /** Add a coach: a link and a {@code PENDING} record per chosen skater, for one coach (ADR-025 item k). */
@@ -103,19 +103,19 @@ public final class FamilyRepository {
     private void perCoach(ClientContext ctx, List<TransactWriteItem> own, List<StudentRecord> students,
                           List<CodeRepository.Found> coaches, String conflict, String done) {
         Map<String, CodeRepository.Found> byId = new LinkedHashMap<>();
-        coaches.forEach(c -> byId.put(c.coachId(), c));
+        coaches.forEach(found -> byId.put(found.coachId(), found));
         Map<String, List<TransactWriteItem>> writes = new LinkedHashMap<>();
-        for (StudentRecord r : students) {
-            if (!r.clientId().equals(ctx.clientId()) || r.status() != StudentStatus.PENDING) {
+        for (StudentRecord student : students) {
+            if (!student.clientId().equals(ctx.clientId()) || student.status() != StudentStatus.PENDING) {
                 throw new IllegalArgumentException("a family writes only its own PENDING records");
             }
-            CodeRepository.Found coach = byId.get(r.coachId());
+            CodeRepository.Found coach = byId.get(student.coachId());
             if (coach == null) {
                 throw new IllegalArgumentException("a record names a coach that wasn't resolved");
             }
-            List<TransactWriteItem> w = writes.computeIfAbsent(r.coachId(), id -> new ArrayList<>());
-            w.add(put(FamilyItems.linkItem(r, coach.name())));
-            w.add(put(FamilyItems.studentItem(r)));
+            List<TransactWriteItem> coachWrites = writes.computeIfAbsent(student.coachId(), ignored -> new ArrayList<>());
+            coachWrites.add(put(FamilyItems.linkItem(student, coach.name())));
+            coachWrites.add(put(FamilyItems.studentItem(student)));
         }
         if (writes.isEmpty()) {
             write(clients.clientFor(ctx), own, conflict);
@@ -123,10 +123,10 @@ public final class FamilyRepository {
         }
         List<String> missed = new ArrayList<>();
         boolean first = true;
-        for (Map.Entry<String, List<TransactWriteItem>> e : writes.entrySet()) {
-            CodeRepository.Found coach = byId.get(e.getKey());
+        for (Map.Entry<String, List<TransactWriteItem>> entry : writes.entrySet()) {
+            CodeRepository.Found coach = byId.get(entry.getKey());
             List<TransactWriteItem> items = new ArrayList<>(first ? own : List.of());
-            items.addAll(e.getValue());
+            items.addAll(entry.getValue());
             DynamoDbClient db = clients.clientFor(ctx, coach.coach());
             if (first) {
                 write(db, items, conflict);
@@ -148,11 +148,11 @@ public final class FamilyRepository {
     private static void write(DynamoDbClient db, List<TransactWriteItem> writes, String conflict) {
         try {
             db.transactWriteItems(TransactWriteItemsRequest.builder().transactItems(writes).build());
-        } catch (TransactionCanceledException e) {
-            if (e.hasCancellationReasons() && e.cancellationReasons().stream().anyMatch(r -> "ConditionalCheckFailed".equals(r.code()))) {
+        } catch (TransactionCanceledException error) {
+            if (error.hasCancellationReasons() && error.cancellationReasons().stream().anyMatch(reason -> "ConditionalCheckFailed".equals(reason.code()))) {
                 throw DomainException.conflict(conflict);
             }
-            throw e;
+            throw error;
         }
     }
 
@@ -167,7 +167,7 @@ public final class FamilyRepository {
                             .expressionAttributeValues(Map.of(":f", FamilyItems.s(firstName), ":l", FamilyItems.s(lastName),
                                     ":n", FamilyItems.s(firstName + " " + lastName), ":p", FamilyItems.s(phone)))
                             .build()).build()).build());
-        } catch (TransactionCanceledException e) {
+        } catch (TransactionCanceledException error) {
             throw DomainException.notFound("Finish signing up first.");
         }
     }
@@ -199,31 +199,31 @@ public final class FamilyRepository {
         }
         List<String> fields = new ArrayList<>(List.of("firstName", "lastName", "phone", "businessEmail",
                 "displayPhoneToClients", "displayEmailToClients"));
-        for (Type t : Type.values()) {
-            fields.add(t.switchField());
-            if (t.hasHandle()) {
-                fields.add(t.handleField());
+        for (Type type : Type.values()) {
+            fields.add(type.switchField());
+            if (type.hasHandle()) {
+                fields.add(type.handleField());
             }
         }
-        Map<String, AttributeValue> m = clients.clientFor(ctx, coach).getItem(GetItemRequest.builder().tableName(table)
+        Map<String, AttributeValue> item = clients.clientFor(ctx, coach).getItem(GetItemRequest.builder().tableName(table)
                 .key(FamilyItems.key("COACH#" + coach.coachId(), "PROFILE"))
                 .projectionExpression(String.join(", ", fields)).build()).item();
-        if (m == null || m.isEmpty()) {
+        if (item == null || item.isEmpty()) {
             return Optional.empty();
         }
         Set<Type> on = EnumSet.noneOf(Type.class);
         Map<Type, String> handles = new EnumMap<>(Type.class);
-        for (Type t : Type.values()) {
-            if (FamilyItems.bool(m, t.switchField())) {
-                on.add(t);
-                if (t.hasHandle() && m.containsKey(t.handleField())) {
-                    handles.put(t, FamilyItems.str(m, t.handleField()));
+        for (Type type : Type.values()) {
+            if (FamilyItems.bool(item, type.switchField())) {
+                on.add(type);
+                if (type.hasHandle() && item.containsKey(type.handleField())) {
+                    handles.put(type, FamilyItems.str(item, type.handleField()));
                 }
             }
         }
-        return Optional.of(new CoachPublicProfile(FamilyItems.str(m, "firstName"), FamilyItems.str(m, "lastName"),
-                FamilyItems.str(m, "phone"), FamilyItems.str(m, "businessEmail"),
-                FamilyItems.bool(m, "displayPhoneToClients"), FamilyItems.bool(m, "displayEmailToClients"),
+        return Optional.of(new CoachPublicProfile(FamilyItems.str(item, "firstName"), FamilyItems.str(item, "lastName"),
+                FamilyItems.str(item, "phone"), FamilyItems.str(item, "businessEmail"),
+                FamilyItems.bool(item, "displayPhoneToClients"), FamilyItems.bool(item, "displayEmailToClients"),
                 PaymentTypes.of(on, handles)));
     }
 
@@ -239,12 +239,12 @@ public final class FamilyRepository {
         List<Map<String, AttributeValue>> items = new ArrayList<>();
         Map<String, AttributeValue> start = null;
         do {
-            QueryResponse r = db.query(QueryRequest.builder().tableName(table).consistentRead(true)
+            QueryResponse response = db.query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk")
                     .expressionAttributeValues(Map.of(":pk", FamilyItems.s(pk)))
                     .exclusiveStartKey(start).build());
-            items.addAll(r.items());
-            start = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            items.addAll(response.items());
+            start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
         return items;
     }

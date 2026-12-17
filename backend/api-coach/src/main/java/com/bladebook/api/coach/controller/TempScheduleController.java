@@ -92,7 +92,7 @@ public class TempScheduleController {
         recentSignIn.require(jwt);
         AccessContext ctx = CurrentCoach.of(jwt);
         TempDto deleted = TempDto.of(temps.delete(ctx, tempId));
-        localEvents.ifAvailable(e -> e.scheduleChanged(ctx, ChangeBatch.Source.DATE_OVERRIDE));
+        localEvents.ifAvailable(dispatcher -> dispatcher.scheduleChanged(ctx, ChangeBatch.Source.DATE_OVERRIDE));
         return deleted;
     }
 
@@ -106,7 +106,7 @@ public class TempScheduleController {
         recentSignIn.require(jwt);
         AccessContext ctx = CurrentCoach.of(jwt);
         TempDto saved = TempDto.of(temps.save(ctx, body.toTemp()));
-        localEvents.ifAvailable(e -> e.scheduleChanged(ctx, ChangeBatch.Source.DATE_OVERRIDE));
+        localEvents.ifAvailable(dispatcher -> dispatcher.scheduleChanged(ctx, ChangeBatch.Source.DATE_OVERRIDE));
         return saved;
     }
 }

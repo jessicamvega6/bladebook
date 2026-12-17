@@ -23,24 +23,24 @@ class SeatTest {
     @Test
     void aBookedSeatCopiesTheTimesStartZoneAndLengthAndCarriesTheDisplayName() {
         Instant now = Instant.parse("2026-11-10T15:00:00Z");
-        Seat s = Seat.booked("coach-1", SIX, "ava-1", "family-1", "Ava Park", now, "key-12345");
+        Seat seat = Seat.booked("coach-1", SIX, "ava-1", "family-1", "Ava Park", now, "key-12345");
 
-        assertThat(s.key()).isEqualTo("SEAT#2026-11-16#06:00#ava-1");
-        assertThat(s.seatStatus()).isEqualTo(Seat.Status.BOOKED);
-        assertThat(s.studentName()).isEqualTo("Ava P.");
-        assertThat(s.startsAtUtc()).isEqualTo(SIX.startsAtUtc());
-        assertThat(s.coachTz()).isEqualTo("America/Chicago");
-        assertThat(s.durationMinutes()).isEqualTo(30);
-        assertThat(s.joinedAt()).isEqualTo(now);
-        assertThat(s.idempotencyKey()).isEqualTo("key-12345");
-        assertThat(s.clientId()).isEqualTo("family-1");
-        assertThat(s.coachId()).isEqualTo("coach-1");
+        assertThat(seat.key()).isEqualTo("SEAT#2026-11-16#06:00#ava-1");
+        assertThat(seat.seatStatus()).isEqualTo(Seat.Status.BOOKED);
+        assertThat(seat.studentName()).isEqualTo("Ava P.");
+        assertThat(seat.startsAtUtc()).isEqualTo(SIX.startsAtUtc());
+        assertThat(seat.coachTz()).isEqualTo("America/Chicago");
+        assertThat(seat.durationMinutes()).isEqualTo(30);
+        assertThat(seat.joinedAt()).isEqualTo(now);
+        assertThat(seat.idempotencyKey()).isEqualTo("key-12345");
+        assertThat(seat.clientId()).isEqualTo("family-1");
+        assertThat(seat.coachId()).isEqualTo("coach-1");
     }
 
     @Test
     void aSeatHasStartedOnceItsStartIsReached() {
-        Seat s = Seat.booked("coach-1", SIX, "ava-1", "family-1", "Ava Park", Instant.parse("2026-11-10T15:00:00Z"), "key-12345");
-        assertThat(s.hasStarted(Instant.parse("2026-11-16T11:59:59Z"))).isFalse();
-        assertThat(s.hasStarted(Instant.parse("2026-11-16T12:00:00Z"))).isTrue();
+        Seat seat = Seat.booked("coach-1", SIX, "ava-1", "family-1", "Ava Park", Instant.parse("2026-11-10T15:00:00Z"), "key-12345");
+        assertThat(seat.hasStarted(Instant.parse("2026-11-16T11:59:59Z"))).isFalse();
+        assertThat(seat.hasStarted(Instant.parse("2026-11-16T12:00:00Z"))).isTrue();
     }
 }

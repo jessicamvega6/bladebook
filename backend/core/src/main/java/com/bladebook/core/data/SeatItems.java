@@ -28,44 +28,44 @@ final class SeatItems {
     private SeatItems() {
     }
 
-    static Map<String, AttributeValue> item(Seat s) {
-        Map<String, AttributeValue> m = new HashMap<>(FamilyItems.key("COACH#" + s.coachId(), s.key()));
-        if (s.clientId() != null) {
-            m.put("GSI1PK", FamilyItems.s("CLIENT#" + s.clientId()));
-            m.put("GSI1SK", FamilyItems.s(SEAT + s.lessonDate() + "#" + s.startTime()));
-            m.put("clientId", FamilyItems.s(s.clientId()));
+    static Map<String, AttributeValue> item(Seat seat) {
+        Map<String, AttributeValue> item = new HashMap<>(FamilyItems.key("COACH#" + seat.coachId(), seat.key()));
+        if (seat.clientId() != null) {
+            item.put("GSI1PK", FamilyItems.s("CLIENT#" + seat.clientId()));
+            item.put("GSI1SK", FamilyItems.s(SEAT + seat.lessonDate() + "#" + seat.startTime()));
+            item.put("clientId", FamilyItems.s(seat.clientId()));
         }
-        if (s.seatStatus() != Seat.Status.INVITED) {
-            m.putAll(dateIndex(s.coachId(), s.lessonDate(), s.startTime()));
-            m.putAll(unpaidIndex(s.coachId(), s.lessonDate(), s.studentId()));
+        if (seat.seatStatus() != Seat.Status.INVITED) {
+            item.putAll(dateIndex(seat.coachId(), seat.lessonDate(), seat.startTime()));
+            item.putAll(unpaidIndex(seat.coachId(), seat.lessonDate(), seat.studentId()));
         }
-        if (s.seatStatus() == Seat.Status.INVITED) {
-            m.put(DUE_PK, FamilyItems.s(DUE));
-            m.put(DUE_SK, FamilyItems.s(Sharing.dueKey(s.startsAtUtc(), s.coachId(), s.key())));
-            m.put("dueKind", FamilyItems.s(EXPIRE));
-            m.put("dueAt", FamilyItems.s(s.startsAtUtc().toString()));
+        if (seat.seatStatus() == Seat.Status.INVITED) {
+            item.put(DUE_PK, FamilyItems.s(DUE));
+            item.put(DUE_SK, FamilyItems.s(Sharing.dueKey(seat.startsAtUtc(), seat.coachId(), seat.key())));
+            item.put("dueKind", FamilyItems.s(EXPIRE));
+            item.put("dueAt", FamilyItems.s(seat.startsAtUtc().toString()));
         }
-        m.put("lessonDate", FamilyItems.s(s.lessonDate().toString()));
-        m.put("startTime", FamilyItems.s(s.startTime().toString()));
-        m.put("studentId", FamilyItems.s(s.studentId()));
-        m.put("studentName", FamilyItems.s(s.studentName()));
-        m.put("seatStatus", FamilyItems.s(s.seatStatus().name()));
-        m.put("startsAtUtc", FamilyItems.s(s.startsAtUtc().toString()));
-        m.put("coachTz", FamilyItems.s(s.coachTz()));
-        m.put("durationMinutes", AttributeValue.fromN(Integer.toString(s.durationMinutes())));
-        m.put("joinedAt", FamilyItems.s(s.joinedAt().toString()));
-        m.put("idempotencyKey", FamilyItems.s(s.idempotencyKey()));
-        m.put("paymentStatus", FamilyItems.s("UNPAID"));
-        if (s.recurrenceId() != null) {
-            m.put("recurrenceId", FamilyItems.s(s.recurrenceId()));
-            m.put("bookedIntervalWeeks", AttributeValue.fromN(Integer.toString(s.bookedIntervalWeeks())));
+        item.put("lessonDate", FamilyItems.s(seat.lessonDate().toString()));
+        item.put("startTime", FamilyItems.s(seat.startTime().toString()));
+        item.put("studentId", FamilyItems.s(seat.studentId()));
+        item.put("studentName", FamilyItems.s(seat.studentName()));
+        item.put("seatStatus", FamilyItems.s(seat.seatStatus().name()));
+        item.put("startsAtUtc", FamilyItems.s(seat.startsAtUtc().toString()));
+        item.put("coachTz", FamilyItems.s(seat.coachTz()));
+        item.put("durationMinutes", AttributeValue.fromN(Integer.toString(seat.durationMinutes())));
+        item.put("joinedAt", FamilyItems.s(seat.joinedAt().toString()));
+        item.put("idempotencyKey", FamilyItems.s(seat.idempotencyKey()));
+        item.put("paymentStatus", FamilyItems.s("UNPAID"));
+        if (seat.recurrenceId() != null) {
+            item.put("recurrenceId", FamilyItems.s(seat.recurrenceId()));
+            item.put("bookedIntervalWeeks", AttributeValue.fromN(Integer.toString(seat.bookedIntervalWeeks())));
         }
-        Seat.Share sh = s.share();
-        putIf(m, "inviteId", sh.inviteId());
-        putIf(m, "invitedByClientId", sh.invitedByClientId());
-        putIf(m, "invitedByName", sh.invitedByName());
-        putIf(m, "invitedStudentId", sh.invitedStudentId());
-        return m;
+        Seat.Share share = seat.share();
+        putIf(item, "inviteId", share.inviteId());
+        putIf(item, "invitedByClientId", share.invitedByClientId());
+        putIf(item, "invitedByName", share.invitedByName());
+        putIf(item, "invitedStudentId", share.invitedStudentId());
+        return item;
     }
 
     /** GSI2's keys for a seat that will happen (ADR-MASTER section 3). */
@@ -84,24 +84,25 @@ final class SeatItems {
     static final String DUE = "DUE";
     static final String EXPIRE = "EXPIRE";
 
-    private static void putIf(Map<String, AttributeValue> m, String k, String v) {
-        if (v != null) {
-            m.put(k, FamilyItems.s(v));
+    private static void putIf(Map<String, AttributeValue> item, String name, String value) {
+        if (value != null) {
+            item.put(name, FamilyItems.s(value));
         }
     }
 
-    static Seat seat(Map<String, AttributeValue> m) {
-        return new Seat(m.get("PK").s().substring("COACH#".length()), LocalDate.parse(FamilyItems.str(m, "lessonDate")),
-                LocalTime.parse(FamilyItems.str(m, "startTime")), FamilyItems.str(m, "studentId"), FamilyItems.str(m, "clientId"),
-                FamilyItems.str(m, "studentName"), Seat.Status.valueOf(FamilyItems.str(m, "seatStatus")),
-                Instant.parse(FamilyItems.str(m, "startsAtUtc")), FamilyItems.str(m, "coachTz"),
-                Integer.parseInt(m.get("durationMinutes").n()), Instant.parse(FamilyItems.str(m, "joinedAt")),
-                FamilyItems.str(m, "idempotencyKey"), FamilyItems.str(m, "recurrenceId"),
-                m.containsKey("bookedIntervalWeeks") ? Integer.parseInt(m.get("bookedIntervalWeeks").n()) : 0,
-                new Seat.Share(FamilyItems.str(m, "inviteId"), FamilyItems.str(m, "invitedByClientId"), FamilyItems.str(m, "invitedByName"),
-                        FamilyItems.str(m, "invitedStudentId"), FamilyItems.str(m, "invitedClientId"), FamilyItems.str(m, "partnerName"),
-                        FamilyItems.str(m, "partnerStatus"),
-                        m.containsKey("choiceAnswerBy") ? Instant.parse(FamilyItems.str(m, "choiceAnswerBy")) : null,
-                        m.containsKey("freedPlace") && Boolean.TRUE.equals(m.get("freedPlace").bool())));
+    static Seat seat(Map<String, AttributeValue> item) {
+        return new Seat(item.get("PK").s().substring("COACH#".length()), LocalDate.parse(FamilyItems.str(item, "lessonDate")),
+                LocalTime.parse(FamilyItems.str(item, "startTime")), FamilyItems.str(item, "studentId"),
+                FamilyItems.str(item, "clientId"),
+                FamilyItems.str(item, "studentName"), Seat.Status.valueOf(FamilyItems.str(item, "seatStatus")),
+                Instant.parse(FamilyItems.str(item, "startsAtUtc")), FamilyItems.str(item, "coachTz"),
+                Integer.parseInt(item.get("durationMinutes").n()), Instant.parse(FamilyItems.str(item, "joinedAt")),
+                FamilyItems.str(item, "idempotencyKey"), FamilyItems.str(item, "recurrenceId"),
+                item.containsKey("bookedIntervalWeeks") ? Integer.parseInt(item.get("bookedIntervalWeeks").n()) : 0,
+                new Seat.Share(FamilyItems.str(item, "inviteId"), FamilyItems.str(item, "invitedByClientId"), FamilyItems.str(item, "invitedByName"),
+                        FamilyItems.str(item, "invitedStudentId"), FamilyItems.str(item, "invitedClientId"), FamilyItems.str(item, "partnerName"),
+                        FamilyItems.str(item, "partnerStatus"),
+                        item.containsKey("choiceAnswerBy") ? Instant.parse(FamilyItems.str(item, "choiceAnswerBy")) : null,
+                        item.containsKey("freedPlace") && Boolean.TRUE.equals(item.get("freedPlace").bool())));
     }
 }

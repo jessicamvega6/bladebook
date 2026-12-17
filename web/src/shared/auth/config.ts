@@ -24,7 +24,7 @@ export async function loadConfig(site: Site): Promise<SignInConfig> {
       ? 'Sign-in isn’t set up on this computer. Run `npm --prefix infra run dev-pool`, then restart `npm run dev`.'
       : 'Can’t reach BladeBook. Check your connection and try again.');
   }
-  const c = (await res.json()) as Partial<SignInConfig>;
-  if (!c.region || !c.userPoolId || !c.appClientId) throw new Error('Sign-in isn’t set up for this website.');
-  return { region: c.region, userPoolId: c.userPoolId, appClientId: c.appClientId };
+  const config = (await res.json()) as Partial<SignInConfig>;
+  if (!config.region || !config.userPoolId || !config.appClientId) throw new Error('Sign-in isn’t set up for this website.');
+  return { region: config.region, userPoolId: config.userPoolId, appClientId: config.appClientId };
 }

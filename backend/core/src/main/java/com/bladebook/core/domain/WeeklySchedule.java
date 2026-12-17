@@ -12,15 +12,15 @@ import java.util.Map;
 public record WeeklySchedule(Map<DayOfWeek, List<ScheduleBlock>> days, long scheduleVersion) {
 
     public WeeklySchedule {
-        Map<DayOfWeek, List<ScheduleBlock>> d = new EnumMap<>(DayOfWeek.class);
+        Map<DayOfWeek, List<ScheduleBlock>> daysCopy = new EnumMap<>(DayOfWeek.class);
         if (days != null) {
             days.forEach((day, blocks) -> {
                 if (blocks != null && !blocks.isEmpty()) {
-                    d.put(day, List.copyOf(blocks));
+                    daysCopy.put(day, List.copyOf(blocks));
                 }
             });
         }
-        days = Map.copyOf(d);
+        days = Map.copyOf(daysCopy);
     }
 
     public List<ScheduleBlock> blocksOn(DayOfWeek day) {

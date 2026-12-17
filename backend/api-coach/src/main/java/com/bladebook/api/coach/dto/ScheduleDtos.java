@@ -35,49 +35,51 @@ public final class ScheduleDtos {
                               Integer priceMinor, Integer maxSkaters, String iceType, List<Integer> days,
                               Map<String, List<String>> off) {
 
-        static TemplateDto of(BlockTemplate t) {
+        static TemplateDto of(BlockTemplate template) {
             List<Integer> days = new ArrayList<>();
-            for (DayOfWeek d : t.days()) {
-                days.add(index(d));
+            for (DayOfWeek day : template.days()) {
+                days.add(index(day));
             }
             days.sort(null);
             Map<String, List<String>> off = new TreeMap<>();
-            t.off().forEach((d, times) -> off.put(Integer.toString(index(d)),
+            template.off().forEach((day, times) -> off.put(Integer.toString(index(day)),
                     times.stream().sorted().map(LocalTime::toString).toList()));
-            return new TemplateDto(t.seq(), t.name(), str(t.startTime()), str(t.endTime()), t.lessonMinutes(),
-                    t.priceMinor(), t.maxSkaters(), t.iceType() == null ? null : t.iceType().name(), days, off);
+            return new TemplateDto(template.seq(), template.name(), str(template.startTime()), str(template.endTime()),
+                    template.lessonMinutes(), template.priceMinor(), template.maxSkaters(),
+                    template.iceType() == null ? null : template.iceType().name(), days, off);
         }
 
         BlockTemplate toTemplate() {
             Set<DayOfWeek> ds = EnumSet.noneOf(DayOfWeek.class);
-            for (Integer i : days == null ? List.<Integer>of() : days) {
-                ds.add(day(i));
+            for (Integer dayNumber : days == null ? List.<Integer>of() : days) {
+                ds.add(day(dayNumber));
             }
-            Map<DayOfWeek, Set<LocalTime>> o = new EnumMap<>(DayOfWeek.class);
+            Map<DayOfWeek, Set<LocalTime>> offSlots = new EnumMap<>(DayOfWeek.class);
             if (off != null) {
-                off.forEach((k, times) -> {
-                    int i;
+                off.forEach((dayKey, times) -> {
+                    int dayNumber;
                     try {
-                        i = Integer.parseInt(k);
-                    } catch (NumberFormatException e) {
+                        dayNumber = Integer.parseInt(dayKey);
+                    } catch (NumberFormatException error) {
                         throw DomainException.invalid("off", "Something in the form couldn't be read. Reload and try again.");
                     }
                     Set<LocalTime> ts = new HashSet<>();
-                    for (String s : times == null ? List.<String>of() : times) {
-                        ts.add(time("off", s));
+                    for (String slot : times == null ? List.<String>of() : times) {
+                        ts.add(time("off", slot));
                     }
-                    o.put(day(i), ts);
+                    offSlots.put(day(dayNumber), ts);
                 });
             }
             return new BlockTemplate(seq, name, time("startTime", startTime), time("endTime", endTime), lessonMinutes,
-                    priceMinor, maxSkaters, IceType.parse(iceType), ds, o);
+                    priceMinor, maxSkaters, IceType.parse(iceType), ds, offSlots);
         }
     }
 
     public record ScheduleResponse(long scheduleVersion, boolean exists, List<TemplateDto> templates) {
 
-        public static ScheduleResponse of(ScheduleService.ScheduleView v) {
-            return new ScheduleResponse(v.scheduleVersion(), v.exists(), v.templates().stream().map(TemplateDto::of).toList());
+        public static ScheduleResponse of(ScheduleService.ScheduleView view) {
+            return new ScheduleResponse(view.scheduleVersion(), view.exists(),
+                    view.templates().stream().map(TemplateDto::of).toList());
         }
     }
 
@@ -100,11 +102,13 @@ public final class ScheduleDtos {
     public record LessonDto(String startTime, int durationMinutes, int priceMinor, String currency, String lessonStatus,
                             int maxSkaters, int seatsTaken, List<SkaterDto> skaters) {
 
-        static LessonDto of(LessonTime t, List<CalendarService.Booked> booked) {
-            List<SkaterDto> in = booked.stream().filter(b -> b.startTime().equals(t.startTime()))
-                    .map(b -> new SkaterDto(b.studentId(), b.shortName(), b.fullName(), b.familyName(), b.familyId(), b.repeatsEveryWeeks())).toList();
-            return new LessonDto(t.startTime().toString(), t.durationMinutes(), t.priceMinor(), t.currency(),
-                    t.lessonStatus().name(), t.maxSkaters(), t.seatsTaken(), in);
+        static LessonDto of(LessonTime lessonTime, List<CalendarService.Booked> booked) {
+            List<SkaterDto> in = booked.stream().filter(booking -> booking.startTime().equals(lessonTime.startTime()))
+                    .map(booking -> new SkaterDto(booking.studentId(), booking.shortName(), booking.fullName(),
+                            booking.familyName(), booking.familyId(), booking.repeatsEveryWeeks())).toList();
+            return new LessonDto(lessonTime.startTime().toString(), lessonTime.durationMinutes(), lessonTime.priceMinor(),
+                    lessonTime.currency(),
+                    lessonTime.lessonStatus().name(), lessonTime.maxSkaters(), lessonTime.seatsTaken(), in);
         }
     }
 
@@ -118,47 +122,48 @@ public final class ScheduleDtos {
     /** {@code today} and {@code now} are the coach's, in the coach's time zone. */
     public record CalendarResponse(String coachTimezone, String today, String now, boolean hasSchedule, List<DayDto> days) {
 
-        public static CalendarResponse of(CalendarService.CalendarView v) {
-            return new CalendarResponse(v.coachTimezone(), v.today().toString(), v.now().toString(), v.hasSchedule(),
-                    v.days().stream().map(d -> new DayDto(d.date().toString(), d.override(),
-                            d.lessons().stream().map(t -> LessonDto.of(t, d.booked())).toList(),
-                            d.special() == null ? null : new SpecialDto(d.special().kind().name(), d.special().displayName(),
-                                    d.special().startDate().toString(), d.special().endDate().toString()))).toList());
+        public static CalendarResponse of(CalendarService.CalendarView view) {
+            return new CalendarResponse(view.coachTimezone(), view.today().toString(), view.now().toString(), view.hasSchedule(),
+                    view.days().stream().map(day -> new DayDto(day.date().toString(), day.override(),
+                            day.lessons().stream().map(lessonTime -> LessonDto.of(lessonTime, day.booked())).toList(),
+                            day.special() == null ? null
+                                    : new SpecialDto(day.special().kind().name(), day.special().displayName(),
+                                            day.special().startDate().toString(), day.special().endDate().toString()))).toList());
         }
     }
 
     // ---------------------------------------------------------------- helpers
 
-    static int index(DayOfWeek d) {
-        return d.getValue() % 7;
+    static int index(DayOfWeek day) {
+        return day.getValue() % 7;
     }
 
-    static DayOfWeek day(Integer i) {
-        if (i == null || i < 0 || i > 6) {
+    static DayOfWeek day(Integer dayNumber) {
+        if (dayNumber == null || dayNumber < 0 || dayNumber > 6) {
             throw DomainException.invalid("days", "Pick days from Sunday to Saturday.");
         }
-        return i == 0 ? DayOfWeek.SUNDAY : DayOfWeek.of(i);
+        return dayNumber == 0 ? DayOfWeek.SUNDAY : DayOfWeek.of(dayNumber);
     }
 
     /** {@code HH:mm} on the quarter hour (ADR-MASTER section 6), or {@code null} when blank. */
-    public static LocalTime time(String field, String s) {
-        if (s == null || s.isBlank()) {
+    public static LocalTime time(String field, String text) {
+        if (text == null || text.isBlank()) {
             return null;
         }
-        LocalTime t;
+        LocalTime parsed;
         try {
-            t = LocalTime.parse(s.trim());
-        } catch (DateTimeParseException e) {
+            parsed = LocalTime.parse(text.trim());
+        } catch (DateTimeParseException error) {
             throw DomainException.invalid(field, "Pick a time from the list.");
         }
-        if (t.getMinute() % 15 != 0 || t.getSecond() != 0 || t.getNano() != 0) {
+        if (parsed.getMinute() % 15 != 0 || parsed.getSecond() != 0 || parsed.getNano() != 0) {
             throw DomainException.invalid(field, "Pick a time from the list.");
         }
-        return t;
+        return parsed;
     }
 
-    private static String str(LocalTime t) {
-        return t == null ? null : t.toString();
+    private static String str(LocalTime value) {
+        return value == null ? null : value.toString();
     }
 
     /** One lesson to cancel, with its own release-or-hold choice ({@code RELEASE} or {@code HOLD}). */
@@ -169,14 +174,15 @@ public final class ScheduleDtos {
     public record CancelRequest(String scope, List<CancelPickDto> picks, String weekStart) {
         public CoachCancelRequest toRequest() {
             return CoachCancelRequest.parse(scope, picks == null ? null
-                    : picks.stream().map(p -> p == null ? null : new CoachCancelRequest.PickInput(p.date(), p.startTime(), p.after())).toList(),
+                    : picks.stream().map(pick -> pick == null ? null
+                            : new CoachCancelRequest.PickInput(pick.date(), pick.startTime(), pick.after())).toList(),
                     weekStart);
         }
     }
 
     public record CancelResponse(int cancelled, int held, int openHeld, int families, int skipped) {
-        public static CancelResponse of(CoachCancelService.Result r) {
-            return new CancelResponse(r.cancelled(), r.held(), r.openHeld(), r.families(), r.skipped());
+        public static CancelResponse of(CoachCancelService.Result result) {
+            return new CancelResponse(result.cancelled(), result.held(), result.openHeld(), result.families(), result.skipped());
         }
     }
 }

@@ -47,8 +47,9 @@ export function savedNames(): SignupNames {
   return { firstName: '', lastName: '' };
 }
 
-const message = (e: unknown) => (e instanceof AuthFailure || e instanceof Error ? e.message : 'Something went wrong. Try again.');
-const emailOk = (e: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e.trim());
+const message = (error: unknown) =>
+  (error instanceof AuthFailure || error instanceof Error ? error.message : 'Something went wrong. Try again.');
+const emailOk = (email: string) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim());
 
 const RINK_HELP = (
   <Help title="Checking in at the rink?">
@@ -90,8 +91,8 @@ export function Login({ notice, noticeTone = 'info', onSignedIn, onVerify }: {
   /** Two-step sign-in is on: the password was right, and Cognito wants the app's code (Batch 28a). */
   const [codeStep, setCodeStep] = useState(false);
   const [code, setCode] = useState('');
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
     if (!email.trim() || !pw) { setError('Enter your login email and password.'); return; }
     setBusy(true);
     setError('');
@@ -116,8 +117,8 @@ export function Login({ notice, noticeTone = 'info', onSignedIn, onVerify }: {
     }
   };
   const backToPassword = (why = '') => { setCodeStep(false); setCode(''); setPw(''); setError(why); };
-  const submitCode = async (e: FormEvent) => {
-    e.preventDefault();
+  const submitCode = async (event: FormEvent) => {
+    event.preventDefault();
     if (code.length !== 6) { setError('Type the 6-digit code from your authenticator app.'); return; }
     setBusy(true);
     setError('');
@@ -134,7 +135,7 @@ export function Login({ notice, noticeTone = 'info', onSignedIn, onVerify }: {
   };
   if (codeStep) {
     return (
-      <WizardShell ctx="For coaches" right={<>Not you? <a className="link" href="#/login" onClick={(e) => { e.preventDefault(); backToPassword(); }}>Log in as someone else</a></>} aside={LOST_PHONE}>
+      <WizardShell ctx="For coaches" right={<>Not you? <a className="link" href="#/login" onClick={(event) => { event.preventDefault(); backToPassword(); }}>Log in as someone else</a></>} aside={LOST_PHONE}>
         <Card>
           <form onSubmit={submitCode} noValidate>
             <h1 className="h1">Enter your sign-in code</h1>
@@ -190,8 +191,8 @@ export function Forgot({ onDone }: { onDone: (notice: string) => void }) {
       setBusy(false);
     }
   };
-  const set = async (e: FormEvent) => {
-    e.preventDefault();
+  const set = async (event: FormEvent) => {
+    event.preventDefault();
     if (code.length !== 6) { setError('Enter the 6-digit code from the email.'); return; }
     if (!passwordOk(pw)) { setError('Use a password that meets every rule below.'); return; }
     setBusy(true);
@@ -212,7 +213,7 @@ export function Forgot({ onDone }: { onDone: (notice: string) => void }) {
     <WizardShell ctx="For coaches" right={LOGIN_LINK} aside={aside}>
       <Card>
         {step === 0 ? (
-          <form onSubmit={(e) => { e.preventDefault(); void send(false); }} noValidate>
+          <form onSubmit={(event) => { event.preventDefault(); void send(false); }} noValidate>
             <h1 className="h1">Reset your password</h1><p className="lede">We’ll email a 6-digit code to your login email.</p>
             {error && <Banner tone="danger">{error}</Banner>}
             <Field label="Login email" type="email" value={email} onChange={setEmail} autoComplete="username" />
@@ -267,9 +268,9 @@ export function SignupAccount({ onCreated }: { onCreated: (email: string) => voi
     email: emailOk(email) ? '' : 'Enter the email you’ll log in with.',
     pw: passwordOk(pw) ? '' : 'Use a password that meets every rule below.',
   };
-  const show = (p: string) => (tried ? p : '');
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const show = (problem: string) => (tried ? problem : '');
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
     setTried(true);
     if (Object.values(problems).some(Boolean)) return;
     setBusy(true);
@@ -324,8 +325,8 @@ export function SignupVerify({ email, onVerified, onLogIn }: {
   const [error, setError] = useState('');
   const [flash, setFlash] = useState('');
   const [busy, setBusy] = useState(false);
-  const verify = async (e: FormEvent) => {
-    e.preventDefault();
+  const verify = async (event: FormEvent) => {
+    event.preventDefault();
     if (code.length !== 6) { setError('Enter the 6-digit code from the email.'); return; }
     setBusy(true);
     setError('');

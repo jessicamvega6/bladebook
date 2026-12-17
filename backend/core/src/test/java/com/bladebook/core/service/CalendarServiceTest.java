@@ -41,13 +41,13 @@ class CalendarServiceTest {
 
     @BeforeEach
     void setUp() {
-        DynamoDbLocal.Fixture f = DynamoDbLocal.freshTable();
-        CoachRepository coaches = new CoachRepository(f.clients, f.table);
-        ScheduleRepository repo = new ScheduleRepository(f.clients, f.table);
+        DynamoDbLocal.Fixture fixture = DynamoDbLocal.freshTable();
+        CoachRepository coaches = new CoachRepository(fixture.clients, fixture.table);
+        ScheduleRepository repo = new ScheduleRepository(fixture.clients, fixture.table);
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
         schedules = new ScheduleService(repo, coaches);
         change = new ScheduleChangeService(repo, coaches, clock);
-        calendar = new CalendarService(repo, coaches, new StudentRepository(f.clients, f.table), clock);
+        calendar = new CalendarService(repo, coaches, new StudentRepository(fixture.clients, fixture.table), clock);
         temps = new TempScheduleService(repo, coaches, change, clock);
         ctx = new AccessContext(UUID.randomUUID().toString());
         ScheduleTestSupport.signUp(coaches, ctx);
@@ -58,24 +58,25 @@ class CalendarServiceTest {
         schedules.save(ctx, 0, List.of(mondayMornings(5000)));
         change.apply(ctx);
 
-        CalendarService.CalendarView v = calendar.range(ctx, SUNDAY, SUNDAY.plusDays(6));
+        CalendarService.CalendarView view = calendar.range(ctx, SUNDAY, SUNDAY.plusDays(6));
 
-        assertThat(v.coachTimezone()).isEqualTo("America/Chicago");
-        assertThat(v.today()).isEqualTo(LocalDate.of(2026, 11, 9));
-        assertThat(v.now()).isEqualTo(LocalTime.of(6, 10));
-        assertThat(v.hasSchedule()).isTrue();
-        assertThat(v.days()).hasSize(7);
-        assertThat(v.days().get(0).lessons()).isEmpty();
-        assertThat(v.days().get(1).date()).isEqualTo(LocalDate.of(2026, 11, 9));
-        assertThat(v.days().get(1).lessons()).extracting(t -> t.startTime().toString()).containsExactly("06:30", "07:00", "07:30");
-        assertThat(v.days().get(1).override()).isFalse();
+        assertThat(view.coachTimezone()).isEqualTo("America/Chicago");
+        assertThat(view.today()).isEqualTo(LocalDate.of(2026, 11, 9));
+        assertThat(view.now()).isEqualTo(LocalTime.of(6, 10));
+        assertThat(view.hasSchedule()).isTrue();
+        assertThat(view.days()).hasSize(7);
+        assertThat(view.days().get(0).lessons()).isEmpty();
+        assertThat(view.days().get(1).date()).isEqualTo(LocalDate.of(2026, 11, 9));
+        assertThat(view.days().get(1).lessons()).extracting(lessonTime -> lessonTime.startTime().toString())
+                .containsExactly("06:30", "07:00", "07:30");
+        assertThat(view.days().get(1).override()).isFalse();
     }
 
     @Test
     void aCoachWithNoScheduleIsToldSo() {
-        CalendarService.CalendarView v = calendar.range(ctx, SUNDAY, SUNDAY.plusDays(6));
-        assertThat(v.hasSchedule()).isFalse();
-        assertThat(v.days()).allSatisfy(d -> assertThat(d.lessons()).isEmpty());
+        CalendarService.CalendarView view = calendar.range(ctx, SUNDAY, SUNDAY.plusDays(6));
+        assertThat(view.hasSchedule()).isFalse();
+        assertThat(view.days()).allSatisfy(day -> assertThat(day.lessons()).isEmpty());
     }
 
     @Test
@@ -91,35 +92,36 @@ class CalendarServiceTest {
 
     @Test
     void aBookedTimeNamesTheSkaterShortForTheWeekAndInFullWithTheFamilyForTheDay() {
-        FamilyTestSupport t = new FamilyTestSupport();
+        FamilyTestSupport support = new FamilyTestSupport();
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        ScheduleRepository repo = new ScheduleRepository(t.f.clients, t.f.table);
-        AccessContext dana = t.coach("Dana", "7K2Q-M9XT");
-        new ScheduleService(repo, t.coaches).save(dana, 0, List.of(mondayMornings(5000)));
-        new ScheduleChangeService(repo, t.coaches, clock).apply(dana);
+        ScheduleRepository repo = new ScheduleRepository(support.f.clients, support.f.table);
+        AccessContext dana = support.coach("Dana", "7K2Q-M9XT");
+        new ScheduleService(repo, support.coaches).save(dana, 0, List.of(mondayMornings(5000)));
+        new ScheduleChangeService(repo, support.coaches, clock).apply(dana);
         ClientContext park = FamilyTestSupport.newFamily();
-        t.registration.register(park, "sarah@example.com",
+        support.registration.register(park, "sarah@example.com",
                 FamilyTestSupport.guardian(List.of("7K2Q-M9XT"), FamilyTestSupport.kid("Ava Park", "7K2Q-M9XT")));
-        t.studentRepo.list(dana).forEach(r -> t.links.approved(t.studentRepo.approve(dana, r.studentId())));
-        String ava = t.familyService.view(park).skaters().get(0).studentId();
-        new BookingService(new ClientLinks(t.f.clients, t.f.table),
-                new BookingRepository(t.f.clients, t.f.table), t.families, clock)
+        support.studentRepo.list(dana)
+                .forEach(student -> support.links.approved(support.studentRepo.approve(dana, student.studentId())));
+        String ava = support.familyService.view(park).skaters().get(0).studentId();
+        new BookingService(new ClientLinks(support.f.clients, support.f.table),
+                new BookingRepository(support.f.clients, support.f.table), support.families, clock)
                 .book(park, BookingRequest.parse(dana.coachId(), ava, UUID.randomUUID().toString(),
                         List.of(new BookingRequest.PickInput("2026-11-16", "07:00"))));
 
-        CalendarService.CalendarView v = new CalendarService(repo, t.coaches, t.studentRepo, clock)
+        CalendarService.CalendarView view = new CalendarService(repo, support.coaches, support.studentRepo, clock)
                 .range(dana, LocalDate.of(2026, 11, 15), LocalDate.of(2026, 11, 21));
 
-        CalendarService.CalendarDay monday = v.days().get(1);
-        assertThat(monday.booked()).singleElement().satisfies(b -> {
-            assertThat(b.startTime()).isEqualTo(LocalTime.of(7, 0));
-            assertThat(b.shortName()).isEqualTo("Ava P.");
-            assertThat(b.fullName()).isEqualTo("Ava Park");
-            assertThat(b.familyName()).isEqualTo("Sarah Park");
+        CalendarService.CalendarDay monday = view.days().get(1);
+        assertThat(monday.booked()).singleElement().satisfies(booked -> {
+            assertThat(booked.startTime()).isEqualTo(LocalTime.of(7, 0));
+            assertThat(booked.shortName()).isEqualTo("Ava P.");
+            assertThat(booked.fullName()).isEqualTo("Ava Park");
+            assertThat(booked.familyName()).isEqualTo("Sarah Park");
         });
-        assertThat(monday.lessons()).filteredOn(l -> l.startTime().equals(LocalTime.of(7, 0)))
-                .singleElement().satisfies(l -> assertThat(l.lessonStatus()).isEqualTo(LessonTime.Status.BOOKED));
-        assertThat(v.days().get(2).booked()).isEmpty();
+        assertThat(monday.lessons()).filteredOn(lesson -> lesson.startTime().equals(LocalTime.of(7, 0)))
+                .singleElement().satisfies(lesson -> assertThat(lesson.lessonStatus()).isEqualTo(LessonTime.Status.BOOKED));
+        assertThat(view.days().get(2).booked()).isEmpty();
     }
 
     @Test
@@ -129,9 +131,9 @@ class CalendarServiceTest {
         temps.save(ctx, new com.bladebook.core.domain.TempSchedule(null, com.bladebook.core.domain.TempSchedule.Kind.TIME_OFF, "Away",
                 LocalDate.of(2026, 11, 11), LocalDate.of(2026, 11, 12), List.of(), java.util.Map.of()));
 
-        CalendarService.CalendarView v = calendar.range(ctx, SUNDAY, SUNDAY.plusDays(6));
+        CalendarService.CalendarView view = calendar.range(ctx, SUNDAY, SUNDAY.plusDays(6));
 
-        assertThat(v.days()).extracting(d -> d.special() == null ? "-" : d.special().name())
+        assertThat(view.days()).extracting(day -> day.special() == null ? "-" : day.special().name())
                 .containsExactly("-", "-", "-", "Away", "Away", "-", "-");
     }
 

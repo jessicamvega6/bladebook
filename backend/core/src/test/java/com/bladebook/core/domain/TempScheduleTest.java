@@ -32,26 +32,26 @@ class TempScheduleTest {
 
     @Test
     void aSpecialSchedulesBlocksApplyToEveryDateAndATimeSwitchedOffIsOffOnThatDateOnly() {
-        TempSchedule c = camp(Map.of(5, Map.of(TUE, Set.of(LocalTime.of(10, 0)))));
-        assertThat(c.blocksOn(MON)).extracting(ScheduleBlock::startTime, ScheduleBlock::endTime)
+        TempSchedule camp = camp(Map.of(5, Map.of(TUE, Set.of(LocalTime.of(10, 0)))));
+        assertThat(camp.blocksOn(MON)).extracting(ScheduleBlock::startTime, ScheduleBlock::endTime)
                 .containsExactly(org.assertj.core.groups.Tuple.tuple(LocalTime.of(9, 0), LocalTime.of(12, 0)));
-        assertThat(c.blocksOn(TUE)).extracting(ScheduleBlock::startTime, ScheduleBlock::endTime).containsExactly(
+        assertThat(camp.blocksOn(TUE)).extracting(ScheduleBlock::startTime, ScheduleBlock::endTime).containsExactly(
                 org.assertj.core.groups.Tuple.tuple(LocalTime.of(9, 0), LocalTime.of(10, 0)),
                 org.assertj.core.groups.Tuple.tuple(LocalTime.of(11, 0), LocalTime.of(12, 0)));
-        assertThat(c.blocksOn(MON).get(0).priceMinor()).isEqualTo(8000);
-        assertThat(c.dates()).hasSize(7);
-        assertThat(c.displayName()).isEqualTo("Holiday camp");
+        assertThat(camp.blocksOn(MON).get(0).priceMinor()).isEqualTo(8000);
+        assertThat(camp.dates()).hasSize(7);
+        assertThat(camp.displayName()).isEqualTo("Holiday camp");
     }
 
     @Test
     void coversAndOverlapUseWholeDates() {
-        TempSchedule c = camp(Map.of());
-        assertThat(c.covers(MON)).isTrue();
-        assertThat(c.covers(MON.plusDays(7))).isFalse();
+        TempSchedule camp = camp(Map.of());
+        assertThat(camp.covers(MON)).isTrue();
+        assertThat(camp.covers(MON.plusDays(7))).isFalse();
         TempSchedule later = new TempSchedule("x", TempSchedule.Kind.TIME_OFF, "", MON.plusDays(6), MON.plusDays(9), List.of(), Map.of());
-        assertThat(c.overlap(later)).containsExactly(MON.plusDays(6), MON.plusDays(6));
+        assertThat(camp.overlap(later)).containsExactly(MON.plusDays(6), MON.plusDays(6));
         TempSchedule apart = new TempSchedule("y", TempSchedule.Kind.TIME_OFF, "", MON.plusDays(7), MON.plusDays(9), List.of(), Map.of());
-        assertThat(c.overlap(apart)).isNull();
+        assertThat(camp.overlap(apart)).isNull();
     }
 
     @Test

@@ -21,18 +21,18 @@ class SessionCheckTest {
     private final List<String> asked = new ArrayList<>();
 
     private SessionCheck check(Outcome cognitoSays) {
-        return new SessionCheck(CLIENT, t -> {
-            asked.add(t);
+        return new SessionCheck(CLIENT, token -> {
+            asked.add(token);
             return cognitoSays;
         });
     }
 
     private static Map<String, Object> claims() {
-        Map<String, Object> c = new HashMap<>();
-        c.put("token_use", "access");
-        c.put("client_id", CLIENT);
-        c.put("sub", SUB);
-        return c;
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("token_use", "access");
+        claims.put("client_id", CLIENT);
+        claims.put("sub", SUB);
+        return claims;
     }
 
     @Test
@@ -54,25 +54,25 @@ class SessionCheckTest {
 
     @Test
     void anIdTokenInItsPlaceIsSignedOutWithoutAskingCognito() {
-        Map<String, Object> c = claims();
-        c.put("token_use", "id");
-        assertThat(check(Outcome.LIVE).check(c, SUB, TOKEN)).isEqualTo(Outcome.SIGNED_OUT);
+        Map<String, Object> claims = claims();
+        claims.put("token_use", "id");
+        assertThat(check(Outcome.LIVE).check(claims, SUB, TOKEN)).isEqualTo(Outcome.SIGNED_OUT);
         assertThat(asked).isEmpty();
     }
 
     @Test
     void theOtherWebsitesAccessTokenIsSignedOut() {
-        Map<String, Object> c = claims();
-        c.put("client_id", "family-client");
-        assertThat(check(Outcome.LIVE).check(c, SUB, TOKEN)).isEqualTo(Outcome.SIGNED_OUT);
+        Map<String, Object> claims = claims();
+        claims.put("client_id", "family-client");
+        assertThat(check(Outcome.LIVE).check(claims, SUB, TOKEN)).isEqualTo(Outcome.SIGNED_OUT);
         assertThat(asked).isEmpty();
     }
 
     @Test
     void anotherPersonsAccessTokenIsSignedOut() {
-        Map<String, Object> c = claims();
-        c.put("sub", "sub-2");
-        assertThat(check(Outcome.LIVE).check(c, SUB, TOKEN)).isEqualTo(Outcome.SIGNED_OUT);
+        Map<String, Object> claims = claims();
+        claims.put("sub", "sub-2");
+        assertThat(check(Outcome.LIVE).check(claims, SUB, TOKEN)).isEqualTo(Outcome.SIGNED_OUT);
         assertThat(asked).isEmpty();
     }
 
@@ -86,7 +86,7 @@ class SessionCheckTest {
 
     @Test
     void needsAClientAndCognito() {
-        assertThatThrownBy(() -> new SessionCheck(null, t -> Outcome.LIVE)).isInstanceOf(NullPointerException.class);
+        assertThatThrownBy(() -> new SessionCheck(null, token -> Outcome.LIVE)).isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> new SessionCheck(CLIENT, null)).isInstanceOf(NullPointerException.class);
     }
 

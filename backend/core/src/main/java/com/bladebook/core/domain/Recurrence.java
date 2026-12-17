@@ -51,7 +51,7 @@ public record Recurrence(String coachId, String recurrenceId, String studentId, 
                 if (newEnd.isBefore(today)) {
                     throw DomainException.invalid("endDate", "The new last date can’t be before today.");
                 }
-                future.stream().filter(d -> d.isAfter(newEnd)).forEach(out::add);
+                future.stream().filter(date -> date.isAfter(newEnd)).forEach(out::add);
             }
             case LESS_OFTEN -> {
                 // Only a multiple of the current interval keeps an even rhythm: every 2 weeks to every 3 would keep
@@ -62,7 +62,8 @@ public record Recurrence(String coachId, String recurrenceId, String studentId, 
                 if (!future.isEmpty()) {
                     // The first lesson still to come anchors the new interval and always stays.
                     LocalDate anchor = future.get(0);
-                    future.stream().filter(d -> ChronoUnit.WEEKS.between(anchor, d) % newInterval != 0).forEach(out::add);
+                    future.stream().filter(date -> ChronoUnit.WEEKS.between(anchor, date) % newInterval != 0)
+                            .forEach(out::add);
                 }
             }
         }

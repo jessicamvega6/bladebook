@@ -92,14 +92,14 @@ public final class Payment {
         if (value == null || value.isBlank()) {
             return null;
         }
-        Via v;
+        Via picked;
         try {
-            v = Via.valueOf(value);
-        } catch (IllegalArgumentException e) {
+            picked = Via.valueOf(value);
+        } catch (IllegalArgumentException error) {
             throw DomainException.invalid("paidVia", "Pick how they paid from the list.");
         }
-        if (v == Via.OTHER || v == stored || coachTakes.isOn(PaymentTypes.Type.valueOf(v.name()))) {
-            return v;
+        if (picked == Via.OTHER || picked == stored || coachTakes.isOn(PaymentTypes.Type.valueOf(picked.name()))) {
+            return picked;
         }
         throw DomainException.invalid("paidVia", "Pick how they paid from the list.");
     }
@@ -109,24 +109,24 @@ public final class Payment {
      * {@code OTHER}. Blank for none; refused over {@link #MAX_OTHER} characters or with a control character.
      */
     public static String other(String value, Via via) {
-        String v = value == null ? "" : value.trim();
-        if (via != Via.OTHER || v.isEmpty()) {
+        String trimmed = value == null ? "" : value.trim();
+        if (via != Via.OTHER || trimmed.isEmpty()) {
             return null;
         }
-        if (v.length() > MAX_OTHER) {
+        if (trimmed.length() > MAX_OTHER) {
             throw DomainException.invalid("paidViaOther", "Keep this to " + MAX_OTHER + " characters.");
         }
-        if (v.chars().anyMatch(Character::isISOControl)) {
+        if (trimmed.chars().anyMatch(Character::isISOControl)) {
             throw DomainException.invalid("paidViaOther", "This has a character it can't hold.");
         }
-        return v;
+        return trimmed;
     }
 
     /** Amounts in minor units, summed per currency: never a total across currencies. */
     public static Map<String, Long> totals(List<Amount> amounts) {
         Map<String, Long> out = new LinkedHashMap<>();
-        for (Amount a : amounts) {
-            out.merge(a.currency(), (long) a.minor(), Long::sum);
+        for (Amount amount : amounts) {
+            out.merge(amount.currency(), (long) amount.minor(), Long::sum);
         }
         return out;
     }
@@ -137,9 +137,9 @@ public final class Payment {
     /** The choices on the Mark paid dialog: the types the coach takes, in profile order, then Other. */
     public static List<Via> choices(PaymentTypes coachTakes) {
         List<Via> out = new ArrayList<>();
-        for (PaymentTypes.Type t : PaymentTypes.Type.values()) {
-            if (coachTakes.isOn(t)) {
-                out.add(Via.valueOf(t.name()));
+        for (PaymentTypes.Type type : PaymentTypes.Type.values()) {
+            if (coachTakes.isOn(type)) {
+                out.add(Via.valueOf(type.name()));
             }
         }
         out.add(Via.OTHER);

@@ -24,7 +24,7 @@ public final class ShareCode {
     /** A new code for a skater with this full name. Pass a {@link java.security.SecureRandom} outside tests. */
     public static String generate(String fullName, RandomGenerator random) {
         StringBuilder sb = new StringBuilder(prefix(fullName)).append('-');
-        for (int i = 0; i < RANDOM_LENGTH; i++) {
+        for (int position = 0; position < RANDOM_LENGTH; position++) {
             sb.append(CoachCode.ALPHABET.charAt(random.nextInt(CoachCode.ALPHABET.length())));
         }
         return sb.toString();
@@ -46,20 +46,20 @@ public final class ShareCode {
         if (typed == null) {
             return Optional.empty();
         }
-        String v = typed.replaceAll("[\\s-]", "").toUpperCase(Locale.ROOT);
-        if (v.length() != 3 + RANDOM_LENGTH) {
+        String compact = typed.replaceAll("[\\s-]", "").toUpperCase(Locale.ROOT);
+        if (compact.length() != 3 + RANDOM_LENGTH) {
             return Optional.empty();
         }
-        for (int i = 0; i < 3; i++) {
-            if (v.charAt(i) < 'A' || v.charAt(i) > 'Z') {
+        for (int position = 0; position < 3; position++) {
+            if (compact.charAt(position) < 'A' || compact.charAt(position) > 'Z') {
                 return Optional.empty();
             }
         }
-        for (int i = 3; i < v.length(); i++) {
-            if (CoachCode.ALPHABET.indexOf(v.charAt(i)) < 0) {
+        for (int position = 3; position < compact.length(); position++) {
+            if (CoachCode.ALPHABET.indexOf(compact.charAt(position)) < 0) {
                 return Optional.empty();
             }
         }
-        return Optional.of(v.substring(0, 3) + "-" + v.substring(3));
+        return Optional.of(compact.substring(0, 3) + "-" + compact.substring(3));
     }
 }

@@ -72,7 +72,7 @@ public class LocalController {
         }
         try {
             return LocalDate.parse(date.trim());
-        } catch (DateTimeParseException e) {
+        } catch (DateTimeParseException error) {
             throw DomainException.invalid("date", "Give the date as YYYY-MM-DD.");
         }
     }

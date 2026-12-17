@@ -5,10 +5,12 @@ import { fakes, MFA_CODE } from '../test/fakeAuth';
 import type { RinkDay, RinkLesson, RinkSkater } from './api';
 import { App } from './App';
 
-const skater = (id: string, short: string, full: string, o: Partial<RinkSkater> = {}): RinkSkater =>
-  ({ studentId: id, shortName: short, fullName: full, familyName: 'Sarah Park', status: 'BOOKED', outcomeAt: null, ...o });
-const lesson = (startTime: string, skaters: RinkSkater[], o: Partial<RinkLesson> = {}): RinkLesson =>
-  ({ date: '2026-11-16', startTime, durationMinutes: 30, startsAtUtc: '', lessonStatus: 'BOOKED', skaters, ...o });
+const skater = (id: string, short: string, full: string, overrides: Partial<RinkSkater> = {}): RinkSkater =>
+  ({
+    studentId: id, shortName: short, fullName: full, familyName: 'Sarah Park', status: 'BOOKED', outcomeAt: null, ...overrides,
+  });
+const lesson = (startTime: string, skaters: RinkSkater[], overrides: Partial<RinkLesson> = {}): RinkLesson =>
+  ({ date: '2026-11-16', startTime, durationMinutes: 30, startsAtUtc: '', lessonStatus: 'BOOKED', skaters, ...overrides });
 
 /** Monday, Nov 16 at 6:35 AM: the 6:00 recorded, the 6:30 under way, the 8:30 to come, the 11:00 held. */
 const DAY: RinkDay = {
@@ -23,14 +25,14 @@ const DAY: RinkDay = {
 
 function server(over: Record<string, (init?: RequestInit) => Response> = {}) {
   const calls: Array<{ url: string; body: unknown }> = [];
-  const f = vi.fn((url: string, init?: RequestInit) => {
+  const fetchMock = vi.fn((url: string, init?: RequestInit) => {
     calls.push({ url, body: init?.body ? JSON.parse(init.body as string) : null });
-    const key = Object.keys(over).find((k) => url.startsWith(k));
+    const key = Object.keys(over).find((prefix) => url.startsWith(prefix));
     if (key) return Promise.resolve(over[key]!(init));
     if (url === '/api/coach/rinkside/today') return Promise.resolve(new Response(JSON.stringify(DAY), { status: 200 }));
     return Promise.resolve(new Response('{}', { status: 404 }));
   });
-  vi.stubGlobal('fetch', f);
+  vi.stubGlobal('fetch', fetchMock);
   return calls;
 }
 
@@ -122,7 +124,7 @@ test('Present sends the tap time and shows what was recorded', async () => {
   const mia = (await screen.findByText('Mia C.')).closest('.rl') as HTMLElement;
   await userEvent.click(within(mia).getByRole('button', { name: /Present/ }));
   await waitFor(() => expect(mia).toHaveTextContent(/Present · 6:36/));
-  const sent = calls.find((c) => c.url === '/api/coach/rinkside/attendance')!.body as Record<string, string>;
+  const sent = calls.find((call) => call.url === '/api/coach/rinkside/attendance')!.body as Record<string, string>;
   expect(sent).toMatchObject({ date: '2026-11-16', startTime: '06:30', studentId: 'mia', outcome: 'CHECKED_IN' });
   expect(Date.parse(sent.outcomeAt!)).not.toBeNaN();
 });
@@ -151,7 +153,7 @@ test('cancelling from the list always confirms, names the skater, date and time,
   await userEvent.click(within(sheet).getByRole('button', { name: 'Hold it closed' }));
   await userEvent.click(within(sheet).getByRole('button', { name: 'Cancel lesson' }));
   expect(await screen.findByText('Owen B.’s 8:30 AM lesson cancelled. The family will be emailed. The time stays closed.')).toBeInTheDocument();
-  expect(calls.find((c) => c.url === '/api/coach/rinkside/cancel')!.body).toEqual({ scope: 'LESSON', picks: [{ date: '2026-11-16', startTime: '08:30', after: 'HOLD' }] });
+  expect(calls.find((call) => call.url === '/api/coach/rinkside/cancel')!.body).toEqual({ scope: 'LESSON', picks: [{ date: '2026-11-16', startTime: '08:30', after: 'HOLD' }] });
 });
 
 test('a lesson under way can’t be cancelled from the sheet', async () => {
@@ -188,8 +190,8 @@ test('with no signal a tap is saved on the phone, and sent when signal comes bac
   let up = false;
   const calls = server({ '/api/coach/rinkside/attendance': (init) => {
     if (!up) throw new TypeError('Failed to fetch');
-    const b = JSON.parse(init!.body as string) as { outcome: string; outcomeAt: string };
-    return new Response(JSON.stringify(skater('mia', 'Mia C.', 'Mia Chen', { status: 'NO_SHOW', outcomeAt: b.outcomeAt })), { status: 200 });
+    const body = JSON.parse(init!.body as string) as { outcome: string; outcomeAt: string };
+    return new Response(JSON.stringify(skater('mia', 'Mia C.', 'Mia Chen', { status: 'NO_SHOW', outcomeAt: body.outcomeAt })), { status: 200 });
   } });
   render(<App />);
   const mia = (await screen.findByText('Mia C.')).closest('.rl') as HTMLElement;
@@ -206,7 +208,7 @@ test('with no signal a tap is saved on the phone, and sent when signal comes bac
   expect(within(mia).queryByText('Saved on phone')).not.toBeInTheDocument();
   expect(JSON.parse(localStorage.getItem('bb.rink.queue')!)).toEqual([]);
   // Two tries with no signal (the client retries a network error once), then one send.
-  const sends = calls.filter((c) => c.url === '/api/coach/rinkside/attendance');
+  const sends = calls.filter((call) => call.url === '/api/coach/rinkside/attendance');
   expect(sends).toHaveLength(3);
   expect(sends[2]!.body).toMatchObject({ studentId: 'mia', outcome: 'NO_SHOW', outcomeAt: sends[0]!.body && (sends[0]!.body as { outcomeAt: string }).outcomeAt });
 });
@@ -219,11 +221,11 @@ test('opened with no signal, today comes from the phone; contact details need a 
   const calls = server();
   render(<App />);
   expect(await screen.findByText('Mia C.')).toBeInTheDocument();
-  expect(calls.find((c) => c.url === '/api/coach/rinkside/today')).toBeUndefined();
+  expect(calls.find((call) => call.url === '/api/coach/rinkside/today')).toBeUndefined();
   expect(screen.getByText('Contact details and cancelling need a connection.', { exact: false })).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Mia C.' }));
   expect(within(screen.getByRole('dialog', { name: 'Contact details' })).getByText('Contact details need a connection.')).toBeInTheDocument();
-  expect(calls.find((c) => c.url.includes('/contact/'))).toBeUndefined();
+  expect(calls.find((call) => call.url.includes('/contact/'))).toBeUndefined();
 });
 
 test('opened with no signal and nothing saved for today, it says so instead of an empty day', async () => {
@@ -246,8 +248,8 @@ test('sending later: a family’s cancel shows the lesson cancelled; a wrong clo
     { coach: 'ben@gmail.com', date: '2026-11-16', startTime: '07:00', studentId: 'zoe', shortName: 'Zoe K.', outcome: 'CHECKED_IN', outcomeAt: '2026-11-16T13:05:00Z' },
   ]));
   server({ '/api/coach/rinkside/attendance': (init) => {
-    const b = JSON.parse(init!.body as string) as { studentId: string };
-    return b.studentId === 'mia'
+    const body = JSON.parse(init!.body as string) as { studentId: string };
+    return body.studentId === 'mia'
       ? new Response(JSON.stringify({ error: 'CONFLICT', message: 'This lesson was cancelled by the family at 6:20 AM, before your check-in reached BladeBook.' }), { status: 409 })
       : new Response(JSON.stringify({ error: 'INVALID', message: 'The phone’s time didn’t match the lesson, so it couldn’t be recorded.' }), { status: 400 });
   } });
@@ -277,8 +279,8 @@ test('a server error on a tap keeps it on the phone and says so, without claimin
   const shared = { ...DAY, lessons: [lesson('06:30', [skater('mia', 'Mia C.', 'Mia Chen'), skater('owen', 'Owen B.', 'Owen Baker')])] };
   server({ '/api/coach/rinkside/today': () => new Response(JSON.stringify(shared), { status: 200 }), '/api/coach/rinkside/attendance': (init) => {
     if (!working) return new Response(JSON.stringify({ error: 'UNAVAILABLE', message: 'BladeBook is having trouble. Try again.' }), { status: 503 });
-    const b = JSON.parse(init!.body as string) as { studentId: string; outcome: 'CHECKED_IN' | 'NO_SHOW'; outcomeAt: string };
-    return new Response(JSON.stringify(skater(b.studentId, '', '', { status: b.outcome, outcomeAt: b.outcomeAt })), { status: 200 });
+    const body = JSON.parse(init!.body as string) as { studentId: string; outcome: 'CHECKED_IN' | 'NO_SHOW'; outcomeAt: string };
+    return new Response(JSON.stringify(skater(body.studentId, '', '', { status: body.outcome, outcomeAt: body.outcomeAt })), { status: 200 });
   } });
   render(<App />);
   const mia = (await screen.findByText('Mia C.')).closest('.rk-seat') as HTMLElement;
@@ -304,10 +306,10 @@ test('sending later: one entry the server can’t take doesn’t hold up the res
     { coach: DANA, date: '2026-11-16', startTime: '08:30', studentId: 'owen', shortName: 'Owen B.', outcome: 'CHECKED_IN', outcomeAt: '2026-11-16T12:50:00Z' },
   ]));
   server({ '/api/coach/rinkside/attendance': (init) => {
-    const b = JSON.parse(init!.body as string) as { studentId: string; outcome: 'CHECKED_IN' | 'NO_SHOW'; outcomeAt: string };
-    if (b.studentId === 'sam') return new Response(JSON.stringify({ error: 'UNAVAILABLE', message: 'BladeBook is having trouble. Try again.' }), { status: 500 });
-    if (b.studentId === 'mia') return new Response(JSON.stringify({ error: 'NOT_FOUND', message: 'That lesson couldn’t be found.' }), { status: 404 });
-    return new Response(JSON.stringify(skater(b.studentId, '', '', { status: b.outcome, outcomeAt: b.outcomeAt })), { status: 200 });
+    const body = JSON.parse(init!.body as string) as { studentId: string; outcome: 'CHECKED_IN' | 'NO_SHOW'; outcomeAt: string };
+    if (body.studentId === 'sam') return new Response(JSON.stringify({ error: 'UNAVAILABLE', message: 'BladeBook is having trouble. Try again.' }), { status: 500 });
+    if (body.studentId === 'mia') return new Response(JSON.stringify({ error: 'NOT_FOUND', message: 'That lesson couldn’t be found.' }), { status: 404 });
+    return new Response(JSON.stringify(skater(body.studentId, '', '', { status: body.outcome, outcomeAt: body.outcomeAt })), { status: 200 });
   } });
   render(<App />);
   expect(await screen.findByText('BladeBook is having trouble. Try again.')).toBeInTheDocument();

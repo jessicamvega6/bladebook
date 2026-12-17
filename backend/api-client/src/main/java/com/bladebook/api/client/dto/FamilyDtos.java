@@ -24,8 +24,8 @@ public final class FamilyDtos {
 
     /** Step 1: the coach a code belongs to. Names only (ADR-022 d7; A6). Initials stand in for a photo (A1). */
     public record CoachLookupResponse(String firstName, String lastName, String initials) {
-        public static CoachLookupResponse of(CoachName n) {
-            return new CoachLookupResponse(n.firstName(), n.lastName(), n.initials());
+        public static CoachLookupResponse of(CoachName name) {
+            return new CoachLookupResponse(name.firstName(), name.lastName(), name.initials());
         }
     }
 
@@ -37,9 +37,10 @@ public final class FamilyDtos {
                                    List<String> coachCodes, List<SkaterBody> skaters) {
         public RegistrationRequest toRequest() {
             List<RegistrationRequest.SkaterRequest> ks = new ArrayList<>();
-            for (SkaterBody s : skaters == null ? List.<SkaterBody>of() : skaters) {
-                if (s != null) {
-                    ks.add(new RegistrationRequest.SkaterRequest(s.name(), s.skatingOrg(), s.registrationNumber(), s.coachCodes()));
+            for (SkaterBody skater : skaters == null ? List.<SkaterBody>of() : skaters) {
+                if (skater != null) {
+                    ks.add(new RegistrationRequest.SkaterRequest(skater.name(), skater.skatingOrg(),
+                            skater.registrationNumber(), skater.coachCodes()));
                 }
             }
             return new RegistrationRequest(firstName, lastName, phone, relationship, coachCodes, ks);
@@ -65,17 +66,17 @@ public final class FamilyDtos {
 
     /** An approved coach's contact details, as the coach chose to show them. */
     public record CoachDetailsDto(String phone, String email, List<PaymentDto> payments) {
-        static CoachDetailsDto of(CoachPublicProfile p) {
-            if (p == null) {
+        static CoachDetailsDto of(CoachPublicProfile profile) {
+            if (profile == null) {
                 return null;
             }
             List<PaymentDto> on = new ArrayList<>();
-            for (PaymentTypes.Type t : PaymentTypes.Type.values()) {
-                if (p.payments().isOn(t)) {
-                    on.add(new PaymentDto(t, p.payments().handle(t).orElse(null)));
+            for (PaymentTypes.Type paymentType : PaymentTypes.Type.values()) {
+                if (profile.payments().isOn(paymentType)) {
+                    on.add(new PaymentDto(paymentType, profile.payments().handle(paymentType).orElse(null)));
                 }
             }
-            return new CoachDetailsDto(p.shownPhone(), p.shownEmail(), on);
+            return new CoachDetailsDto(profile.shownPhone(), profile.shownEmail(), on);
         }
     }
 
@@ -94,16 +95,18 @@ public final class FamilyDtos {
     }
 
     public record FamilyResponse(ContactDto contact, boolean waiting, List<SkaterDto> skaters, List<CoachDto> coaches) {
-        public static FamilyResponse of(FamilyService.FamilyView v) {
-            FamilyService.Contact c = v.contact();
-            List<SkaterDto> skaters = v.skaters().stream().map(s -> new SkaterDto(s.studentId(), s.name(), s.isMinor(), s.skatingOrg().name(),
-                    s.registrationNumber(), s.coaches().stream()
-                    .map(x -> new CoachStatusDto(activeOnly(x.coachId(), x.status()), x.firstName(), x.lastName(), x.status().name())).toList(),
-                    s.shareCode())).toList();
-            List<CoachDto> coaches = v.coaches().stream().map(x -> new CoachDto(activeOnly(x.coachId(), x.status()), x.firstName(), x.lastName(), x.status().name(),
-                    x.skaterNames(), x.waitingNames(), CoachDetailsDto.of(x.details()))).toList();
-            return new FamilyResponse(new ContactDto(c.firstName(), c.lastName(), c.email(), c.phone(), c.relationship().name()),
-                    v.waiting(), skaters, coaches);
+        public static FamilyResponse of(FamilyService.FamilyView view) {
+            FamilyService.Contact contact = view.contact();
+            List<SkaterDto> skaters = view.skaters().stream().map(skater -> new SkaterDto(skater.studentId(), skater.name(),
+                    skater.isMinor(), skater.skatingOrg().name(), skater.registrationNumber(), skater.coaches().stream()
+                    .map(coach -> new CoachStatusDto(activeOnly(coach.coachId(), coach.status()), coach.firstName(),
+                            coach.lastName(), coach.status().name())).toList(),
+                    skater.shareCode())).toList();
+            List<CoachDto> coaches = view.coaches().stream().map(coach -> new CoachDto(
+                    activeOnly(coach.coachId(), coach.status()), coach.firstName(), coach.lastName(), coach.status().name(),
+                    coach.skaterNames(), coach.waitingNames(), CoachDetailsDto.of(coach.details()))).toList();
+            return new FamilyResponse(new ContactDto(contact.firstName(), contact.lastName(), contact.email(), contact.phone(),
+                    contact.relationship().name()), view.waiting(), skaters, coaches);
         }
     }
 

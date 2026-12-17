@@ -15,8 +15,8 @@ class MailerTest {
     @Test
     void aMailerIsJustSend() {
         List<String> sent = new ArrayList<>();
-        Mailer m = e -> sent.add(e.template());
-        m.send(new Email("coach-morning", "dana@example.com", "BladeBook", null, Map.of()));
+        Mailer mailer = email -> sent.add(email.template());
+        mailer.send(new Email("coach-morning", "dana@example.com", "BladeBook", null, Map.of()));
         assertThat(sent).containsExactly("coach-morning");
     }
 }

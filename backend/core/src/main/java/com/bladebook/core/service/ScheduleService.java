@@ -60,7 +60,7 @@ public final class ScheduleService {
         return view(next);
     }
 
-    private static ScheduleView view(WeeklySchedule w) {
-        return new ScheduleView(ScheduleRules.fromWeekly(w), w.scheduleVersion());
+    private static ScheduleView view(WeeklySchedule schedule) {
+        return new ScheduleView(ScheduleRules.fromWeekly(schedule), schedule.scheduleVersion());
     }
 }

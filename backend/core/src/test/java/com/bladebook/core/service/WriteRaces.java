@@ -40,8 +40,8 @@ public final class WriteRaces implements ExecutionInterceptor {
 
     @Override
     public void beforeExecution(Context.BeforeExecution context, ExecutionAttributes attributes) {
-        SdkRequest r = context.request();
-        if (RUNNING.get() || !(r instanceof TransactWriteItemsRequest || r instanceof UpdateItemRequest)) {
+        SdkRequest request = context.request();
+        if (RUNNING.get() || !(request instanceof TransactWriteItemsRequest || request instanceof UpdateItemRequest)) {
             return;
         }
         Runnable step = STEPS.get().poll();

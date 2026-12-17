@@ -7,14 +7,14 @@ import cases from '../../../../registration-number-cases.json';
 import { liveNumberError, numberOk, numberProblem, cleanNumber, type SkatingOrg } from './registrationNumber';
 
 describe('registration numbers (shared cases)', () => {
-  test.each(cases.cases.map((c) => [c.name, c] as const))('%s', (_, c) => {
-    const org = c.org as SkatingOrg;
-    const expected = c.expect as { number?: string; problem?: string };
+  test.each(cases.cases.map((testCase) => [testCase.name, testCase] as const))('%s', (_, testCase) => {
+    const org = testCase.org as SkatingOrg;
+    const expected = testCase.expect as { number?: string; problem?: string };
     if (expected.number !== undefined) {
-      expect(numberProblem(org, c.typed)).toBeNull();
-      expect(cleanNumber(c.typed)).toBe(expected.number);
+      expect(numberProblem(org, testCase.typed)).toBeNull();
+      expect(cleanNumber(testCase.typed)).toBe(expected.number);
     } else {
-      expect(numberProblem(org, c.typed)).toBe(expected.problem);
+      expect(numberProblem(org, testCase.typed)).toBe(expected.problem);
     }
   });
 });

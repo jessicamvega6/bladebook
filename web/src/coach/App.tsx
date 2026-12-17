@@ -54,10 +54,10 @@ function useHashRoute(): string {
 /** #/calendar, #/calendar/month/2026-11-01, #/calendar/week/2026-11-08, #/calendar/day/2026-11-10. */
 function calendarRoute(route: string, timeZone: string): CalendarRoute | null {
   if (route === '#/calendar') return { view: 'week', date: weekStart(todayIn(timeZone)) };
-  const m = /^#\/calendar\/(month|week|day)\/(\d{4}-\d{2}-\d{2})$/.exec(route);
-  if (!m) return null;
-  const view = m[1] as CalendarRoute['view'];
-  return { view, date: view === 'month' ? `${m[2].slice(0, 8)}01` : m[2] };
+  const match = /^#\/calendar\/(month|week|day)\/(\d{4}-\d{2}-\d{2})$/.exec(route);
+  if (!match) return null;
+  const view = match[1] as CalendarRoute['view'];
+  return { view, date: view === 'month' ? `${match[2].slice(0, 8)}01` : match[2] };
 }
 
 /** The business-email confirm page: #/confirm-email/<token>. The token stays in the hash, so it never reaches a server log. */
@@ -80,7 +80,7 @@ export function App() {
     const plain = hash === '' || hash === '#' || hash === '#/';
     let live = true;
     (plain ? auth.signOut().then(() => null) : auth.idToken())
-      .then((t) => { if (live) setToken(t); })
+      .then((idToken) => { if (live) setToken(idToken); })
       .catch(() => { if (live) setToken(null); });
     return () => { live = false; };
   }, []);
@@ -96,7 +96,7 @@ export function App() {
   const [note, setNote] = useState(''); // Today: what Resend link did
   // What the last accepted review said, for the save status page that follows it.
   const [saved, setSaved] = useState<Saved | null>(null);
-  const afterSave = useCallback((s: Saved) => { setSaved(s); go('#/schedule/status'); window.scrollTo(0, 0); }, []);
+  const afterSave = useCallback((review: Saved) => { setSaved(review); go('#/schedule/status'); window.scrollTo(0, 0); }, []);
   const route = useHashRoute();
   const api = useMemo(() => (token ? coachApi(auth.tokens) : null), [token]);
   const schedules = useMemo(() => (token ? scheduleApi(auth.tokens) : null), [token]);
@@ -146,34 +146,36 @@ export function App() {
   const boxStage = !pageOpen.current ? null : refused ? 'over'
     : stage !== 'fine' && closed !== `${since}:${stage}` ? stage : null;
 
-  const handleError = useCallback((e: unknown) => {
-    if (e instanceof ApiError && e.status === 401 && e.code === 'SIGN_IN_AGAIN' && pageOpen.current) {
+  const handleError = useCallback((error: unknown) => {
+    if (error instanceof ApiError && error.status === 401 && error.code === 'SIGN_IN_AGAIN' && pageOpen.current) {
       setRefused(true);
       return;
     }
-    if (e instanceof ApiError && e.status === 401) {
+    if (error instanceof ApiError && error.status === 401) {
       void signOut();
       setNoticeOk(false);
-      setNotice(e.code === 'SIGN_IN_AGAIN' ? 'You’ve been signed in for a while. Please sign in again.'
-        : e.code === SIGNED_OUT_WRONG_PASSWORDS ? e.message : 'Please sign in.');
+      setNotice(error.code === 'SIGN_IN_AGAIN' ? 'You’ve been signed in for a while. Please sign in again.'
+        : error.code === SIGNED_OUT_WRONG_PASSWORDS ? error.message : 'Please sign in.');
       return;
     }
-    setLoad({ state: 'error', message: e instanceof Error ? e.message : 'Something went wrong. Try again.' });
+    setLoad({ state: 'error', message: error instanceof Error ? error.message : 'Something went wrong. Try again.' });
   }, [signOut]);
 
   useEffect(() => {
     if (!api || !token) return;
     let live = true;
     // A fresh token (the sign-in again before a schedule save) mustn't unmount the page and lose its edits.
-    setLoad((l) => (l.state === 'ready' ? l : { state: 'loading' }));
+    setLoad((current) => (current.state === 'ready' ? current : { state: 'loading' }));
     api.profile()
       .then((profile) => live && setLoad({ state: 'ready', profile }))
-      .catch((e: unknown) => {
+      .catch((error: unknown) => {
         if (!live) return;
-        if (e instanceof ApiError && e.code === 'NO_PROFILE') setLoad({ state: 'no-profile', loginEmail: emailFromToken(token) });
-        // A family's account (one user pool, ADR-023 d7, d9): signed out again, with the API's reason on Log in.
-        else if (e instanceof ApiError && e.status === 403) void signOut().then(() => { setNotice(e.message); setNoticeOk(false); });
-        else handleError(e);
+        if (error instanceof ApiError && error.code === 'NO_PROFILE') {
+          setLoad({ state: 'no-profile', loginEmail: emailFromToken(token) });
+        } else if (error instanceof ApiError && error.status === 403) {
+          // A family's account (one user pool, ADR-023 d7, d9): signed out again, with the API's reason on Log in.
+          void signOut().then(() => { setNotice(error.message); setNoticeOk(false); });
+        } else handleError(error);
       });
     return () => { live = false; };
   }, [api, token, handleError, signOut]);
@@ -185,11 +187,11 @@ export function App() {
     let live = true;
     // A count that fails to load mustn't take over Today; only the Students page says so.
     studentsApi.list()
-      .then((d) => { if (live) { setStudents(d); setStudentsError(''); } })
-      .catch((e: unknown) => {
+      .then((list) => { if (live) { setStudents(list); setStudentsError(''); } })
+      .catch((error: unknown) => {
         if (!live) return;
-        if (e instanceof ApiError && e.status === 401) handleError(e);
-        else setStudentsError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+        if (error instanceof ApiError && error.status === 401) handleError(error);
+        else setStudentsError(error instanceof Error ? error.message : 'Something went wrong. Try again.');
       });
     return () => { live = false; };
   }, [studentsApi, ready, route, handleError]);
@@ -206,7 +208,7 @@ export function App() {
     // Signed out: BladeBook's own forms, talking to Cognito (ADR-023 d11). A business-email link opened while signed
     // out comes back to its confirm page after sign-in (ADR-016, 2026-11-12).
     const inside = () => { if (!route.startsWith(CONFIRM)) go('#/today'); };
-    const toLogin = (n: string) => { setNotice(n); setNoticeOk(true); go('#/login'); };
+    const toLogin = (message: string) => { setNotice(message); setNoticeOk(true); go('#/login'); };
     if (route === '#/signup') {
       page = <SignupAccount onCreated={() => go('#/signup/verify')} />;
     } else if (route === '#/signup/verify' && signupEmail()) {
@@ -222,11 +224,11 @@ export function App() {
     page = <div className="app"><main className="main"><Banner tone="danger" title="Couldn’t load your account">{load.message}</Banner></main></div>;
   } else if (load.state === 'no-profile') {
     page = (
-      <SignupBusiness api={api} loginEmail={load.loginEmail} onDone={(p, n) => {
-        setProfile(p);
-        if (!n) { go(p.codeWorks ? '#/signup/done' : '#/signup/confirm'); return; }
+      <SignupBusiness api={api} loginEmail={load.loginEmail} onDone={(newProfile, emailNote) => {
+        setProfile(newProfile);
+        if (!emailNote) { go(newProfile.codeWorks ? '#/signup/done' : '#/signup/confirm'); return; }
         // Saved, but its email wasn't sent: Today says so and offers Resend.
-        setNote(n);
+        setNote(emailNote);
         keepNote.current = route !== '#/today';
         go('#/today');
       }} />
@@ -237,8 +239,8 @@ export function App() {
       setBusy(true);
       try {
         setProfile(await api.useLoginEmail());
-      } catch (e) {
-        handleError(e);
+      } catch (error) {
+        handleError(error);
       } finally {
         setBusy(false);
       }
@@ -248,9 +250,9 @@ export function App() {
       try {
         setProfile(await api.resendLink(profile.pendingBusinessEmail ?? ''));
         setNote(`Sent a new link to ${profile.pendingBusinessEmail}. The one sent before no longer works.`);
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 409) setNote(e.message);
-        else handleError(e);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409) setNote(error.message);
+        else handleError(error);
       } finally {
         setBusy(false);
       }
@@ -263,7 +265,7 @@ export function App() {
         </CoachShell>
       );
     } else if (route === '#/signup/confirm' && !profile.codeWorks) {
-      page = <SignupConfirm api={api} profile={profile} onChange={(p) => { setProfile(p); if (p.codeWorks) go('#/signup/done'); }} onFinish={() => go('#/today')} />;
+      page = <SignupConfirm api={api} profile={profile} onChange={(updated) => { setProfile(updated); if (updated.codeWorks) go('#/signup/done'); }} onFinish={() => go('#/today')} />;
     } else if (route === '#/signup/done' || route === '#/signup/confirm') {
       page = <SignupDone profile={profile} />;
     } else if (route === '#/schedule') {

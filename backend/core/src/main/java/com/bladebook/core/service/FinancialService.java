@@ -57,15 +57,15 @@ public final class FinancialService {
         ZoneId zone = zone(coach);
         LocalDate today = LocalDate.ofInstant(clock.instant(), zone);
         FinancialSummary.checkYear(year, today);
-        FinancialSummary.Summary s = year < today.getYear()
+        FinancialSummary.Summary summary = year < today.getYear()
                 ? FinancialSummary.saved(year, closed(ctx, zone, year, SavedBy.READ).months(), today)
                 : live(ctx, zone, year, today);
-        return new Page(s, coach.currency().name());
+        return new Page(summary, coach.currency().name());
     }
 
     public Download download(AccessContext ctx, int year) {
-        Page p = year(ctx, year);
-        return new Download(FinancialSummary.fileName(year), FinancialSummary.csv(p.summary(), p.currency()));
+        Page page = year(ctx, year);
+        return new Download(FinancialSummary.fileName(year), FinancialSummary.csv(page.summary(), page.currency()));
     }
 
     /**
@@ -94,8 +94,8 @@ public final class FinancialService {
     /** Adds the closed year up from the seats and saves it unless it's there already. False: it was. */
     private boolean save(AccessContext ctx, ZoneId zone, int year, SavedBy by) {
         Instant now = clock.instant();
-        FinancialSummary.Summary s = live(ctx, zone, year, LocalDate.ofInstant(now, zone));
-        return figures.saveYear(ctx, new SavedYear(year, s.months(), now, by));
+        FinancialSummary.Summary summary = live(ctx, zone, year, LocalDate.ofInstant(now, zone));
+        return figures.saveYear(ctx, new SavedYear(year, summary.months(), now, by));
     }
 
     /**
@@ -105,7 +105,7 @@ public final class FinancialService {
      */
     private FinancialSummary.Summary live(AccessContext ctx, ZoneId zone, int year, LocalDate today) {
         List<FinancialSummary.Entry> entries = new ArrayList<>(entries(ctx, year));
-        entries.addAll(entries(ctx, year - 1).stream().filter(e -> e.status() == Payment.Status.PAID).toList());
+        entries.addAll(entries(ctx, year - 1).stream().filter(entry -> entry.status() == Payment.Status.PAID).toList());
         List<FinancialSummary.Correction> corrections = figures.corrections(ctx, FinancialSummary.closesAt(year - 1, zone),
                 FinancialSummary.closesAt(year, zone));
         return FinancialSummary.of(year, entries, corrections, zone, today);
@@ -113,7 +113,8 @@ public final class FinancialService {
 
     private List<FinancialSummary.Entry> entries(AccessContext ctx, int year) {
         return payments.buildList(ctx, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31)).rows().stream()
-                .map(r -> new FinancialSummary.Entry(r.date(), r.amountMinor(), r.currency(), r.status(), r.paidAt())).toList();
+                .map(row -> new FinancialSummary.Entry(row.date(), row.amountMinor(), row.currency(), row.status(), row.paidAt()))
+                .toList();
     }
 
     private CoachProfile coach(AccessContext ctx) {

@@ -14,17 +14,18 @@ public final class StudentDtos {
     public record StudentDto(String studentId, String familyId, String status, String studentName, boolean isMinor,
                              String relationship, String clientName, String clientEmail, String clientPhone,
                              String skatingOrg, String registrationNumber, String signedUpAt) {
-        public static StudentDto of(StudentRecord r) {
-            return new StudentDto(r.studentId(), r.clientId(), r.status().name(), r.studentName(), r.isMinor(),
-                    r.relationship().name(), r.clientName(), r.clientEmail(), r.clientPhone(), r.skatingOrg().name(),
-                    r.registrationNumber(), r.signedUpAt().toString());
+        public static StudentDto of(StudentRecord student) {
+            return new StudentDto(student.studentId(), student.clientId(), student.status().name(), student.studentName(),
+                    student.isMinor(), student.relationship().name(), student.clientName(), student.clientEmail(),
+                    student.clientPhone(), student.skatingOrg().name(), student.registrationNumber(),
+                    student.signedUpAt().toString());
         }
     }
 
     public record StudentsResponse(List<StudentDto> active, List<StudentDto> pending) {
-        public static StudentsResponse of(StudentService.Lists l) {
-            return new StudentsResponse(l.active().stream().map(StudentDto::of).toList(),
-                    l.pending().stream().map(StudentDto::of).toList());
+        public static StudentsResponse of(StudentService.Lists lists) {
+            return new StudentsResponse(lists.active().stream().map(StudentDto::of).toList(),
+                    lists.pending().stream().map(StudentDto::of).toList());
         }
     }
 

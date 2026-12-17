@@ -75,40 +75,41 @@ public final class RecurrenceService {
         Recurrence.Change kind;
         try {
             kind = Recurrence.Change.valueOf(change == null ? "" : change);
-        } catch (IllegalArgumentException e) {
+        } catch (IllegalArgumentException error) {
             throw DomainException.invalid("change", "Choose how to change it.");
         }
-        Recurrence r = bookings.recurrences().list(ctx).stream()
-                .filter(x -> x.coachId().equals(coachId) && x.recurrenceId().equals(recurrenceId)).findFirst()
+        Recurrence recurrence = bookings.recurrences().list(ctx).stream()
+                .filter(candidate -> candidate.coachId().equals(coachId) && candidate.recurrenceId().equals(recurrenceId))
+                .findFirst()
                 .orElseThrow(() -> DomainException.noSuchItem("That repeating lesson couldn’t be found."));
-        if (r.status() == Recurrence.Status.ENDED) {
+        if (recurrence.status() == Recurrence.Status.ENDED) {
             throw DomainException.conflict("That repeating lesson has ended.");
         }
-        LinkedSkater skater = links.requireActive(ctx, coachId, r.studentId(), "cancel");
+        LinkedSkater skater = links.requireActive(ctx, coachId, recurrence.studentId(), "cancel");
         String zone = bookings.coach(ctx, skater.coach()).orElseThrow(() -> DomainException.noSuchItem("That coach couldn’t be found.")).coachTimezone();
         Instant now = clock.instant();
         LocalDate today = LocalDate.ofInstant(now, ZoneId.of(zone));
         List<Seat> future = bookings.familySeats(ctx, today.plusDays(1), Weeks.storeUntil(today)).stream()
-                .filter(s -> recurrenceId.equals(s.recurrenceId()) && s.coachId().equals(coachId) && s.seatStatus() == Seat.Status.BOOKED
-                        && s.startsAtUtc().isAfter(now))
+                .filter(seat -> recurrenceId.equals(seat.recurrenceId()) && seat.coachId().equals(coachId) && seat.seatStatus() == Seat.Status.BOOKED
+                        && seat.startsAtUtc().isAfter(now))
                 .sorted(Comparator.comparing(Seat::lessonDate)).toList();
         Map<String, AvailableTime> times = bookings.timesAt(ctx, skater.coach(),
-                future.stream().map(s -> LessonTime.key(s.lessonDate(), s.startTime())).toList());
+                future.stream().map(seat -> LessonTime.key(seat.lessonDate(), seat.startTime())).toList());
         // A series is shared while any lesson still to come has another skater, joined or invited (B4; ADR-031 d9).
-        boolean shared = future.stream().map(s -> times.get(LessonTime.key(s.lessonDate(), s.startTime())))
-                .anyMatch(t -> t != null && t.seatsTaken() >= 2);
+        boolean shared = future.stream().map(seat -> times.get(LessonTime.key(seat.lessonDate(), seat.startTime())))
+                .anyMatch(time -> time != null && time.seatsTaken() >= 2);
         if (shared && kind != Recurrence.Change.STOP) {
             throw DomainException.conflict(SHARED);
         }
         LocalDate end = date(newEnd);
-        List<LocalDate> cut = r.cancels(kind, end, newInterval, future.stream().map(Seat::lessonDate).toList(), today);
-        List<Seat> going = future.stream().filter(s -> cut.contains(s.lessonDate())).toList();
+        List<LocalDate> cut = recurrence.cancels(kind, end, newInterval, future.stream().map(Seat::lessonDate).toList(), today);
+        List<Seat> going = future.stream().filter(seat -> cut.contains(seat.lessonDate())).toList();
 
-        Recurrence after = r.after(kind, end, newInterval);
+        Recurrence after = recurrence.after(kind, end, newInterval);
 
         // Claimed before anything is cancelled, so a change from another window is refused before it cancels too.
         String changeId = UUID.randomUUID().toString();
-        if (!bookings.recurrences().claim(ctx, r, changeId, now, now.minus(ABANDONED))) {
+        if (!bookings.recurrences().claim(ctx, recurrence, changeId, now, now.minus(ABANDONED))) {
             throw DomainException.conflict(CancellationService.CHANGED);
         }
         int done = 0;
@@ -123,58 +124,58 @@ public final class RecurrenceService {
                         ctx.clientId(), going.get(0).lessonDate(), going.get(going.size() - 1).lessonDate(), going.size(), 1,
                         ChangeBatch.Execution.PLANNED);
                 cancels.startForFamily(ctx, skater, batch);
-                for (Seat s : going) {
+                for (Seat seat : going) {
                     // Each date follows the shared-lesson rules on its own: a withdrawn invitation, or a leave in time or late.
                     // One retry, read again, as for one lesson: a booking or cancel by someone else on a shared time can change it.
-                    FamilyCancels.Done d = cancelOne(ctx, skater, s, times.get(LessonTime.key(s.lessonDate(), s.startTime())), batch, now);
-                    if (d == null) {
-                        Optional<Seat> fresh = cancels.ownSeat(ctx, skater, s.lessonDate(), s.startTime());
+                    FamilyCancels.Done outcome = cancelOne(ctx, skater, seat, times.get(LessonTime.key(seat.lessonDate(), seat.startTime())), batch, now);
+                    if (outcome == null) {
+                        Optional<Seat> fresh = cancels.ownSeat(ctx, skater, seat.lessonDate(), seat.startTime());
                         if (fresh.isEmpty() || fresh.get().seatStatus() != Seat.Status.BOOKED || fresh.get().hasStarted(now)) {
                             continue; // cancelled, checked in or started meanwhile: no longer a booked lesson to come
                         }
-                        String k = LessonTime.key(s.lessonDate(), s.startTime());
-                        d = cancelOne(ctx, skater, fresh.get(), bookings.timesAt(ctx, skater.coach(), List.of(k)).get(k), batch, now);
-                        if (d == null) {
-                            stillBooked.add(s);
+                        String key = LessonTime.key(seat.lessonDate(), seat.startTime());
+                        outcome = cancelOne(ctx, skater, fresh.get(), bookings.timesAt(ctx, skater.coach(), List.of(key)).get(key), batch, now);
+                        if (outcome == null) {
+                            stillBooked.add(seat);
                             continue;
                         }
                     }
                     done++;
-                    late |= d.late();
-                    if (d.withdrawn() != null) {
-                        withdrawn.add(d.withdrawn());
+                    late |= outcome.late();
+                    if (outcome.withdrawn() != null) {
+                        withdrawn.add(outcome.withdrawn());
                     }
                 }
                 cancels.finishForFamily(ctx, skater, batch.executed(done, done > 0 ? 1 : 0));
                 finished = true;
                 one.markWithdrawn(ctx, skater, withdrawn, now);
             }
-        } catch (RuntimeException e) {
+        } catch (RuntimeException failure) {
             // A failure part-way (a throttled read or write, say): the dates already cancelled are reported and emailed as
             // usual, and the series is let go at once rather than staying claimed for ABANDONED, so trying again works.
             if (batch != null && !finished) {
                 try {
                     cancels.finishForFamily(ctx, skater, batch.executed(done, done > 0 ? 1 : 0));
-                } catch (RuntimeException f) {
-                    e.addSuppressed(f);
+                } catch (RuntimeException cleanupFailure) {
+                    failure.addSuppressed(cleanupFailure);
                 }
             }
             try {
                 one.markWithdrawn(ctx, skater, withdrawn, now); // the dates already withdrawn are emailed as usual
-            } catch (RuntimeException f) {
-                e.addSuppressed(f);
+            } catch (RuntimeException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
             }
             try {
-                bookings.recurrences().release(ctx, r, changeId);
-            } catch (RuntimeException f) {
-                e.addSuppressed(f);
+                bookings.recurrences().release(ctx, recurrence, changeId);
+            } catch (RuntimeException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
             }
-            throw e;
+            throw failure;
         }
         // The new end or ENDED is saved only once no lesson it takes away is still booked; otherwise the series stays as
         // it was, and the family is told to try again.
         if (!stillBooked.isEmpty()) {
-            bookings.recurrences().release(ctx, r, changeId);
+            bookings.recurrences().release(ctx, recurrence, changeId);
             throw DomainException.conflict(CancellationService.CHANGED);
         }
         if (!bookings.recurrences().save(ctx, after, changeId)) {
@@ -184,18 +185,18 @@ public final class RecurrenceService {
     }
 
     /** One date's cancel; null if its lesson time is gone or changed since it was read. */
-    private FamilyCancels.Done cancelOne(ClientContext ctx, LinkedSkater skater, Seat s, AvailableTime t, ChangeBatch batch, Instant now) {
-        if (t == null) {
+    private FamilyCancels.Done cancelOne(ClientContext ctx, LinkedSkater skater, Seat seat, AvailableTime time, ChangeBatch batch, Instant now) {
+        if (time == null) {
             return null;
         }
-        FamilyCancels.Done d = one.cancel(ctx, skater, s, t, batch, null, now);
-        return d.done() ? d : null;
+        FamilyCancels.Done outcome = one.cancel(ctx, skater, seat, time, batch, null, now);
+        return outcome.done() ? outcome : null;
     }
 
-    private static LocalDate date(String s) {
+    private static LocalDate date(String text) {
         try {
-            return s == null || s.isBlank() ? null : LocalDate.parse(s);
-        } catch (DateTimeParseException e) {
+            return text == null || text.isBlank() ? null : LocalDate.parse(text);
+        } catch (DateTimeParseException error) {
             throw DomainException.invalid("endDate", "Pick a new last date.");
         }
     }

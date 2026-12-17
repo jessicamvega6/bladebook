@@ -40,28 +40,30 @@ public final class ProfileDtos {
             /* Profile → Visibility & texts: shown to approved families only. */
             boolean showPhone, boolean showEmail) {
 
-        public static ProfileResponse of(CoachProfile p) {
+        public static ProfileResponse of(CoachProfile profile) {
             List<PaymentTypeDto> types = new ArrayList<>();
-            for (Type t : Type.values()) {
-                types.add(new PaymentTypeDto(t, p.payments().isOn(t), p.payments().handle(t).orElse(null)));
+            for (Type paymentType : Type.values()) {
+                types.add(new PaymentTypeDto(paymentType, profile.payments().isOn(paymentType),
+                        profile.payments().handle(paymentType).orElse(null)));
             }
-            return new ProfileResponse(p.firstName(), p.lastName(), p.initials(),
-                    p.loginEmail(), p.businessEmail(), p.pendingBusinessEmail(), emailRows(p),
-                    p.phone(), p.coachTimezone(), p.currency().name(), p.requiredNoticeHours(),
-                    p.coachCode().display(), p.codeWorks(),
-                    p.paymentInstructions(), types, p.displayPhoneToClients(), p.displayEmailToClients());
+            return new ProfileResponse(profile.firstName(), profile.lastName(), profile.initials(),
+                    profile.loginEmail(), profile.businessEmail(), profile.pendingBusinessEmail(), emailRows(profile),
+                    profile.phone(), profile.coachTimezone(), profile.currency().name(), profile.requiredNoticeHours(),
+                    profile.coachCode().display(), profile.codeWorks(),
+                    profile.paymentInstructions(), types, profile.displayPhoneToClients(), profile.displayEmailToClients());
         }
     }
 
-    static List<EmailRow> emailRows(CoachProfile p) {
+    static List<EmailRow> emailRows(CoachProfile profile) {
         List<EmailRow> rows = new ArrayList<>();
-        rows.add(new EmailRow(p.loginEmail(), p.loginEmail().equals(p.businessEmail()), true, false, null));
-        for (String a : p.confirmedBusinessEmails()) {
-            rows.add(new EmailRow(a, a.equals(p.businessEmail()), false, false, null));
+        rows.add(new EmailRow(profile.loginEmail(), profile.loginEmail().equals(profile.businessEmail()), true, false, null));
+        for (String address : profile.confirmedBusinessEmails()) {
+            rows.add(new EmailRow(address, address.equals(profile.businessEmail()), false, false, null));
         }
-        p.pendingBusinessEmails().entrySet().stream()
+        profile.pendingBusinessEmails().entrySet().stream()
                 .sorted(Map.Entry.comparingByValue(Comparator.comparing(BusinessEmails.Link::expiresAt)))
-                .forEach(e -> rows.add(new EmailRow(e.getKey(), false, false, true, e.getValue().expiresAt().toString())));
+                .forEach(entry -> rows.add(new EmailRow(entry.getKey(), false, false, true,
+                        entry.getValue().expiresAt().toString())));
         return rows;
     }
 
@@ -111,15 +113,15 @@ public final class ProfileDtos {
         Set<Type> on = EnumSet.noneOf(Type.class);
         Map<Type, String> handles = new EnumMap<>(Type.class);
         if (types != null) {
-            for (PaymentTypeDto t : types) {
-                if (t == null || t.type() == null) {
+            for (PaymentTypeDto paymentType : types) {
+                if (paymentType == null || paymentType.type() == null) {
                     continue;
                 }
-                if (t.on()) {
-                    on.add(t.type());
+                if (paymentType.on()) {
+                    on.add(paymentType.type());
                 }
-                if (t.handle() != null && t.type().hasHandle()) {
-                    handles.put(t.type(), t.handle());
+                if (paymentType.handle() != null && paymentType.type().hasHandle()) {
+                    handles.put(paymentType.type(), paymentType.handle());
                 }
             }
         }

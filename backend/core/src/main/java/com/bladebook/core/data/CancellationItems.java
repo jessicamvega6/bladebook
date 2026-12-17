@@ -25,113 +25,115 @@ final class CancellationItems {
     private CancellationItems() {
     }
 
-    static Map<String, AttributeValue> header(String coachId, ChangeBatch b) {
-        return header(coachId, b, "COMPLETE");
+    static Map<String, AttributeValue> header(String coachId, ChangeBatch batch) {
+        return header(coachId, batch, "COMPLETE");
     }
 
     /** A schedule change writes its header {@code WRITING} until every line is planned. */
-    static Map<String, AttributeValue> header(String coachId, ChangeBatch b, String planStatus) {
-        Map<String, AttributeValue> m = new HashMap<>(FamilyItems.key("COACH#" + coachId, b.key()));
-        m.put("batchId", FamilyItems.s(b.batchId()));
-        m.put("createdAt", FamilyItems.s(b.createdAt().toString()));
-        m.put("batchSource", FamilyItems.s(b.batchSource().name()));
-        m.put("cancelledBy", FamilyItems.s(b.cancelledBy().name()));
-        m.put("actedBy", FamilyItems.s(b.actedBy()));
-        if (b.affectedFrom() != null) {
-            m.put("affectedFrom", FamilyItems.s(b.affectedFrom().toString()));
-            m.put("affectedTo", FamilyItems.s(b.affectedTo().toString()));
+    static Map<String, AttributeValue> header(String coachId, ChangeBatch batch, String planStatus) {
+        Map<String, AttributeValue> item = new HashMap<>(FamilyItems.key("COACH#" + coachId, batch.key()));
+        item.put("batchId", FamilyItems.s(batch.batchId()));
+        item.put("createdAt", FamilyItems.s(batch.createdAt().toString()));
+        item.put("batchSource", FamilyItems.s(batch.batchSource().name()));
+        item.put("cancelledBy", FamilyItems.s(batch.cancelledBy().name()));
+        item.put("actedBy", FamilyItems.s(batch.actedBy()));
+        if (batch.affectedFrom() != null) {
+            item.put("affectedFrom", FamilyItems.s(batch.affectedFrom().toString()));
+            item.put("affectedTo", FamilyItems.s(batch.affectedTo().toString()));
         }
-        m.put("lessonCount", n(b.lessonCount()));
-        m.put("clientCount", n(b.clientCount()));
-        m.put("planStatus", FamilyItems.s(planStatus));
-        m.put("executionStatus", FamilyItems.s(b.executionStatus().name()));
-        if (!b.notes().isEmpty()) {
+        item.put("lessonCount", n(batch.lessonCount()));
+        item.put("clientCount", n(batch.clientCount()));
+        item.put("planStatus", FamilyItems.s(planStatus));
+        item.put("executionStatus", FamilyItems.s(batch.executionStatus().name()));
+        if (!batch.notes().isEmpty()) {
             Map<String, AttributeValue> notes = new HashMap<>();
-            b.notes().forEach((k, v) -> notes.put(k, FamilyItems.s(v)));
-            m.put("notes", AttributeValue.fromM(notes));
+            batch.notes().forEach((name, note) -> notes.put(name, FamilyItems.s(note)));
+            item.put("notes", AttributeValue.fromM(notes));
         }
-        return m;
+        return item;
     }
 
-    static ChangeBatch batch(Map<String, AttributeValue> m) {
-        return new ChangeBatch(FamilyItems.str(m, "batchId"), Instant.parse(FamilyItems.str(m, "createdAt")),
-                ChangeBatch.Source.valueOf(FamilyItems.str(m, "batchSource")), ChangeBatch.By.valueOf(FamilyItems.str(m, "cancelledBy")),
-                FamilyItems.str(m, "actedBy"),
-                m.containsKey("affectedFrom") ? LocalDate.parse(FamilyItems.str(m, "affectedFrom")) : null,
-                m.containsKey("affectedTo") ? LocalDate.parse(FamilyItems.str(m, "affectedTo")) : null,
-                i(m, "lessonCount"), i(m, "clientCount"), ChangeBatch.Execution.valueOf(FamilyItems.str(m, "executionStatus")),
-                notes(m));
+    static ChangeBatch batch(Map<String, AttributeValue> item) {
+        return new ChangeBatch(FamilyItems.str(item, "batchId"), Instant.parse(FamilyItems.str(item, "createdAt")),
+                ChangeBatch.Source.valueOf(FamilyItems.str(item, "batchSource")), ChangeBatch.By.valueOf(FamilyItems.str(item, "cancelledBy")),
+                FamilyItems.str(item, "actedBy"),
+                item.containsKey("affectedFrom") ? LocalDate.parse(FamilyItems.str(item, "affectedFrom")) : null,
+                item.containsKey("affectedTo") ? LocalDate.parse(FamilyItems.str(item, "affectedTo")) : null,
+                i(item, "lessonCount"), i(item, "clientCount"),
+                ChangeBatch.Execution.valueOf(FamilyItems.str(item, "executionStatus")),
+                notes(item));
     }
 
-    private static Map<String, String> notes(Map<String, AttributeValue> m) {
-        if (!m.containsKey("notes") || m.get("notes").m() == null) {
+    private static Map<String, String> notes(Map<String, AttributeValue> item) {
+        if (!item.containsKey("notes") || item.get("notes").m() == null) {
             return Map.of();
         }
         Map<String, String> out = new HashMap<>();
-        m.get("notes").m().forEach((k, v) -> out.put(k, v.s()));
+        item.get("notes").m().forEach((name, note) -> out.put(name, note.s()));
         return out;
     }
 
-    static Map<String, AttributeValue> line(String coachId, CancellationLine l) {
-        Map<String, AttributeValue> m = new HashMap<>(FamilyItems.key("COACH#" + coachId, l.key()));
-        m.put("batchId", FamilyItems.s(l.batchId()));
-        m.put("batchStamp", FamilyItems.s(l.batchStamp()));
-        m.put("seatKey", FamilyItems.s(l.seatKey()));
-        m.put("lessonDate", FamilyItems.s(l.lessonDate().toString()));
-        m.put("startTime", FamilyItems.s(l.startTime().toString()));
-        m.put("durationMinutes", n(l.durationMinutes()));
-        m.put("priceMinor", n(l.priceMinor()));
-        m.put("currency", FamilyItems.s(l.currency()));
-        m.put("studentId", FamilyItems.s(l.studentId()));
-        m.put("studentName", FamilyItems.s(l.studentName()));
-        m.put("clientId", FamilyItems.s(l.clientId()));
-        m.put("cancelledBy", FamilyItems.s(l.cancelledBy().name()));
-        m.put("cancelledAt", FamilyItems.s(l.cancelledAt().toString()));
-        m.put("noticeHours", n(l.noticeHours()));
-        m.put("executionStatus", FamilyItems.s(l.executionStatus().name()));
-        return m;
+    static Map<String, AttributeValue> line(String coachId, CancellationLine line) {
+        Map<String, AttributeValue> item = new HashMap<>(FamilyItems.key("COACH#" + coachId, line.key()));
+        item.put("batchId", FamilyItems.s(line.batchId()));
+        item.put("batchStamp", FamilyItems.s(line.batchStamp()));
+        item.put("seatKey", FamilyItems.s(line.seatKey()));
+        item.put("lessonDate", FamilyItems.s(line.lessonDate().toString()));
+        item.put("startTime", FamilyItems.s(line.startTime().toString()));
+        item.put("durationMinutes", n(line.durationMinutes()));
+        item.put("priceMinor", n(line.priceMinor()));
+        item.put("currency", FamilyItems.s(line.currency()));
+        item.put("studentId", FamilyItems.s(line.studentId()));
+        item.put("studentName", FamilyItems.s(line.studentName()));
+        item.put("clientId", FamilyItems.s(line.clientId()));
+        item.put("cancelledBy", FamilyItems.s(line.cancelledBy().name()));
+        item.put("cancelledAt", FamilyItems.s(line.cancelledAt().toString()));
+        item.put("noticeHours", n(line.noticeHours()));
+        item.put("executionStatus", FamilyItems.s(line.executionStatus().name()));
+        return item;
     }
 
-    static CancellationLine lineFrom(Map<String, AttributeValue> m) {
-        return new CancellationLine(FamilyItems.str(m, "batchId"), FamilyItems.str(m, "batchStamp"), FamilyItems.str(m, "seatKey"),
-                LocalDate.parse(FamilyItems.str(m, "lessonDate")), LocalTime.parse(FamilyItems.str(m, "startTime")),
-                i(m, "durationMinutes"), i(m, "priceMinor"), FamilyItems.str(m, "currency"), FamilyItems.str(m, "studentId"),
-                FamilyItems.str(m, "studentName"), FamilyItems.str(m, "clientId"), ChangeBatch.By.valueOf(FamilyItems.str(m, "cancelledBy")),
-                Instant.parse(FamilyItems.str(m, "cancelledAt")), Long.parseLong(m.get("noticeHours").n()),
-                ChangeBatch.Execution.valueOf(FamilyItems.str(m, "executionStatus")));
+    static CancellationLine lineFrom(Map<String, AttributeValue> item) {
+        return new CancellationLine(FamilyItems.str(item, "batchId"), FamilyItems.str(item, "batchStamp"), FamilyItems.str(item, "seatKey"),
+                LocalDate.parse(FamilyItems.str(item, "lessonDate")), LocalTime.parse(FamilyItems.str(item, "startTime")),
+                i(item, "durationMinutes"), i(item, "priceMinor"), FamilyItems.str(item, "currency"),
+                FamilyItems.str(item, "studentId"), FamilyItems.str(item, "studentName"), FamilyItems.str(item, "clientId"),
+                ChangeBatch.By.valueOf(FamilyItems.str(item, "cancelledBy")),
+                Instant.parse(FamilyItems.str(item, "cancelledAt")), Long.parseLong(item.get("noticeHours").n()),
+                ChangeBatch.Execution.valueOf(FamilyItems.str(item, "executionStatus")));
     }
 
-    static Map<String, AttributeValue> reprice(String coachId, RepriceLine l) {
-        Map<String, AttributeValue> m = new HashMap<>(FamilyItems.key("COACH#" + coachId, l.key()));
-        m.put("batchId", FamilyItems.s(l.batchId()));
-        m.put("batchStamp", FamilyItems.s(l.batchStamp()));
-        m.put("seatKey", FamilyItems.s(l.seatKey()));
-        m.put("lessonDate", FamilyItems.s(l.lessonDate().toString()));
-        m.put("startTime", FamilyItems.s(l.startTime().toString()));
-        m.put("studentId", FamilyItems.s(l.studentId()));
-        m.put("studentName", FamilyItems.s(l.studentName()));
-        m.put("clientId", FamilyItems.s(l.clientId()));
-        m.put("oldPriceMinor", n(l.oldPriceMinor()));
-        m.put("newPriceMinor", n(l.newPriceMinor()));
-        m.put("currency", FamilyItems.s(l.currency()));
-        m.put("direction", FamilyItems.s(l.direction()));
-        m.put("executionStatus", FamilyItems.s(l.executionStatus().name()));
-        return m;
+    static Map<String, AttributeValue> reprice(String coachId, RepriceLine reprice) {
+        Map<String, AttributeValue> item = new HashMap<>(FamilyItems.key("COACH#" + coachId, reprice.key()));
+        item.put("batchId", FamilyItems.s(reprice.batchId()));
+        item.put("batchStamp", FamilyItems.s(reprice.batchStamp()));
+        item.put("seatKey", FamilyItems.s(reprice.seatKey()));
+        item.put("lessonDate", FamilyItems.s(reprice.lessonDate().toString()));
+        item.put("startTime", FamilyItems.s(reprice.startTime().toString()));
+        item.put("studentId", FamilyItems.s(reprice.studentId()));
+        item.put("studentName", FamilyItems.s(reprice.studentName()));
+        item.put("clientId", FamilyItems.s(reprice.clientId()));
+        item.put("oldPriceMinor", n(reprice.oldPriceMinor()));
+        item.put("newPriceMinor", n(reprice.newPriceMinor()));
+        item.put("currency", FamilyItems.s(reprice.currency()));
+        item.put("direction", FamilyItems.s(reprice.direction()));
+        item.put("executionStatus", FamilyItems.s(reprice.executionStatus().name()));
+        return item;
     }
 
-    static RepriceLine repriceFrom(Map<String, AttributeValue> m) {
-        return new RepriceLine(FamilyItems.str(m, "batchId"), FamilyItems.str(m, "batchStamp"), FamilyItems.str(m, "seatKey"),
-                LocalDate.parse(FamilyItems.str(m, "lessonDate")), LocalTime.parse(FamilyItems.str(m, "startTime")),
-                FamilyItems.str(m, "studentId"), FamilyItems.str(m, "studentName"), FamilyItems.str(m, "clientId"),
-                i(m, "oldPriceMinor"), i(m, "newPriceMinor"), FamilyItems.str(m, "currency"),
-                ChangeBatch.Execution.valueOf(FamilyItems.str(m, "executionStatus")));
+    static RepriceLine repriceFrom(Map<String, AttributeValue> item) {
+        return new RepriceLine(FamilyItems.str(item, "batchId"), FamilyItems.str(item, "batchStamp"), FamilyItems.str(item, "seatKey"),
+                LocalDate.parse(FamilyItems.str(item, "lessonDate")), LocalTime.parse(FamilyItems.str(item, "startTime")),
+                FamilyItems.str(item, "studentId"), FamilyItems.str(item, "studentName"), FamilyItems.str(item, "clientId"),
+                i(item, "oldPriceMinor"), i(item, "newPriceMinor"), FamilyItems.str(item, "currency"),
+                ChangeBatch.Execution.valueOf(FamilyItems.str(item, "executionStatus")));
     }
 
-    private static AttributeValue n(long v) {
-        return AttributeValue.fromN(Long.toString(v));
+    private static AttributeValue n(long value) {
+        return AttributeValue.fromN(Long.toString(value));
     }
 
-    private static int i(Map<String, AttributeValue> m, String k) {
-        return Integer.parseInt(m.get(k).n());
+    private static int i(Map<String, AttributeValue> item, String name) {
+        return Integer.parseInt(item.get(name).n());
     }
 }

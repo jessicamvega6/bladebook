@@ -36,10 +36,10 @@ public class FinancialController {
         return DownloadDto.of(finances.download(CurrentCoach.of(jwt), year(year)));
     }
 
-    private static int year(String s) {
+    private static int year(String text) {
         try {
-            return Integer.parseInt(s);
-        } catch (NumberFormatException e) {
+            return Integer.parseInt(text);
+        } catch (NumberFormatException error) {
             throw DomainException.invalid("year", "Pick this year or last year.");
         }
     }

@@ -24,9 +24,9 @@ class AvailableTimeTest {
 
     @Test
     void aFreeTimeCanBePickedUntilItStarts() {
-        AvailableTime t = at(true, 5000, 0, List.of());
-        assertThat(t.canPick(Instant.parse("2026-11-16T11:59:59Z"))).isTrue();
-        assertThat(t.canPick(Instant.parse("2026-11-16T12:00:00Z"))).isFalse();
+        AvailableTime time = at(true, 5000, 0, List.of());
+        assertThat(time.canPick(Instant.parse("2026-11-16T11:59:59Z"))).isTrue();
+        assertThat(time.canPick(Instant.parse("2026-11-16T12:00:00Z"))).isFalse();
         assertThat(at(false, 5000, 1, List.of("x")).canPick(Instant.parse("2026-11-10T00:00:00Z"))).isFalse();
     }
 

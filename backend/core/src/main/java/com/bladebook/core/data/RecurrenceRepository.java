@@ -30,11 +30,11 @@ public final class RecurrenceRepository {
     }
 
     /** Writes the header only if there isn't one: after booking, and for the header repair. False if it was there. */
-    public boolean putIfMissing(ClientContext ctx, Recurrence r) {
+    public boolean putIfMissing(ClientContext ctx, Recurrence recurrence) {
         try {
-            clients.clientFor(ctx).putItem(b -> b.tableName(table).item(item(ctx, r)).conditionExpression("attribute_not_exists(SK)"));
+            clients.clientFor(ctx).putItem(request -> request.tableName(table).item(item(ctx, recurrence)).conditionExpression("attribute_not_exists(SK)"));
             return true;
-        } catch (ConditionalCheckFailedException e) {
+        } catch (ConditionalCheckFailedException error) {
             return false;
         }
     }
@@ -56,26 +56,27 @@ public final class RecurrenceRepository {
                             ":stale", FamilyItems.s(abandonedBefore.toString()), ":id", FamilyItems.s(changeId),
                             ":now", FamilyItems.s(now.toString()))).build());
             return true;
-        } catch (ConditionalCheckFailedException e) {
+        } catch (ConditionalCheckFailedException error) {
             return false;
         }
     }
 
     /** The change's result (the new end date, interval or status), with the claim removed: only while it's still this change's. */
-    public boolean save(ClientContext ctx, Recurrence r, String changeId) {
+    public boolean save(ClientContext ctx, Recurrence recurrence, String changeId) {
         try {
-            clients.clientFor(ctx).putItem(b -> b.tableName(table).item(item(ctx, r)).conditionExpression("changingId = :id")
+            clients.clientFor(ctx).putItem(request -> request.tableName(table).item(item(ctx, recurrence))
+                    .conditionExpression("changingId = :id")
                     .expressionAttributeValues(Map.of(":id", FamilyItems.s(changeId))));
             return true;
-        } catch (ConditionalCheckFailedException e) {
+        } catch (ConditionalCheckFailedException error) {
             return false;
         }
     }
 
     /** A change that couldn't finish lets go of the header, as it was. */
-    public void release(ClientContext ctx, Recurrence r, String changeId) {
+    public void release(ClientContext ctx, Recurrence recurrence, String changeId) {
         try {
-            clients.clientFor(ctx).updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key(ctx.partitionKey(), r.key()))
+            clients.clientFor(ctx).updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key(ctx.partitionKey(), recurrence.key()))
                     .conditionExpression("changingId = :id").updateExpression("REMOVE changingId, changingSince")
                     .expressionAttributeValues(Map.of(":id", FamilyItems.s(changeId))).build());
         } catch (ConditionalCheckFailedException gone) {
@@ -87,35 +88,37 @@ public final class RecurrenceRepository {
         List<Recurrence> out = new ArrayList<>();
         Map<String, AttributeValue> start = null;
         do {
-            QueryResponse r = clients.clientFor(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
+            QueryResponse response = clients.clientFor(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND begins_with(SK, :p)")
                     .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()), ":p", FamilyItems.s("RECURRENCE#")))
                     .exclusiveStartKey(start).build());
-            r.items().forEach(m -> out.add(from(m)));
-            start = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            response.items().forEach(item -> out.add(from(item)));
+            start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
         return out;
     }
 
-    private static Map<String, AttributeValue> item(ClientContext ctx, Recurrence r) {
-        Map<String, AttributeValue> m = new HashMap<>(FamilyItems.key(ctx.partitionKey(), r.key()));
-        m.put("coachId", FamilyItems.s(r.coachId()));
-        m.put("recurrenceId", FamilyItems.s(r.recurrenceId()));
-        m.put("studentId", FamilyItems.s(r.studentId()));
-        m.put("clientId", FamilyItems.s(r.clientId()));
-        m.put("weekday", FamilyItems.s(r.weekday().name()));
-        m.put("startTime", FamilyItems.s(r.startTime().toString()));
-        m.put("intervalWeeks", AttributeValue.fromN(Integer.toString(r.intervalWeeks())));
-        m.put("endDate", FamilyItems.s(r.endDate().toString()));
-        m.put("startedOn", FamilyItems.s(r.startedOn().toString()));
-        m.put("recurrenceStatus", FamilyItems.s(r.status().name()));
-        return m;
+    private static Map<String, AttributeValue> item(ClientContext ctx, Recurrence recurrence) {
+        Map<String, AttributeValue> item = new HashMap<>(FamilyItems.key(ctx.partitionKey(), recurrence.key()));
+        item.put("coachId", FamilyItems.s(recurrence.coachId()));
+        item.put("recurrenceId", FamilyItems.s(recurrence.recurrenceId()));
+        item.put("studentId", FamilyItems.s(recurrence.studentId()));
+        item.put("clientId", FamilyItems.s(recurrence.clientId()));
+        item.put("weekday", FamilyItems.s(recurrence.weekday().name()));
+        item.put("startTime", FamilyItems.s(recurrence.startTime().toString()));
+        item.put("intervalWeeks", AttributeValue.fromN(Integer.toString(recurrence.intervalWeeks())));
+        item.put("endDate", FamilyItems.s(recurrence.endDate().toString()));
+        item.put("startedOn", FamilyItems.s(recurrence.startedOn().toString()));
+        item.put("recurrenceStatus", FamilyItems.s(recurrence.status().name()));
+        return item;
     }
 
-    private static Recurrence from(Map<String, AttributeValue> m) {
-        return new Recurrence(FamilyItems.str(m, "coachId"), FamilyItems.str(m, "recurrenceId"), FamilyItems.str(m, "studentId"),
-                FamilyItems.str(m, "clientId"), DayOfWeek.valueOf(FamilyItems.str(m, "weekday")), LocalTime.parse(FamilyItems.str(m, "startTime")),
-                Integer.parseInt(m.get("intervalWeeks").n()), LocalDate.parse(FamilyItems.str(m, "endDate")),
-                LocalDate.parse(FamilyItems.str(m, "startedOn")), Recurrence.Status.valueOf(FamilyItems.str(m, "recurrenceStatus")));
+    private static Recurrence from(Map<String, AttributeValue> item) {
+        return new Recurrence(FamilyItems.str(item, "coachId"), FamilyItems.str(item, "recurrenceId"),
+                FamilyItems.str(item, "studentId"), FamilyItems.str(item, "clientId"),
+                DayOfWeek.valueOf(FamilyItems.str(item, "weekday")), LocalTime.parse(FamilyItems.str(item, "startTime")),
+                Integer.parseInt(item.get("intervalWeeks").n()), LocalDate.parse(FamilyItems.str(item, "endDate")),
+                LocalDate.parse(FamilyItems.str(item, "startedOn")),
+                Recurrence.Status.valueOf(FamilyItems.str(item, "recurrenceStatus")));
     }
 }

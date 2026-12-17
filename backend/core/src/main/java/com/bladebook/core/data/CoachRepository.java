@@ -78,22 +78,22 @@ public final class CoachRepository {
      * @throws DomainException CONFLICT if the coach already has a profile
      * @throws CodeTakenException if another coach has the code
      */
-    public void create(AccessContext ctx, CoachProfile p) {
-        mustBeCaller(ctx, p);
-        Put profile = Put.builder().tableName(table).item(toItem(p))
+    public void create(AccessContext ctx, CoachProfile coachProfile) {
+        mustBeCaller(ctx, coachProfile);
+        Put profile = Put.builder().tableName(table).item(toItem(coachProfile))
                 .conditionExpression("attribute_not_exists(PK)").build();
-        if (!p.codeWorks()) {
+        if (!coachProfile.codeWorks()) {
             try {
                 clients.clientFor(ctx).putItem(PutItemRequest.builder().tableName(table).item(profile.item())
                         .conditionExpression(profile.conditionExpression()).build());
-            } catch (ConditionalCheckFailedException e) {
+            } catch (ConditionalCheckFailedException error) {
                 throw DomainException.conflict("Your account is already set up.");
             }
             return;
         }
         transact(ctx, List.of(
                 TransactWriteItem.builder().put(profile).build(),
-                TransactWriteItem.builder().put(putCode(p.coachCode(), p)).build()),
+                TransactWriteItem.builder().put(putCode(coachProfile.coachCode(), coachProfile)).build()),
                 DomainException.conflict("Your account is already set up."), 1);
     }
 
@@ -101,15 +101,15 @@ public final class CoachRepository {
      * Names, phone and time zone. A rename keeps the {@code CODE#} item's name in step. Clearing the phone also stops
      * showing it to families: it's shown only while there is one.
      */
-    public void updateDetails(AccessContext ctx, CoachProfile p) {
-        mustBeCaller(ctx, p);
+    public void updateDetails(AccessContext ctx, CoachProfile coachProfile) {
+        mustBeCaller(ctx, coachProfile);
         Map<String, AttributeValue> values = new HashMap<>();
-        values.put(":f", s(p.firstName()));
-        values.put(":l", s(p.lastName()));
-        values.put(":tz", s(p.coachTimezone()));
+        values.put(":f", s(coachProfile.firstName()));
+        values.put(":l", s(coachProfile.lastName()));
+        values.put(":tz", s(coachProfile.coachTimezone()));
         String expr = "SET firstName = :f, lastName = :l, coachTimezone = :tz";
-        if (p.phone() != null) {
-            values.put(":ph", s(p.phone()));
+        if (coachProfile.phone() != null) {
+            values.put(":ph", s(coachProfile.phone()));
             expr += ", phone = :ph";
         } else {
             values.put(":off", AttributeValue.fromBool(false));
@@ -119,11 +119,11 @@ public final class CoachRepository {
         writes.add(TransactWriteItem.builder().update(Update.builder().tableName(table).key(profileKey(ctx))
                 .conditionExpression("attribute_exists(PK)")
                 .updateExpression(expr).expressionAttributeValues(values).build()).build());
-        if (p.codeWorks()) {
-            writes.add(TransactWriteItem.builder().update(Update.builder().tableName(table).key(codeKey(p.coachCode()))
+        if (coachProfile.codeWorks()) {
+            writes.add(TransactWriteItem.builder().update(Update.builder().tableName(table).key(codeKey(coachProfile.coachCode()))
                     .conditionExpression("coachId = :id")
                     .updateExpression("SET coachFirstName = :f, coachLastName = :l")
-                    .expressionAttributeValues(Map.of(":f", s(p.firstName()), ":l", s(p.lastName()),
+                    .expressionAttributeValues(Map.of(":f", s(coachProfile.firstName()), ":l", s(coachProfile.lastName()),
                             ":id", s(ctx.coachId())))
                     .build()).build());
         }
@@ -154,20 +154,20 @@ public final class CoachRepository {
         } else {
             remove.add("paymentInstructions");
         }
-        int i = 0;
-        for (Type t : Type.values()) {
-            values.put(":on" + i, AttributeValue.fromBool(payments.isOn(t)));
-            set.add(t.switchField() + " = :on" + i);
-            if (t.hasHandle()) {
-                Optional<String> h = payments.handle(t);
-                if (h.isPresent()) {
-                    values.put(":h" + i, s(h.get()));
-                    set.add(t.handleField() + " = :h" + i);
+        int typeIndex = 0;
+        for (Type type : Type.values()) {
+            values.put(":on" + typeIndex, AttributeValue.fromBool(payments.isOn(type)));
+            set.add(type.switchField() + " = :on" + typeIndex);
+            if (type.hasHandle()) {
+                Optional<String> handle = payments.handle(type);
+                if (handle.isPresent()) {
+                    values.put(":h" + typeIndex, s(handle.get()));
+                    set.add(type.handleField() + " = :h" + typeIndex);
                 } else {
-                    remove.add(t.handleField());
+                    remove.add(type.handleField());
                 }
             }
-            i++;
+            typeIndex++;
         }
         String expr = "SET " + String.join(", ", set) + (remove.isEmpty() ? "" : " REMOVE " + String.join(", ", remove));
         transact(ctx, List.of(TransactWriteItem.builder().update(Update.builder().tableName(table).key(profileKey(ctx))
@@ -271,29 +271,29 @@ public final class CoachRepository {
     private void transact(AccessContext ctx, List<TransactWriteItem> writes, DomainException otherwise, int codeIndex) {
         try {
             clients.clientFor(ctx).transactWriteItems(TransactWriteItemsRequest.builder().transactItems(writes).build());
-        } catch (TransactionCanceledException e) {
-            List<CancellationReason> reasons = e.cancellationReasons();
-            for (int i = 0; i < reasons.size(); i++) {
-                if (!"ConditionalCheckFailed".equals(reasons.get(i).code())) {
+        } catch (TransactionCanceledException error) {
+            List<CancellationReason> reasons = error.cancellationReasons();
+            for (int index = 0; index < reasons.size(); index++) {
+                if (!"ConditionalCheckFailed".equals(reasons.get(index).code())) {
                     continue;
                 }
                 // the first failed condition decides: the profile's own (index 0) comes first
-                throw i == codeIndex ? new CodeTakenException() : otherwise;
+                throw index == codeIndex ? new CodeTakenException() : otherwise;
             }
-            throw e;
+            throw error;
         }
     }
 
-    private Put putCode(CoachCode code, CoachProfile p) {
+    private Put putCode(CoachCode code, CoachProfile coachProfile) {
         Map<String, AttributeValue> item = new HashMap<>(codeKey(code));
-        item.put("coachId", s(p.coachId()));
-        item.put("coachFirstName", s(p.firstName()));
-        item.put("coachLastName", s(p.lastName()));
+        item.put("coachId", s(coachProfile.coachId()));
+        item.put("coachFirstName", s(coachProfile.firstName()));
+        item.put("coachLastName", s(coachProfile.lastName()));
         return Put.builder().tableName(table).item(item).conditionExpression("attribute_not_exists(PK)").build();
     }
 
-    private static void mustBeCaller(AccessContext ctx, CoachProfile p) {
-        if (!ctx.coachId().equals(p.coachId())) {
+    private static void mustBeCaller(AccessContext ctx, CoachProfile coachProfile) {
+        if (!ctx.coachId().equals(coachProfile.coachId())) {
             throw new IllegalArgumentException("profile does not belong to the caller");
         }
     }
@@ -306,87 +306,87 @@ public final class CoachRepository {
         return Map.of("PK", s("CODE#" + code.value()), "SK", s("CODE"));
     }
 
-    private static AttributeValue s(String v) {
-        return AttributeValue.fromS(v);
+    private static AttributeValue s(String value) {
+        return AttributeValue.fromS(value);
     }
 
-    static Map<String, AttributeValue> toItem(CoachProfile p) {
-        Map<String, AttributeValue> m = new HashMap<>();
-        m.put("PK", s("COACH#" + p.coachId()));
-        m.put("SK", s(PROFILE));
-        m.put("firstName", s(p.firstName()));
-        m.put("lastName", s(p.lastName()));
-        m.put("loginEmail", s(p.loginEmail()));
-        putIf(m, "businessEmail", p.businessEmail());
-        if (!p.confirmedBusinessEmails().isEmpty()) {
-            m.put("confirmedBusinessEmails", confirmedValue(p));
+    static Map<String, AttributeValue> toItem(CoachProfile coachProfile) {
+        Map<String, AttributeValue> item = new HashMap<>();
+        item.put("PK", s("COACH#" + coachProfile.coachId()));
+        item.put("SK", s(PROFILE));
+        item.put("firstName", s(coachProfile.firstName()));
+        item.put("lastName", s(coachProfile.lastName()));
+        item.put("loginEmail", s(coachProfile.loginEmail()));
+        putIf(item, "businessEmail", coachProfile.businessEmail());
+        if (!coachProfile.confirmedBusinessEmails().isEmpty()) {
+            item.put("confirmedBusinessEmails", confirmedValue(coachProfile));
         }
-        if (!p.pendingBusinessEmails().isEmpty()) {
-            m.put("pendingBusinessEmails", pendingValue(p));
+        if (!coachProfile.pendingBusinessEmails().isEmpty()) {
+            item.put("pendingBusinessEmails", pendingValue(coachProfile));
         }
-        if (p.businessEmailsVersion() > 0) {
-            m.put("businessEmailsVersion", AttributeValue.fromN(Long.toString(p.businessEmailsVersion())));
+        if (coachProfile.businessEmailsVersion() > 0) {
+            item.put("businessEmailsVersion", AttributeValue.fromN(Long.toString(coachProfile.businessEmailsVersion())));
         }
-        putIf(m, "phone", p.phone());
-        m.put("coachTimezone", s(p.coachTimezone()));
-        m.put("currency", s(p.currency().name()));
-        m.put("requiredNoticeHours", AttributeValue.fromN(Integer.toString(p.requiredNoticeHours())));
-        m.put("coachCode", s(p.coachCode().value()));
-        putIf(m, "paymentInstructions", p.paymentInstructions());
-        for (Type t : Type.values()) {
-            m.put(t.switchField(), AttributeValue.fromBool(p.payments().isOn(t)));
-            if (t.hasHandle()) {
-                p.payments().handle(t).ifPresent(h -> m.put(t.handleField(), s(h)));
+        putIf(item, "phone", coachProfile.phone());
+        item.put("coachTimezone", s(coachProfile.coachTimezone()));
+        item.put("currency", s(coachProfile.currency().name()));
+        item.put("requiredNoticeHours", AttributeValue.fromN(Integer.toString(coachProfile.requiredNoticeHours())));
+        item.put("coachCode", s(coachProfile.coachCode().value()));
+        putIf(item, "paymentInstructions", coachProfile.paymentInstructions());
+        for (Type type : Type.values()) {
+            item.put(type.switchField(), AttributeValue.fromBool(coachProfile.payments().isOn(type)));
+            if (type.hasHandle()) {
+                coachProfile.payments().handle(type).ifPresent(handle -> item.put(type.handleField(), s(handle)));
             }
         }
-        m.put("displayPhoneToClients", AttributeValue.fromBool(p.displayPhoneToClients()));
-        m.put("displayEmailToClients", AttributeValue.fromBool(p.displayEmailToClients()));
-        m.put("smsCancellationAlerts", AttributeValue.fromBool(p.smsCancellationAlerts()));
-        return m;
+        item.put("displayPhoneToClients", AttributeValue.fromBool(coachProfile.displayPhoneToClients()));
+        item.put("displayEmailToClients", AttributeValue.fromBool(coachProfile.displayEmailToClients()));
+        item.put("smsCancellationAlerts", AttributeValue.fromBool(coachProfile.smsCancellationAlerts()));
+        return item;
     }
 
-    static CoachProfile fromItem(Map<String, AttributeValue> m) {
+    static CoachProfile fromItem(Map<String, AttributeValue> item) {
         Set<Type> on = EnumSet.noneOf(Type.class);
         Map<Type, String> handles = new EnumMap<>(Type.class);
-        for (Type t : Type.values()) {
-            if (bool(m, t.switchField())) {
-                on.add(t);
+        for (Type type : Type.values()) {
+            if (bool(item, type.switchField())) {
+                on.add(type);
             }
-            if (t.hasHandle() && m.containsKey(t.handleField())) {
-                handles.put(t, m.get(t.handleField()).s());
+            if (type.hasHandle() && item.containsKey(type.handleField())) {
+                handles.put(type, item.get(type.handleField()).s());
             }
         }
         return CoachProfile.builder()
-                .coachId(m.get("PK").s().substring("COACH#".length()))
-                .firstName(str(m, "firstName"))
-                .lastName(str(m, "lastName"))
-                .loginEmail(str(m, "loginEmail"))
-                .businessEmail(str(m, "businessEmail"))
-                .confirmedBusinessEmails(m.containsKey("confirmedBusinessEmails")
-                        ? m.get("confirmedBusinessEmails").l().stream().map(AttributeValue::s).toList() : List.of())
-                .pendingBusinessEmails(pendingFrom(m))
-                .businessEmailsVersion(m.containsKey("businessEmailsVersion") ? Long.parseLong(m.get("businessEmailsVersion").n()) : 0)
-                .phone(str(m, "phone"))
-                .coachTimezone(str(m, "coachTimezone"))
-                .currency(CoachProfile.Currency.valueOf(str(m, "currency")))
-                .requiredNoticeHours(Integer.parseInt(m.get("requiredNoticeHours").n()))
-                .coachCode(CoachCode.parse(str(m, "coachCode")))
-                .paymentInstructions(str(m, "paymentInstructions"))
+                .coachId(item.get("PK").s().substring("COACH#".length()))
+                .firstName(str(item, "firstName"))
+                .lastName(str(item, "lastName"))
+                .loginEmail(str(item, "loginEmail"))
+                .businessEmail(str(item, "businessEmail"))
+                .confirmedBusinessEmails(item.containsKey("confirmedBusinessEmails")
+                        ? item.get("confirmedBusinessEmails").l().stream().map(AttributeValue::s).toList() : List.of())
+                .pendingBusinessEmails(pendingFrom(item))
+                .businessEmailsVersion(item.containsKey("businessEmailsVersion") ? Long.parseLong(item.get("businessEmailsVersion").n()) : 0)
+                .phone(str(item, "phone"))
+                .coachTimezone(str(item, "coachTimezone"))
+                .currency(CoachProfile.Currency.valueOf(str(item, "currency")))
+                .requiredNoticeHours(Integer.parseInt(item.get("requiredNoticeHours").n()))
+                .coachCode(CoachCode.parse(str(item, "coachCode")))
+                .paymentInstructions(str(item, "paymentInstructions"))
                 .payments(PaymentTypes.of(on, handles))
-                .displayPhoneToClients(bool(m, "displayPhoneToClients"))
-                .displayEmailToClients(bool(m, "displayEmailToClients"))
-                .smsCancellationAlerts(bool(m, "smsCancellationAlerts"))
+                .displayPhoneToClients(bool(item, "displayPhoneToClients"))
+                .displayEmailToClients(bool(item, "displayEmailToClients"))
+                .smsCancellationAlerts(bool(item, "smsCancellationAlerts"))
                 .build();
     }
 
-    private static AttributeValue confirmedValue(CoachProfile p) {
-        return AttributeValue.fromL(p.confirmedBusinessEmails().stream().map(CoachRepository::s).toList());
+    private static AttributeValue confirmedValue(CoachProfile coachProfile) {
+        return AttributeValue.fromL(coachProfile.confirmedBusinessEmails().stream().map(CoachRepository::s).toList());
     }
 
     /** address → {tokenHash, expiresAt}. An address from Batch 1's stand-in has no token: only its expiry is written. */
-    private static AttributeValue pendingValue(CoachProfile p) {
+    private static AttributeValue pendingValue(CoachProfile coachProfile) {
         Map<String, AttributeValue> out = new HashMap<>();
-        p.pendingBusinessEmails().forEach((address, link) -> {
+        coachProfile.pendingBusinessEmails().forEach((address, link) -> {
             Map<String, AttributeValue> entry = new HashMap<>();
             if (link.tokenHash() != null) {
                 entry.put("tokenHash", s(link.tokenHash()));
@@ -397,32 +397,32 @@ public final class CoachRepository {
         return AttributeValue.fromM(out);
     }
 
-    private static Map<String, BusinessEmails.Link> pendingFrom(Map<String, AttributeValue> m) {
+    private static Map<String, BusinessEmails.Link> pendingFrom(Map<String, AttributeValue> item) {
         Map<String, BusinessEmails.Link> out = new LinkedHashMap<>();
-        if (m.containsKey("pendingBusinessEmails")) {
-            m.get("pendingBusinessEmails").m().forEach((address, v) -> out.put(address,
-                    new BusinessEmails.Link(str(v.m(), "tokenHash"), Instant.parse(v.m().get("expiresAt").s()))));
+        if (item.containsKey("pendingBusinessEmails")) {
+            item.get("pendingBusinessEmails").m().forEach((address, stored) -> out.put(address,
+                    new BusinessEmails.Link(str(stored.m(), "tokenHash"), Instant.parse(stored.m().get("expiresAt").s()))));
         }
-        String legacy = str(m, "pendingBusinessEmail"); // Batch 1's stand-in: no link was ever sent
+        String legacy = str(item, "pendingBusinessEmail"); // Batch 1's stand-in: no link was ever sent
         if (legacy != null && !out.containsKey(legacy)) {
             out.put(legacy, BusinessEmails.Link.none());
         }
         return out;
     }
 
-    private static void putIf(Map<String, AttributeValue> m, String k, String v) {
-        if (v != null) {
-            m.put(k, s(v));
+    private static void putIf(Map<String, AttributeValue> item, String name, String value) {
+        if (value != null) {
+            item.put(name, s(value));
         }
     }
 
-    private static String str(Map<String, AttributeValue> m, String k) {
-        AttributeValue v = m.get(k);
-        return v == null ? null : v.s();
+    private static String str(Map<String, AttributeValue> item, String name) {
+        AttributeValue value = item.get(name);
+        return value == null ? null : value.s();
     }
 
-    private static boolean bool(Map<String, AttributeValue> m, String k) {
-        AttributeValue v = m.get(k);
-        return v != null && Boolean.TRUE.equals(v.bool());
+    private static boolean bool(Map<String, AttributeValue> item, String name) {
+        AttributeValue value = item.get(name);
+        return value != null && Boolean.TRUE.equals(value.bool());
     }
 }

@@ -19,14 +19,14 @@ class SlotsTest {
     @TestFactory
     Stream<DynamicTest> sharedCases() {
         return StreamSupport.stream(ScheduleCases.section("slotExpansion").spliterator(), false)
-                .map(c -> DynamicTest.dynamicTest(c.get("name").asString(), () -> {
+                .map(testCase -> DynamicTest.dynamicTest(testCase.get("name").asString(), () -> {
                     List<LocalTime> slots = Slots.expand(
-                            ScheduleCases.time(c.get("startTime")),
-                            ScheduleCases.time(c.get("endTime")),
-                            ScheduleCases.integer(c.get("lessonMinutes")));
+                            ScheduleCases.time(testCase.get("startTime")),
+                            ScheduleCases.time(testCase.get("endTime")),
+                            ScheduleCases.integer(testCase.get("lessonMinutes")));
                     List<String> shown = new ArrayList<>();
-                    slots.forEach(t -> shown.add(t.toString()));
-                    assertThat(shown).containsExactlyElementsOf(ScheduleCases.strings(c.get("expect")));
+                    slots.forEach(slot -> shown.add(slot.toString()));
+                    assertThat(shown).containsExactlyElementsOf(ScheduleCases.strings(testCase.get("expect")));
                 }));
     }
 

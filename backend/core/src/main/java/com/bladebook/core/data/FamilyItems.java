@@ -62,57 +62,57 @@ final class FamilyItems {
 
     // ------------------------------------------------------------------ to items
 
-    static Map<String, AttributeValue> profileItem(FamilyProfile p) {
-        Map<String, AttributeValue> m = new HashMap<>(key("CLIENT#" + p.clientId(), PROFILE));
-        m.put("firstName", s(p.firstName()));
-        m.put("lastName", s(p.lastName()));
-        m.put("clientName", s(p.fullName()));
-        m.put("clientEmail", s(p.email()));
-        m.put("clientPhone", s(p.phone()));
-        m.put("clientRelationship", s(p.relationship().name()));
-        m.put("createdAt", s(p.createdAt().toString()));
-        return m;
+    static Map<String, AttributeValue> profileItem(FamilyProfile profile) {
+        Map<String, AttributeValue> item = new HashMap<>(key("CLIENT#" + profile.clientId(), PROFILE));
+        item.put("firstName", s(profile.firstName()));
+        item.put("lastName", s(profile.lastName()));
+        item.put("clientName", s(profile.fullName()));
+        item.put("clientEmail", s(profile.email()));
+        item.put("clientPhone", s(profile.phone()));
+        item.put("clientRelationship", s(profile.relationship().name()));
+        item.put("createdAt", s(profile.createdAt().toString()));
+        return item;
     }
 
-    static Map<String, AttributeValue> skaterItem(String clientId, ClientRelationship rel, Skater k) {
-        Map<String, AttributeValue> m = new HashMap<>(key("CLIENT#" + clientId, SKATER + k.studentId()));
-        m.put("studentId", s(k.studentId()));
-        m.put("studentName", s(k.name()));
-        m.put("isMinor", AttributeValue.fromBool(k.isMinor()));
-        m.put("clientRelationship", s(rel.name()));
-        m.put("skatingOrg", s(k.skatingOrg().name()));
-        m.put("registrationNumber", s(k.registrationNumber()));
-        return m;
+    static Map<String, AttributeValue> skaterItem(String clientId, ClientRelationship rel, Skater skater) {
+        Map<String, AttributeValue> item = new HashMap<>(key("CLIENT#" + clientId, SKATER + skater.studentId()));
+        item.put("studentId", s(skater.studentId()));
+        item.put("studentName", s(skater.name()));
+        item.put("isMinor", AttributeValue.fromBool(skater.isMinor()));
+        item.put("clientRelationship", s(rel.name()));
+        item.put("skatingOrg", s(skater.skatingOrg().name()));
+        item.put("registrationNumber", s(skater.registrationNumber()));
+        return item;
     }
 
-    static Map<String, AttributeValue> linkItem(StudentRecord r, CoachName coach) {
-        Map<String, AttributeValue> m = new HashMap<>(linkKey(r.clientId(), r.coachId(), r.studentId()));
-        m.put("coachId", s(r.coachId()));
-        m.put("studentId", s(r.studentId()));
-        m.put("studentName", s(r.studentName()));
-        m.put("studentStatus", s(r.status().name()));
-        m.put("coachFirstName", s(coach.firstName()));
-        m.put("coachLastName", s(coach.lastName()));
+    static Map<String, AttributeValue> linkItem(StudentRecord student, CoachName coach) {
+        Map<String, AttributeValue> item = new HashMap<>(linkKey(student.clientId(), student.coachId(), student.studentId()));
+        item.put("coachId", s(student.coachId()));
+        item.put("studentId", s(student.studentId()));
+        item.put("studentName", s(student.studentName()));
+        item.put("studentStatus", s(student.status().name()));
+        item.put("coachFirstName", s(coach.firstName()));
+        item.put("coachLastName", s(coach.lastName()));
         // The coach's record's own: a decline removes only the link that went with the record declined (SyncRepository).
-        m.put("signedUpAt", s(r.signedUpAt().toString()));
-        return m;
+        item.put("signedUpAt", s(student.signedUpAt().toString()));
+        return item;
     }
 
-    static Map<String, AttributeValue> studentItem(StudentRecord r) {
-        Map<String, AttributeValue> m = new HashMap<>(studentKey(r.coachId(), r.studentId()));
-        m.put("studentId", s(r.studentId()));
-        m.put("clientId", s(r.clientId()));
-        m.put("studentStatus", s(r.status().name()));
-        m.put("studentName", s(r.studentName()));
-        m.put("isMinor", AttributeValue.fromBool(r.isMinor()));
-        m.put("clientRelationship", s(r.relationship().name()));
-        m.put("clientName", s(r.clientName()));
-        m.put("clientEmail", s(r.clientEmail()));
-        m.put("clientPhone", s(r.clientPhone()));
-        m.put("skatingOrg", s(r.skatingOrg().name()));
-        m.put("registrationNumber", s(r.registrationNumber()));
-        m.put("signedUpAt", s(r.signedUpAt().toString()));
-        return m;
+    static Map<String, AttributeValue> studentItem(StudentRecord student) {
+        Map<String, AttributeValue> item = new HashMap<>(studentKey(student.coachId(), student.studentId()));
+        item.put("studentId", s(student.studentId()));
+        item.put("clientId", s(student.clientId()));
+        item.put("studentStatus", s(student.status().name()));
+        item.put("studentName", s(student.studentName()));
+        item.put("isMinor", AttributeValue.fromBool(student.isMinor()));
+        item.put("clientRelationship", s(student.relationship().name()));
+        item.put("clientName", s(student.clientName()));
+        item.put("clientEmail", s(student.clientEmail()));
+        item.put("clientPhone", s(student.clientPhone()));
+        item.put("skatingOrg", s(student.skatingOrg().name()));
+        item.put("registrationNumber", s(student.registrationNumber()));
+        item.put("signedUpAt", s(student.signedUpAt().toString()));
+        return item;
     }
 
     // ---------------------------------------------------------------- from items
@@ -122,54 +122,54 @@ final class FamilyItems {
         FamilyProfile profile = null;
         List<Skater> skaters = new ArrayList<>();
         List<SkaterLink> links = new ArrayList<>();
-        for (Map<String, AttributeValue> m : items) {
-            String sk = m.get("SK").s();
+        for (Map<String, AttributeValue> item : items) {
+            String sk = item.get("SK").s();
             if (sk.equals(PROFILE)) {
-                profile = profile(m);
+                profile = profile(item);
             } else if (sk.startsWith(SKATER)) {
-                skaters.add(skater(m));
+                skaters.add(skater(item));
             } else if (sk.startsWith(STUDENT)) {
-                links.add(link(m));
+                links.add(link(item));
             }
         }
         return profile == null ? Optional.empty() : Optional.of(new FamilyAccount(profile, skaters, links));
     }
 
-    static FamilyProfile profile(Map<String, AttributeValue> m) {
-        return new FamilyProfile(m.get("PK").s().substring("CLIENT#".length()), str(m, "firstName"), str(m, "lastName"),
-                str(m, "clientEmail"), str(m, "clientPhone"), ClientRelationship.parse(str(m, "clientRelationship")),
-                Instant.parse(str(m, "createdAt")));
+    static FamilyProfile profile(Map<String, AttributeValue> item) {
+        return new FamilyProfile(item.get("PK").s().substring("CLIENT#".length()), str(item, "firstName"), str(item, "lastName"),
+                str(item, "clientEmail"), str(item, "clientPhone"), ClientRelationship.parse(str(item, "clientRelationship")),
+                Instant.parse(str(item, "createdAt")));
     }
 
-    static Skater skater(Map<String, AttributeValue> m) {
-        return new Skater(str(m, "studentId"), str(m, "studentName"), bool(m, "isMinor"),
-                SkatingOrg.parse(str(m, "skatingOrg")), str(m, "registrationNumber"), str(m, "shareCode"));
+    static Skater skater(Map<String, AttributeValue> item) {
+        return new Skater(str(item, "studentId"), str(item, "studentName"), bool(item, "isMinor"),
+                SkatingOrg.parse(str(item, "skatingOrg")), str(item, "registrationNumber"), str(item, "shareCode"));
     }
 
-    static SkaterLink link(Map<String, AttributeValue> m) {
-        return new SkaterLink(str(m, "coachId"), str(m, "studentId"), str(m, "studentName"),
-                StudentStatus.parse(str(m, "studentStatus")), str(m, "coachFirstName"), str(m, "coachLastName"));
+    static SkaterLink link(Map<String, AttributeValue> item) {
+        return new SkaterLink(str(item, "coachId"), str(item, "studentId"), str(item, "studentName"),
+                StudentStatus.parse(str(item, "studentStatus")), str(item, "coachFirstName"), str(item, "coachLastName"));
     }
 
-    static StudentRecord student(Map<String, AttributeValue> m) {
-        return new StudentRecord(m.get("PK").s().substring("COACH#".length()), str(m, "studentId"), str(m, "clientId"),
-                StudentStatus.parse(str(m, "studentStatus")), str(m, "studentName"), bool(m, "isMinor"),
-                ClientRelationship.parse(str(m, "clientRelationship")), str(m, "clientName"), str(m, "clientEmail"),
-                str(m, "clientPhone"), SkatingOrg.parse(str(m, "skatingOrg")), str(m, "registrationNumber"),
-                Instant.parse(str(m, "signedUpAt")));
+    static StudentRecord student(Map<String, AttributeValue> item) {
+        return new StudentRecord(item.get("PK").s().substring("COACH#".length()), str(item, "studentId"), str(item, "clientId"),
+                StudentStatus.parse(str(item, "studentStatus")), str(item, "studentName"), bool(item, "isMinor"),
+                ClientRelationship.parse(str(item, "clientRelationship")), str(item, "clientName"), str(item, "clientEmail"),
+                str(item, "clientPhone"), SkatingOrg.parse(str(item, "skatingOrg")), str(item, "registrationNumber"),
+                Instant.parse(str(item, "signedUpAt")));
     }
 
-    static AttributeValue s(String v) {
-        return AttributeValue.fromS(v);
+    static AttributeValue s(String value) {
+        return AttributeValue.fromS(value);
     }
 
-    static String str(Map<String, AttributeValue> m, String k) {
-        AttributeValue v = m.get(k);
-        return v == null ? null : v.s();
+    static String str(Map<String, AttributeValue> item, String name) {
+        AttributeValue value = item.get(name);
+        return value == null ? null : value.s();
     }
 
-    static boolean bool(Map<String, AttributeValue> m, String k) {
-        AttributeValue v = m.get(k);
-        return v != null && Boolean.TRUE.equals(v.bool());
+    static boolean bool(Map<String, AttributeValue> item, String name) {
+        AttributeValue value = item.get(name);
+        return value != null && Boolean.TRUE.equals(value.bool());
     }
 }

@@ -14,32 +14,34 @@ public final class TodayDtos {
 
     /** {@code attendance}: BOOKED, CHECKED_IN, NO_SHOW or NOT_RECORDED. */
     public record SkaterDto(String studentId, String name, int amountMinor, String currency, String attendance) {
-        static SkaterDto of(TodayBoard.Skater s) {
-            return new SkaterDto(s.studentId(), s.name(), s.amountMinor(), s.currency(), s.shown().name());
+        static SkaterDto of(TodayBoard.Skater skater) {
+            return new SkaterDto(skater.studentId(), skater.name(), skater.amountMinor(), skater.currency(),
+                    skater.shown().name());
         }
     }
 
     /** A booked lesson time with its skaters, or a held one ({@code held}, no skaters). */
     public record LessonDto(String startTime, int durationMinutes, boolean held, boolean next, List<SkaterDto> skaters) {
-        static LessonDto of(TodayBoard.Lesson l) {
-            return new LessonDto(l.time().startTime().toString(), l.time().durationMinutes(), l.held(), l.next(),
-                    l.skaters().stream().map(SkaterDto::of).toList());
+        static LessonDto of(TodayBoard.Lesson lesson) {
+            return new LessonDto(lesson.time().startTime().toString(), lesson.time().durationMinutes(), lesson.held(),
+                    lesson.next(), lesson.skaters().stream().map(SkaterDto::of).toList());
         }
     }
 
     /** {@code count}: skaters' lessons; {@code amounts}: per currency code. */
     public record FiguresDto(int count, Map<String, Long> amounts) {
-        static FiguresDto of(TodayBoard.Figures f) {
-            return new FiguresDto(f.count(), f.amounts());
+        static FiguresDto of(TodayBoard.Figures figures) {
+            return new FiguresDto(figures.count(), figures.amounts());
         }
     }
 
     public record TodayDto(String coachTimezone, String currency, String today, String now, String weekStart, String weekEnd,
                            List<LessonDto> lessons, String nextLessonDate, FiguresDto week, FiguresDto unpaid) {
-        public static TodayDto of(TodayService.View v) {
-            return new TodayDto(v.coachTimezone(), v.currency(), v.today().toString(), v.now().toString(), v.weekStart().toString(),
-                    v.weekEnd().toString(), v.lessons().stream().map(LessonDto::of).toList(),
-                    v.nextLessonDate() == null ? null : v.nextLessonDate().toString(), FiguresDto.of(v.week()), FiguresDto.of(v.unpaid()));
+        public static TodayDto of(TodayService.View view) {
+            return new TodayDto(view.coachTimezone(), view.currency(), view.today().toString(), view.now().toString(),
+                    view.weekStart().toString(), view.weekEnd().toString(), view.lessons().stream().map(LessonDto::of).toList(),
+                    view.nextLessonDate() == null ? null : view.nextLessonDate().toString(), FiguresDto.of(view.week()),
+                    FiguresDto.of(view.unpaid()));
         }
     }
 }

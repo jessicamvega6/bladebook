@@ -12,7 +12,7 @@ import { Banner, Button, Card, Field, Help } from '../../shared/components/harbo
 import { SUPPORT_FORM, SUPPORT_FORM_HELP, SUPPORT_SENT, SupportFaq, SupportForm, SupportLink, SupportSent } from '../../shared/components/Support';
 import { AuthShell } from '../components/Shells';
 
-const message = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong. Try again.');
+const message = (failure: unknown) => (failure instanceof Error ? failure.message : 'Something went wrong. Try again.');
 
 export function Login({ onSignedIn, onVerify, notice, noticeTone = 'info' }: {
   onSignedIn: () => void;
@@ -27,8 +27,8 @@ export function Login({ onSignedIn, onVerify, notice, noticeTone = 'info' }: {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
     if (!email.trim() || !pw) { setError('Enter your email and password.'); return; }
     setBusy(true);
     setError('');
@@ -111,8 +111,8 @@ export function Forgot({ onDone }: { onDone: (notice: string) => void }) {
       setBusy(false);
     }
   };
-  const set = async (e: FormEvent) => {
-    e.preventDefault();
+  const set = async (event: FormEvent) => {
+    event.preventDefault();
     if (code.length !== 6) { setError('Enter the 6-digit code from the email.'); return; }
     if (!passwordOk(pw)) { setError('Use a password that meets every rule below.'); return; }
     setBusy(true);
@@ -131,7 +131,7 @@ export function Forgot({ onDone }: { onDone: (notice: string) => void }) {
       aside={<Help title="No email?">Check spam for a message from BladeBook. The code goes to the email you log in with.</Help>}>
       <Card>
         {step === 0 ? (
-          <form onSubmit={(e) => { e.preventDefault(); void send(false); }} noValidate>
+          <form onSubmit={(event) => { event.preventDefault(); void send(false); }} noValidate>
             <h1 className="h1">Reset your password</h1><p className="lede">We’ll email a 6-digit code to the address you log in with.</p>
             {error && <Banner tone="danger">{error}</Banner>}
             <Field label="Email" type="email" value={email} onChange={setEmail} autoComplete="username" />

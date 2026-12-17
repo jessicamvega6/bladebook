@@ -11,8 +11,8 @@ class ScheduleBlockTest {
 
     @Test
     void itsSlotsAreBackToBackFromItsStart() {
-        ScheduleBlock b = new ScheduleBlock(1, null, LocalTime.of(6, 0), LocalTime.of(7, 30), 45, 5000, 0, 1, IceType.PUBLIC);
-        assertThat(b.slots()).containsExactly(LocalTime.of(6, 0), LocalTime.of(6, 45));
+        ScheduleBlock block = new ScheduleBlock(1, null, LocalTime.of(6, 0), LocalTime.of(7, 30), 45, 5000, 0, 1, IceType.PUBLIC);
+        assertThat(block.slots()).containsExactly(LocalTime.of(6, 0), LocalTime.of(6, 45));
     }
 
     @Test

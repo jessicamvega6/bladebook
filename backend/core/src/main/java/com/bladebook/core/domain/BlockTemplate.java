@@ -22,15 +22,15 @@ public record BlockTemplate(int seq, String name, LocalTime startTime, LocalTime
     public BlockTemplate {
         name = name == null ? "" : name;
         days = days == null || days.isEmpty() ? Set.of() : Set.copyOf(EnumSet.copyOf(days));
-        Map<DayOfWeek, Set<LocalTime>> o = new EnumMap<>(DayOfWeek.class);
+        Map<DayOfWeek, Set<LocalTime>> offCopy = new EnumMap<>(DayOfWeek.class);
         if (off != null) {
-            off.forEach((d, times) -> {
+            off.forEach((day, times) -> {
                 if (times != null && !times.isEmpty()) {
-                    o.put(d, Set.copyOf(times));
+                    offCopy.put(day, Set.copyOf(times));
                 }
             });
         }
-        off = Map.copyOf(o);
+        off = Map.copyOf(offCopy);
     }
 
     /** The name, or {@code Block N} from {@code seq} (ADR-008 decision 2a). */
@@ -44,7 +44,7 @@ public record BlockTemplate(int seq, String name, LocalTime startTime, LocalTime
     }
 
     boolean isOff(DayOfWeek day, LocalTime slot) {
-        Set<LocalTime> o = off.get(day);
-        return o != null && o.contains(slot);
+        Set<LocalTime> timesOff = off.get(day);
+        return timesOff != null && timesOff.contains(slot);
     }
 }

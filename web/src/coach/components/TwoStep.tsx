@@ -16,7 +16,8 @@ import { CodeInput } from '../../shared/components/auth';
 import { Badge, Banner, Button, Dialog, Field, Icon } from '../../shared/components/harbor';
 import { CodeField, mfaStatus, passwordAgain, setMfaOn, WRONG_PASSWORDS_WARNING } from './PasswordAgain';
 
-const message = (e: unknown) => (e instanceof AuthFailure || e instanceof Error ? e.message : 'Something went wrong. Try again.');
+const message = (error: unknown) =>
+  (error instanceof AuthFailure || error instanceof Error ? error.message : 'Something went wrong. Try again.');
 /** The key as the app's "Enter a setup key" shows it: groups of four. */
 const grouped = (key: string) => key.replace(/(.{4})/g, '$1 ').trim();
 
@@ -25,24 +26,26 @@ export function QrCode({ text }: { text: string }) {
   const qr = qrcode(0, 'M');
   qr.addData(text);
   qr.make();
-  const n = qr.getModuleCount();
+  const size = qr.getModuleCount();
   const cells: string[] = [];
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) cells.push(`M${x} ${y}h1v1h-1z`);
+  for (let row = 0; row < size; row++) {
+    for (let column = 0; column < size; column++) if (qr.isDark(row, column)) cells.push(`M${column} ${row}h1v1h-1z`);
+  }
   return (
-    <svg className="mfa-qr" viewBox={`-2 -2 ${n + 4} ${n + 4}`} role="img" aria-label="QR code to add BladeBook to your authenticator app" shapeRendering="crispEdges">
-      <rect x={-2} y={-2} width={n + 4} height={n + 4} fill="#fff" />
+    <svg className="mfa-qr" viewBox={`-2 -2 ${size + 4} ${size + 4}`} role="img" aria-label="QR code to add BladeBook to your authenticator app" shapeRendering="crispEdges">
+      <rect x={-2} y={-2} width={size + 4} height={size + 4} fill="#fff" />
       <path d={cells.join('')} fill="#1E292D" />
     </svg>
   );
 }
 
 /** The row in the Signing in card: Off with Turn on, or On with Turn off. */
-export function TwoStepRow({ email, onFlash, onSignedOut }: { email: string; onFlash: (m: string) => void; onSignedOut: (e: ApiError) => void }) {
+export function TwoStepRow({ email, onFlash, onSignedOut }: { email: string; onFlash: (message: string) => void; onSignedOut: (error: ApiError) => void }) {
   const [on, setOn] = useState<boolean | null>(null);
   const [open, setOpen] = useState<'on' | 'off' | null>(null);
   useEffect(() => {
     let live = true;
-    void mfaStatus().then((v) => { if (live) setOn(v); });
+    void mfaStatus().then((isOn) => { if (live) setOn(isOn); });
     return () => { live = false; };
   }, []);
   const changed = (now: boolean) => {
@@ -73,15 +76,16 @@ export function TwoStepRow({ email, onFlash, onSignedOut }: { email: string; onF
 const STEPS = ['Check it’s you', 'Add to the app', 'Type a code'];
 function Steps({ at }: { at: number }) {
   return (
-    <ol className="mfa-steps">{STEPS.map((t, k) => (
-      <li key={t} className={k < at ? 'is-done' : k === at ? 'is-now' : ''} aria-current={k === at ? 'step' : undefined}>
-        <span>{k < at ? <Icon name="check" size={12} /> : k + 1}</span>{t}</li>
+    <ol className="mfa-steps">{STEPS.map((title, index) => (
+      <li key={title} className={index < at ? 'is-done' : index === at ? 'is-now' : ''}
+        aria-current={index === at ? 'step' : undefined}>
+        <span>{index < at ? <Icon name="check" size={12} /> : index + 1}</span>{title}</li>
     ))}</ol>
   );
 }
 
 /** Turning it on (design: mfa-setup-1-password, -2-scan, -3-code, -3-wrong). */
-function TurnOn({ email, onClose, onOn, onSignedOut }: { email: string; onClose: () => void; onOn: () => void; onSignedOut: (e: ApiError) => void }) {
+function TurnOn({ email, onClose, onOn, onSignedOut }: { email: string; onClose: () => void; onOn: () => void; onSignedOut: (error: ApiError) => void }) {
   const [step, setStep] = useState(0);
   const [password, setPassword] = useState('');
   const [setup, setSetup] = useState<MfaSetup | null>(null);
@@ -90,16 +94,16 @@ function TurnOn({ email, onClose, onOn, onSignedOut }: { email: string; onClose:
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const checkPassword = async (e: FormEvent) => {
-    e.preventDefault();
+  const checkPassword = async (event: FormEvent) => {
+    event.preventDefault();
     if (!password) { setError('Enter your password.'); return; }
     setBusy(true);
     setError('');
-    const r = await passwordAgain(email, password);
+    const check = await passwordAgain(email, password);
     setPassword('');
-    if (!r.ok) {
+    if (!check.ok) {
       setBusy(false);
-      if ('out' in r) onSignedOut(r.out); else setError(r.message);
+      if ('out' in check) onSignedOut(check.out); else setError(check.message);
       return;
     }
     try {
@@ -111,8 +115,8 @@ function TurnOn({ email, onClose, onOn, onSignedOut }: { email: string; onClose:
       setBusy(false);
     }
   };
-  const finish = async (e: FormEvent) => {
-    e.preventDefault();
+  const finish = async (event: FormEvent) => {
+    event.preventDefault();
     if (code.length !== 6) { setError('Type the 6-digit code the app shows.'); return; }
     setBusy(true);
     setError('');
@@ -187,23 +191,23 @@ function TurnOn({ email, onClose, onOn, onSignedOut }: { email: string; onClose:
 }
 
 /** Turning it off (design: mfa-off; owner 2026-12-07: the password and a code). */
-function TurnOff({ email, onClose, onOff, onSignedOut }: { email: string; onClose: () => void; onOff: () => void; onSignedOut: (e: ApiError) => void }) {
+function TurnOff({ email, onClose, onOff, onSignedOut }: { email: string; onClose: () => void; onOff: () => void; onSignedOut: (error: ApiError) => void }) {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
     if (!password) { setError('Enter your password.'); return; }
     if (code.length !== 6) { setError('Type the 6-digit code from your authenticator app.'); return; }
     setBusy(true);
     setError('');
-    const r = await passwordAgain(email, password, code);
+    const check = await passwordAgain(email, password, code);
     setPassword('');
     setCode('');
-    if (!r.ok) {
+    if (!check.ok) {
       setBusy(false);
-      if ('out' in r) onSignedOut(r.out); else setError(r.message);
+      if ('out' in check) onSignedOut(check.out); else setError(check.message);
       return;
     }
     try {

@@ -17,24 +17,24 @@ class EmailTest {
 
     @Test
     void aFamilyEmailComesFromTheCoachAndRepliesGoToTheBusinessEmail() {
-        Email e = Email.toFamily("booking-confirmation", "grace@example.com", dana().businessEmail("dana@whitfieldskating.com").build(), Map.of());
-        assertThat(e.fromName()).isEqualTo("Dana Whitfield via BladeBook");
-        assertThat(e.replyTo()).isEqualTo("dana@whitfieldskating.com");
+        Email email = Email.toFamily("booking-confirmation", "grace@example.com", dana().businessEmail("dana@whitfieldskating.com").build(), Map.of());
+        assertThat(email.fromName()).isEqualTo("Dana Whitfield via BladeBook");
+        assertThat(email.replyTo()).isEqualTo("dana@whitfieldskating.com");
     }
 
     @Test
     void aCoachUsingTheLoginEmailGetsRepliesThere() {
-        Email e = Email.toFamily("booking-confirmation", "grace@example.com", dana().build(), Map.of());
-        assertThat(e.replyTo()).isEqualTo("dana.whitfield@gmail.com");
+        Email email = Email.toFamily("booking-confirmation", "grace@example.com", dana().build(), Map.of());
+        assertThat(email.replyTo()).isEqualTo("dana.whitfield@gmail.com");
     }
 
     @Test
     void aCoachEmailGoesToTheLoginEmailWithNoReplyTo() {
-        Email e = Email.toCoach("coach-morning", dana().businessEmail("dana@whitfieldskating.com").build(), Map.of("lessonCount", "2"));
-        assertThat(e.to()).isEqualTo("dana.whitfield@gmail.com");
-        assertThat(e.fromName()).isEqualTo("BladeBook");
-        assertThat(e.replyTo()).isNull();
-        assertThat(e.data()).containsEntry("lessonCount", "2");
+        Email email = Email.toCoach("coach-morning", dana().businessEmail("dana@whitfieldskating.com").build(), Map.of("lessonCount", "2"));
+        assertThat(email.to()).isEqualTo("dana.whitfield@gmail.com");
+        assertThat(email.fromName()).isEqualTo("BladeBook");
+        assertThat(email.replyTo()).isNull();
+        assertThat(email.data()).containsEntry("lessonCount", "2");
     }
 
     @Test

@@ -18,26 +18,26 @@ class CoachCancelRequestTest {
 
     @Test
     void oneLessonWithItsChoice() {
-        CoachCancelRequest r = CoachCancelRequest.parse("LESSON", List.of(pick("2026-11-16", "06:00", "HOLD")), null);
-        assertThat(r.scope()).isEqualTo(ChangeBatch.Source.LESSON);
-        assertThat(r.picks()).containsExactly(new CoachCancelRequest.Pick(LocalDate.of(2026, 11, 16), LocalTime.of(6, 0), AfterCancel.HOLD));
-        assertThat(r.first()).isEqualTo(LocalDate.of(2026, 11, 16));
-        assertThat(r.last()).isEqualTo(LocalDate.of(2026, 11, 16));
+        CoachCancelRequest request = CoachCancelRequest.parse("LESSON", List.of(pick("2026-11-16", "06:00", "HOLD")), null);
+        assertThat(request.scope()).isEqualTo(ChangeBatch.Source.LESSON);
+        assertThat(request.picks()).containsExactly(new CoachCancelRequest.Pick(LocalDate.of(2026, 11, 16), LocalTime.of(6, 0), AfterCancel.HOLD));
+        assertThat(request.first()).isEqualTo(LocalDate.of(2026, 11, 16));
+        assertThat(request.last()).isEqualTo(LocalDate.of(2026, 11, 16));
     }
 
     @Test
     void aDayAsksNoReleaseOrHold() {
         // A day is time off (owner, 2026-11-18, I24): any choice sent is ignored, and none is needed.
-        CoachCancelRequest r = CoachCancelRequest.parse("DAY", List.of(pick("2026-11-16", "06:00", "RELEASE"),
+        CoachCancelRequest request = CoachCancelRequest.parse("DAY", List.of(pick("2026-11-16", "06:00", "RELEASE"),
                 pick("2026-11-16", "06:30", null)), null);
-        assertThat(r.picks()).extracting(CoachCancelRequest.Pick::after).containsOnlyNulls();
+        assertThat(request.picks()).extracting(CoachCancelRequest.Pick::after).containsOnlyNulls();
     }
 
     @Test
     void aRepeatedTimeIsCountedOnce() {
-        CoachCancelRequest r = CoachCancelRequest.parse("DAY", List.of(pick("2026-11-16", "06:00", null),
+        CoachCancelRequest request = CoachCancelRequest.parse("DAY", List.of(pick("2026-11-16", "06:00", null),
                 pick("2026-11-16", "06:00", null)), null);
-        assertThat(r.picks()).hasSize(1);
+        assertThat(request.picks()).hasSize(1);
     }
 
     @Test
@@ -54,11 +54,11 @@ class CoachCancelRequestTest {
 
     @Test
     void theWeekNamesItsSundayAndNothingElse() {
-        CoachCancelRequest r = CoachCancelRequest.parse("WEEK", null, "2026-11-15");
-        assertThat(r.scope()).isEqualTo(ChangeBatch.Source.WEEK);
-        assertThat(r.picks()).isEmpty();
-        assertThat(r.first()).isEqualTo(LocalDate.of(2026, 11, 15));
-        assertThat(r.last()).isEqualTo(LocalDate.of(2026, 11, 21));
+        CoachCancelRequest request = CoachCancelRequest.parse("WEEK", null, "2026-11-15");
+        assertThat(request.scope()).isEqualTo(ChangeBatch.Source.WEEK);
+        assertThat(request.picks()).isEmpty();
+        assertThat(request.first()).isEqualTo(LocalDate.of(2026, 11, 15));
+        assertThat(request.last()).isEqualTo(LocalDate.of(2026, 11, 21));
     }
 
     @Test
@@ -85,8 +85,8 @@ class CoachCancelRequestTest {
     @Test
     void atMostOneHundredPicks() {
         List<CoachCancelRequest.PickInput> many = new ArrayList<>();
-        for (int i = 0; i < 101; i++) {
-            many.add(pick("2026-11-16", LocalTime.of(0, 0).plusMinutes(i * 10L).toString(), "HOLD"));
+        for (int lesson = 0; lesson < 101; lesson++) {
+            many.add(pick("2026-11-16", LocalTime.of(0, 0).plusMinutes(lesson * 10L).toString(), "HOLD"));
         }
         assertThatThrownBy(() -> CoachCancelRequest.parse("DAY", many, null)).hasMessage("That’s more lessons than one day holds.");
         assertThat(CoachCancelRequest.parse("DAY", many.subList(0, 100), null).picks()).hasSize(100);

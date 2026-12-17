@@ -64,9 +64,9 @@ public final class LocalStream implements DynamoDbClient {
 
     /** The keys written on this thread since the last drain, oldest first; empty when switched off. */
     public List<Key> drain() {
-        Set<Key> s = written.get();
-        List<Key> out = new ArrayList<>(s);
-        s.clear();
+        Set<Key> keys = written.get();
+        List<Key> out = new ArrayList<>(keys);
+        keys.clear();
         return out;
     }
 
@@ -79,36 +79,36 @@ public final class LocalStream implements DynamoDbClient {
     // ------------------------------------------------------------------ writes, recorded
 
     @Override
-    public PutItemResponse putItem(PutItemRequest r) {
-        PutItemResponse out = db.putItem(r);
-        record(r.item());
+    public PutItemResponse putItem(PutItemRequest request) {
+        PutItemResponse out = db.putItem(request);
+        record(request.item());
         return out;
     }
 
     @Override
-    public UpdateItemResponse updateItem(UpdateItemRequest r) {
-        UpdateItemResponse out = db.updateItem(r);
-        record(r.key());
+    public UpdateItemResponse updateItem(UpdateItemRequest request) {
+        UpdateItemResponse out = db.updateItem(request);
+        record(request.key());
         return out;
     }
 
     @Override
-    public DeleteItemResponse deleteItem(DeleteItemRequest r) {
-        DeleteItemResponse out = db.deleteItem(r);
-        record(r.key());
+    public DeleteItemResponse deleteItem(DeleteItemRequest request) {
+        DeleteItemResponse out = db.deleteItem(request);
+        record(request.key());
         return out;
     }
 
     @Override
-    public TransactWriteItemsResponse transactWriteItems(TransactWriteItemsRequest r) {
-        TransactWriteItemsResponse out = db.transactWriteItems(r);
-        for (TransactWriteItem t : r.transactItems()) {
-            if (t.put() != null) {
-                record(t.put().item());
-            } else if (t.update() != null) {
-                record(t.update().key());
-            } else if (t.delete() != null) {
-                record(t.delete().key());
+    public TransactWriteItemsResponse transactWriteItems(TransactWriteItemsRequest request) {
+        TransactWriteItemsResponse out = db.transactWriteItems(request);
+        for (TransactWriteItem write : request.transactItems()) {
+            if (write.put() != null) {
+                record(write.put().item());
+            } else if (write.update() != null) {
+                record(write.update().key());
+            } else if (write.delete() != null) {
+                record(write.delete().key());
             }
         }
         return out;
@@ -117,43 +117,43 @@ public final class LocalStream implements DynamoDbClient {
     // ------------------------------------------------------------- everything else, passed on
 
     @Override
-    public GetItemResponse getItem(GetItemRequest r) {
-        return db.getItem(r);
+    public GetItemResponse getItem(GetItemRequest request) {
+        return db.getItem(request);
     }
 
     @Override
-    public QueryResponse query(QueryRequest r) {
-        return db.query(r);
+    public QueryResponse query(QueryRequest request) {
+        return db.query(request);
     }
 
     @Override
-    public ScanResponse scan(ScanRequest r) {
-        return db.scan(r);
+    public ScanResponse scan(ScanRequest request) {
+        return db.scan(request);
     }
 
     @Override
-    public BatchGetItemResponse batchGetItem(BatchGetItemRequest r) {
-        return db.batchGetItem(r);
+    public BatchGetItemResponse batchGetItem(BatchGetItemRequest request) {
+        return db.batchGetItem(request);
     }
 
     @Override
-    public DescribeTableResponse describeTable(DescribeTableRequest r) {
-        return db.describeTable(r);
+    public DescribeTableResponse describeTable(DescribeTableRequest request) {
+        return db.describeTable(request);
     }
 
     @Override
-    public CreateTableResponse createTable(CreateTableRequest r) {
-        return db.createTable(r);
+    public CreateTableResponse createTable(CreateTableRequest request) {
+        return db.createTable(request);
     }
 
     @Override
-    public UpdateTableResponse updateTable(UpdateTableRequest r) {
-        return db.updateTable(r);
+    public UpdateTableResponse updateTable(UpdateTableRequest request) {
+        return db.updateTable(request);
     }
 
     @Override
-    public DeleteTableResponse deleteTable(DeleteTableRequest r) {
-        return db.deleteTable(r);
+    public DeleteTableResponse deleteTable(DeleteTableRequest request) {
+        return db.deleteTable(request);
     }
 
     @Override

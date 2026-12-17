@@ -37,17 +37,17 @@ let wrongInMemory = 0;
 
 function stored(): number | null {
   try {
-    const t = tab();
-    return t ? Number(t.getItem(WRONG_PASSWORDS) ?? 0) || 0 : null;
+    const storage = tab();
+    return storage ? Number(storage.getItem(WRONG_PASSWORDS) ?? 0) || 0 : null;
   } catch {
     return null;
   }
 }
 
-function store(n: number | null) {
+function store(count: number | null) {
   try {
-    if (n === null) tab()?.removeItem(WRONG_PASSWORDS);
-    else tab()?.setItem(WRONG_PASSWORDS, String(n));
+    if (count === null) tab()?.removeItem(WRONG_PASSWORDS);
+    else tab()?.setItem(WRONG_PASSWORDS, String(count));
   } catch {
     // the tab's storage refused it: the count in memory still holds
   }
@@ -56,10 +56,10 @@ function store(n: number | null) {
 export const wrongPasswords = (): number => Math.max(stored() ?? 0, wrongInMemory);
 /** Counts one more and returns the count. */
 export function addWrongPassword(): number {
-  const n = wrongPasswords() + 1;
-  wrongInMemory = n;
-  store(n);
-  return n;
+  const count = wrongPasswords() + 1;
+  wrongInMemory = count;
+  store(count);
+  return count;
 }
 export function clearWrongPasswords() {
   wrongInMemory = 0;
@@ -90,9 +90,9 @@ export class TabStorage implements KeyValueStorage {
       return;
     }
     clearWrongPasswords();
-    const t = tab();
-    if (!t) return;
-    for (const k of Object.keys(t)) if (k.startsWith(KEY_PREFIX)) t.removeItem(k);
+    const storage = tab();
+    if (!storage) return;
+    for (const key of Object.keys(storage)) if (key.startsWith(KEY_PREFIX)) storage.removeItem(key);
   }
 
   /** From now until `commit` or `discard`, nothing touches the tab's tokens; the sign-in sees no one signed in. */
@@ -105,12 +105,12 @@ export class TabStorage implements KeyValueStorage {
     const staged = this.staged;
     this.staged = null;
     if (!staged) return;
-    const t = tab();
-    if (!t) return;
-    for (const k of Object.keys(t)) if (k.startsWith(KEY_PREFIX) && !staged.has(k)) t.removeItem(k);
-    for (const [k, v] of staged) {
-      if (v === null) t.removeItem(k);
-      else t.setItem(k, v);
+    const storage = tab();
+    if (!storage) return;
+    for (const key of Object.keys(storage)) if (key.startsWith(KEY_PREFIX) && !staged.has(key)) storage.removeItem(key);
+    for (const [key, value] of staged) {
+      if (value === null) storage.removeItem(key);
+      else storage.setItem(key, value);
     }
   }
 

@@ -94,7 +94,7 @@ class PaymentRepositoryTest {
 
     @Test
     void aSeatFromBeforePaymentsWereRecordedCountsAsUnpaid() {
-        f.clients.forSetup().updateItem(b -> b.tableName(f.table).key(FamilyItems.key("COACH#" + dana.coachId(), seatKey))
+        f.clients.forSetup().updateItem(request -> request.tableName(f.table).key(FamilyItems.key("COACH#" + dana.coachId(), seatKey))
                 .updateExpression("REMOVE paymentStatus"));
         assertThat(seat().status()).isEqualTo(Payment.Status.UNPAID);
         assertThat(payments.markPaid(dana, seatKey, Payment.Status.UNPAID, null, null, Payment.Via.CASH, null, NOW)).isTrue();
@@ -119,17 +119,18 @@ class PaymentRepositoryTest {
         FinancialRepository finances = new FinancialRepository(f.clients, f.table);
         payments.markPaid(dana, seatKey, Payment.Status.UNPAID, null, null, Payment.Via.CASH, null, NOW);
         Instant at = Instant.parse("2027-02-01T15:00:00Z");
-        FinancialRepository.Undone u = new FinancialRepository.Undone(at, seatKey, MONDAY, LocalTime.of(6, 0), seat().seat().studentId(),
+        FinancialRepository.Undone correction = new FinancialRepository.Undone(at, seatKey, MONDAY, LocalTime.of(6, 0), seat().seat().studentId(),
                 5000, "USD", 2026);
-        assertThat(payments.undo(dana, seatKey, NOW, Payment.Via.CASH, u)).isTrue();
+        assertThat(payments.undo(dana, seatKey, NOW, Payment.Via.CASH, correction)).isTrue();
         assertThat(seat().status()).isEqualTo(Payment.Status.UNPAID);
         assertThat(finances.corrections(dana, Instant.parse("2027-01-01T06:00:00Z"), Instant.parse("2028-01-01T06:00:00Z")))
                 .containsExactly(new com.bladebook.core.domain.FinancialSummary.Correction(at, MONDAY, 5000, "USD"));
 
         // From a stale view (already unpaid) neither the seat nor a second correction is written.
-        assertThat(payments.undo(dana, seatKey, NOW, null, u)).isFalse();
+        assertThat(payments.undo(dana, seatKey, NOW, null, correction)).isFalse();
         payments.markPaid(dana, seatKey, Payment.Status.UNPAID, null, null, null, null, NOW);
-        assertThat(payments.undo(dana, seatKey, NOW, null, u)).isFalse();            // the same correction can't be written twice
+        // The same correction can't be written twice.
+        assertThat(payments.undo(dana, seatKey, NOW, null, correction)).isFalse();
         assertThat(seat().status()).isEqualTo(Payment.Status.PAID);
         assertThat(finances.corrections(dana, Instant.parse("2027-01-01T06:00:00Z"), Instant.parse("2028-01-01T06:00:00Z"))).hasSize(1);
     }
@@ -141,12 +142,12 @@ class PaymentRepositoryTest {
         assertThat(payments.markPaid(dana, seatKey, Payment.Status.PAID, older, Payment.Via.CASH, Payment.Via.VENMO, null, NOW)).isFalse();
         assertThat(payments.undo(dana, seatKey, older, Payment.Via.CASH)).isFalse();
         // A closed year's undo reads the year from paidAt: it can't write a correction for a payment it didn't see.
-        FinancialRepository.Undone u = new FinancialRepository.Undone(Instant.parse("2027-02-01T15:00:00Z"), seatKey, MONDAY,
+        FinancialRepository.Undone correction = new FinancialRepository.Undone(Instant.parse("2027-02-01T15:00:00Z"), seatKey, MONDAY,
                 LocalTime.of(6, 0), seat().seat().studentId(), 5000, "USD", 2026);
-        assertThat(payments.undo(dana, seatKey, older, Payment.Via.CASH, u)).isFalse();
+        assertThat(payments.undo(dana, seatKey, older, Payment.Via.CASH, correction)).isFalse();
         assertThat(seat().paidVia()).isEqualTo(Payment.Via.CASH);
-        assertThat(payments.undo(dana, seatKey, NOW, Payment.Via.VENMO, u)).isFalse();      // shown paid another way
-        assertThat(payments.undo(dana, seatKey, NOW, Payment.Via.CASH, u)).isTrue();
+        assertThat(payments.undo(dana, seatKey, NOW, Payment.Via.VENMO, correction)).isFalse();      // shown paid another way
+        assertThat(payments.undo(dana, seatKey, NOW, Payment.Via.CASH, correction)).isTrue();
     }
 
     @Test

@@ -29,34 +29,35 @@ const WEEKDAYS: Weekday[] = ['SUNDAY' as Weekday, 'MONDAY', 'TUESDAY', 'WEDNESDA
 
 const SHOWN = 10;
 const dDow = (date: string) => `${DAYS[dayOfWeek(date)]}, ${shortDate(date)}`;
-const keyOf = (l: MyLesson) => `${l.coachId}/${l.studentId}/${l.date}/${l.startTime}`;
-const money = (l: MyLesson) => (l.priceMinor == null ? '' : ` · ${formatMoney(l.priceMinor)}`);
+const keyOf = (lesson: MyLesson) => `${lesson.coachId}/${lesson.studentId}/${lesson.date}/${lesson.startTime}`;
+const money = (lesson: MyLesson) => (lesson.priceMinor == null ? '' : ` · ${formatMoney(lesson.priceMinor)}`);
 
 /** Someone else is in the lesson, joined or invited (B4: a series with one still to come is shared). */
-const sharedNow = (l: MyLesson) => ['INVITED', 'BOOKED', 'CHECKED_IN', 'NO_SHOW'].includes(l.share?.partnerStatus ?? '');
+const sharedNow = (lesson: MyLesson) =>
+  ['INVITED', 'BOOKED', 'CHECKED_IN', 'NO_SHOW'].includes(lesson.share?.partnerStatus ?? '');
 
 /** Who the lesson is shared with, as the family may know it (design: bkShareLine). */
-export function shareLine(l: MyLesson): string {
-  const s = l.share;
-  if (!s?.partnerName || !s.partnerStatus) return '';
+export function shareLine(lesson: MyLesson): string {
+  const share = lesson.share;
+  if (!share?.partnerName || !share.partnerStatus) return '';
   const what: Record<string, string> = {
     BOOKED: '', CHECKED_IN: '', NO_SHOW: '', INVITED: ' · waiting for their family', DECLINED: ' · declined · a private lesson',
     EXPIRED: ' · expired · a private lesson',
   };
-  return s.partnerStatus in what ? `Shared with ${s.partnerName}${what[s.partnerStatus]}` : '';
+  return share.partnerStatus in what ? `Shared with ${share.partnerName}${what[share.partnerStatus]}` : '';
 }
 
 /** Inside the lesson's notice period: strictly under N hours before the start, and not started. */
-export function insideNotice(l: MyLesson, now = Date.now()): boolean {
-  const left = Date.parse(l.startsAtUtc) - now;
-  return left > 0 && left < l.requiredNoticeHours * 3_600_000;
+export function insideNotice(lesson: MyLesson, now = Date.now()): boolean {
+  const left = Date.parse(lesson.startsAtUtc) - now;
+  return left > 0 && left < lesson.requiredNoticeHours * 3_600_000;
 }
 
 function DateBlock({ date, past }: { date: string; past?: boolean }) {
   return <span className={`dateblock${past ? ' bk-dateblock--past' : ''}`}><b>{Number(date.slice(8))}</b><small>{MONTHS[Number(date.slice(5, 7)) - 1]}</small></span>;
 }
 
-export function Bookings({ family, api, onError }: { family: Family; api: FamilyApi; onError: (e: unknown) => void }) {
+export function Bookings({ family, api, onError }: { family: Family; api: FamilyApi; onError: (error: unknown) => void }) {
   const [data, setData] = useState<MyBookings | null>(null);
   const [who, setWho] = useState('all');
   const [coach, setCoach] = useState('all');
@@ -67,15 +68,15 @@ export function Bookings({ family, api, onError }: { family: Family; api: Family
   const [sending, setSending] = useState(false);
   const [flash, setFlash] = useState(() => {
     // The series page hands its message over on its way back here.
-    try { const f = sessionStorage.getItem('bb.family.flash') ?? ''; sessionStorage.removeItem('bb.family.flash'); return f; } catch { return ''; }
+    try { const saved = sessionStorage.getItem('bb.family.flash') ?? ''; sessionStorage.removeItem('bb.family.flash'); return saved; } catch { return ''; }
   });
   const [failed, setFailed] = useState('');
 
   const load = useCallback(() => api.myBookings().then(setData).catch(onError), [api, onError]);
   useEffect(() => { void load(); }, [load]);
 
-  const kids = family.skaters.filter((k) => k.coaches.some((c) => c.status === 'ACTIVE'));
-  const approvedCoaches = family.coaches.filter((c) => c.status === 'ACTIVE');
+  const kids = family.skaters.filter((kid) => kid.coaches.some((kidCoach) => kidCoach.status === 'ACTIVE'));
+  const approvedCoaches = family.coaches.filter((familyCoach) => familyCoach.status === 'ACTIVE');
   const multiCoach = approvedCoaches.length > 1;
   const head = (
     <div className="phead">
@@ -88,37 +89,39 @@ export function Bookings({ family, api, onError }: { family: Family; api: Family
   if (!data) return <>{false}{head}<Loading /></>;
 
   // The coach filter lists only coaches with lessons coming up, once two or more have them (owner, 2026-10-13).
-  const withLessons = approvedCoaches.filter((c) => data.upcoming.some((l) => l.coachId === c.coachId));
-  const coachOn = coach !== 'all' && withLessons.some((c) => c.coachId === coach) ? coach : 'all';
-  const pass = (l: MyLesson) => (who === 'all' || l.studentId === who) && (coachOn === 'all' || l.coachId === coachOn);
+  const withLessons = approvedCoaches
+    .filter((familyCoach) => data.upcoming.some((lesson) => lesson.coachId === familyCoach.coachId));
+  const coachOn = coach !== 'all' && withLessons.some((familyCoach) => familyCoach.coachId === coach) ? coach : 'all';
+  const pass = (lesson: MyLesson) =>
+    (who === 'all' || lesson.studentId === who) && (coachOn === 'all' || lesson.coachId === coachOn);
   const upAll = data.upcoming.filter(pass);
   const up = all ? upAll : upAll.slice(0, SHOWN);
   const recent = data.recent.filter(pass);
-  const series = (data.series ?? []).filter((a) => (who === 'all' || a.studentId === who) && (coachOn === 'all' || a.coachId === coachOn));
-  const whoName = who === 'all' ? '' : firstName(kids.find((k) => k.studentId === who)?.name ?? '');
-  const coachName = coachOn === 'all' ? '' : withLessons.find((c) => c.coachId === coachOn)?.firstName ?? '';
-  const coachTag = (l: MyLesson) => (multiCoach ? ` · Coach ${l.coachFirstName}` : '');
+  const series = (data.series ?? []).filter((oneSeries) => (who === 'all' || oneSeries.studentId === who) && (coachOn === 'all' || oneSeries.coachId === coachOn));
+  const whoName = who === 'all' ? '' : firstName(kids.find((kid) => kid.studentId === who)?.name ?? '');
+  const coachName = coachOn === 'all' ? '' : withLessons.find((familyCoach) => familyCoach.coachId === coachOn)?.firstName ?? '';
+  const coachTag = (lesson: MyLesson) => (multiCoach ? ` · Coach ${lesson.coachFirstName}` : '');
 
   const cancel = async () => {
     if (!asking) return;
-    const l = asking;
+    const lesson = asking;
     setSending(true);
     setFailed('');
     try {
-      const r = await api.cancel(l);
-      const told = r.outcome === 'CANCELLED' && r.late ? ` Coach ${r.coachFirstName} has been told, because it’s a late cancellation.` : '';
-      const other = l.share?.partnerName;
-      const shared = r.leave === 'IN_TIME' && other ? ` ${other}’s lesson becomes private at the full price, and their family is told.`
-        : r.leave === 'WITHDRAW' && other ? ` The invitation to ${other} is withdrawn.` : '';
-      setFlash(`${firstName(l.studentName)}’s lesson on ${dDow(l.date)} at ${formatTime(l.startTime)} is cancelled.${shared}${told}`);
+      const result = await api.cancel(lesson);
+      const told = result.outcome === 'CANCELLED' && result.late ? ` Coach ${result.coachFirstName} has been told, because it’s a late cancellation.` : '';
+      const other = lesson.share?.partnerName;
+      const shared = result.leave === 'IN_TIME' && other ? ` ${other}’s lesson becomes private at the full price, and their family is told.`
+        : result.leave === 'WITHDRAW' && other ? ` The invitation to ${other} is withdrawn.` : '';
+      setFlash(`${firstName(lesson.studentName)}’s lesson on ${dDow(lesson.date)} at ${formatTime(lesson.startTime)} is cancelled.${shared}${told}`);
       setAsking(null);
       await load();
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) {
-        setFailed(e.message);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        setFailed(error.message);
       } else {
         setAsking(null);
-        onError(e);
+        onError(error);
       }
     } finally {
       setSending(false);
@@ -128,15 +131,18 @@ export function Bookings({ family, api, onError }: { family: Family; api: Family
   const filters = (kids.length > 1 || withLessons.length > 1) && (
     <div className="bk-filter">
       {kids.length > 1 && (
-        <Seg label="Skater" options={['Everyone', ...kids.map((k) => firstName(k.name))]}
-          selected={who === 'all' ? 0 : kids.findIndex((k) => k.studentId === who) + 1}
-          onSelect={(i) => { setWho(i === 0 ? 'all' : kids[i - 1]!.studentId); setAll(false); }} />
+        <Seg label="Skater" options={['Everyone', ...kids.map((kid) => firstName(kid.name))]}
+          selected={who === 'all' ? 0 : kids.findIndex((kid) => kid.studentId === who) + 1}
+          onSelect={(index) => { setWho(index === 0 ? 'all' : kids[index - 1]!.studentId); setAll(false); }} />
       )}
       {withLessons.length > 1 && (
         <div className="picker"><label className="picker__label" htmlFor="bk-filter-coach">Coach</label>
-          <select id="bk-filter-coach" className="ctl bk-coachsel" value={coachOn} onChange={(e) => setCoach(e.target.value)}>
+          <select id="bk-filter-coach" className="ctl bk-coachsel" value={coachOn}
+            onChange={(event) => setCoach(event.target.value)}>
             <option value="all">All coaches</option>
-            {withLessons.map((c) => <option key={c.coachId} value={c.coachId!}>Coach {c.firstName} {c.lastName}</option>)}
+            {withLessons.map((familyCoach) => (
+              <option key={familyCoach.coachId} value={familyCoach.coachId!}>Coach {familyCoach.firstName} {familyCoach.lastName}</option>
+            ))}
           </select></div>
       )}
     </div>
@@ -159,21 +165,21 @@ export function Bookings({ family, api, onError }: { family: Family; api: Family
       {filters}
       <Card title="Upcoming" sub={up.length ? `${plural(upAll.length, 'lesson')}. Cancelling one doesn’t change the rest of its series.` : undefined} flush>
         {up.length ? <>
-          {up.map((l) => {
-            const share = shareLine(l);
-            const waitingNow = l.share?.partnerStatus === 'LEFT' && !!l.share.answerBy && !answerPassed(l.share.answerBy, Date.now());
+          {up.map((lesson) => {
+            const share = shareLine(lesson);
+            const waitingNow = lesson.share?.partnerStatus === 'LEFT' && !!lesson.share.answerBy && !answerPassed(lesson.share.answerBy, Date.now());
             return (
-              <Row key={keyOf(l)} lead={<DateBlock date={l.date} />}
-                title={<>{DAYS[dayOfWeek(l.date)]} · {formatTime(l.startTime)}{l.date === todayIn(l.coachTz) && <> <Badge tone="primary">Today</Badge></>}</>}
-                sub={<>{`${firstName(l.studentName)}${coachTag(l)} · ${l.durationMinutes} min${money(l)}`}
+              <Row key={keyOf(lesson)} lead={<DateBlock date={lesson.date} />}
+                title={<>{DAYS[dayOfWeek(lesson.date)]} · {formatTime(lesson.startTime)}{lesson.date === todayIn(lesson.coachTz) && <> <Badge tone="primary">Today</Badge></>}</>}
+                sub={<>{`${firstName(lesson.studentName)}${coachTag(lesson)} · ${lesson.durationMinutes} min${money(lesson)}`}
                   {waitingNow && <> <Badge tone="warning" icon="alert">Needs your answer</Badge></>}
                   {share && <span className="bk-shared"><Icon name="users" size={12} />{share}</span>}</>}
-                side={l.share?.joined ? <><Badge tone="neutral" icon="users">Shared lesson</Badge>
-                      <Button variant="ghost" sm onClick={() => { setFailed(''); setAsking(l); }}>Cancel</Button></>
-                  : <>{l.recurrenceId && l.intervalWeeks ? <Badge tone="neutral" icon="repeat">{repeatsBadge(l.intervalWeeks)}</Badge> : null}
-                      {l.share?.partnerStatus === 'INVITED' && l.share.inviteId && <Button variant="ghost" sm onClick={() => { setFailed(''); setWithdrawing(l); }}>Withdraw invitation</Button>}
-                      {l.share?.freedPlace && !sharedNow(l) && l.share.shareable && <Button variant="secondary" sm icon="users" onClick={() => { setFailed(''); setInviting(l); }}>Invite a skater</Button>}
-                      <Button variant="ghost" sm onClick={() => { setFailed(''); setAsking(l); }}>Cancel</Button></>} />
+                side={lesson.share?.joined ? <><Badge tone="neutral" icon="users">Shared lesson</Badge>
+                      <Button variant="ghost" sm onClick={() => { setFailed(''); setAsking(lesson); }}>Cancel</Button></>
+                  : <>{lesson.recurrenceId && lesson.intervalWeeks ? <Badge tone="neutral" icon="repeat">{repeatsBadge(lesson.intervalWeeks)}</Badge> : null}
+                      {lesson.share?.partnerStatus === 'INVITED' && lesson.share.inviteId && <Button variant="ghost" sm onClick={() => { setFailed(''); setWithdrawing(lesson); }}>Withdraw invitation</Button>}
+                      {lesson.share?.freedPlace && !sharedNow(lesson) && lesson.share.shareable && <Button variant="secondary" sm icon="users" onClick={() => { setFailed(''); setInviting(lesson); }}>Invite a skater</Button>}
+                      <Button variant="ghost" sm onClick={() => { setFailed(''); setAsking(lesson); }}>Cancel</Button></>} />
             );
           })}
           {upAll.length > SHOWN && <div className="card__foot"><Button variant="secondary" sm onClick={() => setAll(!all)}>{all ? 'Show fewer' : `Show all ${upAll.length}`}</Button></div>}
@@ -181,21 +187,21 @@ export function Bookings({ family, api, onError }: { family: Family; api: Family
       </Card>
       {series.length > 0 && (
         <Card title="Repeating lessons" sub="Shorten a series, make it less frequent, or stop it. To add lessons, book again." flush>
-          {series.map((a) => (
-            <Row key={a.recurrenceId} lead={<span className="roundicon"><Icon name="repeat" size={18} /></span>}
-              title={`${firstName(a.studentName)}${multiCoach ? ` · Coach ${a.coachFirstName}` : ''} · ${DAYS_LONG[WEEKDAYS.indexOf(a.weekday)]}s ${formatTime(a.startTime)}, ${everyLabel(a.intervalWeeks)}`}
-              sub={`Until ${shortDate(a.endDate)} · ${plural(a.lessonsLeft, 'lesson')} left${data.upcoming.some((l) => l.recurrenceId === a.recurrenceId && sharedNow(l)) ? ' · Shared: cancel one lesson or the whole series' : ''}`}
-              side={<a className="btn btn--secondary btn--sm" href={`#/bookings/series/${a.coachId}/${a.recurrenceId}`}><span>Change</span></a>} />
+          {series.map((oneSeries) => (
+            <Row key={oneSeries.recurrenceId} lead={<span className="roundicon"><Icon name="repeat" size={18} /></span>}
+              title={`${firstName(oneSeries.studentName)}${multiCoach ? ` · Coach ${oneSeries.coachFirstName}` : ''} · ${DAYS_LONG[WEEKDAYS.indexOf(oneSeries.weekday)]}s ${formatTime(oneSeries.startTime)}, ${everyLabel(oneSeries.intervalWeeks)}`}
+              sub={`Until ${shortDate(oneSeries.endDate)} · ${plural(oneSeries.lessonsLeft, 'lesson')} left${data.upcoming.some((lesson) => lesson.recurrenceId === oneSeries.recurrenceId && sharedNow(lesson)) ? ' · Shared: cancel one lesson or the whole series' : ''}`}
+              side={<a className="btn btn--secondary btn--sm" href={`#/bookings/series/${oneSeries.coachId}/${oneSeries.recurrenceId}`}><span>Change</span></a>} />
           ))}
         </Card>
       )}
       {recent.length > 0 && (
         <Card title="Recent" flush>
-          {recent.map((l) => (
-            <Row key={keyOf(l)} muted lead={<DateBlock date={l.date} past />} title={`${DAYS[dayOfWeek(l.date)]} · ${formatTime(l.startTime)}`}
-              sub={`${firstName(l.studentName)}${coachTag(l)} · ${l.durationMinutes} min${money(l)}`}
-              side={l.attendance === 'CHECKED_IN' ? <Badge tone="success" icon="check">Attended</Badge>
-                : l.attendance === 'NO_SHOW' ? <Badge tone="danger" icon="x">No-show</Badge> : undefined} />
+          {recent.map((lesson) => (
+            <Row key={keyOf(lesson)} muted lead={<DateBlock date={lesson.date} past />} title={`${DAYS[dayOfWeek(lesson.date)]} · ${formatTime(lesson.startTime)}`}
+              sub={`${firstName(lesson.studentName)}${coachTag(lesson)} · ${lesson.durationMinutes} min${money(lesson)}`}
+              side={lesson.attendance === 'CHECKED_IN' ? <Badge tone="success" icon="check">Attended</Badge>
+                : lesson.attendance === 'NO_SHOW' ? <Badge tone="danger" icon="x">No-show</Badge> : undefined} />
           ))}
         </Card>
       )}
@@ -211,8 +217,9 @@ export function Bookings({ family, api, onError }: { family: Family; api: Family
             setFlash(`The invitation to ${withdrawing.share?.partnerName ?? 'the other skater'} is withdrawn. ${firstName(withdrawing.studentName)}’s lessons stay booked.`);
             setWithdrawing(null);
             await load();
-          } catch (e) {
-            if (e instanceof ApiError && e.status !== 401) setFailed(e.message); else { setWithdrawing(null); onError(e); }
+          } catch (error) {
+            if (error instanceof ApiError && error.status !== 401) setFailed(error.message);
+            else { setWithdrawing(null); onError(error); }
           } finally {
             setSending(false);
           }
@@ -228,7 +235,8 @@ function WithdrawDialog({ l, lessons, sending, failed, onKeep, onWithdraw }: {
   l: MyLesson; lessons: MyLesson[]; sending: boolean; failed: string; onKeep: () => void; onWithdraw: () => void;
 }) {
   const titleId = useId();
-  const all = lessons.filter((x) => x.share?.inviteId === l.share?.inviteId && x.share?.partnerStatus === 'INVITED');
+  const all = lessons
+    .filter((invited) => invited.share?.inviteId === l.share?.inviteId && invited.share?.partnerStatus === 'INVITED');
   const kf = firstName(l.studentName);
   return (
     <Dialog onClose={onKeep} labelledBy={titleId}>
@@ -248,14 +256,15 @@ function WithdrawDialog({ l, lessons, sending, failed, onKeep, onWithdraw }: {
 
 /** A freed place: invite a skater to that one lesson only, the same way as while booking (ADR-MASTER section 8). */
 function FreedPlaceDialog({ l, api, family, onClose, onDone, onError }: {
-  l: MyLesson; api: FamilyApi; family: Family; onClose: () => void; onDone: (msg: string) => void; onError: (e: unknown) => void;
+  l: MyLesson; api: FamilyApi; family: Family; onClose: () => void; onDone: (msg: string) => void;
+  onError: (error: unknown) => void;
 }) {
   const titleId = useId();
   const [code, setCode] = useState('');
   const [answer, setAnswer] = useState<ShareAnswer>({ ready: true, code: null });
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState('');
-  const kid = family.skaters.find((k) => k.studentId === l.studentId);
+  const kid = family.skaters.find((skater) => skater.studentId === l.studentId);
   if (!kid) return null;
   const kf = firstName(l.studentName);
   const send = async () => {
@@ -263,10 +272,10 @@ function FreedPlaceDialog({ l, api, family, onClose, onDone, onError }: {
     setSending(true);
     setFailed('');
     try {
-      const r = await api.inviteToFreed({ coachId: l.coachId, studentId: l.studentId, date: l.date, startTime: l.startTime, shareCode: answer.code });
-      onDone(r.sibling ? `${firstName(r.displayName)} added to ${kf}’s lesson on ${dDow(l.date)}.` : `Invitation sent to ${r.displayName}’s family for ${kf}’s lesson on ${dDow(l.date)}.`);
-    } catch (e) {
-      if (e instanceof ApiError && e.status !== 401) setFailed(e.message); else onError(e);
+      const result = await api.inviteToFreed({ coachId: l.coachId, studentId: l.studentId, date: l.date, startTime: l.startTime, shareCode: answer.code });
+      onDone(result.sibling ? `${firstName(result.displayName)} added to ${kf}’s lesson on ${dDow(l.date)}.` : `Invitation sent to ${result.displayName}’s family for ${kf}’s lesson on ${dDow(l.date)}.`);
+    } catch (error) {
+      if (error instanceof ApiError && error.status !== 401) setFailed(error.message); else onError(error);
     } finally {
       setSending(false);
     }
@@ -292,7 +301,7 @@ function CancelDialog({ l, multiCoach, sending, failed, onKeep, onCancel }: {
 }) {
   const titleId = useId();
   const late = insideNotice(l);
-  const cf = l.coachFirstName, h = l.requiredNoticeHours;
+  const cf = l.coachFirstName, noticeHours = l.requiredNoticeHours;
   // Shared with a skater who joined (design: bkCancel): the other family keeps their share, or is asked.
   const joined = ['BOOKED', 'CHECKED_IN', 'NO_SHOW'].includes(l.share?.partnerStatus ?? '');
   const other = l.share?.partnerName ?? 'The other skater';
@@ -303,8 +312,8 @@ function CancelDialog({ l, multiCoach, sending, failed, onKeep, onCancel }: {
       <h2 className="h2" id={titleId}>Cancel {kf}’s lesson{multiCoach ? ` with Coach ${cf}` : ''}?</h2>
       <div className="dialog__what"><b>{dDow(l.date)} · {formatTime(l.startTime)}</b><span>{l.durationMinutes} min{money(l)}{joined ? ' · shared' : ''}</span></div>
       {late
-        ? <Banner tone="warning" title={`Inside the ${h}-hour notice period`}>{cf} may charge a late cancellation fee{joined ? `. The lesson is shared, so ${kf}’s share is the fee split between the 2 skaters` : ''}.</Banner>
-        : <p className="fine">Cancelling within {h} hours of a lesson may incur a late cancellation fee.</p>}
+        ? <Banner tone="warning" title={`Inside the ${noticeHours}-hour notice period`}>{cf} may charge a late cancellation fee{joined ? `. The lesson is shared, so ${kf}’s share is the fee split between the 2 skaters` : ''}.</Banner>
+        : <p className="fine">Cancelling within {noticeHours} hours of a lesson may incur a late cancellation fee.</p>}
       {joined
         ? <p className="fine">{late ? `${other} keeps the lesson at their share, ${formatMoney(l.priceMinor ?? 0)}.`
             : `${other}’s lesson becomes private at the full ${formatMoney(l.share?.fullPriceMinor ?? l.priceMinor ?? 0)}. Their family is told and can cancel it with no charge.`}</p>
@@ -323,7 +332,7 @@ function CancelDialog({ l, multiCoach, sending, failed, onKeep, onCancel }: {
  * end it earlier, make it less frequent, or cancel all future lessons. "Future" excludes today's lesson. The preview names
  * each cancelled lesson inside the notice period (B9). A shared series offers only "Cancel all future lessons" (B4).
  */
-export function SeriesChange({ api, coachId, recurrenceId, onError }: { api: FamilyApi; coachId: string; recurrenceId: string; onError: (e: unknown) => void }) {
+export function SeriesChange({ api, coachId, recurrenceId, onError }: { api: FamilyApi; coachId: string; recurrenceId: string; onError: (error: unknown) => void }) {
   const [data, setData] = useState<MyBookings | null>(null);
   const [chosen, setMode] = useState<0 | 1 | 2>(0);
   const [end, setEnd] = useState('');
@@ -332,93 +341,97 @@ export function SeriesChange({ api, coachId, recurrenceId, onError }: { api: Fam
   const [failed, setFailed] = useState('');
   useEffect(() => { api.myBookings().then(setData).catch(onError); }, [api, onError]);
   if (!data) return <Loading />;
-  const a: MySeries | undefined = (data.series ?? []).find((x) => x.coachId === coachId && x.recurrenceId === recurrenceId);
-  if (!a) {
+  const oneSeries: MySeries | undefined = (data.series ?? [])
+    .find((entry) => entry.coachId === coachId && entry.recurrenceId === recurrenceId);
+  if (!oneSeries) {
     return <Card><div className="pempty bk-pempty"><b>That repeating lesson has ended</b><a className="btn btn--secondary" href="#/bookings"><span>Back to my bookings</span></a></div></Card>;
   }
-  const lessons = data.upcoming.filter((l) => l.recurrenceId === recurrenceId && l.coachId === coachId);
+  const lessons = data.upcoming.filter((lesson) => lesson.recurrenceId === recurrenceId && lesson.coachId === coachId);
   const today = todayIn(lessons[0]?.coachTz ?? 'UTC');
-  const future = lessons.filter((l) => l.date > today);
+  const future = lessons.filter((lesson) => lesson.date > today);
   // B4: while any lesson still to come has another skater, joined or invited, only "Cancel all future lessons" is offered.
   const shared = lessons.some(sharedNow);
   const mode = shared ? 2 : chosen;
   // Only a multiple of the current interval keeps an even rhythm: every 2 weeks to every 3 would really run every 6
   // (owner, 2026-11-23). Every 3 weeks has none left within the limit of every 4.
-  const spacings = [2, 3, 4].filter((n) => n > a.intervalWeeks && n % a.intervalWeeks === 0);
-  const noSpacing = a.intervalWeeks >= 4 ? 'Already at the limit offered: every 4 weeks' : spacings.length ? '' : 'Can’t be spaced out further. To change the rhythm, cancel the series and book again';
-  const next = interval || spacings[0] || a.intervalWeeks;
-  const weeks = (x: string, y: string) => Math.round((Date.parse(`${y}T00:00:00Z`) - Date.parse(`${x}T00:00:00Z`)) / (7 * 864e5));
-  const plan = future.map((l) => ({ l, cut: mode === 2 ? true : mode === 0 ? !!end && l.date > end : weeks(future[0]!.date, l.date) % next !== 0 }));
-  const err = mode === 0 ? (!end ? 'Pick a new last date.' : end >= a.endDate ? `Pick a date before ${shortDate(a.endDate)}. To add lessons, book again.` : end < today ? 'Pick a date from today on.' : '')
+  const spacings = [2, 3, 4].filter((spacing) => spacing > oneSeries.intervalWeeks && spacing % oneSeries.intervalWeeks === 0);
+  const noSpacing = oneSeries.intervalWeeks >= 4 ? 'Already at the limit offered: every 4 weeks' : spacings.length ? '' : 'Can’t be spaced out further. To change the rhythm, cancel the series and book again';
+  const next = interval || spacings[0] || oneSeries.intervalWeeks;
+  const weeks = (from: string, to: string) =>
+    Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / (7 * 864e5));
+  const plan = future.map((lesson) => ({ l: lesson, cut: mode === 2 ? true : mode === 0 ? !!end && lesson.date > end : weeks(future[0]!.date, lesson.date) % next !== 0 }));
+  const err = mode === 0 ? (!end ? 'Pick a new last date.' : end >= oneSeries.endDate ? `Pick a date before ${shortDate(oneSeries.endDate)}. To add lessons, book again.` : end < today ? 'Pick a date from today on.' : '')
     : mode === 1 ? (noSpacing ? `${noSpacing}.` : '') : '';
-  const cut = err ? [] : plan.filter((p) => p.cut);
-  const lateLs = cut.filter((p) => insideNotice(p.l)).map((p) => p.l);
-  const h = lateLs[0]?.requiredNoticeHours ?? 24;
-  const names = lateLs.map((l) => `${dDow(l.date)} · ${formatTime(l.startTime)}`);
+  const cut = err ? [] : plan.filter((item) => item.cut);
+  const lateLs = cut.filter((item) => insideNotice(item.l)).map((item) => item.l);
+  const noticeHours = lateLs[0]?.requiredNoticeHours ?? 24;
+  const names = lateLs.map((lesson) => `${dDow(lesson.date)} · ${formatTime(lesson.startTime)}`);
   const lateList = names.length < 3 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
   const shown = plan.slice(0, 10);
-  const kf = firstName(a.studentName);
-  const every = everyLabel(a.intervalWeeks);
+  const kf = firstName(oneSeries.studentName);
+  const every = everyLabel(oneSeries.intervalWeeks);
 
   const apply = async () => {
     setSending(true);
     setFailed('');
     try {
-      const r = await api.changeSeries({ coachId, recurrenceId, change: mode === 0 ? 'END_EARLIER' : mode === 1 ? 'LESS_OFTEN' : 'STOP',
+      const result = await api.changeSeries({ coachId, recurrenceId, change: mode === 0 ? 'END_EARLIER' : mode === 1 ? 'LESS_OFTEN' : 'STOP',
         ...(mode === 0 ? { endDate: end } : mode === 1 ? { intervalWeeks: next } : {}) });
-      const told = r.late ? ` Coach ${r.coachFirstName} has been told, because it’s a late cancellation.` : '';
-      sessionStorage.setItem('bb.family.flash', `${kf}’s ${DAYS_LONG[WEEKDAYS.indexOf(a.weekday)]} lessons: ${plural(r.cancelled, 'lesson')} cancelled. ${r.status === 'ENDED' ? 'The series has stopped.' : mode === 1 ? `Now every ${r.intervalWeeks} weeks.` : `Last lesson ${shortDate(r.endDate)}.`}${told}`);
+      const told = result.late ? ` Coach ${result.coachFirstName} has been told, because it’s a late cancellation.` : '';
+      sessionStorage.setItem('bb.family.flash', `${kf}’s ${DAYS_LONG[WEEKDAYS.indexOf(oneSeries.weekday)]} lessons: ${plural(result.cancelled, 'lesson')} cancelled. ${result.status === 'ENDED' ? 'The series has stopped.' : mode === 1 ? `Now every ${result.intervalWeeks} weeks.` : `Last lesson ${shortDate(result.endDate)}.`}${told}`);
       window.location.hash = '#/bookings';
-    } catch (e) {
-      if (e instanceof ApiError && (e.status === 400 || e.status === 409)) setFailed(e.message);
-      else onError(e);
+    } catch (error) {
+      if (error instanceof ApiError && (error.status === 400 || error.status === 409)) setFailed(error.message);
+      else onError(error);
     } finally {
       setSending(false);
     }
   };
-  const opt = (i: 0 | 1 | 2, icon: string, title: string, sub: string, extra?: ReactNode) => (
+  const opt = (option: 0 | 1 | 2, icon: string, title: string, sub: string, extra?: ReactNode) => (
     <div className="bk-opt">
-      <button type="button" className={`rcard${mode === i ? ' is-on' : ''}`} aria-pressed={mode === i} onClick={() => setMode(i)}>
+      <button type="button" className={`rcard${mode === option ? ' is-on' : ''}`} aria-pressed={mode === option}
+        onClick={() => setMode(option)}>
         <span className="rcard__icon"><Icon name={icon} size={20} /></span>
         <span className="rcard__text"><span className="rcard__title">{title}</span><span className="rcard__sub">{sub}</span></span>
-        <span className={`radio${mode === i ? ' is-on' : ''}`} />
+        <span className={`radio${mode === option ? ' is-on' : ''}`} />
       </button>
-      {mode === i && extra}
+      {mode === option && extra}
     </div>
   );
   return (
     <>
       <div className="phead"><div className="phead__text">
         <div className="crumb"><a className="link" href="#/bookings"><Icon name="arrowL" size={14} /> My bookings</a></div>
-        <h1 className="h1">{kf} · {DAYS_LONG[WEEKDAYS.indexOf(a.weekday)]}s {formatTime(a.startTime)}</h1>
-        <p className="lede">{every[0]!.toUpperCase() + every.slice(1)} until {shortDate(a.endDate)}. {shared ? 'This series is shared, so you can only cancel it here.' : 'You can shorten this or make it less frequent.'} To add lessons, book again.</p>
+        <h1 className="h1">{kf} · {DAYS_LONG[WEEKDAYS.indexOf(oneSeries.weekday)]}s {formatTime(oneSeries.startTime)}</h1>
+        <p className="lede">{every[0]!.toUpperCase() + every.slice(1)} until {shortDate(oneSeries.endDate)}. {shared ? 'This series is shared, so you can only cancel it here.' : 'You can shorten this or make it less frequent.'} To add lessons, book again.</p>
       </div></div>
       {failed && <Banner tone="danger">{failed}</Banner>}
       <div className="split split--even">
         <Card title="What do you want to change?">
           {shared && <Banner tone="info" title="This series is shared with another skater">You can cancel one lesson (from My bookings) or the whole series. Ending it earlier and making it less frequent come back once no lesson still to come is shared.</Banner>}
-          {!shared && opt(0, 'calendar', 'End it earlier', `Last lesson now: ${shortDate(a.endDate)}`,
+          {!shared && opt(0, 'calendar', 'End it earlier', `Last lesson now: ${shortDate(oneSeries.endDate)}`,
             <div className="bk-optfield"><div className={`field${mode === 0 && err && end ? ' field--error' : ''}`}><label className="label" htmlFor="bk-rec-end">New last date</label>
-              <input id="bk-rec-end" type="date" className="ctl" value={end} onChange={(e) => setEnd(e.target.value)} />
+              <input id="bk-rec-end" type="date" className="ctl" value={end} onChange={(event) => setEnd(event.target.value)} />
               {err && end && <div className="hint hint--error"><Icon name="alert" size={14} />{err}</div>}</div></div>)}
           {!shared && opt(1, 'repeat', 'Make it less frequent', noSpacing || `Now ${every}`,
             noSpacing ? undefined : <div className="bk-optfield"><div className="field"><label className="label" htmlFor="bk-rec-int">Repeats</label>
-              <select id="bk-rec-int" className="ctl" value={next} onChange={(e) => setIntervalWeeks(Number(e.target.value))}>
-                {spacings.map((n) => <option key={n} value={n}>Every {n} weeks</option>)}
+              <select id="bk-rec-int" className="ctl" value={next}
+                onChange={(event) => setIntervalWeeks(Number(event.target.value))}>
+                {spacings.map((spacing) => <option key={spacing} value={spacing}>Every {spacing} weeks</option>)}
               </select></div></div>)}
-          {opt(2, 'calOff', 'Cancel all future lessons', lessons.some((l) => l.date === today) ? 'Today’s lesson is kept' : `${plural(plan.length, 'lesson')} from tomorrow on`)}
+          {opt(2, 'calOff', 'Cancel all future lessons', lessons.some((lesson) => lesson.date === today) ? 'Today’s lesson is kept' : `${plural(plan.length, 'lesson')} from tomorrow on`)}
         </Card>
         <Card title="What this will do" sub={err ? 'Fix the choice on the left to see the result.' : `${plural(cut.length, 'lesson')} cancelled · ${plural(plan.length - cut.length, 'lesson')} kept`}>
-          {shown.length ? <div className="timeline-list">{shown.map((p) => {
-            const isCut = !err && p.cut;
+          {shown.length ? <div className="timeline-list">{shown.map((item) => {
+            const isCut = !err && item.cut;
             return (
-              <div key={p.l.date} className={`tli tli--${isCut ? 'cut' : 'keep'}`}><span className="tli__dot"><Icon name={isCut ? 'x' : 'check'} size={12} /></span>
-                <span className="tli__d">{dDow(p.l.date)} · {formatTime(p.l.startTime)}</span>
-                <span className="tli__s">{isCut ? (lateLs.includes(p.l) ? 'Cancelled · late' : 'Cancelled') : 'Kept'}</span></div>
+              <div key={item.l.date} className={`tli tli--${isCut ? 'cut' : 'keep'}`}><span className="tli__dot"><Icon name={isCut ? 'x' : 'check'} size={12} /></span>
+                <span className="tli__d">{dDow(item.l.date)} · {formatTime(item.l.startTime)}</span>
+                <span className="tli__s">{isCut ? (lateLs.includes(item.l) ? 'Cancelled · late' : 'Cancelled') : 'Kept'}</span></div>
             );
           })}</div> : <p className="fine">No lessons after today.</p>}
-          {plan.length > shown.length && <p className="fine">and {plural(plan.length - shown.length, 'more lesson')}: {plural(plan.slice(10).filter((p) => !err && p.cut).length, 'cancelled', 'cancelled')}</p>}
-          {lateLs.length > 0 && <Banner tone="warning" title={`Inside the ${h}-hour notice period`}>{lateList} {lateLs.length === 1 ? 'is' : 'are'} less than {h} hours away. Cancelling {lateLs.length === 1 ? 'it' : 'them'} may incur a late cancellation fee from Coach {a.coachFirstName}.</Banner>}
+          {plan.length > shown.length && <p className="fine">and {plural(plan.length - shown.length, 'more lesson')}: {plural(plan.slice(10).filter((item) => !err && item.cut).length, 'cancelled', 'cancelled')}</p>}
+          {lateLs.length > 0 && <Banner tone="warning" title={`Inside the ${noticeHours}-hour notice period`}>{lateList} {lateLs.length === 1 ? 'is' : 'are'} less than {noticeHours} hours away. Cancelling {lateLs.length === 1 ? 'it' : 'them'} may incur a late cancellation fee from Coach {oneSeries.coachFirstName}.</Banner>}
           {cut.length > 0 && <Banner tone="warning">Cancelled times are released for other families. Switching back won’t get them back.</Banner>}
         </Card>
       </div>

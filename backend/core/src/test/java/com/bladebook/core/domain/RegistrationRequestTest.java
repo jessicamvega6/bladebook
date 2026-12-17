@@ -12,8 +12,8 @@ class RegistrationRequestTest {
 
     @Test
     void carriesCodesNotCoachIds() {
-        RegistrationRequest r = new RegistrationRequest("Sarah", "Park", "2055550196", "GUARDIAN", List.of("7K2Q-M9XT"),
+        RegistrationRequest request = new RegistrationRequest("Sarah", "Park", "2055550196", "GUARDIAN", List.of("7K2Q-M9XT"),
                 List.of(new SkaterRequest("Ava Park", "USFS", "1234567", List.of("7K2Q-M9XT"))));
-        assertThat(r.skaters().get(0).coachCodes()).containsExactly("7K2Q-M9XT");
+        assertThat(request.skaters().get(0).coachCodes()).containsExactly("7K2Q-M9XT");
     }
 }

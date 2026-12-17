@@ -30,12 +30,12 @@ import { AuthShell } from '../components/Shells';
 interface Listed { code: string; coach: FoundCoach }
 interface SkaterDraft { name: string; org: number; number: string; coaches: string[] | null }
 
-const coachName = (c: FoundCoach) => `${c.firstName} ${c.lastName}`;
+const coachName = (coach: FoundCoach) => `${coach.firstName} ${coach.lastName}`;
 const LOGIN_RIGHT = <>Already have an account? <a className="link" href="#/login">Log in</a></>;
 
-function phoneOk(p: string) {
-  const digits = p.replace(/\D/g, '').length;
-  return /^[0-9 +().-]+$/.test(p.trim()) && digits >= 10 && digits <= 15;
+function phoneOk(phone: string) {
+  const digits = phone.replace(/\D/g, '').length;
+  return /^[0-9 +().-]+$/.test(phone.trim()) && digits >= 10 && digits <= 15;
 }
 
 export function CoachFound({ coach, extra }: { coach: FoundCoach; extra?: ReactNode }) {
@@ -48,17 +48,17 @@ export function CoachFound({ coach, extra }: { coach: FoundCoach; extra?: ReactN
   );
 }
 
-export function OrgFields({ org, number, onOrg, onNumber }: { org: number; number: string; onOrg: (i: number) => void; onNumber: (v: string) => void }) {
-  const o = SKATING_ORGS[org]!;
+export function OrgFields({ org, number, onOrg, onNumber }: { org: number; number: string; onOrg: (index: number) => void; onNumber: (value: string) => void }) {
+  const orgInfo = SKATING_ORGS[org]!;
   return (
     <>
       <div className="fieldset ac-org">
         <div className="label">Skating organization</div>
-        <Seg label="Skating organization" options={SKATING_ORGS.map((x) => x.name)} selected={org} onSelect={onOrg} />
+        <Seg label="Skating organization" options={SKATING_ORGS.map((option) => option.name)} selected={org} onSelect={onOrg} />
       </div>
-      <Field label={o.numberLabel} value={number} onChange={onNumber} mono placeholder={o.example}
-        error={liveNumberError(o.id, number) || undefined}
-        hint={`From the skater’s ${o.name} membership for this season${o.shape}. It changes every season.`} />
+      <Field label={orgInfo.numberLabel} value={number} onChange={onNumber} mono placeholder={orgInfo.example}
+        error={liveNumberError(orgInfo.id, number) || undefined}
+        hint={`From the skater’s ${orgInfo.name} membership for this season${orgInfo.shape}. It changes every season.`} />
     </>
   );
 }
@@ -69,7 +69,7 @@ function CoachPick({ coaches, on, onToggle }: { coaches: Listed[]; on: string[];
     <div className="fieldset">
       <div className="label">Which coaches?</div>
       <div className="ac-coachkids">
-        {coaches.map((c) => <Check key={c.code} label={`Coach ${coachName(c.coach)}`} checked={on.includes(c.code)} onChange={() => onToggle(c.code)} />)}
+        {coaches.map((listed) => <Check key={listed.code} label={`Coach ${coachName(listed.coach)}`} checked={on.includes(listed.code)} onChange={() => onToggle(listed.code)} />)}
       </div>
       {on.length === 0 && <div className="hint hint--error"><Icon name="alert" size={14} />Pick at least one coach.</div>}
     </div>
@@ -114,7 +114,7 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
 
   const self = forWho === 0;
   const signedInEmail = token ? emailFromToken(token) : '';
-  const listedCodes = coaches.map((c) => c.code);
+  const listedCodes = coaches.map((listed) => listed.code);
   const state = codeState(typed, lookup, listedCodes);
   const code = normalizeCode(typed);
 
@@ -124,10 +124,10 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
     let live = true;
     lookupCoach(code)
       .then((coach) => live && setLookup({ code, coach }))
-      .catch((e: unknown) => {
+      .catch((failure: unknown) => {
         if (!live) return;
-        if (e instanceof ApiError && e.status === 404) setLookup({ code, coach: null });
-        else setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+        if (failure instanceof ApiError && failure.status === 404) setLookup({ code, coach: null });
+        else setError(failure instanceof Error ? failure.message : 'Something went wrong. Try again.');
       });
     return () => { live = false; };
   }, [code, lookup?.code]);
@@ -139,9 +139,9 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
   );
   const multi = all.length > 1;
   const who = multi ? 'your coaches' : all[0] ? `Coach ${all[0].coach.firstName}` : 'your coach';
-  const allCodes = all.map((c) => c.code);
-  const picked = (sel: string[] | null) => (sel ?? allCodes).filter((c) => allCodes.includes(c));
-  const toggle = (sel: string[] | null, c: string) => { const s = picked(sel); return s.includes(c) ? s.filter((x) => x !== c) : [...s, c]; };
+  const allCodes = all.map((listed) => listed.code);
+  const picked = (sel: string[] | null) => (sel ?? allCodes).filter((listedCode) => allCodes.includes(listedCode));
+  const toggle = (sel: string[] | null, coachCode: string) => { const current = picked(sel); return current.includes(coachCode) ? current.filter((kept) => kept !== coachCode) : [...current, coachCode]; };
 
   // -------------------------------------------------------------- step 1
   if (step === 0) {
@@ -160,10 +160,10 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
           <h1 className="h1">Join your coach on BladeBook</h1>
           <p className="lede">Enter the code your coach gave you. More than one coach? Add each one’s code.</p>
           {error && <Banner tone="danger">{error}</Banner>}
-          {coaches.map((c, i) => (
-            <CoachFound key={c.code} coach={c.coach} extra={<Button variant="ghost" sm onClick={() => setCoaches(coaches.filter((_, j) => j !== i))}>Remove</Button>} />
+          {coaches.map((listed, index) => (
+            <CoachFound key={listed.code} coach={listed.coach} extra={<Button variant="ghost" sm onClick={() => setCoaches(coaches.filter((_, otherIndex) => otherIndex !== index))}>Remove</Button>} />
           ))}
-          <Field label={coaches.length ? 'Another coach’s code' : 'Coach code'} value={typed} onChange={(v) => { setTyped(v); setError(''); }}
+          <Field label={coaches.length ? 'Another coach’s code' : 'Coach code'} value={typed} onChange={(entered) => { setTyped(entered); setError(''); }}
             mono placeholder="e.g. K7QM-4X9T" error={err} hint={state === 'typing' ? 'It links your account to your coach’s lessons.' : undefined} />
           {state === 'found' && lookup?.coach ? (
             <>
@@ -174,7 +174,7 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
             <div className="empty-coach"><Icon name="user" size={20} /><span>Your coach will appear here so you can check it’s the right one.</span></div>
           )}
           <Button block lg iconRight={all.length ? 'arrowR' : undefined} disabled={!all.length || bad}
-            onClick={() => { addCurrent(); setStep(1); }}>{continueLabel(all.map((c) => c.coach))}</Button>
+            onClick={() => { addCurrent(); setStep(1); }}>{continueLabel(all.map((listed) => listed.coach))}</Button>
           <p className="fine center">{bad
             ? `Fix the code or clear the box to continue with ${coaches.length > 1 ? `${coaches.length} coaches` : `Coach ${coaches[0]!.coach.firstName}`}.`
             : all.length ? 'Wrong coach? Check the code with them.' : 'No code? Ask your coach. Every coach has their own.'}</p>
@@ -186,10 +186,10 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
   const coachChip = (
     <Card>
       <div className="eyebrow">Signing up with</div>
-      {coaches.map((c) => (
-        <div key={c.code} className="found found--plain">
-          <span className="avatar" aria-hidden="true">{c.coach.initials}</span>
-          <div><div className="found__name">Coach {coachName(c.coach)}</div><div className="found__sub mono">{c.code.slice(0, 4)}-{c.code.slice(4)}</div></div>
+      {coaches.map((listed) => (
+        <div key={listed.code} className="found found--plain">
+          <span className="avatar" aria-hidden="true">{listed.coach.initials}</span>
+          <div><div className="found__name">Coach {coachName(listed.coach)}</div><div className="found__sub mono">{listed.code.slice(0, 4)}-{listed.code.slice(4)}</div></div>
         </div>
       ))}
     </Card>
@@ -205,7 +205,7 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
       pw: token || passwordOk(pw) ? '' : 'Use a password that meets every rule below.',
       pw2: token || pw2 === pw ? '' : 'The passwords don’t match.',
     };
-    const ok = Object.values(problems).every((p) => !p);
+    const ok = Object.values(problems).every((problem) => !problem);
     const next = async () => {
       setTried(true);
       if (!ok) return;
@@ -218,14 +218,14 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
         setCode6('');
         setFlash('');
         setStep(2);
-      } catch (e) {
-        if (e instanceof AuthFailure && e.code === 'EMAIL_TAKEN') setExisting(true);
-        else setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+      } catch (failure) {
+        if (failure instanceof AuthFailure && failure.code === 'EMAIL_TAKEN') setExisting(true);
+        else setError(failure instanceof Error ? failure.message : 'Something went wrong. Try again.');
       } finally {
         setBusy(false);
       }
     };
-    const show = (p: string) => (tried && p ? p : undefined);
+    const show = (problem: string) => (tried && problem ? problem : undefined);
     return (
       <AuthShell step={1} ctx="Family sign up" right={token ? null : LOGIN_RIGHT} aside={
         <div className="stack">{coachChip}
@@ -253,7 +253,7 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
             <Field label="Mobile phone" type="tel" value={phone} onChange={setPhone} autoComplete="tel" error={show(problems.phone)} />
             {token
               ? <div className="field"><label className="label" htmlFor="su-email">Email</label><input id="su-email" className="ctl" value={signedInEmail} disabled readOnly /><div className="hint">You’re signed in with this email.</div></div>
-              : <Field label="Email" type="email" value={email} onChange={(v) => { setEmail(v); setExisting(false); }} autoComplete="email" error={show(problems.email)} hint="For logging in, confirmations and reminders." />}
+              : <Field label="Email" type="email" value={email} onChange={(entered) => { setEmail(entered); setExisting(false); }} autoComplete="email" error={show(problems.email)} hint="For logging in, confirmations and reminders." />}
           </div>
           {!token && (
             <>
@@ -283,12 +283,12 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
         await familyAuth().confirmSignUp(email, code6);
         // Signed in with the Client group now on the account (ADR-023 d10). After a reload the password is gone, so
         // the family logs in and comes back here, with an account and no family yet.
-        const t = await familyAuth().refresh();
-        if (!t) { onSignInAgain(); return; }
-        onToken(t);
+        const newToken = await familyAuth().refresh();
+        if (!newToken) { onSignInAgain(); return; }
+        onToken(newToken);
         setStep(verifyEmail ? 0 : 3);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+      } catch (failure) {
+        setError(failure instanceof Error ? failure.message : 'Something went wrong. Try again.');
       } finally {
         setBusy(false);
       }
@@ -299,8 +299,8 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
       try {
         await familyAuth().resendSignUpCode(email);
         setFlash('We sent a new code.');
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+      } catch (failure) {
+        setError(failure instanceof Error ? failure.message : 'Something went wrong. Try again.');
       } finally {
         setBusy(false);
       }
@@ -309,7 +309,7 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
       <AuthShell step={2} ctx="Family sign up" right={null} aside={
         <Help title="Why a code?">It proves the email is yours before lesson reminders go there. Can’t find it? Check spam for “Your verification code” from BladeBook.</Help>}>
         <Card className="card--center">
-          <form onSubmit={(e) => { e.preventDefault(); void verify(); }} noValidate>
+          <form onSubmit={(event) => { event.preventDefault(); void verify(); }} noValidate>
             <div className="mailicon"><Icon name="mail" size={26} /></div>
             <h1 className="h1 center">Check your email</h1>
             <p className="lede center">We sent a 6-digit code to <b>{email.trim()}</b>.<br />It expires in 24 hours.</p>
@@ -337,19 +337,19 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
       try {
         setDone(await api.register(body));
         setStep(4);
-      } catch (e) {
-        if (e instanceof ApiError && e.status === 401) onSignInAgain();
-        else if (e instanceof ApiError && e.status === 409) {
+      } catch (failure) {
+        if (failure instanceof ApiError && failure.status === 401) onSignInAgain();
+        else if (failure instanceof ApiError && failure.status === 409) {
           // The account exists: signed up with some coaches but not all (said on the last step), or "already signed up"
           // after a send whose answer was lost. Either way that's done, so move on with the account as it is.
           try {
             setDone(await api.me());
-            setDoneNote(/already signed up/i.test(e.message) ? '' : e.message);
+            setDoneNote(/already signed up/i.test(failure.message) ? '' : failure.message);
             setStep(4);
           } catch {
-            setError(e.message);
+            setError(failure.message);
           }
-        } else setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+        } else setError(failure instanceof Error ? failure.message : 'Something went wrong. Try again.');
       } finally {
         setBusy(false);
       }
@@ -379,7 +379,7 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
             </div>
             <Check label="I’m 18 or older" sub="If you’re under 18, a guardian needs to sign up and add you as their skater." checked={adult} onChange={setAdult} />
             <OrgFields org={selfOrg} number={selfNum} onOrg={setSelfOrg} onNumber={setSelfNum} />
-            <CoachPick coaches={all} on={mine} onToggle={(c) => setSelfCoaches(toggle(selfCoaches, c))} />
+            <CoachPick coaches={all} on={mine} onToggle={(coachCode) => setSelfCoaches(toggle(selfCoaches, coachCode))} />
             <p className="fine">Booking for someone else? <button type="button" className="link" onClick={() => { setForWho(1); setStep(1); }}>Change who the lessons are for</button>.</p>
             <div className="actions">
               <div><Button variant="ghost" icon="arrowL" onClick={() => setStep(1)}>Back</Button></div>
@@ -405,20 +405,21 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
           <h1 className="h1">Who’s skating?</h1>
           <p className="lede">Add everyone who will take lessons with {who}.</p>
           {error && <Banner tone="danger">{error}</Banner>}
-          {skaters.length ? skaters.map((s, i) => (
-            <div key={i} className="skater">
-              <Avatar name={s.name} />
-              <div className="skater__text"><b>{s.name}</b>
-                <small>Under 18 · your child · {orgName(SKATING_ORGS[s.org]!.id)} <span className="mono">#{s.number.replace(/\s+/g, '').toUpperCase()}</span>
-                  {multi && ` · ${joinNames(picked(s.coaches).map((c) => `Coach ${all.find((x) => x.code === c)!.coach.firstName}`))}`}</small></div>
-              <Button variant="ghost" sm onClick={() => setSkaters(skaters.filter((_, j) => j !== i))}>Remove</Button>
+          {skaters.length ? skaters.map((skater, index) => (
+            <div key={index} className="skater">
+              <Avatar name={skater.name} />
+              <div className="skater__text"><b>{skater.name}</b>
+                <small>Under 18 · your child · {orgName(SKATING_ORGS[skater.org]!.id)} <span className="mono">#{skater.number.replace(/\s+/g, '').toUpperCase()}</span>
+                  {multi && ` · ${joinNames(picked(skater.coaches).map((coachCode) => `Coach ${all.find((listed) => listed.code === coachCode)!.coach.firstName}`))}`}</small></div>
+              <Button variant="ghost" sm onClick={() => setSkaters(skaters.filter((_, otherIndex) => otherIndex !== index))}>
+                Remove</Button>
             </div>
           )) : <p className="fine">No skaters yet. Add at least one.</p>}
           <div className="skater skater--edit">
             <Field label="Skater’s full name" value={draft.name} onChange={(name) => setDraft({ ...draft, name })} placeholder="e.g. Ava Park"
               hint="Children under 18. A skater 18 or older signs up for their own account." />
             <OrgFields org={draft.org} number={draft.number} onOrg={(org) => setDraft({ ...draft, org })} onNumber={(number) => setDraft({ ...draft, number })} />
-            <CoachPick coaches={all} on={draftCoaches} onToggle={(c) => setDraft({ ...draft, coaches: toggle(draft.coaches, c) })} />
+            <CoachPick coaches={all} on={draftCoaches} onToggle={(coachCode) => setDraft({ ...draft, coaches: toggle(draft.coaches, coachCode) })} />
             <div className="skater__actions">
               <Button variant="secondary" sm icon="plus" disabled={!canAdd} onClick={() => {
                 setSkaters([...skaters, { ...draft, name: draft.name.trim(), coaches: draftCoaches }]);
@@ -430,7 +431,7 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
             <div><Button variant="ghost" icon="arrowL" onClick={() => setStep(1)}>Back</Button></div>
             <div className="actions__r">
               <Button lg iconRight="arrowR" disabled={busy || !skaters.length}
-                onClick={() => send({ ...base, relationship: 'GUARDIAN', skaters: skaters.map((s) => ({ name: s.name, skatingOrg: SKATING_ORGS[s.org]!.id as SkatingOrg, registrationNumber: s.number, coachCodes: picked(s.coaches) })) })}>
+                onClick={() => send({ ...base, relationship: 'GUARDIAN', skaters: skaters.map((skater) => ({ name: skater.name, skatingOrg: SKATING_ORGS[skater.org]!.id as SkatingOrg, registrationNumber: skater.number, coachCodes: picked(skater.coaches) })) })}>
                 {sendLabel}
               </Button>
             </div>
@@ -454,11 +455,11 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
         </div>
         {doneNote && <Banner tone="warning">{doneNote}</Banner>}
         <div className="listbox">
-          {fam.skaters.map((k) => (
-            <Row key={k.name} lead={<Avatar name={k.name} size="sm" />} title={k.name}
-              sub={`with ${joinNames(k.coaches.map((c) => `Coach ${c.firstName}`))}`}
-              side={<span className="ac-kc__list">{k.coaches.map((c) => (
-                <Badge key={c.firstName + c.lastName} tone="warning" icon="clock">{doneMulti ? `Waiting for Coach ${c.firstName}` : 'Waiting for approval'}</Badge>
+          {fam.skaters.map((skater) => (
+            <Row key={skater.name} lead={<Avatar name={skater.name} size="sm" />} title={skater.name}
+              sub={`with ${joinNames(skater.coaches.map((coach) => `Coach ${coach.firstName}`))}`}
+              side={<span className="ac-kc__list">{skater.coaches.map((coach) => (
+                <Badge key={coach.firstName + coach.lastName} tone="warning" icon="clock">{doneMulti ? `Waiting for Coach ${coach.firstName}` : 'Waiting for approval'}</Badge>
               ))}</span>} />
           ))}
         </div>

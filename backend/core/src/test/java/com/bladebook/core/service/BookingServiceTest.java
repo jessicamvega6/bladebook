@@ -65,16 +65,17 @@ class BookingServiceTest {
     }
 
     private String idOf(ClientContext family, String name) {
-        return t.familyService.view(family).skaters().stream().filter(s -> s.name().equals(name)).findFirst().orElseThrow().studentId();
+        return t.familyService.view(family).skaters().stream()
+                .filter(skater -> skater.name().equals(name)).findFirst().orElseThrow().studentId();
     }
 
     private void approve(String name) {
-        t.studentRepo.list(dana).stream().filter(r -> r.studentName().equals(name)).forEach(r ->
-                t.links.approved(t.studentRepo.approve(dana, r.studentId())));
+        t.studentRepo.list(dana).stream().filter(student -> student.studentName().equals(name)).forEach(student ->
+                t.links.approved(t.studentRepo.approve(dana, student.studentId())));
     }
 
-    private static PickInput pick(LocalDate d, String time) {
-        return new PickInput(d.toString(), time);
+    private static PickInput pick(LocalDate date, String time) {
+        return new PickInput(date.toString(), time);
     }
 
     private BookingResult book(ClientContext family, String studentId, String key, PickInput... picks) {
@@ -83,30 +84,30 @@ class BookingServiceTest {
 
     @Test
     void thePageShowsTheCoachTheWindowAndEveryFreeTimeInsideIt() {
-        BookingPage p = booking.page(park, dana.coachId(), ava);
+        BookingPage page = booking.page(park, dana.coachId(), ava);
 
-        assertThat(p.coachFirstName()).isEqualTo("Dana");
-        assertThat(p.coachTimezone()).isEqualTo("America/Chicago");
-        assertThat(p.requiredNoticeHours()).isEqualTo(24);
-        assertThat(p.today()).isEqualTo(LocalDate.of(2026, 11, 10));
-        assertThat(p.now()).isEqualTo(LocalTime.of(9, 0));
-        assertThat(p.windowFirst()).isEqualTo(LocalDate.of(2026, 11, 10));
-        assertThat(p.windowLast()).isEqualTo(LocalDate.of(2027, 1, 31));
-        assertThat(p.hasSchedule()).isTrue();
+        assertThat(page.coachFirstName()).isEqualTo("Dana");
+        assertThat(page.coachTimezone()).isEqualTo("America/Chicago");
+        assertThat(page.requiredNoticeHours()).isEqualTo(24);
+        assertThat(page.today()).isEqualTo(LocalDate.of(2026, 11, 10));
+        assertThat(page.now()).isEqualTo(LocalTime.of(9, 0));
+        assertThat(page.windowFirst()).isEqualTo(LocalDate.of(2026, 11, 10));
+        assertThat(page.windowLast()).isEqualTo(LocalDate.of(2027, 1, 31));
+        assertThat(page.hasSchedule()).isTrue();
         // Mondays 6:00 to 8:00 in 30 minutes: Nov 16 to Jan 25, eleven Mondays of four times.
-        assertThat(p.times()).hasSize(44);
-        assertThat(p.times().get(0)).satisfies(x -> {
-            assertThat(x.date()).isEqualTo(MONDAY);
-            assertThat(x.startTime()).isEqualTo(LocalTime.of(6, 0));
-            assertThat(x.endTime()).isEqualTo(LocalTime.of(6, 30));
-            assertThat(x.priceMinor()).isEqualTo(5000);
-            assertThat(x.currency()).isEqualTo("USD");
-            assertThat(x.blockName()).isEqualTo("Morning ice");
-            assertThat(x.free()).isTrue();
-            assertThat(x.started()).isFalse();
+        assertThat(page.times()).hasSize(44);
+        assertThat(page.times().get(0)).satisfies(time -> {
+            assertThat(time.date()).isEqualTo(MONDAY);
+            assertThat(time.startTime()).isEqualTo(LocalTime.of(6, 0));
+            assertThat(time.endTime()).isEqualTo(LocalTime.of(6, 30));
+            assertThat(time.priceMinor()).isEqualTo(5000);
+            assertThat(time.currency()).isEqualTo("USD");
+            assertThat(time.blockName()).isEqualTo("Morning ice");
+            assertThat(time.free()).isTrue();
+            assertThat(time.started()).isFalse();
         });
-        assertThat(p.times().get(43).date()).isEqualTo(LocalDate.of(2027, 1, 25));
-        assertThat(p.familyLessons()).isEmpty();
+        assertThat(page.times().get(43).date()).isEqualTo(LocalDate.of(2027, 1, 25));
+        assertThat(page.familyLessons()).isEmpty();
     }
 
     @Test
@@ -118,17 +119,18 @@ class BookingServiceTest {
 
     @Test
     void bookingTwoTimesBooksBothAndThePageThenShowsThemAsTheFamilys() {
-        BookingResult r = book(park, ava, UUID.randomUUID().toString(), pick(MONDAY, "06:00"), pick(MONDAY.plusDays(7), "07:30"));
+        BookingResult result = book(park, ava, UUID.randomUUID().toString(), pick(MONDAY, "06:00"),
+                pick(MONDAY.plusDays(7), "07:30"));
 
-        assertThat(r.coachFirstName()).isEqualTo("Dana");
-        assertThat(r.picks()).extracting(PickResult::outcome).containsExactly(BookingOutcome.BOOKED, BookingOutcome.BOOKED);
-        assertThat(r.picks().get(0).priceMinor()).isEqualTo(5000);
-        assertThat(r.picks().get(0).durationMinutes()).isEqualTo(30);
+        assertThat(result.coachFirstName()).isEqualTo("Dana");
+        assertThat(result.picks()).extracting(PickResult::outcome).containsExactly(BookingOutcome.BOOKED, BookingOutcome.BOOKED);
+        assertThat(result.picks().get(0).priceMinor()).isEqualTo(5000);
+        assertThat(result.picks().get(0).durationMinutes()).isEqualTo(30);
 
-        BookingPage p = booking.page(park, dana.coachId(), ava);
-        assertThat(p.times().get(0).free()).isFalse();
-        assertThat(p.familyLessons()).extracting(BookingService.FamilyLesson::studentId).containsExactly(ava, ava);
-        assertThat(p.familyLessons().get(0).studentName()).isEqualTo("Ava Park");
+        BookingPage page = booking.page(park, dana.coachId(), ava);
+        assertThat(page.times().get(0).free()).isFalse();
+        assertThat(page.familyLessons()).extracting(BookingService.FamilyLesson::studentId).containsExactly(ava, ava);
+        assertThat(page.familyLessons().get(0).studentName()).isEqualTo("Ava Park");
         assertThat(scheduleRepo.lessonTimes(dana, MONDAY, MONDAY).get(0).lessonStatus()).isEqualTo(LessonTime.Status.BOOKED);
     }
 
@@ -150,12 +152,12 @@ class BookingServiceTest {
         approve("Mia Rossi");
         book(rossi, idOf(rossi, "Mia Rossi"), UUID.randomUUID().toString(), pick(MONDAY, "06:30"));
 
-        BookingResult r = book(park, ava, UUID.randomUUID().toString(),
+        BookingResult result = book(park, ava, UUID.randomUUID().toString(),
                 pick(MONDAY, "06:00"), pick(MONDAY, "06:30"), pick(MONDAY, "09:00"));
 
-        assertThat(r.picks()).extracting(PickResult::outcome)
+        assertThat(result.picks()).extracting(PickResult::outcome)
                 .containsExactly(BookingOutcome.BOOKED, BookingOutcome.UNAVAILABLE, BookingOutcome.UNAVAILABLE);
-        assertThat(r.picks().get(2).priceMinor()).isNull();
+        assertThat(result.picks().get(2).priceMinor()).isNull();
     }
 
     @Test
@@ -170,7 +172,7 @@ class BookingServiceTest {
     void aSkaterStillWaitingCantBook() {
         assertThatThrownBy(() -> book(park, jack, UUID.randomUUID().toString(), pick(MONDAY, "06:00")))
                 .isInstanceOf(DomainException.class)
-                .extracting(e -> ((DomainException) e).reason()).isEqualTo(DomainException.Reason.CONFLICT);
+                .extracting(error -> ((DomainException) error).reason()).isEqualTo(DomainException.Reason.CONFLICT);
         assertThat(scheduleRepo.seats(dana, MONDAY, MONDAY)).isEmpty();
     }
 
@@ -182,7 +184,7 @@ class BookingServiceTest {
 
         assertThatThrownBy(() -> book(park, idOf(rossi, "Mia Rossi"), UUID.randomUUID().toString(), pick(MONDAY, "06:00")))
                 .isInstanceOf(DomainException.class)
-                .extracting(e -> ((DomainException) e).reason()).isEqualTo(DomainException.Reason.NO_SUCH_ITEM);
+                .extracting(error -> ((DomainException) error).reason()).isEqualTo(DomainException.Reason.NO_SUCH_ITEM);
     }
 
     @Test
@@ -207,7 +209,7 @@ class BookingServiceTest {
         new ScheduleService(scheduleRepo, t.coaches).save(ben, 0, List.of(mondayMornings(6000)));
         new ScheduleChangeService(scheduleRepo, t.coaches, Clock.fixed(NOW, ZoneOffset.UTC)).apply(ben);
         t.registration.addCoach(park, "4R8T-WH6C", List.of(ava));
-        t.studentRepo.list(ben).forEach(r -> t.links.approved(t.studentRepo.approve(ben, r.studentId())));
+        t.studentRepo.list(ben).forEach(student -> t.links.approved(t.studentRepo.approve(ben, student.studentId())));
         approve("Jack Park");
 
         // Ava with Ben every Monday at 6:30 until June, past Dana's window (Jan 31); Ava and Jack with Dana.
@@ -217,25 +219,25 @@ class BookingServiceTest {
                 true, 1, "2027-03-01"));
         book(park, jack, UUID.randomUUID().toString(), pick(MONDAY, "07:00"));
 
-        BookingPage p = booking.page(park, dana.coachId(), ava);
+        BookingPage page = booking.page(park, dana.coachId(), ava);
 
-        assertThat(p.skaterLessons()).allSatisfy(l -> assertThat(l.studentId()).isEqualTo(ava));
-        assertThat(p.skaterLessons()).filteredOn(l -> l.coachId().equals(dana.coachId()))
+        assertThat(page.skaterLessons()).allSatisfy(lesson -> assertThat(lesson.studentId()).isEqualTo(ava));
+        assertThat(page.skaterLessons()).filteredOn(lesson -> lesson.coachId().equals(dana.coachId()))
                 .hasSize(16).extracting(BookingService.FamilyLesson::date).contains(MONDAY, LocalDate.of(2027, 3, 1));
-        assertThat(p.skaterLessons()).filteredOn(l -> l.coachId().equals(ben.coachId()))
+        assertThat(page.skaterLessons()).filteredOn(lesson -> lesson.coachId().equals(ben.coachId()))
                 .hasSize(33)
-                .allSatisfy(l -> {
-                    assertThat(l.startTime()).isEqualTo(LocalTime.of(6, 30));
-                    assertThat(l.durationMinutes()).isEqualTo(30);
-                    assertThat(l.coachFirstName()).isEqualTo("Ben");
+                .allSatisfy(lesson -> {
+                    assertThat(lesson.startTime()).isEqualTo(LocalTime.of(6, 30));
+                    assertThat(lesson.durationMinutes()).isEqualTo(30);
+                    assertThat(lesson.coachFirstName()).isEqualTo("Ben");
                 })
                 .extracting(BookingService.FamilyLesson::date).contains(MONDAY, LocalDate.of(2027, 6, 28));
         // The page's own list is unchanged: this coach's lessons, every skater, inside the window (Ava's 11 Mondays and Jack's).
-        assertThat(p.familyLessons()).hasSize(12).allSatisfy(l -> {
-            assertThat(l.coachId()).isEqualTo(dana.coachId());
-            assertThat(l.date()).isBeforeOrEqualTo(p.windowLast());
+        assertThat(page.familyLessons()).hasSize(12).allSatisfy(lesson -> {
+            assertThat(lesson.coachId()).isEqualTo(dana.coachId());
+            assertThat(lesson.date()).isBeforeOrEqualTo(page.windowLast());
         });
-        assertThat(p.familyLessons()).filteredOn(l -> l.studentId().equals(jack)).hasSize(1);
+        assertThat(page.familyLessons()).filteredOn(lesson -> lesson.studentId().equals(jack)).hasSize(1);
     }
 
     @Test
@@ -243,11 +245,11 @@ class BookingServiceTest {
         AccessContext ben = t.coach("Ben", "4R8T-WH6C");
         ClientContext lee = FamilyTestSupport.newFamily();
         t.registration.register(lee, "lee@example.com", FamilyTestSupport.guardian(List.of("4R8T-WH6C"), FamilyTestSupport.kid("Sam Lee", "4R8T-WH6C")));
-        t.studentRepo.list(ben).forEach(r -> t.links.approved(t.studentRepo.approve(ben, r.studentId())));
+        t.studentRepo.list(ben).forEach(student -> t.links.approved(t.studentRepo.approve(ben, student.studentId())));
 
-        BookingPage p = booking.page(lee, ben.coachId(), idOf(lee, "Sam Lee"));
-        assertThat(p.hasSchedule()).isFalse();
-        assertThat(p.times()).isEmpty();
+        BookingPage page = booking.page(lee, ben.coachId(), idOf(lee, "Sam Lee"));
+        assertThat(page.hasSchedule()).isFalse();
+        assertThat(page.times()).isEmpty();
     }
 
     @Test
@@ -255,7 +257,7 @@ class BookingServiceTest {
         book(park, ava, UUID.randomUUID().toString(), pick(MONDAY, "07:00"), pick(MONDAY, "06:00"), pick(MONDAY.plusDays(7), "06:00"));
 
         BookingService.MyBookings mine = booking.myBookings(park);
-        assertThat(mine.upcoming()).extracting(l -> l.lesson().date() + " " + l.lesson().startTime())
+        assertThat(mine.upcoming()).extracting(myLesson -> myLesson.lesson().date() + " " + myLesson.lesson().startTime())
                 .containsExactly("2026-11-16 06:00", "2026-11-16 07:00", "2026-11-23 06:00");
         assertThat(mine.upcoming().get(0).priceMinor()).isEqualTo(5000);
         assertThat(mine.upcoming().get(0).currency()).isEqualTo("USD");
@@ -267,19 +269,20 @@ class BookingServiceTest {
         BookingService later = new BookingService(new ClientLinks(t.f.clients, t.f.table), new BookingRepository(t.f.clients, t.f.table),
                 t.families, Clock.fixed(Instant.parse("2026-11-16T13:15:00Z"), ZoneOffset.UTC));
         BookingService.MyBookings after = later.myBookings(park);
-        assertThat(after.upcoming()).extracting(l -> l.lesson().date().toString()).containsExactly("2026-11-23");
-        assertThat(after.recent()).extracting(l -> l.lesson().startTime().toString()).containsExactly("07:00", "06:00");
+        assertThat(after.upcoming()).extracting(myLesson -> myLesson.lesson().date().toString()).containsExactly("2026-11-23");
+        assertThat(after.recent()).extracting(myLesson -> myLesson.lesson().startTime().toString())
+                .containsExactly("07:00", "06:00");
         assertThat(after.recent()).extracting(BookingService.MyLesson::attendance).containsOnlyNulls();
     }
 
     @Test
     void myBookingsShowsTheLastFourOnly() {
-        for (LocalDate d = MONDAY; d.isBefore(MONDAY.plusDays(35)); d = d.plusDays(7)) {
-            book(park, ava, UUID.randomUUID().toString(), pick(d, "06:00"));
+        for (LocalDate date = MONDAY; date.isBefore(MONDAY.plusDays(35)); date = date.plusDays(7)) {
+            book(park, ava, UUID.randomUUID().toString(), pick(date, "06:00"));
         }
         BookingService later = new BookingService(new ClientLinks(t.f.clients, t.f.table), new BookingRepository(t.f.clients, t.f.table),
                 t.families, Clock.fixed(Instant.parse("2026-12-30T15:00:00Z"), ZoneOffset.UTC));
-        assertThat(later.myBookings(park).recent()).extracting(l -> l.lesson().date().toString())
+        assertThat(later.myBookings(park).recent()).extracting(myLesson -> myLesson.lesson().date().toString())
                 .containsExactly("2026-12-14", "2026-12-07", "2026-11-30", "2026-11-23");
     }
 
@@ -296,9 +299,9 @@ class BookingServiceTest {
                 "", MONDAY, MONDAY, List.of(), java.util.Map.of()), null);
         scheduleRepo.saveTemp(dana, new com.bladebook.core.domain.TempSchedule("t2", com.bladebook.core.domain.TempSchedule.Kind.TIME_OFF,
                 "Far off", LocalDate.of(2027, 6, 1), LocalDate.of(2027, 6, 2), List.of(), java.util.Map.of()), null);
-        BookingPage p = booking.page(park, dana.coachId(), ava);
-        assertThat(p.specials()).extracting(com.bladebook.core.data.BookingRepository.Special::name).containsExactly("Time off");
-        assertThat(p.specials().get(0).kind()).isEqualTo("TIME_OFF");
+        BookingPage page = booking.page(park, dana.coachId(), ava);
+        assertThat(page.specials()).extracting(com.bladebook.core.data.BookingRepository.Special::name).containsExactly("Time off");
+        assertThat(page.specials().get(0).kind()).isEqualTo("TIME_OFF");
     }
 
     private BookingResult bookSeries(String studentId, String key, int every, String until, PickInput... picks) {
@@ -307,31 +310,31 @@ class BookingServiceTest {
 
     @Test
     void aRepeatingPickBooksEveryDateWritesItsHeaderAndMyBookingsListsTheSeries() {
-        BookingResult r = bookSeries(ava, "series-key-0001", 1, "2026-12-07", pick(MONDAY, "06:00"));
-        assertThat(r.picks()).extracting(PickResult::outcome).containsOnly(BookingOutcome.BOOKED).hasSize(4);
-        assertThat(r.series()).singleElement().satisfies(sr -> {
+        BookingResult result = bookSeries(ava, "series-key-0001", 1, "2026-12-07", pick(MONDAY, "06:00"));
+        assertThat(result.picks()).extracting(PickResult::outcome).containsOnly(BookingOutcome.BOOKED).hasSize(4);
+        assertThat(result.series()).singleElement().satisfies(sr -> {
             assertThat(sr.weekday()).isEqualTo(java.time.DayOfWeek.MONDAY);
             assertThat(sr.intervalWeeks()).isEqualTo(1);
             assertThat(sr.until()).isEqualTo(LocalDate.of(2026, 12, 7));
         });
         BookingService.MyBookings mine = booking.myBookings(park);
-        assertThat(mine.upcoming()).allSatisfy(l -> {
-            assertThat(l.recurrenceId()).isEqualTo(r.series().get(0).recurrenceId());
-            assertThat(l.intervalWeeks()).isEqualTo(1);
+        assertThat(mine.upcoming()).allSatisfy(lesson -> {
+            assertThat(lesson.recurrenceId()).isEqualTo(result.series().get(0).recurrenceId());
+            assertThat(lesson.intervalWeeks()).isEqualTo(1);
         });
-        assertThat(mine.series()).singleElement().satisfies(v -> {
-            assertThat(v.lessonsLeft()).isEqualTo(4);
-            assertThat(v.lastLesson()).isEqualTo(LocalDate.of(2026, 12, 7));
-            assertThat(v.studentName()).isEqualTo("Ava Park");
-            assertThat(v.recurrence().startedOn()).isEqualTo(MONDAY);
+        assertThat(mine.series()).singleElement().satisfies(series -> {
+            assertThat(series.lessonsLeft()).isEqualTo(4);
+            assertThat(series.lastLesson()).isEqualTo(LocalDate.of(2026, 12, 7));
+            assertThat(series.studentName()).isEqualTo("Ava Park");
+            assertThat(series.recurrence().startedOn()).isEqualTo(MONDAY);
         });
     }
 
     @Test
     void aSeriesMayRunPastTheWindowButItsFirstPickMayNot() {
-        BookingResult r = bookSeries(ava, "series-key-0002", 4, "2027-05-31", pick(MONDAY, "06:00"));
-        assertThat(r.picks()).extracting(p -> p.date().toString()).contains("2027-05-31");
-        assertThat(r.picks()).extracting(PickResult::outcome).containsOnly(BookingOutcome.BOOKED);
+        BookingResult result = bookSeries(ava, "series-key-0002", 4, "2027-05-31", pick(MONDAY, "06:00"));
+        assertThat(result.picks()).extracting(pickResult -> pickResult.date().toString()).contains("2027-05-31");
+        assertThat(result.picks()).extracting(PickResult::outcome).containsOnly(BookingOutcome.BOOKED);
         assertThatThrownBy(() -> bookSeries(ava, "series-key-0003", 1, "2027-03-01", pick(LocalDate.of(2027, 2, 15), "06:00")))
                 .hasMessage("That date is further ahead than you can book.");
     }
@@ -339,8 +342,8 @@ class BookingServiceTest {
     @Test
     void aRetryWithTheSameKeyBooksNothingTwiceAndATakenDateIsReported() {
         book(park, ava, "single-key-0001", pick(MONDAY.plusDays(7), "06:00"));
-        BookingResult r = bookSeries(ava, "series-key-0004", 1, "2026-11-30", pick(MONDAY, "06:00"));
-        assertThat(r.picks()).extracting(PickResult::outcome)
+        BookingResult result = bookSeries(ava, "series-key-0004", 1, "2026-11-30", pick(MONDAY, "06:00"));
+        assertThat(result.picks()).extracting(PickResult::outcome)
                 .containsExactly(BookingOutcome.BOOKED, BookingOutcome.ALREADY_BOOKED, BookingOutcome.BOOKED);
         BookingResult again = bookSeries(ava, "series-key-0004", 1, "2026-11-30", pick(MONDAY, "06:00"));
         assertThat(again.picks()).extracting(PickResult::outcome)
@@ -350,16 +353,16 @@ class BookingServiceTest {
 
     @Test
     void aMissingHeaderIsRebuiltFromTheSeatsWhenBookingsLoad() {
-        BookingResult r = bookSeries(ava, "series-key-0005", 2, "2026-12-14", pick(MONDAY, "06:00"));
-        String rid = r.series().get(0).recurrenceId();
-        t.f.clients.forSetup().deleteItem(b -> b.tableName(t.f.table).key(java.util.Map.of(
+        BookingResult result = bookSeries(ava, "series-key-0005", 2, "2026-12-14", pick(MONDAY, "06:00"));
+        String rid = result.series().get(0).recurrenceId();
+        t.f.clients.forSetup().deleteItem(request -> request.tableName(t.f.table).key(java.util.Map.of(
                 "PK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS("CLIENT#" + park.clientId()),
                 "SK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS("RECURRENCE#" + dana.coachId() + "#" + rid))));
         BookingService.MyBookings mine = booking.myBookings(park);
-        assertThat(mine.series()).singleElement().satisfies(v -> {
-            assertThat(v.recurrence().intervalWeeks()).isEqualTo(2);
-            assertThat(v.recurrence().endDate()).isEqualTo(LocalDate.of(2026, 12, 14));
-            assertThat(v.recurrence().startedOn()).isEqualTo(MONDAY);
+        assertThat(mine.series()).singleElement().satisfies(series -> {
+            assertThat(series.recurrence().intervalWeeks()).isEqualTo(2);
+            assertThat(series.recurrence().endDate()).isEqualTo(LocalDate.of(2026, 12, 14));
+            assertThat(series.recurrence().startedOn()).isEqualTo(MONDAY);
         });
     }
 }

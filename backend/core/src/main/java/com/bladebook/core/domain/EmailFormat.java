@@ -26,13 +26,13 @@ public final class EmailFormat {
     }
 
     /** {@code Wed, Oct 21}. */
-    public static String date(LocalDate d) {
-        return DATE.format(d);
+    public static String date(LocalDate date) {
+        return DATE.format(date);
     }
 
     /** {@code 6:30 AM}. */
-    public static String time(LocalTime t) {
-        return TIME.format(t);
+    public static String time(LocalTime time) {
+        return TIME.format(time);
     }
 
     /** {@code Sun, Oct 18 at 6:00 AM}, in the coach's zone. */
@@ -48,12 +48,12 @@ public final class EmailFormat {
 
     /** {@code $50}, or {@code $25.01} when there are cents; another currency's own symbol ({@code CA$50}). */
     public static String money(long minor, String currency) {
-        Currency c = Currency.getInstance(currency);
-        NumberFormat f = NumberFormat.getNumberInstance(Locale.US);
+        Currency currencyUnit = Currency.getInstance(currency);
+        NumberFormat amountFormat = NumberFormat.getNumberInstance(Locale.US);
         boolean whole = minor % 100 == 0;
-        f.setMinimumFractionDigits(whole ? 0 : 2);
-        f.setMaximumFractionDigits(whole ? 0 : 2);
-        return c.getSymbol(Locale.US) + f.format(BigDecimal.valueOf(minor, 2));
+        amountFormat.setMinimumFractionDigits(whole ? 0 : 2);
+        amountFormat.setMaximumFractionDigits(whole ? 0 : 2);
+        return currencyUnit.getSymbol(Locale.US) + amountFormat.format(BigDecimal.valueOf(minor, 2));
     }
 
     /** {@code Mia}, {@code Mia and Noah}, {@code Mia, Noah and Ava}. */
@@ -66,9 +66,9 @@ public final class EmailFormat {
 
     /** The first word of a name: {@code Mia} from {@code Mia Chen} or {@code Mia C.}. */
     public static String first(String name) {
-        String n = name == null ? "" : name.trim();
-        int sp = n.indexOf(' ');
-        return sp < 0 ? n : n.substring(0, sp);
+        String trimmed = name == null ? "" : name.trim();
+        int sp = trimmed.indexOf(' ');
+        return sp < 0 ? trimmed : trimmed.substring(0, sp);
     }
 
     /**
@@ -79,6 +79,6 @@ public final class EmailFormat {
         if (text == null) {
             return List.of();
         }
-        return Arrays.stream(text.split("\\R")).map(String::strip).filter(l -> !l.isEmpty()).toList();
+        return Arrays.stream(text.split("\\R")).map(String::strip).filter(line -> !line.isEmpty()).toList();
     }
 }

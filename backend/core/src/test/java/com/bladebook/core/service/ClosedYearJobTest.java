@@ -40,7 +40,7 @@ class ClosedYearJobTest {
 
     @Test
     void aCoachWhoseProfileCantBeReadIsSkippedAndTheRestGoOn() {
-        f.clients.forSetup().putItem(b -> b.tableName(f.table).item(Map.of(
+        f.clients.forSetup().putItem(request -> request.tableName(f.table).item(Map.of(
                 "PK", AttributeValue.fromS("COACH#" + UUID.randomUUID()), "SK", AttributeValue.fromS("PROFILE"))));
         assertThat(job.run(LocalDate.of(2027, 1, 1))).isEqualTo(new ClosedYearJob.Result(0, 0, 0, 0));
     }

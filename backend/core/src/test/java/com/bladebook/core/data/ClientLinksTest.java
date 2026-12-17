@@ -41,11 +41,11 @@ class ClientLinksTest {
 
     @Test
     void anActiveSkaterIsLinked() {
-        LinkedSkater s = links.requireActive(family, dana.coachId(), ava.studentId());
-        assertThat(s.studentId()).isEqualTo(ava.studentId());
-        assertThat(s.studentName()).isEqualTo("Ava Park");
-        assertThat(s.coachFirstName()).isEqualTo("Dana");
-        assertThat(s.clientId()).isEqualTo(family.clientId());
+        LinkedSkater linked = links.requireActive(family, dana.coachId(), ava.studentId());
+        assertThat(linked.studentId()).isEqualTo(ava.studentId());
+        assertThat(linked.studentName()).isEqualTo("Ava Park");
+        assertThat(linked.coachFirstName()).isEqualTo("Dana");
+        assertThat(linked.clientId()).isEqualTo(family.clientId());
     }
 
     @Test
@@ -53,14 +53,14 @@ class ClientLinksTest {
         assertThatThrownBy(() -> links.requireActive(family, dana.coachId(), jack.studentId()))
                 .isInstanceOf(DomainException.class)
                 .hasMessage("Jack’s lessons are no longer available to book. Contact Coach Dana.")
-                .extracting(e -> ((DomainException) e).reason()).isEqualTo(DomainException.Reason.CONFLICT);
+                .extracting(error -> ((DomainException) error).reason()).isEqualTo(DomainException.Reason.CONFLICT);
     }
 
     @Test
     void aSkaterWithAnotherCoachIsNeverLinkedHere() {
         assertThatThrownBy(() -> links.requireActive(family, ben.coachId(), ava.studentId()))
                 .isInstanceOf(DomainException.class)
-                .extracting(e -> ((DomainException) e).reason()).isEqualTo(DomainException.Reason.NO_SUCH_ITEM);
+                .extracting(error -> ((DomainException) error).reason()).isEqualTo(DomainException.Reason.NO_SUCH_ITEM);
     }
 
     @Test
@@ -69,11 +69,11 @@ class ClientLinksTest {
             assertThatThrownBy(() -> links.requireActive(family, ben.coachId(), ava.studentId())).isInstanceOf(DomainException.class);
             assertThatThrownBy(() -> links.requireActive(family, "a#b", ava.studentId())).isInstanceOf(DomainException.class);
             assertThat(log.lines).hasSize(2);
-            AccessLog.Line l = log.lines.get(0);
-            assertThat(l.operation()).isEqualTo("security:never-linked-book");
-            assertThat(l.role()).isEqualTo("family");
-            assertThat(l.actor()).isEqualTo(family.clientId());
-            assertThat(l.ids()).containsEntry("coachId", java.util.Set.of(ben.coachId())).containsEntry("studentId", java.util.Set.of(ava.studentId()));
+            AccessLog.Line line = log.lines.get(0);
+            assertThat(line.operation()).isEqualTo("security:never-linked-book");
+            assertThat(line.role()).isEqualTo("family");
+            assertThat(line.actor()).isEqualTo(family.clientId());
+            assertThat(line.ids()).containsEntry("coachId", java.util.Set.of(ben.coachId())).containsEntry("studentId", java.util.Set.of(ava.studentId()));
             assertThat(log.lines.get(1).ids().get("coachId")).containsExactly("(unsafe, 3 chars)");
         }
     }
@@ -87,7 +87,7 @@ class ClientLinksTest {
         assertThatThrownBy(() -> links.requireActive(family, dana.coachId(), mia.studentId()))
                 .isInstanceOf(DomainException.class)
                 .hasMessage("That skater couldn’t be found. Reload the page.")
-                .extracting(e -> ((DomainException) e).reason()).isEqualTo(DomainException.Reason.NO_SUCH_ITEM);
+                .extracting(error -> ((DomainException) error).reason()).isEqualTo(DomainException.Reason.NO_SUCH_ITEM);
     }
 
     @Test

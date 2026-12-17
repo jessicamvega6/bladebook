@@ -19,33 +19,33 @@ class CancellationLineTest {
 
     @Test
     void theLineCopiesTheSeatAndRecordsWhenAndWithHowMuchNotice() {
-        CancellationLine l = CancellationLine.of(BATCH, SEAT, 5000, "USD", NOW);
-        assertThat(l.key()).isEqualTo("CANCELLED#2026-11-15T14:30:00.000Z#b-1#SEAT#2026-11-16#06:00#ava-1");
-        assertThat(l.lessonDate()).isEqualTo(LocalDate.of(2026, 11, 16));
-        assertThat(l.startTime()).isEqualTo(LocalTime.of(6, 0));
-        assertThat(l.durationMinutes()).isEqualTo(30);
-        assertThat(l.priceMinor()).isEqualTo(5000);
-        assertThat(l.currency()).isEqualTo("USD");
-        assertThat(l.studentId()).isEqualTo("ava-1");
-        assertThat(l.studentName()).isEqualTo("Ava P.");
-        assertThat(l.clientId()).isEqualTo("park-1");
-        assertThat(l.cancelledBy()).isEqualTo(ChangeBatch.By.CLIENT);
-        assertThat(l.cancelledAt()).isEqualTo(NOW);
-        assertThat(l.noticeHours()).isEqualTo(21);
-        assertThat(l.executionStatus()).isEqualTo(ChangeBatch.Execution.EXECUTED);
+        CancellationLine line = CancellationLine.of(BATCH, SEAT, 5000, "USD", NOW);
+        assertThat(line.key()).isEqualTo("CANCELLED#2026-11-15T14:30:00.000Z#b-1#SEAT#2026-11-16#06:00#ava-1");
+        assertThat(line.lessonDate()).isEqualTo(LocalDate.of(2026, 11, 16));
+        assertThat(line.startTime()).isEqualTo(LocalTime.of(6, 0));
+        assertThat(line.durationMinutes()).isEqualTo(30);
+        assertThat(line.priceMinor()).isEqualTo(5000);
+        assertThat(line.currency()).isEqualTo("USD");
+        assertThat(line.studentId()).isEqualTo("ava-1");
+        assertThat(line.studentName()).isEqualTo("Ava P.");
+        assertThat(line.clientId()).isEqualTo("park-1");
+        assertThat(line.cancelledBy()).isEqualTo(ChangeBatch.By.CLIENT);
+        assertThat(line.cancelledAt()).isEqualTo(NOW);
+        assertThat(line.noticeHours()).isEqualTo(21);
+        assertThat(line.executionStatus()).isEqualTo(ChangeBatch.Execution.EXECUTED);
     }
 
     @Test
     void theLineSortsUnderItsBatch() {
-        CancellationLine l = CancellationLine.of(BATCH, SEAT, 5000, "USD", NOW);
-        assertThat(l.key()).contains(BATCH.stamp() + "#" + BATCH.batchId());
+        CancellationLine line = CancellationLine.of(BATCH, SEAT, 5000, "USD", NOW);
+        assertThat(line.key()).contains(BATCH.stamp() + "#" + BATCH.batchId());
     }
 
     @Test
     void withStatusChangesOnlyTheStatus() {
-        CancellationLine l = CancellationLine.of(BATCH, SEAT, 5000, "USD", NOW);
-        CancellationLine p = l.withStatus(ChangeBatch.Execution.PLANNED);
-        assertThat(p.executionStatus()).isEqualTo(ChangeBatch.Execution.PLANNED);
-        assertThat(p.withStatus(ChangeBatch.Execution.EXECUTED)).isEqualTo(l);
+        CancellationLine line = CancellationLine.of(BATCH, SEAT, 5000, "USD", NOW);
+        CancellationLine planned = line.withStatus(ChangeBatch.Execution.PLANNED);
+        assertThat(planned.executionStatus()).isEqualTo(ChangeBatch.Execution.PLANNED);
+        assertThat(planned.withStatus(ChangeBatch.Execution.EXECUTED)).isEqualTo(line);
     }
 }

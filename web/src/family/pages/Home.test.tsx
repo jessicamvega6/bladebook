@@ -54,7 +54,8 @@ test('an approved family can book from Home, and sees what’s coming up', () =>
   render(<Home family={APPROVED} lessons={LESSONS} />);
 
   // The header button and the Go to card both open booking.
-  expect(screen.getAllByRole('link', { name: 'Book a lesson' }).map((a) => a.getAttribute('href'))).toEqual(['#/book', '#/book']);
+  expect(screen.getAllByRole('link', { name: 'Book a lesson' }).map((link) => link.getAttribute('href')))
+    .toEqual(['#/book', '#/book']);
   const today = screen.getByRole('heading', { name: 'Today' }).closest('section')!;
   expect(today).toHaveTextContent('No lessons today');
   expect(today).toHaveTextContent('Next: Ava, Mon, Nov 16 at 7:00 AM');

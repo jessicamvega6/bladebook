@@ -94,24 +94,25 @@ class AttendanceApiTest {
 
     record Res(int status, JsonNode body) {
         String s(String field) {
-            JsonNode n = body.get(field);
-            return n == null || n.isNull() ? null : n.asString();
+            JsonNode node = body.get(field);
+            return node == null || node.isNull() ? null : node.asString();
         }
     }
 
     private Res call(String method, String path, String bearer, String json) throws IOException, InterruptedException {
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .method(method, json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json))
                 .header("Content-Type", "application/json");
         if (bearer != null) {
-            b.header("Authorization", "Bearer " + bearer);
+            builder.header("Authorization", "Bearer " + bearer);
             String access = stub.accessToken(bearer);
             if (access != null) {
-                b.header(SessionCheck.HEADER, access);
+                builder.header(SessionCheck.HEADER, access);
             }
         }
-        HttpResponse<String> r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
-        return new Res(r.statusCode(), r.body().isEmpty() ? JSON.createObjectNode() : JSON.readTree(r.body()));
+        HttpResponse<String> response = HTTP.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+        return new Res(response.statusCode(),
+                response.body().isEmpty() ? JSON.createObjectNode() : JSON.readTree(response.body()));
     }
 
     /** A coach with one skater booked into a lesson that started a few minutes ago, today in Chicago. */
@@ -133,20 +134,21 @@ class AttendanceApiTest {
         }
         Instant startsAt = today.atTime(started).atZone(CHICAGO).toInstant();
         // Opened as if before it started, then booked, as booking needs a time that hasn't started.
-        LessonTime t = new LessonTime(today, started, startsAt, "America/Chicago", 30, 5000, "USD", 0, 24, 1, 0, 1, IceType.PUBLIC, 1,
-                LessonTime.Status.OPEN);
-        new ScheduleRepository(clients, table).apply(dana, new ScheduleChange(List.of(t), List.of(), List.of()));
+        LessonTime lessonTime = new LessonTime(today, started, startsAt, "America/Chicago", 30, 5000, "USD", 0, 24, 1, 0, 1,
+                IceType.PUBLIC, 1, LessonTime.Status.OPEN);
+        new ScheduleRepository(clients, table).apply(dana, new ScheduleChange(List.of(lessonTime), List.of(), List.of()));
 
         family = new ClientContext(UUID.randomUUID().toString());
-        Skater k = new Skater(UUID.randomUUID().toString(), "Ava Park", true, SkatingOrg.USFS, "1234567");
-        ava = k.studentId();
-        FamilyProfile p = new FamilyProfile(family.clientId(), "Sarah", "Park", "sarah@example.com", "(205) 555-0196",
+        Skater skater = new Skater(UUID.randomUUID().toString(), "Ava Park", true, SkatingOrg.USFS, "1234567");
+        ava = skater.studentId();
+        FamilyProfile familyProfile = new FamilyProfile(family.clientId(), "Sarah", "Park", "sarah@example.com", "(205) 555-0196",
                 ClientRelationship.GUARDIAN, Instant.now());
-        StudentRecord r = new StudentRecord(coachId, ava, family.clientId(), StudentStatus.PENDING, k.name(), true, ClientRelationship.GUARDIAN,
-                "Sarah Park", "sarah@example.com", "(205) 555-0196", SkatingOrg.USFS, "1234567", Instant.now());
+        StudentRecord student = new StudentRecord(coachId, ava, family.clientId(), StudentStatus.PENDING, skater.name(), true,
+                ClientRelationship.GUARDIAN, "Sarah Park", "sarah@example.com", "(205) 555-0196", SkatingOrg.USFS, "1234567",
+                Instant.now());
         // Registration resolves the code in the family's session, as RegistrationService does (I30).
         CodeRepository.Found coach = new CodeRepository(clients, table).resolve(family, RegistrationRules.code(code)).orElseThrow();
-        new FamilyRepository(clients, table).register(family, p, List.of(k), List.of(r), List.of(coach));
+        new FamilyRepository(clients, table).register(family, familyProfile, List.of(skater), List.of(student), List.of(coach));
         new StudentRepository(clients, table).approve(dana, ava);
         new SyncRepository(clients, table).setLinkStatus(family.clientId(), coachId, ava, StudentStatus.ACTIVE);
         linked = new ClientLinks(clients, table).requireActive(family, coachId, ava);
@@ -278,7 +280,8 @@ class AttendanceApiTest {
                 45, 5000, "USD", 0, 24, 1, 0, 1, IceType.PUBLIC, 1, LessonTime.Status.OPEN)), List.of(), List.of()));
         BookingRepository bookings = new BookingRepository(clients, table);
         bookings.book(family, linked, bookings.times(family, linked.coach(), today, today).stream()
-                .filter(t -> t.startTime().equals(later)).findFirst().orElseThrow(), UUID.randomUUID().toString(), Instant.now());
+                .filter(lessonTime -> lessonTime.startTime().equals(later)).findFirst().orElseThrow(),
+                UUID.randomUUID().toString(), Instant.now());
 
         Res week = call("GET", "/api/coach/rinkside/week", token, null);
         assertThat(week.status()).isEqualTo(200);

@@ -22,8 +22,8 @@ public class StreamLambdaHandler implements RequestStreamHandler {
     static {
         try {
             HANDLER = SpringBootLambdaContainerHandler.getAwsProxyHandler(ApiClientApplication.class);
-        } catch (ContainerInitializationException e) {
-            throw new IllegalStateException("Could not start api-client", e);
+        } catch (ContainerInitializationException error) {
+            throw new IllegalStateException("Could not start api-client", error);
         }
     }
 

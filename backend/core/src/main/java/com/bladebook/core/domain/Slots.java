@@ -31,19 +31,19 @@ public final class Slots {
         int len = minutes == null || minutes <= 0 ? DEFAULT_MINUTES : minutes;
         int to = minutes(end == null ? DEFAULT_END : end);
         List<LocalTime> out = new ArrayList<>();
-        for (int t = minutes(start); t + len <= to; t += len) {
-            out.add(time(t));
+        for (int slotStart = minutes(start); slotStart + len <= to; slotStart += len) {
+            out.add(time(slotStart));
         }
         return out;
     }
 
     /** Minutes since midnight. */
-    public static int minutes(LocalTime t) {
-        return t.getHour() * 60 + t.getMinute();
+    public static int minutes(LocalTime time) {
+        return time.getHour() * 60 + time.getMinute();
     }
 
-    /** The time {@code m} minutes after midnight, within one day. */
-    public static LocalTime time(int m) {
-        return LocalTime.of(m / 60, m % 60);
+    /** The time {@code minutes} minutes after midnight, within one day. */
+    public static LocalTime time(int minutes) {
+        return LocalTime.of(minutes / 60, minutes % 60);
     }
 }

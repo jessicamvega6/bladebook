@@ -62,9 +62,9 @@ class LessonTimeTest {
 
     @Test
     void withPriceChangesOnlyThePrice() {
-        LessonTime t = at(5000, 2, LessonTime.Status.OPEN, 3).withPrice(4000);
-        assertThat(t.priceMinor()).isEqualTo(4000);
-        assertThat(t.maxSkaters()).isEqualTo(2);
-        assertThat(t.scheduleVersion()).isEqualTo(3);
+        LessonTime repriced = at(5000, 2, LessonTime.Status.OPEN, 3).withPrice(4000);
+        assertThat(repriced.priceMinor()).isEqualTo(4000);
+        assertThat(repriced.maxSkaters()).isEqualTo(2);
+        assertThat(repriced.scheduleVersion()).isEqualTo(3);
     }
 }

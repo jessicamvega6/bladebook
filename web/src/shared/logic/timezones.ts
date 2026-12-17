@@ -13,5 +13,5 @@ export const TIMEZONES: ReadonlyArray<{ id: string; label: string }> = [
 ];
 
 export function timezoneLabel(id: string): string {
-  return TIMEZONES.find((z) => z.id === id)?.label ?? id;
+  return TIMEZONES.find((zone) => zone.id === id)?.label ?? id;
 }

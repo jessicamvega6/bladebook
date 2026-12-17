@@ -10,8 +10,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ChangeBatchTest {
 
-    private static ChangeBatch at(Instant t) {
-        return new ChangeBatch("b-1", t, ChangeBatch.Source.LESSON, ChangeBatch.By.CLIENT, "client-1",
+    private static ChangeBatch at(Instant createdAt) {
+        return new ChangeBatch("b-1", createdAt,ChangeBatch.Source.LESSON, ChangeBatch.By.CLIENT, "client-1",
                 LocalDate.of(2026, 11, 16), LocalDate.of(2026, 11, 16), 1, 1, ChangeBatch.Execution.EXECUTED);
     }
 
@@ -23,9 +23,9 @@ class ChangeBatchTest {
 
     @Test
     void stampsSortByTime() {
-        String a = ChangeBatch.stamp(Instant.parse("2026-11-10T15:00:00Z"));
-        String b = ChangeBatch.stamp(Instant.parse("2026-11-10T15:00:00.5Z"));
-        assertThat(a.compareTo(b)).isNegative();
+        String earlier = ChangeBatch.stamp(Instant.parse("2026-11-10T15:00:00Z"));
+        String later = ChangeBatch.stamp(Instant.parse("2026-11-10T15:00:00.5Z"));
+        assertThat(earlier.compareTo(later)).isNegative();
     }
 
     @Test

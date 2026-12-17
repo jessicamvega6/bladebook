@@ -8,8 +8,8 @@ class SkaterTest {
 
     @Test
     void holdsTheNumberWithItsOrganisation() {
-        Skater s = new Skater("ava", "Ava Park", true, SkatingOrg.USFS, "1234567");
-        assertThat(s.skatingOrg()).isEqualTo(SkatingOrg.USFS);
-        assertThat(s.isMinor()).isTrue();
+        Skater skater = new Skater("ava", "Ava Park", true, SkatingOrg.USFS, "1234567");
+        assertThat(skater.skatingOrg()).isEqualTo(SkatingOrg.USFS);
+        assertThat(skater.isMinor()).isTrue();
     }
 }

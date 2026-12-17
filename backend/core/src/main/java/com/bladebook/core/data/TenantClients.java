@@ -260,30 +260,30 @@ public final class TenantClients {
                 throw new IllegalStateException("This function has no role for " + sessionName.replaceAll("-.*", "") + " requests.");
             }
             String key = roleArn + "|" + tags;
-            Session s = cache.get(key);
-            if (s == null) {
+            Session session = cache.get(key);
+            if (session == null) {
                 AssumeRoleRequest request = request(roleArn, sessionName, sourceIdentity, tags);
-                s = new Session(request, provider(request), http, region);
-                cache.put(key, s);
+                session = new Session(request, provider(request), http, region);
+                cache.put(key, session);
             }
-            return s.db;
+            return session.db;
         }
 
         AssumeRoleRequest request(String roleArn, String sessionName, String sourceIdentity, List<Tag> tags) {
             if (sessionName.length() > 64) {
                 throw new IllegalArgumentException("A session name is at most 64 characters.");
             }
-            AssumeRoleRequest.Builder b = AssumeRoleRequest.builder()
+            AssumeRoleRequest.Builder builder = AssumeRoleRequest.builder()
                     .roleArn(roleArn)
                     .roleSessionName(sessionName)
                     .durationSeconds((int) SESSION.toSeconds());
             if (!tags.isEmpty()) {
-                b.tags(tags);
+                builder.tags(tags);
             }
             if (sourceIdentity != null) {
-                b.sourceIdentity(sourceIdentity);
+                builder.sourceIdentity(sourceIdentity);
             }
-            return b.build();
+            return builder.build();
         }
 
         private StsAssumeRoleCredentialsProvider provider(AssumeRoleRequest request) {
@@ -298,26 +298,26 @@ public final class TenantClients {
         }
 
         DynamoDbClient own() {
-            DynamoDbClient c = own;
-            if (c == null) {
+            DynamoDbClient client = own;
+            if (client == null) {
                 synchronized (this) {
                     if (own == null) {
                         own = DynamoDbClient.builder().region(region).httpClient(http).overrideConfiguration(STAMP).build();
                     }
-                    c = own;
+                    client = own;
                 }
             }
-            return c;
+            return client;
         }
 
         /** The cached sessions' requests, least recently used first. For tests. */
         synchronized List<AssumeRoleRequest> requests() {
-            return cache.values().stream().map(x -> x.request).toList();
+            return cache.values().stream().map(session -> session.request).toList();
         }
 
         /** Resolves the credentials of the session {@code db} belongs to, which calls STS. For tests. */
         synchronized void resolve(DynamoDbClient db) {
-            cache.values().stream().filter(x -> x.db == db).findFirst().orElseThrow().credentials.resolveCredentials();
+            cache.values().stream().filter(session -> session.db == db).findFirst().orElseThrow().credentials.resolveCredentials();
         }
     }
 

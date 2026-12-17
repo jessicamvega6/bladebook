@@ -14,9 +14,10 @@ class RegistrationTest {
     @Test
     void itsListsAreCopiesThatCantBeChanged() {
         List<CoachCode> codes = new ArrayList<>(List.of(CoachCode.parse("7K2QM9XT")));
-        Registration r = new Registration("Sarah", "Park", "2055550196", ClientRelationship.GUARDIAN, codes, List.of());
+        Registration registration = new Registration("Sarah", "Park", "2055550196", ClientRelationship.GUARDIAN, codes,
+                List.of());
         codes.clear();
-        assertThat(r.coachCodes()).hasSize(1);
-        assertThatThrownBy(() -> r.skaters().add(null)).isInstanceOf(UnsupportedOperationException.class);
+        assertThat(registration.coachCodes()).hasSize(1);
+        assertThatThrownBy(() -> registration.skaters().add(null)).isInstanceOf(UnsupportedOperationException.class);
     }
 }

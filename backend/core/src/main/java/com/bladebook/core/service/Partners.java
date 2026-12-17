@@ -51,11 +51,12 @@ final class Partners {
             throw DomainException.invalid("shareCode", "That’s " + hostFirst + "’s own code. Enter the other skater’s code.");
         }
         FamilyAccount account = families.account(ctx).orElseThrow(() -> DomainException.notFound("Finish signing up first."));
-        Optional<Skater> own = account.skaters().stream().filter(k -> k.studentId().equals(match.studentId())).findFirst();
+        Optional<Skater> own = account.skaters().stream()
+                .filter(skater -> skater.studentId().equals(match.studentId())).findFirst();
         String coach = host.coachFirstName();
         if (own.isPresent()) {
-            boolean active = account.links().stream().anyMatch(l -> l.coachId().equals(host.coachId())
-                    && l.studentId().equals(match.studentId()) && l.status() == StudentStatus.ACTIVE);
+            boolean active = account.links().stream().anyMatch(link -> link.coachId().equals(host.coachId())
+                    && link.studentId().equals(match.studentId()) && link.status() == StudentStatus.ACTIVE);
             if (!active) {
                 throw DomainException.conflict(first(own.get().name()) + " is not available to add until Coach " + coach + " accepts them.");
             }
@@ -64,10 +65,10 @@ final class Partners {
         }
         Optional<StudentStatus> roster = shares.rosterStatus(ctx, host.coach(), match.studentId());
         if (roster.isEmpty() || roster.get() != StudentStatus.ACTIVE) {
-            String f = first(match.displayName());
-            throw DomainException.conflict(match.displayName() + " isn’t one of Coach " + coach + "’s students yet. " + f
-                    + "’s family can sign up with Coach " + coach + "’s code, and once Coach " + coach + " accepts " + f
-                    + " you can share a lesson.");
+            String firstName = first(match.displayName());
+            throw DomainException.conflict(match.displayName() + " isn’t one of Coach " + coach + "’s students yet. "
+                    + firstName + "’s family can sign up with Coach " + coach + "’s code, and once Coach " + coach + " accepts "
+                    + firstName + " you can share a lesson.");
         }
         String byName = account.profile().fullName();
         return new Resolved(BookingRepository.Partner.invited(match.studentId(), match.displayName(), inviteId, byName),

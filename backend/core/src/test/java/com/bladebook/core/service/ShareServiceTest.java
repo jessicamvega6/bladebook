@@ -125,8 +125,8 @@ class ShareServiceTest {
         lily = id(park, "Lily Park");
         mia = id(chen, "Mia Chen");
         // Dana accepts everyone but Lily.
-        t.studentRepo.list(dana).stream().filter(r -> !r.studentName().equals("Lily Park"))
-                .forEach(r -> t.links.approved(t.studentRepo.approve(dana, r.studentId())));
+        t.studentRepo.list(dana).stream().filter(student -> !student.studentName().equals("Lily Park"))
+                .forEach(student -> t.links.approved(t.studentRepo.approve(dana, student.studentId())));
         t.familySync.issueShareCodes(park.clientId());
         t.familySync.issueShareCodes(chen.clientId());
         miaCode = code(chen, mia);
@@ -135,29 +135,35 @@ class ShareServiceTest {
     }
 
     private String id(ClientContext family, String name) {
-        return t.familyService.view(family).skaters().stream().filter(s -> s.name().equals(name)).findFirst().orElseThrow().studentId();
+        return t.familyService.view(family).skaters().stream()
+                .filter(skater -> skater.name().equals(name)).findFirst().orElseThrow().studentId();
     }
 
     private String code(ClientContext family, String studentId) {
-        return t.familyService.view(family).skaters().stream().filter(s -> s.studentId().equals(studentId)).findFirst().orElseThrow().shareCode();
+        return t.familyService.view(family).skaters().stream()
+                .filter(skater -> skater.studentId().equals(studentId)).findFirst().orElseThrow().shareCode();
     }
 
     private BookingService.BookingResult bookAva(String shareCode, LocalDate... dates) {
-        List<BookingRequest.PickInput> picks = java.util.Arrays.stream(dates).map(d -> new BookingRequest.PickInput(d.toString(), "06:00")).toList();
+        List<BookingRequest.PickInput> picks = java.util.Arrays.stream(dates)
+                .map(date -> new BookingRequest.PickInput(date.toString(), "06:00")).toList();
         return booking.book(park, BookingRequest.parse(dana.coachId(), ava, UUID.randomUUID().toString(), picks), shareCode);
     }
 
-    private LessonTime lesson(LocalDate d) {
-        return scheduleRepo.lessonTimes(dana, d, d).stream().filter(l -> l.startTime().equals(SIX)).findFirst().orElseThrow();
+    private LessonTime lesson(LocalDate date) {
+        return scheduleRepo.lessonTimes(dana, date, date).stream()
+                .filter(lessonTime -> lessonTime.startTime().equals(SIX)).findFirst().orElseThrow();
     }
 
-    private MyLesson parkLesson(LocalDate d, String studentId) {
-        return booking.myBookings(park).upcoming().stream().filter(l -> l.lesson().date().equals(d) && l.lesson().studentId().equals(studentId))
+    private MyLesson parkLesson(LocalDate date, String studentId) {
+        return booking.myBookings(park).upcoming().stream()
+                .filter(myLesson -> myLesson.lesson().date().equals(date) && myLesson.lesson().studentId().equals(studentId))
                 .findFirst().orElseThrow();
     }
 
-    private MyLesson chenLesson(LocalDate d) {
-        return booking.myBookings(chen).upcoming().stream().filter(l -> l.lesson().date().equals(d)).findFirst().orElseThrow();
+    private MyLesson chenLesson(LocalDate date) {
+        return booking.myBookings(chen).upcoming().stream()
+                .filter(myLesson -> myLesson.lesson().date().equals(date)).findFirst().orElseThrow();
     }
 
     private void miaAccepted(LocalDate... dates) {
@@ -185,20 +191,21 @@ class ShareServiceTest {
 
     @Test
     void bookingWithACodeHoldsTheInvitedPlaceAndTheBookingFamilyPaysInFull() {
-        BookingService.BookingResult r = bookAva(miaCode, MON);
+        BookingService.BookingResult result = bookAva(miaCode, MON);
 
-        assertThat(r.picks()).extracting(BookingService.PickResult::outcome).containsExactly(BookingOutcome.BOOKED);
-        assertThat(r.shared()).isEqualTo(new BookingService.Shared("Mia C.", false, 1));
-        LessonTime l = lesson(MON);
-        assertThat(l.seatsTaken()).isEqualTo(2);
-        assertThat(l.shareCount()).isEqualTo(1);
+        assertThat(result.picks()).extracting(BookingService.PickResult::outcome).containsExactly(BookingOutcome.BOOKED);
+        assertThat(result.shared()).isEqualTo(new BookingService.Shared("Mia C.", false, 1));
+        LessonTime lessonTime = lesson(MON);
+        assertThat(lessonTime.seatsTaken()).isEqualTo(2);
+        assertThat(lessonTime.shareCount()).isEqualTo(1);
         MyLesson mine = parkLesson(MON, ava);
         assertThat(mine.priceMinor()).isEqualTo(5000);
         assertThat(mine.share().partnerName()).isEqualTo("Mia C.");
         assertThat(mine.share().partnerStatus()).isEqualTo("INVITED");
         assertThat(mine.share().inviteId()).isNotNull();
         // Other families see the time taken, never that it could be shared.
-        assertThat(booking.page(chen, dana.coachId(), mia).times().stream().filter(x -> x.date().equals(MON) && x.startTime().equals(SIX))
+        assertThat(booking.page(chen, dana.coachId(), mia).times().stream()
+                .filter(time -> time.date().equals(MON) && time.startTime().equals(SIX))
                 .findFirst().orElseThrow().free()).isFalse();
     }
 
@@ -208,26 +215,26 @@ class ShareServiceTest {
 
         List<ShareService.Invitation> inv = shares.invitations(chen);
         assertThat(inv).hasSize(1);
-        ShareService.Invitation i = inv.get(0);
-        assertThat(i.studentName()).isEqualTo("Mia Chen");
-        assertThat(i.inviterSkater()).isEqualTo("Ava P.");
-        assertThat(i.inviterName()).isEqualTo("Sarah Park");
-        assertThat(i.coachFirstName()).isEqualTo("Dana");
-        assertThat(i.priceMinor()).isEqualTo(5000);
-        assertThat(i.shareMinor()).isEqualTo(2500);
-        assertThat(i.skaters()).isEqualTo(2);
-        assertThat(i.status()).isEqualTo("OPEN");
-        assertThat(i.series()).isFalse();
+        ShareService.Invitation invitation = inv.get(0);
+        assertThat(invitation.studentName()).isEqualTo("Mia Chen");
+        assertThat(invitation.inviterSkater()).isEqualTo("Ava P.");
+        assertThat(invitation.inviterName()).isEqualTo("Sarah Park");
+        assertThat(invitation.coachFirstName()).isEqualTo("Dana");
+        assertThat(invitation.priceMinor()).isEqualTo(5000);
+        assertThat(invitation.shareMinor()).isEqualTo(2500);
+        assertThat(invitation.skaters()).isEqualTo(2);
+        assertThat(invitation.status()).isEqualTo("OPEN");
+        assertThat(invitation.series()).isFalse();
         assertThat(booking.myBookings(chen).upcoming()).isEmpty();
     }
 
     @Test
     void aTimeThatTakesOneSkaterIsBookedPrivateWithACode() {
         LocalDate tue = MON.plusDays(1);
-        BookingService.BookingResult r = booking.book(park, BookingRequest.parse(dana.coachId(), ava, UUID.randomUUID().toString(),
+        BookingService.BookingResult result = booking.book(park, BookingRequest.parse(dana.coachId(), ava, UUID.randomUUID().toString(),
                 List.of(new BookingRequest.PickInput(tue.toString(), "06:00"))), miaCode);
-        assertThat(r.picks().get(0).outcome()).isEqualTo(BookingOutcome.BOOKED);
-        assertThat(r.shared()).isNull();
+        assertThat(result.picks().get(0).outcome()).isEqualTo(BookingOutcome.BOOKED);
+        assertThat(result.shared()).isNull();
         assertThat(shares.invitations(chen)).isEmpty();
     }
 
@@ -257,9 +264,9 @@ class ShareServiceTest {
 
     @Test
     void aSiblingIsAddedDirectlyAndEachPaysTheirShare() {
-        BookingService.BookingResult r = bookAva(jackCode, MON);
+        BookingService.BookingResult result = bookAva(jackCode, MON);
 
-        assertThat(r.shared()).isEqualTo(new BookingService.Shared("Jack P.", true, 1));
+        assertThat(result.shared()).isEqualTo(new BookingService.Shared("Jack P.", true, 1));
         assertThat(lesson(MON).shareCount()).isEqualTo(2);
         assertThat(parkLesson(MON, ava).priceMinor()).isEqualTo(2500);
         assertThat(parkLesson(MON, jack).priceMinor()).isEqualTo(2500);
@@ -272,9 +279,9 @@ class ShareServiceTest {
     @Test
     void goingAheadJoinsTheLessonAndSplitsThePrice() {
         bookAva(miaCode, MON);
-        ShareService.Answered a = shares.accept(chen, shares.invitations(chen).get(0).inviteId());
+        ShareService.Answered answer = shares.accept(chen, shares.invitations(chen).get(0).inviteId());
 
-        assertThat(a.done()).containsExactly(MON);
+        assertThat(answer.done()).containsExactly(MON);
         assertThat(lesson(MON).shareCount()).isEqualTo(2);
         assertThat(chenLesson(MON).priceMinor()).isEqualTo(2500);
         assertThat(chenLesson(MON).share().joined()).isTrue();
@@ -308,9 +315,9 @@ class ShareServiceTest {
     @Test
     void cancellingWithAnInvitationUnansweredWithdrawsItAndReleasesTheTime() {
         bookAva(miaCode, MON);
-        CancellationService.FamilyCancel c = cancels.cancel(park, dana.coachId(), ava, MON, SIX);
+        CancellationService.FamilyCancel familyCancel = cancels.cancel(park, dana.coachId(), ava, MON, SIX);
 
-        assertThat(c.leave()).isEqualTo(Sharing.Leave.WITHDRAW);
+        assertThat(familyCancel.leave()).isEqualTo(Sharing.Leave.WITHDRAW);
         assertThat(lesson(MON).lessonStatus()).isEqualTo(LessonTime.Status.OPEN);
         assertThat(lesson(MON).seatsTaken()).isZero();
         assertThat(shares.invitations(chen)).isEmpty();
@@ -323,9 +330,9 @@ class ShareServiceTest {
         // Owner, 2026-11-23: the staying skater's price goes to the full price with the leave, not when they answer.
         miaAccepted(MON);
         now.set(Instant.parse("2026-11-12T15:00:00Z")); // Thursday: 3 days and 21 hours before
-        CancellationService.FamilyCancel c = cancels.cancel(chen, dana.coachId(), mia, MON, SIX);
+        CancellationService.FamilyCancel familyCancel = cancels.cancel(chen, dana.coachId(), mia, MON, SIX);
 
-        assertThat(c.leave()).isEqualTo(Sharing.Leave.IN_TIME);
+        assertThat(familyCancel.leave()).isEqualTo(Sharing.Leave.IN_TIME);
         assertThat(lesson(MON).lessonStatus()).isEqualTo(LessonTime.Status.BOOKED);
         assertThat(lesson(MON).shareCount()).isEqualTo(1);
         MyLesson mine = parkLesson(MON, ava);
@@ -343,9 +350,9 @@ class ShareServiceTest {
         now.set(Instant.parse("2026-11-12T15:00:00Z"));
         cancels.cancel(chen, dana.coachId(), mia, MON, SIX);
 
-        ShareService.Answered a = shares.keep(park, dana.coachId(), ava, SIX, List.of(MON));
+        ShareService.Answered answer = shares.keep(park, dana.coachId(), ava, SIX, List.of(MON));
 
-        assertThat(a.done()).containsExactly(MON);
+        assertThat(answer.done()).containsExactly(MON);
         MyLesson mine = parkLesson(MON, ava);
         assertThat(mine.priceMinor()).isEqualTo(5000);
         assertThat(mine.share().answerBy()).isNull();
@@ -360,9 +367,9 @@ class ShareServiceTest {
         cancels.cancel(chen, dana.coachId(), mia, MON, SIX);
         shares.keep(park, dana.coachId(), ava, SIX, List.of(MON));
 
-        ShareService.Filled f = shares.fillFreedPlace(park, dana.coachId(), ava, MON, SIX, jackCode);
+        ShareService.Filled filled = shares.fillFreedPlace(park, dana.coachId(), ava, MON, SIX, jackCode);
 
-        assertThat(f).isEqualTo(new ShareService.Filled("Jack P.", true));
+        assertThat(filled).isEqualTo(new ShareService.Filled("Jack P.", true));
         assertThat(parkLesson(MON, ava).priceMinor()).isEqualTo(2500);
         assertThat(parkLesson(MON, jack).priceMinor()).isEqualTo(2500);
         assertThatThrownBy(() -> shares.fillFreedPlace(park, dana.coachId(), ava, MON, SIX, miaCode)).isInstanceOf(DomainException.class);
@@ -387,9 +394,9 @@ class ShareServiceTest {
         now.set(Instant.parse("2026-11-12T15:00:00Z"));
         cancels.cancel(chen, dana.coachId(), mia, MON, SIX);
 
-        CancellationService.Answered a = cancels.cancelWaiting(park, dana.coachId(), ava, List.of(MON), SIX);
+        CancellationService.Answered answer = cancels.cancelWaiting(park, dana.coachId(), ava, List.of(MON), SIX);
 
-        assertThat(a.done()).containsExactly(MON);
+        assertThat(answer.done()).containsExactly(MON);
         assertThat(lesson(MON).lessonStatus()).isEqualTo(LessonTime.Status.OPEN);
         assertThat(cancelRepo.lines(dana)).hasSize(2);
     }
@@ -408,7 +415,8 @@ class ShareServiceTest {
         assertThat(lesson(MON).lessonStatus()).isEqualTo(LessonTime.Status.BOOKED);
         assertThat(cancelRepo.lines(dana)).extracting(CancellationLine::studentId).containsExactly(mia);
         now.set(by);
-        assertThat(booking.myBookings(park).upcoming()).singleElement().satisfies(l -> assertThat(l.priceMinor()).isEqualTo(5000));
+        assertThat(booking.myBookings(park).upcoming()).singleElement()
+                .satisfies(myLesson -> assertThat(myLesson.priceMinor()).isEqualTo(5000));
     }
 
     @Test
@@ -425,10 +433,10 @@ class ShareServiceTest {
     void leavingLateLeavesTheStayingSkatersShareAndAsksNothing() {
         miaAccepted(MON);
         now.set(SIX_AT.minus(Duration.ofHours(3)));
-        CancellationService.FamilyCancel c = cancels.cancel(chen, dana.coachId(), mia, MON, SIX);
+        CancellationService.FamilyCancel familyCancel = cancels.cancel(chen, dana.coachId(), mia, MON, SIX);
 
-        assertThat(c.leave()).isEqualTo(Sharing.Leave.LATE);
-        assertThat(c.late()).isTrue();
+        assertThat(familyCancel.leave()).isEqualTo(Sharing.Leave.LATE);
+        assertThat(familyCancel.late()).isTrue();
         MyLesson mine = parkLesson(MON, ava);
         assertThat(mine.priceMinor()).isEqualTo(2500);
         assertThat(mine.share().answerBy()).isNull();
@@ -459,10 +467,10 @@ class ShareServiceTest {
                 List.of(new BookingRequest.PickInput(MON.toString(), "06:00")), true, 1, MON.plusWeeks(2).toString());
         booking.book(park, req, miaCode);
 
-        ShareService.Invitation i = shares.invitations(chen).get(0);
-        assertThat(i.series()).isTrue();
-        assertThat(i.dates()).hasSize(3);
-        assertThat(shares.accept(chen, i.inviteId()).done()).hasSize(3);
+        ShareService.Invitation invitation = shares.invitations(chen).get(0);
+        assertThat(invitation.series()).isTrue();
+        assertThat(invitation.dates()).hasSize(3);
+        assertThat(shares.accept(chen, invitation.inviteId()).done()).hasSize(3);
         assertThat(booking.myBookings(chen).series()).isEmpty();
     }
 
@@ -477,9 +485,9 @@ class ShareServiceTest {
                 .isInstanceOf(DomainException.class).hasMessageStartingWith("This series is shared");
         assertThatThrownBy(() -> series.change(park, dana.coachId(), rid, "LESS_OFTEN", null, 2)).isInstanceOf(DomainException.class);
 
-        RecurrenceService.Changed c = series.change(park, dana.coachId(), rid, "STOP", null, null);
-        assertThat(c.cancelled()).isEqualTo(3);
-        assertThat(c.after().status()).isEqualTo(Recurrence.Status.ENDED);
+        RecurrenceService.Changed changed = series.change(park, dana.coachId(), rid, "STOP", null, null);
+        assertThat(changed.cancelled()).isEqualTo(3);
+        assertThat(changed.after().status()).isEqualTo(Recurrence.Status.ENDED);
         assertThat(shares.invitations(chen)).isEmpty();
         assertThat(lesson(MON).lessonStatus()).isEqualTo(LessonTime.Status.OPEN);
     }
@@ -545,18 +553,18 @@ class ShareServiceTest {
     void decliningAnswersOnlyTheInvitationAndNamesWhoItWasFor() {
         bookAva(miaCode, MON);
         bookPrivate(chen, mia, TUE, "06:00");            // Mia's own lesson, not part of the invitation
-        ShareService.Invitation i = shares.invitations(chen).get(0);
-        assertThat(i.coachLastName()).isNotEmpty();
-        assertThat(i.currency()).isEqualTo("USD");
-        assertThat(i.clashes()).isEmpty();               // the invited date doesn't clash with itself or with Tuesday
+        ShareService.Invitation invitation = shares.invitations(chen).get(0);
+        assertThat(invitation.coachLastName()).isNotEmpty();
+        assertThat(invitation.currency()).isEqualTo("USD");
+        assertThat(invitation.clashes()).isEmpty();        // the invited date doesn't clash with itself or with Tuesday
         seen.clear();
 
-        ShareService.Answered a = shares.decline(chen, i.inviteId());
+        ShareService.Answered answer = shares.decline(chen, invitation.inviteId());
 
-        assertThat(a.studentName()).isEqualTo("Mia Chen");
-        assertThat(a.coachFirstName()).isEqualTo("Dana");
-        assertThat(a.done()).containsExactly(MON);
-        assertThat(a.skipped()).isEmpty();
+        assertThat(answer.studentName()).isEqualTo("Mia Chen");
+        assertThat(answer.coachFirstName()).isEqualTo("Dana");
+        assertThat(answer.done()).containsExactly(MON);
+        assertThat(answer.skipped()).isEmpty();
         assertThat(seen).containsExactly(MON + " 06:00");
     }
 
@@ -567,10 +575,10 @@ class ShareServiceTest {
         now.set(SIX_AT);
         seen.clear();
 
-        ShareService.Answered a = shares.decline(chen, id);
+        ShareService.Answered answer = shares.decline(chen, id);
 
-        assertThat(a.done()).isEmpty();
-        assertThat(a.skipped()).containsExactly(MON);
+        assertThat(answer.done()).isEmpty();
+        assertThat(answer.skipped()).containsExactly(MON);
         assertThat(seen).isEmpty();
     }
 
@@ -580,12 +588,12 @@ class ShareServiceTest {
         bookAva(null, TUE);                               // Ava's private Tuesday lesson has no invitation
         seen.clear();
 
-        ShareService.Answered a = shares.withdraw(park, parkLesson(MON, ava).share().inviteId());
+        ShareService.Answered answer = shares.withdraw(park, parkLesson(MON, ava).share().inviteId());
 
-        assertThat(a.studentName()).isEqualTo("Ava Park");
-        assertThat(a.coachFirstName()).isEqualTo("Dana");
-        assertThat(a.done()).containsExactly(MON);
-        assertThat(a.skipped()).isEmpty();
+        assertThat(answer.studentName()).isEqualTo("Ava Park");
+        assertThat(answer.coachFirstName()).isEqualTo("Dana");
+        assertThat(answer.done()).containsExactly(MON);
+        assertThat(answer.skipped()).isEmpty();
         assertThat(seen).containsExactly(MON + " 06:00");
     }
 
@@ -597,9 +605,9 @@ class ShareServiceTest {
         cancels.cancel(chen, dana.coachId(), mia, MON, SIX);
         seen.clear();
 
-        ShareService.Answered a = shares.keep(park, dana.coachId(), ava, SIX, List.of(MON));
+        ShareService.Answered answer = shares.keep(park, dana.coachId(), ava, SIX, List.of(MON));
 
-        assertThat(a.done()).containsExactly(MON);
+        assertThat(answer.done()).containsExactly(MON);
         assertThat(seen).containsExactly(MON + " 06:00");
         seen.clear();
         assertThat(shares.keep(park, dana.coachId(), ava, SIX, List.of(MON)).skipped()).containsExactly(MON);
@@ -626,7 +634,7 @@ class ShareServiceTest {
     /** A deadline left on a record that no longer needs it: the app always clears its own, so this is the sweep's safety net. */
     private void staleDeadline(String itemKey, String kind) {
         Instant at = SIX_AT.minus(Duration.ofDays(1));
-        t.f.clients.forSetup().updateItem(b -> b.tableName(t.f.table)
+        t.f.clients.forSetup().updateItem(request -> request.tableName(t.f.table)
                 .key(Map.of("PK", AttributeValue.fromS("COACH#" + dana.coachId()), "SK", AttributeValue.fromS(itemKey)))
                 .conditionExpression("attribute_exists(PK)")
                 .updateExpression("SET GSI4PK = :due, GSI4SK = :sk, dueKind = :kind, dueAt = :at")
@@ -726,12 +734,12 @@ class ShareServiceTest {
         PaymentService payments = new PaymentService(new com.bladebook.core.data.PaymentRepository(t.f.clients, t.f.table),
                 scheduleRepo, t.studentRepo, t.coaches, clock);
 
-        PaymentService.View v = payments.list(dana, MON, MON);
+        PaymentService.View view = payments.list(dana, MON, MON);
 
-        assertThat(v.rows()).extracting(PaymentService.Row::fullName).containsExactly("Ava Park", "Mia Chen");
-        assertThat(v.rows()).extracting(PaymentService.Row::amountMinor).containsExactly(2500, 2500);
-        assertThat(v.rows().get(0).sharedWith()).containsExactly("Mia C.");
-        assertThat(v.rows().get(1).sharedWith()).containsExactly("Ava P.");
-        assertThat(v.totals().unpaid()).containsExactly(Map.entry("USD", 5000L));
+        assertThat(view.rows()).extracting(PaymentService.Row::fullName).containsExactly("Ava Park", "Mia Chen");
+        assertThat(view.rows()).extracting(PaymentService.Row::amountMinor).containsExactly(2500, 2500);
+        assertThat(view.rows().get(0).sharedWith()).containsExactly("Mia C.");
+        assertThat(view.rows().get(1).sharedWith()).containsExactly("Ava P.");
+        assertThat(view.totals().unpaid()).containsExactly(Map.entry("USD", 5000L));
     }
 }

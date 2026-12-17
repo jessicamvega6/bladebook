@@ -20,7 +20,7 @@ export function payErrors(errors: Record<string, string>): Partial<Record<Paymen
  * {@code onDone(profile, note)}: the profile is saved. {@code note}: saved, but something after it didn't happen (its
  * confirmation email wasn't sent), for Today to say; Today offers Resend.
  */
-export function SignupBusiness({ api, loginEmail, onDone }: { api: CoachApi; loginEmail: string; onDone: (p: Profile, note?: string) => void }) {
+export function SignupBusiness({ api, loginEmail, onDone }: { api: CoachApi; loginEmail: string; onDone: (profile: Profile, note?: string) => void }) {
   const names = savedNames();
   const [firstName, setFirst] = useState(names.firstName);
   const [lastName, setLast] = useState(names.lastName);
@@ -35,8 +35,8 @@ export function SignupBusiness({ api, loginEmail, onDone }: { api: CoachApi; log
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
     setBusy(true);
     setErrors({});
     setError('');
@@ -50,14 +50,14 @@ export function SignupBusiness({ api, loginEmail, onDone }: { api: CoachApi; log
         // The profile is saved: its email couldn't be sent, or this is a second send after a lost answer ("already set
         // up"). Either way carry on with the profile as it is.
         try {
-          const p = await api.profile();
-          onDone(p, /already set up/i.test(err.message) ? undefined : err.message);
+          const profile = await api.profile();
+          onDone(profile, /already set up/i.test(err.message) ? undefined : err.message);
           return;
         } catch { /* say the 409's own words below */ }
       }
-      const f = fieldErrors(err);
-      setErrors(f);
-      if (!Object.keys(f).length) setError(err instanceof Error ? err.message : 'Something went wrong. Try again.');
+      const problems = fieldErrors(err);
+      setErrors(problems);
+      if (!Object.keys(problems).length) setError(err instanceof Error ? err.message : 'Something went wrong. Try again.');
     } finally {
       setBusy(false);
     }
@@ -87,7 +87,7 @@ export function SignupBusiness({ api, loginEmail, onDone }: { api: CoachApi; log
           <div className="fieldset">
             <div className="label" id="biz-label">Business email</div>
             <Seg label="Business email" options={['Use my login email', 'Use a different email']} selected={useLogin ? 0 : 1}
-              onSelect={(i) => setUseLogin(i === 0)} />
+              onSelect={(index) => setUseLogin(index === 0)} />
             {useLogin ? (
               <>
                 <div className="input input--readonly"><span className="input__val">{loginEmail}</span><Badge tone="success" icon="check">Verified</Badge></div>
@@ -105,7 +105,7 @@ export function SignupBusiness({ api, loginEmail, onDone }: { api: CoachApi; log
           </div>
           <div className="fieldset">
             <div className="label">Currency</div>
-            <Seg label="Currency" options={['USD', 'CAD']} selected={currency === 'USD' ? 0 : 1} onSelect={(i) => setCurrency(i === 0 ? 'USD' : 'CAD')} />
+            <Seg label="Currency" options={['USD', 'CAD']} selected={currency === 'USD' ? 0 : 1} onSelect={(index) => setCurrency(index === 0 ? 'USD' : 'CAD')} />
             <div className="hint">Chosen once. Every lesson is priced in it.</div>
           </div>
           <TextArea label="How families pay you" value={instructions} onChange={setInstructions} error={errors.paymentInstructions}

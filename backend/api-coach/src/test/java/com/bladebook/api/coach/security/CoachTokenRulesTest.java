@@ -18,14 +18,14 @@ class CoachTokenRulesTest {
     private final CoachTokenRules rules = new CoachTokenRules("coach-app", Duration.ofMinutes(60));
 
     private static Map<String, Object> coachToken() {
-        Map<String, Object> c = new HashMap<>();
-        c.put("sub", "8f1c");
-        c.put("token_use", "id");
-        c.put("aud", List.of("coach-app"));
-        c.put("cognito:groups", List.of("Coach"));
-        c.put("email", "dana@gmail.com");
-        c.put("auth_time", NOW.minusSeconds(60));
-        return c;
+        Map<String, Object> claims = new HashMap<>();
+        claims.put("sub", "8f1c");
+        claims.put("token_use", "id");
+        claims.put("aud", List.of("coach-app"));
+        claims.put("cognito:groups", List.of("Coach"));
+        claims.put("email", "dana@gmail.com");
+        claims.put("auth_time", NOW.minusSeconds(60));
+        return claims;
     }
 
     @Test
@@ -35,62 +35,62 @@ class CoachTokenRulesTest {
 
     @Test
     void aTokenWithoutTheCoachGroupIsForbidden() {
-        Map<String, Object> c = coachToken();
-        c.put("cognito:groups", List.of("Client"));
-        assertThat(rules.check(c, NOW)).isEqualTo(Outcome.FORBIDDEN);
-        c.remove("cognito:groups");
-        assertThat(rules.check(c, NOW)).isEqualTo(Outcome.FORBIDDEN);
+        Map<String, Object> claims = coachToken();
+        claims.put("cognito:groups", List.of("Client"));
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.FORBIDDEN);
+        claims.remove("cognito:groups");
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.FORBIDDEN);
     }
 
     @Test
     void aTokenFromTheFamilyAppClientIsForbiddenEvenWithTheCoachGroup() {
-        Map<String, Object> c = coachToken();
-        c.put("aud", List.of("family-app"));
-        assertThat(rules.check(c, NOW)).isEqualTo(Outcome.FORBIDDEN);
+        Map<String, Object> claims = coachToken();
+        claims.put("aud", List.of("family-app"));
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.FORBIDDEN);
     }
 
     @Test
     void anAccessTokenIsForbidden() {
-        Map<String, Object> c = coachToken();
-        c.put("token_use", "access");
-        assertThat(rules.check(c, NOW)).isEqualTo(Outcome.FORBIDDEN);
+        Map<String, Object> claims = coachToken();
+        claims.put("token_use", "access");
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.FORBIDDEN);
     }
 
     @Test
     void aTokenWithNoEmailIsForbidden() {
-        Map<String, Object> c = coachToken();
-        c.remove("email");
-        assertThat(rules.check(c, NOW)).isEqualTo(Outcome.FORBIDDEN);
+        Map<String, Object> claims = coachToken();
+        claims.remove("email");
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.FORBIDDEN);
     }
 
     @Test
     void sixtyMinutesAfterThePasswordIsStillFineButOneSecondMoreIsNot() {
-        Map<String, Object> c = coachToken();
-        c.put("auth_time", NOW.minus(Duration.ofMinutes(60)));
-        assertThat(rules.check(c, NOW)).isEqualTo(Outcome.OK);
-        c.put("auth_time", NOW.minus(Duration.ofMinutes(60)).minusSeconds(1));
-        assertThat(rules.check(c, NOW)).isEqualTo(Outcome.SIGN_IN_AGAIN);
+        Map<String, Object> claims = coachToken();
+        claims.put("auth_time", NOW.minus(Duration.ofMinutes(60)));
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.OK);
+        claims.put("auth_time", NOW.minus(Duration.ofMinutes(60)).minusSeconds(1));
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.SIGN_IN_AGAIN);
     }
 
     @Test
     void authTimeAsEpochSecondsIsRead() {
-        Map<String, Object> c = coachToken();
-        c.put("auth_time", NOW.minus(Duration.ofMinutes(90)).getEpochSecond());
-        assertThat(rules.check(c, NOW)).isEqualTo(Outcome.SIGN_IN_AGAIN);
+        Map<String, Object> claims = coachToken();
+        claims.put("auth_time", NOW.minus(Duration.ofMinutes(90)).getEpochSecond());
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.SIGN_IN_AGAIN);
     }
 
     @Test
     void aTokenWithNoAuthTimeMustSignInAgain() {
-        Map<String, Object> c = coachToken();
-        c.remove("auth_time");
-        assertThat(rules.check(c, NOW)).isEqualTo(Outcome.SIGN_IN_AGAIN);
+        Map<String, Object> claims = coachToken();
+        claims.remove("auth_time");
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.SIGN_IN_AGAIN);
     }
 
     @Test
     void theGroupAndClientChecksComeBeforeTheTimeCheck() {
-        Map<String, Object> c = coachToken();
-        c.put("cognito:groups", List.of("Client"));
-        c.put("auth_time", NOW.minus(Duration.ofHours(3)));
-        assertThat(rules.check(c, NOW)).isEqualTo(Outcome.FORBIDDEN);
+        Map<String, Object> claims = coachToken();
+        claims.put("cognito:groups", List.of("Client"));
+        claims.put("auth_time", NOW.minus(Duration.ofHours(3)));
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.FORBIDDEN);
     }
 }

@@ -127,9 +127,9 @@ public final class NotificationService {
     public int confirmBookings(String coachId, List<String> seatKeys) {
         Map<String, List<SeatRow>> byFamily = new LinkedHashMap<>();
         for (String key : seatKeys.stream().distinct().toList()) {
-            repo.seat(coachId, key).filter(r -> r.seat().seatStatus() == Seat.Status.BOOKED && r.seat().clientId() != null
-                            && r.seat().share().invitedByClientId() == null && !r.has(NotifyRepository.CONFIRMATION_SENT))
-                    .ifPresent(r -> byFamily.computeIfAbsent(r.seat().clientId(), k -> new ArrayList<>()).add(r));
+            repo.seat(coachId, key).filter(row -> row.seat().seatStatus() == Seat.Status.BOOKED && row.seat().clientId() != null
+                            && row.seat().share().invitedByClientId() == null && !row.has(NotifyRepository.CONFIRMATION_SENT))
+                    .ifPresent(row -> byFamily.computeIfAbsent(row.seat().clientId(), ignored -> new ArrayList<>()).add(row));
         }
         if (byFamily.isEmpty()) {
             return 0;
@@ -140,8 +140,8 @@ public final class NotificationService {
         }
         int sent = 0;
         Sending.Unsent unsent = new Sending.Unsent();
-        for (Map.Entry<String, List<SeatRow>> e : byFamily.entrySet()) {
-            sent += unsent.of(() -> confirmation(coachId, coach, e.getKey(), e.getValue()));
+        for (Map.Entry<String, List<SeatRow>> entry : byFamily.entrySet()) {
+            sent += unsent.of(() -> confirmation(coachId, coach, entry.getKey(), entry.getValue()));
         }
         unsent.throwIfAny();
         return sent;
@@ -155,75 +155,75 @@ public final class NotificationService {
         }
         Claims claims = claims();
         List<SeatRow> mine = new ArrayList<>();
-        for (SeatRow r : rows) {
-            if (claims.once("COACH#" + coachId, r.seat().key(), NotifyRepository.CONFIRMATION_SENT)) {
-                mine.add(r);
+        for (SeatRow row : rows) {
+            if (claims.once("COACH#" + coachId, row.seat().key(), NotifyRepository.CONFIRMATION_SENT)) {
+                mine.add(row);
             }
         }
         if (mine.isEmpty()) {
             claims.throwIfInProgress("booking-confirmation");
             return 0;
         }
-        mine.sort(Comparator.comparing((SeatRow r) -> r.seat().lessonDate()).thenComparing(r -> r.seat().startTime()));
+        mine.sort(Comparator.comparing((SeatRow row) -> row.seat().lessonDate()).thenComparing(row -> row.seat().startTime()));
         // One line per lesson, except a series: one line with its start, how often and its last date (owner, 2026-11-25).
         Map<String, List<Seat>> lines = new LinkedHashMap<>();
-        for (SeatRow r : mine) {
-            Seat s = r.seat();
-            String line = s.recurrenceId() == null ? s.key() : "SERIES#" + s.recurrenceId() + "#" + s.studentId();
-            lines.computeIfAbsent(line, k -> new ArrayList<>()).add(s);
+        for (SeatRow row : mine) {
+            Seat seat = row.seat();
+            String line = seat.recurrenceId() == null ? seat.key() : "SERIES#" + seat.recurrenceId() + "#" + seat.studentId();
+            lines.computeIfAbsent(line, ignored -> new ArrayList<>()).add(seat);
         }
         List<Map<String, Object>> lessons = new ArrayList<>();
         int notice = coach.requiredNoticeHours();
         boolean repeats = false;
         for (List<Seat> dates : lines.values()) {
-            Seat s = dates.get(0);
-            Optional<LessonTime> t = Optional.empty();
+            Seat firstSeat = dates.get(0);
+            Optional<LessonTime> time = Optional.empty();
             List<SeatRow> in = List.of();
             SortedSet<Integer> prices = new TreeSet<>();
             String currency = null;
-            for (Seat d : dates) {
-                Optional<LessonTime> dt = repo.lesson(coachId, d.lessonDate(), d.startTime());
-                List<SeatRow> din = repo.seatsAt(coachId, d.lessonDate(), d.startTime());
-                if (d == s) {
-                    t = dt;
+            for (Seat seat : dates) {
+                Optional<LessonTime> dt = repo.lesson(coachId, seat.lessonDate(), seat.startTime());
+                List<SeatRow> din = repo.seatsAt(coachId, seat.lessonDate(), seat.startTime());
+                if (seat == firstSeat) {
+                    time = dt;
                     in = din;
                 }
                 if (dt.isPresent()) {
-                    prices.add(share(dt.get(), d.studentId(), din));
+                    prices.add(share(dt.get(), seat.studentId(), din));
                     currency = dt.get().currency();
                     notice = dt.get().requiredNoticeHours();
                 }
             }
-            Map<String, Object> l = lessonLine(s, t);
-            sharedWith(s, in).ifPresent(w -> l.put("sharedWith", w));
+            Map<String, Object> lesson = lessonLine(firstSeat, time);
+            sharedWith(firstSeat, in).ifPresent(partner -> lesson.put("sharedWith", partner));
             String cur = currency;
             String price = prices.isEmpty() ? "" : EmailFormat.money(prices.first(), cur)
                     + (prices.size() > 1 ? " to " + EmailFormat.money(prices.last(), cur) : "");
             boolean series = dates.size() > 1;
-            l.put("series", series);
+            lesson.put("series", series);
             if (series) {
                 repeats = true;
-                l.put("frequency", frequency(s.bookedIntervalWeeks()));
-                l.put("until", EmailFormat.date(dates.get(dates.size() - 1).lessonDate()));
+                lesson.put("frequency", frequency(firstSeat.bookedIntervalWeeks()));
+                lesson.put("until", EmailFormat.date(dates.get(dates.size() - 1).lessonDate()));
                 price = price.isEmpty() ? "" : price + " each";
             }
-            l.put("price", price);
-            lessons.add(l);
+            lesson.put("price", price);
+            lessons.add(lesson);
         }
-        List<String> skaters = mine.stream().map(r -> EmailFormat.first(r.seat().studentName())).distinct().toList();
+        List<String> skaters = mine.stream().map(row -> EmailFormat.first(row.seat().studentName())).distinct().toList();
         Seat first = mine.get(0).seat();
-        Map<String, Object> d = familyData(coach, family.get());
-        d.put("oneLesson", mine.size() == 1);
-        d.put("plural", skaters.size() > 1);
-        d.put("skaterNames", EmailFormat.and(skaters));
-        d.put("lessonCount", Integer.toString(mine.size()));
-        d.put("firstDate", EmailFormat.date(first.lessonDate()));
-        d.put("firstTime", EmailFormat.time(first.startTime()));
-        d.put("rink", RINK);
-        d.put("repeats", repeats);
-        d.put("noticeHours", Integer.toString(notice));
-        d.put("lessons", lessons);
-        int sent = claims.send(mailer, Email.toFamily("booking-confirmation", family.get().email(), coach, d)) ? 1 : 0;
+        Map<String, Object> data = familyData(coach, family.get());
+        data.put("oneLesson", mine.size() == 1);
+        data.put("plural", skaters.size() > 1);
+        data.put("skaterNames", EmailFormat.and(skaters));
+        data.put("lessonCount", Integer.toString(mine.size()));
+        data.put("firstDate", EmailFormat.date(first.lessonDate()));
+        data.put("firstTime", EmailFormat.time(first.startTime()));
+        data.put("rink", RINK);
+        data.put("repeats", repeats);
+        data.put("noticeHours", Integer.toString(notice));
+        data.put("lessons", lessons);
+        int sent = claims.send(mailer, Email.toFamily("booking-confirmation", family.get().email(), coach, data)) ? 1 : 0;
         claims.throwIfInProgress("booking-confirmation");
         return sent;
     }
@@ -240,11 +240,11 @@ public final class NotificationService {
                 || row.get().has(NotifyRepository.PAYMENT_REMINDER_SENT) || !"UNPAID".equals(row.get().paymentStatus())) {
             return false;
         }
-        Seat s = row.get().seat();
+        Seat seat = row.get().seat();
         CoachProfile coach = repo.coach(coachId).orElse(null);
-        FamilyProfile family = repo.family(s.clientId()).orElse(null);
-        Optional<LessonTime> t = repo.lesson(coachId, s.lessonDate(), s.startTime());
-        if (coach == null || family == null || t.isEmpty()) {
+        FamilyProfile family = repo.family(seat.clientId()).orElse(null);
+        Optional<LessonTime> lesson = repo.lesson(coachId, seat.lessonDate(), seat.startTime());
+        if (coach == null || family == null || lesson.isEmpty()) {
             return false;
         }
         Claims claims = claims();
@@ -252,22 +252,22 @@ public final class NotificationService {
             claims.throwIfInProgress("payment-reminder");
             return false;
         }
-        List<SeatRow> in = repo.seatsAt(coachId, s.lessonDate(), s.startTime());
-        Map<String, Object> d = familyData(coach, family);
-        d.put("skater", EmailFormat.first(s.studentName()));
-        d.put("date", EmailFormat.date(s.lessonDate()));
-        d.put("time", EmailFormat.time(s.startTime()));
-        d.put("amount", EmailFormat.money(share(t.get(), s.studentId(), in), t.get().currency()));
-        d.put("shared", sharedWith(s, in).isPresent());
-        d.put("instructionLines", EmailFormat.lines(coach.paymentInstructions()).stream().map(l -> Map.of("line", l)).toList());
+        List<SeatRow> in = repo.seatsAt(coachId, seat.lessonDate(), seat.startTime());
+        Map<String, Object> data = familyData(coach, family);
+        data.put("skater", EmailFormat.first(seat.studentName()));
+        data.put("date", EmailFormat.date(seat.lessonDate()));
+        data.put("time", EmailFormat.time(seat.startTime()));
+        data.put("amount", EmailFormat.money(share(lesson.get(), seat.studentId(), in), lesson.get().currency()));
+        data.put("shared", sharedWith(seat, in).isPresent());
+        data.put("instructionLines", EmailFormat.lines(coach.paymentInstructions()).stream().map(line -> Map.of("line", line)).toList());
         List<Map<String, Object>> methods = new ArrayList<>();
         for (PaymentTypes.Type type : PaymentTypes.Type.values()) {
             if (coach.payments().isOn(type)) {
                 methods.add(Map.of("label", type.label(), "handle", type.hasHandle() ? coach.payments().handle(type).orElse("") : "At the rink"));
             }
         }
-        d.put("methods", methods);
-        return claims.send(mailer, Email.toFamily("payment-reminder", family.email(), coach, d));
+        data.put("methods", methods);
+        return claims.send(mailer, Email.toFamily("payment-reminder", family.email(), coach, data));
     }
 
     // --------------------------------------------------------------- change notifier
@@ -299,49 +299,55 @@ public final class NotificationService {
         if (coach == null) {
             return 0;
         }
-        BatchRow b = found.get();
-        List<LineRow> done = b.lines().stream().filter(l -> l.line().executionStatus() == ChangeBatch.Execution.EXECUTED).toList();
-        List<RepriceRow> repriced = b.reprices().stream().filter(r -> r.line().executionStatus() == ChangeBatch.Execution.EXECUTED).toList();
+        BatchRow batchRow = found.get();
+        List<LineRow> done = batchRow.lines().stream()
+                .filter(lineRow -> lineRow.line().executionStatus() == ChangeBatch.Execution.EXECUTED).toList();
+        List<RepriceRow> repriced = batchRow.reprices().stream()
+                .filter(repriceRow -> repriceRow.line().executionStatus() == ChangeBatch.Execution.EXECUTED).toList();
         int sent = 0;
         Sending.Unsent unsent = new Sending.Unsent();
-        switch (b.batch().cancelledBy()) {
+        switch (batchRow.batch().cancelledBy()) {
             case COACH:
-                for (Map.Entry<String, List<LineRow>> e : byFamily(done).entrySet()) {
-                    sent += unsent.of(() -> perFamily(coachId, coach, e.getKey(), e.getValue(), List.of(),
-                            d -> coachCancelled(d, coach, e.getValue()), "lesson-cancelled-by-coach"));
+                for (Map.Entry<String, List<LineRow>> entry : byFamily(done).entrySet()) {
+                    sent += unsent.of(() -> perFamily(coachId, coach, entry.getKey(), entry.getValue(), List.of(),
+                            data -> coachCancelled(data, coach, entry.getValue()), "lesson-cancelled-by-coach"));
                 }
                 break;
             case SCHEDULE_CHANGE: {
                 Map<String, List<LineRow>> cancels = byFamily(done);
                 Map<String, List<RepriceRow>> reprices = repriced.stream()
-                        .collect(Collectors.groupingBy(r -> r.line().clientId(), LinkedHashMap::new, Collectors.toList()));
+                        .collect(Collectors.groupingBy(repriceRow -> repriceRow.line().clientId(), LinkedHashMap::new, Collectors.toList()));
                 List<String> families = new ArrayList<>(cancels.keySet());
-                reprices.keySet().stream().filter(f -> !families.contains(f)).forEach(families::add);
-                for (String f : families) {
-                    List<LineRow> c = cancels.getOrDefault(f, List.of());
-                    List<RepriceRow> r = reprices.getOrDefault(f, List.of());
-                    sent += unsent.of(() -> perFamily(coachId, coach, f, c, r, d -> scheduleChanged(d, c, r), "schedule-change"));
+                reprices.keySet().stream().filter(familyId -> !families.contains(familyId)).forEach(families::add);
+                for (String familyId : families) {
+                    List<LineRow> familyCancels = cancels.getOrDefault(familyId, List.of());
+                    List<RepriceRow> familyReprices = reprices.getOrDefault(familyId, List.of());
+                    sent += unsent.of(() -> perFamily(coachId, coach, familyId, familyCancels, familyReprices,
+                            data -> scheduleChanged(data, familyCancels, familyReprices), "schedule-change"));
                 }
-                List<LineRow> passed = b.lines().stream().filter(l -> l.line().executionStatus() == ChangeBatch.Execution.SKIPPED
-                        && "LESSON_PASSED".equals(l.skippedReason())).toList();
+                List<LineRow> passed = batchRow.lines().stream()
+                        .filter(lineRow -> lineRow.line().executionStatus() == ChangeBatch.Execution.SKIPPED
+                        && "LESSON_PASSED".equals(lineRow.skippedReason())).toList();
                 if (!passed.isEmpty() && !notified(passed, List.of())) {
-                    sent += unsent.of(() -> toCoach(coachId, coach, passed, "coach-lessons-passed", d -> lessonsPassed(d, passed)));
+                    sent += unsent.of(() -> toCoach(coachId, coach, passed, "coach-lessons-passed", data -> lessonsPassed(data, passed)));
                 }
                 break;
             }
             case CLIENT:
-                if (ChangeBatch.STAYING_CANCEL.equals(b.batch().notes().get("kind"))) {
-                    for (Map.Entry<String, List<LineRow>> e : byFamily(done).entrySet()) {
-                        sent += unsent.of(() -> perFamily(coachId, coach, e.getKey(), e.getValue(), List.of(),
-                                d -> datesCancelled(d, e.getValue()), "share-dates-cancelled"));
+                if (ChangeBatch.STAYING_CANCEL.equals(batchRow.batch().notes().get("kind"))) {
+                    for (Map.Entry<String, List<LineRow>> entry : byFamily(done).entrySet()) {
+                        sent += unsent.of(() -> perFamily(coachId, coach, entry.getKey(), entry.getValue(), List.of(),
+                                data -> datesCancelled(data, entry.getValue()), "share-dates-cancelled"));
                     }
                 } else {
                     // G-38 (owner, 2026-11-13): one email to the coach per batch, listing every late lesson in it.
-                    List<LineRow> late = done.stream().filter(l -> l.line().noticeHours() < coach.requiredNoticeHours()).toList();
+                    List<LineRow> late = done.stream().filter(lineRow -> lineRow.line().noticeHours() < coach.requiredNoticeHours()).toList();
                     if (!late.isEmpty() && !notified(late, List.of())) {
-                        sent += unsent.of(() -> toCoach(coachId, coach, late, "coach-late-cancellation", d -> lateCancel(d, coach, late)));
+                        sent += unsent.of(() -> toCoach(coachId, coach, late, "coach-late-cancellation",
+                                data -> lateCancel(data, coach, late)));
                     }
-                    List<LineRow> inTime = done.stream().filter(l -> l.line().noticeHours() >= coach.requiredNoticeHours()).toList();
+                    List<LineRow> inTime = done.stream()
+                            .filter(lineRow -> lineRow.line().noticeHours() >= coach.requiredNoticeHours()).toList();
                     sent += keepOrCancel(coachId, coach, inTime, unsent);
                 }
                 break;
@@ -353,8 +359,8 @@ public final class NotificationService {
     }
 
     private Map<String, List<LineRow>> byFamily(List<LineRow> lines) {
-        return lines.stream().filter(l -> l.line().clientId() != null)
-                .collect(Collectors.groupingBy(l -> l.line().clientId(), LinkedHashMap::new, Collectors.toList()));
+        return lines.stream().filter(row -> row.line().clientId() != null)
+                .collect(Collectors.groupingBy(row -> row.line().clientId(), LinkedHashMap::new, Collectors.toList()));
     }
 
     /** The recipient's lead line, its email's guard: the first of its lines by key, the same on every run. */
@@ -368,8 +374,8 @@ public final class NotificationService {
      */
     private static boolean notified(List<LineRow> lines, List<RepriceRow> reprices) {
         Map<String, String> status = new HashMap<>();
-        lines.forEach(l -> status.put(l.sk(), l.notificationStatus()));
-        reprices.forEach(r -> status.put(r.sk(), r.notificationStatus()));
+        lines.forEach(lineRow -> status.put(lineRow.sk(), lineRow.notificationStatus()));
+        reprices.forEach(repriceRow -> status.put(repriceRow.sk(), repriceRow.notificationStatus()));
         String lead = status.get(lead(new ArrayList<>(status.keySet())));
         return lead != null && !lead.equals("PENDING");
     }
@@ -383,18 +389,18 @@ public final class NotificationService {
         if (family.isEmpty()) {
             return 0;
         }
-        Map<String, Object> d = familyData(coach, family.get());
-        fill.accept(d);
+        Map<String, Object> data = familyData(coach, family.get());
+        fill.accept(data);
         List<String> sks = new ArrayList<>();
-        lines.forEach(l -> sks.add(l.sk()));
-        reprices.forEach(r -> sks.add(r.sk()));
-        return stamped(coachId, sks, Email.toFamily(template, family.get().email(), coach, d)) ? 1 : 0;
+        lines.forEach(lineRow -> sks.add(lineRow.sk()));
+        reprices.forEach(repriceRow -> sks.add(repriceRow.sk()));
+        return stamped(coachId, sks, Email.toFamily(template, family.get().email(), coach, data)) ? 1 : 0;
     }
 
     private int toCoach(String coachId, CoachProfile coach, List<LineRow> lines, String template, Consumer<Map<String, Object>> fill) {
-        Map<String, Object> d = coachData(coach);
-        fill.accept(d);
-        return stamped(coachId, lines.stream().map(LineRow::sk).toList(), Email.toCoach(template, coach, d)) ? 1 : 0;
+        Map<String, Object> data = coachData(coach);
+        fill.accept(data);
+        return stamped(coachId, lines.stream().map(LineRow::sk).toList(), Email.toCoach(template, coach, data)) ? 1 : 0;
     }
 
     /**
@@ -421,93 +427,97 @@ public final class NotificationService {
         return true;
     }
 
-    private void coachCancelled(Map<String, Object> d, CoachProfile coach, List<LineRow> lines) {
+    private void coachCancelled(Map<String, Object> data, CoachProfile coach, List<LineRow> lines) {
         List<CancellationLine> ls = sorted(lines);
-        List<String> skaters = ls.stream().map(l -> EmailFormat.first(l.studentName())).distinct().toList();
-        d.put("oneLesson", ls.size() == 1);
-        d.put("skaterNames", EmailFormat.and(skaters));
-        d.put("firstDate", EmailFormat.date(ls.get(0).lessonDate()));
-        d.put("lessonCount", Integer.toString(ls.size()));
-        d.put("lessons", ls.stream().map(l -> (Object) Map.of("date", EmailFormat.date(l.lessonDate()), "time", EmailFormat.time(l.startTime()),
-                "skater", EmailFormat.first(l.studentName()), "rink", RINK)).toList());
+        List<String> skaters = ls.stream().map(line -> EmailFormat.first(line.studentName())).distinct().toList();
+        data.put("oneLesson", ls.size() == 1);
+        data.put("skaterNames", EmailFormat.and(skaters));
+        data.put("firstDate", EmailFormat.date(ls.get(0).lessonDate()));
+        data.put("lessonCount", Integer.toString(ls.size()));
+        data.put("lessons", ls.stream().map(line -> (Object) Map.of("date", EmailFormat.date(line.lessonDate()),
+                "time", EmailFormat.time(line.startTime()),
+                "skater", EmailFormat.first(line.studentName()), "rink", RINK)).toList());
     }
 
-    private void scheduleChanged(Map<String, Object> d, List<LineRow> cancels, List<RepriceRow> reprices) {
+    private void scheduleChanged(Map<String, Object> data, List<LineRow> cancels, List<RepriceRow> reprices) {
         List<CancellationLine> cs = sorted(cancels);
-        d.put("cancelled", cs.stream().map(l -> (Object) Map.of("date", EmailFormat.date(l.lessonDate()),
-                "time", EmailFormat.time(l.startTime()), "skater", EmailFormat.first(l.studentName()))).toList());
+        data.put("cancelled", cs.stream().map(line -> (Object) Map.of("date", EmailFormat.date(line.lessonDate()),
+                "time", EmailFormat.time(line.startTime()), "skater", EmailFormat.first(line.studentName()))).toList());
         // Only cancellations (a day or week cancelled, time off, a block dropped): worded as a cancel, "Cancelled: Mia's
         // lesson on …", like a single lesson's (owner, 2026-11-21, I35).
         boolean onlyCancelled = reprices.isEmpty() && !cs.isEmpty();
-        d.put("onlyCancelled", onlyCancelled);
+        data.put("onlyCancelled", onlyCancelled);
         if (onlyCancelled) {
-            d.put("oneLesson", cs.size() == 1);
-            d.put("skaterNames", EmailFormat.and(cs.stream().map(l -> EmailFormat.first(l.studentName())).distinct().toList()));
-            d.put("firstDate", EmailFormat.date(cs.get(0).lessonDate()));
-            d.put("lessonCount", Integer.toString(cs.size()));
+            data.put("oneLesson", cs.size() == 1);
+            data.put("skaterNames", EmailFormat.and(cs.stream().map(line -> EmailFormat.first(line.studentName())).distinct().toList()));
+            data.put("firstDate", EmailFormat.date(cs.get(0).lessonDate()));
+            data.put("lessonCount", Integer.toString(cs.size()));
         }
         List<RepriceLine> rs = reprices.stream().map(RepriceRow::line)
                 .sorted(Comparator.comparing(RepriceLine::lessonDate).thenComparing(RepriceLine::startTime)).toList();
         List<Object> down = new ArrayList<>();
         List<Object> up = new ArrayList<>();
-        for (RepriceLine r : rs) {
-            Map<String, Object> m = Map.of("date", EmailFormat.date(r.lessonDate()), "time", EmailFormat.time(r.startTime()),
-                    "skater", EmailFormat.first(r.studentName()), "oldPrice", EmailFormat.money(r.oldPriceMinor(), r.currency()),
-                    "newPrice", EmailFormat.money(r.newPriceMinor(), r.currency()));
-            (r.newPriceMinor() < r.oldPriceMinor() ? down : up).add(m);
+        for (RepriceLine reprice : rs) {
+            Map<String, Object> priceRow = Map.of("date", EmailFormat.date(reprice.lessonDate()), "time", EmailFormat.time(reprice.startTime()),
+                    "skater", EmailFormat.first(reprice.studentName()),
+                    "oldPrice", EmailFormat.money(reprice.oldPriceMinor(), reprice.currency()),
+                    "newPrice", EmailFormat.money(reprice.newPriceMinor(), reprice.currency()));
+            (reprice.newPriceMinor() < reprice.oldPriceMinor() ? down : up).add(priceRow);
         }
-        d.put("priceDown", down);
-        d.put("priceDownSummary", down.isEmpty() ? "" : down.size() == 1 ? "a lesson costs less" : down.size() + " lessons cost less");
-        d.put("priceUp", up);
+        data.put("priceDown", down);
+        data.put("priceDownSummary", down.isEmpty() ? "" : down.size() == 1 ? "a lesson costs less" : down.size() + " lessons cost less");
+        data.put("priceUp", up);
     }
 
-    private void lessonsPassed(Map<String, Object> d, List<LineRow> lines) {
+    private void lessonsPassed(Map<String, Object> data, List<LineRow> lines) {
         List<CancellationLine> ls = sorted(lines);
-        d.put("lessonCount", Integer.toString(ls.size()));
-        d.put("lessons", ls.stream().map(l -> (Object) Map.of("date", EmailFormat.date(l.lessonDate()), "time", EmailFormat.time(l.startTime()),
-                "skater", l.studentName(), "familyName", repo.family(l.clientId()).map(FamilyProfile::fullName).orElse(""))).toList());
+        data.put("lessonCount", Integer.toString(ls.size()));
+        data.put("lessons", ls.stream().map(line -> (Object) Map.of("date", EmailFormat.date(line.lessonDate()),
+                "time", EmailFormat.time(line.startTime()),
+                "skater", line.studentName(), "familyName", repo.family(line.clientId()).map(FamilyProfile::fullName).orElse(""))).toList());
     }
 
-    private void datesCancelled(Map<String, Object> d, List<LineRow> lines) {
+    private void datesCancelled(Map<String, Object> data, List<LineRow> lines) {
         List<CancellationLine> ls = sorted(lines);
-        d.put("skater", EmailFormat.first(ls.get(0).studentName()));
-        d.put("lessonCount", Integer.toString(ls.size()));
-        d.put("lessons", ls.stream().map(l -> (Object) Map.of("date", EmailFormat.date(l.lessonDate()), "time", EmailFormat.time(l.startTime()),
+        data.put("skater", EmailFormat.first(ls.get(0).studentName()));
+        data.put("lessonCount", Integer.toString(ls.size()));
+        data.put("lessons", ls.stream().map(line -> (Object) Map.of("date", EmailFormat.date(line.lessonDate()),
+                "time", EmailFormat.time(line.startTime()),
                 "rink", RINK)).toList());
     }
 
     /** Every late lesson of one batch (G-38); the single-lesson fields name the first, for the one-lesson wording. */
-    private void lateCancel(Map<String, Object> d, CoachProfile coach, List<LineRow> lines) {
+    private void lateCancel(Map<String, Object> data, CoachProfile coach, List<LineRow> lines) {
         List<CancellationLine> ls = sorted(lines);
-        CancellationLine l = ls.get(0);
-        FamilyProfile family = repo.family(l.clientId()).orElse(null);
-        d.put("familyName", family == null ? "A family" : family.fullName());
-        d.put("skater", l.studentName());
-        d.put("date", EmailFormat.date(l.lessonDate()));
-        d.put("time", EmailFormat.time(l.startTime()));
-        d.put("rink", RINK);
-        d.put("cancelledAt", EmailFormat.dateTime(l.cancelledAt(), coach.coachTimezone()));
-        d.put("noticeHours", Integer.toString(coach.requiredNoticeHours()));
-        d.put("oneLesson", ls.size() == 1);
-        d.put("lessonCount", Integer.toString(ls.size()));
+        CancellationLine firstLine = ls.get(0);
+        FamilyProfile family = repo.family(firstLine.clientId()).orElse(null);
+        data.put("familyName", family == null ? "A family" : family.fullName());
+        data.put("skater", firstLine.studentName());
+        data.put("date", EmailFormat.date(firstLine.lessonDate()));
+        data.put("time", EmailFormat.time(firstLine.startTime()));
+        data.put("rink", RINK);
+        data.put("cancelledAt", EmailFormat.dateTime(firstLine.cancelledAt(), coach.coachTimezone()));
+        data.put("noticeHours", Integer.toString(coach.requiredNoticeHours()));
+        data.put("oneLesson", ls.size() == 1);
+        data.put("lessonCount", Integer.toString(ls.size()));
         List<Object> lessons = new ArrayList<>();
-        for (CancellationLine x : ls) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("date", EmailFormat.date(x.lessonDate()));
-            m.put("time", EmailFormat.time(x.startTime()));
-            m.put("skater", x.studentName());
-            m.put("sharedWith", stillIn(coach, x));
-            lessons.add(m);
+        for (CancellationLine line : ls) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("date", EmailFormat.date(line.lessonDate()));
+            row.put("time", EmailFormat.time(line.startTime()));
+            row.put("skater", line.studentName());
+            row.put("sharedWith", stillIn(coach, line));
+            lessons.add(row);
         }
-        d.put("lessons", lessons);
-        d.put("sharedWith", stillIn(coach, l));
+        data.put("lessons", lessons);
+        data.put("sharedWith", stillIn(coach, firstLine));
     }
 
     /** Who keeps the lesson: the other skater still in it, if any (a late leave keeps their share, ADR-MASTER section 8). */
-    private String stillIn(CoachProfile coach, CancellationLine l) {
-        return repo.seatsAt(coach.coachId(), l.lessonDate(), l.startTime()).stream()
-                .filter(r -> r.seat().seatStatus() != Seat.Status.INVITED && !r.seat().studentId().equals(l.studentId()))
-                .map(r -> r.seat().studentName()).findFirst().orElse("");
+    private String stillIn(CoachProfile coach, CancellationLine line) {
+        return repo.seatsAt(coach.coachId(), line.lessonDate(), line.startTime()).stream()
+                .filter(row -> row.seat().seatStatus() != Seat.Status.INVITED && !row.seat().studentId().equals(line.studentId()))
+                .map(row -> row.seat().studentName()).findFirst().orElse("");
     }
 
     private static List<CancellationLine> sorted(List<LineRow> lines) {
@@ -533,8 +543,9 @@ public final class NotificationService {
         // Declined and withdrawn go once per action, from its marker (endedFor); only an expiry, at its own lesson's start, goes
         // from its date.
         List<EndRow> endings = repo.endings(coachId, date, start).stream()
-                .filter(e -> !e.emailed() && e.outcome() == ShareRepository.Ended.EXPIRED).toList();
-        boolean invites = seats.stream().anyMatch(r -> r.seat().seatStatus() == Seat.Status.INVITED && !r.has(NotifyRepository.INVITE_EMAIL_SENT));
+                .filter(ending -> !ending.emailed() && ending.outcome() == ShareRepository.Ended.EXPIRED).toList();
+        boolean invites = seats.stream()
+                .anyMatch(row -> row.seat().seatStatus() == Seat.Status.INVITED && !row.has(NotifyRepository.INVITE_EMAIL_SENT));
         if (!invites && endings.isEmpty()) {
             return 0;
         }
@@ -544,17 +555,18 @@ public final class NotificationService {
         }
         int sent = 0;
         Sending.Unsent unsent = new Sending.Unsent();
-        for (SeatRow r : seats) {
+        for (SeatRow row : seats) {
             // A booking request's invitation goes once, from its marker (bookingInvitations), when all its dates are written.
-            if (r.seat().seatStatus() == Seat.Status.INVITED && r.seat().share().invitedClientId() != null
-                    && !r.has(NotifyRepository.INVITE_EMAIL_SENT) && !fromBookingRequest(r.seat())) {
-                String invited = r.seat().share().invitedClientId();
-                sent += unsent.of(() -> invitation(coach, invited, sameInvitation(r, invited,
-                        x -> x.seat().seatStatus() == Seat.Status.INVITED && !x.has(NotifyRepository.INVITE_EMAIL_SENT))) ? 1 : 0);
+            if (row.seat().seatStatus() == Seat.Status.INVITED && row.seat().share().invitedClientId() != null
+                    && !row.has(NotifyRepository.INVITE_EMAIL_SENT) && !fromBookingRequest(row.seat())) {
+                String invited = row.seat().share().invitedClientId();
+                sent += unsent.of(() -> invitation(coach, invited, sameInvitation(row, invited,
+                        candidate -> candidate.seat().seatStatus() == Seat.Status.INVITED
+                                && !candidate.has(NotifyRepository.INVITE_EMAIL_SENT))) ? 1 : 0);
             }
         }
-        for (EndRow e : endings) {
-            sent += unsent.of(() -> ended(coach, e) ? 1 : 0);
+        for (EndRow ending : endings) {
+            sent += unsent.of(() -> ended(coach, ending) ? 1 : 0);
         }
         unsent.throwIfAny();
         return sent;
@@ -575,11 +587,11 @@ public final class NotificationService {
             if (host.isEmpty() || host.get().seat().share().inviteId() == null || host.get().seat().share().invitedStudentId() == null) {
                 continue;
             }
-            Seat h = host.get().seat();
-            repo.seat(coachId, Seat.key(h.lessonDate(), h.startTime(), h.share().invitedStudentId()))
-                    .filter(r -> r.seat().seatStatus() == Seat.Status.INVITED && r.seat().share().invitedClientId() != null
-                            && h.share().inviteId().equals(r.seat().share().inviteId()) && !r.has(NotifyRepository.INVITE_EMAIL_SENT))
-                    .ifPresent(r -> byInvite.computeIfAbsent(r.seat().share().inviteId(), x -> new ArrayList<>()).add(r));
+            Seat hostSeat = host.get().seat();
+            repo.seat(coachId, Seat.key(hostSeat.lessonDate(), hostSeat.startTime(), hostSeat.share().invitedStudentId()))
+                    .filter(row -> row.seat().seatStatus() == Seat.Status.INVITED && row.seat().share().invitedClientId() != null
+                            && hostSeat.share().inviteId().equals(row.seat().share().inviteId()) && !row.has(NotifyRepository.INVITE_EMAIL_SENT))
+                    .ifPresent(row -> byInvite.computeIfAbsent(row.seat().share().inviteId(), ignored -> new ArrayList<>()).add(row));
         }
         if (byInvite.isEmpty()) {
             return 0;
@@ -592,7 +604,7 @@ public final class NotificationService {
         Sending.Unsent unsent = new Sending.Unsent();
         for (List<SeatRow> rows : byInvite.values()) {
             List<SeatRow> sorted = rows.stream()
-                    .sorted(Comparator.comparing((SeatRow r) -> r.seat().lessonDate()).thenComparing(r -> r.seat().startTime())).toList();
+                    .sorted(Comparator.comparing((SeatRow row) -> row.seat().lessonDate()).thenComparing(row -> row.seat().startTime())).toList();
             sent += unsent.of(() -> invitation(coach, sorted.get(0).seat().share().invitedClientId(), sorted) ? 1 : 0);
         }
         unsent.throwIfAny();
@@ -606,7 +618,7 @@ public final class NotificationService {
      * @return emails sent
      */
     public int endedFor(String coachId, String inviteId, ShareRepository.Ended outcome) {
-        Optional<EndRow> first = repo.endingsOf(coachId, inviteId, outcome).stream().filter(e -> !e.emailed())
+        Optional<EndRow> first = repo.endingsOf(coachId, inviteId, outcome).stream().filter(ending -> !ending.emailed())
                 .min(Comparator.comparing(EndRow::sk));
         if (first.isEmpty()) {
             return 0;
@@ -630,8 +642,8 @@ public final class NotificationService {
     }
 
     /** A seat that came from an invitation and has since joined. */
-    private static boolean joined(SeatRow r) {
-        return r.seat().seatStatus() != Seat.Status.INVITED && r.seat().share().invitedByClientId() != null;
+    private static boolean joined(SeatRow row) {
+        return row.seat().seatStatus() != Seat.Status.INVITED && row.seat().share().invitedByClientId() != null;
     }
 
 
@@ -648,20 +660,20 @@ public final class NotificationService {
         byKey.put(trigger.seat().key(), trigger);
         String inviteId = trigger.seat().share().inviteId();
         if (inviteId != null && clientId != null) {
-            repo.inviteSeats(clientId, trigger.seat().coachId(), inviteId).forEach(r -> byKey.putIfAbsent(r.seat().key(), r));
+            repo.inviteSeats(clientId, trigger.seat().coachId(), inviteId).forEach(row -> byKey.putIfAbsent(row.seat().key(), row));
         }
         return byKey.values().stream().filter(keep)
-                .sorted(Comparator.comparing((SeatRow r) -> r.seat().lessonDate()).thenComparing(r -> r.seat().startTime())).toList();
+                .sorted(Comparator.comparing((SeatRow row) -> row.seat().lessonDate()).thenComparing(row -> row.seat().startTime())).toList();
     }
 
     /** Claims {@code guard} on each seat whose lesson time is still there; what was claimed, with its lesson. */
     private List<Dated> claimEach(CoachProfile coach, List<SeatRow> rows, String guard, Claims claims, java.util.function.Predicate<LessonTime> ok) {
         List<Dated> claimed = new ArrayList<>();
-        for (SeatRow r : rows) {
-            Seat s = r.seat();
-            Optional<LessonTime> t = repo.lesson(coach.coachId(), s.lessonDate(), s.startTime());
-            if (t.isPresent() && ok.test(t.get()) && claims.once("COACH#" + coach.coachId(), s.key(), guard)) {
-                claimed.add(new Dated(s, t.get(), repo.seatsAt(coach.coachId(), s.lessonDate(), s.startTime())));
+        for (SeatRow row : rows) {
+            Seat seat = row.seat();
+            Optional<LessonTime> lesson = repo.lesson(coach.coachId(), seat.lessonDate(), seat.startTime());
+            if (lesson.isPresent() && ok.test(lesson.get()) && claims.once("COACH#" + coach.coachId(), seat.key(), guard)) {
+                claimed.add(new Dated(seat, lesson.get(), repo.seatsAt(coach.coachId(), seat.lessonDate(), seat.startTime())));
             }
         }
         return claimed;
@@ -673,7 +685,8 @@ public final class NotificationService {
             return false;
         }
         Claims claims = claims();
-        List<Dated> claimed = claimEach(coach, rows, NotifyRepository.INVITE_EMAIL_SENT, claims, t -> t.startsAtUtc().isAfter(clock.instant()));
+        List<Dated> claimed = claimEach(coach, rows, NotifyRepository.INVITE_EMAIL_SENT, claims,
+                lesson -> lesson.startsAtUtc().isAfter(clock.instant()));
         if (claimed.isEmpty()) {
             claims.throwIfInProgress("share-invitation");
             return false;
@@ -681,28 +694,28 @@ public final class NotificationService {
         Dated first = claimed.get(0);
         Seat host = host(first.seat(), first.seats());
         List<Map<String, Object>> lessons = seriesLines(claimed, NotificationService::invitedShare);
-        Map<String, Object> d = familyData(coach, family);
-        d.put("inviterName", Objects.requireNonNullElse(first.seat().share().invitedByName(), "Another family"));
-        d.put("inviterSkater", host == null ? "their skater" : EmailFormat.first(host.studentName()));
-        d.put("skater", EmailFormat.first(first.seat().studentName()));
-        putDates(d, lessons);
-        d.put("oneLesson", claimed.size() == 1);
-        d.put("lessonCount", Integer.toString(claimed.size()));
-        d.put("rink", RINK);
-        d.put("length", EmailFormat.length(first.time().durationMinutes()));
-        d.put("share", EmailFormat.money(invitedShare(first), first.time().currency()));
-        d.put("fullPrice", EmailFormat.money(first.time().priceMinor(), first.time().currency()));
-        d.put("invitationUrl", links.invite(first.seat().share().inviteId()));
-        boolean sent = claims.send(mailer, Email.toFamily("share-invitation", family.email(), coach, d));
+        Map<String, Object> data = familyData(coach, family);
+        data.put("inviterName", Objects.requireNonNullElse(first.seat().share().invitedByName(), "Another family"));
+        data.put("inviterSkater", host == null ? "their skater" : EmailFormat.first(host.studentName()));
+        data.put("skater", EmailFormat.first(first.seat().studentName()));
+        putDates(data, lessons);
+        data.put("oneLesson", claimed.size() == 1);
+        data.put("lessonCount", Integer.toString(claimed.size()));
+        data.put("rink", RINK);
+        data.put("length", EmailFormat.length(first.time().durationMinutes()));
+        data.put("share", EmailFormat.money(invitedShare(first), first.time().currency()));
+        data.put("fullPrice", EmailFormat.money(first.time().priceMinor(), first.time().currency()));
+        data.put("invitationUrl", links.invite(first.seat().share().inviteId()));
+        boolean sent = claims.send(mailer, Email.toFamily("share-invitation", family.email(), coach, data));
         claims.throwIfInProgress("share-invitation");
         return sent;
     }
 
     /** The invited skater's share if they join: the price split with the skaters already in, in the order they joined. */
-    private static int invitedShare(Dated x) {
-        List<String> order = new ArrayList<>(booked(x.seats()));
-        order.add(x.seat().studentId());
-        return PriceShare.of(x.time().priceMinor(), order.size(), order, x.seat().studentId());
+    private static int invitedShare(Dated dated) {
+        List<String> order = new ArrayList<>(booked(dated.seats()));
+        order.add(dated.seat().studentId());
+        return PriceShare.of(dated.time().priceMinor(), order.size(), order, dated.seat().studentId());
     }
 
     /**
@@ -729,7 +742,7 @@ public final class NotificationService {
         if (coach == null) {
             return 0;
         }
-        rows.sort(Comparator.comparing((SeatRow r) -> r.seat().lessonDate()).thenComparing(r -> r.seat().startTime()));
+        rows.sort(Comparator.comparing((SeatRow row) -> row.seat().lessonDate()).thenComparing(row -> row.seat().startTime()));
         Sending.Unsent unsent = new Sending.Unsent();
         int sent = unsent.of(() -> joinedEmail(coach, rows, NotifyRepository.JOINED_EMAIL_SENT, false))
                 + unsent.of(() -> joinedEmail(coach, rows, NotifyRepository.JOINED_HOST_EMAIL_SENT, true));
@@ -740,13 +753,13 @@ public final class NotificationService {
     /** One family's "joined" email under its own guard; the guard is given back if there's no family to tell or SES didn't take it. */
     private int joinedEmail(CoachProfile coach, List<SeatRow> rows, String guard, boolean toHost) {
         Claims claims = claims();
-        List<Dated> claimed = claimEach(coach, rows.stream().filter(r -> !r.has(guard)).toList(), guard, claims, t -> true);
+        List<Dated> claimed = claimEach(coach, rows.stream().filter(row -> !row.has(guard)).toList(), guard, claims, lesson -> true);
         if (claimed.isEmpty()) {
             claims.throwIfInProgress("share-joined");
             return 0;
         }
         Dated first = claimed.get(0);
-        Seat host = claimed.stream().map(x -> host(x.seat(), x.seats())).filter(Objects::nonNull).findFirst().orElse(null);
+        Seat host = claimed.stream().map(dated -> host(dated.seat(), dated.seats())).filter(Objects::nonNull).findFirst().orElse(null);
         FamilyProfile joinerFamily = repo.family(first.seat().clientId()).orElse(null);
         FamilyProfile hostFamily = host == null || host.clientId() == null ? null : repo.family(host.clientId()).orElse(null);
         FamilyProfile to = host == null ? null : toHost ? hostFamily : joinerFamily;
@@ -765,21 +778,21 @@ public final class NotificationService {
 
     private Map<String, Object> joinedData(CoachProfile coach, FamilyProfile to, List<Dated> dates, Seat mine, Seat other, boolean isInviter,
                                            FamilyProfile otherFamily) {
-        List<Map<String, Object>> lessons = seriesLines(dates, x -> share(x.time(), mine.studentId(), x.seats()));
-        LessonTime t = dates.get(0).time();
-        Map<String, Object> d = familyData(coach, to);
-        d.put("isInviter", isInviter);
-        d.put("otherFamily", otherFamily == null ? "The other family" : otherFamily.fullName());
-        d.put("skater", EmailFormat.first(mine.studentName()));
-        d.put("otherSkater", EmailFormat.first(other.studentName()));
-        putDates(d, lessons);
-        d.put("oneLesson", dates.size() == 1);
-        d.put("lessonCount", Integer.toString(dates.size()));
-        d.put("rink", RINK);
-        d.put("share", EmailFormat.money(share(t, mine.studentId(), dates.get(0).seats()), t.currency()));
-        d.put("fullPrice", EmailFormat.money(t.priceMinor(), t.currency()));
-        d.put("noticeHours", Integer.toString(t.requiredNoticeHours()));
-        return d;
+        List<Map<String, Object>> lessons = seriesLines(dates, dated -> share(dated.time(), mine.studentId(), dated.seats()));
+        LessonTime lesson = dates.get(0).time();
+        Map<String, Object> data = familyData(coach, to);
+        data.put("isInviter", isInviter);
+        data.put("otherFamily", otherFamily == null ? "The other family" : otherFamily.fullName());
+        data.put("skater", EmailFormat.first(mine.studentName()));
+        data.put("otherSkater", EmailFormat.first(other.studentName()));
+        putDates(data, lessons);
+        data.put("oneLesson", dates.size() == 1);
+        data.put("lessonCount", Integer.toString(dates.size()));
+        data.put("rink", RINK);
+        data.put("share", EmailFormat.money(share(lesson, mine.studentId(), dates.get(0).seats()), lesson.currency()));
+        data.put("fullPrice", EmailFormat.money(lesson.priceMinor(), lesson.currency()));
+        data.put("noticeHours", Integer.toString(lesson.requiredNoticeHours()));
+        return data;
     }
 
     /**
@@ -790,8 +803,8 @@ public final class NotificationService {
         Map<String, EndRow> bySk = new LinkedHashMap<>();
         bySk.put(trigger.sk(), trigger);
         if (trigger.inviteId() != null) {
-            repo.endingsOf(coach.coachId(), trigger.inviteId(), trigger.outcome()).stream().filter(e -> !e.emailed())
-                    .forEach(e -> bySk.putIfAbsent(e.sk(), e));
+            repo.endingsOf(coach.coachId(), trigger.inviteId(), trigger.outcome()).stream().filter(ending -> !ending.emailed())
+                    .forEach(ending -> bySk.putIfAbsent(ending.sk(), ending));
         }
         List<EndRow> group = bySk.values().stream().sorted(Comparator.comparing(EndRow::sk)).toList();
         // The invited family, when the ending doesn't name them (the inviting family's withdrawal can't read the invited
@@ -804,7 +817,7 @@ public final class NotificationService {
         };
         String pk = "COACH#" + coach.coachId();
         Claims claims = claims();
-        List<EndRow> claimed = group.stream().filter(e -> claims.dated(pk, e.sk(), "emailSent", "true")).toList();
+        List<EndRow> claimed = group.stream().filter(ending -> claims.dated(pk, ending.sk(), "emailSent", "true")).toList();
         if (claimed.isEmpty()) {
             claims.throwIfInProgress("share-ended");
             return false;
@@ -818,40 +831,40 @@ public final class NotificationService {
         EndRow first = claimed.get(0);
         LocalDate date = endedDate(first);
         LocalTime start = endedTime(first);
-        List<Map<String, Object>> lessons = claimed.stream().map(e -> dateLine(endedDate(e), endedTime(e))).toList();
-        Map<String, Object> d = familyData(coach, family);
-        putDates(d, lessons);
+        List<Map<String, Object>> lessons = claimed.stream().map(ending -> dateLine(endedDate(ending), endedTime(ending))).toList();
+        Map<String, Object> data = familyData(coach, family);
+        putDates(data, lessons);
         String template;
         if (trigger.outcome() == ShareRepository.Ended.DECLINED) {
             List<SeatRow> seats = repo.seatsAt(coach.coachId(), date, start);
-            Seat host = seats.stream().map(SeatRow::seat).filter(s -> first.studentId().equals(s.share().invitedStudentId())).findFirst()
-                    .orElse(seats.stream().map(SeatRow::seat).filter(s -> s.seatStatus() != Seat.Status.INVITED).findFirst().orElse(null));
-            Optional<LessonTime> t = repo.lesson(coach.coachId(), date, start);
+            Seat host = seats.stream().map(SeatRow::seat).filter(seat -> first.studentId().equals(seat.share().invitedStudentId())).findFirst()
+                    .orElse(seats.stream().map(SeatRow::seat).filter(seat -> seat.seatStatus() != Seat.Status.INVITED).findFirst().orElse(null));
+            Optional<LessonTime> lesson = repo.lesson(coach.coachId(), date, start);
             template = "share-invitation-declined";
-            d.put("inviteeName", trigger.clientId() == null ? "The other family"
+            data.put("inviteeName", trigger.clientId() == null ? "The other family"
                     : repo.family(trigger.clientId()).map(FamilyProfile::fullName).orElse("The other family"));
-            d.put("inviteeSkater", EmailFormat.first(trigger.studentName()));
-            d.put("skater", host == null ? "your skater" : EmailFormat.first(host.studentName()));
-            d.put("rink", RINK);
-            d.put("price", t.map(x -> EmailFormat.money(x.priceMinor(), x.currency())).orElse(""));
+            data.put("inviteeSkater", EmailFormat.first(trigger.studentName()));
+            data.put("skater", host == null ? "your skater" : EmailFormat.first(host.studentName()));
+            data.put("rink", RINK);
+            data.put("price", lesson.map(lessonTime -> EmailFormat.money(lessonTime.priceMinor(), lessonTime.currency())).orElse(""));
         } else {
             template = trigger.outcome() == ShareRepository.Ended.WITHDRAWN ? "share-invitation-withdrawn" : "share-no-longer-available";
-            d.put("inviterName", trigger.invitedByClientId() == null ? "The other family"
+            data.put("inviterName", trigger.invitedByClientId() == null ? "The other family"
                     : repo.family(trigger.invitedByClientId()).map(FamilyProfile::fullName).orElse("The other family"));
-            d.put("skater", EmailFormat.first(trigger.studentName()));
+            data.put("skater", EmailFormat.first(trigger.studentName()));
         }
-        boolean sent = claims.send(mailer, Email.toFamily(template, family.email(), coach, d));
+        boolean sent = claims.send(mailer, Email.toFamily(template, family.email(), coach, data));
         claims.throwIfInProgress(template);
         return sent;
     }
 
     /** {@code SEATEND#<date>#<startTime>#…} */
-    private static LocalDate endedDate(EndRow e) {
-        return LocalDate.parse(e.sk().split("#")[1]);
+    private static LocalDate endedDate(EndRow ending) {
+        return LocalDate.parse(ending.sk().split("#")[1]);
     }
 
-    private static LocalTime endedTime(EndRow e) {
-        return LocalTime.parse(e.sk().split("#")[2]);
+    private static LocalTime endedTime(EndRow ending) {
+        return LocalTime.parse(ending.sk().split("#")[2]);
     }
 
     /**
@@ -866,28 +879,29 @@ public final class NotificationService {
         record Ask(CancellationLine line, ShareRepository.PendingLeave leave, Seat staying, LessonTime time) {
         }
         Map<String, List<Ask>> byFamily = new LinkedHashMap<>();
-        for (CancellationLine l : sorted(lines)) {
-            Optional<LeaveRow> pending = repo.pendingLeave(coachId, l.lessonDate(), l.startTime());
-            if (pending.isEmpty() || pending.get().emailed() || !l.studentId().equals(pending.get().leave().leftStudentId())) {
+        for (CancellationLine line : sorted(lines)) {
+            Optional<LeaveRow> pending = repo.pendingLeave(coachId, line.lessonDate(), line.startTime());
+            if (pending.isEmpty() || pending.get().emailed() || !line.studentId().equals(pending.get().leave().leftStudentId())) {
                 continue;
             }
-            ShareRepository.PendingLeave p = pending.get().leave();
-            Optional<SeatRow> staying = repo.seat(coachId, Seat.key(l.lessonDate(), l.startTime(), p.stayingStudentId()));
-            Optional<LessonTime> t = repo.lesson(coachId, l.lessonDate(), l.startTime());
-            if (staying.isEmpty() || staying.get().seat().clientId() == null || t.isEmpty()) {
+            ShareRepository.PendingLeave leave = pending.get().leave();
+            Optional<SeatRow> staying = repo.seat(coachId, Seat.key(line.lessonDate(), line.startTime(), leave.stayingStudentId()));
+            Optional<LessonTime> lesson = repo.lesson(coachId, line.lessonDate(), line.startTime());
+            if (staying.isEmpty() || staying.get().seat().clientId() == null || lesson.isEmpty()) {
                 continue;
             }
-            byFamily.computeIfAbsent(staying.get().seat().clientId(), k -> new ArrayList<>()).add(new Ask(l, p, staying.get().seat(), t.get()));
+            byFamily.computeIfAbsent(staying.get().seat().clientId(), ignored -> new ArrayList<>())
+                    .add(new Ask(line, leave, staying.get().seat(), lesson.get()));
         }
         int sent = 0;
-        for (Map.Entry<String, List<Ask>> e : byFamily.entrySet()) {
-            FamilyProfile family = repo.family(e.getKey()).orElse(null);
+        for (Map.Entry<String, List<Ask>> entry : byFamily.entrySet()) {
+            FamilyProfile family = repo.family(entry.getKey()).orElse(null);
             if (family == null) {
                 continue;
             }
             Claims claims = claims();
-            List<Ask> claimed = e.getValue().stream().filter(a -> claims.take(NotifyRepository.leaveEmail(coachId, a.line().lessonDate(),
-                    a.line().startTime(), a.leave().leaveId(), clock.instant()))).toList();
+            List<Ask> claimed = entry.getValue().stream().filter(ask -> claims.take(NotifyRepository.leaveEmail(coachId, ask.line().lessonDate(),
+                    ask.line().startTime(), ask.leave().leaveId(), clock.instant()))).toList();
             if (claimed.isEmpty()) {
                 unsent.of(() -> {
                     claims.throwIfInProgress("share-other-cant-make-it");
@@ -896,25 +910,25 @@ public final class NotificationService {
                 continue;
             }
             List<Map<String, Object>> lessons = new ArrayList<>();
-            for (Ask a : claimed) {
-                Map<String, Object> l = dateLine(a.line().lessonDate(), a.line().startTime());
-                l.put("answerBy", EmailFormat.dateTime(a.leave().answerBy(), coach.coachTimezone()));
-                l.put("fullPrice", EmailFormat.money(a.time().priceMinor(), a.time().currency()));
-                l.put("share", EmailFormat.money(stayingShare(a.time(), a.staying(), a.leave()), a.time().currency()));
-                lessons.add(l);
+            for (Ask ask : claimed) {
+                Map<String, Object> lessonLine = dateLine(ask.line().lessonDate(), ask.line().startTime());
+                lessonLine.put("answerBy", EmailFormat.dateTime(ask.leave().answerBy(), coach.coachTimezone()));
+                lessonLine.put("fullPrice", EmailFormat.money(ask.time().priceMinor(), ask.time().currency()));
+                lessonLine.put("share", EmailFormat.money(stayingShare(ask.time(), ask.staying(), ask.leave()), ask.time().currency()));
+                lessons.add(lessonLine);
             }
             Ask first = claimed.get(0);
-            Instant soonest = claimed.stream().map(a -> a.leave().answerBy()).min(Comparator.naturalOrder()).orElseThrow();
-            Map<String, Object> d = familyData(coach, family);
-            d.put("skater", EmailFormat.first(first.staying().studentName()));
-            d.put("otherSkater", first.leave().leftStudentName());
-            putDates(d, lessons);
-            d.put("rink", RINK);
-            d.put("fullPrice", lessons.get(0).get("fullPrice"));
-            d.put("share", lessons.get(0).get("share"));
-            d.put("answerBy", EmailFormat.dateTime(soonest, coach.coachTimezone()));
+            Instant soonest = claimed.stream().map(ask -> ask.leave().answerBy()).min(Comparator.naturalOrder()).orElseThrow();
+            Map<String, Object> data = familyData(coach, family);
+            data.put("skater", EmailFormat.first(first.staying().studentName()));
+            data.put("otherSkater", first.leave().leftStudentName());
+            putDates(data, lessons);
+            data.put("rink", RINK);
+            data.put("fullPrice", lessons.get(0).get("fullPrice"));
+            data.put("share", lessons.get(0).get("share"));
+            data.put("answerBy", EmailFormat.dateTime(soonest, coach.coachTimezone()));
             sent += unsent.of(() -> {
-                int one = claims.send(mailer, Email.toFamily("share-other-cant-make-it", family.email(), coach, d)) ? 1 : 0;
+                int one = claims.send(mailer, Email.toFamily("share-other-cant-make-it", family.email(), coach, data)) ? 1 : 0;
                 claims.throwIfInProgress("share-other-cant-make-it");
                 return one;
             });
@@ -923,17 +937,17 @@ public final class NotificationService {
     }
 
     /** What the staying skater paid while the lesson was shared. */
-    private static int stayingShare(LessonTime t, Seat staying, ShareRepository.PendingLeave p) {
-        List<String> order = t.joinOrder().isEmpty() ? List.of(staying.studentId(), p.leftStudentId()) : t.joinOrder();
-        return PriceShare.of(t.priceMinor(), Math.max(t.shareCount(), order.size()), order, staying.studentId());
+    private static int stayingShare(LessonTime lesson, Seat staying, ShareRepository.PendingLeave leave) {
+        List<String> order = lesson.joinOrder().isEmpty() ? List.of(staying.studentId(), leave.leftStudentId()) : lesson.joinOrder();
+        return PriceShare.of(lesson.priceMinor(), Math.max(lesson.shareCount(), order.size()), order, staying.studentId());
     }
 
     /** One date in a list (G-38). */
     private static Map<String, Object> dateLine(LocalDate date, LocalTime start) {
-        Map<String, Object> l = new LinkedHashMap<>();
-        l.put("date", EmailFormat.date(date));
-        l.put("time", EmailFormat.time(start));
-        return l;
+        Map<String, Object> line = new LinkedHashMap<>();
+        line.put("date", EmailFormat.date(date));
+        line.put("time", EmailFormat.time(start));
+        return line;
     }
 
     /**
@@ -942,40 +956,40 @@ public final class NotificationService {
      */
     private static List<Map<String, Object>> seriesLines(List<Dated> dates, java.util.function.ToIntFunction<Dated> share) {
         Map<String, List<Dated>> groups = new LinkedHashMap<>();
-        for (Dated x : dates) {
-            Seat h = host(x.seat(), x.seats());
-            String line = h != null && h.recurrenceId() != null ? "SERIES#" + h.recurrenceId() : x.seat().key();
-            groups.computeIfAbsent(line, k -> new ArrayList<>()).add(x);
+        for (Dated dated : dates) {
+            Seat hostSeat = host(dated.seat(), dated.seats());
+            String line = hostSeat != null && hostSeat.recurrenceId() != null ? "SERIES#" + hostSeat.recurrenceId() : dated.seat().key();
+            groups.computeIfAbsent(line, ignored -> new ArrayList<>()).add(dated);
         }
         List<Map<String, Object>> lessons = new ArrayList<>();
         for (List<Dated> group : groups.values()) {
-            Dated x = group.get(0);
-            Map<String, Object> l = dateLine(x.seat().lessonDate(), x.seat().startTime());
+            Dated dated = group.get(0);
+            Map<String, Object> line = dateLine(dated.seat().lessonDate(), dated.seat().startTime());
             SortedSet<Integer> amounts = new TreeSet<>();
-            group.forEach(y -> amounts.add(share.applyAsInt(y)));
-            String cur = x.time().currency();
+            group.forEach(other -> amounts.add(share.applyAsInt(other)));
+            String cur = dated.time().currency();
             String amount = EmailFormat.money(amounts.first(), cur) + (amounts.size() > 1 ? " to " + EmailFormat.money(amounts.last(), cur) : "");
             boolean series = group.size() > 1;
-            l.put("series", series);
+            line.put("series", series);
             if (series) {
-                Seat h = host(x.seat(), x.seats());
-                l.put("frequency", frequency(h == null ? 1 : h.bookedIntervalWeeks()));
-                l.put("until", EmailFormat.date(group.get(group.size() - 1).seat().lessonDate()));
+                Seat hostSeat = host(dated.seat(), dated.seats());
+                line.put("frequency", frequency(hostSeat == null ? 1 : hostSeat.bookedIntervalWeeks()));
+                line.put("until", EmailFormat.date(group.get(group.size() - 1).seat().lessonDate()));
                 amount += " each";
             }
-            l.put("share", amount);
-            lessons.add(l);
+            line.put("share", amount);
+            lessons.add(line);
         }
         return lessons;
     }
 
     /** The list, how many, and the first date and time, for the subject and the one-date wording (G-38). */
-    private static void putDates(Map<String, Object> d, List<Map<String, Object>> lessons) {
-        d.put("lessons", lessons);
-        d.put("oneLesson", lessons.size() == 1);
-        d.put("lessonCount", Integer.toString(lessons.size()));
-        d.put("date", lessons.get(0).get("date"));
-        d.put("time", lessons.get(0).get("time"));
+    private static void putDates(Map<String, Object> data, List<Map<String, Object>> lessons) {
+        data.put("lessons", lessons);
+        data.put("oneLesson", lessons.size() == 1);
+        data.put("lessonCount", Integer.toString(lessons.size()));
+        data.put("date", lessons.get(0).get("date"));
+        data.put("time", lessons.get(0).get("time"));
     }
 
     // ------------------------------------------------------------------- decline
@@ -991,41 +1005,41 @@ public final class NotificationService {
         if (coach == null || before.clientEmail() == null) {
             return false;
         }
-        Map<String, Object> d = new HashMap<>();
-        d.put("coachName", coach.firstName() + " " + coach.lastName());
-        d.put("coachFirst", coach.firstName());
-        d.put("coachBusinessEmail", replyTo(coach));
-        d.put("familyFirst", repo.family(before.clientId()).map(FamilyProfile::firstName).orElse(EmailFormat.first(before.clientName())));
-        d.put("skater", EmailFormat.first(before.studentName()));
-        return Sending.send(mailer, Email.toFamily("signup-declined", before.clientEmail(), coach, d), () -> { }, giveBack);
+        Map<String, Object> data = new HashMap<>();
+        data.put("coachName", coach.firstName() + " " + coach.lastName());
+        data.put("coachFirst", coach.firstName());
+        data.put("coachBusinessEmail", replyTo(coach));
+        data.put("familyFirst", repo.family(before.clientId()).map(FamilyProfile::firstName).orElse(EmailFormat.first(before.clientName())));
+        data.put("skater", EmailFormat.first(before.studentName()));
+        return Sending.send(mailer, Email.toFamily("signup-declined", before.clientEmail(), coach, data), () -> { }, giveBack);
     }
 
     // -------------------------------------------------------------------- helpers
 
     /** The template data every family email shares. */
     Map<String, Object> familyData(CoachProfile coach, FamilyProfile family) {
-        Map<String, Object> d = new HashMap<>();
-        d.put("coachName", coach.firstName() + " " + coach.lastName());
-        d.put("coachFirst", coach.firstName());
-        d.put("coachInitials", coach.initials());
-        d.put("coachBusinessEmail", replyTo(coach));
-        d.put("familyFirst", family.firstName());
-        d.put("noticeHours", Integer.toString(coach.requiredNoticeHours()));
-        d.put("myBookingsUrl", links.bookings());
-        d.put("bookUrl", links.book());
-        d.put("homeUrl", links.home());
-        return d;
+        Map<String, Object> data = new HashMap<>();
+        data.put("coachName", coach.firstName() + " " + coach.lastName());
+        data.put("coachFirst", coach.firstName());
+        data.put("coachInitials", coach.initials());
+        data.put("coachBusinessEmail", replyTo(coach));
+        data.put("familyFirst", family.firstName());
+        data.put("noticeHours", Integer.toString(coach.requiredNoticeHours()));
+        data.put("myBookingsUrl", links.bookings());
+        data.put("bookUrl", links.book());
+        data.put("homeUrl", links.home());
+        return data;
     }
 
     /** The template data every coach email shares. */
     Map<String, Object> coachData(CoachProfile coach) {
-        Map<String, Object> d = new HashMap<>();
-        d.put("coachFirst", coach.firstName());
-        d.put("rinksideUrl", links.rinkside());
-        d.put("calendarUrl", links.calendar());
-        d.put("lessonsUrl", links.lessons());
-        d.put("paymentsUrl", links.payments());
-        return d;
+        Map<String, Object> data = new HashMap<>();
+        data.put("coachFirst", coach.firstName());
+        data.put("rinksideUrl", links.rinkside());
+        data.put("calendarUrl", links.calendar());
+        data.put("lessonsUrl", links.lessons());
+        data.put("paymentsUrl", links.payments());
+        return data;
     }
 
     private static String replyTo(CoachProfile coach) {
@@ -1037,38 +1051,39 @@ public final class NotificationService {
         return intervalWeeks <= 1 ? "Every week" : "Every " + intervalWeeks + " weeks";
     }
 
-    private static Map<String, Object> lessonLine(Seat s, Optional<LessonTime> t) {
-        Map<String, Object> l = new HashMap<>();
-        l.put("date", EmailFormat.date(s.lessonDate()));
-        l.put("time", EmailFormat.time(s.startTime()));
-        l.put("skater", EmailFormat.first(s.studentName()));
-        l.put("length", EmailFormat.length(t.map(LessonTime::durationMinutes).orElse(s.durationMinutes())));
-        l.put("rink", RINK);
-        return l;
+    private static Map<String, Object> lessonLine(Seat seat, Optional<LessonTime> lesson) {
+        Map<String, Object> line = new HashMap<>();
+        line.put("date", EmailFormat.date(seat.lessonDate()));
+        line.put("time", EmailFormat.time(seat.startTime()));
+        line.put("skater", EmailFormat.first(seat.studentName()));
+        line.put("length", EmailFormat.length(lesson.map(LessonTime::durationMinutes).orElse(seat.durationMinutes())));
+        line.put("rink", RINK);
+        return line;
     }
 
     /** The seats that count for the price, in the order they joined. */
     static List<String> booked(List<SeatRow> seats) {
-        return seats.stream().map(SeatRow::seat).filter(s -> s.seatStatus() != Seat.Status.INVITED)
+        return seats.stream().map(SeatRow::seat).filter(seat -> seat.seatStatus() != Seat.Status.INVITED)
                 .sorted(Comparator.comparing(Seat::joinedAt)).map(Seat::studentId).toList();
     }
 
     /** A skater's share of the lesson's price (ADR-MASTER section 8, "Price shares"). */
-    static int share(LessonTime t, String studentId, List<SeatRow> seats) {
-        return t.shareFor(t.priceMinor(), studentId, booked(seats));
+    static int share(LessonTime lesson, String studentId, List<SeatRow> seats) {
+        return lesson.shareFor(lesson.priceMinor(), studentId, booked(seats));
     }
 
     /** The other skater in the lesson, by display name, if it's shared. */
-    private static Optional<String> sharedWith(Seat s, List<SeatRow> seats) {
-        return seats.stream().map(SeatRow::seat).filter(o -> o.seatStatus() != Seat.Status.INVITED && !o.studentId().equals(s.studentId()))
+    private static Optional<String> sharedWith(Seat seat, List<SeatRow> seats) {
+        return seats.stream().map(SeatRow::seat)
+                .filter(other -> other.seatStatus() != Seat.Status.INVITED && !other.studentId().equals(seat.studentId()))
                 .map(Seat::studentName).findFirst();
     }
 
     /** The inviting family's seat for an invited (or joined) seat. */
     private static Seat host(Seat invited, List<SeatRow> seats) {
-        return seats.stream().map(SeatRow::seat).filter(s -> invited.studentId().equals(s.share().invitedStudentId())).findFirst()
-                .orElse(seats.stream().map(SeatRow::seat).filter(s -> !s.studentId().equals(invited.studentId())
-                        && s.seatStatus() != Seat.Status.INVITED && invited.share().invitedByClientId() != null
-                        && invited.share().invitedByClientId().equals(s.clientId())).findFirst().orElse(null));
+        return seats.stream().map(SeatRow::seat).filter(seat -> invited.studentId().equals(seat.share().invitedStudentId())).findFirst()
+                .orElse(seats.stream().map(SeatRow::seat).filter(seat -> !seat.studentId().equals(invited.studentId())
+                        && seat.seatStatus() != Seat.Status.INVITED && invited.share().invitedByClientId() != null
+                        && invited.share().invitedByClientId().equals(seat.clientId())).findFirst().orElse(null));
     }
 }

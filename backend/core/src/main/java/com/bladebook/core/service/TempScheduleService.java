@@ -36,7 +36,7 @@ public final class TempScheduleService {
     /** Every one that hasn't ended, by start date: the hub's list. */
     public List<TempSchedule> upcoming(AccessContext ctx) {
         LocalDate today = today(ctx);
-        return schedules.temps(ctx).stream().filter(t -> !t.endDate().isBefore(today)).toList();
+        return schedules.temps(ctx).stream().filter(temp -> !temp.endDate().isBefore(today)).toList();
     }
 
     public TempSchedule get(AccessContext ctx, String tempId) {
@@ -46,16 +46,16 @@ public final class TempScheduleService {
     /** The review page: refused with every problem, as the save would be. {@code tempId} null for a new one. */
     public ScheduleChangeService.Preview preview(AccessContext ctx, TempSchedule proposed) {
         TempSchedule previous = previous(ctx, proposed.tempId());
-        TempSchedule t = check(ctx, proposed, previous);
-        return change.previewTemp(ctx, t, previous);
+        TempSchedule temp = check(ctx, proposed, previous);
+        return change.previewTemp(ctx, temp, previous);
     }
 
     /** Saves it; a new one gets its id here. Returns what was stored. */
     public TempSchedule save(AccessContext ctx, TempSchedule proposed) {
         TempSchedule previous = previous(ctx, proposed.tempId());
-        TempSchedule t = check(ctx, proposed, previous);
-        schedules.saveTemp(ctx, t, previous);
-        return t;
+        TempSchedule temp = check(ctx, proposed, previous);
+        schedules.saveTemp(ctx, temp, previous);
+        return temp;
     }
 
     /** What deleting it would do: its dates go back to the weekly schedule, which can cancel or re-price lessons. */
@@ -65,9 +65,9 @@ public final class TempScheduleService {
 
     /** Deletes it (owner, 2026-11-12; not in the design). Returns what was deleted. */
     public TempSchedule delete(AccessContext ctx, String tempId) {
-        TempSchedule t = get(ctx, tempId);
-        schedules.deleteTemp(ctx, t);
-        return t;
+        TempSchedule temp = get(ctx, tempId);
+        schedules.deleteTemp(ctx, temp);
+        return temp;
     }
 
     private TempSchedule check(AccessContext ctx, TempSchedule proposed, TempSchedule previous) {
@@ -75,13 +75,14 @@ public final class TempScheduleService {
             throw DomainException.invalid("kind", "Time off can’t become a special schedule. Add a new one instead.");
         }
         String id = previous != null ? previous.tempId() : UUID.randomUUID().toString();
-        TempSchedule t = new TempSchedule(id, proposed.kind(), proposed.name(), proposed.startDate(), proposed.endDate(),
+        TempSchedule temp = new TempSchedule(id, proposed.kind(), proposed.name(), proposed.startDate(), proposed.endDate(),
                 proposed.kind() == TempSchedule.Kind.TIME_OFF ? List.of() : proposed.templates(), proposed.off());
-        List<String> problems = TempRules.problems(t, schedules.temps(ctx), today(ctx), previous == null ? null : previous.startDate());
+        List<String> problems = TempRules.problems(temp, schedules.temps(ctx), today(ctx),
+                previous == null ? null : previous.startDate());
         if (!problems.isEmpty()) {
             throw DomainException.invalid("dates", String.join("\n", problems));
         }
-        return t;
+        return temp;
     }
 
     private TempSchedule previous(AccessContext ctx, String tempId) {

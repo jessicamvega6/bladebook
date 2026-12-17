@@ -20,8 +20,8 @@ class EveryPublicClassHasATestTest {
                 .importPackages("com.bladebook.core")
                 .stream()
                 .filter(JavaClass::isTopLevelClass)
-                .filter(c -> c.getModifiers().contains(JavaModifier.PUBLIC))
-                .filter(c -> !c.getSimpleName().equals("package-info"))
+                .filter(javaClass -> javaClass.getModifiers().contains(JavaModifier.PUBLIC))
+                .filter(javaClass -> !javaClass.getSimpleName().equals("package-info"))
                 .map(JavaClass::getName)
                 .filter(name -> !exists(name + "Test"))
                 .sorted()
@@ -34,7 +34,7 @@ class EveryPublicClassHasATestTest {
         try {
             Class.forName(className, false, EveryPublicClassHasATestTest.class.getClassLoader());
             return true;
-        } catch (ClassNotFoundException e) {
+        } catch (ClassNotFoundException error) {
             return false;
         }
     }

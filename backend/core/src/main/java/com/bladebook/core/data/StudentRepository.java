@@ -37,12 +37,12 @@ public final class StudentRepository {
         List<StudentRecord> out = new ArrayList<>();
         Map<String, AttributeValue> start = null;
         do {
-            QueryResponse r = clients.clientFor(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
+            QueryResponse response = clients.clientFor(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND begins_with(SK, :sk)")
                     .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()), ":sk", FamilyItems.s(FamilyItems.STUDENT)))
                     .exclusiveStartKey(start).build());
-            r.items().forEach(m -> out.add(FamilyItems.student(m)));
-            start = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            response.items().forEach(item -> out.add(FamilyItems.student(item)));
+            start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
         return out;
     }
@@ -62,7 +62,7 @@ public final class StudentRepository {
                     .expressionAttributeValues(Map.of(":a", FamilyItems.s(StudentStatus.ACTIVE.name())))
                     .returnValues(ReturnValue.ALL_NEW).build()).attributes();
             return FamilyItems.student(after);
-        } catch (ConditionalCheckFailedException e) {
+        } catch (ConditionalCheckFailedException error) {
             throw DomainException.conflict(GONE);
         }
     }
@@ -83,7 +83,7 @@ public final class StudentRepository {
                     .expressionAttributeValues(Map.of(":p", FamilyItems.s(StudentStatus.PENDING.name())))
                     .returnValues(ReturnValue.ALL_OLD).build()).attributes();
             return FamilyItems.student(before);
-        } catch (ConditionalCheckFailedException e) {
+        } catch (ConditionalCheckFailedException error) {
             Map<String, AttributeValue> now = clients.clientFor(ctx).getItem(GetItemRequest.builder().tableName(table)
                     .consistentRead(true).key(key).build()).item();
             throw DomainException.conflict(now == null || now.isEmpty() ? GONE

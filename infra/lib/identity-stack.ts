@@ -193,8 +193,8 @@ export class IdentityStack extends Stack {
         const identity = new ses.EmailIdentity(this, 'TestMailboxDomain', {
           identity: ses.Identity.domain(mailboxDomain(props.testMailbox)),
         });
-        identity.dkimRecords.forEach((r, i) => {
-          new CfnOutput(this, `TestMailboxDkim${i + 1}`, { value: `${r.name} CNAME ${r.value}` });
+        identity.dkimRecords.forEach((record, index) => {
+          new CfnOutput(this, `TestMailboxDkim${index + 1}`, { value: `${record.name} CNAME ${record.value}` });
         });
         new CfnOutput(this, 'TestAccountsPasswordSecret', { value: this.testAccounts.password.secretName });
       } else {

@@ -10,18 +10,18 @@ public final class AccessLogCapture implements AutoCloseable {
     public final List<AccessLog.Line> lines = new ArrayList<>();
 
     public static AccessLogCapture start() {
-        AccessLogCapture c = new AccessLogCapture();
-        AccessLog.install(c.lines::addAll, Clock.systemUTC());
-        return c;
+        AccessLogCapture capture = new AccessLogCapture();
+        AccessLog.install(capture.lines::addAll, Clock.systemUTC());
+        return capture;
     }
 
     /** The one line written for {@code operation}. */
     public AccessLog.Line only(String operation) {
-        List<AccessLog.Line> l = lines.stream().filter(x -> x.operation().equals(operation)).toList();
-        if (l.size() != 1) {
+        List<AccessLog.Line> matching = lines.stream().filter(line -> line.operation().equals(operation)).toList();
+        if (matching.size() != 1) {
             throw new AssertionError("expected one " + operation + " line, found " + lines);
         }
-        return l.get(0);
+        return matching.get(0);
     }
 
     @Override

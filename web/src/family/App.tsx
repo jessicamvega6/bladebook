@@ -56,7 +56,7 @@ export function App() {
     const plain = hash === '' || hash === '#' || hash === '#/';
     let live = true;
     (plain ? auth.signOut().then(() => null) : auth.idToken())
-      .then((t) => { if (live) setToken(t); })
+      .then((signedInToken) => { if (live) setToken(signedInToken); })
       .catch(() => { if (live) setToken(null); });
     return () => { live = false; };
   }, []);
@@ -83,29 +83,29 @@ export function App() {
     });
   }, []);
 
-  const handleError = useCallback((e: unknown) => {
-    if (e instanceof ApiError && e.status === 401) {
-      signOut(e.code === 'SIGN_IN_AGAIN' ? 'You’ve been logged in for a while. Please log in again.' : 'Please log in.');
+  const handleError = useCallback((error: unknown) => {
+    if (error instanceof ApiError && error.status === 401) {
+      signOut(error.code === 'SIGN_IN_AGAIN' ? 'You’ve been logged in for a while. Please log in again.' : 'Please log in.');
       return;
     }
-    setLoad({ state: 'error', message: e instanceof Error ? e.message : 'Something went wrong. Try again.' });
+    setLoad({ state: 'error', message: error instanceof Error ? error.message : 'Something went wrong. Try again.' });
   }, [signOut]);
 
   useEffect(() => {
     if (!api) return;
     let live = true;
-    setLoad((l) => (l.state === 'ready' ? l : { state: 'loading' }));
+    setLoad((previous) => (previous.state === 'ready' ? previous : { state: 'loading' }));
     api.me()
       .then((family) => live && setLoad({ state: 'ready', family }))
-      .catch((e: unknown) => {
+      .catch((error: unknown) => {
         if (!live) return;
-        if (e instanceof ApiError && e.code === 'NO_ACCOUNT') {
+        if (error instanceof ApiError && error.code === 'NO_ACCOUNT') {
           setLoad({ state: 'no-account' });
           setSigningUp(true);
-        } else if (e instanceof ApiError && e.status === 403) {
+        } else if (error instanceof ApiError && error.status === 403) {
           // A coach's account (one user pool, ADR-023 d7, d9): signed out again, with the API's reason on Log in.
-          signOut(e.message);
-        } else handleError(e);
+          signOut(error.message);
+        } else handleError(error);
       });
     return () => { live = false; };
   }, [api, handleError, signOut]);
@@ -117,14 +117,16 @@ export function App() {
     if (!api || !approved || !onHome) return;
     let live = true;
     api.lessons()
-      .then((l) => live && setLessons(l))
-      .catch((e: unknown) => {
+      .then((upcoming) => live && setLessons(upcoming))
+      .catch((error: unknown) => {
         if (!live) return;
-        if (e instanceof ApiError && e.status === 401) handleError(e);
+        if (error instanceof ApiError && error.status === 401) handleError(error);
         else setLessons([]);
       });
     // Invitations to the family's skaters (Batch 11); a failure leaves Home without the card.
-    api.invitations().then((i) => live && setInvitations(Array.isArray(i) ? i : [])).catch(() => live && setInvitations([]));
+    api.invitations()
+      .then((received) => live && setInvitations(Array.isArray(received) ? received : []))
+      .catch(() => live && setInvitations([]));
     return () => { live = false; };
   }, [api, approved, onHome, handleError, homeReload]);
 
@@ -136,16 +138,16 @@ export function App() {
     page = <FamilySupport route={route} onSent={() => go(SUPPORT_SENT)} />;
   } else if (signingUp || (!token && (route === '#/signup' || verifyEmail))) {
     page = (
-      <Signup key={verifyEmail} token={token} verifyEmail={verifyEmail || undefined} onToken={(t) => { setSigningUp(true); setToken(t); }}
+      <Signup key={verifyEmail} token={token} verifyEmail={verifyEmail || undefined} onToken={(newToken) => { setSigningUp(true); setToken(newToken); }}
         onSignInAgain={() => signOut('Please log in again to finish signing up.')}
         onDone={(family) => { setSigningUp(false); setVerifyEmail(''); setLoad({ state: 'ready', family }); go('#/home'); }} />
     );
   } else if (!token && route === '#/forgot') {
-    page = <Forgot onDone={(n) => { setNotice(n); setNoticeOk(true); go('#/login'); }} />;
+    page = <Forgot onDone={(message) => { setNotice(message); setNoticeOk(true); go('#/login'); }} />;
   } else if (!token || !api) {
     page = (
       <Login notice={notice} noticeTone={noticeOk ? 'success' : 'info'} onVerify={(email) => { setNotice(''); setVerifyEmail(email); }}
-        onSignedIn={() => { setNotice(''); void auth.idToken().then((t) => { setToken(t); go('#/home'); }); }} />
+        onSignedIn={() => { setNotice(''); void auth.idToken().then((newToken) => { setToken(newToken); go('#/home'); }); }} />
     );
   } else if (load.state === 'loading' || load.state === 'no-account') {
     page = <div className="app"><main className="main"><Loading page /></main></div>;
@@ -180,7 +182,7 @@ export function App() {
     page = (
       <FamilyShell family={load.family} section="Home" wide={!load.family.waiting}>
         <Home family={load.family} lessons={lessons} invitations={invitations}
-          sharing={{ api, onChanged: () => setHomeReload((n) => n + 1), onError: handleError }} />
+          sharing={{ api, onChanged: () => setHomeReload((count) => count + 1), onError: handleError }} />
       </FamilyShell>
     );
   }

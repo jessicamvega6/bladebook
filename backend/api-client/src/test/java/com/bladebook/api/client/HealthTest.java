@@ -29,11 +29,11 @@ class HealthTest {
 
     @Test
     void healthAnswersOverHttp() throws Exception {
-        HttpResponse<String> r = HttpClient.newHttpClient().send(
+        HttpResponse<String> response = HttpClient.newHttpClient().send(
                 HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/client/health")).build(),
                 HttpResponse.BodyHandlers.ofString());
         assertThat(port).isPositive();
-        assertThat(r.statusCode()).isEqualTo(200);
-        assertThat(r.body()).contains("\"ok\"");
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("\"ok\"");
     }
 }

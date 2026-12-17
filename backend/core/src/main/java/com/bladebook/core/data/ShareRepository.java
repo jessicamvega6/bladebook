@@ -87,13 +87,13 @@ public final class ShareRepository {
         if (code.isEmpty()) {
             return Optional.empty();
         }
-        Map<String, AttributeValue> m = clients.clientFor(ctx).getItem(GetItemRequest.builder().tableName(table)
+        Map<String, AttributeValue> item = clients.clientFor(ctx).getItem(GetItemRequest.builder().tableName(table)
                 .key(FamilyItems.key(SKATERCODE + code.get(), "CODE"))
                 .projectionExpression("studentId, studentName").build()).item();
-        if (m == null || m.isEmpty()) {
+        if (item == null || item.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(new CodeMatch(FamilyItems.str(m, "studentId"), FamilyItems.str(m, "studentName")));
+        return Optional.of(new CodeMatch(FamilyItems.str(item, "studentId"), FamilyItems.str(item, "studentName")));
     }
 
     /**
@@ -104,10 +104,10 @@ public final class ShareRepository {
         if (!coach.active()) {
             return Optional.empty();
         }
-        Map<String, AttributeValue> m = clients.clientFor(ctx, coach).getItem(GetItemRequest.builder().tableName(table)
+        Map<String, AttributeValue> item = clients.clientFor(ctx, coach).getItem(GetItemRequest.builder().tableName(table)
                 .consistentRead(true).key(FamilyItems.studentKey(coach.coachId(), studentId))
                 .projectionExpression("studentStatus").build()).item();
-        return m == null || m.isEmpty() ? Optional.empty() : Optional.of(StudentStatus.parse(FamilyItems.str(m, "studentStatus")));
+        return item == null || item.isEmpty() ? Optional.empty() : Optional.of(StudentStatus.parse(FamilyItems.str(item, "studentStatus")));
     }
 
     // -------------------------------------------------------------- the invited family
@@ -117,23 +117,25 @@ public final class ShareRepository {
      * family, copied to this one and not started, becomes theirs and {@code BOOKED}; the skater joins the lesson's price.
      */
     public boolean accept(ClientContext ctx, LinkedSkater invited, Seat seat, Instant now) {
-        Map<String, AttributeValue> v = new HashMap<>();
-        v.put(":invited", FamilyItems.s(Seat.Status.INVITED.name()));
-        v.put(":booked", FamilyItems.s(Seat.Status.BOOKED.name()));
-        v.put(":me", FamilyItems.s(invited.clientId()));
-        v.put(":now", FamilyItems.s(seconds(now)));
-        v.put(":at", FamilyItems.s(now.toString()));
-        v.put(":g1", FamilyItems.s("CLIENT#" + invited.clientId()));
-        v.put(":g1s", FamilyItems.s(SeatItems.SEAT + seat.lessonDate() + "#" + seat.startTime()));
-        SeatItems.dateIndex(seat.coachId(), seat.lessonDate(), seat.startTime()).forEach((k, val) -> v.put(":" + k, val));
-        SeatItems.unpaidIndex(seat.coachId(), seat.lessonDate(), invited.studentId()).forEach((k, val) -> v.put(":" + k, val));
+        Map<String, AttributeValue> values = new HashMap<>();
+        values.put(":invited", FamilyItems.s(Seat.Status.INVITED.name()));
+        values.put(":booked", FamilyItems.s(Seat.Status.BOOKED.name()));
+        values.put(":me", FamilyItems.s(invited.clientId()));
+        values.put(":now", FamilyItems.s(seconds(now)));
+        values.put(":at", FamilyItems.s(now.toString()));
+        values.put(":g1", FamilyItems.s("CLIENT#" + invited.clientId()));
+        values.put(":g1s", FamilyItems.s(SeatItems.SEAT + seat.lessonDate() + "#" + seat.startTime()));
+        SeatItems.dateIndex(seat.coachId(), seat.lessonDate(), seat.startTime())
+                .forEach((placeholder, val) -> values.put(":" + placeholder, val));
+        SeatItems.unpaidIndex(seat.coachId(), seat.lessonDate(), invited.studentId())
+                .forEach((placeholder, val) -> values.put(":" + placeholder, val));
         List<TransactWriteItem> items = new ArrayList<>();
         items.add(TransactWriteItem.builder().update(Update.builder().tableName(table).key(seatKey(seat.coachId(), seat.key()))
                 .conditionExpression("seatStatus = :invited AND attribute_not_exists(clientId) AND invitedClientId = :me AND startsAtUtc > :now")
                 .updateExpression("SET clientId = :me, seatStatus = :booked, joinedAt = :at, GSI1PK = :g1, GSI1SK = :g1s,"
                         + " GSI2PK = :GSI2PK, GSI2SK = :GSI2SK, GSI3PK = :GSI3PK, GSI3SK = :GSI3SK"
                         + " REMOVE GSI4PK, GSI4SK, dueKind, dueAt")
-                .expressionAttributeValues(v).build()).build());
+                .expressionAttributeValues(values).build()).build());
         Map<String, AttributeValue> lv = new HashMap<>();
         lv.put(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()));
         lv.put(":one", AttributeValue.fromN("1"));
@@ -296,31 +298,31 @@ public final class ShareRepository {
         List<Seat> seats = queryPrefix(db, coachId, SeatItems.SEAT + at).stream().map(SeatItems::seat).toList();
         Optional<PendingLeave> pending = pendingLeave(coachId, date, start);
         List<Map<String, AttributeValue>> endings = new ArrayList<>(queryPrefix(db, coachId, SEATEND + at));
-        endings.sort(Comparator.comparing(e -> FamilyItems.str(e, "endedAt")));
+        endings.sort(Comparator.comparing(ending -> FamilyItems.str(ending, "endedAt")));
         Map<String, AttributeValue> lastEnd = endings.isEmpty() ? null : endings.get(endings.size() - 1);
-        for (Seat s : seats) {
-            Map<String, AttributeValue> v = new HashMap<>();
+        for (Seat seat : seats) {
+            Map<String, AttributeValue> values = new HashMap<>();
             List<String> set = new ArrayList<>();
             List<String> remove = new ArrayList<>();
-            if (s.seatStatus() == Seat.Status.INVITED && s.share().invitedClientId() == null) {
-                Map<String, AttributeValue> r = db.getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
-                        .key(FamilyItems.studentKey(coachId, s.studentId())).projectionExpression("clientId").build()).item();
-                if (r != null && r.containsKey("clientId")) {
-                    v.put(":ic", r.get("clientId"));
-                    v.put(":g1", FamilyItems.s("CLIENT#" + r.get("clientId").s()));
-                    v.put(":g1s", FamilyItems.s(SeatItems.SEAT + date + "#" + start));
+            if (seat.seatStatus() == Seat.Status.INVITED && seat.share().invitedClientId() == null) {
+                Map<String, AttributeValue> student = db.getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
+                        .key(FamilyItems.studentKey(coachId, seat.studentId())).projectionExpression("clientId").build()).item();
+                if (student != null && student.containsKey("clientId")) {
+                    values.put(":ic", student.get("clientId"));
+                    values.put(":g1", FamilyItems.s("CLIENT#" + student.get("clientId").s()));
+                    values.put(":g1s", FamilyItems.s(SeatItems.SEAT + date + "#" + start));
                     set.add("invitedClientId = :ic");
                     set.add("GSI1PK = :g1");
                     set.add("GSI1SK = :g1s");
                 }
             }
-            Optional<Seat> other = seats.stream().filter(o -> !o.studentId().equals(s.studentId())).findFirst();
+            Optional<Seat> other = seats.stream().filter(candidate -> !candidate.studentId().equals(seat.studentId())).findFirst();
             String partnerName = null;
             String partnerStatus = null;
             if (other.isPresent()) {
                 partnerName = other.get().studentName();
                 partnerStatus = other.get().seatStatus().name();
-            } else if (pending.isPresent() && pending.get().stayingStudentId().equals(s.studentId())) {
+            } else if (pending.isPresent() && pending.get().stayingStudentId().equals(seat.studentId())) {
                 partnerName = pending.get().leftStudentName();
                 partnerStatus = "LEFT";
             } else if (lastEnd != null) {
@@ -328,28 +330,28 @@ public final class ShareRepository {
                 partnerStatus = FamilyItems.str(lastEnd, "seatOutcome");
             }
             if (partnerName != null) {
-                v.put(":pn", FamilyItems.s(partnerName));
-                v.put(":ps", FamilyItems.s(partnerStatus));
+                values.put(":pn", FamilyItems.s(partnerName));
+                values.put(":ps", FamilyItems.s(partnerStatus));
                 set.add("partnerName = :pn");
                 set.add("partnerStatus = :ps");
             } else {
                 remove.add("partnerName");
                 remove.add("partnerStatus");
             }
-            if (pending.isPresent() && pending.get().stayingStudentId().equals(s.studentId())) {
-                v.put(":cab", FamilyItems.s(pending.get().answerBy().toString()));
+            if (pending.isPresent() && pending.get().stayingStudentId().equals(seat.studentId())) {
+                values.put(":cab", FamilyItems.s(pending.get().answerBy().toString()));
                 set.add("choiceAnswerBy = :cab");
                 // The leave made the lesson private at once, so it's a freed place straight away (owner, 2026-11-23).
-                v.put(":fp", AttributeValue.fromBool(true));
+                values.put(":fp", AttributeValue.fromBool(true));
                 set.add("freedPlace = :fp");
             } else {
                 remove.add("choiceAnswerBy");
             }
             String expr = (set.isEmpty() ? "" : "SET " + String.join(", ", set)) + (remove.isEmpty() ? "" : " REMOVE " + String.join(", ", remove));
             try {
-                db.updateItem(UpdateItemRequest.builder().tableName(table).key(seatKey(coachId, s.key()))
+                db.updateItem(UpdateItemRequest.builder().tableName(table).key(seatKey(coachId, seat.key()))
                         .conditionExpression("attribute_exists(PK)").updateExpression(expr.trim())
-                        .expressionAttributeValues(v.isEmpty() ? null : v).build());
+                        .expressionAttributeValues(values.isEmpty() ? null : values).build());
             } catch (ConditionalCheckFailedException gone) {
                 // the seat ended meanwhile: the next change's run copies again
             }
@@ -358,27 +360,27 @@ public final class ShareRepository {
 
     /** The lesson time's pending leave, read by the consumer and the sweep (never by a family). */
     public Optional<PendingLeave> pendingLeave(String coachId, LocalDate date, LocalTime start) {
-        Map<String, AttributeValue> m = clients.forConsumer().getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
+        Map<String, AttributeValue> item = clients.forConsumer().getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
                 .key(seatKey(coachId, LessonTime.key(date, start))).projectionExpression("pendingLeave").build()).item();
-        if (m == null || !m.containsKey("pendingLeave")) {
+        if (item == null || !item.containsKey("pendingLeave")) {
             return Optional.empty();
         }
-        Map<String, AttributeValue> p = m.get("pendingLeave").m();
-        return Optional.of(new PendingLeave(FamilyItems.str(p, "leaveId"), FamilyItems.str(p, "leftStudentId"),
-                FamilyItems.str(p, "leftStudentName"), Instant.parse(FamilyItems.str(p, "leftAt")), FamilyItems.str(p, "stayingStudentId"),
-                Instant.parse(FamilyItems.str(p, "answerBy"))));
+        Map<String, AttributeValue> leave = item.get("pendingLeave").m();
+        return Optional.of(new PendingLeave(FamilyItems.str(leave, "leaveId"), FamilyItems.str(leave, "leftStudentId"),
+                FamilyItems.str(leave, "leftStudentName"), Instant.parse(FamilyItems.str(leave, "leftAt")), FamilyItems.str(leave, "stayingStudentId"),
+                Instant.parse(FamilyItems.str(leave, "answerBy"))));
     }
 
     /** A pending leave as the lesson time stores it (written by the leaver's cancel); nothing is due on GSI4 for it. */
-    static Map<String, AttributeValue> pendingLeaveItem(PendingLeave p) {
-        Map<String, AttributeValue> m = new HashMap<>();
-        m.put("leaveId", FamilyItems.s(p.leaveId()));
-        m.put("leftStudentId", FamilyItems.s(p.leftStudentId()));
-        m.put("leftStudentName", FamilyItems.s(p.leftStudentName()));
-        m.put("leftAt", FamilyItems.s(p.leftAt().toString()));
-        m.put("stayingStudentId", FamilyItems.s(p.stayingStudentId()));
-        m.put("answerBy", FamilyItems.s(p.answerBy().truncatedTo(ChronoUnit.SECONDS).toString()));
-        return m;
+    static Map<String, AttributeValue> pendingLeaveItem(PendingLeave leave) {
+        Map<String, AttributeValue> item = new HashMap<>();
+        item.put("leaveId", FamilyItems.s(leave.leaveId()));
+        item.put("leftStudentId", FamilyItems.s(leave.leftStudentId()));
+        item.put("leftStudentName", FamilyItems.s(leave.leftStudentName()));
+        item.put("leftAt", FamilyItems.s(leave.leftAt().toString()));
+        item.put("stayingStudentId", FamilyItems.s(leave.stayingStudentId()));
+        item.put("answerBy", FamilyItems.s(leave.answerBy().truncatedTo(ChronoUnit.SECONDS).toString()));
+        return item;
     }
 
     // ------------------------------------------------------------- sched-deadline-sweep
@@ -388,15 +390,15 @@ public final class ShareRepository {
         List<Due> out = new ArrayList<>();
         Map<String, AttributeValue> startKey = null;
         do {
-            QueryResponse r = clients.forConsumer().query(QueryRequest.builder().tableName(table).indexName(LocalTable.GSI4)
+            QueryResponse response = clients.forConsumer().query(QueryRequest.builder().tableName(table).indexName(LocalTable.GSI4)
                     .keyConditionExpression("GSI4PK = :due AND GSI4SK <= :now")
                     .expressionAttributeValues(Map.of(":due", FamilyItems.s(SeatItems.DUE), ":now", FamilyItems.s(seconds(now) + "#~")))
                     .exclusiveStartKey(startKey).build());
-            for (Map<String, AttributeValue> m : r.items()) {
-                out.add(new Due(m.get("PK").s().substring("COACH#".length()), m.get("SK").s(), FamilyItems.str(m, "dueKind"),
-                        Instant.parse(FamilyItems.str(m, "dueAt"))));
+            for (Map<String, AttributeValue> item : response.items()) {
+                out.add(new Due(item.get("PK").s().substring("COACH#".length()), item.get("SK").s(), FamilyItems.str(item, "dueKind"),
+                        Instant.parse(FamilyItems.str(item, "dueAt"))));
             }
-            startKey = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            startKey = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (startKey != null);
         out.sort(Comparator.comparing(Due::dueAt));
         return out;
@@ -404,16 +406,16 @@ public final class ShareRepository {
 
     /** A seat as stored, read by the sweep to re-check it; empty if it's gone. */
     public Optional<Seat> seatAt(String coachId, String seatKey) {
-        Map<String, AttributeValue> m = clients.forConsumer().getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
+        Map<String, AttributeValue> item = clients.forConsumer().getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
                 .key(seatKey(coachId, seatKey)).build()).item();
-        return m == null || m.isEmpty() ? Optional.empty() : Optional.of(SeatItems.seat(m));
+        return item == null || item.isEmpty() ? Optional.empty() : Optional.of(SeatItems.seat(item));
     }
 
     /** A lesson time as the coach's side reads it, for the sweep's price share; empty if it's gone. */
     public Optional<LessonTime> lessonAt(String coachId, LocalDate date, LocalTime start) {
-        Map<String, AttributeValue> m = clients.forConsumer().getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
+        Map<String, AttributeValue> item = clients.forConsumer().getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
                 .key(seatKey(coachId, LessonTime.key(date, start))).build()).item();
-        return m == null || m.isEmpty() ? Optional.empty() : Optional.of(ScheduleRepository.lessonFrom(m));
+        return item == null || item.isEmpty() ? Optional.empty() : Optional.of(ScheduleRepository.lessonFrom(item));
     }
 
     /**
@@ -464,39 +466,39 @@ public final class ShareRepository {
     }
 
     /** An ended invitation, {@code SEATEND#<date>#<startTime>#<studentId>#<isoTs>} (ADR-MASTER section 3). */
-    static Map<String, AttributeValue> ended(Seat s, Ended how, String clientId, String endedBy, Instant now) {
-        Map<String, AttributeValue> m = new HashMap<>(FamilyItems.key("COACH#" + s.coachId(),
-                SEATEND + s.lessonDate() + "#" + s.startTime() + "#" + s.studentId() + "#" + now));
-        m.put("seatOutcome", FamilyItems.s(how.name()));
-        m.put("endedAt", FamilyItems.s(now.toString()));
-        m.put("endedBy", FamilyItems.s(endedBy));
-        m.put("studentId", FamilyItems.s(s.studentId()));
-        m.put("studentName", FamilyItems.s(s.studentName()));
+    static Map<String, AttributeValue> ended(Seat seat, Ended how, String clientId, String endedBy, Instant now) {
+        Map<String, AttributeValue> item = new HashMap<>(FamilyItems.key("COACH#" + seat.coachId(),
+                SEATEND + seat.lessonDate() + "#" + seat.startTime() + "#" + seat.studentId() + "#" + now));
+        item.put("seatOutcome", FamilyItems.s(how.name()));
+        item.put("endedAt", FamilyItems.s(now.toString()));
+        item.put("endedBy", FamilyItems.s(endedBy));
+        item.put("studentId", FamilyItems.s(seat.studentId()));
+        item.put("studentName", FamilyItems.s(seat.studentName()));
         // The invited family: given, or as consumer-invite copied it onto the seat (a withdrawal knows only the seat).
-        String invitedFamily = clientId != null ? clientId : s.share().invitedClientId();
+        String invitedFamily = clientId != null ? clientId : seat.share().invitedClientId();
         if (invitedFamily != null) {
-            m.put("clientId", FamilyItems.s(invitedFamily));
+            item.put("clientId", FamilyItems.s(invitedFamily));
         }
         // Batch 13: who invited, for the "declined" email to them (not in the ADR's list).
-        if (s.share().invitedByClientId() != null) {
-            m.put("invitedByClientId", FamilyItems.s(s.share().invitedByClientId()));
+        if (seat.share().invitedByClientId() != null) {
+            item.put("invitedByClientId", FamilyItems.s(seat.share().invitedByClientId()));
         }
-        if (s.share().inviteId() != null) {
-            m.put("inviteId", FamilyItems.s(s.share().inviteId()));
+        if (seat.share().inviteId() != null) {
+            item.put("inviteId", FamilyItems.s(seat.share().inviteId()));
         }
-        return m;
+        return item;
     }
 
     private List<Map<String, AttributeValue>> queryPrefix(DynamoDbClient db, String coachId, String prefix) {
         List<Map<String, AttributeValue>> out = new ArrayList<>();
         Map<String, AttributeValue> startKey = null;
         do {
-            QueryResponse r = db.query(QueryRequest.builder().tableName(table).consistentRead(true)
+            QueryResponse response = db.query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND begins_with(SK, :p)")
                     .expressionAttributeValues(Map.of(":pk", FamilyItems.s("COACH#" + coachId), ":p", FamilyItems.s(prefix)))
                     .exclusiveStartKey(startKey).build());
-            out.addAll(r.items());
-            startKey = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            out.addAll(response.items());
+            startKey = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (startKey != null);
         return out;
     }
@@ -514,9 +516,9 @@ public final class ShareRepository {
         try {
             db.transactWriteItems(TransactWriteItemsRequest.builder().transactItems(items).build());
             return true;
-        } catch (TransactionCanceledException e) {
-            if (!e.hasCancellationReasons() || e.cancellationReasons().stream().noneMatch(r -> "ConditionalCheckFailed".equals(r.code()))) {
-                throw e;
+        } catch (TransactionCanceledException error) {
+            if (!error.hasCancellationReasons() || error.cancellationReasons().stream().noneMatch(reason -> "ConditionalCheckFailed".equals(reason.code()))) {
+                throw error;
             }
             return false;
         }

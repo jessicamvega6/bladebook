@@ -51,17 +51,18 @@ public final class PaymentRepository {
         List<PaidSeat> out = new ArrayList<>();
         Map<String, AttributeValue> start = null;
         do {
-            QueryResponse r = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
+            QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND SK BETWEEN :a AND :b")
                     .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()),
                             ":a", FamilyItems.s(SeatItems.SEAT + from), ":b", FamilyItems.s(SeatItems.SEAT + to + "#~")))
                     .exclusiveStartKey(start).build());
-            for (Map<String, AttributeValue> m : r.items()) {
-                out.add(new PaidSeat(SeatItems.seat(m), Payment.of(FamilyItems.str(m, "paymentStatus")),
-                        m.containsKey("paidVia") ? Payment.Via.valueOf(m.get("paidVia").s()) : null,
-                        m.containsKey("paidAt") ? Instant.parse(m.get("paidAt").s()) : null, FamilyItems.str(m, "paidViaOther")));
+            for (Map<String, AttributeValue> item : response.items()) {
+                out.add(new PaidSeat(SeatItems.seat(item), Payment.of(FamilyItems.str(item, "paymentStatus")),
+                        item.containsKey("paidVia") ? Payment.Via.valueOf(item.get("paidVia").s()) : null,
+                        item.containsKey("paidAt") ? Instant.parse(item.get("paidAt").s()) : null,
+                        FamilyItems.str(item, "paidViaOther")));
             }
-            start = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
         return out;
     }
@@ -73,10 +74,10 @@ public final class PaymentRepository {
      * payment made a moment ago can still be on it; the seats themselves are then read consistently.
      */
     public Optional<LocalDate> oldestUnpaid(AccessContext ctx) {
-        QueryResponse r = db(ctx).query(QueryRequest.builder().tableName(table).indexName(LocalTable.GSI3)
+        QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).indexName(LocalTable.GSI3)
                 .keyConditionExpression("GSI3PK = :pk").expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey())))
                 .projectionExpression("GSI3SK").limit(1).build());
-        return r.items().stream().findFirst().map(m -> LocalDate.parse(m.get("GSI3SK").s().split("#")[1]));
+        return response.items().stream().findFirst().map(item -> LocalDate.parse(item.get("GSI3SK").s().split("#")[1]));
     }
 
     /**
@@ -86,26 +87,26 @@ public final class PaymentRepository {
      */
     public boolean markPaid(AccessContext ctx, String seatKey, Payment.Status was, Instant wasPaidAt, Payment.Via wasVia,
                             Payment.Via via, String other, Instant now) {
-        Map<String, AttributeValue> v = new HashMap<>(Map.of(":paid", FamilyItems.s("PAID"), ":by", FamilyItems.s(ctx.coachId())));
+        Map<String, AttributeValue> values = new HashMap<>(Map.of(":paid", FamilyItems.s("PAID"), ":by", FamilyItems.s(ctx.coachId())));
         String set = "SET paymentStatus = :paid, markedPaidBy = :by";
         if (was != Payment.Status.PAID) {
             set += ", paidAt = :at";
-            v.put(":at", FamilyItems.s(now.toString()));
+            values.put(":at", FamilyItems.s(now.toString()));
         }
         List<String> remove = new ArrayList<>(List.of("GSI3PK", "GSI3SK"));
         if (via == null) {
             remove.add("paidVia");
         } else {
             set += ", paidVia = :via";
-            v.put(":via", FamilyItems.s(via.name()));
+            values.put(":via", FamilyItems.s(via.name()));
         }
         if (via != Payment.Via.OTHER || other == null) {
             remove.add("paidViaOther");
         } else {
             set += ", paidViaOther = :other";
-            v.put(":other", FamilyItems.s(other));
+            values.put(":other", FamilyItems.s(other));
         }
-        return update(ctx, seatKey, was, wasPaidAt, wasVia, set + " REMOVE " + String.join(", ", remove), v);
+        return update(ctx, seatKey, was, wasPaidAt, wasVia, set + " REMOVE " + String.join(", ", remove), values);
     }
 
     /** Waives an unpaid lesson: final, with no amount. */
@@ -125,16 +126,16 @@ public final class PaymentRepository {
      * coach saw, whose {@code paidAt} the correction's year was worked out from.
      */
     public boolean undo(AccessContext ctx, String seatKey, Instant paidAt, Payment.Via paidVia, FinancialRepository.Undone correction) {
-        Map<String, AttributeValue> v = undoValues(ctx, seatKey);
+        Map<String, AttributeValue> values = undoValues(ctx, seatKey);
         try {
             db(ctx).transactWriteItems(TransactWriteItemsRequest.builder().transactItems(
                     TransactWriteItem.builder().update(Update.builder().tableName(table).key(FamilyItems.key(ctx.partitionKey(), seatKey))
-                            .conditionExpression(condition(Payment.Status.PAID, paidAt, paidVia, v)).updateExpression(UNDO)
-                            .expressionAttributeValues(v).build()).build(),
+                            .conditionExpression(condition(Payment.Status.PAID, paidAt, paidVia, values)).updateExpression(UNDO)
+                            .expressionAttributeValues(values).build()).build(),
                     TransactWriteItem.builder().put(Put.builder().tableName(table).item(FinancialRepository.correctionItem(ctx, correction))
                             .conditionExpression("attribute_not_exists(SK)").build()).build()).build());
             return true;
-        } catch (TransactionCanceledException e) {
+        } catch (TransactionCanceledException error) {
             return false;
         }
     }
@@ -142,10 +143,11 @@ public final class PaymentRepository {
     private static final String UNDO = "SET paymentStatus = :u, GSI3PK = :GSI3PK, GSI3SK = :GSI3SK REMOVE paidAt, markedPaidBy, paidVia, paidViaOther";
 
     private static Map<String, AttributeValue> undoValues(AccessContext ctx, String seatKey) {
-        String[] k = seatKey.split("#"); // SEAT#<date>#<startTime>#<studentId>
-        Map<String, AttributeValue> v = new HashMap<>(Map.of(":u", FamilyItems.s("UNPAID")));
-        SeatItems.unpaidIndex(ctx.coachId(), java.time.LocalDate.parse(k[1]), k[3]).forEach((n, val) -> v.put(":" + n, val));
-        return v;
+        String[] keyParts = seatKey.split("#"); // SEAT#<date>#<startTime>#<studentId>
+        Map<String, AttributeValue> values = new HashMap<>(Map.of(":u", FamilyItems.s("UNPAID")));
+        SeatItems.unpaidIndex(ctx.coachId(), java.time.LocalDate.parse(keyParts[1]), keyParts[3])
+                .forEach((placeholder, val) -> values.put(":" + placeholder, val));
+        return values;
     }
 
     /** One conditional update: the seat must exist and still have the status (and payment) the coach saw. */
@@ -156,7 +158,7 @@ public final class PaymentRepository {
             db(ctx).updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key(ctx.partitionKey(), seatKey))
                     .conditionExpression(cond).updateExpression(update).expressionAttributeValues(values).build());
             return true;
-        } catch (ConditionalCheckFailedException e) {
+        } catch (ConditionalCheckFailedException error) {
             return false;
         }
     }

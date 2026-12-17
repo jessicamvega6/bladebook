@@ -1,6 +1,6 @@
 /** "Sarah Park" → "SP"; one name gives one letter. Avatars show initials: photos are Phase 2 (A1). */
 export function initials(name: string): string {
-  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
+  return name.trim().split(/\s+/).filter(Boolean).slice(0, 2).map((word) => word[0]!.toUpperCase()).join('');
 }
 
 /** The first word of a full name: "Ava Park" → "Ava". */

@@ -27,15 +27,15 @@ class AttendanceRepositoryTest {
 
     @BeforeEach
     void setUp() {
-        DynamoDbLocal.Fixture f = DynamoDbLocal.freshTable();
-        attendance = new AttendanceRepository(f.clients, f.table);
-        dana = FamilyTestData.coach(f, "Dana", "7K2Q-M9XT");
+        DynamoDbLocal.Fixture fixture = DynamoDbLocal.freshTable();
+        attendance = new AttendanceRepository(fixture.clients, fixture.table);
+        dana = FamilyTestData.coach(fixture, "Dana", "7K2Q-M9XT");
         Skater ava = FamilyTestData.skater("Ava Park");
-        ClientContext park = FamilyTestData.register(f, List.of(ava), dana);
-        FamilyTestData.approve(f, dana, park, ava);
-        LinkedSkater linked = new ClientLinks(f.clients, f.table).requireActive(park, dana.coachId(), ava.studentId());
-        FamilyTestData.openTime(f, dana, MONDAY, LocalTime.of(6, 0), 5000, 1);
-        BookingRepository bookings = new BookingRepository(f.clients, f.table);
+        ClientContext park = FamilyTestData.register(fixture, List.of(ava), dana);
+        FamilyTestData.approve(fixture, dana, park, ava);
+        LinkedSkater linked = new ClientLinks(fixture.clients, fixture.table).requireActive(park, dana.coachId(), ava.studentId());
+        FamilyTestData.openTime(fixture, dana, MONDAY, LocalTime.of(6, 0), 5000, 1);
+        BookingRepository bookings = new BookingRepository(fixture.clients, fixture.table);
         AvailableTime six = bookings.times(park, linked.coach(), MONDAY, MONDAY).get(0);
         bookings.book(park, linked, six, UUID.randomUUID().toString(), BOOKED_AT);
         seatKey = Seat.key(MONDAY, LocalTime.of(6, 0), ava.studentId());
@@ -44,9 +44,9 @@ class AttendanceRepositoryTest {
     @Test
     void captureRecordsTheOutcomeAndTapTimeOnce() {
         assertThat(attendance.capture(dana, seatKey, Seat.Status.CHECKED_IN, TAP, TAP.plusSeconds(5))).isEqualTo(AttendanceRepository.Capture.RECORDED);
-        AttendanceRepository.SeatOutcome s = attendance.seats(dana, MONDAY, MONDAY).get(0);
-        assertThat(s.seat().seatStatus()).isEqualTo(Seat.Status.CHECKED_IN);
-        assertThat(s.outcomeAt()).isEqualTo(TAP);
+        AttendanceRepository.SeatOutcome outcome = attendance.seats(dana, MONDAY, MONDAY).get(0);
+        assertThat(outcome.seat().seatStatus()).isEqualTo(Seat.Status.CHECKED_IN);
+        assertThat(outcome.outcomeAt()).isEqualTo(TAP);
 
         // A replay, or a second tap, fails the condition and changes nothing.
         assertThat(attendance.capture(dana, seatKey, Seat.Status.NO_SHOW, TAP.plusSeconds(60), TAP.plusSeconds(70)))
@@ -65,9 +65,9 @@ class AttendanceRepositoryTest {
     void correctionOverwritesWhateverWasRecordedAndKeepsTheTapTime() {
         attendance.capture(dana, seatKey, Seat.Status.CHECKED_IN, TAP, TAP);
         assertThat(attendance.correct(dana, seatKey, Seat.Status.NO_SHOW, TAP.plusSeconds(86400))).isTrue();
-        AttendanceRepository.SeatOutcome s = attendance.seats(dana, MONDAY, MONDAY).get(0);
-        assertThat(s.seat().seatStatus()).isEqualTo(Seat.Status.NO_SHOW);
-        assertThat(s.outcomeAt()).isEqualTo(TAP);
+        AttendanceRepository.SeatOutcome outcome = attendance.seats(dana, MONDAY, MONDAY).get(0);
+        assertThat(outcome.seat().seatStatus()).isEqualTo(Seat.Status.NO_SHOW);
+        assertThat(outcome.outcomeAt()).isEqualTo(TAP);
         // A stale queued capture arriving after the correction is dropped.
         assertThat(attendance.capture(dana, seatKey, Seat.Status.CHECKED_IN, TAP, TAP)).isEqualTo(AttendanceRepository.Capture.ALREADY_RECORDED);
     }

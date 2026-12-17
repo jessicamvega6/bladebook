@@ -31,9 +31,9 @@ final class FamilyTestData {
     }
 
     /** A coach whose code works, written through CoachRepository. */
-    static AccessContext coach(DynamoDbLocal.Fixture f, String first, String code) {
+    static AccessContext coach(DynamoDbLocal.Fixture fixture, String first, String code) {
         AccessContext ctx = new AccessContext(UUID.randomUUID().toString());
-        new CoachRepository(f.clients, f.table).create(ctx, CoachProfile.builder().coachId(ctx.coachId())
+        new CoachRepository(fixture.clients, fixture.table).create(ctx, CoachProfile.builder().coachId(ctx.coachId())
                 .firstName(first).lastName("Whitfield").loginEmail(first.toLowerCase() + "@gmail.com")
                 .businessEmail(first.toLowerCase() + "@gmail.com").phone("(205) 555-0142")
                 .coachTimezone("America/Chicago").currency(CoachProfile.Currency.USD)
@@ -50,39 +50,41 @@ final class FamilyTestData {
         return new Skater(UUID.randomUUID().toString(), name, true, SkatingOrg.USFS, "1234567");
     }
 
-    static StudentRecord pending(String coachId, Skater s, FamilyProfile p) {
-        return new StudentRecord(coachId, s.studentId(), p.clientId(), StudentStatus.PENDING, s.name(), s.isMinor(),
-                p.relationship(), p.fullName(), p.email(), p.phone(), s.skatingOrg(), s.registrationNumber(), p.createdAt());
+    static StudentRecord pending(String coachId, Skater skater, FamilyProfile profile) {
+        return new StudentRecord(coachId, skater.studentId(), profile.clientId(), StudentStatus.PENDING, skater.name(),
+                skater.isMinor(), profile.relationship(), profile.fullName(), profile.email(), profile.phone(),
+                skater.skatingOrg(), skater.registrationNumber(), profile.createdAt());
     }
 
     /** The coach approves the skater, and the family's link follows, as consumer-student-link does. */
-    static void approve(DynamoDbLocal.Fixture f, AccessContext coach, ClientContext family, Skater s) {
-        new StudentRepository(f.clients, f.table).approve(coach, s.studentId());
-        new SyncRepository(f.clients, f.table).setLinkStatus(family.clientId(), coach.coachId(), s.studentId(), StudentStatus.ACTIVE);
+    static void approve(DynamoDbLocal.Fixture fixture, AccessContext coach, ClientContext family, Skater skater) {
+        new StudentRepository(fixture.clients, fixture.table).approve(coach, skater.studentId());
+        new SyncRepository(fixture.clients, fixture.table).setLinkStatus(family.clientId(), coach.coachId(), skater.studentId(), StudentStatus.ACTIVE);
     }
 
     /** One open lesson time in the coach's partition, as a schedule save makes it. */
-    static LessonTime openTime(DynamoDbLocal.Fixture f, AccessContext coach, LocalDate date, LocalTime start, int price, int maxSkaters) {
+    static LessonTime openTime(DynamoDbLocal.Fixture fixture, AccessContext coach, LocalDate date, LocalTime start, int price, int maxSkaters) {
         Instant startsAt = date.atTime(start).atZone(ZoneId.of("America/Chicago")).toInstant();
-        LessonTime t = new LessonTime(date, start, startsAt, "America/Chicago", 30, price, "USD", 0, 24, maxSkaters, 0, 1,
+        LessonTime lessonTime = new LessonTime(date, start, startsAt, "America/Chicago", 30, price, "USD", 0, 24, maxSkaters, 0, 1,
                 IceType.PUBLIC, 1, LessonTime.Status.OPEN);
-        new ScheduleRepository(f.clients, f.table).apply(coach, new ScheduleChange(List.of(t), List.of(), List.of()));
-        return t;
+        new ScheduleRepository(fixture.clients, fixture.table)
+                .apply(coach, new ScheduleChange(List.of(lessonTime), List.of(), List.of()));
+        return lessonTime;
     }
 
     /** Registers a family with each skater joining every coach given. */
-    static ClientContext register(DynamoDbLocal.Fixture f, List<Skater> skaters, AccessContext... coaches) {
+    static ClientContext register(DynamoDbLocal.Fixture fixture, List<Skater> skaters, AccessContext... coaches) {
         ClientContext ctx = new ClientContext(UUID.randomUUID().toString());
-        FamilyProfile p = profile(ctx);
+        FamilyProfile profile = profile(ctx);
         List<StudentRecord> students = new ArrayList<>();
         List<CodeRepository.Found> names = new ArrayList<>();
-        for (AccessContext c : coaches) {
-            names.add(found(c.coachId()));
-            for (Skater s : skaters) {
-                students.add(pending(c.coachId(), s, p));
+        for (AccessContext coach : coaches) {
+            names.add(found(coach.coachId()));
+            for (Skater skater : skaters) {
+                students.add(pending(coach.coachId(), skater, profile));
             }
         }
-        new FamilyRepository(f.clients, f.table).register(ctx, p, skaters, students, names);
+        new FamilyRepository(fixture.clients, fixture.table).register(ctx, profile, skaters, students, names);
         return ctx;
     }
 

@@ -43,8 +43,8 @@ public final class NotifyRepository {
 
         /** Whether that guard's email has gone: set, and not a claim still {@code PENDING}. */
         public boolean has(String guard) {
-            String v = guards.get(guard);
-            return v != null && !v.startsWith(PENDING);
+            String value = guards.get(guard);
+            return value != null && !value.startsWith(PENDING);
         }
 
         public String guard(String name) {
@@ -118,7 +118,7 @@ public final class NotifyRepository {
     public List<String> coachIds() {
         List<String> out = new ArrayList<>();
         scan("begins_with(PK, :c) AND SK = :p", Map.of(":c", FamilyItems.s("COACH#"), ":p", FamilyItems.s("PROFILE")), null, true,
-                m -> out.add(m.get("PK").s().substring("COACH#".length())));
+                item -> out.add(item.get("PK").s().substring("COACH#".length())));
         return out;
     }
 
@@ -131,7 +131,7 @@ public final class NotifyRepository {
     /** The seat keys a booking request's marker lists ({@link BookingRepository#markBooked}); empty if it's gone. */
     public List<String> bookedSeatKeys(String coachId, String markerKey) {
         return get("COACH#" + coachId, markerKey)
-                .map(m -> m.containsKey("seatKeys") ? m.get("seatKeys").l().stream().map(AttributeValue::s).toList() : List.<String>of())
+                .map(item -> item.containsKey("seatKeys") ? item.get("seatKeys").l().stream().map(AttributeValue::s).toList() : List.<String>of())
                 .orElse(List.of());
     }
 
@@ -145,12 +145,12 @@ public final class NotifyRepository {
     }
 
     public Optional<LeaveRow> pendingLeave(String coachId, LocalDate date, LocalTime start) {
-        return get("COACH#" + coachId, LessonTime.key(date, start)).filter(m -> m.containsKey("pendingLeave")).map(m -> {
-            Map<String, AttributeValue> p = m.get("pendingLeave").m();
-            return new LeaveRow(new ShareRepository.PendingLeave(FamilyItems.str(p, "leaveId"), FamilyItems.str(p, "leftStudentId"),
-                    FamilyItems.str(p, "leftStudentName"), Instant.parse(FamilyItems.str(p, "leftAt")),
-                    FamilyItems.str(p, "stayingStudentId"), Instant.parse(FamilyItems.str(p, "answerBy"))),
-                    sent(p.get("emailSent")));
+        return get("COACH#" + coachId, LessonTime.key(date, start)).filter(item -> item.containsKey("pendingLeave")).map(item -> {
+            Map<String, AttributeValue> leave = item.get("pendingLeave").m();
+            return new LeaveRow(new ShareRepository.PendingLeave(FamilyItems.str(leave, "leaveId"), FamilyItems.str(leave, "leftStudentId"),
+                    FamilyItems.str(leave, "leftStudentName"), Instant.parse(FamilyItems.str(leave, "leftAt")),
+                    FamilyItems.str(leave, "stayingStudentId"), Instant.parse(FamilyItems.str(leave, "answerBy"))),
+                    sent(leave.get("emailSent")));
         });
     }
 
@@ -159,11 +159,11 @@ public final class NotifyRepository {
                 .map(NotifyRepository::endRow).toList();
     }
 
-    private static EndRow endRow(Map<String, AttributeValue> m) {
-        return new EndRow(m.get("SK").s(), ShareRepository.Ended.valueOf(FamilyItems.str(m, "seatOutcome")),
-                FamilyItems.str(m, "studentId"), FamilyItems.str(m, "studentName"), FamilyItems.str(m, "clientId"),
-                FamilyItems.str(m, "invitedByClientId"), FamilyItems.str(m, "inviteId"), Instant.parse(FamilyItems.str(m, "endedAt")),
-                sent(m.get("emailSent")));
+    private static EndRow endRow(Map<String, AttributeValue> item) {
+        return new EndRow(item.get("SK").s(), ShareRepository.Ended.valueOf(FamilyItems.str(item, "seatOutcome")),
+                FamilyItems.str(item, "studentId"), FamilyItems.str(item, "studentName"), FamilyItems.str(item, "clientId"),
+                FamilyItems.str(item, "invitedByClientId"), FamilyItems.str(item, "inviteId"), Instant.parse(FamilyItems.str(item, "endedAt")),
+                sent(item.get("emailSent")));
     }
 
     /**
@@ -176,14 +176,14 @@ public final class NotifyRepository {
         List<SeatRow> out = new ArrayList<>();
         Map<String, AttributeValue> start = null;
         do {
-            QueryResponse r = db().query(QueryRequest.builder().tableName(table).indexName(LocalTable.GSI1)
+            QueryResponse response = db().query(QueryRequest.builder().tableName(table).indexName(LocalTable.GSI1)
                     .keyConditionExpression("GSI1PK = :pk AND begins_with(GSI1SK, :s)")
                     .expressionAttributeValues(Map.of(":pk", FamilyItems.s("CLIENT#" + clientId), ":s", FamilyItems.s(SeatItems.SEAT)))
                     .exclusiveStartKey(start).build());
-            r.items().stream().map(NotifyRepository::seatRow)
-                    .filter(x -> coachId.equals(x.seat().coachId()) && inviteId.equals(x.seat().share().inviteId()))
+            response.items().stream().map(NotifyRepository::seatRow)
+                    .filter(row -> coachId.equals(row.seat().coachId()) && inviteId.equals(row.seat().share().inviteId()))
                     .forEach(out::add);
-            start = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
         return out;
     }
@@ -191,7 +191,7 @@ public final class NotifyRepository {
     /** Every ended invitation of one invitation, any date (G-38), with the same outcome. */
     public List<EndRow> endingsOf(String coachId, String inviteId, ShareRepository.Ended outcome) {
         return queryPrefix("COACH#" + coachId, ShareRepository.SEATEND).stream().map(NotifyRepository::endRow)
-                .filter(e -> inviteId.equals(e.inviteId()) && e.outcome() == outcome).toList();
+                .filter(ending -> inviteId.equals(ending.inviteId()) && ending.outcome() == outcome).toList();
     }
 
     /** GSI2: every seat that will happen on {@code date} (the coach's local date), across coaches. */
@@ -199,11 +199,11 @@ public final class NotifyRepository {
         List<SeatRow> out = new ArrayList<>();
         Map<String, AttributeValue> start = null;
         do {
-            QueryResponse r = db().query(QueryRequest.builder().tableName(table).indexName(LocalTable.GSI2)
+            QueryResponse response = db().query(QueryRequest.builder().tableName(table).indexName(LocalTable.GSI2)
                     .keyConditionExpression("GSI2PK = :d").expressionAttributeValues(Map.of(":d", FamilyItems.s("DATE#" + date)))
                     .exclusiveStartKey(start).build());
-            r.items().forEach(m -> out.add(seatRow(m)));
-            start = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            response.items().forEach(item -> out.add(seatRow(item)));
+            start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
         return out;
     }
@@ -211,7 +211,7 @@ public final class NotifyRepository {
     /** GSI3, scanned (ADR-MASTER section 2): every seat still unpaid, across coaches. */
     public List<SeatRow> unpaid() {
         List<SeatRow> out = new ArrayList<>();
-        scan(null, Map.of(), LocalTable.GSI3, false, m -> out.add(seatRow(m)));
+        scan(null, Map.of(), LocalTable.GSI3, false, item -> out.add(seatRow(item)));
         return out;
     }
 
@@ -219,17 +219,17 @@ public final class NotifyRepository {
 
     /** A header and its lines, or empty when the header isn't there. */
     public Optional<BatchRow> batch(String coachId, String batchSk) {
-        return get("COACH#" + coachId, batchSk).map(h -> {
-            ChangeBatch b = CancellationItems.batch(h);
-            String suffix = b.stamp() + "#" + b.batchId() + "#";
+        return get("COACH#" + coachId, batchSk).map(header -> {
+            ChangeBatch batch = CancellationItems.batch(header);
+            String suffix = batch.stamp() + "#" + batch.batchId() + "#";
             List<LineRow> lines = queryPrefix("COACH#" + coachId, CancellationItems.LINE + suffix).stream()
-                    .map(m -> new LineRow(m.get("SK").s(), CancellationItems.lineFrom(m), FamilyItems.str(m, "notificationStatus"),
-                            FamilyItems.str(m, "skippedReason")))
+                    .map(item -> new LineRow(item.get("SK").s(), CancellationItems.lineFrom(item), FamilyItems.str(item, "notificationStatus"),
+                            FamilyItems.str(item, "skippedReason")))
                     .toList();
             List<RepriceRow> reprices = queryPrefix("COACH#" + coachId, CancellationItems.REPRICED + suffix).stream()
-                    .map(m -> new RepriceRow(m.get("SK").s(), CancellationItems.repriceFrom(m), FamilyItems.str(m, "notificationStatus")))
+                    .map(item -> new RepriceRow(item.get("SK").s(), CancellationItems.repriceFrom(item), FamilyItems.str(item, "notificationStatus")))
                     .toList();
-            return new BatchRow(b, lines, reprices);
+            return new BatchRow(batch, lines, reprices);
         });
     }
 
@@ -265,7 +265,7 @@ public final class NotifyRepository {
                             ":stale", FamilyItems.s(sortable(now.minus(LINE_CLAIM_ABANDONED)))))
                     .build());
             return LineClaim.CLAIMED;
-        } catch (ConditionalCheckFailedException e) {
+        } catch (ConditionalCheckFailedException error) {
             Map<String, AttributeValue> line = db().getItem(GetItemRequest.builder().tableName(table).key(key).consistentRead(true).build()).item();
             boolean pending = line != null && "PENDING".equals(FamilyItems.str(line, "notificationStatus"));
             return pending ? LineClaim.IN_PROGRESS : LineClaim.DONE;
@@ -278,7 +278,7 @@ public final class NotifyRepository {
             db().updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key("COACH#" + coachId, sk))
                     .conditionExpression("notificationStatus = :p").updateExpression("REMOVE notificationStatus, claimedAt")
                     .expressionAttributeValues(Map.of(":p", FamilyItems.s("PENDING"))).build());
-        } catch (ConditionalCheckFailedException e) {
+        } catch (ConditionalCheckFailedException error) {
             // not ours to give back
         }
     }
@@ -286,19 +286,19 @@ public final class NotifyRepository {
     /** Stamps the notification state on lines (ADR-MASTER section 13, "Notification state"). */
     public void markLines(String coachId, List<String> lineSks, String status, String failureReason, Instant at) {
         for (String sk : lineSks) {
-            Map<String, AttributeValue> v = new HashMap<>();
-            v.put(":s", FamilyItems.s(status));
-            v.put(":at", FamilyItems.s(at.toString()));
-            v.put(":ch", AttributeValue.fromL(List.of(FamilyItems.s("EMAIL"))));
+            Map<String, AttributeValue> values = new HashMap<>();
+            values.put(":s", FamilyItems.s(status));
+            values.put(":at", FamilyItems.s(at.toString()));
+            values.put(":ch", AttributeValue.fromL(List.of(FamilyItems.s("EMAIL"))));
             String set = "SET notificationStatus = :s, notifiedAt = :at, channels = :ch";
             if (failureReason != null) {
-                v.put(":r", FamilyItems.s(failureReason));
+                values.put(":r", FamilyItems.s(failureReason));
                 set += ", failureReason = :r";
             }
             db().updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key("COACH#" + coachId, sk))
                     .conditionExpression("attribute_exists(SK)")
                     .updateExpression(set + (failureReason == null ? " REMOVE claimedAt, failureReason" : " REMOVE claimedAt"))
-                    .expressionAttributeValues(v).build());
+                    .expressionAttributeValues(values).build());
         }
     }
 
@@ -342,19 +342,19 @@ public final class NotifyRepository {
         }
 
         String name() {
-            List<String> n = new ArrayList<>();
-            for (int i = 0; i < path.size(); i++) {
-                n.add("#a" + i);
+            List<String> placeholders = new ArrayList<>();
+            for (int index = 0; index < path.size(); index++) {
+                placeholders.add("#a" + index);
             }
-            return String.join(".", n);
+            return String.join(".", placeholders);
         }
 
         Map<String, String> names() {
-            Map<String, String> m = new HashMap<>();
-            for (int i = 0; i < path.size(); i++) {
-                m.put("#a" + i, path.get(i));
+            Map<String, String> namesByPlaceholder = new HashMap<>();
+            for (int index = 0; index < path.size(); index++) {
+                namesByPlaceholder.put("#a" + index, path.get(index));
             }
-            return m;
+            return namesByPlaceholder;
         }
     }
 
@@ -378,97 +378,97 @@ public final class NotifyRepository {
                 Map.of(":leaveId", FamilyItems.s(leaveId)));
     }
 
-    /** Claims {@code g}: free, a dated one of another value, or a {@code PENDING} claim older than {@code abandonedAfter}. */
-    public GuardClaim claim(Guard g, Instant now, Duration abandonedAfter) {
-        Map<String, AttributeValue> v = new HashMap<>(g.alsoValues());
-        v.put(":pending", FamilyItems.s(g.pending()));
-        v.put(":pfx", FamilyItems.s(g.prefix()));
-        v.put(":stale", FamilyItems.s(g.prefix() + sortable(now.minus(abandonedAfter))));
-        String n = g.name();
-        String free = "attribute_not_exists(" + n + ")";
-        if (!g.scope().isEmpty()) {
-            v.put(":sent", g.sent());
-            free += " OR (" + n + " <> :sent AND NOT begins_with(" + n + ", :pfx))";
+    /** Claims {@code guard}: free, a dated one of another value, or a {@code PENDING} claim older than {@code abandonedAfter}. */
+    public GuardClaim claim(Guard guard, Instant now, Duration abandonedAfter) {
+        Map<String, AttributeValue> values = new HashMap<>(guard.alsoValues());
+        values.put(":pending", FamilyItems.s(guard.pending()));
+        values.put(":pfx", FamilyItems.s(guard.prefix()));
+        values.put(":stale", FamilyItems.s(guard.prefix() + sortable(now.minus(abandonedAfter))));
+        String attributeName = guard.name();
+        String free = "attribute_not_exists(" + attributeName + ")";
+        if (!guard.scope().isEmpty()) {
+            values.put(":sent", guard.sent());
+            free += " OR (" + attributeName + " <> :sent AND NOT begins_with(" + attributeName + ", :pfx))";
         }
-        String condition = (g.also() == null ? "attribute_exists(SK)" : g.also())
-                + " AND (" + free + " OR (begins_with(" + n + ", :pfx) AND " + n + " <= :stale))";
+        String condition = (guard.also() == null ? "attribute_exists(SK)" : guard.also())
+                + " AND (" + free + " OR (begins_with(" + attributeName + ", :pfx) AND " + attributeName + " <= :stale))";
         try {
-            db().updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key(g.pk(), g.sk()))
-                    .conditionExpression(condition).updateExpression("SET " + n + " = :pending")
-                    .expressionAttributeNames(g.names()).expressionAttributeValues(v).build());
+            db().updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key(guard.pk(), guard.sk()))
+                    .conditionExpression(condition).updateExpression("SET " + attributeName + " = :pending")
+                    .expressionAttributeNames(guard.names()).expressionAttributeValues(values).build());
             return GuardClaim.CLAIMED;
-        } catch (ConditionalCheckFailedException e) {
+        } catch (ConditionalCheckFailedException error) {
             Map<String, AttributeValue> item = db().getItem(GetItemRequest.builder().tableName(table)
-                    .key(FamilyItems.key(g.pk(), g.sk())).consistentRead(true).build()).item();
+                    .key(FamilyItems.key(guard.pk(), guard.sk())).consistentRead(true).build()).item();
             AttributeValue at = item == null || item.isEmpty() ? null : AttributeValue.fromM(item);
-            for (String part : g.path()) {
+            for (String part : guard.path()) {
                 at = at == null || at.m() == null ? null : at.m().get(part);
             }
-            boolean pending = at != null && at.s() != null && at.s().startsWith(g.prefix());
+            boolean pending = at != null && at.s() != null && at.s().startsWith(guard.prefix());
             return pending ? GuardClaim.IN_PROGRESS : GuardClaim.DONE;
         }
     }
 
     /** The email has gone (or there was nobody to tell): the claim takes the guard's sent value, if it is still this one. */
-    public void confirm(Guard g) {
-        Map<String, AttributeValue> v = new HashMap<>(Map.of(":pending", FamilyItems.s(g.pending()), ":sent", g.sent()));
-        update(g, "SET " + g.name() + " = :sent", v);
+    public void confirm(Guard guard) {
+        Map<String, AttributeValue> values = new HashMap<>(Map.of(":pending", FamilyItems.s(guard.pending()), ":sent", guard.sent()));
+        update(guard, "SET " + guard.name() + " = :sent", values);
     }
 
     /** Takes a claim back when the email wasn't accepted, so the retry tries again; someone else's claim is left. */
-    public void release(Guard g) {
-        update(g, "REMOVE " + g.name(), new HashMap<>(Map.of(":pending", FamilyItems.s(g.pending()))));
+    public void release(Guard guard) {
+        update(guard, "REMOVE " + guard.name(), new HashMap<>(Map.of(":pending", FamilyItems.s(guard.pending()))));
     }
 
-    private void update(Guard g, String expression, Map<String, AttributeValue> values) {
+    private void update(Guard guard, String expression, Map<String, AttributeValue> values) {
         try {
-            db().updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key(g.pk(), g.sk()))
-                    .conditionExpression(g.name() + " = :pending").updateExpression(expression)
-                    .expressionAttributeNames(g.names()).expressionAttributeValues(values).build());
-        } catch (ConditionalCheckFailedException e) {
+            db().updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key(guard.pk(), guard.sk()))
+                    .conditionExpression(guard.name() + " = :pending").updateExpression(expression)
+                    .expressionAttributeNames(guard.names()).expressionAttributeValues(values).build());
+        } catch (ConditionalCheckFailedException error) {
             // no longer this claim: taken over after it was abandoned, or the item is gone
         }
     }
 
     /** Whether a guard's stored value means the email has gone: set, and not a claim still {@code PENDING}. */
-    static boolean sent(AttributeValue v) {
-        return v != null && (v.s() == null || !v.s().startsWith(PENDING));
+    static boolean sent(AttributeValue value) {
+        return value != null && (value.s() == null || !value.s().startsWith(PENDING));
     }
 
     /** An instant as text that sorts as time does: always three decimals ({@code Instant#toString} drops them at .000). */
-    static String sortable(Instant t) {
-        return java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(java.time.ZoneOffset.UTC).format(t);
+    static String sortable(Instant time) {
+        return java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'").withZone(java.time.ZoneOffset.UTC).format(time);
     }
 
     // --------------------------------------------------------------------- helpers
 
-    private static SeatRow seatRow(Map<String, AttributeValue> m) {
+    private static SeatRow seatRow(Map<String, AttributeValue> item) {
         Map<String, String> guards = new HashMap<>();
-        for (String g : SEAT_GUARDS) {
-            if (m.containsKey(g) && m.get(g).s() != null) {
-                guards.put(g, m.get(g).s());
+        for (String guard : SEAT_GUARDS) {
+            if (item.containsKey(guard) && item.get(guard).s() != null) {
+                guards.put(guard, item.get(guard).s());
             }
         }
-        String pay = m.containsKey("paymentStatus") ? m.get("paymentStatus").s() : "UNPAID";
-        return new SeatRow(SeatItems.seat(m), pay, guards);
+        String pay = item.containsKey("paymentStatus") ? item.get("paymentStatus").s() : "UNPAID";
+        return new SeatRow(SeatItems.seat(item), pay, guards);
     }
 
     private Optional<Map<String, AttributeValue>> get(String pk, String sk) {
-        Map<String, AttributeValue> m = db().getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
+        Map<String, AttributeValue> item = db().getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
                 .key(FamilyItems.key(pk, sk)).build()).item();
-        return m == null || m.isEmpty() ? Optional.empty() : Optional.of(m);
+        return item == null || item.isEmpty() ? Optional.empty() : Optional.of(item);
     }
 
     private List<Map<String, AttributeValue>> queryPrefix(String pk, String prefix) {
         List<Map<String, AttributeValue>> out = new ArrayList<>();
         Map<String, AttributeValue> start = null;
         do {
-            QueryResponse r = db().query(QueryRequest.builder().tableName(table).consistentRead(true)
+            QueryResponse response = db().query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND begins_with(SK, :p)")
                     .expressionAttributeValues(Map.of(":pk", FamilyItems.s(pk), ":p", FamilyItems.s(prefix)))
                     .exclusiveStartKey(start).build());
-            out.addAll(r.items());
-            start = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            out.addAll(response.items());
+            start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
         return out;
     }
@@ -477,19 +477,19 @@ public final class NotifyRepository {
                       java.util.function.Consumer<Map<String, AttributeValue>> each) {
         Map<String, AttributeValue> start = null;
         do {
-            ScanRequest.Builder b = ScanRequest.builder().tableName(table).exclusiveStartKey(start);
+            ScanRequest.Builder request = ScanRequest.builder().tableName(table).exclusiveStartKey(start);
             if (index != null) {
-                b.indexName(index);
+                request.indexName(index);
             }
             if (filter != null) {
-                b.filterExpression(filter).expressionAttributeValues(values);
+                request.filterExpression(filter).expressionAttributeValues(values);
             }
             if (keysOnly) {
-                b.projectionExpression("PK, SK").select(Select.SPECIFIC_ATTRIBUTES);
+                request.projectionExpression("PK, SK").select(Select.SPECIFIC_ATTRIBUTES);
             }
-            ScanResponse r = db().scan(b.build());
-            r.items().forEach(each);
-            start = r.hasLastEvaluatedKey() && !r.lastEvaluatedKey().isEmpty() ? r.lastEvaluatedKey() : null;
+            ScanResponse response = db().scan(request.build());
+            response.items().forEach(each);
+            start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
     }
 

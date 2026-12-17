@@ -24,7 +24,12 @@ export const KEEP_DAYS = 7;
 const DAY_MS = 864e5;
 
 function read<T>(key: string, fallback: T): T {
-  try { const v = window.localStorage.getItem(key); return v ? (JSON.parse(v) as T) : fallback; } catch { return fallback; }
+  try {
+    const saved = window.localStorage.getItem(key);
+    return saved ? (JSON.parse(saved) as T) : fallback;
+  } catch {
+    return fallback;
+  }
 }
 function write(key: string, value: unknown) {
   try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* the offline copy is a convenience */ }
@@ -34,29 +39,31 @@ function write(key: string, value: unknown) {
 export const saveDay = (coach: string, day: RinkDay) => write(DAY + coach, day);
 export const savedDay = (coach: string): RinkDay | null => read<RinkDay | null>(DAY + coach, null);
 
-const same = (a: Queued, b: Pick<Queued, 'coach' | 'date' | 'startTime' | 'studentId'>) =>
-  a.coach === b.coach && a.date === b.date && a.startTime === b.startTime && a.studentId === b.studentId;
+const same = (entry: Queued, other: Pick<Queued, 'coach' | 'date' | 'startTime' | 'studentId'>) =>
+  entry.coach === other.coach && entry.date === other.date && entry.startTime === other.startTime
+    && entry.studentId === other.studentId;
 
 export const queue = (): Queued[] => read<Queued[]>(QUEUE, []);
 /** One entry per skater and lesson: a second tap replaces the first. */
-export function enqueue(q: Queued) { write(QUEUE, [...queue().filter((x) => !same(x, q)), q]); }
+export function enqueue(entry: Queued) { write(QUEUE, [...queue().filter((queued) => !same(queued, entry)), entry]); }
 /**
  * Removes the entry that was sent, and only that one: a newer tap of the same skater queued while it was on its way
  * (its own outcome and tap time) stays, to be sent next.
  */
-export function dequeue(q: Queued) {
-  write(QUEUE, queue().filter((x) => !(same(x, q) && x.outcome === q.outcome && x.outcomeAt === q.outcomeAt)));
+export function dequeue(sent: Queued) {
+  write(QUEUE, queue().filter((queued) =>
+    !(same(queued, sent) && queued.outcome === sent.outcome && queued.outcomeAt === sent.outcomeAt)));
 }
-export const queuedFor = (coach: string) => queue().filter((q) => q.coach === coach);
+export const queuedFor = (coach: string) => queue().filter((queued) => queued.coach === coach);
 
 /** Entries still within 7 days of being turned down; older ones are removed as they're read. */
 export function unsent(now = Date.now()): Unsent[] {
   const all = read<Unsent[]>(UNSENT, []);
-  const kept = all.filter((u) => now - u.refusedAt < KEEP_DAYS * DAY_MS);
+  const kept = all.filter((entry) => now - entry.refusedAt < KEEP_DAYS * DAY_MS);
   if (kept.length !== all.length) write(UNSENT, kept);
   return kept;
 }
-export function addUnsent(u: Unsent) { write(UNSENT, [...unsent().filter((x) => !same(x, u)), u]); }
-export function removeUnsent(u: Unsent) { write(UNSENT, unsent().filter((x) => !same(x, u))); }
+export function addUnsent(entry: Unsent) { write(UNSENT, [...unsent().filter((kept) => !same(kept, entry)), entry]); }
+export function removeUnsent(entry: Unsent) { write(UNSENT, unsent().filter((kept) => !same(kept, entry))); }
 /** Marked a day before removal: "Will be removed tomorrow." */
-export const goesTomorrow = (u: Unsent, now = Date.now()) => now - u.refusedAt >= (KEEP_DAYS - 1) * DAY_MS;
+export const goesTomorrow = (entry: Unsent, now = Date.now()) => now - entry.refusedAt >= (KEEP_DAYS - 1) * DAY_MS;

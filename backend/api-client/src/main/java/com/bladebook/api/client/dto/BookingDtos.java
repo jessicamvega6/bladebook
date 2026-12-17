@@ -22,9 +22,10 @@ public final class BookingDtos {
 
     public record LessonDto(String coachId, String coachFirstName, String studentId, String studentName, String date,
                             String startTime, int durationMinutes, String startsAtUtc, String coachTz) {
-        public static LessonDto of(BookingService.FamilyLesson l) {
-            return new LessonDto(l.coachId(), l.coachFirstName(), l.studentId(), l.studentName(), l.date().toString(),
-                    l.startTime().toString(), l.durationMinutes(), l.startsAtUtc().toString(), l.coachTz());
+        public static LessonDto of(BookingService.FamilyLesson lesson) {
+            return new LessonDto(lesson.coachId(), lesson.coachFirstName(), lesson.studentId(), lesson.studentName(),
+                    lesson.date().toString(), lesson.startTime().toString(), lesson.durationMinutes(),
+                    lesson.startsAtUtc().toString(), lesson.coachTz());
         }
     }
 
@@ -36,14 +37,16 @@ public final class BookingDtos {
                               String startTime, int durationMinutes, String startsAtUtc, String coachTz, Integer priceMinor,
                               String currency, int requiredNoticeHours, String attendance, String recurrenceId, int intervalWeeks,
                               ShareDto share) {
-        public static MyLessonDto of(BookingService.MyLesson m) {
-            BookingService.FamilyLesson l = m.lesson();
-            BookingService.ShareView s = m.share();
-            return new MyLessonDto(l.coachId(), l.coachFirstName(), l.studentId(), l.studentName(), l.date().toString(),
-                    l.startTime().toString(), l.durationMinutes(), l.startsAtUtc().toString(), l.coachTz(), m.priceMinor(),
-                    m.currency(), m.requiredNoticeHours(), m.attendance(), m.recurrenceId(), m.intervalWeeks(),
-                    new ShareDto(s.partnerName(), s.partnerStatus(), s.inviteId(), s.answerBy() == null ? null : s.answerBy().toString(),
-                            s.fullPriceMinor(), s.shareable(), s.freedPlace(), s.joined()));
+        public static MyLessonDto of(BookingService.MyLesson myLesson) {
+            BookingService.FamilyLesson lesson = myLesson.lesson();
+            BookingService.ShareView shareView = myLesson.share();
+            return new MyLessonDto(lesson.coachId(), lesson.coachFirstName(), lesson.studentId(), lesson.studentName(),
+                    lesson.date().toString(), lesson.startTime().toString(), lesson.durationMinutes(),
+                    lesson.startsAtUtc().toString(), lesson.coachTz(), myLesson.priceMinor(), myLesson.currency(),
+                    myLesson.requiredNoticeHours(), myLesson.attendance(), myLesson.recurrenceId(), myLesson.intervalWeeks(),
+                    new ShareDto(shareView.partnerName(), shareView.partnerStatus(), shareView.inviteId(),
+                            shareView.answerBy() == null ? null : shareView.answerBy().toString(),
+                            shareView.fullPriceMinor(), shareView.shareable(), shareView.freedPlace(), shareView.joined()));
         }
     }
 
@@ -57,9 +60,10 @@ public final class BookingDtos {
     }
 
     public record MyBookingsResponse(List<MyLessonDto> upcoming, List<MyLessonDto> recent, List<MySeriesDto> series) {
-        public static MyBookingsResponse of(BookingService.MyBookings b) {
-            return new MyBookingsResponse(b.upcoming().stream().map(MyLessonDto::of).toList(),
-                    b.recent().stream().map(MyLessonDto::of).toList(), b.series().stream().map(MySeriesDto::of).toList());
+        public static MyBookingsResponse of(BookingService.MyBookings bookings) {
+            return new MyBookingsResponse(bookings.upcoming().stream().map(MyLessonDto::of).toList(),
+                    bookings.recent().stream().map(MyLessonDto::of).toList(),
+                    bookings.series().stream().map(MySeriesDto::of).toList());
         }
     }
 
@@ -72,9 +76,10 @@ public final class BookingDtos {
      */
     public record CancelResponse(String outcome, boolean late, String coachFirstName, String studentName, String date, String startTime,
                                  String leave) {
-        public static CancelResponse of(CancellationService.FamilyCancel c) {
-            return new CancelResponse(c.outcome().name(), c.late(), c.coachFirstName(), c.studentName(), c.date().toString(),
-                    c.startTime().toString(), c.leave().name());
+        public static CancelResponse of(CancellationService.FamilyCancel familyCancel) {
+            return new CancelResponse(familyCancel.outcome().name(), familyCancel.late(), familyCancel.coachFirstName(),
+                    familyCancel.studentName(), familyCancel.date().toString(), familyCancel.startTime().toString(),
+                    familyCancel.leave().name());
         }
     }
 
@@ -83,14 +88,17 @@ public final class BookingDtos {
                                String today, String now, String windowFirst, String windowLast, boolean hasSchedule,
                                List<TimeDto> times, List<LessonDto> familyLessons, List<SpecialDto> specials,
                                List<LessonDto> skaterLessons) {
-        public static PageResponse of(BookingService.BookingPage p) {
-            return new PageResponse(p.coachFirstName(), p.coachLastName(), p.coachTimezone(), p.requiredNoticeHours(),
-                    p.today().toString(), p.now().toString(), p.windowFirst().toString(), p.windowLast().toString(), p.hasSchedule(),
-                    p.times().stream().map(t -> new TimeDto(t.date().toString(), t.startTime().toString(), t.endTime().toString(),
-                            t.durationMinutes(), t.priceMinor(), t.currency(), t.blockSeq(), t.blockName(), t.free(), t.started(), t.shareable())).toList(),
-                    p.familyLessons().stream().map(LessonDto::of).toList(),
-                    p.specials().stream().map(x -> new SpecialDto(x.kind(), x.name(), x.startDate().toString(), x.endDate().toString())).toList(),
-                    p.skaterLessons().stream().map(LessonDto::of).toList());
+        public static PageResponse of(BookingService.BookingPage page) {
+            return new PageResponse(page.coachFirstName(), page.coachLastName(), page.coachTimezone(), page.requiredNoticeHours(),
+                    page.today().toString(), page.now().toString(), page.windowFirst().toString(), page.windowLast().toString(),
+                    page.hasSchedule(),
+                    page.times().stream().map(time -> new TimeDto(time.date().toString(), time.startTime().toString(),
+                            time.endTime().toString(), time.durationMinutes(), time.priceMinor(), time.currency(),
+                            time.blockSeq(), time.blockName(), time.free(), time.started(), time.shareable())).toList(),
+                    page.familyLessons().stream().map(LessonDto::of).toList(),
+                    page.specials().stream().map(special -> new SpecialDto(special.kind(), special.name(),
+                            special.startDate().toString(), special.endDate().toString())).toList(),
+                    page.skaterLessons().stream().map(LessonDto::of).toList());
         }
     }
 
@@ -108,26 +116,29 @@ public final class BookingDtos {
                            Integer everyWeeks, String until, String shareCode) {
         public BookingRequest toRequest() {
             List<BookingRequest.PickInput> in = picks == null ? null
-                    : picks.stream().map(p -> p == null ? null : new BookingRequest.PickInput(p.date(), p.startTime())).toList();
+                    : picks.stream().map(pick -> pick == null ? null
+                            : new BookingRequest.PickInput(pick.date(), pick.startTime())).toList();
             return BookingRequest.parse(coachId, studentId, idempotencyKey, in, repeat, everyWeeks, until);
         }
     }
 
     /** One repeating pick's series. {@code weekday}: MONDAY…SUNDAY. */
     public record SeriesDto(String recurrenceId, String weekday, String startTime, int intervalWeeks, String first, String until) {
-        public static SeriesDto of(BookingService.Series s) {
-            return new SeriesDto(s.recurrenceId(), s.weekday().name(), s.startTime().toString(), s.intervalWeeks(), s.first().toString(),
-                    s.until().toString());
+        public static SeriesDto of(BookingService.Series series) {
+            return new SeriesDto(series.recurrenceId(), series.weekday().name(), series.startTime().toString(),
+                    series.intervalWeeks(), series.first().toString(), series.until().toString());
         }
     }
 
     /** A series still running on My bookings. */
     public record MySeriesDto(String coachId, String recurrenceId, String studentId, String studentName, String coachFirstName,
                               String weekday, String startTime, int intervalWeeks, String endDate, int lessonsLeft, String lastLesson) {
-        public static MySeriesDto of(BookingService.SeriesView v) {
-            return new MySeriesDto(v.recurrence().coachId(), v.recurrence().recurrenceId(), v.recurrence().studentId(), v.studentName(),
-                    v.coachFirstName(), v.recurrence().weekday().name(), v.recurrence().startTime().toString(), v.recurrence().intervalWeeks(),
-                    v.recurrence().endDate().toString(), v.lessonsLeft(), v.lastLesson().toString());
+        public static MySeriesDto of(BookingService.SeriesView seriesView) {
+            return new MySeriesDto(seriesView.recurrence().coachId(), seriesView.recurrence().recurrenceId(),
+                    seriesView.recurrence().studentId(), seriesView.studentName(), seriesView.coachFirstName(),
+                    seriesView.recurrence().weekday().name(), seriesView.recurrence().startTime().toString(),
+                    seriesView.recurrence().intervalWeeks(),
+                    seriesView.recurrence().endDate().toString(), seriesView.lessonsLeft(), seriesView.lastLesson().toString());
         }
     }
 
@@ -137,9 +148,9 @@ public final class BookingDtos {
 
     public record SeriesChangedDto(int cancelled, boolean late, String coachFirstName, String studentName, String endDate, int intervalWeeks,
                                    String status) {
-        public static SeriesChangedDto of(com.bladebook.core.service.RecurrenceService.Changed c) {
-            return new SeriesChangedDto(c.cancelled(), c.late(), c.coachFirstName(), c.studentName(), c.after().endDate().toString(),
-                    c.after().intervalWeeks(), c.after().status().name());
+        public static SeriesChangedDto of(com.bladebook.core.service.RecurrenceService.Changed changed) {
+            return new SeriesChangedDto(changed.cancelled(), changed.late(), changed.coachFirstName(), changed.studentName(),
+                    changed.after().endDate().toString(), changed.after().intervalWeeks(), changed.after().status().name());
         }
     }
 
@@ -151,13 +162,15 @@ public final class BookingDtos {
     /** {@code shared}: what the share code did, or null. */
     public record BookResponse(String coachFirstName, String studentName, List<PickResultDto> picks, List<SeriesDto> series,
                                SharedDto shared) {
-        public static BookResponse of(BookingService.BookingResult r) {
-            return new BookResponse(r.coachFirstName(), r.studentName(), r.picks().stream().map(p -> new PickResultDto(
-                    p.date().toString(), p.startTime().toString(), p.outcome().name(),
-                    p.outcome() == BookingOutcome.UNAVAILABLE ? BookingOutcome.UNAVAILABLE_MESSAGE : null,
-                    p.durationMinutes(), p.priceMinor(), p.currency(), p.recurrenceId())).toList(),
-                    r.series().stream().map(SeriesDto::of).toList(),
-                    r.shared() == null ? null : new SharedDto(r.shared().displayName(), r.shared().sibling(), r.shared().lessons()));
+        public static BookResponse of(BookingService.BookingResult result) {
+            return new BookResponse(result.coachFirstName(), result.studentName(),
+                    result.picks().stream().map(pick -> new PickResultDto(
+                    pick.date().toString(), pick.startTime().toString(), pick.outcome().name(),
+                    pick.outcome() == BookingOutcome.UNAVAILABLE ? BookingOutcome.UNAVAILABLE_MESSAGE : null,
+                    pick.durationMinutes(), pick.priceMinor(), pick.currency(), pick.recurrenceId())).toList(),
+                    result.series().stream().map(SeriesDto::of).toList(),
+                    result.shared() == null ? null
+                            : new SharedDto(result.shared().displayName(), result.shared().sibling(), result.shared().lessons()));
         }
     }
 

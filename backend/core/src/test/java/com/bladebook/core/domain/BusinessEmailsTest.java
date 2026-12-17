@@ -35,11 +35,11 @@ class BusinessEmailsTest {
 
     @Test
     void aLinkLastsThreeDaysFromWhenItWasSent() {
-        Link l = link(HASH, NOW);
-        assertThat(l.expiresAt()).isEqualTo(NOW.plus(Duration.ofDays(3)));
-        assertThat(l.sentAt()).isEqualTo(NOW);
-        assertThat(l.expired(NOW.plus(Duration.ofDays(3)).minusSeconds(1))).isFalse();
-        assertThat(l.expired(NOW.plus(Duration.ofDays(3)))).isTrue();
+        Link link = link(HASH, NOW);
+        assertThat(link.expiresAt()).isEqualTo(NOW.plus(Duration.ofDays(3)));
+        assertThat(link.sentAt()).isEqualTo(NOW);
+        assertThat(link.expired(NOW.plus(Duration.ofDays(3)).minusSeconds(1))).isFalse();
+        assertThat(link.expired(NOW.plus(Duration.ofDays(3)))).isTrue();
     }
 
     @Test
@@ -62,9 +62,9 @@ class BusinessEmailsTest {
 
     @Test
     void anAddressAlreadyOnTheListIsRefusedWhateverItsCase() {
-        BusinessEmails b = confirmedLogin().add("lessons@dana.com", link(HASH, NOW));
+        BusinessEmails emails = confirmedLogin().add("lessons@dana.com", link(HASH, NOW));
         for (String again : List.of("Lessons@Dana.com", "DANA@gmail.com")) {
-            assertThatThrownBy(() -> b.add(again, link(HASH, NOW)))
+            assertThatThrownBy(() -> emails.add(again, link(HASH, NOW)))
                     .isInstanceOf(DomainException.class)
                     .hasMessage("That address is already on your list.")
                     .extracting("field").isEqualTo("address");
@@ -75,11 +75,11 @@ class BusinessEmailsTest {
 
     @Test
     void theListHoldsTenAddressesBesidesTheLoginEmail() {
-        BusinessEmails b = confirmedLogin();
-        for (int i = 0; i < BusinessEmails.MAX_ADDRESSES; i++) {
-            b = b.add("a" + i + "@dana.com", link(HASH, NOW));
+        BusinessEmails emails = confirmedLogin();
+        for (int index = 0; index < BusinessEmails.MAX_ADDRESSES; index++) {
+            emails = emails.add("a" + index + "@dana.com", link(HASH, NOW));
         }
-        BusinessEmails full = b;
+        BusinessEmails full = emails;
         assertThatThrownBy(() -> full.add("one-more@dana.com", link(HASH, NOW)))
                 .isInstanceOf(DomainException.class)
                 .hasMessageContaining("up to 10");
@@ -89,9 +89,9 @@ class BusinessEmailsTest {
 
     @Test
     void resendReplacesTheLinkSoTheOldOneStopsWorking() {
-        BusinessEmails b = confirmedLogin().add("lessons@dana.com", link(HASH, NOW));
+        BusinessEmails emails = confirmedLogin().add("lessons@dana.com", link(HASH, NOW));
         String newHash = LinkToken.hash("token-two");
-        BusinessEmails next = b.resend("LESSONS@dana.com", link(newHash, NOW.plusSeconds(120)), NOW.plusSeconds(120));
+        BusinessEmails next = emails.resend("LESSONS@dana.com", link(newHash, NOW.plusSeconds(120)), NOW.plusSeconds(120));
 
         assertThat(next.pending().get("lessons@dana.com").tokenHash()).isEqualTo(newHash);
         assertThat(next.find(HASH, NOW.plusSeconds(120))).isEmpty();
@@ -100,11 +100,11 @@ class BusinessEmailsTest {
 
     @Test
     void resendWithinAMinuteIsRefused() {
-        BusinessEmails b = confirmedLogin().add("lessons@dana.com", link(HASH, NOW));
-        assertThatThrownBy(() -> b.resend("lessons@dana.com", link(HASH, NOW.plusSeconds(59)), NOW.plusSeconds(59)))
+        BusinessEmails emails = confirmedLogin().add("lessons@dana.com", link(HASH, NOW));
+        assertThatThrownBy(() -> emails.resend("lessons@dana.com", link(HASH, NOW.plusSeconds(59)), NOW.plusSeconds(59)))
                 .isInstanceOf(DomainException.class)
                 .hasMessageContaining("a moment ago");
-        assertThat(b.resend("lessons@dana.com", link(HASH, NOW.plusSeconds(60)), NOW.plusSeconds(60)).pending()).hasSize(1);
+        assertThat(emails.resend("lessons@dana.com", link(HASH, NOW.plusSeconds(60)), NOW.plusSeconds(60)).pending()).hasSize(1);
     }
 
     @Test
@@ -118,8 +118,8 @@ class BusinessEmailsTest {
 
     @Test
     void aNewCoachsConfirmedAddressBecomesTheBusinessEmail() {
-        BusinessEmails b = newCoach().add("lessons@dana.com", link(HASH, NOW));
-        BusinessEmails next = b.confirm(HASH, NOW.plus(Duration.ofDays(2)));
+        BusinessEmails emails = newCoach().add("lessons@dana.com", link(HASH, NOW));
+        BusinessEmails next = emails.confirm(HASH, NOW.plus(Duration.ofDays(2)));
 
         assertThat(next.current()).isEqualTo("lessons@dana.com");
         assertThat(next.pending()).isEmpty();
@@ -128,9 +128,9 @@ class BusinessEmailsTest {
 
     @Test
     void onTheProfileTheConfirmedAddressTakesOverAndTheOldOneStaysOnTheList() {
-        BusinessEmails b = new BusinessEmails(LOGIN, "old@dana.com", List.of("old@dana.com"), Map.of())
+        BusinessEmails emails = new BusinessEmails(LOGIN, "old@dana.com", List.of("old@dana.com"), Map.of())
                 .add("new@dana.com", link(HASH, NOW));
-        BusinessEmails next = b.confirm(HASH, NOW.plusSeconds(10));
+        BusinessEmails next = emails.confirm(HASH, NOW.plusSeconds(10));
 
         assertThat(next.current()).isEqualTo("new@dana.com");
         assertThat(next.confirmed()).containsExactly("old@dana.com", "new@dana.com");
@@ -138,52 +138,52 @@ class BusinessEmailsTest {
 
     @Test
     void anExpiredUsedOrUnknownLinkIsRefused() {
-        BusinessEmails b = newCoach().add("lessons@dana.com", link(HASH, NOW));
-        assertThatThrownBy(() -> b.confirm(HASH, NOW.plus(Duration.ofDays(3))))
+        BusinessEmails emails = newCoach().add("lessons@dana.com", link(HASH, NOW));
+        assertThatThrownBy(() -> emails.confirm(HASH, NOW.plus(Duration.ofDays(3))))
                 .isInstanceOf(DomainException.class)
                 .hasMessage(BusinessEmails.LINK_DOESNT_WORK);
-        assertThatThrownBy(() -> b.confirm(LinkToken.hash("someone else's"), NOW))
+        assertThatThrownBy(() -> emails.confirm(LinkToken.hash("someone else's"), NOW))
                 .isInstanceOf(DomainException.class)
                 .hasMessage(BusinessEmails.LINK_DOESNT_WORK);
-        BusinessEmails used = b.confirm(HASH, NOW);
+        BusinessEmails used = emails.confirm(HASH, NOW);
         assertThatThrownBy(() -> used.confirm(HASH, NOW)).hasMessage(BusinessEmails.LINK_DOESNT_WORK);
     }
 
     @Test
     void findLooksALinkUpWithoutUsingIt() {
-        BusinessEmails b = newCoach().add("lessons@dana.com", link(HASH, NOW));
-        assertThat(b.find(HASH, NOW)).contains("lessons@dana.com");
-        assertThat(b.find(HASH, NOW)).contains("lessons@dana.com");
-        assertThat(b.find(HASH, NOW.plus(Duration.ofDays(4)))).isEmpty();
-        assertThat(b.find(null, NOW)).isEmpty();
+        BusinessEmails emails = newCoach().add("lessons@dana.com", link(HASH, NOW));
+        assertThat(emails.find(HASH, NOW)).contains("lessons@dana.com");
+        assertThat(emails.find(HASH, NOW)).contains("lessons@dana.com");
+        assertThat(emails.find(HASH, NOW.plus(Duration.ofDays(4)))).isEmpty();
+        assertThat(emails.find(null, NOW)).isEmpty();
     }
 
     // ---- choose ----
 
     @Test
     void anyConfirmedAddressOrTheLoginEmailCanBeChosen() {
-        BusinessEmails b = new BusinessEmails(LOGIN, "club@dana.com", List.of("club@dana.com"), Map.of());
-        assertThat(b.choose("DANA@gmail.com").current()).isEqualTo(LOGIN);
-        assertThat(b.choose(LOGIN).choose("club@dana.com").current()).isEqualTo("club@dana.com");
+        BusinessEmails emails = new BusinessEmails(LOGIN, "club@dana.com", List.of("club@dana.com"), Map.of());
+        assertThat(emails.choose("DANA@gmail.com").current()).isEqualTo(LOGIN);
+        assertThat(emails.choose(LOGIN).choose("club@dana.com").current()).isEqualTo("club@dana.com");
     }
 
     @Test
     void anAddressWaitingForItsLinkCantBeChosen() {
-        BusinessEmails b = confirmedLogin().add("lessons@dana.com", link(HASH, NOW));
-        assertThatThrownBy(() -> b.choose("lessons@dana.com"))
+        BusinessEmails emails = confirmedLogin().add("lessons@dana.com", link(HASH, NOW));
+        assertThatThrownBy(() -> emails.choose("lessons@dana.com"))
                 .isInstanceOf(DomainException.class)
                 .hasMessageContaining("confirm")
                 .extracting("field").isEqualTo("address");
-        assertThatThrownBy(() -> b.choose("stranger@x.com")).isInstanceOf(DomainException.class);
+        assertThatThrownBy(() -> emails.choose("stranger@x.com")).isInstanceOf(DomainException.class);
     }
 
     // ---- remove ----
 
     @Test
     void aWaitingOrSpareConfirmedAddressCanBeRemoved() {
-        BusinessEmails b = new BusinessEmails(LOGIN, LOGIN, List.of("spare@dana.com"), Map.of())
+        BusinessEmails emails = new BusinessEmails(LOGIN, LOGIN, List.of("spare@dana.com"), Map.of())
                 .add("lessons@dana.com", link(HASH, NOW));
-        BusinessEmails next = b.remove("Lessons@dana.com").remove("spare@dana.com");
+        BusinessEmails next = emails.remove("Lessons@dana.com").remove("spare@dana.com");
         assertThat(next.pending()).isEmpty();
         assertThat(next.confirmed()).isEmpty();
         assertThat(next.find(HASH, NOW)).isEmpty(); // removing the address kills its link
@@ -191,10 +191,11 @@ class BusinessEmailsTest {
 
     @Test
     void theCurrentAddressAndTheLoginEmailStay() {
-        BusinessEmails b = new BusinessEmails(LOGIN, "club@dana.com", List.of("club@dana.com"), Map.of());
-        assertThatThrownBy(() -> b.remove("club@dana.com")).isInstanceOf(DomainException.class).hasMessageContaining("Choose another");
-        assertThatThrownBy(() -> b.remove(LOGIN)).isInstanceOf(DomainException.class).hasMessageContaining("login email");
-        assertThatThrownBy(() -> b.remove("never@x.com")).isInstanceOf(DomainException.class);
+        BusinessEmails emails = new BusinessEmails(LOGIN, "club@dana.com", List.of("club@dana.com"), Map.of());
+        assertThatThrownBy(() -> emails.remove("club@dana.com")).isInstanceOf(DomainException.class)
+                .hasMessageContaining("Choose another");
+        assertThatThrownBy(() -> emails.remove(LOGIN)).isInstanceOf(DomainException.class).hasMessageContaining("login email");
+        assertThatThrownBy(() -> emails.remove("never@x.com")).isInstanceOf(DomainException.class);
     }
 
     // ---- order ----
@@ -204,8 +205,8 @@ class BusinessEmailsTest {
         Map<String, Link> pending = new LinkedHashMap<>();
         pending.put("b@dana.com", link(HASH, NOW.plusSeconds(60)));
         pending.put("a@dana.com", link(HASH, NOW));
-        BusinessEmails b = new BusinessEmails(LOGIN, null, List.of(), pending);
-        assertThat(b.newestPending()).contains("b@dana.com");
+        BusinessEmails emails = new BusinessEmails(LOGIN, null, List.of(), pending);
+        assertThat(emails.newestPending()).contains("b@dana.com");
         assertThat(newCoach().newestPending()).isEmpty();
     }
 }

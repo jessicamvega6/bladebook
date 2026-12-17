@@ -24,28 +24,32 @@ export interface CancelPlan {
 }
 
 export const dDow = (date: string) => `${DAYS[dayOfWeek(date)]}, ${shortDate(date)}`;
-export const calRange = (a: string, b: string) => (a === b ? dDow(a) : `${dDow(a)} – ${dDow(b)}`);
-const keyOf = (date: string, l: LessonDto) => `${date}#${l.startTime}`;
-const fullNames = (l: LessonDto) => l.skaters.map((s) => s.fullName).join(' & ') || 'Booked';
+export const calRange = (first: string, last: string) => (first === last ? dDow(first) : `${dDow(first)} – ${dDow(last)}`);
+const keyOf = (date: string, lesson: LessonDto) => `${date}#${lesson.startTime}`;
+const fullNames = (lesson: LessonDto) => lesson.skaters.map((skater) => skater.fullName).join(' & ') || 'Booked';
 
 /** The families with a lesson cancelled, by family: each gets one email. */
 export function familiesIn(plan: CancelPlan): string[] {
   const out = new Map<string, string>();
   for (const { l } of plan.lessons) {
-    for (const s of l.skaters) out.set(s.familyId ?? s.studentId, s.familyName ?? s.fullName);
+    for (const skater of l.skaters) out.set(skater.familyId ?? skater.studentId, skater.familyName ?? skater.fullName);
   }
   return [...out.values()];
 }
 
 /** What the coach is told afterwards, from what the server actually did. */
-export function doneMessage(r: CancelResult): string {
-  const left = r.skipped ? ` ${plural(r.skipped, 'lesson')} had already started or gone, so ${r.skipped === 1 ? 'it was' : 'they were'} left alone.` : '';
-  return `${plural(r.cancelled, 'lesson')} cancelled${r.held ? `, ${r.held} held closed` : ''}${r.openHeld ? `, ${plural(r.openHeld, 'open time')} closed` : ''}. `
-    + `${plural(r.families, 'family', 'families')} will be emailed.${left}`;
+export function doneMessage(result: CancelResult): string {
+  const left = result.skipped
+    ? ` ${plural(result.skipped, 'lesson')} had already started or gone, so ${result.skipped === 1 ? 'it was' : 'they were'} left alone.`
+    : '';
+  return `${plural(result.cancelled, 'lesson')} cancelled${result.held ? `, ${result.held} held closed` : ''}`
+    + `${result.openHeld ? `, ${plural(result.openHeld, 'open time')} closed` : ''}. `
+    + `${plural(result.families, 'family', 'families')} will be emailed.${left}`;
 }
 
 export function CancelPreview({ plan, api, onBack, onDone, onError }: {
-  plan: CancelPlan; api: ScheduleApi; onBack: () => void; onDone: (r: CancelResult) => void; onError: (e: unknown) => void;
+  plan: CancelPlan; api: ScheduleApi; onBack: () => void; onDone: (result: CancelResult) => void;
+  onError: (error: unknown) => void;
 }) {
   const [hold, setHold] = useState<Record<string, boolean>>({});
   const [sending, setSending] = useState(false);
@@ -54,7 +58,7 @@ export function CancelPreview({ plan, api, onBack, onDone, onError }: {
   const weekAll = plan.scope === 'WEEK';
   // A day or the rest of the week is time off named "Cancelled": no release-or-hold question (owner, 2026-11-18, I24).
   const timeOff = plan.scope !== 'LESSON';
-  const back = <a className="link" href="#" onClick={(e) => { e.preventDefault(); onBack(); }}><Icon name="arrowL" size={14} /> {plan.backLabel}</a>;
+  const back = <a className="link" href="#" onClick={(event) => { event.preventDefault(); onBack(); }}><Icon name="arrowL" size={14} /> {plan.backLabel}</a>;
 
   if (!plan.lessons.length && !(timeOff && plan.open.length)) {
     return (
@@ -63,10 +67,10 @@ export function CancelPreview({ plan, api, onBack, onDone, onError }: {
     );
   }
   const fams = familiesIn(plan);
-  const isHeld = (date: string, l: LessonDto) => !timeOff && !!hold[keyOf(date, l)];
+  const isHeld = (date: string, lesson: LessonDto) => !timeOff && !!hold[keyOf(date, lesson)];
   const held = plan.lessons.filter(({ date, l }) => isHeld(date, l)).length;
   const open = timeOff ? plan.open : [];
-  const dates = [...plan.lessons.map((x) => x.date), ...open.map((x) => x.date)].sort();
+  const dates = [...plan.lessons.map((pick) => pick.date), ...open.map((pick) => pick.date)].sort();
   const span = calRange(dates[0]!, dates[dates.length - 1]!);
   const what = weekAll ? `the rest of the week, ${span}` : span;
   const count = [plan.lessons.length ? plural(plan.lessons.length, 'lesson') : '', open.length ? plural(open.length, 'open time') : '']
@@ -77,14 +81,14 @@ export function CancelPreview({ plan, api, onBack, onDone, onError }: {
     setSending(true);
     setFailed('');
     try {
-      const r = await api.cancel(plan.scope === 'WEEK' ? { scope: 'WEEK', weekStart: plan.weekStart! }
+      const result = await api.cancel(plan.scope === 'WEEK' ? { scope: 'WEEK', weekStart: plan.weekStart! }
         // A day's picks only name the date that becomes time off: its booked lessons, or its open times when none is booked.
         : plan.scope === 'DAY' ? { scope: 'DAY', picks: [...plan.lessons, ...plan.open].map(({ date, l }) => ({ date, startTime: l.startTime })) }
           : { scope: 'LESSON', picks: plan.lessons.map(({ date, l }) => ({ date, startTime: l.startTime, after: hold[keyOf(date, l)] ? 'HOLD' : 'RELEASE' })) });
-      onDone(r);
-    } catch (e) {
-      if (e instanceof ApiError && e.status === 409) setFailed(e.message);
-      else onError(e);
+      onDone(result);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) setFailed(error.message);
+      else onError(error);
     } finally {
       setSending(false);
     }
@@ -112,7 +116,8 @@ export function CancelPreview({ plan, api, onBack, onDone, onError }: {
               <Row key={keyOf(date, l)} lead={<Avatar name={fullNames(l)} size="sm" />} title={fullNames(l)}
                 sub={`${dDow(date)} · ${formatTime(l.startTime)} · ${l.durationMinutes} min`}
                 side={timeOff ? offBadge : <Seg label={`After cancelling ${fullNames(l)}’s lesson`} options={['Release for rebooking', 'Hold — keep closed']}
-                  selected={hold[keyOf(date, l)] ? 1 : 0} onSelect={(i) => setHold({ ...hold, [keyOf(date, l)]: i === 1 })} />} />
+                  selected={hold[keyOf(date, l)] ? 1 : 0}
+                  onSelect={(choice) => setHold({ ...hold, [keyOf(date, l)]: choice === 1 })} />} />
             ))}
             <div className="card__note"><Icon name="alert" size={14} /> {timeOff
               ? 'You can’t undo a cancellation. You can rename or delete the time off later from your schedule; deleting it reopens the times, but these lessons stay cancelled.'
