@@ -8,6 +8,7 @@
  * payment types that coach shows, and Go to. Batch 5: each lesson's price, My bookings in Go to and "All bookings"
  * on Coming up. Payments is Phase 2. Batch 11: shared-lesson invitations to answer, and the staying family's cards.
  */
+import { useState } from 'react';
 import { Avatar, Badge, Banner, Card, Icon, Row } from '../../shared/components/harbor';
 import { repeatsText } from '../../shared/logic/booking';
 import { firstName, joinNames } from '../../shared/logic/names';
@@ -140,18 +141,17 @@ function Lessons({ lessons, multi }: { lessons: MyLesson[] | null; multi: boolea
   if (!lessons) return <Card title="Today"><Loading /></Card>;
   const now = Date.now();
   const today = lessons.filter((lesson) => lesson.date === todayIn(lesson.coachTz));
-  // Coming up starts tomorrow: today's lessons are in the Today card (owner, 2026-11-11).
+  // Coming up starts tomorrow: today's lessons are in the Today card (owner, 2026-11-11). The Today card says nothing
+  // about later lessons; those are Coming up's (Polish List, 2026-12-17).
   const next = lessons
     .filter((lesson) => lesson.date !== todayIn(lesson.coachTz) && Date.parse(lesson.startsAtUtc) > now).slice(0, 4);
-  const first = next[0];
   return (
     <>
-      <Card title="Today" sub={new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} flush>
+      <Card title="Today" sub={new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} flush className="ac-lessons">
         {today.length ? today.map((lesson) => <LessonRow key={lesson.coachId + lesson.studentId + lesson.date + lesson.startTime} l={lesson} multi={multi} showDate={false} />)
-          : <div className="pempty"><span className="pempty__icon"><Icon name="calendar" size={22} /></span><b>No lessons today</b>
-              <span className="muted">{first ? `Next: ${firstName(first.studentName)}, ${dateOf(first.date)} at ${formatTime(first.startTime)}` : 'Nothing booked yet.'}</span></div>}
+          : <div className="pempty"><span className="pempty__icon"><Icon name="calendar" size={22} /></span><b>No lessons today</b></div>}
       </Card>
-      <Card title="Coming up" flush action={<a className="link" href="#/bookings">All bookings</a>}>
+      <Card title="Coming up" flush className="ac-lessons" action={<a className="link" href="#/bookings">All bookings</a>}>
         {next.length ? next.map((lesson) => <LessonRow key={lesson.coachId + lesson.studentId + lesson.date + lesson.startTime} l={lesson} multi={multi} showDate />)
           : <div className="pempty"><b>Nothing booked</b><span className="muted"><a className="link" href="#/book">Book a lesson</a></span></div>}
       </Card>
@@ -169,6 +169,45 @@ function GoTo() {
         <span className="quick__item is-disabled" aria-disabled="true"><span className="quick__icon"><Icon name="card" size={18} /></span><span>Payments</span><small>Phase 2</small></span>
       </div>
     </Card>
+  );
+}
+
+/** Where Home keeps the banners dismissed in this tab: this tab only, like the sign-in (ADR-023). */
+const DISMISSED_KEY = 'bladebook.family.home.dismissed';
+
+function readDismissed(): string[] {
+  try {
+    const stored: unknown = JSON.parse(window.sessionStorage.getItem(DISMISSED_KEY) ?? '[]');
+    return Array.isArray(stored) ? stored.filter((entry): entry is string => typeof entry === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * One banner per coach still to approve some skaters. Each can be dismissed for the rest of this tab's visit (Polish
+ * List, 2026-12-17); it comes back if that coach's list of waiting skaters changes, since that's news.
+ */
+function WaitingBanners({ coaches }: { coaches: Family['coaches'] }) {
+  const [dismissed, setDismissed] = useState<string[]>(readDismissed);
+  const dismiss = (bannerKey: string) => {
+    const next = [...dismissed, bannerKey];
+    setDismissed(next);
+    try { window.sessionStorage.setItem(DISMISSED_KEY, JSON.stringify(next)); } catch { /* hidden until reload only */ }
+  };
+  return (
+    <>
+      {coaches.filter((coach) => coach.waitingNames.length).map((coach) => {
+        const bannerKey = `waiting:${coach.firstName} ${coach.lastName}:${[...coach.waitingNames].sort().join(',')}`;
+        if (dismissed.includes(bannerKey)) return null;
+        return (
+          <Banner key={coach.firstName + coach.lastName} tone="warning" onDismiss={() => dismiss(bannerKey)}
+            title={`${names(coach.waitingNames)} ${coach.waitingNames.length === 1 ? 'is' : 'are'} waiting for Coach ${coach.firstName}’s approval`}>
+            You can book with Coach {coach.firstName} once they approve.
+          </Banner>
+        );
+      })}
+    </>
   );
 }
 
@@ -190,11 +229,7 @@ export function Home({ family, lessons = null, invitations = [], sharing }: {
         <h1 className="h1">{greeting}, {family.contact.firstName}</h1>
         <p className="lede">{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
       </div><div className="phead__actions"><a className="btn btn--primary" href="#/book"><Icon name="calendar" /><span>Book a lesson</span></a></div></div>
-      {family.coaches.filter((coach) => coach.waitingNames.length).map((coach) => (
-        <Banner key={coach.firstName + coach.lastName} tone="warning" title={`${names(coach.waitingNames)} ${coach.waitingNames.length === 1 ? 'is' : 'are'} waiting for Coach ${coach.firstName}’s approval`}>
-          You can book with Coach {coach.firstName} once they approve.
-        </Banner>
-      ))}
+      <WaitingBanners coaches={family.coaches} />
       <InvitationsCard invitations={invitations} />
       {sharing && lessons && <WaitingCards lessons={lessons} api={sharing.api} onChanged={sharing.onChanged} onError={sharing.onError} />}
       <div className="split split--today">

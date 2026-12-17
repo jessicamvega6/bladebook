@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
 import type { Family } from '../api';
 import { APPROVED, LESSONS, TWO_COACHES, WAITING } from '../testData';
@@ -40,6 +41,26 @@ test('once a coach approves, their chosen contact details and payment types show
   expect(screen.getByText('Approved')).toBeInTheDocument();
 });
 
+test('a waiting-for-approval banner can be dismissed for this tab, and comes back when the waiting list changes', async () => {
+  window.sessionStorage.clear();
+  const { unmount } = render(<Home family={APPROVED} />);
+  await userEvent.click(within(screen.getByText('Jack is waiting for Coach Dana’s approval').closest('.banner')!)
+    .getByRole('button', { name: 'Dismiss' }));
+  expect(screen.queryByText('Jack is waiting for Coach Dana’s approval')).not.toBeInTheDocument();
+  unmount();
+
+  // Back on Home in the same tab: still dismissed.
+  const again = render(<Home family={APPROVED} />);
+  expect(screen.queryByText('Jack is waiting for Coach Dana’s approval')).not.toBeInTheDocument();
+  again.unmount();
+
+  // Another skater now waiting for the same coach is news, so the banner shows again.
+  const more: Family = { ...APPROVED, coaches: APPROVED.coaches.map((coach) => coach.waitingNames.length ? { ...coach, waitingNames: [...coach.waitingNames, 'Ava Park'] } : coach) };
+  render(<Home family={more} />);
+  expect(screen.getByText('Jack and Ava are waiting for Coach Dana’s approval')).toBeInTheDocument();
+  window.sessionStorage.clear();
+});
+
 test('a skater a coach declined is shown with no coach', () => {
   const declined: Family = { ...APPROVED, skaters: [APPROVED.skaters[0]!, { ...APPROVED.skaters[1]!, coaches: [] }] };
   render(<Home family={declined} />);
@@ -58,7 +79,9 @@ test('an approved family can book from Home, and sees what’s coming up', () =>
     .toEqual(['#/book', '#/book']);
   const today = screen.getByRole('heading', { name: 'Today' }).closest('section')!;
   expect(today).toHaveTextContent('No lessons today');
-  expect(today).toHaveTextContent('Next: Ava, Mon, Nov 16 at 7:00 AM');
+  // Only today: the next lesson is in Coming up, not here (Polish List, 2026-12-17).
+  expect(today).not.toHaveTextContent('Next:');
+  expect(today).not.toHaveTextContent('Nov 16');
   const next = screen.getByRole('heading', { name: 'Coming up' }).closest('section')!;
   // The date sits to the right of the name, not under the time (owner, 2026-11-11).
   expect(within(next).getByText('Ava Park').closest('.row__title')).toHaveTextContent('Ava ParkMon, Nov 16');
@@ -88,6 +111,6 @@ test('a lesson today is under Today only, not Coming up; with two coaches each l
 
 test('nothing booked yet points to booking', () => {
   render(<Home family={APPROVED} lessons={[]} />);
-  expect(screen.getByText('Nothing booked yet.')).toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Today' }).closest('section')!).toHaveTextContent(/^Today.*No lessons today$/);
   expect(screen.getByRole('heading', { name: 'Coming up' }).closest('section')!).toHaveTextContent('Nothing booked');
 });

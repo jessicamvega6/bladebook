@@ -280,7 +280,7 @@ function Pickers({ kids, kid, coachId, picks, onKid, onCoach }: {
 function NoticeHelp({ page }: { page: BookingPage }) {
   return (
     <Help title={`Cancelling with Coach ${page.coachFirstName}`}>
-      Coach {page.coachFirstName} asks for {page.requiredNoticeHours} hours’ notice. Cancelling later than that may be charged.
+      Coach {page.coachFirstName} asks for {page.requiredNoticeHours} hours’ notice. Cancelling later than that may incur a charge.
     </Help>
   );
 }
@@ -466,7 +466,6 @@ function DayPage({ page, kid, coachId, picks, held, date, pickers, kept, panel, 
           <span className="legend__item"><i className="sw sw--sel" />Your pick</span>
           <span className="legend__item"><i className="sw sw--taken" />Taken</span>
           <span className="legend__item"><i className="sw bk-sw-yours" />Your family’s lesson</span>
-          <span className="legend__note">Taller = longer lesson</span>
         </div>
       </>;
 

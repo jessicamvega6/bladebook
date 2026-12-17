@@ -82,6 +82,16 @@
 .bb .ac-check--done { cursor: default; background: var(--surface-2); align-items: center; }
 .bb .ac-check--done .check__text { flex: 1; }
 /* One card per coach on Home; waiting coaches listed on the waiting home (owner, 2026-10-13). */
+.bb .ac-login .field + .field { margin-top: 18px; }
+.bb .ac-login .fine { margin: 12px 0 22px; }
+/* An add-row in a flush card (Profile's Add a skater, Add a coach): inset from the card's edges, so its rounded
+   dashed border isn't clipped at the card's bottom corners (Polish List, 2026-12-17). */
+.bb .card--flush .addrow { width: auto; margin: 12px 16px 16px; }
+/* A banner's dismiss button (Banner's onDismiss): at the right, level with the title (Polish List, 2026-12-17). */
+.bb .banner__text { flex: 1; min-width: 0; }
+.bb .banner__close { margin: -5px -8px -5px 0; color: var(--text-2); }
+/* Home's Today and Coming up cards: room under the last lesson row (Polish List, 2026-12-17). */
+.bb .ac-lessons > .card__body { padding-bottom: 10px; }
 .bb .ac-cardshead { font-size: 13px; font-weight: var(--w-bold); color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; padding: 2px 4px; }
 .bb .ac-coachcard .found--plain { padding-top: 0; }
 .bb .ac-waitlist { margin-top: 14px; background: var(--surface); }
