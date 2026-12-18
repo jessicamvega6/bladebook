@@ -301,6 +301,13 @@ Change any of these in `lib/` and its test together.
   paging alarms' state, is there only when the alarms are. Batch 32a added the API: the REST API's 4xx, 5xx,
   requests and latency (p50, p99), and `api-coach`'s and `api-client`'s errors and throttles, all metrics AWS
   already records.
+  **Trace a request** (owner, 2026-12-17): paste a request ID, or the 8 characters of a coach's *(ref …)*, into
+  the *Request ID or ref* box at the top, and the panel at the bottom lists every log line carrying it from
+  both APIs, every consumer and every job (not the TTL archiver: a TTL removal has no request ID). The box
+  starts at `none`, which finds nothing. The panel's Logs Insights query runs each time the dashboard loads and
+  is charged by the log data it reads. The same query is saved in Logs Insights as `<prefix>/Trace a request`.
+  An API's own lines carry no `requestId` yet (the request log line written outside the app), so a trace
+  shows the consumers' and jobs' lines.
 - **`auth-post-confirmation` (identity stack):** adds `Coach` or `Client` by the app client a new account
   confirmed through, never by anything the person typed (ADR-023 d10). The pool names it by the ARN its
   fixed name gives, so the function can hold both clients' IDs without a dependency loop. One permission,

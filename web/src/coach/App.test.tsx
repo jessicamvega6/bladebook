@@ -244,6 +244,7 @@ test('a signed-in coach with no profile gets step 3, and a different email leads
   expect(await screen.findByRole('heading', { name: 'How families reach you' })).toBeInTheDocument();
 
   await userEvent.type(screen.getByLabelText('Business email address'), 'lessons@dana.com');
+  await userEvent.type(screen.getByLabelText('Phone'), '(205) 555-0142');
   await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
 
   expect(await screen.findByRole('heading', { name: 'Confirm your business email' })).toBeInTheDocument();
@@ -273,6 +274,7 @@ test('step 3 saved but its email wasn’t sent: on into Today, which says so and
   render(<App />);
   await screen.findByRole('heading', { name: 'How families reach you' });
   await userEvent.type(screen.getByLabelText('Business email address'), 'lessons@dana.com');
+  await userEvent.type(screen.getByLabelText('Phone'), '(205) 555-0142');
   await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
 
   expect(await screen.findByRole('heading', { name: /, Dana$/ })).toBeInTheDocument();
@@ -296,6 +298,7 @@ test('step 3 sent again after its answer was lost (“already set up”) carries
   render(<App />);
   await screen.findByRole('heading', { name: 'How families reach you' });
   await userEvent.type(screen.getByLabelText('Business email address'), 'lessons@dana.com');
+  await userEvent.type(screen.getByLabelText('Phone'), '(205) 555-0142');
   await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
   expect(await screen.findByRole('heading', { name: 'Confirm your business email' })).toBeInTheDocument();
   expect(screen.queryByText('Your account is already set up.')).not.toBeInTheDocument();
@@ -311,6 +314,8 @@ test('a field error from the API is shown on that field', async () => {
 
   render(<App />);
   await screen.findByRole('heading', { name: 'How families reach you' });
+  await userEvent.type(screen.getByLabelText('Business email address'), 'lessons@dana');
+  await userEvent.type(screen.getByLabelText('Phone'), '(205) 555-0142');
   await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
 
   expect(await screen.findByText('Enter an email address like name@example.com.')).toBeInTheDocument();

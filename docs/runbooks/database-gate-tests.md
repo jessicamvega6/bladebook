@@ -82,6 +82,7 @@ deciding what the ADR should say. Note the row, then:
 | Any **DENY** row that came back **ALLOW** | A real isolation gap. Stop and record it. |
 | **021-7a or 021-7b** allowed | The trust policy's tag conditions aren't holding. Serious: fix before anything else. |
 | **021-4v** or **022-12v** fail | A refused transaction partly wrote. Not expected from DynamoDB; run `clean` and re-run once. |
+| An **ALLOW** row on a write came back **DENY** (021-5, 021-5b, 28b-1a) | A write policy that lists its attributes is missing one the app writes. Each such list must include `requestId`, which core stamps on every put and update (Batch 32b); the infra test "every write held to a list of attributes allows requestId" checks it before deploy. |
 | An **ALLOW** row on a read came back **DENY** | The allowlist is missing an attribute the code needs (`client-read-allowlist.json`). The backend's local policy would usually have caught it first. |
 | Lots of **NOSESSION** | The gate role or the tenant roles changed moments ago. Wait a minute and run again. |
 
@@ -96,7 +97,8 @@ and ADR-022 decision 9 if a row's answer changed.
 
 **ADR-021 decision 7** (as coach A's `coach-tenant` session): 1a–1b own profile and partition allowed; 2a–2e coach B
 refused for every action; 3a–3b GSI3 locked to the coach; 4 a transaction across two coaches refused whole, 4v nothing
-of it written; 5 own item plus a `CODE#` claim allowed; 6a–6e `CLIENT#` writes, GSI1, GSI2, GSI4 and `Scan` refused;
+of it written; 5 own item plus a `CODE#` claim allowed, each carrying `requestId` as the app writes it, 5b renaming the claim with
+`requestId` allowed, 5c a `CODE#` item with a profile field refused; 6a–6e `CLIENT#` writes, GSI1, GSI2, GSI4 and `Scan` refused;
 7a–7b a session without the `coachId` tag, or with an extra tag key, refused; 8 the gate role's own credentials refused.
 
 **ADR-022 decision 9** (as family A's `client-tenant` sessions): 1–2 own partition and GSI1 allowed, family B's

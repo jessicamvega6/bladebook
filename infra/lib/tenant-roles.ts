@@ -38,6 +38,15 @@ export const SUPPORT_TICKET_ATTRIBUTES: readonly string[] = (JSON.parse(readFile
 
 const ITEM_WRITES = ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:ConditionCheckItem'];
 
+/**
+ * The correlation ID core's RequestIdStamp writes on every item the APIs put or update (Batch 32b). Any write held to a
+ * list of attributes must allow it, or AWS refuses the stamped write. Write lists only: no read list gains it.
+ */
+export const REQUEST_ID_ATTRIBUTE = 'requestId';
+
+/** What a coach may write on a `CODE#` item: its fields, and the stamped correlation ID (fixed 2026-12-17). */
+export const CODE_WRITE_ATTRIBUTES: readonly string[] = [...CODE_ATTRIBUTES, REQUEST_ID_ATTRIBUTE];
+
 export interface TenantRolesProps {
   readonly table: dynamodb.ITable;
   /** BladeBook Support's own table (Batch 28c): `support-ticket-writer` may write there and nowhere else. */
@@ -98,7 +107,7 @@ export class TenantRoles extends Construct {
           actions: ITEM_WRITES,
           resources: [table],
           conditions: {
-            'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['CODE#*'], 'dynamodb:Attributes': [...CODE_ATTRIBUTES] },
+            'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['CODE#*'], 'dynamodb:Attributes': [...CODE_WRITE_ATTRIBUTES] },
             StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
           },
         }),

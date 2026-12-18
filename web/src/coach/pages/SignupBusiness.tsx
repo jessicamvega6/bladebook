@@ -72,6 +72,12 @@ export function SignupBusiness({ api, loginEmail, addedSide, onDone }: {
   // Names are asked for at step 1, which Cognito owns; until it exists they're editable here.
   const needNames = !names.firstName || !names.lastName || errors.firstName || errors.lastName;
 
+  // The button stays off until every box the server requires has something in it; the server still checks the format.
+  const filledIn = (text: string | null) => !!text?.trim();
+  const handlesFilled = types.every((paymentType) => paymentType.type === 'CASH' || !paymentType.on || filledIn(paymentType.handle));
+  const requiredFilled = filledIn(firstName) && filledIn(lastName) && (useLogin || filledIn(businessEmail))
+    && filledIn(phone) && handlesFilled;
+
   return (
     <WizardShell step={2} aside={
       <Help title="Why a business email?">
@@ -120,7 +126,8 @@ export function SignupBusiness({ api, loginEmail, addedSide, onDone }: {
             <div className="hint">Chosen once. Every lesson is priced in it.</div>
           </div>
           <TextArea label="How families pay you" value={instructions} onChange={setInstructions} error={errors.paymentInstructions}
-            hint="Included in payment reminders. BladeBook doesn’t take payments itself." />
+            intro="The below text is included in payment reminder emails."
+            hint="BladeBook doesn’t take payments itself." />
           <div className="fieldset">
             <div className="label">Payment types <span className="label__opt">Optional</span></div>
             <PaymentTypeRows value={types} onChange={setTypes} kept={new Set()} errors={payErrors(errors)} />
@@ -129,7 +136,7 @@ export function SignupBusiness({ api, loginEmail, addedSide, onDone }: {
           <Banner tone="warning" title="Check your handles before you save">
             BladeBook doesn’t verify payment handles and isn’t responsible for payments sent to an incorrect one.
           </Banner>
-          <Button type="submit" block lg disabled={busy}>{useLogin ? 'Finish setup' : 'Save and continue'}</Button>
+          <Button type="submit" block lg disabled={busy || !requiredFilled}>{useLogin ? 'Finish setup' : 'Save and continue'}</Button>
         </form>
       </Card>
     </WizardShell>

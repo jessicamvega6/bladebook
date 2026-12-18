@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { SUPPORT_TICKET_ATTRIBUTES } from '../lib/tenant-roles.ts';
+import { CODE_ATTRIBUTES, CODE_WRITE_ATTRIBUTES, REQUEST_ID_ATTRIBUTE, SUPPORT_TICKET_ATTRIBUTES } from '../lib/tenant-roles.ts';
 import { readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 import { Match } from 'aws-cdk-lib/assertions';
@@ -566,6 +566,27 @@ describe('the database gate (ADR-MASTER §16, ADR-022)', () => {
     assert.ok(!JSON.stringify(own!.Resource).match(/GSI[124]/));
     assert.ok(!actions(code!).includes('dynamodb:GetItem'), 'no reads of CODE# items');
     assert.equal(code!.Condition!.StringEqualsIfExists!['dynamodb:ReturnValues'], 'NONE');
+    // The code's fields and the stamped correlation ID: without it every CODE# write was refused (dev, 2026-12-17).
+    assert.deepEqual(code!.Condition!['ForAllValues:StringLike']!['dynamodb:Attributes'], [...CODE_WRITE_ATTRIBUTES]);
+    assert.ok(CODE_WRITE_ATTRIBUTES.includes(REQUEST_ID_ATTRIBUTE));
+    assert.ok(!CODE_ATTRIBUTES.includes(REQUEST_ID_ATTRIBUTE), 'requestId is written, never read by a family');
+  });
+
+  test('every write held to a list of attributes allows requestId, which core stamps on each put and update (Batch 32b)', () => {
+    const writes = ['dynamodb:PutItem', 'dynamodb:UpdateItem'];
+    const statements = [
+      ...Object.values(roles).flatMap((role) => ((role.Properties.Policies ?? []) as { PolicyDocument: { Statement: Statement[] } }[])
+        .flatMap((policy) => policy.PolicyDocument.Statement)),
+      ...Object.values(policies).flatMap((policy) => policy.Properties.PolicyDocument.Statement as Statement[]),
+    ];
+    const limited = statements.filter((statement) => actions(statement).some((action) => writes.includes(action))
+      && Object.values(statement.Condition ?? {}).some((operator) => operator['dynamodb:Attributes'] !== undefined));
+    // coach-tenant's CODE# write, support-ticket-writer and consumer-invite: a new one must be added here on purpose.
+    assert.equal(limited.length, 3, JSON.stringify(limited.map((statement) => statement.Sid ?? statement.Action)));
+    for (const statement of limited) {
+      const allowed = Object.values(statement.Condition!).flatMap((operator) => (operator['dynamodb:Attributes'] ?? []) as string[]);
+      assert.ok(allowed.includes(REQUEST_ID_ATTRIBUTE), `${JSON.stringify(statement.Sid ?? statement.Action)} must allow requestId`);
+    }
   });
 
   test('client-tenant: reads of the coach\'s partition need an ACTIVE link, a projection and the allowlist', () => {
@@ -1090,6 +1111,21 @@ describe('the alarms (ADR-MASTER §16, §19; I25, I26)', () => {
     for (const title of ['API errors (one REST API, both websites)', 'API requests', 'API latency', 'Errors and throttles by API']) {
       assert.ok(board.includes(title), `the dashboard has no "${title}" panel`);
     }
+  });
+  test('the dashboard traces a request: a request ID box, a panel over the APIs\', consumers\' and jobs\' logs, and a saved query (owner, 2026-12-17)', () => {
+    const board = Object.values(dev.app.findResources('AWS::CloudWatch::Dashboard'))[0]!.Properties.DashboardBody;
+    const text = JSON.stringify(board);
+    assert.ok(text.includes('Trace a request'), 'the dashboard has no "Trace a request" panel');
+    assert.ok(text.includes('requestId like \\\\\\"REQUEST_ID\\\\\\"'), 'the panel\'s query filters on the placeholder');
+    for (const name of ['api-coach', 'api-client', 'consumer-schedule-change', 'consumer-change-notifier', 'sched-lesson-roller']) {
+      assert.ok(text.includes(`/aws/lambda/bladebook-dev-${name}`), `the panel doesn't read ${name}'s logs`);
+    }
+    assert.ok(!text.includes('consumer-ttl-archiver'), 'the TTL archiver carries no request ID');
+    for (const piece of ['\\"type\\":\\"pattern\\"', '\\"inputType\\":\\"input\\"', '\\"pattern\\":\\"REQUEST_ID\\"', '\\"defaultValue\\":\\"none\\"']) {
+      assert.ok(text.includes(piece), `the request ID box is missing ${piece}`);
+    }
+    dev.app.hasResourceProperties('AWS::Logs::QueryDefinition', { Name: 'bladebook-dev/Trace a request' });
+    prod.app.hasResourceProperties('AWS::Logs::QueryDefinition', { Name: 'bladebook-prod/Trace a request' });
   });
   test('the API\'s 5xx pages: 5 or more in each of 2 running 5-minute periods, missing data not breaching (Batch 32a)', () => {
     prod.app.hasResourceProperties('AWS::CloudWatch::Alarm', {
