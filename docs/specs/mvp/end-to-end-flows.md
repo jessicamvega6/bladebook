@@ -30,7 +30,8 @@ against production after every approved deploy, as the canary.
   coaches are left alone.
 - **Now** is Monday 2026-12-21, 10:00 Central Time (CT). The first lesson date is **Wednesday 2026-12-23**, more than
   the 24-hour notice period away. In a real run, the dates are worked out from the day it runs.
-- Password for every new account: one that meets every rule (at least 8 characters).
+- Password for every new account: one that meets all five of the user pool's rules: at least 8 characters, an
+  uppercase letter, a lowercase letter, a number and a symbol (`infra/lib/identity-stack.ts`).
 
 | Who | Role | Sign-in email |
 | --- | --- | --- |
@@ -41,18 +42,24 @@ against production after every approved deploy, as the canary.
 
 ## 1. Coach sign-up, business email = login email
 
-**1.1 Step 1 creates the account**
+**1.1 Step 1 makes an unconfirmed Cognito login, and nothing in BladeBook yet**
 - **Given** nobody has signed up as `<run>-coach-login@e2e.dev.bladebook.org`
 - **When** Lena opens the coach website's `#/signup`, enters first name "Lena", last name "Holt", the login email
-  and a password, and chooses "Create account"
-- **Then** "Check your email" shows, naming the login email
-- **And** a 6-digit code is emailed to it
-*(source: Coach Sign Up, steps 1–2; ADR-023 d11)*
+  and a password that passes all five rules in the checklist under it, and chooses "Create account"
+- **Then** "Check your email" shows, with "Enter the 6-digit code we sent to" and the login email
+- **And** a 6-digit code is emailed to the login email. In dev it comes from Cognito's own sender, not BladeBook's SES
+  sender (`infra/lib/identity-stack.ts`)
+- **And** Cognito holds an unconfirmed user for that email. It isn't in the Coach group yet, and BladeBook has no coach
+  record or coach code for it
+- **And** the first and last names have gone nowhere: the tab keeps them in its session storage until step 3 sends
+  them, so steps 1–3 must run in the same browser tab
+*(source: Coach Sign Up, steps 1–2; ADR-023 d11; `web/src/coach/pages/SignIn.tsx`, `SignupAccount`)*
 
 **1.2 Step 2 verifies the login email**
 - **Given** 1.1
 - **When** Lena enters the emailed code and chooses "Verify email"
-- **Then** she is signed in, and "How families reach you" shows
+- **Then** Cognito confirms the email, and auth-post-confirmation adds her to the Coach group (ADR-023 d10)
+- **And** she is signed in, and "How families reach you" shows, because she has no coach record yet
 *(source: Coach Sign Up, step 2)*
 
 **1.3 Step 3 with "Use my login email"**
