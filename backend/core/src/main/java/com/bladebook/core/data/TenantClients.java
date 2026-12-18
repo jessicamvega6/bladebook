@@ -1,6 +1,7 @@
 package com.bladebook.core.data;
 
 import com.bladebook.core.data.local.LocalFamilyPolicy;
+import com.bladebook.core.data.local.LocalRolePolicy;
 import com.bladebook.core.data.local.LocalStream;
 import com.bladebook.core.data.local.LocalTicketWriterPolicy;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
@@ -35,7 +36,8 @@ import java.util.function.Supplier;
  * are cached per tags in the container and renewed five minutes before they expire.
  *
  * <p><b>Local mode</b> ({@link #local}) plays the family roles' policies ({@link LocalFamilyPolicy}), so a read AWS would
- * refuse fails locally too; otherwise it returns one unscoped client and refuses to start unless the endpoint is localhost, so
+ * refuse fails locally too, and the attribute lists that hold coach-side writes ({@link LocalRolePolicy}); otherwise it
+ * returns one unscoped client and refuses to start unless the endpoint is localhost, so
  * it can never point at a real table.
  */
 public final class TenantClients {
@@ -61,6 +63,8 @@ public final class TenantClients {
     }
 
     private final LocalStream local;
+    /** Local mode: {@link #local} as the coach's requests, the consumers and the jobs use it, under their write lists. */
+    private final DynamoDbClient coachSide;
     private final Sessions sessions;
     /** An event consumer's or job's: every coach's partition through the function's own role (section 2). */
     private final boolean consumer;
@@ -71,6 +75,7 @@ public final class TenantClients {
 
     private TenantClients(LocalStream local, Sessions sessions, boolean consumer) {
         this.local = local;
+        this.coachSide = local == null ? null : new LocalRolePolicy(local);
         this.sessions = sessions;
         this.consumer = consumer;
     }
@@ -140,7 +145,7 @@ public final class TenantClients {
     public DynamoDbClient clientFor(AccessContext ctx) {
         Objects.requireNonNull(ctx, "ctx");
         if (local != null) {
-            return local;
+            return coachSide;
         }
         if (consumer) {
             return sessions.own();
@@ -205,7 +210,7 @@ public final class TenantClients {
     /** The event consumers and scheduled jobs: their own execution roles, which IAM limits per function (section 2). */
     public DynamoDbClient forConsumer() {
         if (local != null) {
-            return local;
+            return coachSide;
         }
         return sessions.own();
     }

@@ -18,6 +18,7 @@ import * as pipes from 'aws-cdk-lib/aws-pipes';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 import { DynamoEventSource } from 'aws-cdk-lib/aws-lambda-event-sources';
 import type * as sqs from 'aws-cdk-lib/aws-sqs';
+import { INVITE_ATTRIBUTES } from './write-lists.ts';
 import { Construct } from 'constructs';
 import { backendCode } from './api.ts';
 import { backendFunction, deadLetterQueue } from './backend-function.ts';
@@ -133,13 +134,8 @@ const allow = (actions: string[], prefixes: string[], table: string, opts: { ind
 const COACH = 'COACH#';
 const CLIENT = 'CLIENT#';
 
-/**
- * What `consumer-invite` may write on a seat or an ended invitation: the read-only copies (ADR-MASTER §8) and its own
- * email guards (owner, 2026-11-18). No PutItem or DeleteItem.
- */
-export const INVITE_ATTRIBUTES = ['PK', 'SK', 'partnerName', 'partnerStatus', 'invitedClientId', 'GSI1PK', 'GSI1SK',
-  'choiceAnswerBy', 'freedPlace', 'inviteEmailSent', 'joinedEmailSent', 'joinedHostEmailSent', 'emailSent',
-  'requestId']; // Batch 32b: the triggering record's correlation ID
+/** What `consumer-invite` may write (write-lists.ts, from core's write-attribute-lists.json). */
+export { INVITE_ATTRIBUTES };
 
 /**
  * ADR-MASTER §2's role table, written from what each consumer's code calls (owner, 2026-11-18): the actions it uses,
@@ -186,7 +182,7 @@ export const CONSUMERS: readonly ConsumerSpec[] = [
       'share-no-longer-available'],
     dynamo: (table) => [allow(['GetItem', 'Query'], [COACH, CLIENT], table),
       allow(['Query'], [CLIENT], table, { index: 'GSI1' }),
-      allow(['UpdateItem'], [COACH], table, { attributes: INVITE_ATTRIBUTES })],
+      allow(['UpdateItem'], [COACH], table, { attributes: [...INVITE_ATTRIBUTES] })],
   },
 ];
 

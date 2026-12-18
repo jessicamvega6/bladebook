@@ -2,6 +2,7 @@ package com.bladebook.core.service;
 
 import com.bladebook.core.data.BookingRepository;
 import com.bladebook.core.data.ShareRepository;
+import com.bladebook.core.data.local.LocalRolePolicy;
 import com.bladebook.core.data.local.LocalStream;
 
 import java.time.LocalDate;
@@ -88,14 +89,16 @@ public final class LocalStreamRouter {
         markers.forEach((coachId, sks) -> sks.forEach(sk -> {
             safely("booking confirmation", () -> notifications.confirmBooking(coachId, sk));
             // Locally the API made the booking's copies in the request (InviteSyncService), so only the email is left.
-            safely("consumer-invite", () -> notifications.bookingInvitations(coachId, sk));
+            safely("consumer-invite", () -> LocalRolePolicy.asConsumerInvite(() -> notifications.bookingInvitations(coachId, sk)));
         }));
-        ends.forEach(e -> safely("consumer-invite", () -> notifications.endedFor(e.get(0), e.get(1),
-                ShareRepository.Ended.valueOf(e.get(2)))));
-        joins.forEach((coachId, sks) -> sks.forEach(sk -> safely("consumer-invite", () -> notifications.joinedFor(coachId, sk))));
+        ends.forEach(e -> safely("consumer-invite", () -> LocalRolePolicy.asConsumerInvite(() -> notifications.endedFor(e.get(0),
+                e.get(1), ShareRepository.Ended.valueOf(e.get(2))))));
+        joins.forEach((coachId, sks) -> sks.forEach(sk -> safely("consumer-invite",
+                () -> LocalRolePolicy.asConsumerInvite(() -> notifications.joinedFor(coachId, sk)))));
         seats.forEach((coachId, sks) -> sks.forEach(sk -> safely("payment reminder", () -> notifications.paymentReminder(coachId, sk))));
         for (List<String> l : lessons) {
-            safely("consumer-invite", () -> notifications.sharedLesson(l.get(0), LocalDate.parse(l.get(1)), LocalTime.parse(l.get(2))));
+            safely("consumer-invite", () -> LocalRolePolicy.asConsumerInvite(
+                    () -> notifications.sharedLesson(l.get(0), LocalDate.parse(l.get(1)), LocalTime.parse(l.get(2)))));
         }
     }
 
