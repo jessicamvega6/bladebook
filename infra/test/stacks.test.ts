@@ -1091,6 +1091,21 @@ describe('the alarms (ADR-MASTER §16, §19; I25, I26)', () => {
       assert.ok(board.includes(title), `the dashboard has no "${title}" panel`);
     }
   });
+  test('the dashboard traces a request: a request ID box, a panel over the APIs\', consumers\' and jobs\' logs, and a saved query (owner, 2026-12-17)', () => {
+    const board = Object.values(dev.app.findResources('AWS::CloudWatch::Dashboard'))[0]!.Properties.DashboardBody;
+    const text = JSON.stringify(board);
+    assert.ok(text.includes('Trace a request'), 'the dashboard has no "Trace a request" panel');
+    assert.ok(text.includes('requestId like \\\\\\"REQUEST_ID\\\\\\"'), 'the panel\'s query filters on the placeholder');
+    for (const name of ['api-coach', 'api-client', 'consumer-schedule-change', 'consumer-change-notifier', 'sched-lesson-roller']) {
+      assert.ok(text.includes(`/aws/lambda/bladebook-dev-${name}`), `the panel doesn't read ${name}'s logs`);
+    }
+    assert.ok(!text.includes('consumer-ttl-archiver'), 'the TTL archiver carries no request ID');
+    for (const piece of ['\\"type\\":\\"pattern\\"', '\\"inputType\\":\\"input\\"', '\\"pattern\\":\\"REQUEST_ID\\"', '\\"defaultValue\\":\\"none\\"']) {
+      assert.ok(text.includes(piece), `the request ID box is missing ${piece}`);
+    }
+    dev.app.hasResourceProperties('AWS::Logs::QueryDefinition', { Name: 'bladebook-dev/Trace a request' });
+    prod.app.hasResourceProperties('AWS::Logs::QueryDefinition', { Name: 'bladebook-prod/Trace a request' });
+  });
   test('the API\'s 5xx pages: 5 or more in each of 2 running 5-minute periods, missing data not breaching (Batch 32a)', () => {
     prod.app.hasResourceProperties('AWS::CloudWatch::Alarm', {
       AlarmName: 'bladebook-prod-api-5xx',
