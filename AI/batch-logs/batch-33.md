@@ -103,8 +103,15 @@ From the plan's row 33 and `FeatureDecriptions/Coach Who Is Also a Parent.md` (e
     the website's group once its last step is done, as the trigger does.
   - Tests: web 427 pass (11 new: on each website the question, No, Yes, Yes with the code, and an account in neither
     group; the family log-in's code step and Back to log in), `tsc` clean, build passes.
-- **Next:** step 7's last tests, every API route with a token holding both groups; then deploy to dev and try both
-  directions with the test accounts.
+- **Built, step 7, 2026-12-17:** tokens holding both groups, on both APIs.
+  - `CoachTokenRulesTest`, `FamilyTokenRulesTest`: `Coach` and `Client` together pass through the website's own app
+    client and are refused through the other's.
+  - Each API's `LiveSessionFilterTest`, walking every route it serves: a token holding both groups through its own
+    app client is never turned away (no 401, no group refusal); through the other website's app client it is on every
+    route; and a token holding only the other group (the account asked the question, before Yes) is refused on every
+    route, which also proves the first check can see a refusal.
+  - Backend: 1,353 tests pass across all modules.
+- **Next:** deploy to dev and try both directions with the test accounts, one with two-step sign-in on.
 
 ### How to measure (dev)
 

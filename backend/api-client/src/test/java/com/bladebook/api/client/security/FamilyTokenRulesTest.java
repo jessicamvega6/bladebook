@@ -41,6 +41,17 @@ class FamilyTokenRulesTest {
     }
 
     @Test
+    void anAccountInBothGroupsPassesHereOnlyThroughTheFamilyAppClient() {
+        // Batch 33: a coach who is also a parent holds Coach and Client. The group lets them in here; the app client
+        // still decides which website the token is for.
+        Map<String, Object> claims = familyToken();
+        claims.put("cognito:groups", List.of("Coach", "Client"));
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.OK);
+        claims.put("aud", "coach-app");
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.FORBIDDEN);
+    }
+
+    @Test
     void aTokenFromTheCoachAppClientIsForbidden() {
         Map<String, Object> claims = familyToken();
         claims.put("aud", "coach-app");
