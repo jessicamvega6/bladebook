@@ -7,14 +7,15 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiError } from '../shared/api/client';
-import { familyAuth } from '../shared/auth';
+import { emailFromToken, familyAuth, groupsFromToken } from '../shared/auth';
 import { Banner } from '../shared/components/harbor';
 import { familyApi, type Family, type Invitation, type MyLesson } from './api';
-import { FamilyShell } from './components/Shells';
+import { AuthShell, FamilyShell } from './components/Shells';
+import { OtherSide } from '../shared/components/OtherSide';
 import { Book } from './pages/Book';
 import { Bookings, SeriesChange } from './pages/Bookings';
 import { Home } from './pages/Home';
-import { FamilySupport, Forgot, Login } from './pages/Login';
+import { FAMILY_CODE_HELP, FamilySupport, Forgot, Login } from './pages/Login';
 import { isSupportRoute, SUPPORT_SENT } from '../shared/components/Support';
 import { Profile } from './pages/Profile';
 import { InvitePage } from './pages/Sharing';
@@ -24,6 +25,8 @@ import { Loading } from '../shared/components/Loading';
 type Load =
   | { state: 'loading' }
   | { state: 'no-account' }
+  // A coach's account, asked whether they're also signing up as a skater (Batch 33); `reason` is the API's 403.
+  | { state: 'other-side'; reason: string }
   | { state: 'ready'; family: Family }
   | { state: 'error'; message: string };
 
@@ -65,6 +68,8 @@ export function App() {
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   // Sign-up stays on screen while its new token arrives, so nothing typed is lost.
   const [signingUp, setSigningUp] = useState(false);
+  // A coach who said Yes (Batch 33): sign-up opens with a note that they can now sign up as a family.
+  const [addedSide, setAddedSide] = useState(false);
   const route = useHashRoute();
   const api = useMemo(() => (token ? familyApi(auth.tokens) : null), [token]);
   const [lessons, setLessons] = useState<MyLesson[] | null>(null);
@@ -77,6 +82,7 @@ export function App() {
       setToken(null);
       setVerifyEmail('');
       setSigningUp(false);
+      setAddedSide(false);
       setNotice(message);
       setNoticeOk(false);
       go('#/login');
@@ -103,12 +109,14 @@ export function App() {
           setLoad({ state: 'no-account' });
           setSigningUp(true);
         } else if (error instanceof ApiError && error.status === 403) {
-          // A coach's account (one user pool, ADR-023 d7, d9): signed out again, with the API's reason on Log in.
-          signOut(error.message);
+          // A coach's account (one user pool, ADR-023 d7, d9): asked whether they're also signing up as a skater
+          // (Batch 33). Any other account the API refuses is signed out again, with its reason on Log in.
+          if (token && groupsFromToken(token).includes('Coach')) setLoad({ state: 'other-side', reason: error.message });
+          else signOut(error.message);
         } else handleError(error);
       });
     return () => { live = false; };
-  }, [api, handleError, signOut]);
+  }, [api, token, handleError, signOut]);
 
   // Home's Today and Coming up, read again each time Home opens so a new booking shows. A waiting family has none.
   const approved = load.state === 'ready' && !load.family.waiting;
@@ -138,7 +146,7 @@ export function App() {
     page = <FamilySupport route={route} onSent={() => go(SUPPORT_SENT)} />;
   } else if (signingUp || (!token && (route === '#/signup' || verifyEmail))) {
     page = (
-      <Signup key={verifyEmail} token={token} verifyEmail={verifyEmail || undefined} onToken={(newToken) => { setSigningUp(true); setToken(newToken); }}
+      <Signup key={verifyEmail} token={token} verifyEmail={verifyEmail || undefined} addedSide={addedSide} onToken={(newToken) => { setSigningUp(true); setToken(newToken); }}
         onSignInAgain={() => signOut('Please log in again to finish signing up.')}
         onDone={(family) => { setSigningUp(false); setVerifyEmail(''); setLoad({ state: 'ready', family }); go('#/home'); }} />
     );
@@ -148,6 +156,18 @@ export function App() {
     page = (
       <Login notice={notice} noticeTone={noticeOk ? 'success' : 'info'} onVerify={(email) => { setNotice(''); setVerifyEmail(email); }}
         onSignedIn={() => { setNotice(''); void auth.idToken().then((newToken) => { setToken(newToken); go('#/home'); }); }} />
+    );
+  } else if (load.state === 'other-side') {
+    const reason = load.reason;
+    page = (
+      <OtherSide site="family" email={emailFromToken(token)} auth={auth} Shell={AuthShell} codeHelp={FAMILY_CODE_HELP}
+        onNo={() => signOut(reason)}
+        onAdded={() => {
+          // The trigger added Client; a fresh token carries it, and the API then answers NO_ACCOUNT: sign-up.
+          setAddedSide(true);
+          setLoad({ state: 'loading' });
+          void auth.refresh().then((fresh) => setToken(fresh));
+        }} />
     );
   } else if (load.state === 'loading' || load.state === 'no-account') {
     page = <div className="app"><main className="main"><Loading page /></main></div>;

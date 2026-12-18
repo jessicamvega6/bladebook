@@ -15,6 +15,7 @@ import java.io.OutputStream;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Function;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
@@ -26,8 +27,11 @@ import java.util.logging.Logger;
  * adds the group by hand ({@code docs/runbooks/stuck-account.md}; I27).
  *
  * <p>Since Batch 33 it is also the pool's post-authentication trigger (owner, 2026-11-30, option A), so it runs on every
- * sign-in, and an error or a wait past 5 seconds fails that sign-in. Until the "add the other side" note is built, a
- * sign-in is handed straight back: it reads no settings and calls nothing, which is what dev's cold-start test measures.
+ * sign-in, and an error or a wait past 5 seconds fails that sign-in. A sign-in without the "add the other side" note
+ * ({@code clientMetadata} {@code addOtherSide: "yes"}, sent only after the person answers Yes on the other website's
+ * question) is handed straight back, reading no settings and calling nothing. With the note it adds the group of the
+ * app client signed in through, by the same rule as a confirmation; it reads no groups, since adding one the account
+ * already has changes nothing (owner, 2026-11-30). The note only says to act; it never chooses the group.
  */
 public final class PostConfirmation implements RequestStreamHandler {
 
@@ -57,17 +61,44 @@ public final class PostConfirmation implements RequestStreamHandler {
         this.groups = groups;
     }
 
+    /** What a failed sign-in logs; {@code infra/lib/alarms.ts} pages on it. Keep the two the same. */
+    static final String SIGN_IN_FAILED_LINE = "post-authentication failed, the sign-in was refused";
+    /** What a failed sign-up confirmation logs: the account is confirmed with no group. Keep the two the same. */
+    static final String CONFIRMATION_FAILED_LINE = "post-confirmation failed, the account has no group";
+
     @Override
     public void handleRequest(InputStream in, OutputStream out, Context context) throws IOException {
         byte[] event = in.readAllBytes();
-        String group = handle(JSON.readTree(event));
-        LOG.info(group == null ? "not a sign-up confirmation: nothing to do" : "added to " + group);
+        JsonNode parsed = JSON.readTree(event);
+        String group;
+        try {
+            group = handle(parsed);
+        } catch (RuntimeException failure) {
+            // Each job's own line, so each pages through its own alarm (owner, 2026-11-30); Cognito still sees it fail.
+            boolean signIn = SIGN_IN.equals(parsed.path("triggerSource").asString());
+            LOG.log(Level.SEVERE, (signIn ? SIGN_IN_FAILED_LINE : CONFIRMATION_FAILED_LINE) + ": " + failure.getClass().getSimpleName(), failure);
+            throw failure;
+        }
+        LOG.info(group == null ? "nothing to do" : "added to " + group);
         out.write(event); // Cognito wants its event back
     }
 
-    /** The group added, or null if this wasn't a sign-up confirmation (a sign-in, or a confirmed password reset). */
+    static final String CONFIRM_SIGN_UP = "PostConfirmation_ConfirmSignUp";
+    static final String SIGN_IN = "PostAuthentication_Authentication";
+    /** The note's key and its one value (Batch 33); {@code web/src/shared/auth/cognito.ts} sends the same. */
+    static final String NOTE_KEY = "addOtherSide";
+    static final String NOTE_VALUE = "yes";
+
+    /**
+     * The group added, or null if there was nothing to do: a sign-in without the note, a confirmed password reset, or
+     * any other trigger.
+     */
     String handle(JsonNode event) {
-        if (!"PostConfirmation_ConfirmSignUp".equals(event.path("triggerSource").asString())) {
+        String trigger = event.path("triggerSource").asString();
+        boolean confirmation = CONFIRM_SIGN_UP.equals(trigger);
+        boolean signInWithNote = SIGN_IN.equals(trigger)
+                && NOTE_VALUE.equals(event.path("request").path("clientMetadata").path(NOTE_KEY).asString(""));
+        if (!confirmation && !signInWithNote) {
             return null; // e.g. a confirmed password reset: the account already has its group
         }
         String clientId = event.path("callerContext").path("clientId").asString();

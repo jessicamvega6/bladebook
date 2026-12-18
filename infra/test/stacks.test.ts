@@ -5,7 +5,7 @@ import { describe, test } from 'node:test';
 import { Match } from 'aws-cdk-lib/assertions';
 import { CONSUMERS, EVENT_PATTERNS, INVITE_ATTRIBUTES, PIPE_DETAIL_TYPE, PIPE_FILTER, PIPE_SOURCE } from '../lib/consumers.ts';
 import { DATA_BUCKETS, dataBucketPattern, dataDenyStatements, LOG_READS, OBJECT_READS, TABLE_READS } from '../lib/data-deny.ts';
-import { EMAIL_REFUSED_LINE, SESSION_CHECK_UNAVAILABLE_LINE, THRESHOLDS } from '../lib/alarms.ts';
+import { CONFIRMATION_FAILED_LINE, EMAIL_REFUSED_LINE, SESSION_CHECK_UNAVAILABLE_LINE, SIGN_IN_FAILED_LINE, THRESHOLDS } from '../lib/alarms.ts';
 import { templateFiles } from '../lib/email.ts';
 import { JOBS } from '../lib/jobs.ts';
 import { testAccounts } from '../lib/test-accounts.ts';
@@ -1145,7 +1145,7 @@ describe('the alarms (ADR-MASTER §16, §19; I25, I26)', () => {
     assert.deepEqual(alarmNames(prod.app), [
       'api-5xx', 'archiver-behind', 'change-notifier-queue', 'day-reminder-missed', 'drift-check-missed', 'drift-finish-failed',
       'drift-missed-cancellation', 'email-refused', 'never-linked-a-day', 'never-linked-one-family', 'pipe-failing', 'pipe-queue',
-      'post-confirmation-errors',
+      'post-authentication-errors', 'post-confirmation-errors',
       'roller-missed', 'schedule-change-queue', 'ses-bounces', 'ses-complaints', 'session-check-unavailable', 'sweep-missed',
       'unpaid-reminder-missed',
       'up-api-down', 'up-site-down',
@@ -1185,6 +1185,33 @@ describe('the alarms (ADR-MASTER §16, §19; I25, I26)', () => {
     // The line the filters look for is the one core logs.
     const sessions = readFileSync(new URL('../../backend/core/src/main/java/com/bladebook/core/auth/CognitoSessions.java', import.meta.url), 'utf8');
     assert.ok(sessions.includes(`UNAVAILABLE_LINE = "${SESSION_CHECK_UNAVAILABLE_LINE}"`), 'CognitoSessions.java no longer logs the line the alarm watches');
+  });
+  test('auth-post-confirmation\'s two jobs page apart (Batch 33; owner, 2026-11-30)', () => {
+    const alarms = Object.values(prod.app.findResources('AWS::CloudWatch::Alarm'));
+    const byName = (n: string) => alarms.find((x) => x.Properties.AlarmName === `bladebook-prod-${n}`)!;
+    const filters = Object.values(prod.app.findResources('AWS::Logs::MetricFilter'))
+      .filter((f) => f.Properties.MetricTransformations[0].MetricName === 'SignInRefused');
+    assert.equal(filters.length, 1);
+    assert.equal(filters[0]!.Properties.LogGroupName, '/aws/lambda/bladebook-prod-auth-post-confirmation');
+    assert.equal(filters[0]!.Properties.FilterPattern, `{ $.message = "${SIGN_IN_FAILED_LINE}*" }`);
+    // A failed sign-in pages at once: someone was turned away.
+    const signIn = byName('post-authentication-errors');
+    assert.equal(signIn.Properties.MetricName, 'SignInRefused');
+    assert.equal(signIn.Properties.Threshold, 1);
+    // Everything else the function gets wrong (a confirmation, or a timeout or failed start with no line) is the
+    // no-group alarm: Lambda's errors less the sign-ins already paged on.
+    const confirm = byName('post-confirmation-errors');
+    const metrics = confirm.Properties.Metrics as any[];
+    assert.match(metrics.find((m) => m.Expression).Expression, /- *FILL\(\w+, *0\)/);
+    const used = JSON.stringify(metrics);
+    assert.match(used, /"MetricName":"Errors"/);
+    assert.match(used, /"MetricName":"SignInRefused"/);
+    assert.match(used, /bladebook-prod-auth-post-confirmation/);
+    assert.equal(confirm.Properties.Threshold, 1);
+    // The lines the alarms read are the ones the function logs.
+    const fn = readFileSync(new URL('../../backend/consumers/src/main/java/com/bladebook/consumers/handler/PostConfirmation.java', import.meta.url), 'utf8');
+    assert.ok(fn.includes(`SIGN_IN_FAILED_LINE = "${SIGN_IN_FAILED_LINE}"`), 'PostConfirmation.java no longer logs the sign-in line');
+    assert.ok(fn.includes(`CONFIRMATION_FAILED_LINE = "${CONFIRMATION_FAILED_LINE}"`), 'PostConfirmation.java no longer logs the confirmation line');
   });
   test('production can\'t be built without an email domain', () => {
     assert.throws(() => build({ ...testProd, emailDomain: undefined }), /needs emailDomain/);

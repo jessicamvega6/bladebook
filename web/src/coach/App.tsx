@@ -11,14 +11,15 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError } from '../shared/api/client';
-import { coachAuth, emailFromToken, signedInAt } from '../shared/auth';
+import { coachAuth, emailFromToken, groupsFromToken, signedInAt } from '../shared/auth';
 import { Banner } from '../shared/components/harbor';
 import { CHECK_EVERY_MS, minutesLeft, signInStage } from '../shared/logic/signInClock';
 import { coachApi, financesApi, lessonsApi, paymentsApi, scheduleApi, studentApi, todayApi, type Profile, type StudentsDto } from './api';
 import { SIGNED_OUT_WRONG_PASSWORDS, StaySignedIn, forgetMfa } from './components/PasswordAgain';
-import { CoachShell } from './components/Shells';
+import { CoachShell, WizardShell } from './components/Shells';
+import { OtherSide } from '../shared/components/OtherSide';
 import { Calendar, type CalendarRoute } from './pages/Calendar';
-import { CoachSupport, Forgot, Login, SignupAccount, SignupVerify, signupEmail } from './pages/SignIn';
+import { CoachSupport, Forgot, Login, LOST_PHONE, SignupAccount, signupEmail, SignupVerify } from './pages/SignIn';
 import { isSupportRoute, SUPPORT_SENT } from '../shared/components/Support';
 import { ProfileAccount, ProfileBusinessEmail, ProfileDetails, ProfilePayments, ProfileVisibility } from './pages/Profile';
 import { ConfirmEmail } from './pages/ConfirmEmail';
@@ -38,6 +39,8 @@ import { Loading } from '../shared/components/Loading';
 type Load =
   | { state: 'loading' }
   | { state: 'no-profile'; loginEmail: string }
+  // A family's account, asked whether they're also signing up as a coach (Batch 33); `reason` is the API's 403.
+  | { state: 'other-side'; reason: string }
   | { state: 'ready'; profile: Profile }
   | { state: 'error'; message: string };
 
@@ -109,6 +112,8 @@ export function App() {
   const [studentsError, setStudentsError] = useState('');
   // A request refused with SIGN_IN_AGAIN while a page was open: Sign in again shows over it (below).
   const [refused, setRefused] = useState(false);
+  // A family who said Yes (Batch 33): the business details say the login email is already verified.
+  const [addedSide, setAddedSide] = useState(false);
   // Log in shows once the tab's sign-in is gone, so a page opened next can't find it. The last coach's profile and
   // students go with it: the next sign-in (another coach, or a family's account turned away) starts from Loading,
   // never from the page the last coach left.
@@ -117,6 +122,7 @@ export function App() {
     await auth.signOut();
     setToken(null);
     setRefused(false);
+    setAddedSide(false);
     setLoad({ state: 'loading' });
     setStudents(null);
     setStudentsError('');
@@ -172,8 +178,12 @@ export function App() {
         if (!live) return;
         if (error instanceof ApiError && error.code === 'NO_PROFILE') {
           setLoad({ state: 'no-profile', loginEmail: emailFromToken(token) });
+        } else if (error instanceof ApiError && error.status === 403 && groupsFromToken(token).includes('Client')) {
+          // A family's account (one user pool, ADR-023 d7, d9): asked whether they're also signing up as a coach
+          // (Batch 33). Only here: the rinkside page keeps the refusal below.
+          setLoad({ state: 'other-side', reason: error.message });
         } else if (error instanceof ApiError && error.status === 403) {
-          // A family's account (one user pool, ADR-023 d7, d9): signed out again, with the API's reason on Log in.
+          // Any other account the API refuses: signed out again, with the API's reason on Log in.
           void signOut().then(() => { setNotice(error.message); setNoticeOk(false); });
         } else handleError(error);
       });
@@ -222,9 +232,21 @@ export function App() {
     page = <div className="app"><main className="main"><Loading page /></main></div>;
   } else if (load.state === 'error') {
     page = <div className="app"><main className="main"><Banner tone="danger" title="Couldn’t load your account">{load.message}</Banner></main></div>;
+  } else if (load.state === 'other-side') {
+    const reason = load.reason;
+    page = (
+      <OtherSide site="coach" email={emailFromToken(token)} auth={auth} Shell={WizardShell} codeHelp={LOST_PHONE}
+        onNo={() => { void signOut().then(() => { setNotice(reason); setNoticeOk(false); }); }}
+        onAdded={() => {
+          // The trigger added Coach; a fresh token carries it, and the API then answers NO_PROFILE: step 3.
+          setAddedSide(true);
+          setLoad({ state: 'loading' });
+          void auth.refresh().then((fresh) => setToken(fresh));
+        }} />
+    );
   } else if (load.state === 'no-profile') {
     page = (
-      <SignupBusiness api={api} loginEmail={load.loginEmail} onDone={(newProfile, emailNote) => {
+      <SignupBusiness api={api} loginEmail={load.loginEmail} addedSide={addedSide} onDone={(newProfile, emailNote) => {
         setProfile(newProfile);
         if (!emailNote) { go(newProfile.codeWorks ? '#/signup/done' : '#/signup/confirm'); return; }
         // Saved, but its email wasn't sent: Today says so and offers Resend.

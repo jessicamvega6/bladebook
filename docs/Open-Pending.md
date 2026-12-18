@@ -82,6 +82,14 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
   lapses**. Nothing in the model expresses a suspended tenant. (ADR-016)
   *Added 2026-11-30:* the gate must also cover a family account adding the coach side (`FeatureDecriptions/Coach Who
   Is Also a Parent.md`, "Adding the coach side").
+  *Where the gate sits: decided by the owner, 2026-12-17.* The licence number is asked for and checked on the coach
+  profile step (sign-up's business details, the first save of the coach's `PROFILE`), in `api-coach`, not in Cognito's
+  post-authentication trigger. That one check covers both ways in: a new coach, and a family adding the coach side
+  (Batch 33), since both reach the coach API with the `Coach` group and no profile, and land on that step. A refusal
+  is a message on that page, not a failed sign-in, and the trigger stays free of database reads. Accepted: an account
+  can hold `Coach` with no profile and no licence; it has no coach code and nothing to work with, the same as a coach
+  who stopped part-way through sign-up today. Still open: price, renewal, per coach or per organisation, and what
+  happens to a coach's families when a licence lapses.
 - ~~**Open question: Coach code format and lifetime** — length, ambiguity-safe characters,
   expiry.~~ **Settled 2026-10-13 by the owner:** 8 random characters from a set with no
   look-alikes (`7K2Q-M9XT`), no part of the coach's name; never expires; the coach can rotate it
