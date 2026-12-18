@@ -306,7 +306,8 @@ export function ProfilePayments({ api, profile, onChange, onLogOut }: PageProps)
       <form onSubmit={save} noValidate>
         <Card title="Getting paid">
           <TextArea label="How families pay you" value={instructions} onChange={setInstructions} error={errors.paymentInstructions}
-            hint="Always included in payment reminders. BladeBook doesn’t take payments itself." />
+            intro="The below text is included in payment reminder emails."
+            hint="BladeBook doesn’t take payments itself." />
           <div className="fieldset">
             <div className="label">Payment types</div>
             <PaymentTypeRows value={types} onChange={setTypes} kept={kept} errors={payErrors(errors)} />
