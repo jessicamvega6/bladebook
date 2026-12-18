@@ -59,19 +59,50 @@ against production after every approved deploy, as the canary.
 - **And** she is signed in, and "How families reach you" shows.
 *(source: Coach Sign Up, step 2)*
 
-**1.3 Step 3 with "Use my login email"**
+**1.3 Step 3's page as it opens: "Use a different email" is selected**
 - **Given** 1.2
-- **When** Lena keeps "Use my login email" selected, enters phone `(205) 555-0191`, time zone Central, currency USD,
-  "How families pay you" text and Cash switched on, and chooses "Finish setup"
-- **Then** the business email box shows the login email with a "Verified" badge before she saves
-- **And** "You're all set" shows "Families will reach you at `<run>-coach-login@e2e.dev.bladebook.org`"
+- **When** "How families reach you" first shows, before Lena changes anything
+- **Then** the stepper shows Account, Verify login email, Business details and Business email, with Business details
+  current
+- **And** under the heading it says "You can change any of this later from your profile."
+- **And** there are no first and last name boxes, because the tab still holds the names from step 1
+- **And** Business email offers "Use my login email" and "Use a different email", with "Use a different email" selected
+- **And** under it is an empty "Business email address" box with the hint "We'll send a confirmation link to this
+  address."
+- **And** Phone is empty, with "Families see it only if you switch it on in your profile."; Time zone reads
+  "Central — Chicago"; Currency has USD selected, with "Chosen once. Every lesson is priced in it."
+- **And** "How families pay you" is empty, with "The below text is included in payment reminder emails." above it and
+  "BladeBook doesn't take payments itself." below it
+- **And** Payment types, marked Optional, lists Cash, Venmo, Cash App and PayPal, all switched off, with no handle
+  boxes showing
+- **And** the warning "Check your handles before you save" sits above the button
+- **And** the button reads "Save and continue" and is disabled
+- **And** beside the form, "Why a business email?" says emails go out as "Lena Holt via BladeBook" and that her login
+  email stays private unless she chooses it here
+*(source: `web/src/coach/pages/SignupBusiness.tsx`; Coach Sign Up, step 3)*
+
+**1.4 Step 3's page with "Use my login email"**
+- **Given** 1.3
+- **When** Lena chooses "Use my login email"
+- **Then** the "Business email address" box is replaced by her login email, which she can't edit, with a "Verified"
+  badge and the hint "Same as your login email, so no extra check is needed."
+- **And** the button reads "Finish setup", and stays disabled until Phone is filled in
+- **And** the rest of the page is as in 1.3
+- **And** if she chooses "Use a different email" again, the empty box and "Save and continue" come back
+*(source: `web/src/coach/pages/SignupBusiness.tsx`; Coach Sign Up, step 3)*
+
+**1.5 Step 3 saved with "Use my login email"**
+- **Given** 1.4
+- **When** Lena enters phone `(205) 555-0191`, "How families pay you" text and switches Cash on, leaves time zone
+  Central and currency USD, and chooses "Finish setup"
+- **Then** "You're all set" shows "Families will reach you at `<run>-coach-login@e2e.dev.bladebook.org`"
 - **And** her coach code card reads "Families enter this to sign up with you.", with no "Not working yet" badge
 - **And** no confirmation link is emailed
 *(source: Coach Sign Up, step 3 and "Business email": "A coach who picks 'Use my login email' … is reachable straight
 away")*
 
-**1.4 Lena builds her weekly schedule**
-- **Given** 1.3
+**1.6 Lena builds her weekly schedule**
+- **Given** 1.5
 - **When** Lena opens Schedule, adds a block "Morning freestyle" on Wednesdays 06:00–07:00 with 30-minute lessons at
   $40.00 for one skater, and saves
 - **Then** the review page shows "No booked lessons are affected", with the button "Accept & save"
@@ -89,7 +120,7 @@ away")*
 **2.2 Step 3 with "Use a different email"**
 - **Given** 2.1
 - **When** Theo chooses "Use a different email", enters `<run>-coach-biz-reply@e2e.dev.bladebook.org` with the other step 3
-  fields filled in as in 1.3, and chooses "Save and continue"
+  fields filled in as in 1.5, and chooses "Save and continue"
 - **Then** "Confirm your business email" shows, naming the business address
 - **And** it says "Families can't reach you until this is confirmed. The link works for 3 days."
 - **And** his code card shows the "Not working yet" badge and "Starts working once you confirm your business email."
@@ -284,7 +315,7 @@ away")*
    builds (ADR-027, revised 2026-11-17). Should they be deleted at the end of the run, or left for the next teardown?
    (ADR-027 d5 and Open)
 5. **The late-payment fee and the booking block at sign-up.** Step 3 is to ask about both (Late-Payment Fee.md d2;
-   Prevent Booking.md d5). The built page doesn't yet. Once Batches 38 and 39 add them, 1.3 and 2.2 must answer
+   Prevent Booking.md d5). The built page doesn't yet. Once Batches 38 and 39 add them, 1.3–1.5 and 2.2 must answer
    them. (Implementation plan, Batches 38–39)
 6. **"You're all set"'s "Start" button** is still disabled and labelled "Next batch". Until it opens the weekly
-   editor, 1.4 goes to Schedule from the dashboard. (`web/src/coach/pages/SignupDone.tsx`)
+   editor, 1.6 goes to Schedule from the dashboard. (`web/src/coach/pages/SignupDone.tsx`)
