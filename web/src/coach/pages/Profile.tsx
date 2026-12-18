@@ -4,7 +4,7 @@
  * Account (design: profile-account; Batch 18, G-4): the login email, Change password through Cognito, and Log out. The
  * texts switch waits on ADR-007 d8 (G-3).
  */
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { AuthFailure, coachAuth } from '../../shared/auth';
 import { passwordOk, PasswordRules } from '../../shared/components/auth';
 import { Badge, Banner, Button, Card, Dialog, Field, Help, Icon, Select, TextArea, Toggle } from '../../shared/components/harbor';
@@ -36,11 +36,23 @@ function ProfileHead({ tab, onLogOut }: { tab: string; onLogOut?: () => void }) 
   );
 }
 
+/** How long "Saved." stays beside Save before it goes (owner, 2026-12-17). */
+export const SAVED_SHOWN_MS = 30_000;
+
+/** "Saved." beside Save; it goes after {@link SAVED_SHOWN_MS}. Each save mounts it afresh, restarting the clock. */
+function SavedNote() {
+  const [shown, setShown] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setShown(false), SAVED_SHOWN_MS);
+    return () => clearTimeout(timer);
+  }, []);
+  return shown ? <span className="muted-sm mp-saved" role="status"><Icon name="check" size={14} />Saved.</span> : null;
+}
+
 function SaveBar({ busy, saved }: { busy: boolean; saved: boolean }) {
   return (
-    <div className="actions">
-      <div>{saved && <span className="muted-sm" role="status"><Icon name="check" size={14} /> Saved.</span>}</div>
-      <div className="actions__r"><Button type="submit" disabled={busy}>Save</Button></div>
+    <div className="actions mp-savebar">
+      <div className="actions__r">{saved && <SavedNote />}<Button type="submit" disabled={busy}>Save</Button></div>
     </div>
   );
 }

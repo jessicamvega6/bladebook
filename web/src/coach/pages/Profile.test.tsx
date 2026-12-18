@@ -1,9 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { ApiError } from '../../shared/api/client';
 import type { CoachApi, Profile } from '../api';
-import { ProfileBusinessEmail, ProfileVisibility } from './Profile';
+import { ProfileBusinessEmail, ProfileVisibility, SAVED_SHOWN_MS } from './Profile';
 
 const DANA: Profile = {
   firstName: 'Dana', lastName: 'Whitfield', initials: 'DW', loginEmail: 'dana@gmail.com',
@@ -114,4 +114,28 @@ test('picking a confirmed address and saving makes it the business email', async
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
   expect(chooseBusinessEmail).toHaveBeenCalledWith('club@dana.com');
   expect(await screen.findByText('Saved.')).toBeInTheDocument();
+});
+
+test('Saved. sits beside Save and goes after 30 seconds; saving again brings it back', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const saveVisibility = vi.fn((b: { showPhone: boolean; showEmail: boolean }) => Promise.resolve({ ...WITH, ...b }));
+    render(<ProfileVisibility api={{ saveVisibility } as unknown as CoachApi} profile={WITH} onChange={vi.fn()} />);
+    const save = screen.getByRole('button', { name: 'Save' });
+
+    await user.click(save);
+    const note = await screen.findByText('Saved.');
+    expect(note.parentElement).toBe(save.parentElement);
+
+    act(() => { vi.advanceTimersByTime(SAVED_SHOWN_MS - 1_000); });
+    expect(screen.getByText('Saved.')).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(1_000); });
+    expect(screen.queryByText('Saved.')).not.toBeInTheDocument();
+
+    await user.click(save);
+    expect(await screen.findByText('Saved.')).toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
 });

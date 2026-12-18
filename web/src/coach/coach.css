@@ -268,3 +268,7 @@
 @media (max-width: 520px) { .bb .mfa-scan { grid-template-columns: minmax(0, 1fr); justify-items: center; } }
 .bb .mfa-phone { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .bb .mfa-key .fine { margin: 0; }
+/* Profile's Save row: "Saved." sits just left of Save, on one line with its tick (owner, 2026-12-17). */
+.bb .mp-savebar { justify-content: flex-end; }
+.bb .mp-savebar .actions__r { align-items: center; }
+.bb .mp-saved { display: inline-flex; align-items: center; gap: 4px; }
