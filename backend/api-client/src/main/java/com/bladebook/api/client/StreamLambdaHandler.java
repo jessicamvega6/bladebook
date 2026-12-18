@@ -22,6 +22,9 @@ public class StreamLambdaHandler implements RequestStreamHandler {
     static {
         try {
             HANDLER = SpringBootLambdaContainerHandler.getAwsProxyHandler(ApiClientApplication.class);
+            // Its own line per request held the caller's address, the user's ID, the page's address and the browser, with
+            // no request ID; RequestIdFilter writes the request's line instead (owner, 2026-12-17; Batch 32b).
+            HANDLER.setLogFormatter(null);
         } catch (ContainerInitializationException error) {
             throw new IllegalStateException("Could not start api-client", error);
         }

@@ -309,8 +309,8 @@ Change any of these in `lib/` and its test together.
   both APIs, every consumer and every job (not the TTL archiver: a TTL removal has no request ID). The box
   starts at `none`, which finds nothing. The panel's Logs Insights query runs each time the dashboard loads and
   is charged by the log data it reads. The same query is saved in Logs Insights as `<prefix>/Trace a request`.
-  An API's own lines carry no `requestId` yet (the request log line written outside the app), so a trace
-  shows the consumers' and jobs' lines.
+  Each API writes one line per request with its `requestId` (method, route, status, time taken; owner,
+  2026-12-17), so a trace shows the API's line beside the consumers' and jobs'.
 - **`auth-post-confirmation` (identity stack):** adds `Coach` or `Client` by the app client a new account
   confirmed through, never by anything the person typed (ADR-023 d10). The pool names it by the ARN its
   fixed name gives, so the function can hold both clients' IDs without a dependency loop. One permission,
