@@ -47,19 +47,16 @@ against production after every approved deploy, as the canary.
 - **When** Lena opens the coach website's `#/signup`, enters first name "Lena", last name "Holt", the login email
   and a password that passes all five rules in the checklist under it, and chooses "Create account"
 - **Then** "Check your email" shows, with "Enter the 6-digit code we sent to" and the login email
-- **And** a 6-digit code is emailed to the login email. In dev it comes from Cognito's own sender, not BladeBook's SES
-  sender (`infra/lib/identity-stack.ts`)
+- **And** a 6-digit code is emailed to the login email. 
 - **And** Cognito holds an unconfirmed user for that email. It isn't in the Coach group yet, and BladeBook has no coach
   record or coach code for it
-- **And** the first and last names have gone nowhere: the tab keeps them in its session storage until step 3 sends
-  them, so steps 1–3 must run in the same browser tab
 *(source: Coach Sign Up, steps 1–2; ADR-023 d11; `web/src/coach/pages/SignIn.tsx`, `SignupAccount`)*
 
 **1.2 Step 2 verifies the login email**
 - **Given** 1.1
 - **When** Lena enters the emailed code and chooses "Verify email"
-- **Then** Cognito confirms the email, and auth-post-confirmation adds her to the Coach group (ADR-023 d10)
-- **And** she is signed in, and "How families reach you" shows, because she has no coach record yet
+- **Then** Cognito confirms the email, and auth-post-confirmation adds her to the Coach group 
+- **And** she is signed in, and "How families reach you" shows.
 *(source: Coach Sign Up, step 2)*
 
 **1.3 Step 3 with "Use my login email"**
