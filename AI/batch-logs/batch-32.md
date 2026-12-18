@@ -151,3 +151,17 @@ Found by surveying the code against the row. Each waits on the owner's ruling un
     BladeBook's own log calls only, so it doesn't see this line. Owner to choose whether to keep, trim or turn it off.
   - The trace query is now a panel and a saved query on the morning dashboard (PR #151).
   - Still to do in 32b: the two open items above, the forced-500 *(ref …)* check, and the repeated save on dev.
+- **Built, 32b, the API's request line (owner, 2026-12-17; option 1 of four)** (branch `feature/api-request-line`):
+  - The dev check found `api-coach`'s only line on a successful request was aws-serverless-java-container's Apache-format
+    request line: no `requestId`, and it held the caller's address, the user's Cognito `sub`, the page's full address
+    (`Referer`, query string included) and the browser (`User-Agent`). `LogDenylistTest` reads only BladeBook's own log
+    calls, so it couldn't see it. The owner chose to replace it rather than trim it, turn it off or keep it.
+  - **Off:** each `StreamLambdaHandler` calls `setLogFormatter(null)`.
+  - **In its place:** each API's `RequestIdFilter` writes one line per request as it ends, while the ID is still set:
+    `GET /api/client/coach-codes/{code} 404 in 12 ms` (`core.logging.RequestLine`). The route is the matched
+    pattern, so no ID or code from the path is logged; a request no route matched gives its path, never its query
+    string. The JSON line carries the `requestId`, so the row's check now finds the API's line as written.
+  - Tests: `RequestLineTest`; in each API, `RequestIdFilterTest` checks the line carries the ID and the route and none
+    of the address, path code, `Referer` or `User-Agent`, and that an unmatched path loses its query string.
+    1,343 backend tests pass. ADR-010 d8 amended.
+  - Still to check on dev: the trace query finding the API's line beside the consumers'.

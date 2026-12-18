@@ -224,7 +224,10 @@ Change any of these in `lib/` and its test together.
   `bladebook-dev-gate-test` role, I11; 76 of 76 on 2026-11-20). Change a policy, then re-run them. The allowlists themselves live in one file,
   `backend/core/src/main/resources/bladebook/client-read-allowlist.json`: this stack builds the role from it,
   and core.data's local mode enforces it (`LocalFamilyPolicy`), so a family read or write AWS would refuse
-  fails in the backend's tests too (17c, I30). Two details no ADR names: the trust policies also allow
+  fails in the backend's tests too (17c, I30). The coach-side writes IAM holds to a list of attributes
+  (`coach-tenant`'s `CODE#` write, `consumer-invite`'s updates) live the same way in
+  `write-attribute-lists.json`, built into the roles by `lib/write-lists.ts` and enforced locally by
+  `LocalRolePolicy`, with the lesson roller's keys-only table scan (2026-12-17). Two details no ADR names: the trust policies also allow
   `sts:SetSourceIdentity`, so each session carries the person's `sub` as its source identity; and
   `coach-tenant` may `BatchGetItem` in its own partition, as `client-tenant` may in its own.
   ADR-MASTER §16 says the policy also refuses `ReturnValuesOnConditionCheckFailure` on the client
@@ -306,8 +309,8 @@ Change any of these in `lib/` and its test together.
   both APIs, every consumer and every job (not the TTL archiver: a TTL removal has no request ID). The box
   starts at `none`, which finds nothing. The panel's Logs Insights query runs each time the dashboard loads and
   is charged by the log data it reads. The same query is saved in Logs Insights as `<prefix>/Trace a request`.
-  An API's own lines carry no `requestId` yet (the request log line written outside the app), so a trace
-  shows the consumers' and jobs' lines.
+  Each API writes one line per request with its `requestId` (method, route, status, time taken; owner,
+  2026-12-17), so a trace shows the API's line beside the consumers' and jobs'.
 - **`auth-post-confirmation` (identity stack):** adds `Coach` or `Client` by the app client a new account
   confirmed through, never by anything the person typed (ADR-023 d10). The pool names it by the ARN its
   fixed name gives, so the function can hold both clients' IDs without a dependency loop. One permission,

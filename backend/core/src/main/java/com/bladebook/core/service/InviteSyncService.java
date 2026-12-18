@@ -1,6 +1,7 @@
 package com.bladebook.core.service;
 
 import com.bladebook.core.data.ShareRepository;
+import com.bladebook.core.data.local.LocalRolePolicy;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -20,6 +21,10 @@ public final class InviteSyncService implements SeatEvents {
 
     @Override
     public void seatsChanged(String coachId, LocalDate date, LocalTime start) {
-        shares.syncLesson(coachId, date, start);
+        // consumer-invite's writes, so local mode holds them to its attribute list wherever this runs.
+        LocalRolePolicy.asConsumerInvite(() -> {
+            shares.syncLesson(coachId, date, start);
+            return null;
+        });
     }
 }
