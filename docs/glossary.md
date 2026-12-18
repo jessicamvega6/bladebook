@@ -282,6 +282,8 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **GSM-7** | GSM 03.38 7-bit alphabet | The default SMS character set: **160 characters per segment**, which is the budget every BladeBook SMS is built against (ADR-007). Its *extension table* (`[ ] { } \ ~ ^ \|` and `€`) costs two characters each. |
 | **UCS-2** | Universal Coded Character Set, 2-byte | The fallback encoding the moment a message contains *any* non-GSM-7 character. Drops the segment to **70** characters — which is why ADR-007 restricts the character set and not just the length. The usual culprits are a typographic apostrophe `’`, an em dash, or an accented name. |
 | **Segment** | *(not an acronym)* | One billable SMS unit. Longer messages are split by the carrier, billed per segment, and reassembled with no ordering guarantee. ADR-007 permits exactly one. |
+| **MX** | Mail Exchange | *Added 2026-12-17.* The DNS record naming which server receives a domain's email. `e2e.dev.bladebook.org`'s points at SES's receiving endpoint, so the end-to-end tests' email lands in an S3 bucket they can read (ADR-027, amended 2026-12-17). |
+| **IMAP** | Internet Message Access Protocol | *Added 2026-12-17.* How a program reads a mailbox. Considered for the end-to-end tests and **rejected**: its password would open the owner's whole inbox (ADR-027, amended 2026-12-17). |
 
 ---
 

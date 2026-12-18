@@ -22,9 +22,9 @@ against production after every approved deploy, as the canary.
 ## Assumed in every example
 - **Where they run:** all six run against dev, built from seed data. Only flow 6 runs against production (ADR-027,
   amended 2026-10-15), and it uses the canary's standing test accounts (section 7), never accounts made by sign-up.
-- **Email:** every address is a tagged address on the owner's test mailbox, written here as `<mailbox>+e2e-…`. The
-  mailbox itself is a deploy-time setting and never appears in the repository. Each run adds its own run id to every
-  tag, so every run signs up fresh accounts.
+- **Email:** every address is on the test receiving domain, `e2e.dev.bladebook.org` in dev. SES (Simple Email
+  Service) receives the mail and stores it in an S3 bucket, and the test reads it from there (ADR-027, amended
+  2026-12-17). Each address carries the run's id, so every run signs up fresh accounts.
 - **One chain in dev (proposed, owner to confirm; see Open questions):** flows run in order and each builds on the
   last. Flow 1's coach builds the schedule that flows 3–6 use, so the bookings are known exactly and the seed's
   coaches are left alone.
@@ -34,15 +34,15 @@ against production after every approved deploy, as the canary.
 
 | Who | Role | Sign-in email |
 | --- | --- | --- |
-| Coach Lena Holt | Coach; business email = login email | `<mailbox>+e2e-<run>-coach-login` |
-| Coach Theo Grant | Coach; separate business email | login `<mailbox>+e2e-<run>-coach-biz`, business `<mailbox>+e2e-<run>-coach-biz-reply` |
-| Pat Rowe | Guardian of **Nora Rowe** (a minor), U.S. Figure Skating member number `9100001` | `<mailbox>+e2e-<run>-guardian` |
-| Sky Brennan | Adult skating themselves, Learn to Skate USA member number `LTS9100002` | `<mailbox>+e2e-<run>-adult` |
+| Coach Lena Holt | Coach; business email = login email | `<run>-coach-login@e2e.dev.bladebook.org` |
+| Coach Theo Grant | Coach; separate business email | login `<run>-coach-biz@e2e.dev.bladebook.org`, business `<run>-coach-biz-reply@e2e.dev.bladebook.org` |
+| Pat Rowe | Guardian of **Nora Rowe** (a minor), U.S. Figure Skating member number `9100001` | `<run>-guardian@e2e.dev.bladebook.org` |
+| Sky Brennan | Adult skating themselves, Learn to Skate USA member number `LTS9100002` | `<run>-adult@e2e.dev.bladebook.org` |
 
 ## 1. Coach sign-up, business email = login email
 
 **1.1 Step 1 creates the account**
-- **Given** nobody has signed up as `<mailbox>+e2e-<run>-coach-login`
+- **Given** nobody has signed up as `<run>-coach-login@e2e.dev.bladebook.org`
 - **When** Lena opens the coach website's `#/signup`, enters first name "Lena", last name "Holt", the login email
   and a password, and chooses "Create account"
 - **Then** "Check your email" shows, naming the login email
@@ -60,7 +60,7 @@ against production after every approved deploy, as the canary.
 - **When** Lena keeps "Use my login email" selected, enters phone `(205) 555-0191`, time zone Central, currency USD,
   "How families pay you" text and Cash switched on, and chooses "Finish setup"
 - **Then** the business email box shows the login email with a "Verified" badge before she saves
-- **And** "You're all set" shows "Families will reach you at `<mailbox>+e2e-<run>-coach-login`"
+- **And** "You're all set" shows "Families will reach you at `<run>-coach-login@e2e.dev.bladebook.org`"
 - **And** her coach code card reads "Families enter this to sign up with you.", with no "Not working yet" badge
 - **And** no confirmation link is emailed
 *(source: Coach Sign Up, step 3 and "Business email": "A coach who picks 'Use my login email' … is reachable straight
@@ -77,14 +77,14 @@ away")*
 ## 2. Coach sign-up, a separate business email
 
 **2.1 Steps 1–2 as for Lena**
-- **Given** nobody has signed up as `<mailbox>+e2e-<run>-coach-biz`
+- **Given** nobody has signed up as `<run>-coach-biz@e2e.dev.bladebook.org`
 - **When** Theo completes steps 1 and 2 with that login email
 - **Then** "How families reach you" shows
 *(source: Coach Sign Up, steps 1–2)*
 
 **2.2 Step 3 with "Use a different email"**
 - **Given** 2.1
-- **When** Theo chooses "Use a different email", enters `<mailbox>+e2e-<run>-coach-biz-reply` with the other step 3
+- **When** Theo chooses "Use a different email", enters `<run>-coach-biz-reply@e2e.dev.bladebook.org` with the other step 3
   fields filled in as in 1.3, and chooses "Save and continue"
 - **Then** "Confirm your business email" shows, naming the business address
 - **And** it says "Families can't reach you until this is confirmed. The link works for 3 days."
@@ -256,16 +256,20 @@ away")*
 - Only flow 6 and section 7 run against production. Everything else refuses to start unless the target is dev and
   dev was built from seed data (as the ZAP scan does). *(ADR-027 d7; ADR-028 d3)*
 - No real person's data, phone number or address is used. Phone numbers are in 555-01xx. *(ADR-028 d2)*
-- The test mailbox address and the test passwords are never committed. They come from deploy-time settings or GitHub
-  secrets. *(ADR-027, amended 2026-11-17; ADR-032)*
+- Test email is read only from the receiving bucket, never from the owner's own mailbox, and the test's access
+  reaches that bucket alone. The bucket deletes mail after 2 days. *(ADR-027, amended 2026-12-17)*
+- The test passwords are never committed. They come from GitHub secrets or Secrets Manager. *(ADR-027 d7; ADR-032)*
 - The flows also run before launch with dev's Web Application Firewall (WAF) in block mode. *(Open-Pending, "Turn on
   dev's WAF in block mode and re-test"; ADR-019 d4a)*
 
 ## Open questions
-1. **How do the tests read the mailbox?** Flows 1–6 need the 6-digit codes, the business-email link and the arrival
-   of three kinds of email. Reading the real test mailbox tests delivery end to end, but needs mailbox credentials in
-   CI. Confirming sign-ups through Cognito's admin calls is simpler, but skips the email. (New; ADR-027 Open, "which
-   mailbox")
+1. ~~**How do the tests read the mailbox?**~~ **Settled 2026-12-17 by the owner (ADR-027, amended):** SES receives
+   mail for a test-only domain and stores it in an S3 bucket, and the test polls the bucket for the newest message to
+   the address it's waiting on. The test domain is `e2e.dev.bladebook.org` in dev, and a production subdomain for the
+   canary, chosen when production's sending domain is (Batch 29). The emails really get delivered, and no mailbox
+   password is needed anywhere. Rejected: reading the owner's mailbox over IMAP (Internet Message Access Protocol),
+   because its password would open the whole inbox; admin shortcuts, which can't show that the schedule-change email
+   went out; a paid test-inbox service, which would send test mail to an outside company.
 2. **Dev runs as one chain (flows 1–6 building on each other), or flows 5–6 on the seed's accounts?** The chain keeps
    the counts exact (two lessons, two families). The seed's coaches already hold bookings, so a change to their
    schedules would cancel an unknown number of lessons. (New; proposed in this spec)

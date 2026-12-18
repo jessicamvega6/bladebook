@@ -870,8 +870,16 @@ environment, and dev is built on demand and destroyed when done (ADR-027).*
   CloudWatch Synthetics), and which mailbox the test coach and family use. (ADR-027 decision 7
   and Open)~~ *Settled in part 2026-10-15 by the owner:* in MVP the canary runs once at the end
   of each approved production deploy, plus an always-on up-check. (ADR-027, amended 2026-10-15)
-- **Open question: Which mailbox the test coach and family use.** Still needed: the post-deploy
-  check sends real email. (ADR-027 Open)
+- ~~**Open question: Which mailbox the test coach and family use.** Still needed: the post-deploy
+  check sends real email. (ADR-027 Open)~~ **Settled 2026-12-17 by the owner:** an S3 bucket that
+  SES receives into, on a test-only subdomain (`e2e.dev.bladebook.org` in dev; production's chosen
+  with its sending domain). Dev's seed accounts stay on the owner's test mailbox. (ADR-027, amended
+  2026-12-17)
+- **To-do: Build the test email receiver.** The MX record for `e2e.dev.bladebook.org`, an SES
+  receipt rule into an S3 bucket that deletes mail after 2 days, and access for the tests to that
+  bucket only; then production's, with the canary. Check whether the sandbox needs the subdomain
+  verified on its own. (ADR-027, amended 2026-12-17; `docs/specs/mvp/end-to-end-flows.md`)
+  *Added 2026-12-17.*
 - **To-do: Add the `/health` route and the up-check.** A route on the API that needs no
   sign-in, reads no data and returns "OK"; health checks on it and the home page, alarming
   through ADR-010's paging. *Decided 2026-10-15:* `/health` is rate-limited, with its own
