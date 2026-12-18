@@ -13,6 +13,7 @@ import com.bladebook.core.data.ShareRepository;
 import com.bladebook.core.data.SyncRepository;
 import com.bladebook.core.data.TableRecord;
 import com.bladebook.core.data.TenantClients;
+import com.bladebook.core.data.local.LocalRolePolicy;
 import com.bladebook.core.domain.ChangeBatch;
 import com.bladebook.core.domain.StudentRecord;
 import com.bladebook.core.domain.StudentStatus;
@@ -263,7 +264,8 @@ public final class EventConsumers {
                     : skipped(event);
             case StudentChanged -> studentChanged(r);
             case FamilyChanged -> familyChanged(r);
-            case SharedLessonChanged -> sharedLessonChanged(r);
+            // Held locally to consumer-invite's write list, as its role holds it on AWS (LocalRolePolicy).
+            case SharedLessonChanged -> LocalRolePolicy.asConsumerInvite(() -> sharedLessonChanged(r));
         };
     }
 

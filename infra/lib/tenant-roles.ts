@@ -13,6 +13,7 @@ import { Duration, Validations } from 'aws-cdk-lib';
 import type * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
+import { CODE_WRITE_ATTRIBUTES } from './write-lists.ts';
 
 /**
  * The read allowlists, from the one copy both sides use: core's `client-read-allowlist.json`, which core.data's local mode
@@ -44,8 +45,8 @@ const ITEM_WRITES = ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:Delete
  */
 export const REQUEST_ID_ATTRIBUTE = 'requestId';
 
-/** What a coach may write on a `CODE#` item: its fields, and the stamped correlation ID (fixed 2026-12-17). */
-export const CODE_WRITE_ATTRIBUTES: readonly string[] = [...CODE_ATTRIBUTES, REQUEST_ID_ATTRIBUTE];
+/** What a coach may write on a `CODE#` item (write-lists.ts): its fields, and the stamped correlation ID (2026-12-17). */
+export { CODE_WRITE_ATTRIBUTES };
 
 export interface TenantRolesProps {
   readonly table: dynamodb.ITable;

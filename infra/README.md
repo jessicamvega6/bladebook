@@ -224,7 +224,10 @@ Change any of these in `lib/` and its test together.
   `bladebook-dev-gate-test` role, I11; 76 of 76 on 2026-11-20). Change a policy, then re-run them. The allowlists themselves live in one file,
   `backend/core/src/main/resources/bladebook/client-read-allowlist.json`: this stack builds the role from it,
   and core.data's local mode enforces it (`LocalFamilyPolicy`), so a family read or write AWS would refuse
-  fails in the backend's tests too (17c, I30). Two details no ADR names: the trust policies also allow
+  fails in the backend's tests too (17c, I30). The coach-side writes IAM holds to a list of attributes
+  (`coach-tenant`'s `CODE#` write, `consumer-invite`'s updates) live the same way in
+  `write-attribute-lists.json`, built into the roles by `lib/write-lists.ts` and enforced locally by
+  `LocalRolePolicy`, with the lesson roller's keys-only table scan (2026-12-17). Two details no ADR names: the trust policies also allow
   `sts:SetSourceIdentity`, so each session carries the person's `sub` as its source identity; and
   `coach-tenant` may `BatchGetItem` in its own partition, as `client-tenant` may in its own.
   ADR-MASTER §16 says the policy also refuses `ReturnValuesOnConditionCheckFailure` on the client
