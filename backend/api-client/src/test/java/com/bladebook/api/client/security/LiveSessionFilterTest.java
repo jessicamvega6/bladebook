@@ -145,7 +145,7 @@ class LiveSessionFilterTest {
     }
 
     @Test
-    void anAccountInBothGroupsGetsPastTheGateOnEveryRoute() throws Exception {
+    void aCoachWhoIsAlsoAParentSignedInOnTheFamilyWebsiteGetsPastTheGateOnEveryRoute() throws Exception {
         // Batch 33: a coach who is also a parent (Coach and Client) signed in on the family website. No route turns them
         // away for holding the other group; what each route then answers is its own business.
         String id = stub.token(newEmail(), List.of("Coach", "Client"), ownAppClient, Instant.now());
@@ -163,7 +163,7 @@ class LiveSessionFilterTest {
     }
 
     @Test
-    void anAccountInBothGroupsIsRefusedOnEveryRouteThroughTheOtherWebsitesAppClient() throws Exception {
+    void aCoachWhoIsAlsoAParentSignedInOnTheCoachWebsiteIsRefusedOnEveryRoute() throws Exception {
         // Both groups don't make the other website's token good here: the app client still decides (ADR-023 d9).
         String id = stub.token(newEmail(), List.of("Coach", "Client"), "coach-app-client", Instant.now());
         assertThat(answers(id)).allSatisfy(answer -> assertThat(answer).matches(".* -> (401|403)( refused)?"));
