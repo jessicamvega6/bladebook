@@ -90,6 +90,9 @@
 .bb button.rcard .rcard__title, .bb button.rcard .rcard__sub { display: block; overflow-wrap: anywhere; }
 .bb .mp-rcard--pending { border-style: dashed; flex-wrap: wrap; }
 .bb .mp-rcard--pending .rcard__text { flex: 1; min-width: 180px; }
+/* A boxed row last in its card (Profile → Account's Two-step sign-in) keeps its dashed bottom edge, which the
+   last-row rule in harbor.css would otherwise remove. */
+.bb .card__body > .row--boxed:last-child { border-bottom: 1px dashed var(--border-strong); }
 .bb .mp-add { display: flex; flex-direction: column; gap: 10px; margin-top: 14px; padding: 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); }
 .bb .mp-add .cellbtns { justify-content: flex-end; }
 .bb .mp-remove { flex: none; }
