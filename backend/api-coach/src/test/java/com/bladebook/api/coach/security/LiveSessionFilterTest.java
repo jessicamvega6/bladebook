@@ -164,6 +164,8 @@ class LiveSessionFilterTest {
 
     @Test
     void aCoachWhoIsAlsoAParentSignedInOnTheFamilyWebsiteIsRefusedOnEveryRoute() throws Exception {
+        // A coach who is also a parent signs in on the family website and takes that token to the coach API.
+        // Every route on the coach API must turn it away, even though the account is in the Coach group.
         // Both groups don't make the other website's token good here: the app client still decides (ADR-023 d9).
         String id = stub.token(newEmail(), List.of("Coach", "Client"), "family-app-client", Instant.now());
         assertThat(answers(id)).allSatisfy(answer -> assertThat(answer).matches(".* -> (401|403)( refused)?"));
