@@ -1,0 +1,7 @@
+{
+  "_about": "The writes IAM holds to a list of attributes, besides the support ticket (support-ticket-attributes.json). The one copy: infra builds the policies from it (coachCode: tenant-roles.ts, coach-tenant's CoachCodeWrite; consumerInvite: consumers.ts, consumer-invite's UpdateItem), and core.data's local mode refuses any write that names another attribute (LocalRolePolicy), so a field added in the code without its policy fails the tests. Each list includes requestId, which core stamps on every put and update (Batch 32b).",
+  "coachCode": ["PK", "SK", "coachId", "coachFirstName", "coachLastName", "profilePhotoKey", "requestId"],
+  "consumerInvite": ["PK", "SK", "partnerName", "partnerStatus", "invitedClientId", "GSI1PK", "GSI1SK",
+    "choiceAnswerBy", "freedPlace", "inviteEmailSent", "joinedEmailSent", "joinedHostEmailSent", "emailSent",
+    "requestId"]
+}

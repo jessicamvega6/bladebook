@@ -16,7 +16,8 @@ family allowlist (`backend/core/src/main/resources/bladebook/client-read-allowli
 BladeBook relies on DynamoDB itself to keep coaches and families apart, not only on its own code. Each request runs
 under a temporary role tagged with who is asking, and the role's policy only reaches that person's data. DynamoDB Local
 ignores permissions, so this has to be proven against a real table. (Local mode plays the family roles' policies too,
-`LocalFamilyPolicy`, so the backend's tests catch most mistakes first; this run is the proof.)
+`LocalFamilyPolicy`, and the coach-side write lists, `LocalRolePolicy`, so the backend's tests catch most mistakes
+first; this run is the proof.)
 
 **Since 2026-11-20 (I11) it tests the real thing:** dev's table and the roles CDK deployed
 (`infra/lib/tenant-roles.ts`), read from the stack's outputs. Nothing is copied. Before, the script built its own
@@ -82,7 +83,7 @@ deciding what the ADR should say. Note the row, then:
 | Any **DENY** row that came back **ALLOW** | A real isolation gap. Stop and record it. |
 | **021-7a or 021-7b** allowed | The trust policy's tag conditions aren't holding. Serious: fix before anything else. |
 | **021-4v** or **022-12v** fail | A refused transaction partly wrote. Not expected from DynamoDB; run `clean` and re-run once. |
-| An **ALLOW** row on a write came back **DENY** (021-5, 021-5b, 28b-1a) | A write policy that lists its attributes is missing one the app writes. Each such list must include `requestId`, which core stamps on every put and update (Batch 32b); the infra test "every write held to a list of attributes allows requestId" checks it before deploy. |
+| An **ALLOW** row on a write came back **DENY** (021-5, 021-5b, 28b-1a) | A write policy that lists its attributes is missing one the app writes. Each such list must include `requestId`, which core stamps on every put and update (Batch 32b); the infra test "every write held to a list of attributes allows requestId" checks it before deploy. The lists are `write-attribute-lists.json` and `support-ticket-attributes.json`; the backend's local policies would usually have caught a missing field first. |
 | An **ALLOW** row on a read came back **DENY** | The allowlist is missing an attribute the code needs (`client-read-allowlist.json`). The backend's local policy would usually have caught it first. |
 | Lots of **NOSESSION** | The gate role or the tenant roles changed moments ago. Wait a minute and run again. |
 
