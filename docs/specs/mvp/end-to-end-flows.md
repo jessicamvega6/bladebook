@@ -1,0 +1,282 @@
+# Spec: End-to-end flows (MVP)
+
+**Status:** Draft — 2026-12-17
+**Sources:** ADR-013 (decision 3c: the two Playwright flows), ADR-027 (decision 7 and the 2026-10-15 amendment:
+the post-deploy check; decision 3: test accounts on the test mailbox), ADR-016 (the business email, amendments
+2026-10-13, 2026-11-06, 2026-11-12), ADR-002 (decision 1: family registration), ADR-029 (skater numbers),
+`FeatureDecriptions/Coach Sign Up`, `FeatureDecriptions/Client Sign Up`, `FeatureDecriptions/Bookings:`,
+`FeatureDecriptions/Schedule Creater.md`, `FeatureDecriptions/Email templates Needed:`, Open-Pending (the
+2026-10-12 cross-tenant canary ruling; the WAF block-mode to-do); the owner, 2026-12-17 (the four sign-up flows)
+**Depends on:** coach sign-up, family sign-up, coach approval, the weekly schedule editor and its review page, booking,
+the schedule-change email, and dev built from seed data (ADR-028)
+**Out of scope:** component and API tests (ADR-013 decisions 1–3b); the ZAP scan (Batch 30c); repeating bookings,
+shared lessons and the coach's calendar cancel. These are covered below the end-to-end level.
+
+## Summary
+Six flows that drive the real websites in a browser (Playwright), against a real stack, signed in through real
+Cognito. They catch what component and API tests can't: the frontend sending a field the backend doesn't read, the
+change-data-capture path stalling, and an email that never goes out. Flows 1–4 are sign-ups. Flows 5 and 6 are
+ADR-013's two flows: booking a lesson, and saving a schedule change that cancels bookings. Flow 6 also runs once
+against production after every approved deploy, as the canary.
+
+## Assumed in every example
+- **Where they run:** all six run against dev, built from seed data. Only flow 6 runs against production (ADR-027,
+  amended 2026-10-15), and it uses the canary's standing test accounts (section 7), never accounts made by sign-up.
+- **Email:** every address is a tagged address on the owner's test mailbox, written here as `<mailbox>+e2e-…`. The
+  mailbox itself is a deploy-time setting and never appears in the repository. Each run adds its own run id to every
+  tag, so every run signs up fresh accounts.
+- **One chain in dev (proposed, owner to confirm; see Open questions):** flows run in order and each builds on the
+  last. Flow 1's coach builds the schedule that flows 3–6 use, so the bookings are known exactly and the seed's
+  coaches are left alone.
+- **Now** is Monday 2026-12-21, 10:00 Central Time (CT). The first lesson date is **Wednesday 2026-12-23**, more than
+  the 24-hour notice period away. In a real run, the dates are worked out from the day it runs.
+- Password for every new account: one that meets every rule (at least 8 characters).
+
+| Who | Role | Sign-in email |
+| --- | --- | --- |
+| Coach Lena Holt | Coach; business email = login email | `<mailbox>+e2e-<run>-coach-login` |
+| Coach Theo Grant | Coach; separate business email | login `<mailbox>+e2e-<run>-coach-biz`, business `<mailbox>+e2e-<run>-coach-biz-reply` |
+| Pat Rowe | Guardian of **Nora Rowe** (a minor), U.S. Figure Skating member number `9100001` | `<mailbox>+e2e-<run>-guardian` |
+| Sky Brennan | Adult skating themselves, Learn to Skate USA member number `LTS9100002` | `<mailbox>+e2e-<run>-adult` |
+
+## 1. Coach sign-up, business email = login email
+
+**1.1 Step 1 creates the account**
+- **Given** nobody has signed up as `<mailbox>+e2e-<run>-coach-login`
+- **When** Lena opens the coach website's `#/signup`, enters first name "Lena", last name "Holt", the login email
+  and a password, and chooses "Create account"
+- **Then** "Check your email" shows, naming the login email
+- **And** a 6-digit code is emailed to it
+*(source: Coach Sign Up, steps 1–2; ADR-023 d11)*
+
+**1.2 Step 2 verifies the login email**
+- **Given** 1.1
+- **When** Lena enters the emailed code and chooses "Verify email"
+- **Then** she is signed in, and "How families reach you" shows
+*(source: Coach Sign Up, step 2)*
+
+**1.3 Step 3 with "Use my login email"**
+- **Given** 1.2
+- **When** Lena keeps "Use my login email" selected, enters phone `(205) 555-0191`, time zone Central, currency USD,
+  "How families pay you" text and Cash switched on, and chooses "Finish setup"
+- **Then** the business email box shows the login email with a "Verified" badge before she saves
+- **And** "You're all set" shows "Families will reach you at `<mailbox>+e2e-<run>-coach-login`"
+- **And** her coach code card reads "Families enter this to sign up with you.", with no "Not working yet" badge
+- **And** no confirmation link is emailed
+*(source: Coach Sign Up, step 3 and "Business email": "A coach who picks 'Use my login email' … is reachable straight
+away")*
+
+**1.4 Lena builds her weekly schedule**
+- **Given** 1.3
+- **When** Lena opens Schedule, adds a block "Morning freestyle" on Wednesdays 06:00–07:00 with 30-minute lessons at
+  $40.00 for one skater, and saves
+- **Then** the review page shows "No booked lessons are affected", with the button "Accept & save"
+- **And** after she accepts, the save status reads "Saved" and "No families needed telling."
+*(source: Schedule Creater.md, "What the review page shows"; C_Coach Schedule Save Status.md)*
+
+## 2. Coach sign-up, a separate business email
+
+**2.1 Steps 1–2 as for Lena**
+- **Given** nobody has signed up as `<mailbox>+e2e-<run>-coach-biz`
+- **When** Theo completes steps 1 and 2 with that login email
+- **Then** "How families reach you" shows
+*(source: Coach Sign Up, steps 1–2)*
+
+**2.2 Step 3 with "Use a different email"**
+- **Given** 2.1
+- **When** Theo chooses "Use a different email", enters `<mailbox>+e2e-<run>-coach-biz-reply` with the other step 3
+  fields filled in as in 1.3, and chooses "Save and continue"
+- **Then** "Confirm your business email" shows, naming the business address
+- **And** it says "Families can't reach you until this is confirmed. The link works for 3 days."
+- **And** his code card shows the "Not working yet" badge and "Starts working once you confirm your business email."
+- **And** a confirmation link (not a code) is emailed to the business address
+*(source: Coach Sign Up, step 4; ADR-016, amended 2026-11-06 and 2026-11-12)*
+
+**2.3 The code doesn't work before the address is confirmed**
+- **Given** 2.2, with the link not yet opened
+- **When** a family types Theo's coach code on step 1 of family sign-up
+- **Then** it shows "That code doesn't match a coach. Check it with your coach. Codes are 8 letters and numbers."
+- **And** Continue stays disabled
+*(source: Coach Sign Up, "What it blocks"; Client Sign Up, step 1)*
+
+**2.4 Opening the link confirms the address**
+- **Given** 2.2, with Theo signed in
+- **When** Theo opens the link from the business mailbox and chooses "Confirm"
+- **Then** "Business email confirmed" shows, with "Your coach code works now. Families can sign up with it."
+- **And** his profile's business email is the business address, and the code card has no "Not working yet" badge
+*(source: Coach Sign Up, "Business email", built 2026-11-16)*
+
+**2.5 The code works after confirmation**
+- **Given** 2.4
+- **When** a family types Theo's coach code on step 1 of family sign-up
+- **Then** it shows "Code found" with Theo's card (initials "TG"), and the button reads "Continue with Theo"
+*(source: Client Sign Up, step 1; ADR-022 d7)*
+
+## 3. Family sign-up, a guardian with a minor
+
+**3.1 Step 1, the coach code**
+- **Given** flow 1 has run
+- **When** Pat opens the family website's sign-up and types Lena's coach code
+- **Then** "Code found" shows with Lena's card, and the button reads "Continue with Lena"
+*(source: Client Sign Up, step 1)*
+
+**3.2 Step 2, about you, as a guardian**
+- **Given** 3.1, after "Continue with Lena"
+- **When** Pat chooses "A child I'm guardian of", enters "Pat", "Rowe", mobile `(205) 555-0192`, the email, the
+  password twice, and chooses "Create account"
+- **Then** "Check your email" shows, and a 6-digit code is emailed to the address
+*(source: Client Sign Up, step 2)*
+
+**3.3 Step 3, verify the email**
+- **Given** 3.2
+- **When** Pat enters the emailed code and chooses "Verify email"
+- **Then** "Who's skating?" shows
+*(source: Client Sign Up, step 3)*
+
+**3.4 Step 4, add the child**
+- **Given** 3.3
+- **When** Pat adds skater "Nora Rowe", U.S. Figure Skating, member number `9100001`, and chooses "Send to Coach Lena"
+- **Then** before sending, Nora is listed as "Under 18 · your child", and the send button was disabled until she was
+  added
+- **And** "You're in" shows, with "One thing left: Coach Lena's approval." and Nora marked "Waiting for approval"
+- **And** no email is sent to Pat
+*(source: Client Sign Up, steps 4–5; ADR-002 d1, amended 2026-11-06)*
+
+**3.5 Waiting, the family can't book**
+- **Given** 3.4
+- **When** Pat chooses "Go to my account"
+- **Then** only Home and Profile are offered, and Lena's times aren't shown
+*(source: Client Sign Up, step 5; ADR-022 d6)*
+
+## 4. Family sign-up, an adult skating themselves
+
+**4.1 Steps 1–3 as for Pat, choosing "Me (18 or older)"**
+- **Given** flow 1 has run
+- **When** Sky enters Lena's code, chooses "Me (18 or older)" on step 2, fills it in as in 3.2 with mobile
+  `(205) 555-0193`, and verifies the email
+- **Then** "You're the skater" shows, with Sky's name from step 2
+*(source: Client Sign Up, steps 1–4)*
+
+**4.2 Sending stays off until "I'm 18 or older" is ticked**
+- **Given** 4.1, with Learn to Skate USA and member number `LTS9100002` entered
+- **When** Sky has not ticked "I'm 18 or older"
+- **Then** "Send to Coach Lena" is disabled
+*(source: Client Sign Up, step 4, owner 2026-11-09)*
+
+**4.3 Sending with the box ticked**
+- **Given** 4.2
+- **When** Sky ticks "I'm 18 or older" and chooses "Send to Coach Lena"
+- **Then** "You're in" shows, with Sky marked "Waiting for approval"
+*(source: Client Sign Up, steps 4–5)*
+
+## 5. Coach approval, then booking a lesson (ADR-013 flow 1)
+
+**5.1 Lena sees both waiting**
+- **Given** flows 3 and 4 have run
+- **When** Lena opens Students → waiting for approval
+- **Then** the Students tab's title shows 2 waiting, and Nora Rowe and Sky Brennan are listed with their organization
+  and number
+*(source: Client Sign Up, "Coach approval"; ADR-029 Consequences)*
+
+**5.2 Lena approves both**
+- **Given** 5.1
+- **When** Lena chooses "Approve" for Nora, then for Sky
+- **Then** both move to her Students list, and nothing is emailed to either family
+*(source: Client Sign Up, "Coach approval", owner 2026-11-06)*
+
+**5.3 Pat books Nora's lesson: month to day**
+- **Given** 5.2
+- **When** Pat opens "Book a lesson" and picks Wednesday 2026-12-23
+- **Then** the day shows 06:00, 06:30 open, in Coach Lena's time zone, Central
+*(source: ADR-013 d3c flow 1; Bookings:)*
+
+**5.4 Pat books Nora's lesson: pick, confirm, result**
+- **Given** 5.3
+- **When** Pat picks 06:00, chooses "Continue" and then "Book 1"
+- **Then** the result shows Nora's lesson on Wednesday 2026-12-23 06:00–06:30 with Coach Lena, $40.00, as booked
+- **And** it is listed under Pat's My Bookings
+- **And** Pat's mailbox receives the booking confirmation email
+*(source: ADR-013 d3c flow 1; Email templates Needed:, "Booking confirmation")*
+
+**5.5 Sky books their own lesson**
+- **Given** 5.4
+- **When** Sky books Wednesday 2026-12-23 06:30 the same way
+- **Then** it is booked, and 06:00 shows to Sky as taken, without naming Nora
+*(source: Bookings:; Book.tsx header: "A family sees only open or taken, never who holds a time")*
+
+## 6. A schedule change that cancels bookings (ADR-013 flow 2)
+
+**6.1 The review page shows what will be cancelled**
+- **Given** 5.5
+- **When** Lena removes Wednesday from "Morning freestyle" and saves
+- **Then** the review page shows "Cancelled: 2 lessons" and the card "2 lessons will be cancelled", listing Nora Rowe
+  06:00 and Sky Brennan 06:30 on Wednesday 2026-12-23
+- **And** the button reads "Accept & email 2 families"
+*(source: ADR-013 d3c flow 2; Schedule Creater.md, "What the review page shows")*
+
+**6.2 Accepting saves and emails each family once**
+- **Given** 6.1
+- **When** Lena chooses "Accept & email 2 families"
+- **Then** the save status reaches "Saved" with "2 families emailed."
+- **And** Pat's mailbox and Sky's mailbox each receive one schedule-change email saying the lesson is cancelled, with
+  a link to book a different time
+- **And** neither lesson is listed under the family's upcoming lessons on My Bookings any more
+*(source: ADR-013 d3c flow 2; Email templates Needed:, "Schedule change" and "Cancelation from Coach")*
+
+**6.3 A stalled save fails the test**
+- **Given** 6.2's save
+- **When** the save status hasn't reached "Saved", or either email hasn't arrived, within the test's time limit
+- **Then** the test fails. This is the change-data-capture stall the canary is there to catch.
+*(source: ADR-013 d3c, "The same tests double as the synthetic canary")*
+
+## 7. The production canary
+
+**7.1 Flow 6 after every approved production deploy**
+- **Given** an approved production deploy has finished
+- **When** the deploy job runs flow 6 against production as the canary's test coach and test family
+- **Then** a failure fails the deploy job, with the owner there to roll back
+- **And** it needs no second approval
+*(source: ADR-027, amended 2026-10-15; ADR-032)*
+
+**7.2 Cross-tenant reads are refused**
+- **Given** the canary's test coach A, a second test coach B, and the test family
+- **When** coach B tries to read coach A's students and bookings, and the test family tries to read a family that
+  isn't theirs
+- **Then** every attempt is refused
+- **And** any attempt that succeeds pages the owner
+*(source: Open-Pending, decided 2026-10-12; ADR-027 d7, ADR-021, ADR-022)*
+
+**7.3 Sign-ups never run against production**
+- **Given** a production run
+- **When** the canary runs
+- **Then** flows 1–5 are not run, and no account is created
+*(source: ADR-027 d7: the canary uses dedicated standing accounts)*
+
+## 8. Rules that must always hold
+- Only flow 6 and section 7 run against production. Everything else refuses to start unless the target is dev and
+  dev was built from seed data (as the ZAP scan does). *(ADR-027 d7; ADR-028 d3)*
+- No real person's data, phone number or address is used. Phone numbers are in 555-01xx. *(ADR-028 d2)*
+- The test mailbox address and the test passwords are never committed. They come from deploy-time settings or GitHub
+  secrets. *(ADR-027, amended 2026-11-17; ADR-032)*
+- The flows also run before launch with dev's Web Application Firewall (WAF) in block mode. *(Open-Pending, "Turn on
+  dev's WAF in block mode and re-test"; ADR-019 d4a)*
+
+## Open questions
+1. **How do the tests read the mailbox?** Flows 1–6 need the 6-digit codes, the business-email link and the arrival
+   of three kinds of email. Reading the real test mailbox tests delivery end to end, but needs mailbox credentials in
+   CI. Confirming sign-ups through Cognito's admin calls is simpler, but skips the email. (New; ADR-027 Open, "which
+   mailbox")
+2. **Dev runs as one chain (flows 1–6 building on each other), or flows 5–6 on the seed's accounts?** The chain keeps
+   the counts exact (two lessons, two families). The seed's coaches already hold bookings, so a change to their
+   schedules would cancel an unknown number of lessons. (New; proposed in this spec)
+3. **What does the production canary cancel?** Flow 6 needs a booked lesson to cancel. Does the canary book one first
+   (flow 5's steps as the test family), and does it put the schedule back afterwards so the next deploy can run it?
+   (New; ADR-027 d7)
+4. **Cleaning up after a dev run.** Each run creates four Cognito accounts, and the account stack is kept between dev
+   builds (ADR-027, revised 2026-11-17). Should they be deleted at the end of the run, or left for the next teardown?
+   (ADR-027 d5 and Open)
+5. **The late-payment fee and the booking block at sign-up.** Step 3 is to ask about both (Late-Payment Fee.md d2;
+   Prevent Booking.md d5). The built page doesn't yet. Once Batches 38 and 39 add them, 1.3 and 2.2 must answer
+   them. (Implementation plan, Batches 38–39)
+6. **"You're all set"'s "Start" button** is still disabled and labelled "Next batch". Until it opens the weekly
+   editor, 1.4 goes to Schedule from the dashboard. (`web/src/coach/pages/SignupDone.tsx`)
