@@ -898,7 +898,19 @@ environment, and dev is built on demand and destroyed when done (ADR-027).*
   Actions schedule with the test passwords as GitHub secrets, or CloudWatch Synthetics.
   (ADR-027 Open) *Added 2026-10-15.*
 - **To-do: Mark the canary's test accounts and keep them out of anything summed across
-  coaches.** (ADR-027 decision 7)
+  coaches.** (ADR-027 decision 7) *Settled how 2026-12-20 by the owner (ADR-027, amended):* a
+  list of the test accounts' `sub`s in production's settings is the authority, and every
+  cross-coach count leaves listed accounts out; the server stamps a visible `testData` label on
+  the account's profile only; the server refuses any link between a listed and an unlisted
+  account, with a test. Still to do: list everything that counts across coaches, and filter
+  each. Planned in Batch 40 part 3.
+- **Decided 2026-12-20 by the owner: a production seed script makes the canary's test data,
+  and resets it on every production deploy.** Several test coaches and families; the canary
+  books and cancels lessons. **Open:** whether the reset runs before the new code goes out or
+  after it; what it does with lessons left booked and unpaid (late-payment fee, booking block,
+  unpaid reminder once Batches 38–39 are built); that it never deletes, so the test data stays
+  in production while the canary runs; how many coaches and families. (ADR-027, amended
+  2026-12-20)
 - **To-do: Check that teardown left nothing behind** — a script or a check at the end of the
   destroy — and an infrastructure test that production's table and buckets stay retained and
   deletion-protected. (ADR-027 decision 5 and Open)

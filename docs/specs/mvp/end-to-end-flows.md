@@ -283,8 +283,23 @@ away")*
 **7.3 Sign-ups never run against production**
 - **Given** a production run
 - **When** the canary runs
-- **Then** flows 1–5 are not run, and no account is created
-*(source: ADR-027 d7: the canary uses dedicated standing accounts)*
+- **Then** flows 1–4 are not run, and no account is created
+- **And** the canary books its lesson as a test family (flow 5's steps), then cancels it with flow 6
+*(source: ADR-027 d7, amended 2026-12-20: the canary uses standing test accounts, and books and cancels)*
+
+**7.4 The seed resets the test data before the canary runs**
+- **Given** an approved production deploy, and the test accounts as the last run left them
+- **When** the production seed script runs
+- **Then** the test coaches' schedules, the test families and their links are as the seed defines them
+- **And** it acted only as listed test accounts, through the APIs' real routes
+*(source: ADR-027, amended 2026-12-20; when it runs and what it does with leftover lessons are open, Open question 3)*
+
+**7.5 A test account can't link with a real one**
+- **Given** a listed test family and an unlisted coach's code, or an unlisted family and a test coach's code
+- **When** the family tries to sign up with, or add, that coach
+- **Then** the server refuses it
+- **And** the test coach's profile carries `testData = true`, and no request can set or clear it
+*(source: ADR-027, amended 2026-12-20)*
 
 ## 8. Rules that must always hold
 - Only flow 6 and section 7 run against production. Everything else refuses to start unless the target is dev and
@@ -307,9 +322,10 @@ away")*
 2. **Dev runs as one chain (flows 1–6 building on each other), or flows 5–6 on the seed's accounts?** The chain keeps
    the counts exact (two lessons, two families). The seed's coaches already hold bookings, so a change to their
    schedules would cancel an unknown number of lessons. (New; proposed in this spec)
-3. **What does the production canary cancel?** Flow 6 needs a booked lesson to cancel. Does the canary book one first
-   (flow 5's steps as the test family), and does it put the schedule back afterwards so the next deploy can run it?
-   (New; ADR-027 d7)
+3. ~~**What does the production canary cancel?**~~ **Settled in part 2026-12-20 by the owner (ADR-027, amended):** a
+   production seed script makes the test data and resets it on every deploy, and the canary books a lesson as a test
+   family and then cancels it. **Still open:** whether the reset runs before the new code goes out or after it (7.4);
+   what it does with lessons left booked and unpaid; that it never deletes; how many test coaches and families.
 4. **Cleaning up after a dev run.** Each run creates four Cognito accounts, and the account stack is kept between dev
    builds (ADR-027, revised 2026-11-17). Should they be deleted at the end of the run, or left for the next teardown?
    (ADR-027 d5 and Open)
