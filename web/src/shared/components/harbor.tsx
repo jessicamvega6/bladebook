@@ -185,10 +185,19 @@ export function Field({ label, value, onChange, type = 'text', hint, error, opti
   );
 }
 
-/** A phone-number box: the number keypad, and the number tidied into "(205) 555-0142" when the person leaves the box. */
+/**
+ * A phone-number box that takes digits only. Any change that adds something other than a digit (a typed letter,
+ * +, dash, bracket or space, or a pasted or autofilled "+1 205-555-0142") keeps just its digits. When the person
+ * leaves the box the number is tidied into "(205) 555-0142"; deleting or typing digits inside that keeps its marks.
+ */
 export function PhoneField(props: Omit<FieldProps, 'type' | 'inputMode' | 'onBlur'>) {
   const { value, onChange } = props;
-  return <Field {...props} type="tel" onBlur={() => { const tidied = formatPhone(value); if (tidied !== value) onChange(tidied); }} />;
+  const nonDigits = (text: string) => text.replace(/[0-9]/g, '').length;
+  const keepDigitsOnly = (typed: string) => nonDigits(typed) > nonDigits(value) ? typed.replace(/\D/g, '') : typed;
+  return (
+    <Field {...props} type="tel" inputMode="numeric" onChange={(typed) => onChange(keepDigitsOnly(typed))}
+      onBlur={() => { const tidied = formatPhone(value); if (tidied !== value) onChange(tidied); }} />
+  );
 }
 
 /** {@code intro} is a line shown between the label and the box; {@code hint} sits below the box. */
