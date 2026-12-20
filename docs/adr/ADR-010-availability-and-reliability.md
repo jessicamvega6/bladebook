@@ -612,6 +612,11 @@ the item carries it.
   type, internal IDs only (coach, family, seat, batch), and the message. Never contact details,
   `paymentInstructions`, skater names or coach codes. *Amended 2026-11-30:* payment handles are on
   the denylist too (Open-Pending §9).
+  *Amended 2026-12-17 (owner):* each API writes **one line per request**, from its own code: the
+  method, the matched route (`/api/client/coach-codes/{code}`, never the code or ID itself), the
+  status and the time taken, with the `requestId`. The line aws-serverless-java-container writes by
+  default is off: it held the caller's address, the user's ID, the page's full address
+  (`Referer`) and the browser (`User-Agent`), and no `requestId`.
 - **The coach website shows it when something fails.** Every error body from both APIs carries the
   `requestId`; on a server error or an unexpected one, the coach website's message ends with a short
   reference, its first 8 characters: *Something went wrong (ref 7f3a2c1d).* Logs Insights finds the

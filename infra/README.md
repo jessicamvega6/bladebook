@@ -309,15 +309,19 @@ Change any of these in `lib/` and its test together.
   both APIs, every consumer and every job (not the TTL archiver: a TTL removal has no request ID). The box
   starts at `none`, which finds nothing. The panel's Logs Insights query runs each time the dashboard loads and
   is charged by the log data it reads. The same query is saved in Logs Insights as `<prefix>/Trace a request`.
-  An API's own lines carry no `requestId` yet (the request log line written outside the app), so a trace
-  shows the consumers' and jobs' lines.
+  Each API writes one line per request with its `requestId` (method, route, status, time taken; owner,
+  2026-12-17), so a trace shows the API's line beside the consumers' and jobs'.
 - **`auth-post-confirmation` (identity stack):** adds `Coach` or `Client` by the app client a new account
   confirmed through, never by anything the person typed (ADR-023 d10). The pool names it by the ARN its
   fixed name gives, so the function can hold both clients' IDs without a dependency loop. One permission,
   `cognito-idp:AdminAddUserToGroup` on this pool; only Cognito, for this pool, may invoke it. 2,048 MB and
   5 seconds, Cognito's own wait, with its call held to 3.5 seconds. Cognito confirms first, so a failure
   leaves the account with no group: its errors page (`post-confirmation-errors`) and the owner adds the group
-  by hand (`docs/runbooks/stuck-account.md`, I27).
+  by hand (`docs/runbooks/stuck-account.md`, I27). *Since Batch 33 it is also the post-authentication trigger,
+  on every sign-in: without the "add the other side" note it hands the event straight back; with it, it adds the
+  group of the app client signed in through. A failed sign-in logs its own line and pages through
+  `post-authentication-errors`; `post-confirmation-errors` takes every other error (Lambda's errors less those
+  lines), so a timeout or a failed start still pages.*
 - **The API functions:** 1,536 MB (memory also buys CPU, which Spring's start needs) and a 29-second
   timeout, API Gateway's own limit. Their logs and the API's access log are kept 30 days.
 - **API Gateway's account-wide logging role** is created by this stack and kept when it's destroyed

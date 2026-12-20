@@ -4,9 +4,13 @@
 
 ## When
 
-The `auth-post-confirmation-errors` alarm pages: the trigger that gives a new account its group (`Coach` or `Client`)
+The `post-confirmation-errors` alarm pages: the trigger that gives a new account its group (`Coach` or `Client`)
 failed. Cognito had already confirmed the account, so it has no group, and both APIs refuse its tokens. The person
 sees an error after entering their code and can't sign in usefully. They can't fix it themselves.
+
+*Since Batch 33 the same function also runs on every sign-in. A refused sign-in pages through its own alarm,
+`post-authentication-errors`, not this one. This alarm counts every other error, so a timeout or a failed start of
+the function pages here too: if the log shows no failed confirmation, check the function's health instead.*
 
 ## Find the account
 

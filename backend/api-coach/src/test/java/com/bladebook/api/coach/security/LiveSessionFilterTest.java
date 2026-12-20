@@ -6,6 +6,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.ActiveProfiles;
@@ -126,6 +127,48 @@ class LiveSessionFilterTest {
             }
         }
         assertThat(passed).as("routes a signed-out session still reached").isEmpty();
+    }
+
+    @Value("${bladebook.auth.coach-app-client-id}")
+    String ownAppClient;
+
+    /** Each route's answer to the same ID token and its access token, as "METHOD path -> status". */
+    private List<String> answers(String id) throws Exception {
+        String access = stub.accessToken(id);
+        List<String> out = new ArrayList<>();
+        for (String route : routes()) {
+            String[] mp = route.split(" ", 2);
+            Res r = call(mp[0], mp[1], id, access);
+            out.add(route + " -> " + r.status() + (r.body().contains("This sign-in can't use the coach website.") ? " refused" : ""));
+        }
+        return out;
+    }
+
+    @Test
+    void aCoachWhoIsAlsoAParentSignedInOnTheCoachWebsiteGetsPastTheGateOnEveryRoute() throws Exception {
+        // Batch 33: a coach who is also a parent (Coach and Client) signed in on the coach website. No route turns them
+        // away for holding the other group; what each route then answers is its own business.
+        String id = stub.token(newEmail(), List.of("Coach", "Client"), ownAppClient, Instant.now());
+        List<String> answers = answers(id);
+        assertThat(answers).hasSizeGreaterThan(5);
+        assertThat(answers).filteredOn(answer -> answer.contains(" -> 401") || answer.contains(" refused"))
+                .as("routes that turned away a token holding both groups").isEmpty();
+    }
+
+    @Test
+    void anAccountWithOnlyTheOtherGroupIsRefusedOnEveryRoute() throws Exception {
+        // The account Batch 33's question is asked of, before it says Yes. Also proves the check above can see a refusal.
+        String id = stub.token(newEmail(), List.of("Client"), ownAppClient, Instant.now());
+        assertThat(answers(id)).allSatisfy(answer -> assertThat(answer).endsWith(" -> 403 refused"));
+    }
+
+    @Test
+    void aCoachWhoIsAlsoAParentSignedInOnTheFamilyWebsiteIsRefusedOnEveryRoute() throws Exception {
+        // A coach who is also a parent signs in on the family website and takes that token to the coach API.
+        // Every route on the coach API must turn it away, even though the account is in the Coach group.
+        // Both groups don't make the other website's token good here: the app client still decides (ADR-023 d9).
+        String id = stub.token(newEmail(), List.of("Coach", "Client"), "family-app-client", Instant.now());
+        assertThat(answers(id)).allSatisfy(answer -> assertThat(answer).matches(".* -> (401|403)( refused)?"));
     }
 
     @Test

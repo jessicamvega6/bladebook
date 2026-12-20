@@ -16,7 +16,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { ApiError } from '../../shared/api/client';
 import { AuthFailure, emailFromToken, familyAuth } from '../../shared/auth';
 import { CodeInput, passwordOk, PasswordRules } from '../../shared/components/auth';
-import { Avatar, Badge, Banner, Button, Card, Check, Field, Help, Icon, Row, Seg } from '../../shared/components/harbor';
+import { Avatar, Badge, Banner, Button, Card, Check, Field, Help, Icon, PhoneField, Row, Seg } from '../../shared/components/harbor';
 import {
   codeState, continueLabel, looksLikeShareCode, normalizeCode, NO_SUCH_COACH, SHARE_IN_COACH_BOX, type FoundCoach, type Lookup,
 } from '../../shared/logic/coachCodes';
@@ -76,9 +76,11 @@ function CoachPick({ coaches, on, onToggle }: { coaches: Listed[]; on: string[];
   );
 }
 
-export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
+export function Signup({ token, verifyEmail, addedSide, onToken, onDone, onSignInAgain }: {
   /** Set when the family is signed in but hasn't finished signing up. */
   token: string | null;
+  /** A coach who just added the family side (Batch 33; design: signup-from-coach): a note on the first step. */
+  addedSide?: boolean;
   /** A log-in whose email was never verified: start at the code, then go through sign-up from step 1, signed in. */
   verifyEmail?: string;
   onToken: (token: string) => void;
@@ -156,6 +158,11 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
     return (
       <AuthShell step={0} ctx="Family sign up" right={token ? null : LOGIN_RIGHT} aside={
         <Help title="How signing up works">Each coach gives you a code. You create an account, add the skater (you or your child), and each coach approves them. Booking with a coach opens as soon as they do.</Help>}>
+        {addedSide && token && (
+          <Banner tone="success" title="You can now sign up as a family">
+            Add the codes of the coaches your skaters take lessons with, then your details and your skaters. You won’t need a new password.
+          </Banner>
+        )}
         <Card>
           <h1 className="h1">Join your coach on BladeBook</h1>
           <p className="lede">Enter the code your coach gave you. More than one coach? Add each one’s code.</p>
@@ -250,7 +257,7 @@ export function Signup({ token, verifyEmail, onToken, onDone, onSignInAgain }: {
             <Field label={self ? 'Last name' : 'Your last name'} value={last} onChange={setLast} autoComplete="family-name" error={show(problems.last)} />
           </div>
           <div className="grid2">
-            <Field label="Mobile phone" type="tel" value={phone} onChange={setPhone} autoComplete="tel" error={show(problems.phone)} />
+            <PhoneField label="Mobile phone" value={phone} onChange={setPhone} autoComplete="tel" error={show(problems.phone)} />
             {token
               ? <div className="field"><label className="label" htmlFor="su-email">Email</label><input id="su-email" className="ctl" value={signedInEmail} disabled readOnly /><div className="hint">You’re signed in with this email.</div></div>
               : <Field label="Email" type="email" value={email} onChange={(entered) => { setEmail(entered); setExisting(false); }} autoComplete="email" error={show(problems.email)} hint="For logging in, confirmations and reminders." />}
