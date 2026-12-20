@@ -887,7 +887,8 @@ environment, and dev is built on demand and destroyed when done (ADR-027).*
   receipt rule into an S3 bucket that deletes mail after 2 days, and access for the tests to that
   bucket only; then production's, with the canary. Check whether the sandbox needs the subdomain
   verified on its own. (ADR-027, amended 2026-12-17; `docs/specs/mvp/end-to-end-flows.md`)
-  *Added 2026-12-17.*
+  *Added 2026-12-17.* *Planned 2026-12-20 as Batch 40 (`AI/implementation-plan.md`), with the
+  end-to-end flows that use it.*
 - **To-do: Add the `/health` route and the up-check.** A route on the API that needs no
   sign-in, reads no data and returns "OK"; health checks on it and the home page, alarming
   through ADR-010's paging. *Decided 2026-10-15:* `/health` is rate-limited, with its own
