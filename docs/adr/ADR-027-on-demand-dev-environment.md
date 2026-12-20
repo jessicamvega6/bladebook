@@ -104,6 +104,44 @@ the booking and schedule-change emails arrived (ADR-013 decision 3c).
   `dev.bladebook.org`'s verification, or the subdomain needs its own; and that an account has only
   one active receipt rule set at a time.
 
+**Amended — 2026-12-20.** *Decided by the owner* (`docs/specs/mvp/end-to-end-flows.md`, Open
+question 3). **Decision 7's test accounts get their data from a production seed script, which
+resets it on every production deploy.** The canary needs lessons to cancel and accounts to try
+cross-tenant reads with, and nothing in production gave it either.
+- **Several test coaches and several test families**, not one of each. At least two coaches, so
+  coach B can try to read coach A's data (Open-Pending, decided 2026-10-12). The exact numbers
+  are set when it's built.
+- **A production seed script** creates the test data on the first production deploy: the
+  coaches' profiles and weekly schedules, the families and their fictional skaters, and each
+  family linked to and approved by its coach. Like dev's seed (ADR-028), it goes through the
+  APIs' real routes, but it signs in to production's real Cognito as the test accounts and
+  calls the deployed APIs. It needs no new access to the table.
+- **The seed resets the test data on every production deploy**, so each canary run starts from
+  the same state.
+- **The canary books and cancels lessons** for the test accounts: a test family books a lesson,
+  then the test coach saves a schedule change that cancels it. The emails for both are checked
+  in the test mailbox (amendment 2026-12-17).
+- **Production's settings hold the list of test accounts**, by their Cognito `sub`. The account
+  stack creates the accounts and passes their `sub`s on, so nobody copies them by hand. Only a
+  deploy changes the list, and production deploys need the owner's approval (ADR-032).
+- **The list is the authority on what's test data.** Anything counted or reported across
+  coaches leaves out items belonging to a listed account. No account can make itself test data:
+  nothing it sends sets or changes the list.
+- **The visible label is on the account's profile only.** When the server writes a listed
+  account's profile, it stamps `testData = true`, so anyone looking at the data can see it's a
+  test account. No request can set it, and it is on no tenant role's list of attributes it may
+  write. Other items carry no label: the list decides for them.
+- **The server refuses any link between a listed account and an unlisted one**, both ways: a test
+  family can't sign up with or add a real coach, and a real family can't sign up with or add a
+  test coach. A test proves the refusal. This keeps a lesson from being half test and half real.
+- **Still to decide:** whether the reset runs before the new code goes out or after it, just
+  before the canary (recommended, so the reset uses the code the canary tests); what the reset
+  does with lessons left booked and unpaid, which would otherwise bring late-payment fees, a
+  booking block and the weekly unpaid reminder once Batches 38 and 39 are built (recommended:
+  cancel them); that the reset only creates, updates and cancels, never deletes, so the test
+  accounts and their starting data stay in production while the canary runs (recommended); and
+  how many coaches and families.
+
 **Supersedes** [ADR-011](ADR-011-staging-environment.md) decision **1** (a long-running
 second stack), decision **7a** (the refresh cadence and the staging domains), decision
 **8a**'s default coach list and decision **8c**'s accounts "created once and kept across
@@ -246,7 +284,10 @@ application stack, and the leftover check ignores the account stack.*
 
 ADR-013 decision 3c's second Playwright flow, which saves a schedule change that cancels
 bookings, runs **on a schedule against production**. It signs in as a dedicated test coach and
-a test family that exist only for this.
+a test family that exist only for this. *(Amended 2026-12-20: several test coaches and families,
+whose data a production seed script creates and resets on every deploy; the canary books and
+cancels lessons; a list of test accounts in production's settings decides what's test data, and
+only the profile carries a visible label; see Status.)*
 
 - **Their emails go to a mailbox the owner controls,** not `example.com`. *(Amended 2026-12-17:
   an S3 bucket that SES receives into, on a production test subdomain; see Status.)* Production sends
@@ -254,7 +295,8 @@ a test family that exist only for this.
   bounce rate, so a canary that bounces every run would trigger that page.
 - **The test family has no SMS opt-in,** so the canary never sends a text.
 - **The skater is fictional.** No real person's data is involved.
-- **The accounts are marked as test accounts** on their profiles. Anything that counts or
+- **The accounts are marked as test accounts** on their profiles. *(Amended 2026-12-20: by the
+  server, from the list of test accounts; the list, not the label, decides what's left out.)* Anything that counts or
   reports across coaches leaves them out: usage figures, a future licence or billing check,
   anything summed over the whole table. Per-coach views need no change, because only the test
   coach sees their own data.
