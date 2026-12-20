@@ -26,7 +26,7 @@ import {
 } from 'aws-amplify/auth';
 import { cognitoUserPoolsTokenProvider } from 'aws-amplify/auth/cognito';
 import type { Tokens } from '../api/client';
-import type { Auth, SignInResult } from './index';
+import type { Auth, SignInOptions, SignInResult } from './index';
 import { loadConfig, type Site } from './config';
 import { failure, toCodeFailure, toFailure } from './errors';
 import { TabStorage } from './storage';
@@ -41,6 +41,12 @@ const OTHER_MFA_STEPS = new Set([
   'CONFIRM_SIGN_IN_WITH_EMAIL_CODE', 'CONTINUE_SIGN_IN_WITH_MFA_SELECTION', 'CONTINUE_SIGN_IN_WITH_MFA_SETUP_SELECTION',
   'CONTINUE_SIGN_IN_WITH_EMAIL_SETUP',
 ]);
+/**
+ * The note `auth-post-confirmation` reads on a sign-in to add this website's group (Batch 33). Its key and value are
+ * PostConfirmation.java's NOTE_KEY and NOTE_VALUE; keep the three the same.
+ */
+const ADD_OTHER_SIDE = { addOtherSide: 'yes' } as const;
+
 /** The name the authenticator app lists the account under. */
 const APP_NAME = 'BladeBook';
 
@@ -59,6 +65,9 @@ export function cognitoAuth(site: Site): Auth {
   // The last tokens handed out: kept while a sign-in again is staged, so requests already in flight still carry them.
   let last: Tokens | null = null;
   let staging = false;
+  // The note of the sign-in under way, for its code step: Cognito may run the trigger after either answer, so both
+  // carry it (Batch 33). Each new sign-in sets it afresh.
+  let note: { clientMetadata: typeof ADD_OTHER_SIDE } | undefined;
 
   const ready = (): Promise<void> => {
     configured ??= loadConfig(site).then((config) => {
@@ -104,11 +113,12 @@ export function cognitoAuth(site: Site): Auth {
     tokens: () => tokens(),
     refresh: () => idToken(true),
 
-    async signIn(email, password) {
+    async signIn(email, password, options?: SignInOptions) {
+      note = options?.addOtherSide ? { clientMetadata: ADD_OTHER_SIDE } : undefined;
       return call(async () => {
         // A sign-in left in this tab (another account, an expired one) mustn't block a new one.
         await signOut().catch(() => undefined);
-        const result = await signIn({ username: email.trim(), password, options: { authFlowType: SRP } });
+        const result = await signIn({ username: email.trim(), password, options: { authFlowType: SRP, ...note } });
         return step(result.nextStep);
       });
     },
@@ -177,7 +187,7 @@ export function cognitoAuth(site: Site): Auth {
     async confirmSignInCode(code) {
       await ready();
       try {
-        const result = await confirmSignIn({ challengeResponse: code.trim() });
+        const result = await confirmSignIn({ challengeResponse: code.trim(), ...(note && { options: note }) });
         if (step(result.nextStep) !== 'done') throw failure('OTHER');
       } catch (error) {
         throw toCodeFailure(error);

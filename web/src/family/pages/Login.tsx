@@ -6,13 +6,23 @@
  * A family changes its password through "Forgot/change password"; the family Profile has no Change password (I32).
  */
 import { useState, type FormEvent } from 'react';
-import { authFailure, familyAuth } from '../../shared/auth';
+import { AuthFailure, familyAuth } from '../../shared/auth';
 import { CodeInput, passwordOk, PasswordRules } from '../../shared/components/auth';
 import { Banner, Button, Card, Field, Help } from '../../shared/components/harbor';
-import { SUPPORT_FORM, SUPPORT_FORM_HELP, SUPPORT_SENT, SupportFaq, SupportForm, SupportLink, SupportSent } from '../../shared/components/Support';
+import { SUPPORT, SUPPORT_FORM, SUPPORT_FORM_HELP, SUPPORT_SENT, SupportFaq, SupportForm, SupportLink, SupportSent } from '../../shared/components/Support';
 import { AuthShell } from '../components/Shells';
 
 const message = (failure: unknown) => (failure instanceof Error ? failure.message : 'Something went wrong. Try again.');
+
+/**
+ * Beside the code step (design: client login-code). Batch 35 lets families turn two-step sign-in on under Profile; until
+ * then only an account that also coaches has it, set on the coach website, so the help says no more than that.
+ */
+export const FAMILY_CODE_HELP = (
+  <Help title="Lost your phone?">
+    Two-step sign-in is on for your account, so BladeBook asks for a code after your password. Without the app you can’t log in. <a className="link" href={SUPPORT}>Ask BladeBook Support</a>: once they’ve checked it’s you, they turn two-step sign-in off so you can log in with your password.
+  </Help>
+);
 
 export function Login({ onSignedIn, onVerify, notice, noticeTone = 'info' }: {
   onSignedIn: () => void;
@@ -26,6 +36,9 @@ export function Login({ onSignedIn, onVerify, notice, noticeTone = 'info' }: {
   const [pw, setPw] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  /** Two-step sign-in is on: the password was right, and Cognito wants the app's code (Batch 33; design: login-code). */
+  const [codeStep, setCodeStep] = useState(false);
+  const [code, setCode] = useState('');
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -38,11 +51,8 @@ export function Login({ onSignedIn, onVerify, notice, noticeTone = 'info' }: {
         await familyAuth().resendSignUpCode(email).catch(() => undefined);
         onVerify(email.trim());
       } else if (next === 'code') {
-        // Two-step sign-in is on: a coach who is also a parent (Batch 33). This page takes the code from Batch 33 on
-        // (owner, 2026-12-07); until then, say so and drop the half-finished sign-in.
-        await familyAuth().signOut().catch(() => undefined);
-        setError(authFailure('MFA').message);
-        setPw('');
+        setCode('');
+        setCodeStep(true);
       } else {
         onSignedIn();
       }
@@ -53,6 +63,40 @@ export function Login({ onSignedIn, onVerify, notice, noticeTone = 'info' }: {
       setBusy(false);
     }
   };
+
+  const backToPassword = (why = '') => { setCodeStep(false); setCode(''); setPw(''); setError(why); };
+  const submitCode = async (event: FormEvent) => {
+    event.preventDefault();
+    if (code.length !== 6) { setError('Type the 6-digit code from your authenticator app.'); return; }
+    setBusy(true);
+    setError('');
+    try {
+      await familyAuth().confirmSignInCode(code);
+      onSignedIn();
+    } catch (err) {
+      if (err instanceof AuthFailure && err.code === 'SIGN_IN_EXPIRED') backToPassword(err.message);
+      else { setError(message(err)); setCode(''); }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (codeStep) {
+    return (
+      <AuthShell right={<>Not you? <a className="link" href="#/login" onClick={(event) => { event.preventDefault(); backToPassword(); }}>Log in as someone else</a></>} aside={FAMILY_CODE_HELP}>
+        <Card>
+          <form onSubmit={submitCode} noValidate>
+            <h1 className="h1">Enter your sign-in code</h1>
+            <p className="lede">Open your authenticator app and type the 6-digit code it shows for <b>BladeBook</b>.</p>
+            {error && <Banner tone="danger">{error}</Banner>}
+            <CodeInput value={code} onChange={setCode} />
+            <Button type="submit" block lg disabled={busy}>Log in</Button>
+            <p className="fine center"><button type="button" className="link" onClick={() => backToPassword()}>Back to log in</button></p>
+          </form>
+        </Card>
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell aside={
