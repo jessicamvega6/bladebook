@@ -1,7 +1,7 @@
 /** Sign-up step 3, "How families reach you" (design: signup-3-business, signup-3-business-same). */
 import { useState, type FormEvent } from 'react';
 import { ApiError } from '../../shared/api/client';
-import { Badge, Banner, Button, Card, Field, Help, Seg, Select, TextArea } from '../../shared/components/harbor';
+import { Badge, Banner, Button, Card, Field, Help, PhoneField, Seg, Select, TextArea } from '../../shared/components/harbor';
 import { TIMEZONES } from '../../shared/logic/timezones';
 import type { CoachApi, PaymentType, PaymentTypeName, Profile } from '../api';
 import { allTypes, PaymentTypeRows } from '../components/PaymentTypeRows';
@@ -105,7 +105,7 @@ export function SignupBusiness({ api, loginEmail, onDone }: { api: CoachApi; log
             )}
           </div>
           <div className="grid2">
-            <Field label="Phone" type="tel" value={phone} onChange={setPhone} error={errors.phone} autoComplete="tel"
+            <PhoneField label="Phone" value={phone} onChange={setPhone} error={errors.phone} autoComplete="tel"
               hint="Families see it only if you switch it on in your profile." />
             <Select label="Time zone" value={timezone} onChange={setTimezone} options={TIMEZONES} error={errors.coachTimezone} />
           </div>

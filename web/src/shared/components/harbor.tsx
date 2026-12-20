@@ -4,6 +4,7 @@
  */
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { initials } from '../logic/names';
+import { formatPhone } from '../logic/phone';
 
 const ICONS: Record<string, ReactNode> = {
   logo: <><path d="M8.5 3v9.2c0 1.6 1 2.7 2.7 3.2l5.6 1.7" /><path d="M4 20h16" /><path d="M6.5 20v-2" /><path d="M17.5 20v-2.3" /></>,
@@ -148,9 +149,11 @@ interface FieldProps {
   reveal?: boolean;
   /** The most characters the box takes. */
   maxLength?: number;
+  /** Runs when the person leaves the box. */
+  onBlur?: () => void;
 }
 
-export function Field({ label, value, onChange, type = 'text', hint, error, optional, placeholder, autoComplete, prefix, mono, noPaste, reveal, maxLength, inputMode }: FieldProps) {
+export function Field({ label, value, onChange, type = 'text', hint, error, optional, placeholder, autoComplete, prefix, mono, noPaste, reveal, maxLength, inputMode, onBlur }: FieldProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const [shown, setShown] = useState(false);
@@ -160,7 +163,7 @@ export function Field({ label, value, onChange, type = 'text', hint, error, opti
       {(() => {
         const input = (
           <input id={id} className={`ctl${error ? ' is-error' : ''}${mono ? ' mono' : ''}`} type={reveal && shown ? 'text' : type} value={value} placeholder={placeholder} maxLength={maxLength} inputMode={inputMode}
-            autoComplete={autoComplete} onChange={(event) => onChange(event.target.value)} onPaste={noPaste ? (event) => event.preventDefault() : undefined}
+            autoComplete={autoComplete} onChange={(event) => onChange(event.target.value)} onBlur={onBlur} onPaste={noPaste ? (event) => event.preventDefault() : undefined}
             aria-invalid={error ? true : undefined} aria-describedby={hint || error ? hintId : undefined} />
         );
         if (reveal) {
@@ -180,6 +183,12 @@ export function Field({ label, value, onChange, type = 'text', hint, error, opti
       )}
     </div>
   );
+}
+
+/** A phone-number box: the number keypad, and the number tidied into "(205) 555-0142" when the person leaves the box. */
+export function PhoneField(props: Omit<FieldProps, 'type' | 'inputMode' | 'onBlur'>) {
+  const { value, onChange } = props;
+  return <Field {...props} type="tel" onBlur={() => { const tidied = formatPhone(value); if (tidied !== value) onChange(tidied); }} />;
 }
 
 /** {@code intro} is a line shown between the label and the box; {@code hint} sits below the box. */
