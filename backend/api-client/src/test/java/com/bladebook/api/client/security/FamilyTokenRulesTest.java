@@ -41,6 +41,17 @@ class FamilyTokenRulesTest {
     }
 
     @Test
+    void aCoachWhoIsAlsoAParentGetsInSignedInOnTheFamilyWebsiteButNotOnTheCoachWebsite() {
+        // Batch 33: a coach who is also a parent has one account in both groups, Coach and Client. Being in Client
+        // lets them in here, but only with a token from signing in on the family website (aud = family-app).
+        Map<String, Object> claims = familyToken();
+        claims.put("cognito:groups", List.of("Coach", "Client"));
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.OK);
+        claims.put("aud", "coach-app");
+        assertThat(rules.check(claims, NOW)).isEqualTo(Outcome.FORBIDDEN);
+    }
+
+    @Test
     void aTokenFromTheCoachAppClientIsForbidden() {
         Map<String, Object> claims = familyToken();
         claims.put("aud", "coach-app");

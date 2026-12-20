@@ -54,6 +54,12 @@ export const EMAIL_REFUSED_LINE = 'email refused by SES, not retried';
 /** What core's CognitoSessions logs when Cognito can't answer a session check (backend/core/.../auth). Keep the two the same. */
 export const SESSION_CHECK_UNAVAILABLE_LINE = 'session check: Cognito unavailable';
 
+/** What auth-post-confirmation logs when a sign-in fails (backend/consumers/.../PostConfirmation.java). Keep the two the same. */
+export const SIGN_IN_FAILED_LINE = 'post-authentication failed, the sign-in was refused';
+
+/** What it logs when a sign-up confirmation fails, leaving the account with no group. Keep the two the same. */
+export const CONFIRMATION_FAILED_LINE = 'post-confirmation failed, the account has no group';
+
 export interface AlarmsProps {
   readonly prefix: string;
   /** Deploy-time settings (I26): the owner's phone for texts, and an address while texts can't be sent. */
@@ -172,10 +178,29 @@ export class Alarms extends Construct {
     alarm('archiver-behind', props.ttlArchiver.metric('IteratorAge', { period: Duration.minutes(5), statistic: 'Maximum' }),
       { threshold: THRESHOLDS.iteratorAgeMs, op: ABOVE, periods: 3, description: 'The TTL archiver is falling behind the stream.' });
 
-    // ---------------------------------------------------------------- a new account left with no group (I27)
-    alarm('post-confirmation-errors', new cloudwatch.Metric({ namespace: 'AWS/Lambda', metricName: 'Errors',
-      dimensionsMap: { FunctionName: props.postConfirmationName }, statistic: 'Sum', period: Duration.minutes(5) }),
-    { threshold: 1, op: AT_LEAST, description: 'auth-post-confirmation failed: an account is confirmed with no group. See docs/runbooks/stuck-account.md.' });
+    // ------------------------------------- auth-post-confirmation: a refused sign-in, a new account left with no group
+    // One function in two of Cognito's slots (Batch 33; owner, 2026-11-30): a sign-in that fails and an account
+    // confirmed with no group are different emergencies, so each pages through its own alarm. Lambda's Errors can't tell
+    // them apart, so the function logs a line for a failed sign-in, and the no-group alarm takes every other error:
+    // Errors less those lines, so a timeout or a failed start, which log no line, still pages.
+    const signInRefused = new logs.MetricFilter(this, 'SignInRefused', {
+      logGroup: logs.LogGroup.fromLogGroupName(this, 'PostConfirmationLogs', `/aws/lambda/${props.postConfirmationName}`),
+      filterPattern: logs.FilterPattern.stringValue('$.message', '=', `${SIGN_IN_FAILED_LINE}*`),
+      metricNamespace: NAMESPACE,
+      metricName: 'SignInRefused',
+      metricValue: '1',
+    }).metric({ statistic: 'Sum', period: Duration.minutes(5) });
+    alarm('post-authentication-errors', signInRefused,
+      { threshold: 1, op: AT_LEAST, description: 'auth-post-confirmation refused a sign-in: someone couldn\'t log in to a website or the rinkside page. Its log has the reason.' });
+    const triggerErrors = new cloudwatch.Metric({ namespace: 'AWS/Lambda', metricName: 'Errors',
+      dimensionsMap: { FunctionName: props.postConfirmationName }, statistic: 'Sum', period: Duration.minutes(5) });
+    alarm('post-confirmation-errors', new cloudwatch.MathExpression({
+      expression: 'FILL(errors, 0) - FILL(signIns, 0)',
+      usingMetrics: { errors: triggerErrors, signIns: signInRefused },
+      period: Duration.minutes(5),
+      label: 'auth-post-confirmation errors other than refused sign-ins',
+    }),
+    { threshold: 1, op: AT_LEAST, description: 'auth-post-confirmation failed other than on a sign-in: an account may be confirmed with no group (or the function timed out or failed to start). See docs/runbooks/stuck-account.md.' });
 
     // ------------------------------------------------------------------------------------------- SES (§19)
     const ses = (metricName: string) => new cloudwatch.Metric({ namespace: 'AWS/SES', metricName, statistic: 'Maximum', period: Duration.hours(1) });

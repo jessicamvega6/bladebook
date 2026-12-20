@@ -1,7 +1,7 @@
 /** Sign-up step 3, "How families reach you" (design: signup-3-business, signup-3-business-same). */
 import { useState, type FormEvent } from 'react';
 import { ApiError } from '../../shared/api/client';
-import { Badge, Banner, Button, Card, Field, Help, Seg, Select, TextArea } from '../../shared/components/harbor';
+import { Badge, Banner, Button, Card, Field, Help, PhoneField, Seg, Select, TextArea } from '../../shared/components/harbor';
 import { TIMEZONES } from '../../shared/logic/timezones';
 import type { CoachApi, PaymentType, PaymentTypeName, Profile } from '../api';
 import { allTypes, PaymentTypeRows } from '../components/PaymentTypeRows';
@@ -20,7 +20,13 @@ export function payErrors(errors: Record<string, string>): Partial<Record<Paymen
  * {@code onDone(profile, note)}: the profile is saved. {@code note}: saved, but something after it didn't happen (its
  * confirmation email wasn't sent), for Today to say; Today offers Resend.
  */
-export function SignupBusiness({ api, loginEmail, onDone }: { api: CoachApi; loginEmail: string; onDone: (profile: Profile, note?: string) => void }) {
+export function SignupBusiness({ api, loginEmail, addedSide, onDone }: {
+  api: CoachApi;
+  loginEmail: string;
+  /** A family who just added the coach side (Batch 33; design: signup-from-family): their login email is already verified. */
+  addedSide?: boolean;
+  onDone: (profile: Profile, note?: string) => void;
+}) {
   const names = savedNames();
   const [firstName, setFirst] = useState(names.firstName);
   const [lastName, setLast] = useState(names.lastName);
@@ -78,6 +84,11 @@ export function SignupBusiness({ api, loginEmail, onDone }: { api: CoachApi; log
         It’s the only address families see. Emails go out as “{firstName || 'You'} {lastName} via BladeBook” and replies
         come to you. Your login email stays private unless you choose it here.
       </Help>}>
+      {addedSide && (
+        <Banner tone="success" title="Your login email is already verified">
+          It’s the one you use on your family website. Now tell families how to reach and pay you.
+        </Banner>
+      )}
       <Card>
         <form onSubmit={submit} noValidate>
           <h1 className="h1">How families reach you</h1>
@@ -105,7 +116,7 @@ export function SignupBusiness({ api, loginEmail, onDone }: { api: CoachApi; log
             )}
           </div>
           <div className="grid2">
-            <Field label="Phone" type="tel" value={phone} onChange={setPhone} error={errors.phone} autoComplete="tel"
+            <PhoneField label="Phone" value={phone} onChange={setPhone} error={errors.phone} autoComplete="tel"
               hint="Families see it only if you switch it on in your profile." />
             <Select label="Time zone" value={timezone} onChange={setTimezone} options={TIMEZONES} error={errors.coachTimezone} />
           </div>

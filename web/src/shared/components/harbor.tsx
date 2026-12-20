@@ -4,6 +4,7 @@
  */
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { initials } from '../logic/names';
+import { formatPhone } from '../logic/phone';
 
 const ICONS: Record<string, ReactNode> = {
   logo: <><path d="M8.5 3v9.2c0 1.6 1 2.7 2.7 3.2l5.6 1.7" /><path d="M4 20h16" /><path d="M6.5 20v-2" /><path d="M17.5 20v-2.3" /></>,
@@ -148,9 +149,11 @@ interface FieldProps {
   reveal?: boolean;
   /** The most characters the box takes. */
   maxLength?: number;
+  /** Runs when the person leaves the box. */
+  onBlur?: () => void;
 }
 
-export function Field({ label, value, onChange, type = 'text', hint, error, optional, placeholder, autoComplete, prefix, mono, noPaste, reveal, maxLength, inputMode }: FieldProps) {
+export function Field({ label, value, onChange, type = 'text', hint, error, optional, placeholder, autoComplete, prefix, mono, noPaste, reveal, maxLength, inputMode, onBlur }: FieldProps) {
   const id = useId();
   const hintId = `${id}-hint`;
   const [shown, setShown] = useState(false);
@@ -160,7 +163,7 @@ export function Field({ label, value, onChange, type = 'text', hint, error, opti
       {(() => {
         const input = (
           <input id={id} className={`ctl${error ? ' is-error' : ''}${mono ? ' mono' : ''}`} type={reveal && shown ? 'text' : type} value={value} placeholder={placeholder} maxLength={maxLength} inputMode={inputMode}
-            autoComplete={autoComplete} onChange={(event) => onChange(event.target.value)} onPaste={noPaste ? (event) => event.preventDefault() : undefined}
+            autoComplete={autoComplete} onChange={(event) => onChange(event.target.value)} onBlur={onBlur} onPaste={noPaste ? (event) => event.preventDefault() : undefined}
             aria-invalid={error ? true : undefined} aria-describedby={hint || error ? hintId : undefined} />
         );
         if (reveal) {
@@ -179,6 +182,21 @@ export function Field({ label, value, onChange, type = 'text', hint, error, opti
         <div id={hintId} className={`hint${error ? ' hint--error' : ''}`}>{error ? <><Icon name="alert" size={14} />{error}</> : hint}</div>
       )}
     </div>
+  );
+}
+
+/**
+ * A phone-number box that takes digits only. Any change that adds something other than a digit (a typed letter,
+ * +, dash, bracket or space, or a pasted or autofilled "+1 205-555-0142") keeps just its digits. When the person
+ * leaves the box the number is tidied into "(205) 555-0142"; deleting or typing digits inside that keeps its marks.
+ */
+export function PhoneField(props: Omit<FieldProps, 'type' | 'inputMode' | 'onBlur'>) {
+  const { value, onChange } = props;
+  const nonDigits = (text: string) => text.replace(/[0-9]/g, '').length;
+  const keepDigitsOnly = (typed: string) => nonDigits(typed) > nonDigits(value) ? typed.replace(/\D/g, '') : typed;
+  return (
+    <Field {...props} type="tel" inputMode="numeric" onChange={(typed) => onChange(keepDigitsOnly(typed))}
+      onBlur={() => { const tidied = formatPhone(value); if (tidied !== value) onChange(tidied); }} />
   );
 }
 

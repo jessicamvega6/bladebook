@@ -317,7 +317,11 @@ Change any of these in `lib/` and its test together.
   `cognito-idp:AdminAddUserToGroup` on this pool; only Cognito, for this pool, may invoke it. 2,048 MB and
   5 seconds, Cognito's own wait, with its call held to 3.5 seconds. Cognito confirms first, so a failure
   leaves the account with no group: its errors page (`post-confirmation-errors`) and the owner adds the group
-  by hand (`docs/runbooks/stuck-account.md`, I27).
+  by hand (`docs/runbooks/stuck-account.md`, I27). *Since Batch 33 it is also the post-authentication trigger,
+  on every sign-in: without the "add the other side" note it hands the event straight back; with it, it adds the
+  group of the app client signed in through. A failed sign-in logs its own line and pages through
+  `post-authentication-errors`; `post-confirmation-errors` takes every other error (Lambda's errors less those
+  lines), so a timeout or a failed start still pages.*
 - **The API functions:** 1,536 MB (memory also buys CPU, which Spring's start needs) and a 29-second
   timeout, API Gateway's own limit. Their logs and the API's access log are kept 30 days.
 - **API Gateway's account-wide logging role** is created by this stack and kept when it's destroyed
