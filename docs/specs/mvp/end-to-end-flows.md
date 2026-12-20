@@ -174,12 +174,11 @@ away")*
 - **Then** before sending, Nora is listed as "Under 18 · your child", and the send button was disabled until she was
   added
 - **And** "You're in" shows, with "One thing left: Coach Lena's approval." and Nora marked "Waiting for approval"
-- **And** no email is sent to Pat
 *(source: Client Sign Up, steps 4–5; ADR-002 d1, amended 2026-11-06)*
 
 **3.5 Waiting, the family can't book**
 - **Given** 3.4
-- **When** Pat chooses "Go to my account"
+- **When** Pat chooses "Go to my account" and the coach has not approved them yet
 - **Then** only Home and Profile are offered, and Lena's times aren't shown
 *(source: Client Sign Up, step 5; ADR-022 d6)*
 
@@ -187,7 +186,7 @@ away")*
 
 **4.1 Steps 1–3 as for Pat, choosing "Me (18 or older)"**
 - **Given** flow 1 has run
-- **When** Sky enters Lena's code, chooses "Me (18 or older)" on step 2, fills it in as in 3.2 with mobile
+- **When** Sky enters Coach Lena's code, chooses "Me (18 or older)" on step 2, fills it in as in 3.2 with mobile
   `(205) 555-0193`, and verifies the email
 - **Then** "You're the skater" shows, with Sky's name from step 2
 *(source: Client Sign Up, steps 1–4)*
