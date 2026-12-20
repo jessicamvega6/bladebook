@@ -1,7 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
-import { fakes } from '../test/fakeAuth';
+import { groupsFromToken } from '../shared/auth';
+import { fakes, MFA_CODE } from '../test/fakeAuth';
 import { App } from './App';
 import { APPROVED, LESSONS, json, WAITING } from './testData';
 
@@ -24,17 +25,113 @@ test('a wrong password says so the same way for any email, and clears the passwo
   expect(screen.getByLabelText('Password')).toHaveValue('');
 });
 
-test('an account with two-step sign-in on can’t log in here until Batch 33, and is told so (owner, 2026-12-07)', async () => {
+test('two-step sign-in: the password, then the app’s code; a wrong code says so and clears the boxes (Batch 33)', async () => {
+  fakes.family.mfa.add('sarah@example.com');
+  vi.stubGlobal('fetch', vi.fn(() => json(200, WAITING)));
+  render(<App />);
+  await userEvent.type(await screen.findByLabelText('Email'), 'sarah@example.com');
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByRole('heading', { name: 'Enter your sign-in code' })).toBeInTheDocument();
+  expect(screen.getByText('Lost your phone?')).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Code'), '111111');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByText('That code didn’t work. Type the code the app shows now. Each one only lasts 30 seconds.')).toBeInTheDocument();
+  expect(screen.getByLabelText('Code')).toHaveValue('');
+  await userEvent.type(screen.getByLabelText('Code'), MFA_CODE);
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByRole('heading', { name: 'Welcome, Sarah' })).toBeInTheDocument();
+});
+
+test('Back to log in from the code step starts again with the password', async () => {
+  fakes.family.mfa.add('sarah@example.com');
+  render(<App />);
+  await userEvent.type(await screen.findByLabelText('Email'), 'sarah@example.com');
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Back to log in' }));
+  expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Password')).toHaveValue('');
+});
+
+/** The family API as it answers by the token's groups: 403 without Client, then NO_ACCOUNT until sign-up is done. */
+function familyApiByGroup() {
+  vi.stubGlobal('fetch', vi.fn(() => (groupsFromToken(fakes.family.token ?? '').includes('Client')
+    ? json(404, { error: 'NO_ACCOUNT', message: 'Finish signing up first.' })
+    : json(403, { error: 'FORBIDDEN', message: 'This sign-in can\'t use the family website.' }))));
+}
+
+async function coachLogsIn(email = 'dana@gmail.com') {
+  fakes.family.groups.set(email, ['Coach']);
+  familyApiByGroup();
+  render(<App />);
+  await userEvent.type(await screen.findByLabelText('Email'), email);
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+}
+
+test('a coach logging in here is asked whether they’re also signing up as a skater (Batch 33)', async () => {
+  await coachLogsIn();
+  expect(await screen.findByRole('heading', { name: 'Are you a coach also signing up for BladeBook as a skater?' })).toBeInTheDocument();
+  expect(screen.getByText(/You logged in as/)).toHaveTextContent('You logged in as dana@gmail.com, which has a coach account.');
+  expect(screen.queryByRole('link', { name: /coach website/i })).not.toBeInTheDocument(); // no link to the other site
+});
+
+test('No logs the coach out with the API’s reason', async () => {
+  await coachLogsIn();
+  await userEvent.click(await screen.findByRole('button', { name: 'No, log out' }));
+  expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+  expect(screen.getByText('This sign-in can\'t use the family website.')).toBeInTheDocument();
+  expect(fakes.family.token).toBeNull();
+});
+
+test('Yes: the password again with the note, then family sign-up, already logged in', async () => {
+  await coachLogsIn();
+  await userEvent.click(await screen.findByRole('button', { name: 'Yes, sign up as a skater' }));
+  expect(await screen.findByRole('heading', { name: 'Type your password again' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Email')).toHaveValue('dana@gmail.com');
+  expect(screen.getByLabelText('Email')).toBeDisabled();
+  await userEvent.type(screen.getByLabelText('Password'), 'wrong');
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(await screen.findByText('That email and password don’t match. Check them and try again.')).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(await screen.findByRole('heading', { name: 'Join your coach on BladeBook' })).toBeInTheDocument();
+  expect(screen.getByText('You can now sign up as a family')).toBeInTheDocument();
+  expect(screen.queryByText('Already have an account?')).not.toBeInTheDocument();
+  expect(fakes.family.calls).toContain('signIn dana@gmail.com +addOtherSide');
+  expect(groupsFromToken(fakes.family.token!)).toEqual(['Coach', 'Client']);
+});
+
+test('Yes with two-step sign-in on: the code carries the note too', async () => {
   fakes.family.mfa.add('dana@gmail.com');
+  fakes.family.groups.set('dana@gmail.com', ['Coach']);
+  familyApiByGroup();
   render(<App />);
   await userEvent.type(await screen.findByLabelText('Email'), 'dana@gmail.com');
   await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
   await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
-  expect(await screen.findByText('This account uses two-step sign-in, which this page can’t take yet. Contact BladeBook support.')).toBeInTheDocument();
-  expect(screen.getByRole('heading', { name: 'Log in' })).toBeInTheDocument();
-  expect(fakes.family.token).toBeNull();
-  // The half-finished sign-in is dropped (the first signOut is the plain address's fresh start).
-  expect(fakes.family.calls.slice(-2)).toEqual(['signIn dana@gmail.com', 'signOut']);
+  await userEvent.type(await screen.findByLabelText('Code'), MFA_CODE);
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Yes, sign up as a skater' }));
+  await userEvent.type(await screen.findByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(await screen.findByRole('heading', { name: 'Enter your sign-in code' })).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText('Code'), MFA_CODE);
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(await screen.findByRole('heading', { name: 'Join your coach on BladeBook' })).toBeInTheDocument();
+  expect(fakes.family.calls).toContain(`confirmSignInCode ${MFA_CODE} +addOtherSide`);
+});
+
+test('an account in neither group (a sign-up that never got its group) isn’t asked: logged out as before', async () => {
+  fakes.family.groups.set('lost@example.com', []);
+  familyApiByGroup();
+  render(<App />);
+  await userEvent.type(await screen.findByLabelText('Email'), 'lost@example.com');
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByText('This sign-in can\'t use the family website.')).toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: /Are you a coach/ })).not.toBeInTheDocument();
 });
 
 test('forgot password: a code, then a new password, back to log in with a note', async () => {

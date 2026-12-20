@@ -164,6 +164,9 @@ Adding the coach side (decided by the owner, 2026-11-30): the mirror of the fami
   Proof of ownership is the sign-in itself, as on the family side.
   The same trigger and the same rule: with the note, the group for the app client signed in through.
   When coach sign-up gains its licence gate (ADR-016), this path must pass it too.
+    *Decided by the owner, 2026-12-17: the gate sits on the coach profile step (sign-up's business details, in
+    api-coach), not in the post-authentication trigger, so this path passes it the same way a new coach does
+    (docs/Open-Pending.md §2).*
 
 What one account costs (to design before building):
   Proof of ownership at family sign-up: an existing coach email must sign in (password, and MFA if on) before
