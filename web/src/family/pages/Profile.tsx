@@ -11,7 +11,7 @@
  */
 import { Fragment, useEffect, useState } from 'react';
 import { ApiError } from '../../shared/api/client';
-import { Avatar, Badge, Banner, Button, Card, Check, Field, Icon, Row } from '../../shared/components/harbor';
+import { Avatar, Badge, Banner, Button, Card, Check, Field, Icon, PhoneField, Row } from '../../shared/components/harbor';
 import { looksLikeShareCode, normalizeCode, SHARE_IN_COACH_BOX, type FoundCoach } from '../../shared/logic/coachCodes';
 import { firstName, joinNames } from '../../shared/logic/names';
 import { numberOk, orgName, SKATING_ORGS } from '../../shared/logic/registrationNumber';
@@ -98,7 +98,7 @@ export function Profile({ family, api, onChange, onSignOut, onError }: {
           <Field label={self ? 'Last name' : 'Your last name'} value={last} onChange={setLast} autoComplete="family-name" error={err('lastName')} />
         </div>
         <div className="grid2">
-          <Field label="Mobile phone" type="tel" value={phone} onChange={setPhone} autoComplete="tel" error={err('phone')} />
+          <PhoneField label="Mobile phone" value={phone} onChange={setPhone} autoComplete="tel" error={err('phone')} />
           <div className="field">
             <label className="label" htmlFor="pr-email">Email</label>
             <input id="pr-email" className="ctl" value={contact.email} disabled readOnly />

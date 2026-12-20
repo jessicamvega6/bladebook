@@ -7,7 +7,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { AuthFailure, coachAuth } from '../../shared/auth';
 import { passwordOk, PasswordRules } from '../../shared/components/auth';
-import { Badge, Banner, Button, Card, Dialog, Field, Help, Icon, Select, TextArea, Toggle } from '../../shared/components/harbor';
+import { Badge, Banner, Button, Card, Dialog, Field, Help, Icon, PhoneField, Select, TextArea, Toggle } from '../../shared/components/harbor';
 import { TIMEZONES } from '../../shared/logic/timezones';
 import type { CoachApi, EmailRow, PaymentType, PaymentTypeName, Profile } from '../api';
 import { CodeCard, CodePendingBanner } from '../components/CodeCard';
@@ -113,7 +113,7 @@ export function ProfileDetails({ api, profile, onChange, onLogOut }: PageProps) 
           </div>
           <div className="hint">Shown on your booking page and in every email families get.</div>
           <div className="grid2">
-            <Field label="Phone" type="tel" value={phone} onChange={setPhone} error={errors.phone}
+            <PhoneField label="Phone" value={phone} onChange={setPhone} error={errors.phone}
               hint="Families see it only if you switch it on under Visibility." />
             <Select label="Time zone" value={timezone} onChange={setTimezone} options={TIMEZONES} error={errors.coachTimezone}
               hint="Lesson times and your emails use it." />
