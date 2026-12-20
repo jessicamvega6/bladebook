@@ -878,8 +878,17 @@ environment, and dev is built on demand and destroyed when done (ADR-027).*
   CloudWatch Synthetics), and which mailbox the test coach and family use. (ADR-027 decision 7
   and Open)~~ *Settled in part 2026-10-15 by the owner:* in MVP the canary runs once at the end
   of each approved production deploy, plus an always-on up-check. (ADR-027, amended 2026-10-15)
-- **Open question: Which mailbox the test coach and family use.** Still needed: the post-deploy
-  check sends real email. (ADR-027 Open)
+- ~~**Open question: Which mailbox the test coach and family use.** Still needed: the post-deploy
+  check sends real email. (ADR-027 Open)~~ **Settled 2026-12-17 by the owner:** an S3 bucket that
+  SES receives into, on a test-only subdomain (`e2e.dev.bladebook.org` in dev; production's chosen
+  with its sending domain). Dev's seed accounts stay on the owner's test mailbox. (ADR-027, amended
+  2026-12-17)
+- **To-do: Build the test email receiver.** The MX record for `e2e.dev.bladebook.org`, an SES
+  receipt rule into an S3 bucket that deletes mail after 2 days, and access for the tests to that
+  bucket only; then production's, with the canary. Check whether the sandbox needs the subdomain
+  verified on its own. (ADR-027, amended 2026-12-17; `docs/specs/mvp/end-to-end-flows.md`)
+  *Added 2026-12-17.* *Planned 2026-12-20 as Batch 40 (`AI/implementation-plan.md`), with the
+  end-to-end flows that use it.*
 - **To-do: Add the `/health` route and the up-check.** A route on the API that needs no
   sign-in, reads no data and returns "OK"; health checks on it and the home page, alarming
   through ADR-010's paging. *Decided 2026-10-15:* `/health` is rate-limited, with its own
@@ -889,7 +898,19 @@ environment, and dev is built on demand and destroyed when done (ADR-027).*
   Actions schedule with the test passwords as GitHub secrets, or CloudWatch Synthetics.
   (ADR-027 Open) *Added 2026-10-15.*
 - **To-do: Mark the canary's test accounts and keep them out of anything summed across
-  coaches.** (ADR-027 decision 7)
+  coaches.** (ADR-027 decision 7) *Settled how 2026-12-20 by the owner (ADR-027, amended):* a
+  list of the test accounts' `sub`s in production's settings is the authority, and every
+  cross-coach count leaves listed accounts out; the server stamps a visible `testData` label on
+  the account's profile only; the server refuses any link between a listed and an unlisted
+  account, with a test. Still to do: list everything that counts across coaches, and filter
+  each. Planned in Batch 40 part 3.
+- **Decided 2026-12-20 by the owner: a production seed script makes the canary's test data,
+  and resets it on every production deploy.** Several test coaches and families; the canary
+  books and cancels lessons. **Open:** whether the reset runs before the new code goes out or
+  after it; what it does with lessons left booked and unpaid (late-payment fee, booking block,
+  unpaid reminder once Batches 38–39 are built); that it never deletes, so the test data stays
+  in production while the canary runs; how many coaches and families. (ADR-027, amended
+  2026-12-20)
 - **To-do: Check that teardown left nothing behind** — a script or a check at the end of the
   destroy — and an infrastructure test that production's table and buckets stay retained and
   deletion-protected. (ADR-027 decision 5 and Open)
