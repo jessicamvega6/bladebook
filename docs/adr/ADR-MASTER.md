@@ -1857,9 +1857,10 @@ new images.
 - **The test accounts:** emails to a mailbox the owner controls; no SMS; a fictional skater;
   marked as test accounts and left out of anything counted across coaches; credentials in Secrets
   Manager; their cancellations are real records.
-  *Amended 2026-12-20 (owner, ADR-027):* several test coaches and families. A **production seed script**
-  creates their data on the first deploy and resets it on every deploy, through the real APIs signed in as them; the
-  canary **books and cancels** a lesson. **A list of test accounts' `sub`s in production's settings is the authority**
+  *Amended 2026-12-20 (owner, ADR-027):* three test coaches and three families (one adult skater; two
+  guardians of minors, one with five skaters). A **production seed script** creates their data on the first deploy and
+  resets it on every deploy, **after the new code goes out**, through the real APIs signed in as them. The reset
+  cancels any test lesson left booked and unpaid, and **never deletes**. The canary **books and cancels** a lesson. **A list of test accounts' `sub`s in production's settings is the authority**
   on what's test data, and cross-coach counts leave out listed accounts; **only the profile carries a visible
   `testData` label**, stamped by the server, never settable by a request. **The server refuses any link between a
   listed and an unlisted account**, backed by a test.

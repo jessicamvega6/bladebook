@@ -905,12 +905,11 @@ environment, and dev is built on demand and destroyed when done (ADR-027).*
   account, with a test. Still to do: list everything that counts across coaches, and filter
   each. Planned in Batch 40 part 3.
 - **Decided 2026-12-20 by the owner: a production seed script makes the canary's test data,
-  and resets it on every production deploy.** Several test coaches and families; the canary
-  books and cancels lessons. **Open:** whether the reset runs before the new code goes out or
-  after it; what it does with lessons left booked and unpaid (late-payment fee, booking block,
-  unpaid reminder once Batches 38–39 are built); that it never deletes, so the test data stays
-  in production while the canary runs; how many coaches and families. (ADR-027, amended
-  2026-12-20)
+  and resets it on every production deploy.** Three test coaches and three families: one adult
+  skater, and two guardians of minors, one with five skaters. The canary books and cancels
+  lessons. The reset runs after the new code goes out, just before the canary; it cancels any
+  test lesson left booked and unpaid; and it never deletes, so the test data stays in
+  production while the canary runs. (ADR-027, amended 2026-12-20)
 - **To-do: Check that teardown left nothing behind** — a script or a check at the end of the
   destroy — and an infrastructure test that production's table and buckets stay retained and
   deletion-protected. (ADR-027 decision 5 and Open)
