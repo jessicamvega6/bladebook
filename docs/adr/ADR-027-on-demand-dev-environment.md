@@ -106,7 +106,7 @@ the booking and schedule-change emails arrived (ADR-013 decision 3c).
 
 **Amended — 2026-12-20.** *Decided by the owner* (`docs/specs/mvp/end-to-end-flows.md`, Open
 question 3). **Decision 7's test accounts get their data from a production seed script, which
-resets it on every production deploy.** The canary needs lessons to cancel and accounts to try
+resets it on every production deploy.** The post-deploy check (decision 7's canary) needs lessons to cancel and accounts to try
 cross-tenant reads with, and nothing in production gave it either.
 - **Three test coaches and three test families**, not one of each, so coach B can try to read
   coach A's data (Open-Pending, decided 2026-10-12). One family is an adult skating themselves;
@@ -118,16 +118,16 @@ cross-tenant reads with, and nothing in production gave it either.
   APIs' real routes, but it signs in to production's real Cognito as the test accounts and
   calls the deployed APIs. It needs no new access to the table.
 - **The seed resets the test data on every production deploy, after the new code goes out**
-  and just before the canary, so the reset uses the code the canary is about to test. Each
-  canary run starts from the same state. *(Timing ruled later the same day.)*
+  and just before the post-deploy check, so the reset uses the code the post-deploy check is about to test. Each
+  post-deploy check starts from the same state. *(Timing ruled later the same day.)*
 - **The reset cancels any lesson the test accounts have left booked and unpaid**, so unpaid test
   lessons never bring a late-payment fee, a booking block or the weekly unpaid reminder (Batches
   38 and 39).
 - **The reset never deletes.** It only creates, updates and cancels, acting as the test accounts.
-  The test accounts and their starting data stay in production while the canary runs; their
+  The test accounts and their starting data stay in production while the post-deploy check runs; their
   cancellations are real records and age out under ADR-017's retention. Removing the accounts,
-  if the canary ever stops, is a one-off job by hand.
-- **The canary books and cancels lessons** for the test accounts: a test family books a lesson,
+  if the post-deploy check ever stops, is a one-off job by hand.
+- **The post-deploy check books and cancels lessons** for the test accounts: a test family books a lesson,
   then the test coach saves a schedule change that cancels it. The emails for both are checked
   in the test mailbox (amendment 2026-12-17).
 - **Production's settings hold the list of test accounts**, by their Cognito `sub`. The account
@@ -143,6 +143,9 @@ cross-tenant reads with, and nothing in production gave it either.
 - **The server refuses any link between a listed account and an unlisted one**, both ways: a test
   family can't sign up with or add a real coach, and a real family can't sign up with or add a
   test coach. A test proves the refusal. This keeps a lesson from being half test and half real.
+- **Its name.** *Renamed by the owner the same day:* this ADR's "canary" (decision 7) is called the
+  **post-deploy check** from here on, as ADR-032 and ADR-MASTER already call it. BladeBook doesn't
+  do canary releases, and the word read as one. "Canary" is kept for Phase 2's scheduled check.
 
 **Supersedes** [ADR-011](ADR-011-staging-environment.md) decision **1** (a long-running
 second stack), decision **7a** (the refresh cadence and the staging domains), decision
