@@ -32,6 +32,9 @@ prefer if you know.
   stay level with each other whether or not an error is showing (line them up by their tops, and
   let the error sit below without pushing **From** around) (`web/src/coach/pages/Lessons.tsx:84`,
   `web/src/coach/pages/Payments.tsx:89`).
+- [ ] Sign-up, **How families reach you**: when **Use my login email** is picked, remove the line
+  "Same as your login email, so no extra check is needed." under the email box
+  (`web/src/coach/pages/SignupBusiness.tsx:100`). The designs under `design/harbor/` say it too.
 
 ## Family app
 
