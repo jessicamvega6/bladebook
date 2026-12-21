@@ -39,7 +39,7 @@ public final class StudentRepository {
         do {
             QueryResponse response = clients.clientFor(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND begins_with(SK, :sk)")
-                    .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()), ":sk", FamilyItems.s(FamilyItems.STUDENT)))
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString(ctx.partitionKey()), ":sk", FamilyItems.dynamoString(FamilyItems.STUDENT)))
                     .exclusiveStartKey(start).build());
             response.items().forEach(item -> out.add(FamilyItems.student(item)));
             start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
@@ -59,7 +59,7 @@ public final class StudentRepository {
                     .key(key)
                     .conditionExpression("attribute_exists(PK)")
                     .updateExpression("SET studentStatus = :a")
-                    .expressionAttributeValues(Map.of(":a", FamilyItems.s(StudentStatus.ACTIVE.name())))
+                    .expressionAttributeValues(Map.of(":a", FamilyItems.dynamoString(StudentStatus.ACTIVE.name())))
                     .returnValues(ReturnValue.ALL_NEW).build()).attributes();
             return FamilyItems.student(after);
         } catch (ConditionalCheckFailedException error) {
@@ -80,14 +80,14 @@ public final class StudentRepository {
             Map<String, AttributeValue> before = clients.clientFor(ctx).deleteItem(DeleteItemRequest.builder().tableName(table)
                     .key(key)
                     .conditionExpression("studentStatus = :p")
-                    .expressionAttributeValues(Map.of(":p", FamilyItems.s(StudentStatus.PENDING.name())))
+                    .expressionAttributeValues(Map.of(":p", FamilyItems.dynamoString(StudentStatus.PENDING.name())))
                     .returnValues(ReturnValue.ALL_OLD).build()).attributes();
             return FamilyItems.student(before);
         } catch (ConditionalCheckFailedException error) {
             Map<String, AttributeValue> now = clients.clientFor(ctx).getItem(GetItemRequest.builder().tableName(table)
                     .consistentRead(true).key(key).build()).item();
             throw DomainException.conflict(now == null || now.isEmpty() ? GONE
-                    : FamilyItems.str(now, "studentName") + " is already approved, so they can’t be declined.");
+                    : FamilyItems.readString(now, "studentName") + " is already approved, so they can’t be declined.");
         }
     }
 }

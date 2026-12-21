@@ -62,7 +62,7 @@ public final class CodeRepository {
         if (item == null || item.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(new Found(new LinkedCoach(FamilyItems.str(item, "coachId"), StudentStatus.PENDING),
-                new CoachName(FamilyItems.str(item, "coachFirstName"), FamilyItems.str(item, "coachLastName"))));
+        return Optional.of(new Found(new LinkedCoach(FamilyItems.readString(item, "coachId"), StudentStatus.PENDING),
+                new CoachName(FamilyItems.readString(item, "coachFirstName"), FamilyItems.readString(item, "coachLastName"))));
     }
 }

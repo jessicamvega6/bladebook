@@ -104,12 +104,12 @@ public final class CoachRepository {
     public void updateDetails(AccessContext ctx, CoachProfile coachProfile) {
         mustBeCaller(ctx, coachProfile);
         Map<String, AttributeValue> values = new HashMap<>();
-        values.put(":f", s(coachProfile.firstName()));
-        values.put(":l", s(coachProfile.lastName()));
-        values.put(":tz", s(coachProfile.coachTimezone()));
+        values.put(":f", dynamoString(coachProfile.firstName()));
+        values.put(":l", dynamoString(coachProfile.lastName()));
+        values.put(":tz", dynamoString(coachProfile.coachTimezone()));
         String expr = "SET firstName = :f, lastName = :l, coachTimezone = :tz";
         if (coachProfile.phone() != null) {
-            values.put(":ph", s(coachProfile.phone()));
+            values.put(":ph", dynamoString(coachProfile.phone()));
             expr += ", phone = :ph";
         } else {
             values.put(":off", AttributeValue.fromBool(false));
@@ -123,8 +123,8 @@ public final class CoachRepository {
             writes.add(TransactWriteItem.builder().update(Update.builder().tableName(table).key(codeKey(coachProfile.coachCode()))
                     .conditionExpression("coachId = :id")
                     .updateExpression("SET coachFirstName = :f, coachLastName = :l")
-                    .expressionAttributeValues(Map.of(":f", s(coachProfile.firstName()), ":l", s(coachProfile.lastName()),
-                            ":id", s(ctx.coachId())))
+                    .expressionAttributeValues(Map.of(":f", dynamoString(coachProfile.firstName()), ":l", dynamoString(coachProfile.lastName()),
+                            ":id", dynamoString(ctx.coachId())))
                     .build()).build());
         }
         transact(ctx, writes, DomainException.notFound(NOT_FOUND), -1);
@@ -149,7 +149,7 @@ public final class CoachRepository {
         List<String> set = new ArrayList<>();
         List<String> remove = new ArrayList<>();
         if (instructions != null) {
-            values.put(":pi", s(instructions));
+            values.put(":pi", dynamoString(instructions));
             set.add("paymentInstructions = :pi");
         } else {
             remove.add("paymentInstructions");
@@ -161,7 +161,7 @@ public final class CoachRepository {
             if (type.hasHandle()) {
                 Optional<String> handle = payments.handle(type);
                 if (handle.isPresent()) {
-                    values.put(":h" + typeIndex, s(handle.get()));
+                    values.put(":h" + typeIndex, dynamoString(handle.get()));
                     set.add(type.handleField() + " = :h" + typeIndex);
                 } else {
                     remove.add(type.handleField());
@@ -189,14 +189,14 @@ public final class CoachRepository {
         writes.add(TransactWriteItem.builder().update(Update.builder().tableName(table).key(profileKey(ctx))
                 .conditionExpression("coachCode = :old")
                 .updateExpression("SET coachCode = :new")
-                .expressionAttributeValues(Map.of(":old", s(current.coachCode().value()), ":new", s(next.value())))
+                .expressionAttributeValues(Map.of(":old", dynamoString(current.coachCode().value()), ":new", dynamoString(next.value())))
                 .build()).build());
         if (current.codeWorks()) {
             writes.add(TransactWriteItem.builder().put(putCode(next, current)).build());
             writes.add(TransactWriteItem.builder().delete(Delete.builder().tableName(table)
                     .key(codeKey(current.coachCode()))
                     .conditionExpression("coachId = :id")
-                    .expressionAttributeValues(Map.of(":id", s(ctx.coachId()))).build()).build());
+                    .expressionAttributeValues(Map.of(":id", dynamoString(ctx.coachId()))).build()).build());
         }
         transact(ctx, writes, DomainException.conflict(CHANGED), 1);
     }
@@ -218,7 +218,7 @@ public final class CoachRepository {
         List<String> set = new ArrayList<>();
         List<String> remove = new ArrayList<>(List.of("pendingBusinessEmail")); // Batch 1's single address
         if (next.businessEmail() != null) {
-            values.put(":b", s(next.businessEmail()));
+            values.put(":b", dynamoString(next.businessEmail()));
             set.add("businessEmail = :b");
         } else {
             remove.add("businessEmail");
@@ -246,8 +246,8 @@ public final class CoachRepository {
         }
         boolean activating = !current.codeWorks() && next.codeWorks();
         if (activating) {
-            values.put(":oc", s(current.coachCode().value()));
-            values.put(":nc", s(next.coachCode().value()));
+            values.put(":oc", dynamoString(current.coachCode().value()));
+            values.put(":nc", dynamoString(next.coachCode().value()));
             set.add("coachCode = :nc");
             condition += " AND coachCode = :oc";
         }
@@ -286,9 +286,9 @@ public final class CoachRepository {
 
     private Put putCode(CoachCode code, CoachProfile coachProfile) {
         Map<String, AttributeValue> item = new HashMap<>(codeKey(code));
-        item.put("coachId", s(coachProfile.coachId()));
-        item.put("coachFirstName", s(coachProfile.firstName()));
-        item.put("coachLastName", s(coachProfile.lastName()));
+        item.put("coachId", dynamoString(coachProfile.coachId()));
+        item.put("coachFirstName", dynamoString(coachProfile.firstName()));
+        item.put("coachLastName", dynamoString(coachProfile.lastName()));
         return Put.builder().tableName(table).item(item).conditionExpression("attribute_not_exists(PK)").build();
     }
 
@@ -299,24 +299,24 @@ public final class CoachRepository {
     }
 
     private static Map<String, AttributeValue> profileKey(AccessContext ctx) {
-        return Map.of("PK", s(ctx.partitionKey()), "SK", s(PROFILE));
+        return Map.of("PK", dynamoString(ctx.partitionKey()), "SK", dynamoString(PROFILE));
     }
 
     private static Map<String, AttributeValue> codeKey(CoachCode code) {
-        return Map.of("PK", s("CODE#" + code.value()), "SK", s("CODE"));
+        return Map.of("PK", dynamoString("CODE#" + code.value()), "SK", dynamoString("CODE"));
     }
 
-    private static AttributeValue s(String value) {
+    private static AttributeValue dynamoString(String value) {
         return AttributeValue.fromS(value);
     }
 
     static Map<String, AttributeValue> toItem(CoachProfile coachProfile) {
         Map<String, AttributeValue> item = new HashMap<>();
-        item.put("PK", s("COACH#" + coachProfile.coachId()));
-        item.put("SK", s(PROFILE));
-        item.put("firstName", s(coachProfile.firstName()));
-        item.put("lastName", s(coachProfile.lastName()));
-        item.put("loginEmail", s(coachProfile.loginEmail()));
+        item.put("PK", dynamoString("COACH#" + coachProfile.coachId()));
+        item.put("SK", dynamoString(PROFILE));
+        item.put("firstName", dynamoString(coachProfile.firstName()));
+        item.put("lastName", dynamoString(coachProfile.lastName()));
+        item.put("loginEmail", dynamoString(coachProfile.loginEmail()));
         putIf(item, "businessEmail", coachProfile.businessEmail());
         if (!coachProfile.confirmedBusinessEmails().isEmpty()) {
             item.put("confirmedBusinessEmails", confirmedValue(coachProfile));
@@ -328,15 +328,15 @@ public final class CoachRepository {
             item.put("businessEmailsVersion", AttributeValue.fromN(Long.toString(coachProfile.businessEmailsVersion())));
         }
         putIf(item, "phone", coachProfile.phone());
-        item.put("coachTimezone", s(coachProfile.coachTimezone()));
-        item.put("currency", s(coachProfile.currency().name()));
+        item.put("coachTimezone", dynamoString(coachProfile.coachTimezone()));
+        item.put("currency", dynamoString(coachProfile.currency().name()));
         item.put("requiredNoticeHours", AttributeValue.fromN(Integer.toString(coachProfile.requiredNoticeHours())));
-        item.put("coachCode", s(coachProfile.coachCode().value()));
+        item.put("coachCode", dynamoString(coachProfile.coachCode().value()));
         putIf(item, "paymentInstructions", coachProfile.paymentInstructions());
         for (Type type : Type.values()) {
             item.put(type.switchField(), AttributeValue.fromBool(coachProfile.payments().isOn(type)));
             if (type.hasHandle()) {
-                coachProfile.payments().handle(type).ifPresent(handle -> item.put(type.handleField(), s(handle)));
+                coachProfile.payments().handle(type).ifPresent(handle -> item.put(type.handleField(), dynamoString(handle)));
             }
         }
         item.put("displayPhoneToClients", AttributeValue.fromBool(coachProfile.displayPhoneToClients()));
@@ -349,7 +349,7 @@ public final class CoachRepository {
         Set<Type> on = EnumSet.noneOf(Type.class);
         Map<Type, String> handles = new EnumMap<>(Type.class);
         for (Type type : Type.values()) {
-            if (bool(item, type.switchField())) {
+            if (readBoolean(item, type.switchField())) {
                 on.add(type);
             }
             if (type.hasHandle() && item.containsKey(type.handleField())) {
@@ -358,29 +358,29 @@ public final class CoachRepository {
         }
         return CoachProfile.builder()
                 .coachId(item.get("PK").s().substring("COACH#".length()))
-                .firstName(str(item, "firstName"))
-                .lastName(str(item, "lastName"))
-                .loginEmail(str(item, "loginEmail"))
-                .businessEmail(str(item, "businessEmail"))
+                .firstName(readString(item, "firstName"))
+                .lastName(readString(item, "lastName"))
+                .loginEmail(readString(item, "loginEmail"))
+                .businessEmail(readString(item, "businessEmail"))
                 .confirmedBusinessEmails(item.containsKey("confirmedBusinessEmails")
                         ? item.get("confirmedBusinessEmails").l().stream().map(AttributeValue::s).toList() : List.of())
                 .pendingBusinessEmails(pendingFrom(item))
                 .businessEmailsVersion(item.containsKey("businessEmailsVersion") ? Long.parseLong(item.get("businessEmailsVersion").n()) : 0)
-                .phone(str(item, "phone"))
-                .coachTimezone(str(item, "coachTimezone"))
-                .currency(CoachProfile.Currency.valueOf(str(item, "currency")))
+                .phone(readString(item, "phone"))
+                .coachTimezone(readString(item, "coachTimezone"))
+                .currency(CoachProfile.Currency.valueOf(readString(item, "currency")))
                 .requiredNoticeHours(Integer.parseInt(item.get("requiredNoticeHours").n()))
-                .coachCode(CoachCode.parse(str(item, "coachCode")))
-                .paymentInstructions(str(item, "paymentInstructions"))
+                .coachCode(CoachCode.parse(readString(item, "coachCode")))
+                .paymentInstructions(readString(item, "paymentInstructions"))
                 .payments(PaymentTypes.of(on, handles))
-                .displayPhoneToClients(bool(item, "displayPhoneToClients"))
-                .displayEmailToClients(bool(item, "displayEmailToClients"))
-                .smsCancellationAlerts(bool(item, "smsCancellationAlerts"))
+                .displayPhoneToClients(readBoolean(item, "displayPhoneToClients"))
+                .displayEmailToClients(readBoolean(item, "displayEmailToClients"))
+                .smsCancellationAlerts(readBoolean(item, "smsCancellationAlerts"))
                 .build();
     }
 
     private static AttributeValue confirmedValue(CoachProfile coachProfile) {
-        return AttributeValue.fromL(coachProfile.confirmedBusinessEmails().stream().map(CoachRepository::s).toList());
+        return AttributeValue.fromL(coachProfile.confirmedBusinessEmails().stream().map(CoachRepository::dynamoString).toList());
     }
 
     /** address → {tokenHash, expiresAt}. An address from Batch 1's stand-in has no token: only its expiry is written. */
@@ -389,9 +389,9 @@ public final class CoachRepository {
         coachProfile.pendingBusinessEmails().forEach((address, link) -> {
             Map<String, AttributeValue> entry = new HashMap<>();
             if (link.tokenHash() != null) {
-                entry.put("tokenHash", s(link.tokenHash()));
+                entry.put("tokenHash", dynamoString(link.tokenHash()));
             }
-            entry.put("expiresAt", s(link.expiresAt().toString()));
+            entry.put("expiresAt", dynamoString(link.expiresAt().toString()));
             out.put(address, AttributeValue.fromM(entry));
         });
         return AttributeValue.fromM(out);
@@ -401,9 +401,9 @@ public final class CoachRepository {
         Map<String, BusinessEmails.Link> out = new LinkedHashMap<>();
         if (item.containsKey("pendingBusinessEmails")) {
             item.get("pendingBusinessEmails").m().forEach((address, stored) -> out.put(address,
-                    new BusinessEmails.Link(str(stored.m(), "tokenHash"), Instant.parse(stored.m().get("expiresAt").s()))));
+                    new BusinessEmails.Link(readString(stored.m(), "tokenHash"), Instant.parse(stored.m().get("expiresAt").s()))));
         }
-        String legacy = str(item, "pendingBusinessEmail"); // Batch 1's stand-in: no link was ever sent
+        String legacy = readString(item, "pendingBusinessEmail"); // Batch 1's stand-in: no link was ever sent
         if (legacy != null && !out.containsKey(legacy)) {
             out.put(legacy, BusinessEmails.Link.none());
         }
@@ -412,16 +412,16 @@ public final class CoachRepository {
 
     private static void putIf(Map<String, AttributeValue> item, String name, String value) {
         if (value != null) {
-            item.put(name, s(value));
+            item.put(name, dynamoString(value));
         }
     }
 
-    private static String str(Map<String, AttributeValue> item, String name) {
+    private static String readString(Map<String, AttributeValue> item, String name) {
         AttributeValue value = item.get(name);
         return value == null ? null : value.s();
     }
 
-    private static boolean bool(Map<String, AttributeValue> item, String name) {
+    private static boolean readBoolean(Map<String, AttributeValue> item, String name) {
         AttributeValue value = item.get(name);
         return value != null && Boolean.TRUE.equals(value.bool());
     }
