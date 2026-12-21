@@ -10,6 +10,13 @@ an ADR, `architecture.md`, `Open-Pending.md`, sometimes the Kim list, the glossa
 note. This skill finds what a recent change left behind and fixes it — **but only with the
 owner's explicit approval**.
 
+**Living documents keep no history (owner, 2026-12-21).** `docs/architecture.md`, `docs/Open-Pending.md`, `docs/glossary.md` and `docs/Items to ask Kim About.md` say only what is true or open
+now. Git is the history. A settled item is deleted from them once its answer is recorded in an ADR,
+a feature note, a spec or the code; struck-through text and dated *Added / Changed / Settled* notes
+don't belong in them. ADRs are the exception: they are append-only records, so a change to one is a
+dated amendment note. Section numbers in the living documents stay fixed, because other files cite
+them.
+
 The owner's standing rule: *fix nothing without explicit say-so.* So the skill has two phases
 with a hard stop between them. Phase 1 reads and reports. Phase 2 edits only the items the owner
 names. Never commit; the owner commits, or asks for a commit, themselves.
@@ -58,19 +65,25 @@ edit anything.
   say so in one line in the report and recommend running `/diagram-sync`.
 
 **Agent C — tracking and feature notes**
-- `docs/Open-Pending.md`: items an ADR or owner decision has settled are struck through with
-  *Settled <date>*; new ADR *Open* items appear; *As of* date is current.
-- `docs/Items to ask Kim About.md`: questions the owner or Kim answered are marked answered.
+- `docs/Open-Pending.md`: items an ADR, owner decision or the code has settled or done are still
+  listed (propose deleting them, after confirming the answer is recorded elsewhere); leftover
+  history (struck-through text, dated notes); new ADR *Open* items appear; *As of* date is current.
+- `docs/Items to ask Kim About.md`: questions the owner or Kim answered are still listed (propose
+  deleting them, after confirming the answer is recorded elsewhere).
+- **Citations that no longer resolve**: references elsewhere (`docs/`, `FeatureDecriptions/`,
+  `AI/implementation-plan.md`) to an Open-Pending section or a Kim question number whose item is
+  gone or has moved, and live pointers to deleted files.
 - `FeatureDecriptions/`: anything that contradicts an ADR, or a decided rule not yet in any ADR.
-- Retired terms still in live text — e.g. "staging" (ADR-027), `api-checkin` (ADR-023) — outside
-  dated historical notes.
+- Retired terms still in live text — e.g. "staging" (ADR-027), `api-checkin` (ADR-023), "canary" for
+  the post-deploy check (ADR-027) — outside ADRs' dated historical notes and the glossary's Retired
+  terms section.
 
 ### 3. Verify before reporting
 
 Helper agents over-report. Before listing an item, open the cited lines yourself and confirm it's
 real. Drop anything that is:
 
-- **historical on purpose** — dated amendment notes, struck-through items, superseded decisions,
+- **historical on purpose, inside an ADR** — dated amendment notes, struck-through items, superseded decisions,
   done items in tables. These record what was true then; rewriting them destroys the trail;
 - already fixed, or a matter of taste rather than a contradiction.
 
@@ -112,8 +125,12 @@ Then end with: *Reply with the numbers to apply (e.g. "apply 1–4, 7"), or "all
 - Follow the house style:
   - change an ADR by adding a dated `**Amended — <date>.**` or `*Amended <date>:*` note, not by
     rewriting the old decision in place;
-  - settle an Open-Pending item by striking it through and adding *Settled <date>*;
-  - mark a Kim question answered rather than deleting it, unless the owner says otherwise.
+  - settle an Open-Pending item by deleting it, once its answer is recorded in an ADR, feature
+    note, spec or the code; if it is recorded nowhere else, propose where to record it first;
+  - delete an answered Kim question the same way; keep the section heading with one line pointing
+    to where the answer is, so citations like "Kim §6" still resolve;
+  - in any living document, state the current position only: no struck-through text, no dated
+    change notes.
 - If applying an item reveals something new, don't fix it — add it to the closing report as a
   new proposed item.
 - Don't edit diagrams, regenerate `design/architecture-diagrams.html`, or republish the C4 map;
