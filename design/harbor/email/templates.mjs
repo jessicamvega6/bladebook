@@ -546,7 +546,7 @@ export const TEMPLATES = [
       lessons: [{ date: 'Fri, Sep 4', time: '6:30 AM', skater: 'Leo M.', amount: '$50', note: 'No-show' }, { date: 'Fri, Oct 2', time: '6:00 AM', skater: 'Ella A.', amount: '$25', note: 'Shared lesson · their share' }, { date: 'Mon, Oct 5', time: '8:30 AM', skater: 'Owen B.', amount: '$50', note: 'Attendance not recorded' }, { date: 'Fri, Oct 9', time: '6:30 AM', skater: 'Ella A.', amount: '$50', note: '' }],
     },
   },
-  /* Batch 36 (owner, 2026-12-21, for review): the weekly list loses its total, since unpaid late cancellations now count
+  /* Batch 36 (owner, 2026-12-21, approved): the weekly list loses its total, since unpaid late cancellations now count
      in the Unpaid figure on Payments and Today, and a total here leaving them out would disagree with it. Late
      cancellations aren't listed and the email says nothing about them. Design only until Batch 36 sends it. */
   {

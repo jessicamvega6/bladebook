@@ -37,3 +37,9 @@ time off and a special schedule are both recorded as a date-override schedule ch
      cancellation line keeps no expiry, as before.
   5 and 7 (owner): **a static Harbor design first** for the weekly unpaid email without its total, and for paid late
      cancellations on the financial page and in its download.
+- **Ruled by the owner on the designs, 2026-12-21:**
+  5. **The weekly unpaid email without its total is approved** (`coach-unpaid-weekly-batch36`, design only until this
+     batch sends it).
+  7. **The financial page shows nothing extra for late cancellations:** a paid one is in that month's gross, and isn't
+     counted as a paid lesson. **The download gets its own column**, *Late cancellations paid*, in the month of the
+     lesson, already in gross (`finances-late-cancel`, `finances-export-late-cancel`).
