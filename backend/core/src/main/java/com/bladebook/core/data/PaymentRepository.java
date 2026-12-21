@@ -63,14 +63,14 @@ public final class PaymentRepository {
         do {
             QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND SK BETWEEN :a AND :b")
-                    .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()),
-                            ":a", FamilyItems.s(SeatItems.SEAT + from), ":b", FamilyItems.s(SeatItems.SEAT + to + "#~")))
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString(ctx.partitionKey()),
+                            ":a", FamilyItems.dynamoString(SeatItems.SEAT + from), ":b", FamilyItems.dynamoString(SeatItems.SEAT + to + "#~")))
                     .exclusiveStartKey(start).build());
             for (Map<String, AttributeValue> item : response.items()) {
-                out.add(new PaidSeat(SeatItems.seat(item), Payment.of(FamilyItems.str(item, "paymentStatus")),
+                out.add(new PaidSeat(SeatItems.seat(item), Payment.of(FamilyItems.readString(item, "paymentStatus")),
                         item.containsKey("paidVia") ? Payment.Via.valueOf(item.get("paidVia").s()) : null,
                         item.containsKey("paidAt") ? Instant.parse(item.get("paidAt").s()) : null,
-                        FamilyItems.str(item, "paidViaOther")));
+                        FamilyItems.readString(item, "paidViaOther")));
             }
             start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
@@ -87,7 +87,7 @@ public final class PaymentRepository {
         do {
             QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND begins_with(SK, :line)").filterExpression("attribute_exists(paymentStatus)")
-                    .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()), ":line", FamilyItems.s(CancellationItems.LINE)))
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString(ctx.partitionKey()), ":line", FamilyItems.dynamoString(CancellationItems.LINE)))
                     .exclusiveStartKey(start).build());
             for (Map<String, AttributeValue> item : response.items()) {
                 OwedLine owed = owed(item);
@@ -111,10 +111,10 @@ public final class PaymentRepository {
     }
 
     private static OwedLine owed(Map<String, AttributeValue> item) {
-        return new OwedLine(CancellationItems.lineFrom(item), Payment.of(FamilyItems.str(item, "paymentStatus")),
+        return new OwedLine(CancellationItems.lineFrom(item), Payment.of(FamilyItems.readString(item, "paymentStatus")),
                 item.containsKey("paidVia") ? Payment.Via.valueOf(item.get("paidVia").s()) : null,
                 item.containsKey("paidAt") ? Instant.parse(item.get("paidAt").s()) : null,
-                FamilyItems.str(item, "paidViaOther"));
+                FamilyItems.readString(item, "paidViaOther"));
     }
 
     /**
@@ -125,7 +125,7 @@ public final class PaymentRepository {
      */
     public Optional<LocalDate> oldestUnpaid(AccessContext ctx) {
         QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).indexName(LocalTable.GSI3)
-                .keyConditionExpression("GSI3PK = :pk").expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey())))
+                .keyConditionExpression("GSI3PK = :pk").expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString(ctx.partitionKey())))
                 .projectionExpression("GSI3SK").limit(1).build());
         return response.items().stream().findFirst().map(item -> LocalDate.parse(item.get("GSI3SK").s().split("#")[1]));
     }
@@ -137,11 +137,11 @@ public final class PaymentRepository {
      */
     public boolean markPaid(AccessContext ctx, String seatKey, Payment.Status was, Instant wasPaidAt, Payment.Via wasVia,
                             Payment.Via via, String other, Instant now) {
-        Map<String, AttributeValue> values = new HashMap<>(Map.of(":paid", FamilyItems.s("PAID"), ":by", FamilyItems.s(ctx.coachId())));
+        Map<String, AttributeValue> values = new HashMap<>(Map.of(":paid", FamilyItems.dynamoString("PAID"), ":by", FamilyItems.dynamoString(ctx.coachId())));
         String set = "SET paymentStatus = :paid, markedPaidBy = :by";
         if (was != Payment.Status.PAID) {
             set += ", paidAt = :at";
-            values.put(":at", FamilyItems.s(now.toString()));
+            values.put(":at", FamilyItems.dynamoString(now.toString()));
             if (isLine(seatKey)) {
                 set += ", expiresAt = :exp"; // settled now: kept for the lesson-record window (Batch 36)
                 values.put(":exp", AttributeValue.fromN(Long.toString(Payment.expiresAt(now))));
@@ -152,21 +152,21 @@ public final class PaymentRepository {
             remove.add("paidVia");
         } else {
             set += ", paidVia = :via";
-            values.put(":via", FamilyItems.s(via.name()));
+            values.put(":via", FamilyItems.dynamoString(via.name()));
         }
         if (via != Payment.Via.OTHER || other == null) {
             remove.add("paidViaOther");
         } else {
             set += ", paidViaOther = :other";
-            values.put(":other", FamilyItems.s(other));
+            values.put(":other", FamilyItems.dynamoString(other));
         }
         return update(ctx, seatKey, was, wasPaidAt, wasVia, set + " REMOVE " + String.join(", ", remove), values);
     }
 
     /** Waives an unpaid lesson: final, with no amount. */
     public boolean waive(AccessContext ctx, String seatKey, Instant now) {
-        Map<String, AttributeValue> values = new HashMap<>(Map.of(":w", FamilyItems.s("WAIVED"), ":at", FamilyItems.s(now.toString()),
-                ":by", FamilyItems.s(ctx.coachId())));
+        Map<String, AttributeValue> values = new HashMap<>(Map.of(":w", FamilyItems.dynamoString("WAIVED"), ":at", FamilyItems.dynamoString(now.toString()),
+                ":by", FamilyItems.dynamoString(ctx.coachId())));
         String set = "SET paymentStatus = :w, waivedAt = :at, waivedBy = :by";
         if (isLine(seatKey)) {
             set += ", expiresAt = :exp";
@@ -216,7 +216,7 @@ public final class PaymentRepository {
         // SEAT#<date>#<startTime>#<studentId>, also the end of a line's key
         String seatKey = isLine(key) ? key.substring(key.indexOf(SeatItems.SEAT)) : key;
         String[] keyParts = seatKey.split("#");
-        Map<String, AttributeValue> values = new HashMap<>(Map.of(":u", FamilyItems.s("UNPAID")));
+        Map<String, AttributeValue> values = new HashMap<>(Map.of(":u", FamilyItems.dynamoString("UNPAID")));
         SeatItems.unpaidIndex(ctx.coachId(), java.time.LocalDate.parse(keyParts[1]), keyParts[3])
                 .forEach((placeholder, val) -> values.put(":" + placeholder, val));
         return values;
@@ -240,14 +240,14 @@ public final class PaymentRepository {
      * were, or none.
      */
     private static String condition(Payment.Status was, Instant wasPaidAt, Payment.Via wasVia, Map<String, AttributeValue> values) {
-        values.put(":was", FamilyItems.s(was.name()));
+        values.put(":was", FamilyItems.dynamoString(was.name()));
         String paid = wasPaidAt == null ? "attribute_not_exists(paidAt)" : "paidAt = :wasAt";
         if (wasPaidAt != null) {
-            values.put(":wasAt", FamilyItems.s(wasPaidAt.toString()));
+            values.put(":wasAt", FamilyItems.dynamoString(wasPaidAt.toString()));
         }
         paid += wasVia == null ? " AND attribute_not_exists(paidVia)" : " AND paidVia = :wasVia";
         if (wasVia != null) {
-            values.put(":wasVia", FamilyItems.s(wasVia.name()));
+            values.put(":wasVia", FamilyItems.dynamoString(wasVia.name()));
         }
         return "attribute_exists(SK) AND " + (was == Payment.Status.UNPAID
                 ? "(attribute_not_exists(paymentStatus) OR paymentStatus = :was)" : "paymentStatus = :was") + " AND " + paid;

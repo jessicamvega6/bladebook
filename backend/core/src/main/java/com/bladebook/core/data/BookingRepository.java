@@ -85,8 +85,8 @@ public final class BookingRepository {
         if (item == null || item.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(new CoachClock(FamilyItems.str(item, "firstName"), FamilyItems.str(item, "lastName"),
-                FamilyItems.str(item, "coachTimezone"), Integer.parseInt(item.get("requiredNoticeHours").n())));
+        return Optional.of(new CoachClock(FamilyItems.readString(item, "firstName"), FamilyItems.readString(item, "lastName"),
+                FamilyItems.readString(item, "coachTimezone"), Integer.parseInt(item.get("requiredNoticeHours").n())));
     }
 
     /** Lesson times from {@code from} to {@code to} inclusive, in key order: free or taken, and the price. */
@@ -144,11 +144,11 @@ public final class BookingRepository {
         }
         for (Map<String, AttributeValue> item : range(ctx, coach, "SCHEDULE#TEMP#", "SCHEDULE#TEMP#~",
                 List.of("tempKind", "scheduleName", "startDate", "endDate"))) {
-            LocalDate startDate = LocalDate.parse(FamilyItems.str(item, "startDate"));
-            LocalDate endDate = LocalDate.parse(FamilyItems.str(item, "endDate"));
+            LocalDate startDate = LocalDate.parse(FamilyItems.readString(item, "startDate"));
+            LocalDate endDate = LocalDate.parse(FamilyItems.readString(item, "endDate"));
             if (!endDate.isBefore(from) && !startDate.isAfter(to)) {
-                String kind = FamilyItems.str(item, "tempKind");
-                String name = FamilyItems.str(item, "scheduleName");
+                String kind = FamilyItems.readString(item, "tempKind");
+                String name = FamilyItems.readString(item, "scheduleName");
                 out.add(new Special(kind, name == null || name.isBlank() ? ("TIME_OFF".equals(kind) ? "Time off" : "Special schedule") : name, startDate, endDate));
             }
         }
@@ -241,15 +241,15 @@ public final class BookingRepository {
             items.add(rosterCheck(skater.coachId(), partner.studentId()));
         }
         Map<String, AttributeValue> values = new HashMap<>();
-        values.put(":open", FamilyItems.s(LessonTime.Status.OPEN.name()));
-        values.put(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()));
-        values.put(":start", FamilyItems.s(time.startsAtUtc().toString()));
+        values.put(":open", FamilyItems.dynamoString(LessonTime.Status.OPEN.name()));
+        values.put(":booked", FamilyItems.dynamoString(LessonTime.Status.BOOKED.name()));
+        values.put(":start", FamilyItems.dynamoString(time.startsAtUtc().toString()));
         values.put(":len", AttributeValue.fromN(Integer.toString(time.durationMinutes())));
         // Whole seconds: Instant text sorts by time only at the same precision as startsAtUtc's.
-        values.put(":now", FamilyItems.s(now.truncatedTo(ChronoUnit.SECONDS).toString()));
+        values.put(":now", FamilyItems.dynamoString(now.truncatedTo(ChronoUnit.SECONDS).toString()));
         values.put(":places", AttributeValue.fromN(Integer.toString(places)));
         values.put(":paying", AttributeValue.fromN(Integer.toString(order.size())));
-        values.put(":order", AttributeValue.fromL(order.stream().map(FamilyItems::s).toList()));
+        values.put(":order", AttributeValue.fromL(order.stream().map(FamilyItems::dynamoString).toList()));
         // An open time holds nobody, so it has room for these places exactly when maxSkaters allows them.
         items.add(0, TransactWriteItem.builder().update(Update.builder().tableName(table)
                 .key(FamilyItems.key("COACH#" + skater.coachId(), time.key()))
@@ -328,9 +328,9 @@ public final class BookingRepository {
     /** One marker item in the coach's partition, removed by TTL after {@link #MARKER_LIFETIME}. */
     static void putMarker(DynamoDbClient db, String table, String coachId, String sk, String clientId, List<String> seatKeys, Instant now) {
         Map<String, AttributeValue> item = new HashMap<>(FamilyItems.key("COACH#" + coachId, sk));
-        item.put("clientId", FamilyItems.s(clientId));
-        item.put("seatKeys", AttributeValue.fromL(seatKeys.stream().map(FamilyItems::s).toList()));
-        item.put("bookedAt", FamilyItems.s(now.truncatedTo(ChronoUnit.SECONDS).toString()));
+        item.put("clientId", FamilyItems.dynamoString(clientId));
+        item.put("seatKeys", AttributeValue.fromL(seatKeys.stream().map(FamilyItems::dynamoString).toList()));
+        item.put("bookedAt", FamilyItems.dynamoString(now.truncatedTo(ChronoUnit.SECONDS).toString()));
         item.put("expiresAt", AttributeValue.fromN(Long.toString(now.plus(MARKER_LIFETIME).getEpochSecond())));
         db.putItem(PutItemRequest.builder().tableName(table).item(item).build());
     }
@@ -341,7 +341,7 @@ public final class BookingRepository {
                 .key(FamilyItems.key("COACH#" + skater.coachId(), Seat.key(date, start, skater.studentId())))
                 .projectionExpression("#k").expressionAttributeNames(Map.of("#k", "idempotencyKey")).build()).item();
         boolean exists = item != null && !item.isEmpty();
-        return BookingOutcome.afterFailure(exists, exists ? FamilyItems.str(item, "idempotencyKey") : null, idempotencyKey);
+        return BookingOutcome.afterFailure(exists, exists ? FamilyItems.readString(item, "idempotencyKey") : null, idempotencyKey);
     }
 
     // ------------------------------------------------------------- the family's seats
@@ -356,8 +356,8 @@ public final class BookingRepository {
         do {
             QueryResponse response = clients.clientFor(ctx).query(QueryRequest.builder().tableName(table).indexName(LocalTable.GSI1)
                     .keyConditionExpression("GSI1PK = :pk AND GSI1SK BETWEEN :a AND :b")
-                    .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()),
-                            ":a", FamilyItems.s(SeatItems.SEAT + from), ":b", FamilyItems.s(SeatItems.SEAT + to + "#~")))
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString(ctx.partitionKey()),
+                            ":a", FamilyItems.dynamoString(SeatItems.SEAT + from), ":b", FamilyItems.dynamoString(SeatItems.SEAT + to + "#~")))
                     .exclusiveStartKey(start).build());
             response.items().forEach(item -> out.add(SeatItems.seat(item)));
             start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
@@ -372,7 +372,7 @@ public final class BookingRepository {
         return TransactWriteItem.builder().conditionCheck(ConditionCheck.builder().tableName(table)
                 .key(FamilyItems.studentKey(coachId, studentId))
                 .conditionExpression("studentStatus = :active")
-                .expressionAttributeValues(Map.of(":active", FamilyItems.s(StudentStatus.ACTIVE.name()))).build()).build();
+                .expressionAttributeValues(Map.of(":active", FamilyItems.dynamoString(StudentStatus.ACTIVE.name()))).build()).build();
     }
 
     private TransactWriteItem rosterCheck(String coachId, String studentId) {
@@ -388,8 +388,8 @@ public final class BookingRepository {
                     .select(Select.SPECIFIC_ATTRIBUTES).projectionExpression(String.join(", ", names.keySet()))
                     .expressionAttributeNames(names)
                     .keyConditionExpression("PK = :pk AND SK BETWEEN :a AND :b")
-                    .expressionAttributeValues(Map.of(":pk", FamilyItems.s("COACH#" + coach.coachId()),
-                            ":a", FamilyItems.s(from), ":b", FamilyItems.s(to)))
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString("COACH#" + coach.coachId()),
+                            ":a", FamilyItems.dynamoString(from), ":b", FamilyItems.dynamoString(to)))
                     .exclusiveStartKey(start).build());
             out.addAll(response.items());
             start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
@@ -418,16 +418,16 @@ public final class BookingRepository {
         if (item.containsKey("joinOrder")) {
             item.get("joinOrder").l().forEach(joined -> order.add(joined.s()));
         }
-        return new AvailableTime(LocalDate.parse(FamilyItems.str(item, "lessonDate")), LocalTime.parse(FamilyItems.str(item, "startTime")),
-                Instant.parse(FamilyItems.str(item, "startsAtUtc")), FamilyItems.str(item, "coachTz"), n(item, "durationMinutes"),
-                n(item, "priceMinor"), FamilyItems.str(item, "currency"),
-                LessonTime.Status.OPEN.name().equals(FamilyItems.str(item, "lessonStatus")),
-                item.containsKey("shareCount") ? n(item, "shareCount") : 0, order, n(item, "blockSeq"), n(item, "requiredNoticeHours"),
-                item.containsKey("maxSkaters") && n(item, "maxSkaters") >= 2,
-                item.containsKey("seatsTaken") ? n(item, "seatsTaken") : 0);
+        return new AvailableTime(LocalDate.parse(FamilyItems.readString(item, "lessonDate")), LocalTime.parse(FamilyItems.readString(item, "startTime")),
+                Instant.parse(FamilyItems.readString(item, "startsAtUtc")), FamilyItems.readString(item, "coachTz"), readInt(item, "durationMinutes"),
+                readInt(item, "priceMinor"), FamilyItems.readString(item, "currency"),
+                LessonTime.Status.OPEN.name().equals(FamilyItems.readString(item, "lessonStatus")),
+                item.containsKey("shareCount") ? readInt(item, "shareCount") : 0, order, readInt(item, "blockSeq"), readInt(item, "requiredNoticeHours"),
+                item.containsKey("maxSkaters") && readInt(item, "maxSkaters") >= 2,
+                item.containsKey("seatsTaken") ? readInt(item, "seatsTaken") : 0);
     }
 
-    private static int n(Map<String, AttributeValue> item, String name) {
+    private static int readInt(Map<String, AttributeValue> item, String name) {
         return Integer.parseInt(item.get(name).n());
     }
 
