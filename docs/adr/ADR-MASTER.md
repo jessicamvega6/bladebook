@@ -844,7 +844,8 @@ Either family, the same rules. One transaction per date.
   `stayingStudentId`, `answerBy`) for the staying family's question. *Amended 2026-11-23 (owner,
   I36): until then the staying share stood until they answered, and no answer cancelled.*
 - **Late** (inside the notice period, or a no-show): the leaver's line records their share of the
-  missed-lesson fee (charge is Phase 2). The staying skater keeps their share and isn't asked.
+  ~~missed-lesson fee (charge is Phase 2)~~ *lesson price, unpaid until the coach marks it paid or waives it (owner,
+  2026-12-21, Batch 36; ADR-015 amended 2026-12-06)*. The staying skater keeps their share and isn't asked.
 
 **`answerBy`** is whichever comes first: the start of that lesson's notice period, or **7 days
 after the leave**.
@@ -1258,8 +1259,10 @@ happens (§18).
   The wording stays "may incur". In-time cancellations of any kind, and time off, are never charged. Every
   cancellation, late or not, is listed on the Lessons page's Cancelled tab, apart from its Attendance tab.*
 - Chargeable ~~from Phase 2~~ *since Batch 36 (2026-12-06; ADR-015 amended), at the coach's discretion*: a line is charged only when `cancelledBy = CLIENT` **and**
-  `noticeHours < requiredNoticeHours` **and** `missedLessonFeeMinor > 0`, from any screen; a
-  no-show is charged too. In a shared lesson the leaver owes their share of the fee.
+  `noticeHours < requiredNoticeHours` ~~**and** `missedLessonFeeMinor > 0`~~, from any screen, *at the skater's seat
+  price (their share in a shared lesson); `missedLessonFeeMinor` isn't used for it (owner, 2026-12-21, Batch 36: ADR-015's
+  2026-12-06 amendment stands). A staying family's* Cancel, no charge *is never charged*; a no-show is charged too. In a
+  shared lesson the leaver owes their share ~~of the fee~~ *of the lesson price*.
 
 ### The coach's screens
 
