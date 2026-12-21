@@ -92,7 +92,7 @@ the stale element quoted, why it's stale, and the source that proves it (file:li
 - **Cross-diagram consistency**: the same component has the same name everywhere; D1, D3 and the
   C4 `E` boxes list the same functions; D2 and the C4 data boxes list the same item types;
   function and item-type counts agree with each other and with `architecture.md`, ADR-001's
-  amendments, `design-rationale.md` and the glossary.
+  amendments and the glossary.
 - **Missing diagrams**: flows an ADR describes step by step that no sequence diagram shows (new
   events, schedulers, multi-step client/coach flows), and data relationships the ADRs add that
   D2 lacks. Suggest where each would go (which section of `architecture.md`) and what it would

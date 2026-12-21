@@ -48,11 +48,10 @@ edit anything.
   a row in the §11 index; the §3 text lists every function; the §4 data model text and §5
   table layout carry every item type and attribute the ADRs add; the event catalog matches;
   §7 security and §10 MVP/Phase 2 lists match the ADRs; §12 costs match.
-- `docs/design-rationale.md`: function counts, costs and entries match the ADRs.
 - `docs/glossary.md`: every acronym used in `architecture.md` and `docs/adr/` has a row; counts
   (functions, MVP features) match.
 - **Counts that drift**: Lambda functions, MVP features, item types. Compare across ADR-001's
-  amendments, `architecture.md`, `design-rationale.md` and the glossary.
+  amendments, `architecture.md` and the glossary.
 - **Diagrams are not checked here.** `/diagram-sync` owns every diagram (the Mermaid blocks in
   `architecture.md` and the ADRs, `design/architecture-diagrams.html`, `design/c4-map.html`, the
   `docs/deletion/` erasure pages). If the changes in scope touch anything a diagram shows,

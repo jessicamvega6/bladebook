@@ -10,9 +10,6 @@
 > decision — and every alternative rejected along the way — lives in `docs/adr/`.
 > Where this document and an ADR disagree, **the ADR is authoritative**; see §11 for
 > the index.
->
-> For *why* each part was chosen, in one place, see
-> [design-rationale.md](design-rationale.md).
 
 ---
 
