@@ -7,6 +7,7 @@ import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.BookingRepository;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.NotifyRepository;
+import com.bladebook.core.data.PaymentRepository;
 import com.bladebook.core.data.RequestIdStamp;
 import com.bladebook.core.data.ScheduleRepository;
 import com.bladebook.core.data.ShareRepository;
@@ -39,6 +40,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * What each event consumer does with its event (ADR-MASTER sections 2 and 3): one method per named event, each reading
@@ -76,6 +79,18 @@ public final class EventConsumers {
             Event.FamilyChanged, List.of("clientEmail", "clientName", "clientPhone", "clientRelationship", "isMinor",
                     "registrationNumber", "skatingOrg", "studentName"),
             Event.SharedLessonChanged, List.of("businessEmail", "clientEmail", "clientName", "partnerName", "studentName"));
+
+    /**
+     * The seat attributes that no copy or email of {@code consumer-invite}'s reads: the guards other consumers and the
+     * reminder jobs claim and confirm on the seat, the payment, and the correlation ID every write stamps. A seat changed in
+     * these alone is skipped before anything is read (2026-12-21): the day-of reminder's claim and confirm, say, used to run
+     * the whole lesson's copies and emails for nothing, twice a seat. Not {@code consumer-invite}'s own guards
+     * ({@code inviteEmailSent} and the joined ones): an invitation or "joined" claim given back runs it again.
+     */
+    static final Set<String> SEAT_BOOKKEEPING = Stream.of(
+            Stream.of(NotifyRepository.CONFIRMATION_SENT, NotifyRepository.PAYMENT_REMINDER_SENT, NotifyRepository.REMINDED_ON,
+                    NotifyRepository.SETTLE_REMINDER_SENT_ON, RequestIdStamp.ATTRIBUTE),
+            PaymentRepository.ATTRIBUTES.stream()).flatMap(Function.identity()).collect(Collectors.toUnmodifiableSet());
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Logger LOG = Logger.getLogger(EventConsumers.class.getName());
@@ -327,6 +342,9 @@ public final class EventConsumers {
 
     /** A seat, an ended invitation or a lesson time's {@code pendingLeave}: that lesson's copies, then its emails. */
     private Outcome sharedLessonChanged(TableRecord r) {
+        if (seatBookkeepingOnly(r)) {
+            return skipped(Event.SharedLessonChanged);
+        }
         if (r.pk().startsWith("COACH#") && r.sk().startsWith(BookingRepository.ENDED)) {
             String[] m = r.sk().split("#");
             return r.hasNewImage() && m.length == 4
@@ -364,6 +382,12 @@ public final class EventConsumers {
         return booked
                 ? new Outcome(Event.SharedLessonChanged, "invitations sent", notifications.bookingInvitations(coachId, markerKey))
                 : new Outcome(Event.SharedLessonChanged, "joined emails sent", notifications.joinedFor(coachId, markerKey));
+    }
+
+    /** A coach's seat modified in {@link #SEAT_BOOKKEEPING} attributes only, or in nothing at all. */
+    static boolean seatBookkeepingOnly(TableRecord r) {
+        return r.change() == TableRecord.Change.MODIFY && r.pk().startsWith("COACH#") && r.sk().startsWith("SEAT#")
+                && r.hasOldImage() && r.hasNewImage() && SEAT_BOOKKEEPING.containsAll(r.changedAttributes());
     }
 
     private static Outcome skipped(Event event) {

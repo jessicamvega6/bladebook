@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * One table stream record, as the Pipe puts it on the bus unchanged (ADR-MASTER section 3, I6): the shared reader every
@@ -101,6 +103,14 @@ public final class TableRecord {
 
     public boolean hasOldImage() {
         return !oldImage.isEmpty();
+    }
+
+    /** The names of the attributes added, removed or given another value between the old image and the new one. */
+    public Set<String> changedAttributes() {
+        Set<String> names = new TreeSet<>(oldImage.keySet());
+        names.addAll(newImage.keySet());
+        names.removeIf(name -> Objects.equals(oldImage.get(name), newImage.get(name)));
+        return names;
     }
 
     /** The coach's skater record before the change ({@code COACH#... / STUDENT#...}); empty for an insert. */

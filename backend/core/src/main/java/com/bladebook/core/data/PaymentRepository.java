@@ -31,6 +31,10 @@ import java.util.Optional;
  */
 public final class PaymentRepository {
 
+    /** Every seat attribute a payment writes or removes: the status, how and when, and the unpaid index's keys (GSI3). */
+    public static final List<String> ATTRIBUTES = List.of("paymentStatus", "paidAt", "markedPaidBy", "paidVia", "paidViaOther",
+            "waivedAt", "waivedBy", "GSI3PK", "GSI3SK");
+
     /**
      * A seat with its payment as stored. {@code paidVia} and {@code paidAt} only when paid; {@code paidViaOther}, what
      * "Other" was in the coach's words, only with {@code OTHER}.
