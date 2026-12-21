@@ -84,12 +84,12 @@ public final class ChangeBatchRepository {
             items.add(TransactWriteItem.builder().delete(Delete.builder().tableName(table)
                     .key(FamilyItems.key("COACH#" + ctx.coachId(), seat.key()))
                     .conditionExpression("seatStatus = :st AND seatStatus IN (:booked, :invited) AND joinedAt = :j AND startsAtUtc > :now")
-                    .expressionAttributeValues(Map.of(":st", FamilyItems.s(seat.seatStatus().name()), ":j", FamilyItems.s(seat.joinedAt().toString()),
-                            ":booked", FamilyItems.s(Seat.Status.BOOKED.name()), ":invited", FamilyItems.s(Seat.Status.INVITED.name()),
-                            ":now", FamilyItems.s(seconds(now)))).build()).build());
+                    .expressionAttributeValues(Map.of(":st", FamilyItems.dynamoString(seat.seatStatus().name()), ":j", FamilyItems.dynamoString(seat.joinedAt().toString()),
+                            ":booked", FamilyItems.dynamoString(Seat.Status.BOOKED.name()), ":invited", FamilyItems.dynamoString(Seat.Status.INVITED.name()),
+                            ":now", FamilyItems.dynamoString(seconds(now)))).build()).build());
         }
-        Map<String, AttributeValue> values = Map.of(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()),
-                ":n", AttributeValue.fromN(Integer.toString(seats.size())), ":now", FamilyItems.s(seconds(now)));
+        Map<String, AttributeValue> values = Map.of(":booked", FamilyItems.dynamoString(LessonTime.Status.BOOKED.name()),
+                ":n", AttributeValue.fromN(Integer.toString(seats.size())), ":now", FamilyItems.dynamoString(seconds(now)));
         String cond = "lessonStatus = :booked AND seatsTaken = :n AND startsAtUtc > :now";
         if (replacement == null) {
             items.add(TransactWriteItem.builder().delete(Delete.builder().tableName(table)
@@ -113,8 +113,8 @@ public final class ChangeBatchRepository {
             items.add(TransactWriteItem.builder().conditionCheck(ConditionCheck.builder().tableName(table)
                     .key(FamilyItems.key("COACH#" + ctx.coachId(), seat.key()))
                     .conditionExpression("seatStatus = :booked AND joinedAt = :j")
-                    .expressionAttributeValues(Map.of(":booked", FamilyItems.s(Seat.Status.BOOKED.name()),
-                            ":j", FamilyItems.s(seat.joinedAt().toString()))).build()).build());
+                    .expressionAttributeValues(Map.of(":booked", FamilyItems.dynamoString(Seat.Status.BOOKED.name()),
+                            ":j", FamilyItems.dynamoString(seat.joinedAt().toString()))).build()).build());
         }
         items.add(TransactWriteItem.builder().update(Update.builder().tableName(table)
                 .key(FamilyItems.key("COACH#" + ctx.coachId(), time.key()))
@@ -123,9 +123,9 @@ public final class ChangeBatchRepository {
                 .conditionExpression("lessonStatus = :booked AND priceMinor = :old AND startsAtUtc > :now"
                         + " AND seatsTaken = :seats AND shareCount = :shares")
                 .updateExpression("SET priceMinor = :new")
-                .expressionAttributeValues(Map.of(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()),
+                .expressionAttributeValues(Map.of(":booked", FamilyItems.dynamoString(LessonTime.Status.BOOKED.name()),
                         ":old", AttributeValue.fromN(Integer.toString(time.priceMinor())),
-                        ":new", AttributeValue.fromN(Integer.toString(newPriceMinor)), ":now", FamilyItems.s(seconds(now)),
+                        ":new", AttributeValue.fromN(Integer.toString(newPriceMinor)), ":now", FamilyItems.dynamoString(seconds(now)),
                         ":seats", AttributeValue.fromN(Integer.toString(time.seatsTaken())),
                         ":shares", AttributeValue.fromN(Integer.toString(time.shareCount())))).build()).build());
         lineKeys.forEach(lineKey -> items.add(executed(ctx, lineKey)));
@@ -143,8 +143,8 @@ public final class ChangeBatchRepository {
                 db(ctx).updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key("COACH#" + ctx.coachId(), lineKey))
                         .conditionExpression("executionStatus = :planned")
                         .updateExpression("SET executionStatus = :sk, skippedReason = :r")
-                        .expressionAttributeValues(Map.of(":planned", FamilyItems.s(ChangeBatch.Execution.PLANNED.name()),
-                                ":sk", FamilyItems.s(ChangeBatch.Execution.SKIPPED.name()), ":r", FamilyItems.s(reason)))
+                        .expressionAttributeValues(Map.of(":planned", FamilyItems.dynamoString(ChangeBatch.Execution.PLANNED.name()),
+                                ":sk", FamilyItems.dynamoString(ChangeBatch.Execution.SKIPPED.name()), ":r", FamilyItems.dynamoString(reason)))
                         .build());
             } catch (ConditionalCheckFailedException settled) {
                 // already carried out or skipped, or not there
@@ -179,12 +179,12 @@ public final class ChangeBatchRepository {
         int done = 0;
         for (String prefix : List.of(CancellationItems.LINE, CancellationItems.REPRICED)) {
             for (Map<String, AttributeValue> item : query(ctx, prefix + stuck.stamp() + "#" + stuck.batchId() + "#")) {
-                String status = FamilyItems.str(item, "executionStatus");
+                String status = FamilyItems.readString(item, "executionStatus");
                 if (ChangeBatch.Execution.PLANNED.name().equals(status)) {
                     planned.add(item.get("SK").s());
                 } else if (ChangeBatch.Execution.EXECUTED.name().equals(status)) {
                     done++;
-                    String client = FamilyItems.str(item, "clientId");
+                    String client = FamilyItems.readString(item, "clientId");
                     if (client != null) {
                         families.add(client);
                     }
@@ -203,10 +203,10 @@ public final class ChangeBatchRepository {
         do {
             QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true).scanIndexForward(false)
                     .keyConditionExpression("PK = :pk AND begins_with(SK, :p)")
-                    .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()), ":p", FamilyItems.s(CancellationItems.BATCH)))
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString(ctx.partitionKey()), ":p", FamilyItems.dynamoString(CancellationItems.BATCH)))
                     .exclusiveStartKey(start).build());
             for (Map<String, AttributeValue> item : response.items()) {
-                String source = FamilyItems.str(item, "batchSource");
+                String source = FamilyItems.readString(item, "batchSource");
                 if ("DEFAULT".equals(source) || "DATE_OVERRIDE".equals(source)) {
                     found = item;
                     break;
@@ -222,14 +222,14 @@ public final class ChangeBatchRepository {
         List<CancellationLine> passed = new ArrayList<>();
         List<CancellationLine> checkedIn = new ArrayList<>();
         for (Map<String, AttributeValue> item : query(ctx, CancellationItems.LINE + batch.stamp() + "#" + batch.batchId())) {
-            String why = FamilyItems.str(item, "skippedReason");
+            String why = FamilyItems.readString(item, "skippedReason");
             if (LESSON_PASSED.equals(why)) {
                 passed.add(CancellationItems.lineFrom(item));
             } else if (CHECKED_IN.equals(why)) {
                 checkedIn.add(CancellationItems.lineFrom(item));
             }
         }
-        return Optional.of(new Latest(batch, FamilyItems.str(found, "planStatus"), passed, checkedIn));
+        return Optional.of(new Latest(batch, FamilyItems.readString(found, "planStatus"), passed, checkedIn));
     }
 
     /** The batch's re-price lines, oldest first. */
@@ -242,8 +242,8 @@ public final class ChangeBatchRepository {
     private TransactWriteItem executed(AccessContext ctx, String lineKey) {
         return TransactWriteItem.builder().update(Update.builder().tableName(table).key(FamilyItems.key("COACH#" + ctx.coachId(), lineKey))
                 .conditionExpression("executionStatus = :planned").updateExpression("SET executionStatus = :done")
-                .expressionAttributeValues(Map.of(":planned", FamilyItems.s(ChangeBatch.Execution.PLANNED.name()),
-                        ":done", FamilyItems.s(ChangeBatch.Execution.EXECUTED.name()))).build()).build();
+                .expressionAttributeValues(Map.of(":planned", FamilyItems.dynamoString(ChangeBatch.Execution.PLANNED.name()),
+                        ":done", FamilyItems.dynamoString(ChangeBatch.Execution.EXECUTED.name()))).build()).build();
     }
 
     private static boolean write(DynamoDbClient db, List<TransactWriteItem> items) {
@@ -264,7 +264,7 @@ public final class ChangeBatchRepository {
         do {
             QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND begins_with(SK, :p)")
-                    .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()), ":p", FamilyItems.s(prefix)))
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString(ctx.partitionKey()), ":p", FamilyItems.dynamoString(prefix)))
                     .exclusiveStartKey(start).build());
             out.addAll(response.items());
             start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;

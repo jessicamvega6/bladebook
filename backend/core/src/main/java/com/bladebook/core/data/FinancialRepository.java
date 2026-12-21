@@ -87,19 +87,19 @@ public final class FinancialRepository {
     /** Saves a closed year's figures unless they're already there. False: already saved, and left as they were. */
     public boolean saveYear(AccessContext ctx, SavedYear savedYear) {
         Map<String, AttributeValue> item = new HashMap<>(FamilyItems.key(ctx.partitionKey(), CLOSED_YEAR + savedYear.year()));
-        item.put("year", n(savedYear.year()));
-        item.put("savedAt", FamilyItems.s(savedYear.savedAt().toString()));
-        item.put("savedBy", FamilyItems.s(savedYear.savedBy().name()));
+        item.put("year", dynamoNumber(savedYear.year()));
+        item.put("savedAt", FamilyItems.dynamoString(savedYear.savedAt().toString()));
+        item.put("savedBy", FamilyItems.dynamoString(savedYear.savedBy().name()));
         List<AttributeValue> months = new ArrayList<>();
         for (FinancialSummary.Month month : savedYear.months()) {
             Map<String, AttributeValue> monthItem = new LinkedHashMap<>();
-            monthItem.put("month", FamilyItems.s(month.month().toString()));
+            monthItem.put("month", FamilyItems.dynamoString(month.month().toString()));
             monthItem.put("hasLessons", AttributeValue.fromBool(month.hasLessons()));
-            monthItem.put("paidLessons", n(month.paidLessons()));
+            monthItem.put("paidLessons", dynamoNumber(month.paidLessons()));
             monthItem.put("gross", amounts(month.gross()));
-            monthItem.put("earlierLessons", n(month.earlierLessons()));
+            monthItem.put("earlierLessons", dynamoNumber(month.earlierLessons()));
             monthItem.put("earlierGross", amounts(month.earlierGross()));
-            monthItem.put("undoneLessons", n(month.undoneLessons()));
+            monthItem.put("undoneLessons", dynamoNumber(month.undoneLessons()));
             monthItem.put("undoneGross", amounts(month.undoneGross()));
             monthItem.put("lateGross", amounts(month.lateGross()));
             months.add(AttributeValue.fromM(monthItem));
@@ -123,9 +123,9 @@ public final class FinancialRepository {
         do {
             QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND SK BETWEEN :a AND :b")
-                    .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()),
-                            ":a", FamilyItems.s(CORRECTION + from.minus(Duration.ofDays(1))),
-                            ":b", FamilyItems.s(CORRECTION + to.plus(Duration.ofDays(1)) + "~")))
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString(ctx.partitionKey()),
+                            ":a", FamilyItems.dynamoString(CORRECTION + from.minus(Duration.ofDays(1))),
+                            ":b", FamilyItems.dynamoString(CORRECTION + to.plus(Duration.ofDays(1)) + "~")))
                     .exclusiveStartKey(start).build());
             for (Map<String, AttributeValue> item : response.items()) {
                 out.add(new FinancialSummary.Correction(Instant.parse(item.get("undoneAt").s()), LocalDate.parse(item.get("lessonDate").s()),
@@ -140,24 +140,24 @@ public final class FinancialRepository {
     /** The correction item, for the undo's transaction. */
     static Map<String, AttributeValue> correctionItem(AccessContext ctx, Undone undone) {
         Map<String, AttributeValue> item = new HashMap<>(FamilyItems.key(ctx.partitionKey(), CORRECTION + undone.at() + "#" + undone.seatKey()));
-        item.put("undoneAt", FamilyItems.s(undone.at().toString()));
-        item.put("lessonDate", FamilyItems.s(undone.lessonDate().toString()));
-        item.put("startTime", FamilyItems.s(undone.startTime().toString()));
-        item.put("studentId", FamilyItems.s(undone.studentId()));
-        item.put("amountMinor", n(undone.amountMinor()));
-        item.put("currency", FamilyItems.s(undone.currency()));
-        item.put("forYear", n(undone.forYear()));
-        item.put("undoneBy", FamilyItems.s(ctx.coachId()));
+        item.put("undoneAt", FamilyItems.dynamoString(undone.at().toString()));
+        item.put("lessonDate", FamilyItems.dynamoString(undone.lessonDate().toString()));
+        item.put("startTime", FamilyItems.dynamoString(undone.startTime().toString()));
+        item.put("studentId", FamilyItems.dynamoString(undone.studentId()));
+        item.put("amountMinor", dynamoNumber(undone.amountMinor()));
+        item.put("currency", FamilyItems.dynamoString(undone.currency()));
+        item.put("forYear", dynamoNumber(undone.forYear()));
+        item.put("undoneBy", FamilyItems.dynamoString(ctx.coachId()));
         return item;
     }
 
-    private static AttributeValue n(long value) {
+    private static AttributeValue dynamoNumber(long value) {
         return AttributeValue.fromN(Long.toString(value));
     }
 
     private static AttributeValue amounts(Map<String, Long> byCurrency) {
         Map<String, AttributeValue> item = new LinkedHashMap<>();
-        byCurrency.forEach((currency, amount) -> item.put(currency, n(amount)));
+        byCurrency.forEach((currency, amount) -> item.put(currency, dynamoNumber(amount)));
         return AttributeValue.fromM(item);
     }
 

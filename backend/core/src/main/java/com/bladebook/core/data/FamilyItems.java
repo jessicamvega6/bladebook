@@ -49,7 +49,7 @@ final class FamilyItems {
     }
 
     static Map<String, AttributeValue> key(String pk, String sk) {
-        return Map.of("PK", s(pk), "SK", s(sk));
+        return Map.of("PK", dynamoString(pk), "SK", dynamoString(sk));
     }
 
     static Map<String, AttributeValue> linkKey(String clientId, String coachId, String studentId) {
@@ -64,54 +64,54 @@ final class FamilyItems {
 
     static Map<String, AttributeValue> profileItem(FamilyProfile profile) {
         Map<String, AttributeValue> item = new HashMap<>(key("CLIENT#" + profile.clientId(), PROFILE));
-        item.put("firstName", s(profile.firstName()));
-        item.put("lastName", s(profile.lastName()));
-        item.put("clientName", s(profile.fullName()));
-        item.put("clientEmail", s(profile.email()));
-        item.put("clientPhone", s(profile.phone()));
-        item.put("clientRelationship", s(profile.relationship().name()));
-        item.put("createdAt", s(profile.createdAt().toString()));
+        item.put("firstName", dynamoString(profile.firstName()));
+        item.put("lastName", dynamoString(profile.lastName()));
+        item.put("clientName", dynamoString(profile.fullName()));
+        item.put("clientEmail", dynamoString(profile.email()));
+        item.put("clientPhone", dynamoString(profile.phone()));
+        item.put("clientRelationship", dynamoString(profile.relationship().name()));
+        item.put("createdAt", dynamoString(profile.createdAt().toString()));
         return item;
     }
 
     static Map<String, AttributeValue> skaterItem(String clientId, ClientRelationship rel, Skater skater) {
         Map<String, AttributeValue> item = new HashMap<>(key("CLIENT#" + clientId, SKATER + skater.studentId()));
-        item.put("studentId", s(skater.studentId()));
-        item.put("studentName", s(skater.name()));
+        item.put("studentId", dynamoString(skater.studentId()));
+        item.put("studentName", dynamoString(skater.name()));
         item.put("isMinor", AttributeValue.fromBool(skater.isMinor()));
-        item.put("clientRelationship", s(rel.name()));
-        item.put("skatingOrg", s(skater.skatingOrg().name()));
-        item.put("registrationNumber", s(skater.registrationNumber()));
+        item.put("clientRelationship", dynamoString(rel.name()));
+        item.put("skatingOrg", dynamoString(skater.skatingOrg().name()));
+        item.put("registrationNumber", dynamoString(skater.registrationNumber()));
         return item;
     }
 
     static Map<String, AttributeValue> linkItem(StudentRecord student, CoachName coach) {
         Map<String, AttributeValue> item = new HashMap<>(linkKey(student.clientId(), student.coachId(), student.studentId()));
-        item.put("coachId", s(student.coachId()));
-        item.put("studentId", s(student.studentId()));
-        item.put("studentName", s(student.studentName()));
-        item.put("studentStatus", s(student.status().name()));
-        item.put("coachFirstName", s(coach.firstName()));
-        item.put("coachLastName", s(coach.lastName()));
+        item.put("coachId", dynamoString(student.coachId()));
+        item.put("studentId", dynamoString(student.studentId()));
+        item.put("studentName", dynamoString(student.studentName()));
+        item.put("studentStatus", dynamoString(student.status().name()));
+        item.put("coachFirstName", dynamoString(coach.firstName()));
+        item.put("coachLastName", dynamoString(coach.lastName()));
         // The coach's record's own: a decline removes only the link that went with the record declined (SyncRepository).
-        item.put("signedUpAt", s(student.signedUpAt().toString()));
+        item.put("signedUpAt", dynamoString(student.signedUpAt().toString()));
         return item;
     }
 
     static Map<String, AttributeValue> studentItem(StudentRecord student) {
         Map<String, AttributeValue> item = new HashMap<>(studentKey(student.coachId(), student.studentId()));
-        item.put("studentId", s(student.studentId()));
-        item.put("clientId", s(student.clientId()));
-        item.put("studentStatus", s(student.status().name()));
-        item.put("studentName", s(student.studentName()));
+        item.put("studentId", dynamoString(student.studentId()));
+        item.put("clientId", dynamoString(student.clientId()));
+        item.put("studentStatus", dynamoString(student.status().name()));
+        item.put("studentName", dynamoString(student.studentName()));
         item.put("isMinor", AttributeValue.fromBool(student.isMinor()));
-        item.put("clientRelationship", s(student.relationship().name()));
-        item.put("clientName", s(student.clientName()));
-        item.put("clientEmail", s(student.clientEmail()));
-        item.put("clientPhone", s(student.clientPhone()));
-        item.put("skatingOrg", s(student.skatingOrg().name()));
-        item.put("registrationNumber", s(student.registrationNumber()));
-        item.put("signedUpAt", s(student.signedUpAt().toString()));
+        item.put("clientRelationship", dynamoString(student.relationship().name()));
+        item.put("clientName", dynamoString(student.clientName()));
+        item.put("clientEmail", dynamoString(student.clientEmail()));
+        item.put("clientPhone", dynamoString(student.clientPhone()));
+        item.put("skatingOrg", dynamoString(student.skatingOrg().name()));
+        item.put("registrationNumber", dynamoString(student.registrationNumber()));
+        item.put("signedUpAt", dynamoString(student.signedUpAt().toString()));
         return item;
     }
 
@@ -136,39 +136,39 @@ final class FamilyItems {
     }
 
     static FamilyProfile profile(Map<String, AttributeValue> item) {
-        return new FamilyProfile(item.get("PK").s().substring("CLIENT#".length()), str(item, "firstName"), str(item, "lastName"),
-                str(item, "clientEmail"), str(item, "clientPhone"), ClientRelationship.parse(str(item, "clientRelationship")),
-                Instant.parse(str(item, "createdAt")));
+        return new FamilyProfile(item.get("PK").s().substring("CLIENT#".length()), readString(item, "firstName"), readString(item, "lastName"),
+                readString(item, "clientEmail"), readString(item, "clientPhone"), ClientRelationship.parse(readString(item, "clientRelationship")),
+                Instant.parse(readString(item, "createdAt")));
     }
 
     static Skater skater(Map<String, AttributeValue> item) {
-        return new Skater(str(item, "studentId"), str(item, "studentName"), bool(item, "isMinor"),
-                SkatingOrg.parse(str(item, "skatingOrg")), str(item, "registrationNumber"), str(item, "shareCode"));
+        return new Skater(readString(item, "studentId"), readString(item, "studentName"), readBoolean(item, "isMinor"),
+                SkatingOrg.parse(readString(item, "skatingOrg")), readString(item, "registrationNumber"), readString(item, "shareCode"));
     }
 
     static SkaterLink link(Map<String, AttributeValue> item) {
-        return new SkaterLink(str(item, "coachId"), str(item, "studentId"), str(item, "studentName"),
-                StudentStatus.parse(str(item, "studentStatus")), str(item, "coachFirstName"), str(item, "coachLastName"));
+        return new SkaterLink(readString(item, "coachId"), readString(item, "studentId"), readString(item, "studentName"),
+                StudentStatus.parse(readString(item, "studentStatus")), readString(item, "coachFirstName"), readString(item, "coachLastName"));
     }
 
     static StudentRecord student(Map<String, AttributeValue> item) {
-        return new StudentRecord(item.get("PK").s().substring("COACH#".length()), str(item, "studentId"), str(item, "clientId"),
-                StudentStatus.parse(str(item, "studentStatus")), str(item, "studentName"), bool(item, "isMinor"),
-                ClientRelationship.parse(str(item, "clientRelationship")), str(item, "clientName"), str(item, "clientEmail"),
-                str(item, "clientPhone"), SkatingOrg.parse(str(item, "skatingOrg")), str(item, "registrationNumber"),
-                Instant.parse(str(item, "signedUpAt")));
+        return new StudentRecord(item.get("PK").s().substring("COACH#".length()), readString(item, "studentId"), readString(item, "clientId"),
+                StudentStatus.parse(readString(item, "studentStatus")), readString(item, "studentName"), readBoolean(item, "isMinor"),
+                ClientRelationship.parse(readString(item, "clientRelationship")), readString(item, "clientName"), readString(item, "clientEmail"),
+                readString(item, "clientPhone"), SkatingOrg.parse(readString(item, "skatingOrg")), readString(item, "registrationNumber"),
+                Instant.parse(readString(item, "signedUpAt")));
     }
 
-    static AttributeValue s(String value) {
+    static AttributeValue dynamoString(String value) {
         return AttributeValue.fromS(value);
     }
 
-    static String str(Map<String, AttributeValue> item, String name) {
+    static String readString(Map<String, AttributeValue> item, String name) {
         AttributeValue value = item.get(name);
         return value == null ? null : value.s();
     }
 
-    static boolean bool(Map<String, AttributeValue> item, String name) {
+    static boolean readBoolean(Map<String, AttributeValue> item, String name) {
         AttributeValue value = item.get(name);
         return value != null && Boolean.TRUE.equals(value.bool());
     }
