@@ -248,6 +248,52 @@ class EventConsumersTest {
         assertThat(log.lines).extracting(AccessLog.Line::operation).containsExactly("SharedLessonChanged");
     }
 
+    /** A coach's seat image, with {@code extra} attributes after the common ones. */
+    private static String seat(String coachId, String seatStatus, String extra) {
+        return """
+                {"PK":{"S":"COACH#%s"},"SK":{"S":"SEAT#2026-11-23#06:00#s1"},"studentId":{"S":"s1"},"clientId":{"S":"f1"},
+                 "seatStatus":{"S":"%s"},"studentName":{"S":"Sam Lee"},%s}""".formatted(coachId, seatStatus, extra);
+    }
+
+    @Test
+    void aSeatChangedOnlyInOtherConsumersGuardsItsPaymentOrItsRequestIdIsSkippedBeforeAnythingIsRead() {
+        String coachId = coach();
+        String pk = "COACH#" + coachId;
+        String seatKey = "SEAT#2026-11-23#06:00#s1";
+        String unpaid = "\"paymentStatus\":{\"S\":\"UNPAID\"},\"GSI3PK\":{\"S\":\"" + pk + "\"},"
+                + "\"GSI3SK\":{\"S\":\"UNPAID#2026-11-23#s1\"}";
+        String booked = seat(coachId, "BOOKED", unpaid + ",\"requestId\":{\"S\":\"req-book\"}");
+        // The day-of reminder's claim, then its confirm (2026-12-21: each ran the lesson's copies and emails for nothing).
+        String claimed = seat(coachId, "BOOKED", unpaid + ",\"requestId\":{\"S\":\"job-1\"},"
+                + "\"remindedOn\":{\"S\":\"PENDING2026-11-23@2026-11-23T13:00:00.000Z\"}");
+        String reminded = seat(coachId, "BOOKED", unpaid + ",\"requestId\":{\"S\":\"job-1\"},\"remindedOn\":{\"S\":\"2026-11-23\"}");
+        String paid = seat(coachId, "BOOKED", "\"paymentStatus\":{\"S\":\"PAID\"},\"paidAt\":{\"S\":\"2026-11-23T15:00:00Z\"},"
+                + "\"markedPaidBy\":{\"S\":\"" + coachId + "\"},\"paidVia\":{\"S\":\"CASH\"},\"requestId\":{\"S\":\"req-pay\"},"
+                + "\"remindedOn\":{\"S\":\"2026-11-23\"}");
+        assertThat(consumers.run(EventConsumers.Event.SharedLessonChanged, record("MODIFY", pk, seatKey, claimed, booked), "a")
+                .count()).isEqualTo(-1);
+        assertThat(consumers.run(EventConsumers.Event.SharedLessonChanged, record("MODIFY", pk, seatKey, reminded, claimed), "b")
+                .count()).isEqualTo(-1);
+        assertThat(consumers.run(EventConsumers.Event.SharedLessonChanged, record("MODIFY", pk, seatKey, paid, reminded), "c")
+                .count()).isEqualTo(-1);
+        assertThat(log.lines).isEmpty();
+
+        // What consumer-invite does read still runs it: a check-in (the other seat's copy of its status), its own invitation
+        // guard (a claim given back runs it again), and a new seat.
+        String checkedIn = seat(coachId, "CHECKED_IN", unpaid + ",\"requestId\":{\"S\":\"req-check\"}");
+        String inviteClaimed = seat(coachId, "BOOKED", unpaid + ",\"requestId\":{\"S\":\"req-book\"},"
+                + "\"inviteEmailSent\":{\"S\":\"PENDING@2026-11-23T13:00:00.000Z\"}");
+        assertThat(consumers.run(EventConsumers.Event.SharedLessonChanged, record("MODIFY", pk, seatKey, checkedIn, booked), "d")
+                .count()).isZero();
+        assertThat(consumers.run(EventConsumers.Event.SharedLessonChanged, record("MODIFY", pk, seatKey, inviteClaimed, booked), "e")
+                .count()).isZero();
+        assertThat(consumers.run(EventConsumers.Event.SharedLessonChanged, record("INSERT", pk, seatKey, booked, null), "f")
+                .count()).isZero();
+        assertThat(log.lines).extracting(AccessLog.Line::operation)
+                .containsExactly("SharedLessonChanged", "SharedLessonChanged", "SharedLessonChanged");
+        assertThat(outbox.list()).isEmpty();
+    }
+
     @Test
     void anApprovalUpdatesTheFamilysLinkAndSendsNoEmail() {
         String coachId = coach();

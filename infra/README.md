@@ -215,6 +215,29 @@ account needs the same step as soon as it is created, a day or more before its f
 The first synth with a sign-in looks up the `dev.bladebook.org` hosted zone and saves the answer
 in `cdk.context.json`. Commit that file, so later synths (and CI) don't need the lookup.
 
+### New account: Lambda concurrency limit
+
+A new AWS account can start with a Lambda concurrency limit of **10**, shared by every function in the
+account, instead of the usual 1,000. BladeBook goes past 10 in normal use. Each attendance mark publishes
+two events (`CheckInRecorded` and `SharedLessonChanged`), and each event starts a Java consumer that runs
+3–5 seconds. When a coach marks a few students in a row, the consumers use the whole limit. API Gateway
+then gets a throttle for the coach's next request and returns a 500, and the mark isn't saved. Nothing
+appears in `api-coach`'s log, because the function never ran; only the API's access log and the account's
+`Throttles` metric show it. Reserved concurrency can't help while the limit is 10, because AWS keeps at
+least 10 unreserved.
+
+Dev hit this on 2026-12-21: two attendance marks failed, request `6d8a6366…` among them. Dev asked for
+1,000 the same day (Service Quotas request `5c7d6b28648b4a2690a05c95d2a72032GDgJI2e2`). **Production's
+account needs the same request as soon as it is created, along with its CloudFront verification, and
+approved before launch.**
+
+```bash
+aws lambda get-account-settings --query AccountLimit.ConcurrentExecutions   # 10 means ask
+aws service-quotas request-service-quota-increase \
+  --service-code lambda --quota-code L-B99A9384 --desired-value 1000
+aws service-quotas list-requested-service-quota-change-history --service-code lambda   # its status
+```
+
 ## Choices made here that no ADR states
 
 Change any of these in `lib/` and its test together.
@@ -373,4 +396,4 @@ Change any of these in `lib/` and its test together.
   so it is built with production.
 - **The archive's expiry** (legal review; at least 210 days) and **the reports bucket's lifecycle**.
 - **Production's email domain** and its account ID. Once the account exists, ask for its CloudFront
-  verification first (above).
+  verification and its Lambda concurrency increase first (above).

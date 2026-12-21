@@ -89,6 +89,12 @@ prefer if you know.
 
 ## Code tidy-ups
 
+- [ ] Logs: add the `coachId` to error and warning lines about one coach, in the line's `ids`, so
+  the coach can be read straight off it. Today `email refused by SES, not retried: <template>`
+  from a scheduled job names no one: on 2026-12-21 finding which coach's `coach-unpaid-weekly`
+  SES refused took the trace, `consumer-invite`'s lines and each coach's profile
+  (`Sending.java:32`). The internal ID only, never a name or address (ADR-MASTER §18).
+
 - [ ] `CoachRepository` and `ScheduleRepository` each keep a private copy of the one-line
   `s(String)` helper (wraps a string as a DynamoDB string value). Every repository written
   since Batch 3 uses the shared `FamilyItems.s(...)` instead. Switch these two over and delete
@@ -97,3 +103,8 @@ prefer if you know.
   later each getting their own way of doing things (wording, formatting, who gets it) instead of
   sharing the common logic. For each difference, decide whether it's warranted; fold back the
   ones that aren't (`NotificationService.java`, `BusinessEmails.java`, `EmailFormat.java`).
+
+## Legal and licensing
+
+- [ ] Send the code through a prompt to check which laws apply to this software, since the owner
+  plans to sell licences for it (owner, 2026-12-21).

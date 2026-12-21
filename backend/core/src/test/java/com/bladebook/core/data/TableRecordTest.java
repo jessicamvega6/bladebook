@@ -112,4 +112,21 @@ class TableRecordTest {
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(List.of(TableRecord.Change.values())).hasSize(3);
     }
+
+    @Test
+    void changedAttributesNamesWhatWasAddedRemovedOrGivenAnotherValue() {
+        String before = """
+                {"seatStatus":{"S":"BOOKED"},"priceMinor":{"N":"5000"},"remindedOn":{"S":"PENDING2026-11-16@x"},
+                 "pendingLeave":{"M":{"leaveId":{"S":"l1"}}},"requestId":{"S":"r1"}}""";
+        String after = """
+                {"seatStatus":{"S":"BOOKED"},"priceMinor":{"N":"5000"},"remindedOn":{"S":"2026-11-16"},
+                 "pendingLeave":{"M":{"leaveId":{"S":"l1"}}},"paidAt":{"S":"2026-11-16T12:00:00Z"}}""";
+        String seat = keys("COACH#c1", "SEAT#2026-11-16#06:00#s1");
+
+        assertThat(TableRecord.parse(event("MODIFY", seat, after, before)).changedAttributes())
+                .containsExactly("paidAt", "remindedOn", "requestId");
+        assertThat(TableRecord.parse(event("MODIFY", seat, before, before)).changedAttributes()).isEmpty();
+        assertThat(TableRecord.parse(event("INSERT", seat, after, null)).changedAttributes())
+                .containsExactly("paidAt", "pendingLeave", "priceMinor", "remindedOn", "seatStatus");
+    }
 }
