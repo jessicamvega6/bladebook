@@ -5,7 +5,7 @@
 decision 4 (alerts); ADR-MASTER §3 (Cancellation line, Re-price line, enumerations), §13 ("Notification
 state"), §19 ("Alarms"), §24; `docs/architecture.md` §9 and §10 Phase 2+; `docs/Open-Pending.md` §7
 ("Real delivery confirmation") and §9 ("What happens to a hard-bounced address?", SES event destinations,
-SNS delivery status logging); `docs/monitoring-questions.md` §3; `docs/glossary.md`
+SNS delivery status logging); `docs/glossary.md`
 (`CANCELLED_LESSON.notificationStatus`)
 **Depends on:** Minimum Viable Product (MVP) notification state on `CANCELLED#` and `REPRICED#` lines; MVP verified email sign-up and
 email change; SES account-level suppression list (MVP)

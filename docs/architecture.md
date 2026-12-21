@@ -2521,7 +2521,7 @@ sequenceDiagram
   display name; ADR-012, ADR-033), and log lines carry identifiers but **never values**. Retention is deferred
   to the legal review. What pages and what waits for the morning dashboard is ADR-010 decision 4
   (the API answering with server errors pages). Tenant-isolation proof remains open — see
-  [monitoring-questions.md](monitoring-questions.md). The one boundary in the system that
+  [Open-Pending.md](Open-Pending.md) §9. The one boundary in the system that
   only code enforces is the client-write link check in the Authorization section above;
   it is the thing most worth logging and testing.
 
@@ -3014,7 +3014,7 @@ pipeline.
   purposes — which would set the floor for any retention window, and would mean the answer is
   a business record-keeping requirement rather than a data-minimisation one.
 - **Monitoring, logging and PII access auditing** — see
-  [monitoring-questions.md](monitoring-questions.md).
+  [Open-Pending.md](Open-Pending.md) §9.
 
 ---
 

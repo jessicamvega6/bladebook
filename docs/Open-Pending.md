@@ -314,8 +314,7 @@ is about email (SES), not SMS, so it stays open.
 
 ## 9. Monitoring, logging and tenant isolation
 
-- **To-do: Cross-tenant isolation test in continuous integration (CI).** (monitoring-questions
-  §1, ADR-013)
+- **To-do: Cross-tenant isolation test in continuous integration (CI).** (ADR-013)
 - **To-do: Confirm a gate-test row covers this exact case:** coach B's session updating coach
   A's `PENDING` `STUDENT#` item is refused. Add it if missing. (`runbooks/database-gate-tests.md`,
   ADR-021)
@@ -327,13 +326,16 @@ is about email (SES), not SMS, so it stays open.
   They're needed only for Phase 2's per-address bounce flag and for real delivery confirmation;
   the pages on bounce and complaint rate (ADR-010 decision 4) read SES's account-level
   `Reputation.BounceRate` and `Reputation.ComplaintRate` metrics, which SES reports on its own
-  (`infra/lib/alarms.ts`). (monitoring-questions §3, `docs/specs/phase-2/delivery-confirmation.md`)
+  (`infra/lib/alarms.ts`). (`docs/specs/phase-2/delivery-confirmation.md`)
 - **To-do: Confirm the SES account-level suppression list is on** (bounces and complaints) in
-  the production account. Planned in Batch 29. (monitoring-questions §3)
+  the production account. Planned in Batch 29.
 - **To-do: Refresh every `STUDENT#` item's `clientEmail` copy** once a family's email change is
   verified, so messages never go to a stale copy. (architecture §4, ADR-021 d6)
-- **To-do: Turn on Simple Notification Service (SNS) SMS delivery status logging.**
-  (monitoring-questions §3)
+- **To-do: Turn on Simple Notification Service (SNS) SMS delivery status logging.** Without it a
+  failed text can't be told from a delivered one. (`docs/specs/phase-2/delivery-confirmation.md`)
+- **To-do: Unit-test what each personally identifiable information (PII) access log line records**
+  — the right actor, the subject rather than the caller, every identifier. The `AccessContext`
+  parameter and the ArchUnit rule prove a line is written, not that it is right. (ADR-012 Open)
 
 ## 10. Reliability and operations
 
