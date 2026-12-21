@@ -2,6 +2,7 @@ package com.bladebook.core.data;
 
 import com.bladebook.core.domain.CancellationLine;
 import com.bladebook.core.domain.ChangeBatch;
+import com.bladebook.core.domain.Payment;
 import com.bladebook.core.domain.RepriceLine;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
@@ -90,6 +91,17 @@ final class CancellationItems {
         item.put("cancelledAt", FamilyItems.s(line.cancelledAt().toString()));
         item.put("noticeHours", n(line.noticeHours()));
         item.put("executionStatus", FamilyItems.s(line.executionStatus().name()));
+        if (line.charge() != null) {
+            item.put("paymentStatus", FamilyItems.s(line.charge().name()));
+            if (line.charge() == Payment.Status.UNPAID) {
+                // On the unpaid index like an unpaid seat (ADR-MASTER section 3, GSI3; Batch 36).
+                item.put("GSI3PK", FamilyItems.s("COACH#" + coachId));
+                item.put("GSI3SK", FamilyItems.s("UNPAID#" + line.lessonDate() + "#" + line.studentId()));
+            }
+        }
+        if (line.timeOffName() != null) {
+            item.put("timeOffName", FamilyItems.s(line.timeOffName()));
+        }
         return item;
     }
 
@@ -100,7 +112,9 @@ final class CancellationItems {
                 FamilyItems.str(item, "studentId"), FamilyItems.str(item, "studentName"), FamilyItems.str(item, "clientId"),
                 ChangeBatch.By.valueOf(FamilyItems.str(item, "cancelledBy")),
                 Instant.parse(FamilyItems.str(item, "cancelledAt")), Long.parseLong(item.get("noticeHours").n()),
-                ChangeBatch.Execution.valueOf(FamilyItems.str(item, "executionStatus")));
+                ChangeBatch.Execution.valueOf(FamilyItems.str(item, "executionStatus")),
+                item.containsKey("paymentStatus") ? Payment.Status.valueOf(FamilyItems.str(item, "paymentStatus")) : null,
+                item.containsKey("timeOffName") ? FamilyItems.str(item, "timeOffName") : null);
     }
 
     static Map<String, AttributeValue> reprice(String coachId, RepriceLine reprice) {

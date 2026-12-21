@@ -9,16 +9,20 @@ import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.ScheduleRepository;
 import com.bladebook.core.data.StudentRepository;
 import com.bladebook.core.domain.Attendance;
+import com.bladebook.core.domain.CancellationLine;
+import com.bladebook.core.domain.ChangeBatch;
 import com.bladebook.core.domain.ClientRelationship;
 import com.bladebook.core.domain.CoachProfile;
 import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.LessonTime;
+import com.bladebook.core.domain.Payment;
 import com.bladebook.core.domain.Seat;
 import com.bladebook.core.domain.StudentRecord;
 
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -63,6 +67,25 @@ public final class AttendanceService {
     public record PastLesson(LocalDate date, LocalTime startTime, int durationMinutes, Skater skater, List<String> sharedWith) {
     }
 
+    /**
+     * What cancelled a lesson, as the Cancelled tab labels it (design {@code screens-cancelled}): the family, the coach (one
+     * lesson, a day or the rest of a week), a time off, or another schedule change (the weekly schedule or a special one).
+     */
+    public enum Cause { FAMILY, COACH, TIME_OFF, SCHEDULE }
+
+    /**
+     * One cancelled lesson on the Cancelled tab (Batch 36). {@code cancelledAt} is in the coach's time zone; {@code charge}
+     * is set only on a family's late cancellation (null: never charged); {@code timeOffName} only when a time off cancelled it.
+     */
+    public record Cancelled(LocalDate date, LocalTime startTime, int durationMinutes, String studentId, String shortName,
+                            String fullName, String familyName, Cause cause, String timeOffName, LocalDateTime cancelledAt,
+                            long noticeHours, Payment.Status charge) {
+    }
+
+    /** One page of the Cancelled tab: {@code total} and {@code late} count the whole range. {@code page} counts from 0. */
+    public record CancelledPage(List<Cancelled> rows, int total, int late, int page, int pages) {
+    }
+
     public record Contact(String studentName, boolean isMinor, ClientRelationship relationship, String clientName, String phone, String email) {
     }
 
@@ -71,6 +94,8 @@ public final class AttendanceService {
     static final String NOT_YET = "That lesson hasn’t happened yet.";
     /** The Lessons page's range: at most a year. */
     static final int MAX_DAYS = 366;
+    /** The Cancelled tab's page (owner, 2026-12-06). */
+    static final int CANCELLED_PAGE = 50;
 
     /** A skater's personal fields on these pages (ADR-MASTER section 18 logs the names). */
     static final List<String> SKATER_FIELDS = List.of("shortName", "fullName", "familyName");
@@ -153,12 +178,7 @@ public final class AttendanceService {
 
     /** Every skater's lesson that has started, from {@code from} to {@code to}, oldest first. */
     public List<PastLesson> lessons(AccessContext ctx, LocalDate from, LocalDate to) {
-        if (to.isBefore(from)) {
-            throw DomainException.invalid("to", "The end date is before the start date.");
-        }
-        if (ChronoUnit.DAYS.between(from, to) >= MAX_DAYS) {
-            throw DomainException.invalid("to", "Pick up to a year at a time.");
-        }
+        checkRange(from, to);
         Instant now = clock.instant();
         Map<String, StudentRecord> records = records(ctx);
         Map<String, List<SeatOutcome>> byTime = byTime(attendance.seats(ctx, from, to));
@@ -176,6 +196,74 @@ public final class AttendanceService {
         log(ctx, "lessons", out.stream().map(PastLesson::skater).toList(),
                 out.stream().anyMatch(p -> !p.sharedWith().isEmpty()) ? withShared() : SKATER_FIELDS);
         return out;
+    }
+
+    /**
+     * The Cancelled tab: every lesson cancelled in the range, whatever cancelled it, in lesson-date order, {@value
+     * #CANCELLED_PAGE} to a page (Batch 36; ADR-015 amended 2026-12-06). A line's key sorts by when it was cancelled, so
+     * every line and header is read and the range applied here; a line still planned or skipped wasn't cancelled.
+     */
+    public CancelledPage cancelled(AccessContext ctx, LocalDate from, LocalDate to, int page) {
+        checkRange(from, to);
+        if (cancels == null) {
+            throw new IllegalStateException("the Cancelled tab needs the cancellation repository");
+        }
+        ZoneId zone = ZoneId.of(coach(ctx).coachTimezone());
+        Map<String, ChangeBatch.Source> sources = new HashMap<>();
+        cancels.batches(ctx).forEach(batch -> sources.put(batch.batchId(), batch.batchSource()));
+        Map<String, StudentRecord> records = records(ctx);
+        List<Cancelled> all = new ArrayList<>();
+        for (CancellationLine line : cancels.lines(ctx)) {
+            if (line.executionStatus() != ChangeBatch.Execution.EXECUTED || line.lessonDate().isBefore(from) || line.lessonDate().isAfter(to)) {
+                continue;
+            }
+            StudentRecord r = records.get(line.studentId());
+            all.add(new Cancelled(line.lessonDate(), line.startTime(), line.durationMinutes(), line.studentId(), line.studentName(),
+                    r == null ? line.studentName() : r.studentName(), r == null ? null : r.clientName(),
+                    cause(line.cancelledBy(), sources.get(line.batchId()), line.timeOffName()), line.timeOffName(),
+                    LocalDateTime.ofInstant(line.cancelledAt(), zone), line.noticeHours(), line.charge()));
+        }
+        all.sort(Comparator.comparing(Cancelled::date).thenComparing(Cancelled::startTime).thenComparing(Cancelled::fullName));
+        CancelledPage shown = page(all, page);
+        if (!shown.rows().isEmpty()) {
+            AccessLog.coachRead(ctx, "lessons-cancelled",
+                    new AccessLog.Ids().addAll("studentId", shown.rows().stream().map(Cancelled::studentId).distinct().toList()), SKATER_FIELDS);
+        }
+        return shown;
+    }
+
+    /** The label a cancellation gets on the Cancelled tab. {@code source} is the batch's; null if its header is gone. */
+    static Cause cause(ChangeBatch.By by, ChangeBatch.Source source, String timeOffName) {
+        switch (by) {
+            case CLIENT:
+            case NO_ANSWER:
+                return Cause.FAMILY;
+            case COACH:
+                return Cause.COACH;
+            default:
+                if (source == ChangeBatch.Source.DAY || source == ChangeBatch.Source.WEEK) {
+                    return Cause.COACH; // the coach's cancel of a day or the rest of a week, saved as time off (I35)
+                }
+                return timeOffName != null ? Cause.TIME_OFF : Cause.SCHEDULE;
+        }
+    }
+
+    /** Page {@code page} (from 0, kept within the pages there are) of {@code all}. */
+    static CancelledPage page(List<Cancelled> all, int page) {
+        int pages = Math.max(1, (all.size() + CANCELLED_PAGE - 1) / CANCELLED_PAGE);
+        int shown = Math.min(Math.max(page, 0), pages - 1);
+        List<Cancelled> rows = all.subList(Math.min(shown * CANCELLED_PAGE, all.size()), Math.min((shown + 1) * CANCELLED_PAGE, all.size()));
+        int late = (int) all.stream().filter(row -> row.charge() != null).count();
+        return new CancelledPage(List.copyOf(rows), all.size(), late, shown, pages);
+    }
+
+    private static void checkRange(LocalDate from, LocalDate to) {
+        if (to.isBefore(from)) {
+            throw DomainException.invalid("to", "The end date is before the start date.");
+        }
+        if (ChronoUnit.DAYS.between(from, to) >= MAX_DAYS) {
+            throw DomainException.invalid("to", "Pick up to a year at a time.");
+        }
     }
 
     /** The Lessons page: sets attended or no-show on a lesson that has started, whatever was recorded before. */

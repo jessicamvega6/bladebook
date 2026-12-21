@@ -231,7 +231,7 @@ ADR-016, ADR-017, ADR-020, ADR-022, ADR-025, ADR-026, ADR-029, ADR-031, ADR-033,
 | Seat | `COACH#<coachId>` | `SEAT#<date>#<startTime>#<studentId>` | See §7 |
 | Ended invitation | `COACH#<coachId>` | `SEATEND#<date>#<startTime>#<studentId>#<isoTs>` | `seatOutcome`, `endedAt`, `endedBy` (the family or `SWEEP`; the coach from Phase 2), `studentId`, `studentName`, `clientId`, `inviteId` |
 | Change batch | `COACH#<coachId>` | `CHANGEBATCH#<isoTs>#<batchId>` | `batchSource`, `cancelledBy`, acting identity, `affectedFrom`, `affectedTo`, `lessonCount`, `clientCount`, `planStatus`, `executionStatus` |
-| Cancellation line | `COACH#<coachId>` | `CANCELLED#<isoTs>#<batchId>#<seatKey>` | `lessonDate`, `startTime`, `durationMinutes`, `priceMinor`, `studentId`, `studentName`, `clientId`, `recurrenceId`, `cancelledAt`, `noticeHours`, `executionStatus`, `skippedReason`, `notificationStatus`, `notifiedAt`, `channels`, `failureReason`, `claimedAt` (while `PENDING`, 2026-11-23); on owed lines, `latePaymentFeeMinor`, `latePaymentFeeAddedAt`, `latePaymentFeeWaivedAt`, `latePaymentFeeWaivedBy` (ADR-035 d1) |
+| Cancellation line | `COACH#<coachId>` | `CANCELLED#<isoTs>#<batchId>#<seatKey>` | `lessonDate`, `startTime`, `durationMinutes`, `priceMinor`, `studentId`, `studentName`, `clientId`, `recurrenceId`, `cancelledAt`, `noticeHours`, `executionStatus`, `skippedReason`, `notificationStatus`, `notifiedAt`, `channels`, `failureReason`, `claimedAt` (while `PENDING`, 2026-11-23); `timeOffName` when a time off cancelled it (Batch 36); on a family's late cancellation (Batch 36), `paymentStatus` (`UNPAID` when written, so on GSI3 with `GSI3PK`/`GSI3SK` until settled), `paidAt`, `markedPaidBy`, `paidVia`, `paidViaOther`, `waivedAt`, `waivedBy`, and `expiresAt` once settled; on owed lines, `latePaymentFeeMinor`, `latePaymentFeeAddedAt`, `latePaymentFeeWaivedAt`, `latePaymentFeeWaivedBy` (ADR-035 d1) |
 | Re-price line | `COACH#<coachId>` | `REPRICED#<isoTs>#<batchId>#<seatKey>` | seat, skater, family, date and time, old and new price and fee, `direction`, `executionStatus`, `notificationStatus` |
 | Closed year's figures | `COACH#<coachId>` | `CLOSEDYEAR#<year>` | `year`, `months` (each `month`, `hasLessons`, `paidLessons`, `gross`, `earlierLessons`, `earlierGross`, `undoneLessons`, `undoneGross`; amounts per currency), `savedAt`, `savedBy` (`JOB` \| `READ` \| `UNDO`). Written once (§12; 2026-11-16) |
 | Payment correction | `COACH#<coachId>` | `PAYCORRECTION#<isoTs>#<seatKey>` | `undoneAt`, `lessonDate`, `startTime`, `studentId`, `amountMinor`, `currency`, `forYear`, `undoneBy`, `expiresAt` (lesson-record window, §20) (§12; 2026-11-16) |
@@ -844,7 +844,8 @@ Either family, the same rules. One transaction per date.
   `stayingStudentId`, `answerBy`) for the staying family's question. *Amended 2026-11-23 (owner,
   I36): until then the staying share stood until they answered, and no answer cancelled.*
 - **Late** (inside the notice period, or a no-show): the leaver's line records their share of the
-  missed-lesson fee (charge is Phase 2). The staying skater keeps their share and isn't asked.
+  ~~missed-lesson fee (charge is Phase 2)~~ *lesson price, unpaid until the coach marks it paid or waives it (owner,
+  2026-12-21, Batch 36; ADR-015 amended 2026-12-06)*. The staying skater keeps their share and isn't asked.
 
 **`answerBy`** is whichever comes first: the start of that lesson's notice period, or **7 days
 after the leave**.
@@ -1258,8 +1259,10 @@ happens (§18).
   The wording stays "may incur". In-time cancellations of any kind, and time off, are never charged. Every
   cancellation, late or not, is listed on the Lessons page's Cancelled tab, apart from its Attendance tab.*
 - Chargeable ~~from Phase 2~~ *since Batch 36 (2026-12-06; ADR-015 amended), at the coach's discretion*: a line is charged only when `cancelledBy = CLIENT` **and**
-  `noticeHours < requiredNoticeHours` **and** `missedLessonFeeMinor > 0`, from any screen; a
-  no-show is charged too. In a shared lesson the leaver owes their share of the fee.
+  `noticeHours < requiredNoticeHours` ~~**and** `missedLessonFeeMinor > 0`~~, from any screen, *at the skater's seat
+  price (their share in a shared lesson); `missedLessonFeeMinor` isn't used for it (owner, 2026-12-21, Batch 36: ADR-015's
+  2026-12-06 amendment stands). A staying family's* Cancel, no charge *is never charged*; a no-show is charged too. In a
+  shared lesson the leaver owes their share ~~of the fee~~ *of the lesson price*.
 
 ### The coach's screens
 
@@ -1895,7 +1898,7 @@ new images.
 | `SEATEND#` | Written | Cancellation window |
 | Cancellation line (not chargeable) | Written | Cancellation window |
 | Re-price line | Written | Cancellation window |
-| Cancellation line (chargeable, Phase 2) | Settled | Settlement + cancellation window |
+| Cancellation line (chargeable, ~~Phase 2~~ *Batch 36*) | Settled | ~~Settlement + cancellation window~~ *Settlement + lesson-record window (16 months), like a settled seat (owner, 2026-12-21)* |
 | Change batch header | With its lines | **Never earlier than its latest line** (only ever raised) |
 | Closed year's figures (`CLOSEDYEAR#`) | Never | Account lifecycle (2026-11-16; Phase 2's past years read them) |
 | Payment correction (`PAYCORRECTION#`) | Written | Lesson-record window (16 months). Once its year is saved, nothing reads it |
@@ -1906,7 +1909,7 @@ new images.
 
 - **Every window holding lesson or payment records is the lesson-record window, 16 months** (owner,
   2026-11-17), and never less. It is not the three-month booking window (§7). **The date-override
-  window is 30 days.** The other windows (`SEATEND#`, cancellation and re-price lines) have no value
+  window is 30 days.** The other windows (`SEATEND#`, cancellation lines that aren't chargeable, and re-price lines) have no value
   until the legal review, so those items get no `expiresAt` and are kept. *Note 2026-11-30 (owner): the markers are
   the exception, with a fixed 30-day window from when they are written (2026-11-25); the archive keeps them.*
 - **History screens say** lessons settled more than *N* months ago are archived and can be

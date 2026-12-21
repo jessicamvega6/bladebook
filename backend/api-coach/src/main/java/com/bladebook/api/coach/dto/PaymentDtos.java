@@ -20,14 +20,24 @@ public final class PaymentDtos {
      */
     public record RowDto(String date, String startTime, int durationMinutes, String studentId, String fullName, String familyName,
                          String relationship, String attendance, int amountMinor, String currency, String status, String paidVia,
-                         String paidViaOther, List<String> sharedWith, Integer closedYear, boolean viewOnly, String paidAt) {
+                         String paidViaOther, List<String> sharedWith, Integer closedYear, boolean viewOnly, String paidAt,
+                         LateCancelDto lateCancel) {
         public static RowDto of(PaymentService.Row row) {
             return new RowDto(row.date().toString(), row.startTime().toString(), row.durationMinutes(), row.studentId(),
                     row.fullName(), row.familyName(), row.relationship() == null ? null : row.relationship().name(),
-                    row.attendance().name(), row.amountMinor(), row.currency(), row.status().name(),
+                    row.attendance() == null ? null : row.attendance().name(), row.amountMinor(), row.currency(), row.status().name(),
                     row.paidVia() == null ? null : row.paidVia().name(), row.paidViaOther(), row.sharedWith(), row.closedYear(),
-                    row.viewOnly(), row.paidAt() == null ? null : row.paidAt().toString());
+                    row.viewOnly(), row.paidAt() == null ? null : row.paidAt().toString(),
+                    row.lateCancel() == null ? null : new LateCancelDto(row.lateCancel().key(), row.lateCancel().cancelledAt().toString(),
+                            row.lateCancel().noticeHours()));
         }
+    }
+
+    /**
+     * On a family's late cancellation only (Batch 36; its {@code attendance} is then null): the key to send back as
+     * {@code lateCancelKey}, when it was cancelled in the coach's time zone, and the notice given in whole hours.
+     */
+    public record LateCancelDto(String key, String cancelledAt, long noticeHours) {
     }
 
     public record TotalsDto(Map<String, Long> unpaid, int unpaidCount, Map<String, Long> paid, int paidCount, int noShows,
@@ -49,7 +59,8 @@ public final class PaymentDtos {
      * One skater's lesson; {@code paidVia} and {@code paidViaOther} only when marking paid. {@code seen}: the lesson as the page showed it; if it
      * has changed since, the write is refused (409) and the page reloads.
      */
-    public record SeatBody(String date, String startTime, String studentId, String paidVia, String paidViaOther, Seen seen) {
+    public record SeatBody(String date, String startTime, String studentId, String paidVia, String paidViaOther, Seen seen,
+                           String lateCancelKey) {
     }
 
     /** {@code status} as shown; {@code paidAt} and {@code paidVia} as shown on a paid lesson, otherwise null. */

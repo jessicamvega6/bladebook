@@ -267,6 +267,15 @@ public final class ScheduleChangeService {
     }
 
     /** Header, planned lines, then each lesson in its own transaction, then the header {@code EXECUTED}. */
+    /**
+     * The name of the time off covering {@code date}, if one does (Batch 36): kept on the line, since the time off itself
+     * goes when the coach deletes it or 30 days after its last day (owner, 2026-12-21).
+     */
+    private static String timeOffOn(List<TempSchedule> timeOff, LocalDate date) {
+        return timeOff.stream().filter(temp -> !date.isBefore(temp.startDate()) && !date.isAfter(temp.endDate()))
+                .map(TempSchedule::displayName).findFirst().orElse(null);
+    }
+
     private int[] runBatch(AccessContext ctx, ChangeBatch.Source source, ChangeBatch.By by, ScheduleChange plan, Map<String, List<Seat>> seats, Instant now) {
         List<LocalDate> dates = new ArrayList<>();
         plan.cancel().forEach(c -> dates.add(c.time().lessonDate()));
@@ -281,12 +290,18 @@ public final class ScheduleChangeService {
 
         Map<String, List<CancellationLine>> cancelLines = new HashMap<>();
         Map<String, List<RepriceLine>> repriceLines = new HashMap<>();
+        List<TempSchedule> timeOff = plan.cancel().isEmpty() ? List.of()
+                : schedules.temps(ctx).stream().filter(temp -> temp.kind() == TempSchedule.Kind.TIME_OFF).toList();
         for (ScheduleChange.Cancel c : plan.cancel()) {
             List<Seat> in = joinedIn(seats, c.time());
             List<String> order = in.stream().map(Seat::studentId).toList();
-            cancelLines.put(c.time().key(), in.stream().map(s -> CancellationLine.of(batch, s,
-                    c.time().shareFor(c.time().priceMinor(), s.studentId(), order), c.time().currency(), now)
-                    .withStatus(ChangeBatch.Execution.PLANNED)).toList());
+            String timeOffName = timeOffOn(timeOff, c.time().lessonDate());
+            cancelLines.put(c.time().key(), in.stream().map(s -> {
+                CancellationLine line = CancellationLine.of(batch, s,
+                        c.time().shareFor(c.time().priceMinor(), s.studentId(), order), c.time().currency(), now)
+                        .withStatus(ChangeBatch.Execution.PLANNED);
+                return timeOffName == null ? line : line.byTimeOff(timeOffName);
+            }).toList());
         }
         for (ScheduleChange.Reprice r : plan.reprice()) {
             List<Seat> in = bookedIn(seats, r.time());

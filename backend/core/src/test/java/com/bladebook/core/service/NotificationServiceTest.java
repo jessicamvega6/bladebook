@@ -555,9 +555,10 @@ class NotificationServiceTest {
         assertThat(jobs.unpaid(LocalDate.of(2026, 11, 30))).isEqualTo(new ScheduledJobs.Unpaid(1, 1));
         Email e = only(drain(), "coach-unpaid-weekly");
         assertThat(e.to()).isEqualTo("dana@gmail.com");
-        assertThat(e.data()).containsEntry("lessonCount", "1").containsEntry("total", "$50").containsEntry("threshold", "7 days");
+        assertThat(e.data()).containsEntry("lessonCount", "1").containsEntry("threshold", "7 days")
+                .as("no total since Batch 36 (owner, 2026-12-21)").doesNotContainKey("total");
         assertThat(list(e, "lessons")).singleElement().satisfies(l -> assertThat(l).containsEntry("note", "Attendance not recorded")
-                .containsEntry("skater", "Ava P."));
+                .containsEntry("skater", "Ava P.").containsEntry("amount", "$50"));
         assertThat(jobs.unpaid(LocalDate.of(2026, 11, 30))).isEqualTo(new ScheduledJobs.Unpaid(0, 0)); // the same Monday again
         assertThat(jobs.unpaid(LocalDate.of(2026, 12, 7))).isEqualTo(new ScheduledJobs.Unpaid(1, 1));
         now.set(Instant.parse("2026-12-08T15:00:00Z"));

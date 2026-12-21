@@ -5,10 +5,12 @@ import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.FinancialRepository;
 import com.bladebook.core.data.PaymentRepository;
+import com.bladebook.core.data.PaymentRepository.OwedLine;
 import com.bladebook.core.data.PaymentRepository.PaidSeat;
 import com.bladebook.core.data.ScheduleRepository;
 import com.bladebook.core.data.StudentRepository;
 import com.bladebook.core.domain.Attendance;
+import com.bladebook.core.domain.CancellationLine;
 import com.bladebook.core.domain.ClientRelationship;
 import com.bladebook.core.domain.CoachProfile;
 import com.bladebook.core.domain.DomainException;
@@ -44,12 +46,20 @@ public final class PaymentService {
      * paid. {@code closedYear}: on a paid lesson whose payment counted in a year that has closed, that year, so the page
      * can warn before an undo (owner, 2026-11-16); otherwise null. {@code viewOnly}: dated before January 1 of last year in
      * the coach's time zone, so it can't be marked paid, have how they paid changed or be undone; an unpaid one can still
-     * be waived (G-39, Batch 27).
+     * be waived (G-39, Batch 27). {@code lateCancel}: set only on a family's late cancellation (Batch 36), whose
+     * {@code attendance} is then null, since the lesson never took place.
      */
     public record Row(LocalDate date, LocalTime startTime, int durationMinutes, String studentId, String fullName, String familyName,
                       ClientRelationship relationship, Attendance.Shown attendance, int amountMinor, String currency,
                       Payment.Status status, Payment.Via paidVia, String paidViaOther, List<String> sharedWith, Instant paidAt, Integer closedYear,
-                      boolean viewOnly) {
+                      boolean viewOnly, LateCancel lateCancel) {
+    }
+
+    /**
+     * What makes a row a late cancellation: its line's key, which Mark paid, Waive and Undo name it by, when it was
+     * cancelled in the coach's time zone, and the notice the family gave, in whole hours.
+     */
+    public record LateCancel(String key, java.time.LocalDateTime cancelledAt, long noticeHours) {
     }
 
     /** Totals per currency: unpaid, paid, and unpaid no-shows; with the counts the page's figures show. */
@@ -134,6 +144,9 @@ public final class PaymentService {
                         Payment.viewOnly(s.seat().lessonDate(), today)));
             }
         });
+        for (OwedLine owed : payments.lines(ctx, from, to)) {
+            rows.add(lateRow(owed, records, zone, thisYear, today));
+        }
         rows.sort(Comparator.comparing(Row::date).thenComparing(Row::startTime).thenComparing(Row::fullName));
         return new View(rows, totals(rows), Payment.choices(coach.payments()), coach.currency().name(), thisYear);
     }
@@ -243,6 +256,98 @@ public final class PaymentService {
         return reread(ctx, date, start, studentId);
     }
 
+    // ---------------------------------------------------------------------- late cancellations (Batch 36)
+
+    /**
+     * Marks a family's late cancellation paid, or changes how they paid, as {@link #markPaid} does a lesson. Owed from the
+     * moment it was cancelled, so it can be paid before the lesson's time. Named by its line's key.
+     */
+    public Row markLatePaid(AccessContext ctx, String key, String paidVia, String paidViaOther, Seen seen) {
+        CoachProfile coach = coach(ctx);
+        OwedLine owed = owedAsSeen(ctx, key, seen);
+        Payment.checkMarkPaid(owed.status());
+        Payment.checkChangeable(owed.line().lessonDate(), LocalDate.ofInstant(clock.instant(), ZoneId.of(coach.coachTimezone())));
+        Payment.Via via = Payment.via(paidVia, coach.payments(), owed.paidVia());
+        String other = Payment.other(paidViaOther, via);
+        if (!payments.markPaid(ctx, key, owed.status(), owed.paidAt(), owed.paidVia(), via, other, clock.instant())) {
+            throw DomainException.conflict(CHANGED);
+        }
+        return logged(ctx, "payments-markpaid", rereadLine(ctx, key));
+    }
+
+    /** Waives a family's late cancellation: final, as a lesson's waive is (R7). */
+    public Row waiveLate(AccessContext ctx, String key, Seen seen) {
+        OwedLine owed = owedAsSeen(ctx, key, seen);
+        Payment.checkWaive(owed.status());
+        if (!payments.waive(ctx, key, clock.instant())) {
+            throw DomainException.conflict(CHANGED);
+        }
+        return logged(ctx, "payments-waive", rereadLine(ctx, key));
+    }
+
+    /** A paid late cancellation back to unpaid, with a closed year's correction as {@link #undo} writes for a lesson. */
+    public Row undoLate(AccessContext ctx, String key, Seen seen) {
+        OwedLine owed = owedAsSeen(ctx, key, seen);
+        Payment.checkUndo(owed.status());
+        Instant now = clock.instant();
+        ZoneId zone = ZoneId.of(coach(ctx).coachTimezone());
+        CancellationLine line = owed.line();
+        Payment.checkChangeable(line.lessonDate(), LocalDate.ofInstant(now, zone));
+        OptionalInt counted = FinancialSummary.countedIn(line.lessonDate(), owed.paidAt(), zone);
+        boolean done;
+        if (counted.isPresent() && counted.getAsInt() < LocalDate.ofInstant(now, zone).getYear()) {
+            if (closedYears == null) {
+                throw new IllegalStateException("A closed year's payment can't be undone before its figures can be saved.");
+            }
+            closedYears.saveBeforeUndo(ctx, counted.getAsInt());
+            done = payments.undo(ctx, key, owed.paidAt(), owed.paidVia(), new FinancialRepository.Undone(now, key, line.lessonDate(),
+                    line.startTime(), line.studentId(), line.priceMinor(), line.currency(), counted.getAsInt()));
+        } else {
+            done = payments.undo(ctx, key, owed.paidAt(), owed.paidVia());
+        }
+        if (!done) {
+            throw DomainException.conflict(CHANGED);
+        }
+        return logged(ctx, "payments-undo", rereadLine(ctx, key));
+    }
+
+    private OwedLine owedAsSeen(AccessContext ctx, String key, Seen seen) {
+        OwedLine owed = payments.line(ctx, key).orElseThrow(() -> DomainException.notFound("That lesson couldn’t be found."));
+        if (seen.status() != owed.status() || !java.util.Objects.equals(seen.paidAt(), owed.paidAt()) || seen.paidVia() != owed.paidVia()) {
+            throw DomainException.conflict(CHANGED);
+        }
+        return owed;
+    }
+
+    private Row rereadLine(AccessContext ctx, String key) {
+        OwedLine owed = payments.line(ctx, key).orElseThrow();
+        CoachProfile coach = coach(ctx);
+        ZoneId zone = ZoneId.of(coach.coachTimezone());
+        LocalDate today = LocalDate.ofInstant(clock.instant(), zone);
+        return lateRow(owed, records(ctx), zone, today.getYear(), today);
+    }
+
+    private Row logged(AccessContext ctx, String event, Row row) {
+        log(ctx, event, List.of(row));
+        return row;
+    }
+
+    /** A late cancellation's row: at the share its line saved when it was cancelled, which is what's owed. */
+    private static Row lateRow(OwedLine owed, Map<String, StudentRecord> records, ZoneId zone, int thisYear, LocalDate today) {
+        CancellationLine line = owed.line();
+        StudentRecord r = records.get(line.studentId());
+        Integer closedYear = null;
+        if (owed.status() == Payment.Status.PAID) {
+            OptionalInt counted = FinancialSummary.countedIn(line.lessonDate(), owed.paidAt(), zone);
+            closedYear = counted.isPresent() && counted.getAsInt() < thisYear ? counted.getAsInt() : null;
+        }
+        return new Row(line.lessonDate(), line.startTime(), line.durationMinutes(), line.studentId(),
+                r == null ? line.studentName() : r.studentName(), r == null ? null : r.clientName(), r == null ? null : r.relationship(),
+                null, line.priceMinor(), line.currency(), owed.status(), owed.paidVia(), owed.paidViaOther(), List.of(), owed.paidAt(),
+                closedYear, Payment.viewOnly(line.lessonDate(), today),
+                new LateCancel(line.key(), java.time.LocalDateTime.ofInstant(line.cancelledAt(), zone), line.noticeHours()));
+    }
+
     /** Saves a closed year's figures, if nothing has yet, before one of its payments is undone (Batch 26). */
     public interface ClosedYears {
         void saveBeforeUndo(AccessContext ctx, int year);
@@ -292,7 +397,7 @@ public final class PaymentService {
 
     private Row reread(AccessContext ctx, LocalDate date, LocalTime start, String studentId) {
         return list(ctx, date, date).rows().stream()
-                .filter(r -> r.studentId().equals(studentId) && r.startTime().equals(start)).findFirst().orElseThrow();
+                .filter(r -> r.lateCancel() == null && r.studentId().equals(studentId) && r.startTime().equals(start)).findFirst().orElseThrow();
     }
 
     private static Row row(PaidSeat s, LessonTime t, List<PaidSeat> in, List<String> order, Map<String, StudentRecord> records,
@@ -304,7 +409,7 @@ public final class PaymentService {
                 r == null ? s.seat().studentName() : r.studentName(), r == null ? null : r.clientName(),
                 r == null ? null : r.relationship(),
                 Attendance.statusOf(s.seat().seatStatus(), s.seat().startsAtUtc(), s.seat().durationMinutes(), now),
-                amount, t == null ? coach.currency().name() : t.currency(), s.status(), s.paidVia(), s.paidViaOther(), others, s.paidAt(), closedYear, viewOnly);
+                amount, t == null ? coach.currency().name() : t.currency(), s.status(), s.paidVia(), s.paidViaOther(), others, s.paidAt(), closedYear, viewOnly, null);
     }
 
     private static Totals totals(List<Row> rows) {

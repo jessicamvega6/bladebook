@@ -526,45 +526,46 @@ export const TEMPLATES = [
       lessons: [{ date: 'Fri, Oct 16', time: '8:30 AM', skater: 'Mia C.', sharedWith: '' }],
     },
   },
+  /* No total since Batch 36 (owner, 2026-12-21): unpaid late cancellations count in the Unpaid figure on Payments and
+     Today, and a total here leaving them out would disagree with it. Late cancellations aren't listed. */
   {
     name: 'coach-unpaid-weekly', group: 'coach', title: 'Unpaid lessons',
-    when: 'Weekly, Monday morning: every past lesson unpaid for more than 7 days, listed every week until it is marked paid or waived (ADR-018, amended 2026-11-12).', sender: 'λ Unpaid-lesson reminder', switchable: true,
+    when: 'Weekly, Monday morning: every past lesson unpaid for more than 7 days, listed every week until it is marked paid or waived (ADR-018, amended 2026-11-12). No total, and late cancellations aren’t listed; they’re on Payments (Batch 36; owner, 2026-12-21).', sender: 'λ Unpaid-lesson reminder', switchable: true,
     ...FROM_COACH, to: 'dana.whitfield@gmail.com (login email)',
     subject: '{{lessonCount}} lessons are still unpaid',
-    preheader: '{{total}} in all.',
+    preheader: 'Mark each one paid or waived on Payments.',
     eyebrow: 'Weekly · unpaid lessons',
     headline: '{{lessonCount}} lessons are still unpaid',
     blocks: [
       'You have unpaid lessons from more than {{threshold}} ago. Please mark each one as paid or waived.',
       { lessons: { each: 'lessons', primary: '{{date}} · {{time}} · {{skater}}{{#if note}} · {{note}}{{/if}}', aside: '{{amount}}' } },
-      { amount: { label: 'Total', value: '{{total}}' } },
       { button: { label: 'Open Payments', href: '{{paymentsUrl}}' } },
       'A lesson stays on this list every Monday until you mark it paid or waived.',
     ],
     sample: {
-      ...COACH_SELF, lessonCount: '4', total: '$175', threshold: '7 days',
+      ...COACH_SELF, lessonCount: '4', threshold: '7 days',
       lessons: [{ date: 'Fri, Sep 4', time: '6:30 AM', skater: 'Leo M.', amount: '$50', note: 'No-show' }, { date: 'Fri, Oct 2', time: '6:00 AM', skater: 'Ella A.', amount: '$25', note: 'Shared lesson · their share' }, { date: 'Mon, Oct 5', time: '8:30 AM', skater: 'Owen B.', amount: '$50', note: 'Attendance not recorded' }, { date: 'Fri, Oct 9', time: '6:30 AM', skater: 'Ella A.', amount: '$50', note: '' }],
     },
   },
   /* Batch 38 (Late-Payment Fee.md d38, scenario 3.8): the weekly list shows a lesson with its fee split out, as
-     Payments does. feeSplit is set only on a line with an unwaived fee. Design only until Batch 38 sends it. */
+     Payments does. feeSplit is set only on a line with an unwaived fee. No total, as the sent email since Batch 36
+     (owner, 2026-12-21). Design only until Batch 38 sends it. */
   {
     name: 'coach-unpaid-weekly-batch38', group: 'coach', title: 'Unpaid lessons, with late-payment fees (Batch 38)', designOnly: true,
     when: 'Weekly, Monday morning, as the unpaid-lessons email: a lesson whose late-payment fee was added is listed at the whole amount, split out.', sender: 'λ Unpaid-lesson reminder', switchable: true,
     ...FROM_COACH, to: 'dana.whitfield@gmail.com (login email)',
     subject: '{{lessonCount}} lessons are still unpaid',
-    preheader: '{{total}} in all.',
+    preheader: 'Mark each one paid or waived on Payments.',
     eyebrow: 'Weekly · unpaid lessons',
     headline: '{{lessonCount}} lessons are still unpaid',
     blocks: [
       'You have unpaid lessons from more than {{threshold}} ago. Please mark each one as paid or waived.',
       { lessons: { each: 'lessons', primary: '{{date}} · {{time}} · {{skater}}{{#if note}} · {{note}}{{/if}}', secondary: '{{#if feeSplit}}{{feeSplit}}{{/if}}', aside: '{{amount}}' } },
-      { amount: { label: 'Total', value: '{{total}}' } },
       { button: { label: 'Open Payments', href: '{{paymentsUrl}}' } },
       'A lesson stays on this list every Monday until you mark it paid or waived. You can waive a late-payment fee alone on Payments.',
     ],
     sample: {
-      ...COACH_SELF, lessonCount: '4', total: '$205.00', threshold: '7 days',
+      ...COACH_SELF, lessonCount: '4', threshold: '7 days',
       lessons: [
         { date: 'Fri, Sep 4', time: '6:30 AM', skater: 'Leo M.', amount: '$60.00', note: 'No-show', feeSplit: '$60.00 ($50.00 + $10.00 late-payment fee)' },
         { date: 'Fri, Oct 2', time: '6:00 AM', skater: 'Ella A.', amount: '$35.00', note: 'Shared lesson · their share', feeSplit: '$35.00 ($25.00 + $10.00 late-payment fee)' },
