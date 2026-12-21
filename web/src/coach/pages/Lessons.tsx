@@ -2,16 +2,79 @@
  * The coach's Lessons page (design: coach/screens-money-profile.js SCREENS.lessons; FeatureDecriptions/Coach lesson
  * list; ADR-MASTER section 11, "Correction"). Batch 7. Every lesson that has happened in a date range, one row per
  * skater, with Attended / No-show to set or correct. Capture is rinkside; correction is here only (R1).
+ * Batch 36 (design: coach/screens-cancelled.js; owner, 2026-12-06): two tabs share the date range. Attendance lists only
+ * lessons that took place; Cancelled lists every cancellation in the range, whatever cancelled it, 50 to a page.
  */
 import { useEffect, useState } from 'react';
-import { Avatar, Badge, Banner, Card, Help, Icon, Seg } from '../../shared/components/harbor';
+import { Avatar, Badge, Banner, Button, Card, Help, Icon, Seg } from '../../shared/components/harbor';
 import { plural } from '../../shared/logic/booking';
 import { DAYS, MONTHS, dayOfWeek, formatTime, shortDate } from '../../shared/logic/schedule';
-import type { LessonsApi, PastLessonDto } from '../api';
+import type { CancelledDto, CancelledPageDto, LessonsApi, PastLessonDto } from '../api';
 
 const dDow = (date: string) => `${DAYS[dayOfWeek(date)]}, ${shortDate(date)}`;
 const dFull = (date: string) => `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8))}, ${date.slice(0, 4)}`;
 const keyOf = (lesson: PastLessonDto) => `${lesson.date}#${lesson.startTime}#${lesson.skater.studentId}`;
+
+/** The notice a family gave, as the design words it: hours under two days, then whole days. */
+export function noticeText(hours: number): string {
+  if (hours < 48) return hours === 1 ? '1 hour’s' : `${hours} hours’`;
+  return `${Math.floor(hours / 24)} days’`;
+}
+
+/** When it was cancelled, in the coach's time: "Thu, Oct 8, 7:10 PM". */
+export const cancelledAtText = (at: string) => `${dDow(at.slice(0, 10))}, ${formatTime(at.slice(11, 16))}`;
+
+const CAUSE: Record<CancelledDto['cause'], string> = { FAMILY: 'By the family', COACH: 'You cancelled it', TIME_OFF: 'Time off', SCHEDULE: 'Schedule change' };
+
+function causeText(row: CancelledDto): string {
+  if (row.cause === 'FAMILY') return `By the family · ${noticeText(row.noticeHours)} notice`;
+  if (row.cause === 'TIME_OFF') return `Time off${row.timeOffName ? `: ${row.timeOffName}` : ''}`;
+  return CAUSE[row.cause];
+}
+
+function CancelledRow({ row }: { row: CancelledDto }) {
+  const late = row.charge !== null;
+  return (
+    <div className={`row ${late ? 'row--late' : 'row--cancelled'}`}>
+      <div className="row__main"><Avatar name={row.fullName} size="sm" />
+        <div>
+          <div className="row__title">{row.fullName}{late && <> <Badge tone="danger" icon="x">Cancelled late</Badge></>}</div>
+          <div className="row__sub">{dDow(row.date)} · {formatTime(row.startTime)} · {row.durationMinutes} min{row.familyName && row.familyName !== row.fullName ? ` · ${row.familyName}` : ''}</div>
+          <small className="mp-sub">Cancelled {cancelledAtText(row.cancelledAt)}{late ? ` · ${noticeText(row.noticeHours)} notice` : ''}</small>
+        </div>
+      </div>
+      <div className="row__side">
+        {late ? (
+          <span className="mp-late-pay">
+            {row.charge === 'WAIVED' ? <Badge tone="neutral">Waived</Badge>
+              : row.charge === 'PAID' ? <Badge tone="success" icon="check">Paid</Badge>
+                : <><Badge tone="warning">Unpaid</Badge> <a className="link" href="#/payments">Charge or waive on Payments</a></>}
+          </span>
+        ) : <span className="mp-cancel-why">{causeText(row)}<small>Not charged</small></span>}
+      </div>
+    </div>
+  );
+}
+
+function CancelledTab({ page, from, to, onPage }: { page: CancelledPageDto; from: string; to: string; onPage: (page: number) => void }) {
+  const first = page.page * 50 + 1;
+  return (
+    <Card title={plural(page.total, 'cancelled lesson')} flush
+      sub={`${dFull(from)} – ${dFull(to)}${page.late ? ` · ${page.late} cancelled late, which you may charge on Payments` : ''} · the rest are never charged`}>
+      {page.rows.length ? page.rows.map((row) => <CancelledRow key={`${row.date}#${row.startTime}#${row.studentId}#${row.cancelledAt}`} row={row} />)
+        : <Empty icon="calendar" title="Nothing cancelled in this range" body="Every cancelled lesson in the range is listed here, whatever cancelled it." />}
+      {page.pages > 1 && (
+        <div className="mp-pager"><span>{first}–{first + page.rows.length - 1} of {page.total}</span>
+          <span className="mp-pager__btns">
+            <Button variant="secondary" sm icon="arrowL" disabled={page.page === 0} onClick={() => onPage(page.page - 1)}>Previous</Button>
+            <span className="muted">Page {page.page + 1} of {page.pages}</span>
+            <Button variant="secondary" sm iconRight="arrowR" disabled={page.page >= page.pages - 1} onClick={() => onPage(page.page + 1)}>Next</Button>
+          </span>
+        </div>
+      )}
+    </Card>
+  );
+}
 
 function Empty({ icon, title, body }: { icon: string; title: string; body: string }) {
   return <div className="mp-empty"><span className="mp-empty__icon"><Icon name={icon} size={22} /></span><b>{title}</b><span className="muted">{body}</span></div>;
@@ -21,6 +84,9 @@ export function Lessons({ api, onError }: { api: LessonsApi; onError: (error: un
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [list, setList] = useState<PastLessonDto[] | null>(null);
+  const [tab, setTab] = useState(0);
+  const [page, setPage] = useState(0);
+  const [cancelled, setCancelled] = useState<CancelledPageDto | null>(null);
   const [flash, setFlash] = useState('');
   const rangeError = from && to && from > to ? 'The end date is before the start date.' : '';
   const ready = Boolean(from && to && !rangeError);
@@ -31,6 +97,16 @@ export function Lessons({ api, onError }: { api: LessonsApi; onError: (error: un
     api.list(from, to).then((lessons) => live && setList(lessons)).catch((error: unknown) => live && onError(error));
     return () => { live = false; };
   }, [api, from, to, ready, onError]);
+
+  useEffect(() => { setPage(0); }, [from, to]);
+
+  // Read on either tab: the Cancelled tab's label carries its count.
+  useEffect(() => {
+    if (!ready) { setCancelled(null); return; }
+    let live = true;
+    api.cancelled(from, to, page).then((found) => live && setCancelled(found)).catch((error: unknown) => live && onError(error));
+    return () => { live = false; };
+  }, [api, from, to, page, ready, onError]);
 
   const correct = async (lesson: PastLessonDto, choice: number) => {
     const outcome = choice === 0 ? 'CHECKED_IN' : 'NO_SHOW';
@@ -48,6 +124,8 @@ export function Lessons({ api, onError }: { api: LessonsApi; onError: (error: un
   let body;
   if (!ready || !list) {
     body = <Card><Empty icon="calendar" title="Pick a date range" body="Choose a start and end date to see the lessons in it." /></Card>;
+  } else if (tab === 1) {
+    body = cancelled ? <CancelledTab page={cancelled} from={from} to={to} onPage={setPage} /> : null;
   } else {
     const nr = list.filter((lesson) => lesson.skater.status === 'NOT_RECORDED').length;
     const att = list.filter((lesson) => lesson.skater.status === 'CHECKED_IN').length;
@@ -88,6 +166,9 @@ export function Lessons({ api, onError }: { api: LessonsApi; onError: (error: un
         <div className={`field${rangeError ? ' field--error' : ''}`}><label className="label" htmlFor="les-to">To</label>
           <input id="les-to" type="date" className={`ctl${rangeError ? ' is-error' : ''}`} value={to} onChange={(event) => setTo(event.target.value)} aria-invalid={rangeError ? true : undefined} />
           {rangeError && <div className="hint hint--error"><Icon name="alert" size={14} />{rangeError}</div>}</div>
+        <div className="field"><span className="label">Show</span>
+          <Seg label="Lessons to show" options={['Attendance', cancelled ? `Cancelled · ${cancelled.total}` : 'Cancelled']} selected={tab}
+            onSelect={(choice) => { setTab(choice); setPage(0); }} /></div>
       </div>
       {body}
       <Help title="Changing a no-show">Switching a lesson to No-show doesn’t change its price. It stays unpaid until you mark it paid or waived on Payments. In a shared lesson each skater has their own attendance.</Help>

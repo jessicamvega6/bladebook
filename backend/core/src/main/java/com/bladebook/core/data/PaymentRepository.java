@@ -1,10 +1,12 @@
 package com.bladebook.core.data;
 
+import com.bladebook.core.domain.CancellationLine;
 import com.bladebook.core.domain.Payment;
 import com.bladebook.core.domain.Seat;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
+import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
@@ -42,6 +44,10 @@ public final class PaymentRepository {
     public record PaidSeat(Seat seat, Payment.Status status, Payment.Via paidVia, Instant paidAt, String paidViaOther) {
     }
 
+    /** A family's late cancellation with its payment as stored (Batch 36): the line is owed until marked paid or waived. */
+    public record OwedLine(CancellationLine line, Payment.Status status, Payment.Via paidVia, Instant paidAt, String paidViaOther) {
+    }
+
     private final TenantClients clients;
     private final String table;
 
@@ -72,6 +78,46 @@ public final class PaymentRepository {
     }
 
     /**
+     * Late cancellations whose lesson is from {@code from} to {@code to} inclusive: only lines that carry a payment status.
+     * A line's key sorts by when it was cancelled, so every line is read and the range applied here.
+     */
+    public List<OwedLine> lines(AccessContext ctx, LocalDate from, LocalDate to) {
+        List<OwedLine> out = new ArrayList<>();
+        Map<String, AttributeValue> start = null;
+        do {
+            QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
+                    .keyConditionExpression("PK = :pk AND begins_with(SK, :line)").filterExpression("attribute_exists(paymentStatus)")
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()), ":line", FamilyItems.s(CancellationItems.LINE)))
+                    .exclusiveStartKey(start).build());
+            for (Map<String, AttributeValue> item : response.items()) {
+                OwedLine owed = owed(item);
+                if (!owed.line().lessonDate().isBefore(from) && !owed.line().lessonDate().isAfter(to)) {
+                    out.add(owed);
+                }
+            }
+            start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
+        } while (start != null);
+        return out;
+    }
+
+    /** One late cancellation by its key, if it is one that's owed (carries a payment status). */
+    public Optional<OwedLine> line(AccessContext ctx, String key) {
+        if (key == null || !key.startsWith(CancellationItems.LINE)) {
+            return Optional.empty();
+        }
+        Map<String, AttributeValue> item = db(ctx).getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
+                .key(FamilyItems.key(ctx.partitionKey(), key)).build()).item();
+        return item == null || !item.containsKey("paymentStatus") ? Optional.empty() : Optional.of(owed(item));
+    }
+
+    private static OwedLine owed(Map<String, AttributeValue> item) {
+        return new OwedLine(CancellationItems.lineFrom(item), Payment.of(FamilyItems.str(item, "paymentStatus")),
+                item.containsKey("paidVia") ? Payment.Via.valueOf(item.get("paidVia").s()) : null,
+                item.containsKey("paidAt") ? Instant.parse(item.get("paidAt").s()) : null,
+                FamilyItems.str(item, "paidViaOther"));
+    }
+
+    /**
      * The date of the coach's oldest unpaid lesson, from the sparse unpaid index (GSI3, access pattern 11:
      * {@code GSI3PK = COACH#<coachId>}, {@code GSI3SK = UNPAID#<date>#<studentId>}, oldest first). Only the sort key is
      * read. The Today page's unpaid figure starts its range here (Batch 22). An index read is eventually consistent, so a
@@ -96,6 +142,10 @@ public final class PaymentRepository {
         if (was != Payment.Status.PAID) {
             set += ", paidAt = :at";
             values.put(":at", FamilyItems.s(now.toString()));
+            if (isLine(seatKey)) {
+                set += ", expiresAt = :exp"; // settled now: kept for the lesson-record window (Batch 36)
+                values.put(":exp", AttributeValue.fromN(Long.toString(Payment.expiresAt(now))));
+            }
         }
         List<String> remove = new ArrayList<>(List.of("GSI3PK", "GSI3SK"));
         if (via == null) {
@@ -115,13 +165,19 @@ public final class PaymentRepository {
 
     /** Waives an unpaid lesson: final, with no amount. */
     public boolean waive(AccessContext ctx, String seatKey, Instant now) {
-        return update(ctx, seatKey, Payment.Status.UNPAID, null, null, "SET paymentStatus = :w, waivedAt = :at, waivedBy = :by REMOVE paidVia, paidViaOther, GSI3PK, GSI3SK",
-                new HashMap<>(Map.of(":w", FamilyItems.s("WAIVED"), ":at", FamilyItems.s(now.toString()), ":by", FamilyItems.s(ctx.coachId()))));
+        Map<String, AttributeValue> values = new HashMap<>(Map.of(":w", FamilyItems.s("WAIVED"), ":at", FamilyItems.s(now.toString()),
+                ":by", FamilyItems.s(ctx.coachId())));
+        String set = "SET paymentStatus = :w, waivedAt = :at, waivedBy = :by";
+        if (isLine(seatKey)) {
+            set += ", expiresAt = :exp";
+            values.put(":exp", AttributeValue.fromN(Long.toString(Payment.expiresAt(now))));
+        }
+        return update(ctx, seatKey, Payment.Status.UNPAID, null, null, set + " REMOVE paidVia, paidViaOther, GSI3PK, GSI3SK", values);
     }
 
     /** A paid lesson back to unpaid. {@code paidAt} and {@code paidVia}: the payment the coach saw. */
     public boolean undo(AccessContext ctx, String seatKey, Instant paidAt, Payment.Via paidVia) {
-        return update(ctx, seatKey, Payment.Status.PAID, paidAt, paidVia, UNDO, undoValues(ctx, seatKey));
+        return update(ctx, seatKey, Payment.Status.PAID, paidAt, paidVia, undo(seatKey), undoValues(ctx, seatKey));
     }
 
     /**
@@ -134,7 +190,7 @@ public final class PaymentRepository {
         try {
             db(ctx).transactWriteItems(TransactWriteItemsRequest.builder().transactItems(
                     TransactWriteItem.builder().update(Update.builder().tableName(table).key(FamilyItems.key(ctx.partitionKey(), seatKey))
-                            .conditionExpression(condition(Payment.Status.PAID, paidAt, paidVia, values)).updateExpression(UNDO)
+                            .conditionExpression(condition(Payment.Status.PAID, paidAt, paidVia, values)).updateExpression(undo(seatKey))
                             .expressionAttributeValues(values).build()).build(),
                     TransactWriteItem.builder().put(Put.builder().tableName(table).item(FinancialRepository.correctionItem(ctx, correction))
                             .conditionExpression("attribute_not_exists(SK)").build()).build()).build());
@@ -146,8 +202,20 @@ public final class PaymentRepository {
 
     private static final String UNDO = "SET paymentStatus = :u, GSI3PK = :GSI3PK, GSI3SK = :GSI3SK REMOVE paidAt, markedPaidBy, paidVia, paidViaOther";
 
-    private static Map<String, AttributeValue> undoValues(AccessContext ctx, String seatKey) {
-        String[] keyParts = seatKey.split("#"); // SEAT#<date>#<startTime>#<studentId>
+    /** Unpaid again: a late cancellation's expiry goes too, since it isn't settled any more. */
+    private static String undo(String key) {
+        return isLine(key) ? UNDO + ", expiresAt" : UNDO;
+    }
+
+    /** A cancellation line's key, {@code CANCELLED#<stamp>#<batchId>#SEAT#...}, rather than a seat's. */
+    private static boolean isLine(String key) {
+        return key.startsWith(CancellationItems.LINE);
+    }
+
+    private static Map<String, AttributeValue> undoValues(AccessContext ctx, String key) {
+        // SEAT#<date>#<startTime>#<studentId>, also the end of a line's key
+        String seatKey = isLine(key) ? key.substring(key.indexOf(SeatItems.SEAT)) : key;
+        String[] keyParts = seatKey.split("#");
         Map<String, AttributeValue> values = new HashMap<>(Map.of(":u", FamilyItems.s("UNPAID")));
         SeatItems.unpaidIndex(ctx.coachId(), java.time.LocalDate.parse(keyParts[1]), keyParts[3])
                 .forEach((placeholder, val) -> values.put(":" + placeholder, val));

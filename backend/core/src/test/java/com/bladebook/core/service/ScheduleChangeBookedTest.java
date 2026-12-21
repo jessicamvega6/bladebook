@@ -228,6 +228,8 @@ class ScheduleChangeBookedTest {
         assertThat(at(NEXT_MONDAY, "06:00").lessonStatus()).isEqualTo(LessonTime.Status.BOOKED);
         assertThat(cancels.batches(dana).get(0).batchSource()).isEqualTo(ChangeBatch.Source.DATE_OVERRIDE);
         assertThat(temps.upcoming(dana)).extracting(TempSchedule::tempId).containsExactly(saved.tempId());
+        assertThat(cancels.lines(dana)).as("each line keeps the time off's name (Batch 36)")
+                .extracting(CancellationLine::timeOffName).containsOnly("Thanksgiving");
         assertThat(repo.overrides(dana, MONDAY, MONDAY)).containsEntry(MONDAY, List.of());
     }
 
@@ -267,6 +269,8 @@ class ScheduleChangeBookedTest {
 
         TempSchedule saved = temps.save(dana, special);
         change.apply(dana, ChangeBatch.Source.DATE_OVERRIDE);
+        assertThat(cancels.lines(dana)).as("a special schedule isn't time off").isNotEmpty()
+                .extracting(CancellationLine::timeOffName).containsOnlyNulls();
         assertThat(repo.lessonTimes(dana, NEXT_MONDAY, NEXT_MONDAY))
                 .extracting(lessonTime -> lessonTime.startTime().toString()).containsExactly("09:00", "10:00");
         assertThat(repo.lessonTimes(dana, NEXT_MONDAY.plusDays(1), NEXT_MONDAY.plusDays(1)))

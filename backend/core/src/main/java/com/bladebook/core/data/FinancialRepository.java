@@ -77,7 +77,8 @@ public final class FinancialRepository {
             months.add(new FinancialSummary.Month(YearMonth.parse(monthItem.get("month").s()), monthItem.get("hasLessons").bool(),
                     Integer.parseInt(monthItem.get("paidLessons").n()), amounts(monthItem.get("gross")), Map.of(),
                     Integer.parseInt(monthItem.get("earlierLessons").n()), amounts(monthItem.get("earlierGross")),
-                    Integer.parseInt(monthItem.get("undoneLessons").n()), amounts(monthItem.get("undoneGross"))));
+                    Integer.parseInt(monthItem.get("undoneLessons").n()), amounts(monthItem.get("undoneGross")),
+                    monthItem.containsKey("lateGross") ? amounts(monthItem.get("lateGross")) : Map.of())); // none before Batch 36
         }
         return Optional.of(new SavedYear(Integer.parseInt(item.get("year").n()), months, Instant.parse(item.get("savedAt").s()),
                 SavedBy.valueOf(item.get("savedBy").s())));
@@ -100,6 +101,7 @@ public final class FinancialRepository {
             monthItem.put("earlierGross", amounts(month.earlierGross()));
             monthItem.put("undoneLessons", n(month.undoneLessons()));
             monthItem.put("undoneGross", amounts(month.undoneGross()));
+            monthItem.put("lateGross", amounts(month.lateGross()));
             months.add(AttributeValue.fromM(monthItem));
         }
         item.put("months", AttributeValue.fromL(months));
@@ -127,7 +129,8 @@ public final class FinancialRepository {
                     .exclusiveStartKey(start).build());
             for (Map<String, AttributeValue> item : response.items()) {
                 out.add(new FinancialSummary.Correction(Instant.parse(item.get("undoneAt").s()), LocalDate.parse(item.get("lessonDate").s()),
-                        Integer.parseInt(item.get("amountMinor").n()), item.get("currency").s()));
+                        Integer.parseInt(item.get("amountMinor").n()), item.get("currency").s(),
+                        item.get("SK").s().contains("#" + CancellationItems.LINE))); // PAYCORRECTION#<at>#CANCELLED#...: a late cancellation's
             }
             start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);

@@ -42,8 +42,10 @@ for MVP:
   review may lengthen it, never shorten it below the 2026-10-12 floor.
 - **The date-override window is 30 days** (confirmed). It also covers temporary-schedule headers, held lesson times
   and past lesson times that were never booked.
-- **Every other window has no value yet**: ended invitations (`SEATEND#`), cancellation and re-price lines, and
-  chargeable cancellation lines. Those items get no `expiresAt`, so they are kept until the legal review sets one.
+- **Every other window has no value yet**: ended invitations (`SEATEND#`), cancellation and re-price lines~~, and
+  chargeable cancellation lines~~. Those items get no `expiresAt`, so they are kept until the legal review sets one.
+  *Amended 2026-12-21 (owner, Batch 36): a chargeable cancellation line, once paid or waived, expires 16 months after
+  it's settled, like a settled seat (the lesson-record window).*
   *Note 2026-11-30 (owner): the booking, joined and ended markers (`BOOKED#`, `JOINED#`, `ENDED#`, 2026-11-25) are
   the exception: they expire 30 days after they are written, and the archive keeps them, since each records who
   booked, joined or ended what, and when (ADR-MASTER §20).*
@@ -137,7 +139,7 @@ differently enough to shape the design:
 | *Ended invitation `SEATEND#` — ADR-031, 2026-10-13* | Written | Same window as cancellation lines — proposed; it names a student | **Yes** |
 | Cancellation line `CANCELLED#` — not chargeable (*since ADR-031, a moved seat*) | Written | Cancellation + cancellation window | **Yes** — and tax (ADR-006, ADR-009 Open) |
 | Re-price line `REPRICED#` (ADR-020) | Written | Same window as cancellation lines — proposed; they name students too | **Yes** |
-| Cancellation line — chargeable (ADR-015 decision 1a) | **When settled** | Settlement + cancellation window | **Yes** |
+| Cancellation line — chargeable (ADR-015 decision 1a) | **When settled** | ~~Settlement + cancellation window~~ *Settlement + lesson-record window (16 months; owner, 2026-12-21)* | **Yes** |
 | Cancellation batch header `CHANGEBATCH#` | With its lines | Never earlier than its latest line — see decision 3 | Derived |
 | Recurrence header `RECURRENCE#` | Written, and when its end date moves | Its `endDate` + ~~booking window~~ lesson-record window (16 months, 2026-11-17) | Derived |
 | Rejected `PENDING` student | — | **Not retained: deleted immediately on rejection** (ADR-002 decision 2b, 2026-09-30) | — |

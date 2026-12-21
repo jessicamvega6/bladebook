@@ -113,7 +113,8 @@ public final class FinancialService {
 
     private List<FinancialSummary.Entry> entries(AccessContext ctx, int year) {
         return payments.buildList(ctx, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31)).rows().stream()
-                .map(row -> new FinancialSummary.Entry(row.date(), row.amountMinor(), row.currency(), row.status(), row.paidAt()))
+                .map(row -> new FinancialSummary.Entry(row.date(), row.amountMinor(), row.currency(), row.status(), row.paidAt(),
+                        row.lateCancel() != null))
                 .toList();
     }
 

@@ -95,8 +95,8 @@ class FinancialApiTest {
         assertThat(last.s("fileName")).isEqualTo("bladebook-summary-" + (thisYear - 1) + ".csv");
         assertThat(last.s("csv")).startsWith("Month,Paid lessons,Gross received (USD),Paid in " + (thisYear - 1) + " for " + (thisYear - 2)
                         + " lessons (USD),Taken off in " + (thisYear - 1) + " for " + (thisYear - 2)
-                        + " lessons marked unpaid (USD)\r\nJanuary " + (thisYear - 1) + ",0,0.00,0.00,0.00\r\n")
-                .endsWith((thisYear - 1) + " total,0,0.00,0.00,0.00\r\n");
+                        + " lessons marked unpaid (USD),Late cancellations paid (USD)\r\nJanuary " + (thisYear - 1) + ",0,0.00,0.00,0.00,0.00\r\n")
+                .endsWith((thisYear - 1) + " total,0,0.00,0.00,0.00,0.00\r\n");
     }
 
     @Test
