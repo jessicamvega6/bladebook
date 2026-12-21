@@ -394,7 +394,7 @@ built on demand and destroyed when done (ADR-027).*
   bucket only; then production's, with the post-deploy check. Check whether the sandbox needs the subdomain
   verified on its own. Planned as Batch 40 (`AI/implementation-plan.md`), with the end-to-end
   flows that use it. (ADR-027, amended 2026-12-17; `docs/specs/mvp/end-to-end-flows.md`)
-- **Phase 2: A scheduled production canary** — whether to have one, and where: a GitHub
+- **Phase 2: A scheduled post-deploy check** — whether to run ADR-027's post-deploy check on a schedule as well, and where: a GitHub
   Actions schedule with the test passwords as GitHub secrets, or CloudWatch Synthetics.
   (ADR-027 Open)
 - **To-do: Mark the post-deploy check's test accounts and keep them out of anything summed across
@@ -417,7 +417,7 @@ built on demand and destroyed when done (ADR-027).*
   The warning shows on the mutation-testing workflow's runs in GitHub Actions. The likely cause
   is the `@v4` actions, which run on Node 20: `actions/checkout`, `actions/setup-java` and
   `actions/upload-artifact` in `mutation.yml`, and `actions/checkout`, `actions/setup-java` and
-  `actions/setup-node` in `ci.yml`. Bump each to a release that runs on Node 24, pinned to a
+  `actions/setup-node` in `ci.yml` and `deploy.yml`. Bump each to a release that runs on Node 24, pinned to a
   full commit hash (§1 lock-down).
 - **To-do: Move off `actions/setup-java@v4`, which is deprecated.** Used in `ci.yml` and in
   `mutation.yml`. Likely the same fix as the Node 20 item above.
