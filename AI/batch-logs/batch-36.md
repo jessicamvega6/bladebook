@@ -29,3 +29,11 @@ time off and a special schedule are both recorded as a date-override schedule ch
   3. **No retroactive charges.** Lines written before Batch 36 are never charged.
   5. **The weekly unpaid email loses its total** and says nothing about late cancellations. Unpaid late cancellations
      count in the *Unpaid* figure on Payments and Today.
+  4. **The cause labels as drawn**, *Time off: <its name>* included. A time off's name is on its schedule record, not on
+     the cancellation, and that record goes when the coach deletes it or 30 days after its last day; so a lesson
+     cancelled by a time off saves the time off's name on its line when it's cancelled.
+  6. **A paid or waived late cancellation expires 16 months after it's settled**, like a paid or waived seat
+     (`expiresAt`; the table deletes it and `consumer-ttl-archiver` keeps it in the archive). Every other
+     cancellation line keeps no expiry, as before.
+  5 and 7 (owner): **a static Harbor design first** for the weekly unpaid email without its total, and for paid late
+     cancellations on the financial page and in its download.
