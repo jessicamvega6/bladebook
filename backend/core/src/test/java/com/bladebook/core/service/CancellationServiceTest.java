@@ -103,6 +103,41 @@ class CancellationServiceTest {
         assertThat(service.cancel(park, dana.coachId(), ava, MONDAY, SIX).late()).isTrue();
     }
 
+    /** The line's stored attributes, as the table holds them. */
+    private java.util.Map<String, software.amazon.awssdk.services.dynamodb.model.AttributeValue> storedLine() {
+        CancellationLine line = cancelRepo.lines(dana).get(0);
+        return t.f.clients.clientFor(dana).getItem(software.amazon.awssdk.services.dynamodb.model.GetItemRequest.builder()
+                .tableName(t.f.table)
+                .key(java.util.Map.of("PK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS("COACH#" + dana.coachId()),
+                        "SK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS(line.key())))
+                .build()).item();
+    }
+
+    @Test
+    void aLateCancelIsOwedUnpaidAndOnTheUnpaidIndex() {
+        now.set(Instant.parse("2026-11-15T14:30:00Z")); // 21 hours before, inside the 24-hour notice period
+
+        service.cancel(park, dana.coachId(), ava, MONDAY, SIX);
+
+        assertThat(cancelRepo.lines(dana).get(0).charge()).isEqualTo(com.bladebook.core.domain.Payment.Status.UNPAID);
+        var item = storedLine();
+        assertThat(item.get("paymentStatus").s()).isEqualTo("UNPAID");
+        assertThat(item.get("GSI3PK").s()).isEqualTo("COACH#" + dana.coachId());
+        assertThat(item.get("GSI3SK").s()).isEqualTo("UNPAID#2026-11-16#" + ava);
+        assertThat(item).doesNotContainKey("expiresAt");
+    }
+
+    @Test
+    void anInTimeCancelIsNeverCharged() {
+        now.set(Instant.parse("2026-11-15T12:00:00Z")); // exactly 24 hours before
+
+        service.cancel(park, dana.coachId(), ava, MONDAY, SIX);
+
+        assertThat(cancelRepo.lines(dana).get(0).charge()).isNull();
+        var item = storedLine();
+        assertThat(item).doesNotContainKeys("paymentStatus", "GSI3PK", "GSI3SK");
+    }
+
     @Test
     void theLineRecordsTheFamilyThePriceAndTheNotice() {
         now.set(Instant.parse("2026-11-15T14:30:00Z"));

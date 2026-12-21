@@ -399,6 +399,7 @@ class ShareServiceTest {
         assertThat(answer.done()).containsExactly(MON);
         assertThat(lesson(MON).lessonStatus()).isEqualTo(LessonTime.Status.OPEN);
         assertThat(cancelRepo.lines(dana)).hasSize(2);
+        assertThat(cancelRepo.lines(dana)).extracting(CancellationLine::charge).containsOnlyNulls();
     }
 
     @Test
@@ -443,6 +444,7 @@ class ShareServiceTest {
         assertThat(lesson(MON).shareCount()).isEqualTo(2);
         CancellationLine line = cancelRepo.lines(dana).get(0);
         assertThat(line.priceMinor()).isEqualTo(2500);
+        assertThat(line.charge()).as("a late leaver owes their share (Batch 36)").isEqualTo(com.bladebook.core.domain.Payment.Status.UNPAID);
     }
 
     // ------------------------------------------------------------------------- expiry (B8)
