@@ -106,6 +106,16 @@ Commented out fields are ones that will probably be removed after research
 
 Coach signup url will at some point be gated by a license number, the coaches will need to buy access to the software, idk how that works atm so for now the signup is un-gated.
 
+**Where the licence gate sits (owner, 2026-12-17).** How licensing works is still open (Open-Pending §2), but
+where the check goes is decided: the licence number is asked for and checked on the coach profile step
+(sign-up's business details, the first save of the coach's `PROFILE`), in `api-coach`, not in Cognito's
+post-authentication trigger. That one check covers both ways in: a new coach, and a family adding the coach
+side (`Coach Who Is Also a Parent.md`, "Adding the coach side"), since both reach the coach API with the
+`Coach` group and no profile, and land on that step. A refusal is a message on that page, not a failed
+sign-in, and the trigger stays free of database reads. Accepted: an account can hold `Coach` with no profile
+and no licence; it has no coach code and nothing to work with, the same as a coach who stopped part-way
+through sign-up.
+
 
 coaches have USFSA/USA Hockey registration number which they will enter at sign up. 
 This number will be their coach code and will show up on their students profile page along with the coach name.  *Abandoned 2026-10-12 (ADR-029): no way to verify it is valid and for hockey this code changes. Implementing it adds more complexity for no reward.*
