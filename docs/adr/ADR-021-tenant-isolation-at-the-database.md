@@ -28,7 +28,7 @@ There is no `checkin-tenant` role; check-in routes run under `coach-tenant`.
 [the gate-test runbook](../runbooks/database-gate-tests.md): **all eight rows pass**. Row 3,
 the open one, came back as hoped: `LeadingKeys` on a GSI3 query is checked against the
 index's own partition key, so GSI3 stays on `coach-tenant`. **Building on this ADR no longer
-waits.** Results: [`runbooks/gate-results-20261005-174949.txt`](../runbooks/gate-results-20261005-174949.txt).
+waits.** Results: `gate-results-20261005-174949.txt` (results file, since removed; recoverable from git history).
 
 **Amended — 2026-10-06.** [ADR-025](ADR-025-many-coaches-per-skater.md) extends decision 6: `consumer-student-link` also maintains
 `otherCoaches` (the names of a skater's other `ACTIVE` coaches) on each coach's `STUDENT#`
@@ -335,7 +335,7 @@ by BladeBook's own code.
 
 
 **Amended — 2026-11-20.** *Batch 17c (I11).* **Run against dev's real table and deployed roles: 76 passed, 0 failed**
-(`docs/runbooks/gate-results-20261120-155510.txt`). The script now reads the stack's outputs and the seed's records
+(`gate-results-20261120-155510.txt`, results file, since removed; recoverable from git history). The script now reads the stack's outputs and the seed's records
 instead of building a sandbox copy, and runs as `bladebook-dev-gate-test`, a dev-only role the tenant roles trust. Rows 1–8 hold; row 6 also covers GSI4.
 
 ---

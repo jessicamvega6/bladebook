@@ -1,7 +1,7 @@
 # Runbook: Database-Gate Tests
 
 **Status:** Run 2026-11-20 against dev's real table and deployed tenant roles: **76 passed, 0 failed**
-([`gate-results-20261120-155510.txt`](gate-results-20261120-155510.txt)). Re-run whenever a tenant role's policy, the
+(`gate-results-20261120-155510.txt`, results file, since removed; recoverable from git history). Re-run whenever a tenant role's policy, the
 family allowlist (`backend/core/src/main/resources/bladebook/client-read-allowlist.json`) or the key layout changes.
 **Clears:** blockers **#4**, **#5** and **#23** in `Blockers-Before-Coding.md`; closes G-26 and SC-3 in the root
 `README.md`.
@@ -65,7 +65,7 @@ PASS  022-14d  expected DENY     got DENY      BatchGetItem with a key in coach 
 ```
 `got` is **ALLOW** (it worked), **DENY** (AccessDenied), **CONDFAIL** (a condition failed, as expected for rows 9a and
 12), **ERROR** (something else; the message is printed underneath) or **NOSESSION** (a role couldn't be assumed).
-The results are saved to `docs/runbooks/gate-results-<date>-<time>.txt`.
+The results are saved to `docs/runbooks/gate-results-<date>-<time>.txt`, which `.gitignore` keeps out of git: record the pass count here instead.
 
 ### 3. If it stopped partway
 ```
@@ -129,7 +129,7 @@ cross-tenant tests.
 
 ### 2026-11-20, dev (793581837527), us-east-1, the real table and deployed roles
 
-**76 passed, 0 failed.** File: [`gate-results-20261120-155510.txt`](gate-results-20261120-155510.txt).
+**76 passed, 0 failed.** File: `gate-results-20261120-155510.txt` (results file, since removed; recoverable from git history).
 
 - Every ADR-021 and ADR-022 row holds against the deployed roles, including ADR-022's 2026-11-17 allowlist,
   `BatchGetItem` (row 14) and the share-check (row 13).
@@ -140,7 +140,7 @@ cross-tenant tests.
 
 ### Earlier: 2026-10-05, a sandbox account with copied policies
 
-46 passed, 0 failed, over two runs ([`gate-results-20261005-174949.txt`](gate-results-20261005-174949.txt),
-[`gate-results-20261005-175359.txt`](gate-results-20261005-175359.txt)). GSI3 locked to the coach (Blocker #4), GSI1
+46 passed, 0 failed, over two runs (`gate-results-20261005-174949.txt` and
+`gate-results-20261005-175359.txt`, results file, since removed; recoverable from git history). GSI3 locked to the coach (Blocker #4), GSI1
 locked to the family (Blocker #5), and row 9 refused by IAM. Those runs used the 2026-10 key layout (`SLOT#`,
 `BOOKING#`), which no longer exists.

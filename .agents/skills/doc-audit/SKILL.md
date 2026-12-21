@@ -62,7 +62,6 @@ edit anything.
 - `docs/Open-Pending.md`: items an ADR or owner decision has settled are struck through with
   *Settled <date>*; new ADR *Open* items appear; *As of* date is current.
 - `docs/Items to ask Kim About.md`: questions the owner or Kim answered are marked answered.
-- `docs/Blockers-Before-Coding.md`: rows that are resolved or changed.
 - `FeatureDecriptions/`: anything that contradicts an ADR, or a decided rule not yet in any ADR.
 - Retired terms still in live text — e.g. "staging" (ADR-027), `api-checkin` (ADR-023) — outside
   dated historical notes.

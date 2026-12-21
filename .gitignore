@@ -24,3 +24,6 @@ web/dist-sites/
 # Claude Code worktrees and Codex hook settings: local tooling, not project files
 .claude/worktrees/
 .codex/
+
+# Database gate-test output (docs/runbooks/database-gate-tests.sh): the pass count goes in the runbook instead
+docs/runbooks/gate-results-*.txt

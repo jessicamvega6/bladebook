@@ -84,14 +84,13 @@ the stale element quoted, why it's stale, and the source that proves it (file:li
   correctly says which option was chosen (or that neither has been chosen yet).
 
 **Agent B — C4 map (D6)**
-- **Questions (`Q`)**: every open item matches a live row in `Blockers-Before-Coding.md`,
-  `Open-Pending.md`, `Items to ask Kim About.md` or an ADR *Open* section. Anything since settled
+- **Questions (`Q`)**: every open item matches a live item in `Open-Pending.md`, `Items to ask Kim About.md` or an ADR *Open* section. Anything since settled
   or moved to Phase 2 leaves `Q` and every `refs` list, and gains a line in `SETTLED`. New open
   items that block a part are added.
 - **Boxes (`E`, `VIEWS`)**: containers and components match `architecture.md` §3 and the ADRs:
   every Lambda function and consumer, nothing retired, no description contradicting a later
   decision.
-- **`FOUNDATION`** matches `Blockers-Before-Coding.md` §1, and the *Design status as of* line
+- **`FOUNDATION`** matches `Open-Pending.md` §1 (*Blocking — settle before the code it touches*), and the *Design status as of* line
   names the newest ADR and today's date.
 
 **Agent C — consistency and gaps (all diagrams)**

@@ -24,9 +24,9 @@ GSI1 came back as hoped: the index is locked to the family, so bookings need no 
 `CLIENT#`. **Building on this ADR no longer waits.**
 
 **Amended — 2026-10-05.** Decision **8**'s *"there is no IAM condition key for it"* was wrong in
-effect: row 9, confirmed on a second run with a control ([`runbooks/gate-results-20261005-175359.txt`](../runbooks/gate-results-20261005-175359.txt)), shows the
+effect: row 9, confirmed on a second run with a control (`gate-results-20261005-175359.txt`, results file, since removed; recoverable from git history), shows the
 `client-tenant` policy **refuses** a failed write that asks for `ALL_OLD`. The database blocks
-the leak; the ArchUnit rule stays as a second guard. Results: [`runbooks/gate-results-20261005-174949.txt`](../runbooks/gate-results-20261005-174949.txt).
+the leak; the ArchUnit rule stays as a second guard. Results: `gate-results-20261005-174949.txt` (results file, since removed; recoverable from git history).
 
 **Amended — 2026-10-05.** [ADR-024](ADR-024-client-write-link-check.md) settles how decision 8's code-level link check is enforced:
 new writes take a `LinkedSkater` that only `core.data` can create after checking the family's
@@ -473,7 +473,7 @@ client's own bookings move from GSI1 to a copy under `CLIENT#<sub>`, written in 
 transaction as the booking.
 
 **Amended — 2026-11-20.** *Batch 17c (I11).* **Run against dev's real table and deployed roles: 76 passed, 0 failed**
-(`docs/runbooks/gate-results-20261120-155510.txt`). The script now reads the stack's outputs and the seed's records
+(`gate-results-20261120-155510.txt`, results file, since removed; recoverable from git history). The script now reads the stack's outputs and the seed's records
 instead of building a sandbox copy, and runs as `bladebook-dev-gate-test`, a dev-only role the tenant roles trust. Every row 1–17 holds, against the written allowlist; row 15 returned seat keys, as accepted; the
 rows the 2026-10-13 note asked for (`LESSON#`, `SEAT#`, GSI4) are in. "Another family's accepted seat can't be
 changed" isn't a database row: decision 8 leaves it to the code's link check.
