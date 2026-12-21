@@ -546,6 +546,28 @@ export const TEMPLATES = [
       lessons: [{ date: 'Fri, Sep 4', time: '6:30 AM', skater: 'Leo M.', amount: '$50', note: 'No-show' }, { date: 'Fri, Oct 2', time: '6:00 AM', skater: 'Ella A.', amount: '$25', note: 'Shared lesson · their share' }, { date: 'Mon, Oct 5', time: '8:30 AM', skater: 'Owen B.', amount: '$50', note: 'Attendance not recorded' }, { date: 'Fri, Oct 9', time: '6:30 AM', skater: 'Ella A.', amount: '$50', note: '' }],
     },
   },
+  /* Batch 36 (owner, 2026-12-21, for review): the weekly list loses its total, since unpaid late cancellations now count
+     in the Unpaid figure on Payments and Today, and a total here leaving them out would disagree with it. Late
+     cancellations aren't listed and the email says nothing about them. Design only until Batch 36 sends it. */
+  {
+    name: 'coach-unpaid-weekly-batch36', group: 'coach', title: 'Unpaid lessons, without the total (Batch 36)', designOnly: true,
+    when: 'Weekly, Monday morning, as the unpaid-lessons email: the same lessons, with no total. Late cancellations aren’t listed; they’re on Payments.', sender: 'λ Unpaid-lesson reminder', switchable: true,
+    ...FROM_COACH, to: 'dana.whitfield@gmail.com (login email)',
+    subject: '{{lessonCount}} lessons are still unpaid',
+    preheader: 'Mark each one paid or waived on Payments.',
+    eyebrow: 'Weekly · unpaid lessons',
+    headline: '{{lessonCount}} lessons are still unpaid',
+    blocks: [
+      'You have unpaid lessons from more than {{threshold}} ago. Please mark each one as paid or waived.',
+      { lessons: { each: 'lessons', primary: '{{date}} · {{time}} · {{skater}}{{#if note}} · {{note}}{{/if}}', aside: '{{amount}}' } },
+      { button: { label: 'Open Payments', href: '{{paymentsUrl}}' } },
+      'A lesson stays on this list every Monday until you mark it paid or waived.',
+    ],
+    sample: {
+      ...COACH_SELF, lessonCount: '4', threshold: '7 days',
+      lessons: [{ date: 'Fri, Sep 4', time: '6:30 AM', skater: 'Leo M.', amount: '$50', note: 'No-show' }, { date: 'Fri, Oct 2', time: '6:00 AM', skater: 'Ella A.', amount: '$25', note: 'Shared lesson · their share' }, { date: 'Mon, Oct 5', time: '8:30 AM', skater: 'Owen B.', amount: '$50', note: 'Attendance not recorded' }, { date: 'Fri, Oct 9', time: '6:30 AM', skater: 'Ella A.', amount: '$50', note: '' }],
+    },
+  },
   /* Batch 38 (Late-Payment Fee.md d38, scenario 3.8): the weekly list shows a lesson with its fee split out, as
      Payments does. feeSplit is set only on a line with an unwaived fee. Design only until Batch 38 sends it. */
   {

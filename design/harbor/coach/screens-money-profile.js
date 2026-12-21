@@ -181,7 +181,14 @@ const finMonths = () => {
     // Batch 38 (Late-Payment Fee.md d8, d30, d31): a paid lesson's unwaived late-payment fee counts in gross, and in its own column.
     const fees = paid.reduce((s, p) => s + (lpHasFee(p) ? p.fee : 0), 0);
     const gross = paid.reduce((s, p) => s + lpOwed(p), 0);
-    out.push({ ym, m, parts, paid, gross, fees, unpaid: parts.filter(p => p.pay === 'UNPAID').reduce((s, p) => s + lpOwed(p), 0), waived: parts.filter(p => p.pay === 'WAIVED').reduce((s, p) => s + p.price, 0) });
+    // Batch 36 (owner, 2026-12-21, for review): a late cancellation marked paid counts in gross like a paid lesson, in the
+    // month of its lesson date, with no column of its own; one still unpaid counts in Still unpaid. Only the Batch 36
+    // presets have sample cancellations (state.cancels), so every other preset is unchanged.
+    const lateHere = (state.cancels || []).filter(c => c.late && c.iso.startsWith(ym) && c.iso <= TODAY);
+    const latePaid = lateHere.filter(c => c.pay === 'PAID');
+    const lateGross = latePaid.reduce((s, c) => s + c.price, 0);
+    const lateUnpaid = lateHere.filter(c => c.pay === 'UNPAID').reduce((s, c) => s + c.price, 0);
+    out.push({ ym, m, parts, paid, latePaid, lateGross, gross: gross + lateGross, fees, unpaid: parts.filter(p => p.pay === 'UNPAID').reduce((s, p) => s + lpOwed(p), 0) + lateUnpaid, waived: parts.filter(p => p.pay === 'WAIVED').reduce((s, p) => s + p.price, 0) });
   }
   return out;
 };
@@ -190,20 +197,23 @@ const finMonths = () => {
 MODALS.finExport = () => { const y = state.ui.finYear || 0; return `
   <div class="dialog__icon">${ic('arrowR', 22)}</div>
   <h2 class="h2">Download a summary</h2>
-  <p class="fine">A CSV file with one row per month: gross received, the number of paid lessons and the late-payment fees paid (already in gross), plus the year’s totals. No skater names.</p>
+  <p class="fine">A CSV file with one row per month: gross received, the number of paid lessons and the late-payment fees paid (already in gross), plus the year’s totals. No skater names.</p>${(state.cancels || []).some(c => c.late) ? `
+  <p class="fine">Late cancellations you were paid for are in gross received, in the month of the lesson. They aren’t counted as paid lessons.</p>` : ''}
   <div class="fieldset"><div class="label">Year</div>${SEG([`${FIN_YEAR} so far`, String(FIN_YEAR - 1)], y, 'finExportYear', [], { block: true })}
     <div class="hint">${y ? `${FIN_YEAR - 1} is closed, so its figures won’t change.` : 'Calculated from the lessons you’ve marked as paid.'}</div></div>
   <div class="dialog__actions">${B('Cancel', 'secondary', 'closeModal')}${B('Download CSV', 'primary', 'finExport')}</div>`; };
 SCREENS.finances = () => {
   const months = finMonths(), cur = state.profile.currency;
   const gross = months.reduce((s, x) => s + x.gross, 0), lessons = months.reduce((s, x) => s + x.paid.length, 0);
+  const latePaid = months.reduce((s, x) => s + x.latePaid.length, 0), showLate = (state.cancels || []).some(c => c.late);
+  const lateSub = x => x.latePaid.length ? `<small class="mp-sub">+ ${plural(x.latePaid.length, 'late cancellation')} paid, ${money(x.lateGross)}</small>` : '';
   const unpaid = months.reduce((s, x) => s + x.unpaid, 0), fees = months.reduce((s, x) => s + x.fees, 0);
-  const firstWith = months.findIndex(x => x.parts.length);
+  const firstWith = months.findIndex(x => x.parts.length || x.latePaid.length);
   const before = firstWith > 0 ? `<tr class="fin-none"><td>${MON_LONG[0]} – ${MON_LONG[firstWith - 1]}</td><td colspan="3" class="muted">No lessons in BladeBook</td></tr>` : '';
   const rowsHtml = months.slice(Math.max(firstWith, 0)).map(x => {
     const isNow = x.ym === TODAY.slice(0, 7);
     return `<tr><td><b>${MON_LONG[x.m]}</b>${isNow ? `<small class="mp-sub">To ${dShort(TODAY)}</small>` : ''}</td>
-      <td class="num">${plural(x.paid.length, 'lesson')}${x.unpaid ? `<small class="mp-sub">${money(x.unpaid)} still unpaid</small>` : ''}</td>
+      <td class="num">${plural(x.paid.length, 'lesson')}${lateSub(x)}${x.unpaid ? `<small class="mp-sub">${money(x.unpaid)} still unpaid</small>` : ''}</td>
       <td class="r money">${x.fees ? lpMoney(x.fees) : '<span class="muted">—</span>'}</td>
       <td class="r money">${lpMoney(x.gross)}</td></tr>`;
   }).join('');
@@ -212,13 +222,13 @@ SCREENS.finances = () => {
       `${B('Download summary', 'secondary', 'finExportOpen', { icon: 'arrowR' })}<span class="mp-phase">${B('Past years', 'secondary', '', { icon: 'calendar', disabled: true })}${badge('Phase 2', 'neutral')}</span>`, crumb('payments', 'Payments'))}
     ${banner('info', 'Based on lessons you’ve marked as paid', 'These figures are calculated from the lessons you’ve marked as paid. A lesson you haven’t marked paid isn’t included. A finished year is closed: a lesson from it marked paid later counts in the month you mark it, labelled with its year.')}
     <div class="stats">
-      ${stat(`Gross, ${FIN_YEAR} to date`, lpMoney(gross), `${plural(lessons, 'lesson')} marked paid`, 'card')}
+      ${stat(`Gross, ${FIN_YEAR} to date`, lpMoney(gross), `${plural(lessons, 'lesson')}${latePaid ? ` and ${plural(latePaid, 'late cancellation')}` : ''} marked paid`, 'card')}
       ${stat('Still unpaid', lpMoney(unpaid), 'Not in gross until marked paid', 'alert')}
     </div>
     <div class="split fin-split">
       ${card(`<div class="mp-tablewrap"><table class="table fin-table"><thead><tr><th>Month</th><th>Paid lessons</th><th class="r">Late Payment fee</th><th class="r">Gross received</th></tr></thead><tbody>${before}${rowsHtml}</tbody>
-        <tfoot><tr><td><b>${FIN_YEAR} to date</b></td><td class="num">${plural(lessons, 'lesson')}</td><td class="r money">${lpMoney(fees)}</td><td class="r money">${lpMoney(gross)}</td></tr></tfoot></table></div>
-        <div class="card__note">${ic('info', 14)} Gross counts lessons marked paid, including a missed-lesson fee once you’ve collected it (mark the no-show paid). A paid lesson’s late-payment fee is in gross too, and shown on its own in the Late Payment fee column. Unpaid and waived lessons, and waived fees, aren’t counted. A lesson counts in the month it was taught. Amounts are in ${cur}.</div>`,
+        <tfoot><tr><td><b>${FIN_YEAR} to date</b></td><td class="num">${plural(lessons, 'lesson')}${latePaid ? `<small class="mp-sub">+ ${plural(latePaid, 'late cancellation')} paid</small>` : ''}</td><td class="r money">${lpMoney(fees)}</td><td class="r money">${lpMoney(gross)}</td></tr></tfoot></table></div>
+        <div class="card__note">${ic('info', 14)} Gross counts lessons marked paid, including a missed-lesson fee once you’ve collected it (mark the no-show paid). A paid lesson’s late-payment fee is in gross too, and shown on its own in the Late Payment fee column.${showLate ? ' A late cancellation you’ve marked paid is in gross too, in the month of the lesson; it isn’t counted as a paid lesson.' : ''} Unpaid and waived lessons, and waived fees, aren’t counted. A lesson counts in the month it was taught. Amounts are in ${cur}.</div>`,
         { title: 'Month by month', sub: `January – ${MON_LONG[parseIso(TODAY).getMonth()]} ${FIN_YEAR}`, pad: false })}
       <div class="stack">
         ${card(`<p class="fine">${badge('Coming in Phase 2', 'neutral')}</p>
@@ -494,6 +504,8 @@ PRESETS.push(
   } },
   { id: 'CoachFinances', file: 'finances', group: 'Payments', title: 'Financial summary', note: 'New, MVP feature 16. Year-to-date gross (money received) for 2026, month by month. Rink fees are Phase 2 (owner, 2026-11-12): the page says rink fee calculation is coming. Only September and October have sample lessons.', setup: st => { st.screen = 'finances'; } },
   { id: 'CoachFinancesExport', file: 'finances-export', group: 'Payments', title: 'Financial summary — download', note: 'New state. The summary export (ADR-030 d7, MVP): a CSV for this year or last, one row per month, no skater names, so not a PII read.', setup: st => { st.screen = 'finances'; st.modal = { kind: 'finExport' }; st.ui.finYear = 0; } },
+  { id: 'CoachFinancesLateCancel', file: 'finances-late-cancel', group: 'Payments', title: 'Financial summary — a paid late cancellation', note: 'New 2026-12-21 (Batch 36; owner asked for a design to review). Noah’s Oct 9 late cancellation, marked paid, counts in October’s gross like a paid lesson, with no column of its own: the Paid lessons cell says “+ 1 late cancellation paid, $50.00”, and the stat beside gross names it. It isn’t counted as a paid lesson. Owen’s waived one isn’t counted. Static design.', setup: st => { st.screen = 'finances'; withCancels(st); const noah = st.cancels.find(c => c.id === 'c1'); noah.pay = 'PAID'; noah.paidBy = 'Venmo'; } },
+  { id: 'CoachFinancesExportLateCancel', file: 'finances-export-late-cancel', group: 'Payments', title: 'Financial summary — download, with late cancellations', note: 'New 2026-12-21 (Batch 36; for review). The CSV keeps its columns: a paid late cancellation is in gross received, in the month of the lesson, and not in the paid-lessons count. The dialog says so.', setup: st => { st.screen = 'finances'; withCancels(st); const noah = st.cancels.find(c => c.id === 'c1'); noah.pay = 'PAID'; noah.paidBy = 'Venmo'; st.modal = { kind: 'finExport' }; st.ui.finYear = 0; } },
   { id: 'CoachProfileDetails', file: 'profile-details', group: 'Profile', title: 'Profile — details and coach code', note: 'New: name, phone, time zone, initials (photos are Phase 2), read-only currency and the coach code with Rotate.', setup: st => { st.screen = 'profile'; } },
   { id: 'CoachProfileCodePending', file: 'profile-details-code-pending', group: 'Profile', title: 'Profile — coach code not working yet', note: 'New (ADR-016, amended 2026-11-06). The business email from sign-up isn’t confirmed, so the coach code is marked Not working yet, with the same banner as Today. A family who enters it now is told it doesn’t match.', setup: st => { st.screen = 'profile'; st.profile.codePending = true; } },
   { id: 'CoachProfileEmail', file: 'profile-email', group: 'Profile', title: 'Profile — business email', note: 'Redesigned from Forest CoachProfileEmail: a new address needs a confirmation link before it can be chosen.', setup: st => { st.screen = 'profile-email'; st.profile.emails.push({ addr: 'dana@pelhamfsc.org', pending: true }); } },

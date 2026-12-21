@@ -28,7 +28,8 @@ written to `ses/`, so `infra/lib/email.ts` doesn't deploy it. Use it for the nex
 backend doesn't send yet: `payment-reminder-batch34` is the payment reminder with Batch 34's Pay button, which needs
 `payUrl`. Batch 38 adds three: `payment-reminder-batch38` and `payment-reminder-batch38-no-block`, that reminder
 with the late-payment fee warned in advance (`lateWarning`, `feeOn`, `blockOn`, `lateFee`, `lateDate`), and
-`coach-unpaid-weekly-batch38`, the weekly list with each fee split out (`feeSplit`).
+`coach-unpaid-weekly-batch38`, the weekly list with each fee split out (`feeSplit`). Batch 36 adds `coach-unpaid-weekly-batch36`, the weekly list without its total, for review (owner,
+2026-12-21): late cancellations count in the *Unpaid* figure on Payments and Today but aren't listed here.
 
 ## The emails
 
