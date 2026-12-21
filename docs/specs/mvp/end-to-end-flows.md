@@ -17,11 +17,11 @@ Six flows that drive the real websites in a browser (Playwright), against a real
 Cognito. They catch what component and API tests can't: the frontend sending a field the backend doesn't read, the
 change-data-capture path stalling, and an email that never goes out. Flows 1–4 are sign-ups. Flows 5 and 6 are
 ADR-013's two flows: booking a lesson, and saving a schedule change that cancels bookings. Flow 6 also runs once
-against production after every approved deploy, as the canary.
+against production after every approved deploy, as the post-deploy check.
 
 ## Assumed in every example
 - **Where they run:** all six run against dev, built from seed data. Only flow 6 runs against production (ADR-027,
-  amended 2026-10-15), and it uses the canary's standing test accounts (section 7), never accounts made by sign-up.
+  amended 2026-10-15), and it uses the post-deploy check's standing test accounts (section 7), never accounts made by sign-up.
 - **Email:** every address is on the test receiving domain, `e2e.dev.bladebook.org` in dev. SES (Simple Email
   Service) receives the mail and stores it in an S3 bucket, and the test reads it from there (ADR-027, amended
   2026-12-17). Each address carries the run's id, so every run signs up fresh accounts.
@@ -260,20 +260,23 @@ away")*
 **6.3 A stalled save fails the test**
 - **Given** 6.2's save
 - **When** the save status hasn't reached "Saved", or either email hasn't arrived, within the test's time limit
-- **Then** the test fails. This is the change-data-capture stall the canary is there to catch.
+- **Then** the test fails. This is the change-data-capture stall the post-deploy check is there to catch.
 *(source: ADR-013 d3c, "The same tests double as the synthetic canary")*
 
-## 7. The production canary
+## 7. The post-deploy check
+
+*Called "the canary" in older docs (ADR-010, ADR-013, ADR-027 d7). Renamed 2026-12-20 (owner): it runs right after a
+release, and BladeBook doesn't do canary releases. "Canary" is kept for the Phase 2 scheduled check.*
 
 **7.1 Flow 6 after every approved production deploy**
 - **Given** an approved production deploy has finished
-- **When** the deploy job runs flow 6 against production as the canary's test coach and test family
+- **When** the deploy job runs flow 6 against production as the post-deploy check's test coach and test family
 - **Then** a failure fails the deploy job, with the owner there to roll back
 - **And** it needs no second approval
 *(source: ADR-027, amended 2026-10-15; ADR-032)*
 
 **7.2 Cross-tenant reads are refused**
-- **Given** the canary's test coach A, a second test coach B, and the test family
+- **Given** the post-deploy check's test coach A, a second test coach B, and the test family
 - **When** coach B tries to read coach A's students and bookings, and the test family tries to read a family that
   isn't theirs
 - **Then** every attempt is refused
@@ -282,17 +285,20 @@ away")*
 
 **7.3 Sign-ups never run against production**
 - **Given** a production run
-- **When** the canary runs
+- **When** the post-deploy check runs
 - **Then** flows 1–4 are not run, and no account is created
-- **And** the canary books its lesson as a test family (flow 5's steps), then cancels it with flow 6
-*(source: ADR-027 d7, amended 2026-12-20: the canary uses standing test accounts, and books and cancels)*
+- **And** the post-deploy check books its lesson as a test family (flow 5's steps), then cancels it with flow 6
+*(source: ADR-027 d7, amended 2026-12-20: the post-deploy check uses standing test accounts, and books and cancels)*
 
-**7.4 The seed resets the test data before the canary runs**
-- **Given** an approved production deploy, and the test accounts as the last run left them
-- **When** the production seed script runs
-- **Then** the test coaches' schedules, the test families and their links are as the seed defines them
-- **And** it acted only as listed test accounts, through the APIs' real routes
-*(source: ADR-027, amended 2026-12-20; when it runs and what it does with leftover lessons are open, Open question 3)*
+**7.4 The seed resets the test data before the post-deploy check runs**
+- **Given** an approved production deploy whose new code has gone out, and the test accounts as the last run left
+  them
+- **When** the production seed script runs, before the post-deploy check
+- **Then** the three test coaches' schedules, the three test families (one adult skater; two guardians of minors, one
+  with five skaters) and their links are as the seed defines them
+- **And** every test lesson left booked and unpaid is cancelled
+- **And** nothing was deleted, and it acted only as listed test accounts, through the APIs' real routes
+*(source: ADR-027, amended 2026-12-20)*
 
 **7.5 A test account can't link with a real one**
 - **Given** a listed test family and an unlisted coach's code, or an unlisted family and a test coach's code
@@ -315,17 +321,18 @@ away")*
 1. ~~**How do the tests read the mailbox?**~~ **Settled 2026-12-17 by the owner (ADR-027, amended):** SES receives
    mail for a test-only domain and stores it in an S3 bucket, and the test polls the bucket for the newest message to
    the address it's waiting on. The test domain is `e2e.dev.bladebook.org` in dev, and a production subdomain for the
-   canary, chosen when production's sending domain is (Batch 29). The emails really get delivered, and no mailbox
+   post-deploy check, chosen when production's sending domain is (Batch 29). The emails really get delivered, and no mailbox
    password is needed anywhere. Rejected: reading the owner's mailbox over IMAP (Internet Message Access Protocol),
    because its password would open the whole inbox; admin shortcuts, which can't show that the schedule-change email
    went out; a paid test-inbox service, which would send test mail to an outside company.
 2. **Dev runs as one chain (flows 1–6 building on each other), or flows 5–6 on the seed's accounts?** The chain keeps
    the counts exact (two lessons, two families). The seed's coaches already hold bookings, so a change to their
    schedules would cancel an unknown number of lessons. (New; proposed in this spec)
-3. ~~**What does the production canary cancel?**~~ **Settled in part 2026-12-20 by the owner (ADR-027, amended):** a
-   production seed script makes the test data and resets it on every deploy, and the canary books a lesson as a test
-   family and then cancels it. **Still open:** whether the reset runs before the new code goes out or after it (7.4);
-   what it does with lessons left booked and unpaid; that it never deletes; how many test coaches and families.
+3. ~~**What does the post-deploy check cancel?**~~ **Settled 2026-12-20 by the owner (ADR-027, amended):** a
+   production seed script makes the test data and resets it on every deploy, and the post-deploy check books a lesson as a test
+   family and then cancels it. Later the same day: three test coaches and three families (one adult skater; two guardians of
+   minors, one with five skaters); the reset runs after the new code goes out, cancels test lessons left booked and
+   unpaid, and never deletes (7.4). None left open.
 4. **Cleaning up after a dev run.** Each run creates four Cognito accounts, and the account stack is kept between dev
    builds (ADR-027, revised 2026-11-17). Should they be deleted at the end of the run, or left for the next teardown?
    (ADR-027 d5 and Open)
