@@ -220,14 +220,7 @@ depth):
 
 ## 13. Coaches who are also parents
 
-**The scenario.** Some coaches have a child who skates, or take lessons themselves. One account
-can be both a coach and a family, with one email and password; the coach and family sides are
-separate sign-ins, and a coach can book lessons with themselves, with the usual approval.
-
-**Questions (background only; nothing waits on the answers):**
-
-1. How common is it for a coach to have a child who skates, or to take lessons themselves?
-2. Does that child usually take lessons with their own parent, or with another coach?
+No longer needed — the owner decided it; see `FeatureDecriptions/Coach Who Is Also a Parent.md`.
 
 ---
 
@@ -317,10 +310,3 @@ live system and move to the archive. (ADR-006, ADR-009, ADR-017)
 ### 4. Reminders about unpaid lessons
 
 Answered — see ADR-018.
-
----
-
-## Answered, not yet recorded elsewhere
-
-- §1: Kim says her weekly schedule (days and times) changes "not often" (2026-10-08). Noted
-  only in `Open-Pending.md` §4, not in an ADR or feature note.

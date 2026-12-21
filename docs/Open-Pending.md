@@ -456,11 +456,3 @@ built on demand and destroyed when done (ADR-027).*
   - ADR-001 A3 says 35 theme tokens (the theme defines 34) and lists two questions ADR-014 has
     since settled; decision 4 uses the old `SLOT#` key.
   - ADR-013 Open says "two API functions" (there are three).
-
-## Settled, not yet recorded elsewhere
-
-- **Can accepting a `PENDING` student leak data across coaches?** Closed by the owner
-  2026-10-12: no. A pending family can't read the coach's partition (ADR-022 d6), code guessing
-  is rate-limited (ADR-019), and Accept is a write in the coach's own partition that the database
-  refuses for any other (ADR-021). What remains is a person risk, a coach accepting a stranger,
-  and the approval step is its control. (`docs/monitoring-questions.md` §1 points here)

@@ -84,10 +84,6 @@ Questions for the owner:
   9. ~~Should other families or coaches ever see that a family is also a coach? (Assumed no.)~~
      *Decided by the owner, 2026-11-30: no.* Nothing shows another family or coach that an account is both.
 
-Questions for Kim (Kim list §13):
-  How common is it for a coach to have a child who skates, or to take lessons themselves?
-  Does their child usually take lessons with them, or with another coach?
-
 Ways it could be built (B chosen 2026-10-23):
   A. ~~Two accounts, two emails. Nothing to build except a clear message when the email is already taken:
      "This email has a coach account. Use a different email for your family account." The coach keeps two
