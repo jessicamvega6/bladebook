@@ -103,3 +103,8 @@ prefer if you know.
   later each getting their own way of doing things (wording, formatting, who gets it) instead of
   sharing the common logic. For each difference, decide whether it's warranted; fold back the
   ones that aren't (`NotificationService.java`, `BusinessEmails.java`, `EmailFormat.java`).
+
+## Legal and licensing
+
+- [ ] Send the code through a prompt to check which laws apply to this software, since the owner
+  plans to sell licences for it (owner, 2026-12-21).
