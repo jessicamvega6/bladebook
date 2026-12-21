@@ -5,8 +5,7 @@
 Consequences; ADR-033; ADR-021 decision 6; ADR-017; ADR-MASTER §5, §8, §16, §20, §24;
 `FeatureDecriptions/ClientProfileView` (items n, "Open questions"); `FeatureDecriptions/Coach Dashboard on
 website.md` (Student List); `FeatureDecriptions/Bookings:`; `FeatureDecriptions/Email templates Needed:`;
-`docs/Open-Pending.md` §8 ("What does 'delete a student/client' … mean?"); `docs/Blockers-Before-Coding.md`
-#17
+`docs/Open-Pending.md` §8 ("What does 'delete a student/client' … mean?")
 **Depends on:** Minimum Viable Product (MVP) multi-coach skaters, the write link check (`ClientLinks.requireActive`), the
 share-check; `also-coached-by.md` for what removal does to `otherCoaches`
 **Out of scope:** **deleting a skater's data on request (erasure)**, a separate Phase 2 feature with

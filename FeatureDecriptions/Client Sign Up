@@ -99,7 +99,7 @@ Clients must have a USFSA/USA Hockey registration number to sign up. This number
         USA Hockey: 14 characters, 9 digits and 5 letters, with a check digit that changes each season (a setting, not code).
         US Figure Skating: format not yet known; get it from a real card or Kim. See ADR-029 and Open-Pending §2b.
         Learn to Skate USA: format not yet known either; ~~digits only within a loose length range until known~~ letters
-          and digits, 1 to 20 characters, like U.S. Figure Skating (owner, 2026-11-06; Kim §9 Q7 still open).
+          and digits, 1 to 20 characters, like U.S. Figure Skating (owner, 2026-11-06; Kim §9 Q1 still open).
     *Decided by the owner 2026-11-06, settling a conflict with the Harbor design (screens-account.js, acNumError):*
         US Figure Skating and Learn to Skate USA numbers are letters and digits, 1 to 20 characters. Anything else is
         refused with "Use letters and numbers only." or "That's too long for a member number."

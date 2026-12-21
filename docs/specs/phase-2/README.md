@@ -50,7 +50,7 @@ applied, was deleted.
 |---|---|---|---|
 | [cancellation-history](cancellation-history.md) | 4 | 8 | Blocked: families have no read path to `CANCELLED#` lines. Family's view only; the coach's is MVP (Batch 36) |
 | [also-coached-by](also-coached-by.md) | 14 | 7 | Blocked: whether it ships at all (Kim's list §10, question 5) |
-| [removing-a-skater](removing-a-skater.md) | 6 | 11 | Mostly open (blocker #17, Open-Pending §8) |
+| [removing-a-skater](removing-a-skater.md) | 6 | 11 | Mostly open (Open-Pending §8) |
 | [rink-number-download](rink-number-download.md) | 6 | 10 | Mostly open |
 
 ## Scheduling

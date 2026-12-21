@@ -82,6 +82,6 @@ Open questions (from ADR-025 Open, moved 2026-11-08):
     then sign-up, Home and the waiting pages the same day. Payments (Phase 2) is still to do; per-coach removal is
     Phase 2 (n). "Also coached by" on the coach side is Phase 2. 2026-11-06: the "None of my coaches yet" path is drawn
     too (four profile pages).
-  What the family sees when one coach removes their skater while another coach keeps them. Part of blocker #17.
+  What the family sees when one coach removes their skater while another coach keeps them. Phase 2 (`docs/specs/phase-2/removing-a-skater.md`).
     2026-10-13: the other coaches' lessons aren't affected (ADR-025 g); what the family sees is still open, and
     Phase 2 with the rest of removal (n).

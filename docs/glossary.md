@@ -121,7 +121,7 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **SAM** | Serverless Application Model | An AWS IaC alternative to CDK, not chosen. |
 | **SSM** | AWS Systems Manager | Parameter Store, holding the default coach timezone for onboarding. |
 | **PITR** | Point-in-Time Recovery | DynamoDB's continuous backup, restorable to any second in the last 35 days, into a **new** table. On, with deletion protection (ADR-010 d7). |
-| **DLQ** | Dead-Letter Queue | Where a message goes after its retries run out; every asynchronous consumer has one except the TTL archiver, `sched-lesson-roller` and `sched-deadline-sweep`, always with a depth alarm (ADR-010). |
+| **DLQ** | Dead-Letter Queue | Where a message goes after its retries run out; every asynchronous consumer has one except the TTL archiver, `sched-lesson-roller`, `sched-deadline-sweep` and `sched-late-payment`, always with a depth alarm (ADR-010). |
 | **Dead man's switch** | *(not an acronym)* | A check where **inaction produces the alarm**: ADR-010 detects a cron that fails to fire by alarming when its `Invocations` heartbeat stops. |
 | **Correlation ID** | *(not an acronym)* | One ID that follows a request through every log: API Gateway's request ID, stored as `requestId` on each item written; the coach website shows its first 8 characters as an error reference (ADR-010 d8). |
 | **`treatMissingData`** | *(CloudWatch alarm setting)* | How an alarm reads missing data. Must be **`breaching`** for a dead man's switch; the default `missing` makes an alarm that can never fire. |

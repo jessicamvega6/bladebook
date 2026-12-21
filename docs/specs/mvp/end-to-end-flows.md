@@ -6,7 +6,7 @@ the post-deploy check; decision 3: test accounts on the test mailbox), ADR-016 (
 2026-10-13, 2026-11-06, 2026-11-12), ADR-002 (decision 1: family registration), ADR-029 (skater numbers),
 `FeatureDecriptions/Coach Sign Up`, `FeatureDecriptions/Client Sign Up`, `FeatureDecriptions/Bookings:`,
 `FeatureDecriptions/Schedule Creater.md`, `FeatureDecriptions/Email templates Needed:`, Open-Pending (the
-2026-10-12 cross-tenant canary ruling; the WAF block-mode to-do); the owner, 2026-12-17 (the four sign-up flows)
+2026-10-12 cross-tenant check ruling; the WAF block-mode to-do); the owner, 2026-12-17 (the four sign-up flows)
 **Depends on:** coach sign-up, family sign-up, coach approval, the weekly schedule editor and its review page, booking,
 the schedule-change email, and dev built from seed data (ADR-028)
 **Out of scope:** component and API tests (ADR-013 decisions 1–3b); the ZAP scan (Batch 30c); repeating bookings,

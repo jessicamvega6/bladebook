@@ -3,7 +3,7 @@
 **Status:** Run 2026-11-20 against dev's real table and deployed tenant roles: **76 passed, 0 failed**
 (`gate-results-20261120-155510.txt`, results file, since removed; recoverable from git history). Re-run whenever a tenant role's policy, the
 family allowlist (`backend/core/src/main/resources/bladebook/client-read-allowlist.json`) or the key layout changes.
-**Clears:** blockers **#4**, **#5** and **#23** in `Blockers-Before-Coding.md`; closes G-26 and SC-3 in the root
+**Closes:** G-26 and SC-3 in the root
 `README.md`.
 **Source:** [ADR-021](../adr/ADR-021-tenant-isolation-at-the-database.md) decision 7 and
 [ADR-022](../adr/ADR-022-client-isolation-at-the-database.md) decision 9; ruling I11 (`AI/plan-history.md`).

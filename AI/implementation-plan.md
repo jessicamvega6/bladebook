@@ -1,8 +1,8 @@
 # BladeBook — Implementation Plan
 
 **Last checked:** 2026-12-20, against `main` after PR #160.
-**Sources:** `docs/adr/ADR-MASTER.md` (current through ADR-033) and the ADRs it cites, the Harbor screen designs in
-`design/harbor/`, `docs/architecture.md` §10 (MVP features 1–16), `docs/Blockers-Before-Coding.md`, and the feature
+**Sources:** `docs/adr/ADR-MASTER.md` (current through ADR-035) and the ADRs it cites, the Harbor screen designs in
+`design/harbor/`, `docs/architecture.md` §10 (MVP features 1–16), and the feature
 notes in `FeatureDecriptions/`.
 
 This file holds **only what's current**: the rules, where the build stands, what's blocked, what's left to build, and
@@ -97,7 +97,7 @@ the decisions still in force. When a batch merges, update §2 and §4 here, and 
 | Blocker | Effect on this plan |
 |---|---|
 | The production AWS account doesn't exist yet | Batch 29 can't start. The account needs CloudFront verification by AWS Support as soon as it exists, as dev's did (`infra/README.md`). |
-| The product's final name (`docs/Blockers-Before-Coding.md` §5) | Needed before SES leaves the sandbox (Batch 29). |
+| The product's final name (`docs/Open-Pending.md` §1) | Needed before SES leaves the sandbox (Batch 29). |
 | Events (DynamoDB Streams → EventBridge) and scheduled jobs can't run locally | Locally they're called in-process or on a local timer (Question 4); in dev they run on AWS. |
 | Rink-fee calculation undecided (`docs/Q_Rink-Fees.md`) | **Phase 2** (owner, 2026-11-12). The financial page shows gross only and says rink fee calculation is coming. |
 | Which function sends the coach's SMS opt-in confirmation (ADR-007 d8) | The coach's late-cancellation text, and the *Text me on late cancellations* switch, aren't built. |

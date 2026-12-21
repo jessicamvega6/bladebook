@@ -77,38 +77,11 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
 
 ## 2a. Shared lessons (ADR-026)
 
-- **Open question — needs Kim (§8 Q7): Is 7 days the right limit** for the staying family to
+- *Deferred — Phase 2:* **Open question: How the code screen fetches the coach's photo.**
+  (ADR-022 Open)
+- **Open question — needs Kim (§8): Is 7 days the right limit** for the staying family to
   answer when the other skater leaves in time? The owner chose 7 days so nothing waits more
   than a week. (ADR-031 decision 8, ADR-031 Open)
-- **To-do: Add the share-code rows to the gate tests** and re-run them, since `client-tenant`
-  gains a read statement. The gate tests also need rows for lesson times, seats, ended seats and
-  the deadline index (global secondary index GSI4). The family's read allowlist must cover
-  lesson-time attributes for availability (leaving out a lesson time's pending leave) and the
-  family's own seat for retry checks. Rows to add:
-  - a family session can't change another family's accepted seat in any way;
-  - a booking transaction whose invited seat names a skater who isn't `ACTIVE` with the coach is
-    refused as a whole (its `ConditionCheckItem` fails);
-  - for the share-check, a `GetItem` of a `STUDENT#` item projecting only `studentStatus` is
-    allowed for an `ACTIVE` session, refused with any other attribute, and refused for a
-    `PENDING` session;
-  - the share-code read returns `studentId` and the display name only; any other attribute, no
-    projection, or a `Query` is refused.
-
-  (ADR-026, ADR-031 Consequences, ADR-033 Consequences and d2a, ADR-022;
-  `runbooks/database-gate-tests.md`)
-- **Open question: The IAM roles of `sched-lesson-roller` and `sched-deadline-sweep`** — only the
-  sweep may read GSI4 (ADR-031 d14). The sweep handles only `EXPIRE` and `ANSWER` and sends no
-  email (no `ses:SendEmail`) (ADR-033 d5).
-- **To-do: Build the hourly deadline sweep (`sched-deadline-sweep`)** — runs every hour on GSI4;
-  `dueKind` is `EXPIRE | ANSWER`: it expires `INVITED` invitations and handles the staying
-  family's answer-by time. No warning email. Its missed-run alarm is part of ADR-010. (ADR-026
-  d5a, ADR-031 decision 12, ADR-033 d5)
-- **To-do: Build the share-check endpoint** (ADR-033 d2a) — `POST /api/client/share-check` on
-  `api-client`, so the booking page learns at the share step whether the invited skater is the
-  coach's student. Sender from the verified token; `GetItem` of `COACH#<coachId>/STUDENT#<studentId>`
-  projecting only `studentStatus`; `onCoachRoster` true only for `ACTIVE`. Needs `studentStatus`
-  on `client-tenant`'s read allowlist (ADR-022 d6), the firewall's code-lookup rate rule
-  (ADR-019) and an access-log line (ADR-012).
 - *Deferred — Phase 2:* **The consent-link roster join for shared lessons** — inviting a skater
   new to the coach, `AWAITING_COACH` seats, the warning and banners, and the coach's Accept joining
   seats. The design in ADR-026 d5/d5a and ADR-031 d5, d6, d12 is kept as the record. Before it
@@ -144,7 +117,7 @@ The research and Kim's questions below are ADR-029's Open items.
     they renew. Learn to Skate USA numbers are a separate series. **Get the length and
     characters from a real card or from Kim.** Until then: digits only, within a loose length
     range.
-- **Open question — needs Kim (§9, question 7): Learn to Skate USA's number format,** now that
+- **Open question — needs Kim (§9, question 1): Learn to Skate USA's number format,** now that
   those numbers are accepted. Until then, digits only within a loose length range. (ADR-029
   Open)
 - **Open question — needs Kim (§12): Which skating organizations go on the sign-up list**, and can
@@ -180,6 +153,8 @@ The research and Kim's questions below are ADR-029's Open items.
 
 ## 4. Scheduling and booking
 
+- *Deferred — Phase 2:* **Open question: The notice period's unit and bounds.** (ADR-015 Open,
+  `FeatureDecriptions/cancelation.md`)
 - **Open question (Phase 2): Is a coach booking for a family held to the 3-month window?**
   (ADR-031 decision 3, ADR-031 Open, ADR-009)
 - **Phase 3: Travel time between rinks in the clash check.** Today only lessons that overlap
@@ -278,12 +253,6 @@ is about email (SES), not SMS, so it stays open.
   - the archive itself, before objects are deleted from Deep Archive — at least 210 days, or
     objects are billed for time they were not kept.
   (ADR-017 decision 2)
-- **Pending decision: The date-override expiry window** — 30 days after the date is
-  proposed; also used for temp headers and held slots. Needs no legal input. Options raised:
-  keep 30 days, or expire a named temp's header and all its date records **together, about 13
-  months after its end date**, so a coach can reopen last year's camp and move its dates
-  (ADR-008 decision 7a) until Phase 2's saved schedules exist. *Deferred by the owner.*
-  (ADR-017)
 - **To-do: Build the archive restore as an operator command** (like `reconcile-schedule`), which
   writes the access-log entry. Needed once the "contact BladeBook to request them" note ships.
   (ADR-017)
@@ -417,29 +386,19 @@ built on demand and destroyed when done (ADR-027).*
   (ADR-032 Open)
 - **To-do: Find out what's still running on Node.js 20, which GitHub Actions has deprecated.**
   The warning shows on the mutation-testing workflow's runs in GitHub Actions. The likely cause
-  is the `@v4` actions, which run on Node 20: `actions/checkout`, `actions/setup-java` and
-  `actions/upload-artifact` in `mutation.yml`, and `actions/checkout`, `actions/setup-java` and
-  `actions/setup-node` in `ci.yml` and `deploy.yml`. Bump each to a release that runs on Node 24, pinned to a
-  full commit hash (§1 lock-down).
+  is the `@v4` actions, which run on Node 20: `actions/checkout`, `actions/setup-java`,
+  `actions/setup-node`, `actions/upload-artifact` and `actions/download-artifact` in `ci.yml`;
+  `actions/checkout`, `actions/setup-java` and `actions/upload-artifact` in `mutation.yml`; and
+  `actions/checkout` and `actions/setup-node` in `deploy.yml`. Bump each to a release that runs on
+  Node 24, pinned to a full commit hash (§1 lock-down).
 - **To-do: Move off `actions/setup-java@v4`, which is deprecated.** Used in `ci.yml` and in
   `mutation.yml`. Likely the same fix as the Node 20 item above.
 
 ## 12. Feature descriptions — gaps to fill
 
-- **To-do: Write the shared-lesson email to the family who stays** — "now private — keep or
-  cancel", always sent. Its answer-by time is whichever comes first, the start of the notice
-  period or 7 days after the leave. (ADR-026, ADR-031 decision 8, I36;
-  `FeatureDecriptions/Email templates Needed:`)
-- **To-do: Write the shared-lesson emails ADR-031 adds** — "Shared lesson dates cancelled" (one
-  email listing the dates, after *Cancel all remaining dates*) and the one-date invitation for
-  a freed place. Also decide whether keeping a freed date sends a confirmation (listed under
-  "Mentioned but not decided"). (ADR-031 decisions 9 and 10;
-  `FeatureDecriptions/Email templates Needed:`)
-- **Pending decision: Two shared-lesson emails ADR-031 leaves undecided** — a confirmation for
-  cancelling one freed date, and "the other skater can't make it": once per date or once per
-  series. (`FeatureDecriptions/Email templates Needed:`, "Mentioned but not decided")
-- **To-do: Write the pending-student decline email.**
-  (`FeatureDecriptions/Coach Dashboard on website.md`)
+- **Pending decision: Whether keeping a freed date, or cancelling one freed date, sends the
+  staying family a confirmation.**
+  (ADR-031; `FeatureDecriptions/Email templates Needed:`, "Mentioned but not decided")
 - **To-do: Fill in the empty Non-Functional Requirements sections** (durability,
   scalability, performance) and reconcile the rest with ADR-010 — e.g. 95% uptime and CPU
   autoscaling alarms don't map onto Lambda. (`FeatureDecriptions/Non Functional Requirements.md`)
@@ -457,4 +416,4 @@ built on demand and destroyed when done (ADR-027).*
     text saying check-in falls to `api-coach`.
   - ADR-001 A3 says 35 theme tokens (the theme defines 34) and lists two questions ADR-014 has
     since settled; decision 4 uses the old `SLOT#` key.
-  - ADR-013 Open says "two API functions" (there are three).
+  - ADR-013 Open says "six consumers" (ADR-MASTER §2 lists eight).

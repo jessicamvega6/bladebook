@@ -227,8 +227,6 @@ Kept at full price — a confirmation to the family who stays when they keep one
   dates". ADR-031 names an email only for "Cancel all remaining dates", so whether keeping sends one is undecided.
 Cancelled one freed date — whether choosing "cancel" on a single date (the ordinary card, or one date on the series
   card) sends a confirmation. ADR-031 doesn't say.
-Several freed dates at once — whether "the other skater can't make it" goes once per date or once per series when the
-  other skater cancels a shared series. ADR-031 gives one card per series but doesn't say how many emails.
 
 Not emails, or decided against (listed so they aren't added by mistake):
 Alerts to the owner (alarms, failed jobs, email bounce rates) go by text message, not email, so they still arrive
