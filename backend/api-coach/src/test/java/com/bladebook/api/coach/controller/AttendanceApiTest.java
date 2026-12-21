@@ -210,6 +210,19 @@ class AttendanceApiTest {
     }
 
     @Test
+    void theCancelledTabAnswersAPageEvenWhenNothingWasCancelled() throws Exception {
+        Res page = call("GET", "/api/coach/lessons/cancelled?from=" + today + "&to=" + today + "&page=0", token, null);
+        assertThat(page.status()).isEqualTo(200);
+        assertThat(page.body().get("rows")).isEmpty();
+        assertThat(page.body().get("total").asInt()).isZero();
+        assertThat(page.body().get("pages").asInt()).isEqualTo(1);
+
+        Res backwards = call("GET", "/api/coach/lessons/cancelled?from=" + today + "&to=" + today.minusDays(1), token, null);
+        assertThat(backwards.status()).isEqualTo(400);
+        assertThat(backwards.s("message")).isEqualTo("The end date is before the start date.");
+    }
+
+    @Test
     void aWrongClockIsRefusedAndContactDetailsAreFetchedForATap() throws Exception {
         Res wrong = call("POST", "/api/coach/rinkside/attendance", token, outcome("CHECKED_IN", Instant.now().plus(Duration.ofDays(2))));
         assertThat(wrong.status()).isEqualTo(400);

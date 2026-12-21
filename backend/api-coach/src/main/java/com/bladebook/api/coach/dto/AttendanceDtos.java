@@ -84,4 +84,26 @@ public final class AttendanceDtos {
                     pastLesson.durationMinutes(), SkaterDto.of(pastLesson.skater()), pastLesson.sharedWith());
         }
     }
+
+    /**
+     * One cancelled lesson on the Cancelled tab (Batch 36). {@code cause}: {@code FAMILY}, {@code COACH}, {@code TIME_OFF}
+     * or {@code SCHEDULE}. {@code cancelledAt} is in the coach's time zone, without an offset. {@code charge}: null if
+     * never charged, else {@code UNPAID}, {@code PAID} or {@code WAIVED}.
+     */
+    public record CancelledDto(String date, String startTime, int durationMinutes, String studentId, String shortName, String fullName,
+                               String familyName, String cause, String timeOffName, String cancelledAt, long noticeHours, String charge) {
+        public static CancelledDto of(AttendanceService.Cancelled cancelled) {
+            return new CancelledDto(cancelled.date().toString(), cancelled.startTime().toString(), cancelled.durationMinutes(),
+                    cancelled.studentId(), cancelled.shortName(), cancelled.fullName(), cancelled.familyName(), cancelled.cause().name(),
+                    cancelled.timeOffName(), cancelled.cancelledAt().toString(), cancelled.noticeHours(),
+                    cancelled.charge() == null ? null : cancelled.charge().name());
+        }
+    }
+
+    /** One page of the Cancelled tab: {@code total} and {@code late} count the whole range; {@code page} counts from 0. */
+    public record CancelledPageDto(List<CancelledDto> rows, int total, int late, int page, int pages) {
+        public static CancelledPageDto of(AttendanceService.CancelledPage page) {
+            return new CancelledPageDto(page.rows().stream().map(CancelledDto::of).toList(), page.total(), page.late(), page.page(), page.pages());
+        }
+    }
 }

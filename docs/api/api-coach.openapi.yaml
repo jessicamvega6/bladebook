@@ -150,6 +150,36 @@ paths:
           description: OK
       tags:
       - attendance-controller
+  /api/coach/lessons/cancelled:
+    get:
+      operationId: attendance_cancelled
+      parameters:
+      - in: query
+        name: from
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: to
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CancelledPageDto"
+          description: OK
+      tags:
+      - attendance-controller
   /api/coach/payments:
     get:
       operationId: payment_list
@@ -871,6 +901,54 @@ components:
           type: integer
           format: int32
         skipped:
+          type: integer
+          format: int32
+    CancelledDto:
+      type: object
+      properties:
+        cancelledAt:
+          type: string
+        cause:
+          type: string
+        charge:
+          type: string
+        date:
+          type: string
+        durationMinutes:
+          type: integer
+          format: int32
+        familyName:
+          type: string
+        fullName:
+          type: string
+        noticeHours:
+          type: integer
+          format: int64
+        shortName:
+          type: string
+        startTime:
+          type: string
+        studentId:
+          type: string
+        timeOffName:
+          type: string
+    CancelledPageDto:
+      type: object
+      properties:
+        late:
+          type: integer
+          format: int32
+        page:
+          type: integer
+          format: int32
+        pages:
+          type: integer
+          format: int32
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/CancelledDto"
+        total:
           type: integer
           format: int32
     ContactDto:
