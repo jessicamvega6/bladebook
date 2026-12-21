@@ -208,10 +208,15 @@ public final class NotifyRepository {
         return out;
     }
 
-    /** GSI3, scanned (ADR-MASTER section 2): every seat still unpaid, across coaches. */
+    /** GSI3, scanned (ADR-MASTER section 2): every seat still unpaid, across coaches; never a late cancellation. */
     public List<SeatRow> unpaid() {
         List<SeatRow> out = new ArrayList<>();
-        scan(null, Map.of(), LocalTable.GSI3, false, item -> out.add(seatRow(item)));
+        scan(null, Map.of(), LocalTable.GSI3, false, item -> {
+            // A family's late cancellation is on the index too (Batch 36), but the weekly email lists lessons only (owner, 2026-12-21).
+            if (!item.get("SK").s().startsWith(CancellationItems.LINE)) {
+                out.add(seatRow(item));
+            }
+        });
         return out;
     }
 

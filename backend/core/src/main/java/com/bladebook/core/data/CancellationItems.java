@@ -2,6 +2,7 @@ package com.bladebook.core.data;
 
 import com.bladebook.core.domain.CancellationLine;
 import com.bladebook.core.domain.ChangeBatch;
+import com.bladebook.core.domain.Payment;
 import com.bladebook.core.domain.RepriceLine;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 
@@ -90,6 +91,17 @@ final class CancellationItems {
         item.put("cancelledAt", FamilyItems.dynamoString(line.cancelledAt().toString()));
         item.put("noticeHours", dynamoNumber(line.noticeHours()));
         item.put("executionStatus", FamilyItems.dynamoString(line.executionStatus().name()));
+        if (line.charge() != null) {
+            item.put("paymentStatus", FamilyItems.dynamoString(line.charge().name()));
+            if (line.charge() == Payment.Status.UNPAID) {
+                // On the unpaid index like an unpaid seat (ADR-MASTER section 3, GSI3; Batch 36).
+                item.put("GSI3PK", FamilyItems.dynamoString("COACH#" + coachId));
+                item.put("GSI3SK", FamilyItems.dynamoString("UNPAID#" + line.lessonDate() + "#" + line.studentId()));
+            }
+        }
+        if (line.timeOffName() != null) {
+            item.put("timeOffName", FamilyItems.dynamoString(line.timeOffName()));
+        }
         return item;
     }
 
@@ -100,7 +112,9 @@ final class CancellationItems {
                 FamilyItems.readString(item, "studentId"), FamilyItems.readString(item, "studentName"), FamilyItems.readString(item, "clientId"),
                 ChangeBatch.By.valueOf(FamilyItems.readString(item, "cancelledBy")),
                 Instant.parse(FamilyItems.readString(item, "cancelledAt")), Long.parseLong(item.get("noticeHours").n()),
-                ChangeBatch.Execution.valueOf(FamilyItems.readString(item, "executionStatus")));
+                ChangeBatch.Execution.valueOf(FamilyItems.readString(item, "executionStatus")),
+                item.containsKey("paymentStatus") ? Payment.Status.valueOf(FamilyItems.readString(item, "paymentStatus")) : null,
+                item.containsKey("timeOffName") ? FamilyItems.readString(item, "timeOffName") : null);
     }
 
     static Map<String, AttributeValue> reprice(String coachId, RepriceLine reprice) {

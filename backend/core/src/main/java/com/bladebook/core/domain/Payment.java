@@ -20,7 +20,18 @@ public final class Payment {
     /** {@code paidVia}: one of the payment types the coach takes, or {@code OTHER}. */
     public enum Via { CASH, CASHAPP, VENMO, PAYPAL, OTHER }
 
-    /** The most a coach can type for what "Other" was (owner, 2026-11-12). */
+    /**
+     * The lesson-record window (ADR-017, 2026-11-17): a settled payment record is kept this many months after it was
+     * settled, then the table deletes it and the archive keeps it. Used for a settled late cancellation (Batch 36).
+     */
+    public static final int LESSON_RECORD_MONTHS = 16;
+
+    /** When a record settled at {@code settledAt} expires, in the table's {@code expiresAt} form: epoch seconds. */
+    public static long expiresAt(java.time.Instant settledAt) {
+        return settledAt.atZone(java.time.ZoneOffset.UTC).plusMonths(LESSON_RECORD_MONTHS).toEpochSecond();
+    }
+
+        /** The most a coach can type for what "Other" was (owner, 2026-11-12). */
     public static final int MAX_OTHER = 40;
 
     static final String WAIVED_FINAL = "A waived lesson can’t be changed.";
