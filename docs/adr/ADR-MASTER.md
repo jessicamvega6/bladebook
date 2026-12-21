@@ -1523,7 +1523,7 @@ never sent.
 - MFA is available to coaches. *Built in Batch 28, after a design (owner, 2026-11-20, I32); Batch 18 signs in without
   it.* *Built 2026-12-07 (Batch 28a): turning it on and off in Profile → Account, and the code at every log-in and
   sign-in again; turning it off asks for the password and a code (owner, 2026-12-07).* *Amended 2026-12-03 (owner): **families too**, optional as for coaches, by authenticator app. Built in Batch 35,
-  after Batch 28, from the same setup and code steps; lost phones go through BladeBook Support.*
+  after Batch 28, from the same setup and code steps; lost phones go through BladeBook Support.* *Built 2026-12-21 (Batch 35): the family's Profile → Signing in; turning it off asks for the password and a code, Profile doesn't say when it was turned on, and the third wrong password in a row there signs the family out (owner, 2026-12-21, as for coaches).*
 - **A family's login email can't be changed**, and a family changes its password through "Forgot/change password" on
   the log-in page; only the coach's Profile → Account has Change password (owner, 2026-11-20, I32).
 - Queued rinkside check-ins wait across a sign-out and send after the next sign-in **by the same

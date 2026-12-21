@@ -58,7 +58,8 @@ export class IdentityStack extends Stack {
         requireSymbols: true,
         tempPasswordValidity: Duration.days(3),
       },
-      // "MFA is available to coaches" (ADR-MASTER §2): optional, by authenticator app.
+      // MFA is available to coaches and families (ADR-MASTER §2, amended 2026-12-03): optional, by
+      // authenticator app, turned on and off from each website's Profile (Batches 28a and 35).
       mfa: cognito.Mfa.OPTIONAL,
       mfaSecondFactor: { otp: true, sms: false },
       accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
@@ -160,7 +161,7 @@ export class IdentityStack extends Stack {
     Validations.of(this.userPool).acknowledge(
       {
         id: 'AwsSolutions-COG2',
-        reason: 'MFA is offered, not required: "MFA is available to coaches" (ADR-MASTER §2). Families are not asked for it.',
+        reason: 'MFA is offered, not required: coaches and families may turn it on (ADR-MASTER §2, amended 2026-12-03).',
       },
       {
         id: 'AwsSolutions-COG3',
