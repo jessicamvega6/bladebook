@@ -1041,6 +1041,16 @@ components:
             $ref: "#/components/schemas/WhoDto"
         startTime:
           type: string
+    LateCancelDto:
+      type: object
+      properties:
+        cancelledAt:
+          type: string
+        key:
+          type: string
+        noticeHours:
+          type: integer
+          format: int64
     LessonDto:
       type: object
       properties:
@@ -1252,6 +1262,8 @@ components:
           type: string
         fullName:
           type: string
+        lateCancel:
+          $ref: "#/components/schemas/LateCancelDto"
         paidAt:
           type: string
         paidVia:
@@ -1298,6 +1310,8 @@ components:
       type: object
       properties:
         date:
+          type: string
+        lateCancelKey:
           type: string
         paidVia:
           type: string

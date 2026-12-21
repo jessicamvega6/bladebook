@@ -22,7 +22,10 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 
-/** The coach's Payments page (ADR-MASTER section 12). BladeBook moves no money; the coach records it. */
+/**
+ * The coach's Payments page (ADR-MASTER section 12). BladeBook moves no money; the coach records it. A body with
+ * {@code lateCancelKey} names a family's late cancellation (Batch 36) rather than a lesson.
+ */
 @RestController
 @RequestMapping("/api/coach/payments")
 public class PaymentController {
@@ -41,6 +44,9 @@ public class PaymentController {
     /** Marks paid, or changes how a paid lesson was paid. */
     @PostMapping("/paid")
     public RowDto paid(@AuthenticationPrincipal Jwt jwt, @RequestBody SeatBody body) {
+        if (body.lateCancelKey() != null) {
+            return RowDto.of(payments.markLatePaid(CurrentCoach.of(jwt), body.lateCancelKey(), body.paidVia(), body.paidViaOther(), seen(body)));
+        }
         return RowDto.of(payments.markPaid(CurrentCoach.of(jwt), date(body.date()), time(body.startTime()), body.studentId(),
                 body.paidVia(), body.paidViaOther(), seen(body)));
     }
@@ -48,12 +54,18 @@ public class PaymentController {
     /** Final (R7). */
     @PostMapping("/waive")
     public RowDto waive(@AuthenticationPrincipal Jwt jwt, @RequestBody SeatBody body) {
+        if (body.lateCancelKey() != null) {
+            return RowDto.of(payments.waiveLate(CurrentCoach.of(jwt), body.lateCancelKey(), seen(body)));
+        }
         return RowDto.of(payments.waive(CurrentCoach.of(jwt), date(body.date()), time(body.startTime()), body.studentId(),
                 seen(body)));
     }
 
     @PostMapping("/undo")
     public RowDto undo(@AuthenticationPrincipal Jwt jwt, @RequestBody SeatBody body) {
+        if (body.lateCancelKey() != null) {
+            return RowDto.of(payments.undoLate(CurrentCoach.of(jwt), body.lateCancelKey(), seen(body)));
+        }
         return RowDto.of(payments.undo(CurrentCoach.of(jwt), date(body.date()), time(body.startTime()), body.studentId(),
                 seen(body)));
     }
