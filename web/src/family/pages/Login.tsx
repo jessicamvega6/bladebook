@@ -15,8 +15,8 @@ import { AuthShell } from '../components/Shells';
 const message = (failure: unknown) => (failure instanceof Error ? failure.message : 'Something went wrong. Try again.');
 
 /**
- * Beside the code step (design: client login-code). Batch 35 lets families turn two-step sign-in on under Profile; until
- * then only an account that also coaches has it, set on the coach website, so the help says no more than that.
+ * Beside the code step (design: client login-code). Any family can turn two-step sign-in on under Profile (Batch 35),
+ * and an account that also coaches may have turned it on from the coach website: it's one setting.
  */
 export const FAMILY_CODE_HELP = (
   <Help title="Lost your phone?">

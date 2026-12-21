@@ -21,6 +21,7 @@ import { Profile } from './pages/Profile';
 import { InvitePage } from './pages/Sharing';
 import { Signup } from './pages/Signup';
 import { Loading } from '../shared/components/Loading';
+import { SIGNED_OUT_WRONG_PASSWORDS } from '../shared/components/passwordAgain';
 
 type Load =
   | { state: 'loading' }
@@ -91,7 +92,8 @@ export function App() {
 
   const handleError = useCallback((error: unknown) => {
     if (error instanceof ApiError && error.status === 401) {
-      signOut(error.code === 'SIGN_IN_AGAIN' ? 'You’ve been logged in for a while. Please log in again.' : 'Please log in.');
+      signOut(error.code === 'SIGN_IN_AGAIN' ? 'You’ve been logged in for a while. Please log in again.'
+        : error.code === SIGNED_OUT_WRONG_PASSWORDS ? error.message : 'Please log in.');
       return;
     }
     setLoad({ state: 'error', message: error instanceof Error ? error.message : 'Something went wrong. Try again.' });

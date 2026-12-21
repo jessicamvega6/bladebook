@@ -5,6 +5,7 @@
  * consumer-family-sync, called in-process locally), the skaters with their numbers and coaches, and the
  * coaches; Add a skater, with "None of my coaches yet", and Add a coach (A9; ADR-025 d2 and item k; Batch 15).
  * The login email is shown read-only: families don’t change it (owner, 2026-11-20, I32). Not built here: share codes (gap G-17).
+ * Signing in, at the foot: two-step sign-in turned on and off (Batch 35; components/TwoStep.tsx).
  *
  * "Which coaches?" lists only coaches who've approved one of the family's skaters: a waiting family is never given a
  * coach's ID (ADR-MASTER section 16). A coach still waiting is reached through Add a coach, with their code.
@@ -16,6 +17,7 @@ import { looksLikeShareCode, normalizeCode, SHARE_IN_COACH_BOX, type FoundCoach 
 import { firstName, joinNames } from '../../shared/logic/names';
 import { numberOk, orgName, SKATING_ORGS } from '../../shared/logic/registrationNumber';
 import { lookupCoach, type Family, type FamilyApi } from '../api';
+import { FamilyTwoStepRow } from '../components/TwoStep';
 import { CoachFound, OrgFields } from './Signup';
 
 /** The profile's wording (design: "Check it with the coach who gave it to you"), not the sign-up's. */
@@ -131,6 +133,10 @@ export function Profile({ family, api, onChange, onSignOut, onError }: {
         })}
         {!family.coaches.length && <div className="row"><span className="muted">No coaches yet.</span></div>}
         <AddCoach family={family} api={api} onAdded={added} onError={onError} />
+      </Card>
+      {/* Two-step sign-in (Batch 35; design: client/screens-mfa.js profile-mfa-off, profile-mfa-on). */}
+      <Card title="Signing in" sub={`You log in with ${contact.email}. To change your password, use Forgot/change password on Log in.`}>
+        <FamilyTwoStepRow email={contact.email} onFlash={(message) => { setSaved(false); setFlash(message); }} onSignedOut={onError} />
       </Card>
       <div className="actions">
         <div />
