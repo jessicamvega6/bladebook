@@ -2916,7 +2916,7 @@ delivery confirmation needs SES event destinations and is not in MVP.
 | 11 | Day-of email reminders to families, and the coach's morning email with the rinkside link (ADR-023, 2026-10-13) | §6.2 |
 | 12 | **Attendance on the rinkside check-in page**, a mobile-first section of the coach website at `/rinkside/` on the coach host (ADR-023) — check-in *and* no-show, recorded rinkside on a phone, capturing offline and replaying when signal returns; guardian contact details on a tap, only with signal and never cached (ADR-014 d9b); lesson cancellation. Same sign-in as the coach website; routes in `api-coach` | §6.3, ADR-014, ADR-023 |
 | 13 | **Payments surface**: price and currency on each lesson time, plus a **coach payment dashboard** — lessons in a required date range, mark as paid with **how the client paid** (the payment types on the coach's profile, including Cash if the coach turned it on, plus *Other*; no free text; optional, editable, seen only by the coach), **mark as waived**, waive a late-payment fee alone, filter by unpaid — plus a **coach lesson list** over the same date range where attendance can be corrected to attended or no-show | ADR-003, ADR-014 |
-| 14 | ~~End-of-day report email to coach~~ *Phase 2 (owner, 2026-11-11)*: moved to Phase 2+ below | §6.4 |
+| 14 | ~~End-of-day report email to coach~~ *Phase 2 (owner, 2026-11-11)*: moved to the Phase 2 list (`docs/specs/phase-2/README.md`) | §6.4 |
 | 15 | **Coach late-cancellation text** (`smsCancellationAlerts`), including its one-off opt-in confirmation message. Client SMS is Phase 2 | §9, ADR-007, ADR-009 d9 |
 | 16 | **Financial page** for taxes: year-to-date (YTD) total gross (money received: lessons marked paid plus missed-lesson fees collected, plus late-payment fees paid, in their own column; counted by lesson date; calendar year, closed once it ends), plus a **summary CSV download** (monthly gross and paid-lesson counts, and since ADR-035 the month's paid late-payment fees) for this year or last. *Rink fees are Phase 2 (owner, 2026-11-12).* | ADR-030, `FeatureDecriptions/Coach Financial Page.md` |
 | 17 | **Late-payment fee**: a coach's optional fee, one amount, added once to a line still unpaid the coach's days after the lesson ends; paid with the lesson, shown split out, waivable alone | `FeatureDecriptions/Late-Payment Fee.md`, `docs/specs/mvp/late-payment-fee.md`, ADR-035 |
@@ -2932,79 +2932,9 @@ delivery confirmation needs SES event destinations and is not in MVP.
 > in `design/harbor/rinkside/`.
 
 ### Phase 2+
-- **SMS to clients**: day-of and payment reminders, the cancellation digest, shared-lesson
-  invitation and price-change texts, with the client's opt-in and its confirmation (ADR-007,
-  amended 2026-10-12). MVP's only text is the coach's late-cancellation alert.
-- **A client's view of their own cancellation history** (ADR-006). In MVP a family learns of a
-  cancellation only by email. *(Changed 2026-12-16: a family's unpaid lessons are MVP, on the
-  family Payments page, Batch 34, `FeatureDecriptions/Family Pay Buttons.md`; the coach's view
-  of cancellations is MVP, the Cancelled tab on Lessons, Batch 36, ADR-015 amended 2026-12-06.)*
-- **Skate Canada and Hockey Canada numbers** at sign-up. Phase 1 takes US Figure Skating, USA
-  Hockey or Learn to Skate USA (ADR-029, amended 2026-10-16).
-- **Financial page: past years on screen, and a detailed per-lesson export** with skater names (a logged PII read, ADR-012). The summary export is MVP (ADR-030 d7).
-- **Rink fees** on the financial page and in its download, calculated by BladeBook (owner, 2026-11-12; `Q_Rink-Fees.md`) → ADR-030.
-- **Rink selection** in the schedule builder, from the rinks BladeBook has ice types for. Phase 1
-  is fixed to PCC.
-- **"Also coached by"** — a coach sees the names of a skater's other coaches (ADR-025 d4),
-  with a one-off backfill of `otherCoaches` when it ships.
-- **Personal prices** (`priceMinorOverride`, ADR-003 decision 2), and the shape of a discount
-  (Kim's list §5). MVP charges every skater the schedule's price (owner, 2026-10-13).
-- **Deleting a student's data on request (erasure)** — choosing between the two drafts in
-  `docs/deletion/`, reaching the table, the archive, the monthly backups and every coach the
-  skater had, plus the erased-ID list a restore re-applies (Open-Pending §8). Moved from
-  pre-launch by the owner, 2026-10-20.
-- **Closing an account** (owner, 2026-11-30). MVP has no way to close a coach or family account.
-  Designed with it: what closing one side does to the other for an account that is both
-  (`FeatureDecriptions/Coach Who Is Also a Parent.md`, question 8).
-- **Phase 3: a reminder to renew a skating membership or update the number** (Kim, ADR-029,
-  amended 2026-10-16). MVP doesn't check whether a number has lapsed.
-- **Phase 3: travel time between rinks in the clash check.** MVP warns only about lessons that
-  overlap in time (ADR-025, amended 2026-10-13).
-- **Applying a saved schedule** — the second half of ADR-008's optional Name field.
-- **Recurrence extension** — moving a recurrence's end date *later*, which re-runs
-  materialization. MVP only moves it earlier (ADR-009 decision 4).
-- **A coach booking on a client's behalf** (ADR-009). Whether it is held to the three-month booking window is open (ADR-031 d3).
-- **Changing a coach's currency** after signup. The value is chosen once at signup and is
-  stamped onto every lesson time, so a later change leaves earlier lessons in the original
-  currency — correct, but it means the payment dashboard must render a mixed list without
-  totalling it.
-- **The missed-lesson fee** (ADR-015). A separate amount, set **per block in the schedule
-  builder** and stamped on the lesson time alongside `priceMinor`, so the client sees it at the
-  point of booking; `0` means no fee. **Only the client pays, for their own late cancellation or
-  a no-show**, never for a coach or schedule-change cancellation. The plumbing is already MVP:
-  since Batch 36 (ADR-015 amended 2026-12-06) a family's late cancellation is charged at the
-  skater's seat price, at the coach's discretion, on a `CANCELLED#` line with a payment
-  lifecycle and GSI3 membership, and a no-show stays unpaid at the seat price. Whether the fee
-  replaces those amounts or is added to them is open (`docs/specs/phase-2/missed-lesson-fee.md`).
-- **Cancellation reasons** — distinct email templates for sick, emergency, vacation.
-- **The consent-link roster join for shared lessons**: inviting a skater new to the coach,
-  `AWAITING_COACH` seats, the warning and its 9pm timing, the banners, the late-confirmation
-  rule, `INVITER_LEFT`, the coach's Accept joining seats, and their emails. Answer review gap
-  G16 first, for example with rotatable share codes (ADR-033).
-- **Scheduled production canary** — whether to run the cancellation-path check on a schedule between releases, and where: a GitHub Actions schedule or CloudWatch Synthetics. MVP runs it after each deploy only (ADR-027, amended 2026-10-15).
-- **The end-of-day report** (§6.4; MVP feature 14 until 2026-11-11, owner): the 9 PM email to the
-  coach listing the day's checked-in, no-show and not-recorded lessons, archived to S3, with its
-  own function (`sched-daily-report`), IAM role and re-run rule. The coach analytics dashboard
-  below depends on its archive.
-- **Turning off the coach's morning email** — a switch on the email templates page. MVP sends it on every lesson day with no way to turn it off (ADR-023, amended 2026-10-13).
-- **In-app payments** (Stripe/AWS integration) — explicitly *not* an MVP goal. Introduces refunds/credits, which the current no-ledger payment model cannot express.
-- Waitlists / package plans.
-- **Named, reusable schedule templates** ("summer camp", "off-season") — the temporary-schedule entity ADR-006 deliberately dissolved, returning in a more useful form.
-- **Coach-selectable themes** — a coach picks their theme, and **it runs throughout**:
-  their own pages *and* the client-facing booking flow for every family they teach. It is
-  the coach's brand, not a personal display setting. **Harbor ships as the only theme in
-  MVP** (`design/harbor/`, chosen 2026-10-01 in place of Forest). Four alternates are specified and measured in
-  `design/themes-phase2/`, but against Forest's 34-token contract; they need mapping onto
-  Harbor's token set before this is a stored preference plus a stylesheet swap rather than a redesign. Two consequences:
-  `Coach.themeId` resolves from the **`coachId` of the page being rendered**, never from
-  the signed-in user; and because a client reaching a booking page is unauthenticated,
-  the theme must be resolvable before first paint rather than fetched from a session.
-- **Coach profile photos** (ADR-016 d5, deferred 2026-10-05) — upload, a private bucket,
-  a resize step and how the family's code screen shows the photo before sign-in. Until then every
-  screen takes ADR-016's no-photo path.
-- **Real delivery confirmation** (SES event destinations, bounce/complaint handling).
-- Coach analytics dashboard, fed by the archived daily reports.
-- Multi-timezone scheduling (additive config — the data model already handles it).
+
+*Moved 2026-12-21 (owner):* the Phase 2 and Phase 3 list now lives in
+`docs/specs/phase-2/README.md`, each item beside its spec.
 
 ---
 
