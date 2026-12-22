@@ -2,7 +2,7 @@
 
 **Status:** Draft — 2026-11-16. **Rescoped 2026-12-16:** the coach's view moved to Minimum Viable Product (MVP)
 in Batch 36; this spec now covers only the family's view.
-**Sources:** ADR-MASTER §3 (Change batch, Cancellation line), §16, §18, §20, §24;
+**Sources:** ADR-MASTER §3 (Change batch, Cancellation line), §16, §18, §20;
 `FeatureDecriptions/cancelation.md` ("All cancelations will be tracked …"); `docs/architecture.md` §5 data model
 (Cancellation batch, Cancelled lesson; access patterns 14 and 15) and §6.6; `README.md` gap G-29;
 `docs/glossary.md` (`CHANGE_BATCH.cancelledBy`)
@@ -52,7 +52,7 @@ cancellations".
 - **Then** it lists Mia R.'s lesson with Coach Dana on Tuesday 12 January at 4:00 PM, 30 minutes
 - **And** it shows that the family cancelled it, on Monday 11 January at 9:00 AM
 *(source: `FeatureDecriptions/cancelation.md`, "Does a family see their own cancellation history …
-Settled 2026-10-12 by the owner: yes, in Phase 2"; ADR-MASTER §24)*
+Settled 2026-10-12 by the owner: yes, in Phase 2")*
 
 **2.2 A cancellation by the coach shows in the family's history**
 - **Given** Coach Dana cancelled Mia's lesson on Thursday 2027-01-14 at 4:00 PM, writing a batch

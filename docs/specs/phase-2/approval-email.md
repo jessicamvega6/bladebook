@@ -1,7 +1,7 @@
 # Spec: Approval email to the family (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-MASTER §2 (`consumer-student-link`), §5 ("Approval"), §13 ("Rules for every email"), §24;
+**Sources:** ADR-MASTER §2 (`consumer-student-link`), §5 ("Approval"), §13 ("Rules for every email");
 `FeatureDecriptions/Client Sign Up` ("Coach approval", step 5); `FeatureDecriptions/ClientHomeView` ("Waiting
 for approval"); `FeatureDecriptions/Email templates Needed:` ("Skater approved")
 **Depends on:** Minimum Viable Product (MVP) registration and approval (`PENDING` → `ACTIVE` on the coach's `STUDENT#` record,

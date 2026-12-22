@@ -1,7 +1,7 @@
 # Spec: Saved, named schedule templates (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-MASTER §6 ("The editor", "Temporary schedules") and §9, §24; `FeatureDecriptions/Schedule
+**Sources:** ADR-MASTER §6 ("The editor", "Temporary schedules") and §9; `FeatureDecriptions/Schedule
 Creater.md` ("Name (optional)", "A saved named schedule is able to be reloaded and then modified", "Checks
 before review", "What the review page shows"); `docs/Open-Pending.md` §4; `docs/architecture.md` §10
 **Depends on:** Minimum Viable Product (MVP) schedule editor (weekly and special schedules, the review page, the change batch)

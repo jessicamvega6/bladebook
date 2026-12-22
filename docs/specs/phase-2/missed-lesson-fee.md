@@ -9,7 +9,7 @@ before booking and in confirmations, and the no-show fee reminder. See "What MVP
 `FeatureDecriptions/Schedule Creater.md` (MF), `FeatureDecriptions/Re-pricing Booked Lessons.md`,
 `FeatureDecriptions/Schedule lesson split` ("A skater calls out"), `FeatureDecriptions/Email templates Needed:`
 ("Unpaid lessons", "Missed-lesson fee reminder"), `FeatureDecriptions/Coach Financial Page.md` ("What counts as
-gross"), ADR-MASTER §3, §10, §12, §20, §24, §25, `docs/architecture.md` §5 data model and §6.3.
+gross"), ADR-MASTER §3, §10, §12, §20, §25, `docs/architecture.md` §5 data model and §6.3.
 **Depends on:** Minimum Viable Product (MVP) cancellation by family, coach and schedule change (ADR-MASTER §10); MVP
 attendance on the rinkside page (§11); MVP payment dashboard, mark paid, mark waived and weekly
 unpaid reminder (§12); the schedule editor (§6); re-pricing (§9); shared lessons (§8).
@@ -108,7 +108,7 @@ question 1 (whether the fee replaces the seat price or is added to it).
 - **Given** tomorrow's lesson time is open with `missedLessonFeeMinor = 2500`
 - **When** the Rossi family opens Dana's booking page
 - **Then** the page states the $25.00 fee for that lesson before they commit (wording not yet fixed)
-*(source: FeatureDecriptions/cancelation.md, "What the family is told"; ADR-MASTER §24)*
+*(source: FeatureDecriptions/cancelation.md, "What the family is told")*
 
 **3.2 A lesson with no fee shows no fee wording**
 - **Given** a 60-minute lesson time with `missedLessonFeeMinor = 0`, booked by the Rossi family
@@ -138,7 +138,7 @@ question 1 (whether the fee replaces the seat price or is added to it).
 > **MVP since Batch 36.** A line is chargeable when `cancelledBy = CLIENT` and
 > `noticeHours < requiredNoticeHours`, at the seat price; there is no fee check. The third check
 > below, `missedLessonFeeMinor > 0`, applies only if the fee replaces the seat price (open
-> question 1). Scenarios 4.1, 4.3 and 4.7 assume it does; 4.2 and 4.4 to 4.8 hold in MVP as they are.
+> question 1). Scenarios 4.1, 4.3 and 4.7 assume it does; 4.2 and 4.4 to 4.6 hold in MVP as they are.
 
 A cancellation line is chargeable only when all three hold: `cancelledBy = CLIENT`,
 `noticeHours < requiredNoticeHours`, and `missedLessonFeeMinor > 0`.
@@ -195,13 +195,6 @@ A cancellation line is chargeable only when all three hold: `cancelledBy = CLIEN
 - **And** the line for Tuesday 2027-03-09 (`noticeHours = 188`) and every later line has no payment
   fields and no GSI3 keys
 *(source: ("Which screen the client used does not matter"); FeatureDecriptions/cancelation.md, "Who is charged")*
-
-**4.8 A keep-or-cancel left unanswered is never charged**
-- **Given** Mia and Leo shared tomorrow's lesson, the Tran family cancelled Leo's place in time,
-  and the Rossi family's keep-or-cancel question reaches its answer-by time unanswered
-- **When** `sched-deadline-sweep` cancels Mia's seat
-- **Then** the line records `cancelledBy = NO_ANSWER` and has no payment fields and no GSI3 keys
-*(source: architecture.md §5, "Cancellation batch")*
 
 ## 5. No-shows
 
@@ -326,8 +319,8 @@ A cancellation line is chargeable only when all three hold: `cancelledBy = CLIEN
 
 ## 9. Rules that must always hold
 - **Only the family pays, for their own late cancellation or a no-show.** A line with
-  `cancelledBy = COACH`, `SCHEDULE_CHANGE` or `NO_ANSWER`, or one made with enough notice, is never
-  owed, in any phase. **
+  `cancelledBy = COACH` or `SCHEDULE_CHANGE` (or `NO_ANSWER` on older records), or one made with
+  enough notice, is never owed, in any phase. **
 - **The rule reads `cancelledBy`, `noticeHours`, `requiredNoticeHours` (and, if the fee replaces
   the seat price, `missedLessonFeeMinor`) only, never `batchSource`.** Which screen the family used doesn't matter. **
 - **The decision is made once, at cancellation, per line**, against the values stamped on the
@@ -351,8 +344,8 @@ A cancellation line is chargeable only when all three hold: `cancelledBy = CLIEN
    recurrence management's confirmation become definite, and their wording. *(Open-Pending §3;
    FeatureDecriptions/cancelation.md, "What the family is told")*
 3. **Where else the fee is shown, and how it's worded:** on the booking page, and whether the
-   booking confirmation email carries it (ADR-MASTER §24 says "in confirmations"; see the report's
-   note on the conflict).
+   booking confirmation email carries it (the Phase 2 scope says "in confirmations"; see
+   `README.md`, "Where the sources disagree", item 3).
 4. **The missed-lesson fee reminder:** its wording, the amount it states (question 1), which
    consumer sends it for a late cancellation, whether it goes out for a no-show whose lesson has
    no fee, and whether it has a text-message form. *(FeatureDecriptions/Email templates Needed:)*

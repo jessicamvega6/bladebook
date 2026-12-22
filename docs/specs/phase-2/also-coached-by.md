@@ -1,7 +1,7 @@
 # Spec: "Also coached by" and the disclosure line (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-MASTER §2 (functions, roles, events), §16, §24; `FeatureDecriptions/Coach Dashboard on
+**Sources:** ADR-MASTER §2 (functions, roles, events), §16; `FeatureDecriptions/Coach Dashboard on
 website.md` (Student List); `FeatureDecriptions/ClientProfileView` ("More than one coach, from ");
 `FeatureDecriptions/Client Sign Up` (item h); `docs/architecture.md` data model (`STUDENT#`, `otherCoaches`) and
 §10 Phase 2+; `docs/Items to ask Kim About.md` §10
@@ -153,8 +153,7 @@ coach is chosen"; amendment 2026-10-06; `FeatureDecriptions/Client Sign Up`, ite
    yet"). (`FeatureDecriptions/ClientProfileView`)
 3. **Does *Add a skater*'s "Which coaches?" show the line** when it ticks more than one coach?
    (`FeatureDecriptions/ClientProfileView`, item k)
-4. **`consumer-student-link`'s role.** An earlier decision says it "already runs on its execution role with the
-   reach to do it", but its row in ADR-MASTER §2 lists only `UpdateItem`, `DeleteItem` and `GetItem`
+4. **`consumer-student-link`'s role.** Its row in ADR-MASTER §2 lists only `UpdateItem`, `DeleteItem` and `GetItem`
    on the coach profile. Working out a skater's other `ACTIVE` coaches needs a read the row doesn't
    list. (ADR-MASTER §2, `consumer-student-link` row)
 5. **Where the copied names come from and how a name change reaches them**, given the family's link

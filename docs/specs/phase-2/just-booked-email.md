@@ -1,11 +1,10 @@
 # Spec: "Just booked" email (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-MASTER §9 ("One evaluator", "The preview"), §10 ("General"), §13, §24;
+**Sources:** ADR-MASTER §9 ("One evaluator", "The preview"), §10 ("General"), §13;
 `FeatureDecriptions/Schedule Creater.md` ("A family books during the review");
 `FeatureDecriptions/cancelation.md` ("A booking made between the coach's preview and save");
-`FeatureDecriptions/Email templates Needed:`; `FeatureDecriptions/C_Coach Email Templates.md`;
-`docs/Open-Pending.md` §4
+`FeatureDecriptions/Email templates Needed:`; `FeatureDecriptions/C_Coach Email Templates.md`
 **Depends on:** Minimum Viable Product (MVP) schedule editor preview and save; MVP change batches and the change notifier's
 cancellation email
 **Out of scope:** holding times while the coach reviews (option D, not built); the ordinary
@@ -102,4 +101,5 @@ removed"; `FeatureDecriptions/Schedule Creater.md`, 2026-10-13 note)*
    get any special email? Only cancellations are named.
 6. **Text version.** `FeatureDecriptions/SMS Messages.md` names no "just booked" text.
 7. **Whether to build it at all.** The owner moved it to Phase 2 "to be reconsidered if feedback supports
-   that this is an issue" (Open-Pending §4).
+   that this is an issue" (`FeatureDecriptions/cancelation.md`, "A booking made between the coach's
+   preview and save").

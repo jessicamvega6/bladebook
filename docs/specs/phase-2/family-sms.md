@@ -1,7 +1,7 @@
 # Spec: Text messages to families (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-MASTER §3, §13, §24; `docs/architecture.md` §9 ("SMS is one segment") and §10 Phase 2+;
+**Sources:** ADR-MASTER §3, §13; `docs/architecture.md` §9 ("SMS is one segment") and §10 Phase 2+;
 `FeatureDecriptions/SMS Messages.md`; `FeatureDecriptions/Client Sign Up` (step 2, "Text me reminders too");
 `FeatureDecriptions/ClientProfileView`; `FeatureDecriptions/cancelation.md` ("The cancellation email");
 `FeatureDecriptions/Re-pricing Booked Lessons.md` ("What the family is told"); `FeatureDecriptions/Email
@@ -132,7 +132,7 @@ Messages.md`, "Texts to families"; ADR-MASTER §13, "Routing by actor")*
 - **When** Grace's booking is saved with Zoe's invited seat (`INVITED`)
 - **Then** `consumer-invite` emails the Okafor family the invitation
 - **And** sends a text to their phone pointing to that email
-*(source: step 2 and Note 2026-10-12; ADR-MASTER §24. The wording is open.)*
+*(source: step 2 and Note 2026-10-12; `FeatureDecriptions/SMS Messages.md`. The wording is open.)*
 
 **2.8 A family with texts off gets email only**
 - **Given** the Chen family's `smsOptIn` is false
@@ -207,9 +207,8 @@ Messages.md`, "Texts to families"; ADR-MASTER §13, "Routing by actor")*
    cancellations) and of the shared-lesson invitation text. Tracked:
    `FeatureDecriptions/Re-pricing Booked Lessons.md`, "Open questions"; Open-Pending §7.
 2. **Which other shared-lesson emails get a text** (joined, declined, withdrawn, "no longer
-   available", "the other skater can't make it — keep or cancel", cancelled with no answer). Only the
-   invitation is named. The digest's wording "were cancelled by your coach" doesn't fit a
-   `NO_ANSWER` batch.
+   available", "now private: keep or cancel" (`share-other-cant-make-it`)). Only the
+   invitation is named.
 3. **Day-of text after G-37.** The day-of email is now one per family per coach per day
    (ADR-MASTER §13), but the text template names one skater and one time. Is a family with Mia at
    4:00 PM and Leo at 5:00 PM sent one text or two, and what does a combined text say? (The day-of

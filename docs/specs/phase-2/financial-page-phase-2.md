@@ -2,7 +2,7 @@
 
 **Status:** Draft — 2026-11-16
 **Sources:** `FeatureDecriptions/Coach Financial Page.md`, `docs/Q_Rink-Fees.md`, `FeatureDecriptions/Schedule
-Creater.md` ((R) Rink, (IT) Ice Type), `docs/Open-Pending.md` §3, ADR-MASTER §3, §12, §18, §20, §24, §25,
+Creater.md` ((R) Rink, (IT) Ice Type), `docs/Open-Pending.md` §3, ADR-MASTER §3, §12, §18, §20, §25,
 `docs/architecture.md` §10.
 **Depends on:** the Minimum Viable Product (MVP) financial page: year-to-date (YTD) gross, the five-column summary
 download, closed years saved on `CLOSEDYEAR#<year>` and corrections on `PAYCORRECTION#` (ADR-MASTER
@@ -52,7 +52,7 @@ so the rink-fee scenarios below cover only what is fixed around the calculation.
 - **Given** Dana has paid lessons in 2028
 - **When** she downloads the detailed export for a year
 - **Then** she gets a comma-separated values (CSV) file with one row per lesson, naming the skater
-*(source: FeatureDecriptions/Coach Financial Page.md, "Export"; ADR-MASTER §24)*
+*(source: FeatureDecriptions/Coach Financial Page.md, "Export")*
 
 **2.2 Every detailed download is a logged personal-data read**
 - **Given** Dana is signed in to the coach website
@@ -125,4 +125,4 @@ so the rink-fee scenarios below cover only what is fixed around the calculation.
 6. **Which earlier years are offered on screen**, and what the page shows for a year before the
    coach signed up or before `CLOSEDYEAR#` saving began (Batch 26).
 7. **The definition of "net"** (presumably gross less rink fees) isn't written down.
-8. **A coach at more than one rink:** fees per rink (Open-Pending §3) once rink selection arrives.
+8. **A coach at more than one rink:** fees per rink (`docs/Q_Rink-Fees.md`) once rink selection arrives.

@@ -4,7 +4,7 @@
 **Sources:** `FeatureDecriptions/Lesson Pricing.md` ("Personal prices (Phase 2)", "What is owed"),
 `FeatureDecriptions/Coach Dashboard on website.md` (Students list, design `students-price.html`),
 `FeatureDecriptions/Re-pricing Booked Lessons.md`, `FeatureDecriptions/Schedule lesson split` ("Price"),
-`docs/Items to ask Kim About.md` §5, `docs/Open-Pending.md` §4, ADR-MASTER §3 (Events), §12, §24,
+`docs/Items to ask Kim About.md` §5, `docs/Open-Pending.md` §4, ADR-MASTER §3 (Events), §12,
 `docs/architecture.md` §5 (`STUDENT`, `CLIENT_STUDENT_LINK`, `StudentChanged`) and §10.
 **Depends on:** the Minimum Viable Product (MVP) Students list (`FeatureDecriptions/Coach Dashboard on website.md`);
 `consumer-student-link` and `StudentChanged` (ADR-MASTER §3); price shares;
@@ -96,7 +96,7 @@ how it travels and what it never touches.
 ## Open questions
 1. **The shape:** a fixed price ("Mia pays $40"), a percentage off ("20% off") or an amount off
    ("$10 off"). A percentage or amount off would follow the coach's price changes; a fixed price
-   would not. *(Lesson Pricing.md; Kim's list §5 questions 2 and 4; Open-Pending §4; ADR-MASTER §24)*
+   would not. *(Lesson Pricing.md; Kim's list §5 questions 2 and 4; Open-Pending §4)*
 2. **Lessons of different lengths:** the design reads it as "one personal price per lesson for every
    lesson length"; Kim's list §5 question 3 asks whether and how a discount applies to both a $50
    30-minute lesson and an $80 60-minute lesson.

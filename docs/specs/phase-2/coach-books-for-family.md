@@ -1,7 +1,7 @@
 # Spec: A coach books a lesson for a family (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-MASTER §7 and §24, `FeatureDecriptions/Bookings:` (the booking window; "More than one coach"),
+**Sources:** ADR-MASTER §7, `FeatureDecriptions/Bookings:` (the booking window; "More than one coach"),
 `FeatureDecriptions/cancelation.md` ("Mark this as a phase 2 feature"), `FeatureDecriptions/Schedule lesson
 split` ("Coach acceptance"), `docs/Open-Pending.md` §4, `docs/architecture.md` §10
 **Depends on:** Minimum Viable Product (MVP) booking (lesson times, seats, the booking confirmation email); MVP coach approval

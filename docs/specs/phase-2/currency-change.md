@@ -3,7 +3,7 @@
 **Status:** Draft — 2026-11-16
 **Sources:** `FeatureDecriptions/C_Coach Profile.md` ("Details"), `FeatureDecriptions/Lesson Pricing.md`
 ("Currency"), `FeatureDecriptions/Coach Payment Section on Dashboard.md` ("Currency"), `FeatureDecriptions/Coach
-Dashboard on website.md`, `FeatureDecriptions/Schedule Creater.md` (LC, MF), ADR-MASTER §3, §4, §12, §24,
+Dashboard on website.md`, `FeatureDecriptions/Schedule Creater.md` (LC, MF), ADR-MASTER §3, §4, §12,
 `docs/architecture.md` §10.
 **Depends on:** the MVP coach profile (ADR-MASTER §4), the MVP payment dashboard and weekly
 unpaid reminder (§12), lesson times stamped with `currency` (§3).

@@ -2,9 +2,9 @@
 
 **Status:** Draft — 2026-11-16
 **Sources:** ADR-MASTER §3 (Cancellation line, Re-price line, enumerations), §13 ("Notification state"), §19
-("Alarms"), §24; `docs/architecture.md` §9 and §10 Phase 2+; `docs/Open-Pending.md` §7 ("Real delivery
-confirmation") and §9 ("What happens to a hard-bounced address?", SES event destinations, SNS delivery status
-logging); `docs/glossary.md` (`CANCELLED_LESSON.notificationStatus`)
+("Alarms"); `docs/architecture.md` §9 and §10 Phase 2+; `docs/Open-Pending.md` §7 ("Real delivery
+confirmation") and §9 (SNS delivery status logging); `FeatureDecriptions/ClientProfileView` ("When email can't be
+delivered"); `docs/glossary.md` (`CANCELLED_LESSON.notificationStatus`)
 **Depends on:** Minimum Viable Product (MVP) notification state on `CANCELLED#` and `REPRICED#` lines; MVP verified email sign-up and
 email change; SES account-level suppression list (MVP)
 **Out of scope:** the alarms on bounce and complaint rate (MVP); texts to families (see
@@ -47,33 +47,33 @@ open.
 - **Given** grace.chen@example.com has stopped accepting mail
 - **When** SES reports a bounce for an email sent to it
 - **Then** a bounce flag is set on the Chen family's profile
-*(source: Open-Pending §9, "What happens to a hard-bounced address?" — settled by the owner 2026-10-12,
+*(source: `FeatureDecriptions/ClientProfileView`, "When email can't be delivered" — settled by the owner 2026-10-12,
 "Phase 2: a bounce flag on the family's profile, set from the SES bounce event")*
 
 **2.2 The family is asked to update the address at login**
 - **Given** the Chen family's profile carries the bounce flag
 - **When** Grace logs in
 - **Then** she sees "We couldn't deliver email to grace.chen@example.com. Please update it"
-*(source: Open-Pending §9, settled 2026-10-12)*
+*(source: `FeatureDecriptions/ClientProfileView`, "When email can't be delivered", settled 2026-10-12)*
 
 **2.3 The coach sees a marker on the roster**
 - **Given** the Chen family's profile carries the bounce flag
 - **When** Coach Dana opens her Students roster
 - **Then** Mia's row shows an "email not working" marker
-*(source: Open-Pending §9, settled 2026-10-12)*
+*(source: `FeatureDecriptions/ClientProfileView`, "When email can't be delivered", settled 2026-10-12)*
 
 **2.4 Changing the email clears the flag**
 - **Given** the Chen family's profile carries the bounce flag
 - **When** Grace's change to grace.chen@newmail.example is verified with its code
 - **Then** the bounce flag is cleared and the login message and roster marker are gone
-*(source: Open-Pending §9, settled 2026-10-12 — "It clears when the email changes"; `FeatureDecriptions/
+*(source: `FeatureDecriptions/ClientProfileView`, "When email can't be delivered", settled 2026-10-12 — "It clears when the email changes"; `FeatureDecriptions/
 ClientProfileView`, change-email code)*
 
 **2.5 A dead address is not mailed again**
 - **Given** grace.chen@example.com has hard-bounced
 - **When** the next reminder to the Chen family is sent
 - **Then** SES's account-level suppression list stops the send, protecting the account's bounce rate
-*(source: Open-Pending §9, settled 2026-10-12 — "MVP: rely on SES's account-level suppression list"; this
+*(source: `FeatureDecriptions/ClientProfileView`, "When email can't be delivered", settled 2026-10-12 — "MVP: rely on SES's account-level suppression list"; this
 stays in place under the Phase 2 flag)*
 
 ## 3. Rules that must always hold
@@ -104,8 +104,4 @@ stays in place under the Phase 2 flag)*
    change the line's status or the family's `smsOptIn`?
 10. **A family with texts on whose email bounces** gets only pointers to an unreadable email.
     Open-Pending §7.
-11. **When the event destinations are configured.** Open-Pending §9 lists "Configure SES event destinations
-    for bounce, complaint and delivery" as a to-do for the bounce and complaint alarms, while ADR-MASTER §24
-    and architecture.md §10 put "SES event destinations" under Phase 2. Is the plumbing MVP with only the
-    product behaviour in Phase 2?
-12. **Where the coach sees delivery state**: on the Phase 2 cancellation history (gap G-29), or elsewhere?
+11. **Where the coach sees delivery state**: on the Phase 2 cancellation history (gap G-29), or elsewhere?

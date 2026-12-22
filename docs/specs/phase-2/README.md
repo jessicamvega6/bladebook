@@ -1,6 +1,6 @@
 # Phase 2 specs
 
-Drafted 2026-11-16 from the Phase 2 list in `docs/adr/ADR-MASTER.md` §24 and
+Drafted 2026-11-16 from the Phase 2 items in the feature files (`FeatureDecriptions/`) and
 `docs/architecture.md` §10. The shape and writing rules are in `docs/specs/README.md`.
 
 Not covered yet: the platform items (erasure on request, coach-selectable themes, coach profile
@@ -24,7 +24,7 @@ applied, was deleted.
 
 | Spec | Scenarios | Open questions | Readiness |
 |---|---|---|---|
-| [missed-lesson-fee](missed-lesson-fee.md) | 34 | 12 | Blocked: whether the fee replaces the seat price (MVP since Batch 36) or is added to it, and "may" or "will" with the amount. Late-cancellation charging itself is MVP |
+| [missed-lesson-fee](missed-lesson-fee.md) | 33 | 12 | Blocked: whether the fee replaces the seat price (MVP since Batch 36) or is added to it, and "may" or "will" with the amount. Late-cancellation charging itself is MVP |
 | [notice-period-editing](notice-period-editing.md) | 13 | 5 | Blocked: the bounds on the notice period |
 | [personal-prices](personal-prices.md) | 8 | 7 | Mostly open: the shape of a personal price |
 | [manual-payment-reminder](manual-payment-reminder.md) | 7 | 8 | Ready, apart from the rate limit's value |
@@ -42,7 +42,7 @@ applied, was deleted.
 | [end-of-day-report](end-of-day-report.md) | 9 | 9 | Ready, apart from the guard against a second email |
 | [morning-email-switch](morning-email-switch.md) | 6 | 5 | Ready |
 | [coach-cancel-ends-invitation](coach-cancel-ends-invitation.md) | 6 | 8 | Blocked: the `seatOutcome` value, and which function sends the email |
-| [delivery-confirmation](delivery-confirmation.md) | 7 | 12 | Mostly open |
+| [delivery-confirmation](delivery-confirmation.md) | 7 | 11 | Mostly open |
 
 ## Views
 
@@ -63,7 +63,7 @@ applied, was deleted.
 | [rink-selection](rink-selection.md) | 11 | 7 | Ready, apart from rinks with no ice-type list |
 | [shared-lesson-roster-join](shared-lesson-roster-join.md) | 22 | 8 | Blocked: gap G16, a stranger reaching a family through a share code |
 
-**Total:** 214 scenarios and 197 open questions across 23 specs (252, 210 and 25 before the
+**Total:** 213 scenarios and 196 open questions across 23 specs (252, 210 and 25 before the
 2026-12-16 update).
 
 ## Superseded
@@ -84,9 +84,9 @@ find, and lists the disagreement under its open questions.
    cancellation at the seat price; whether the Phase 2 fee replaces that or adds to it is open
    question 1 in `missed-lesson-fee`.*
 2. **Booked lessons after a notice-period change.** `cancelation.md:274` says they keep their
-   notice period. `Re-pricing Booked Lessons.md:57` and `Open-Pending.md:433` say it's
-   undecided.
-3. **A definite fee in confirmations.** `ADR-MASTER.md:1751-1752` lists it as Phase 2 scope.
+   notice period. `Re-pricing Booked Lessons.md:57` and `Open-Pending.md` §4 ("Do booked lessons follow a
+   change to `requiredNoticeHours`?") say it's undecided.
+3. **A definite fee in confirmations.** `missed-lesson-fee.md` lists it as Phase 2 scope.
    `cancelation.md:289-290` says it's decided later.
 4. **Day-of reminders.** `architecture.md:2559` says one per lesson. `ADR-MASTER.md:1152`
    says one per family per coach per day (G-37).
@@ -94,8 +94,7 @@ find, and lists the disagreement under its open questions.
    another says once per family for the life of the account.
 6. **"Just booked" wording.** `cancelation.md:196` and
    `design/harbor/coach/screens-money-profile.js:381` word the email differently.
-7. **SES (Simple Email Service) event destinations.** `Open-Pending.md:671` lists them as an
-   MVP task for the alarms. `ADR-MASTER.md:1789` and `architecture.md:2708` put them in Phase 2.
+7. *Removed; settled.*
 8. ~~**`endedBy` = coach.**~~ *Settled 2026-12-16: not a conflict. Both are Phase 2 cases: the
    coach declining an invited skater and the coach's cancel (ADR-MASTER §8, "Ending an
    invitation"). The glossary now names both. The value's form and a `seatOutcome` for the cancel stay open in
@@ -107,12 +106,11 @@ find, and lists the disagreement under its open questions.
     Payments page; `Family Pay Buttons.md`).*
 11. ~~**A coach's view of cancellations.**~~ *Settled 2026-12-06: MVP, the Cancelled tab on Lessons
     (Batch 36; G-29 in the root `README.md`).*
-12. **Learn to Skate USA numbers.** `Open-Pending.md:287` says digits only. `ADR-MASTER.md:409`
-    says letters and digits, 1 to 20 characters.
+12. *Removed; settled.*
 13. **`consumer-student-link`'s permissions** (`ADR-MASTER.md:146`) don't include the read that
-    "Also coached by" needs, though an earlier decision says the function already has it.
+    "Also coached by" needs.
 14. **Share codes.** They "never change" (`:91`, `:285`; `ClientProfileView:29-30`), but
-    the suggested fix for G16 is rotatable share codes (`:203`, `Open-Pending:202`).
+    the suggested fix for G16 is rotatable share codes (`:203`, `Open-Pending.md` §2a).
 15. *Removed 2026-12-16; settled.*
 16. **Shared-lesson invitation emails.** One email per invitation listing every date
     (`Schedule lesson split:59`, G-38), against a Phase 2 warning sent for each lesson in the

@@ -1,7 +1,7 @@
 # Spec: End-of-day report (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-MASTER §2, §13, §14, §24; `docs/architecture.md` §6.4, §7 ("Least privilege", "Data
+**Sources:** ADR-MASTER §2, §13, §14; `docs/architecture.md` §6.4, §7 ("Least privilege", "Data
 protection"), §8, §9, event catalog (`DailyReportDue`), §10 Phase 2+; `FeatureDecriptions/Email templates
 Needed:` ("Daily report"); `FeatureDecriptions/C_Coach Email Templates.md`; design
 `design/harbor/coach/screens-money-profile.js` (`report`); `docs/glossary.md` (**PENDING**)
@@ -42,7 +42,7 @@ the coach's nightly prompt for a phone that never reconnected and for a lesson n
 - **When** the report runs for 2027-01-13
 - **Then** Leo M.'s 10:00 AM lesson is listed as pending, not as a no-show
 - **And** nothing is written to Leo M.'s seat: no status and no amount
-*(source: — "`PENDING` is a report bucket derived from `seatStatus`, not a stored state"; ADR-MASTER §24 — "Writes nothing to the table")*
+*(source: — "`PENDING` is a report bucket derived from `seatStatus`, not a stored state"; `FeatureDecriptions/Email templates Needed:`, "Daily report")*
 
 **1.3 The email goes to the coach's login email and names each pending lesson**
 - **Given** the buckets of 1.1
@@ -67,7 +67,7 @@ every email"; architecture.md §9)*
   is written to `s3://bladebook-reports/coach=<Dana's coachId>/date=2027-01-13/report.json`
 - **And** the bucket is private, Block Public Access on, encrypted with SSE-KMS, TLS-only, with
   CloudTrail data events
-*(source: architecture.md §6.4 "Report archival (S3)", §7 "Data protection"; ADR-MASTER §24)*
+*(source: architecture.md §6.4 "Report archival (S3)", §7 "Data protection"; `FeatureDecriptions/Email templates Needed:`, "Daily report")*
 
 **1.6 A late replay does not change or re-send the report**
 - **Given** the 9:00 PM report for 2027-01-13 listed Leo M. at 10:00 AM as pending
@@ -106,7 +106,7 @@ date it is for")*
 - It goes to the coach's `loginEmail`, never `businessEmail`. *(ADR-MASTER §13)*
 - The job's trigger carries its target date; it never reads the clock for it. *(ADR-MASTER §14)*
 - `sched-daily-report` is its own function with its own role: `GetItem` and `Query` on GSI2,
-  `ses:SendEmail`, and `s3:PutObject` only on `coach=*/date=*/` in the reports bucket. *(role table; architecture.md §7 "Least privilege"; ADR-MASTER §24)*
+  `ses:SendEmail`, and `s3:PutObject` only on `coach=*/date=*/` in the reports bucket. *(role table; architecture.md §7 "Least privilege"; `FeatureDecriptions/Email templates Needed:`, "Daily report")*
 - Only `BOOKED`, `CHECKED_IN` and `NO_SHOW` seats are read; cancelled lessons are not on GSI2.
   *(ADR-MASTER §14; architecture.md §6.4)*
 
@@ -126,6 +126,6 @@ date it is for")*
 6. **Lessons in a time zone other than the launch one.** Phase 2 lists multi-timezone scheduling separately;
    until then one 9:00 PM rule in the launch time zone.
 7. **Its event name and function count.** `DailyReportDue` is in the event catalog; the seventeenth
-   function, its role row and its use of GSI2 return with it (ADR-MASTER §24).
+   function, its role row and its use of GSI2 return with it (ADR-MASTER §2, "Seventeen functions"; §14).
 8. **Does the archive answer "storing daily schedules in long-term storage"?** Open-Pending §12.
 9. **Staleness after a replay.** If it draws complaints, regenerate on a late arrival.

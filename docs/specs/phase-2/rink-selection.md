@@ -1,12 +1,12 @@
 # Spec: Rink selection in the schedule builder (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-MASTER §6 ("Shape") and §24; `FeatureDecriptions/Schedule Creater.md` ("(R) Rink", "(IT) Ice
+**Sources:** ADR-MASTER §6 ("Shape"); `FeatureDecriptions/Schedule Creater.md` ("(R) Rink", "(IT) Ice
 Type", "Checks before review"); `FeatureDecriptions/Bookings:` ("More than one coach"); `docs/Open-Pending.md`
 §4; `docs/Q_Rink-Fees.md` (question 20); `docs/architecture.md` §10
 **Depends on:** Minimum Viable Product (MVP) schedule editor with the per-block ice type
 **Out of scope:** rink fees and their calculation (Phase 2, undecided: `docs/Q_Rink-Fees.md`); travel time between rinks in the clash check (Phase 3); scheduling in more than one time
-zone (Phase 2, ADR-MASTER §24)
+zone (Phase 2, not designed yet)
 
 ## Summary
 

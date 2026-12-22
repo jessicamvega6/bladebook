@@ -257,7 +257,7 @@ away")*
 - **Given** 6.2's save
 - **When** the save status hasn't reached "Saved", or either email hasn't arrived, within the test's time limit
 - **Then** the test fails. This is the change-data-capture stall the post-deploy check is there to catch.
-*(source: "The same tests double as the synthetic canary")*
+*(source: ADR-MASTER §19, "Checks on production")*
 
 ## 7. The post-deploy check
 

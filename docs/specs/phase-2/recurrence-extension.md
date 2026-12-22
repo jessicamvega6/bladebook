@@ -1,7 +1,7 @@
 # Spec: Recurrence extension (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-MASTER §7 ("Recurring bookings", "Booking a time"), §10 ("By the family"), §14 and §24;
+**Sources:** ADR-MASTER §7 ("Recurring bookings", "Booking a time"), §10 ("By the family") and §14;
 `FeatureDecriptions/Bookings:` (the confirmation page); `FeatureDecriptions/cancelation.md` ("Client recurrence
 management"); `docs/Open-Pending.md` §5; `docs/architecture.md` §10
 **Depends on:** Minimum Viable Product (MVP) repeating bookings (`recurrenceId`, `RECURRENCE#` header, `bookedIntervalWeeks`);

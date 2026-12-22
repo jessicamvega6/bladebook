@@ -4,7 +4,7 @@
 Minimum Viable Product (MVP) since 2026-12-03 (owner): the family Payments page, Batch 34,
 `FeatureDecriptions/Family Pay Buttons.md`. That file is now the source of truth; this spec is kept
 for reference only and is not to be built from.
-**Sources:** ADR-MASTER §12, §16, §18, §24; `FeatureDecriptions/C_Client Payments.md`;
+**Sources:** ADR-MASTER §12, §16, §18; `FeatureDecriptions/C_Client Payments.md`;
 `FeatureDecriptions/ClientHomeView`; `docs/architecture.md` access pattern 12 and §10 Phase 2+;
 `docs/glossary.md` (`paymentStatus`, `WAIVED`)
 **Depends on:** Minimum Viable Product (MVP) seats with `paymentStatus`, the coach's mark as paid and mark as waived, and
@@ -42,7 +42,7 @@ BladeBook takes no payments; the family pays the coach directly and the coach ma
 - **Then** the *Not marked paid* table, in Coach Dana's section, has a row for it: Mia, Tuesday
   5 January 4:00 PM, attended, $40.00
 *(source: `FeatureDecriptions/C_Client Payments.md`, "Not marked paid table": "Every past lesson the
-coach hasn't marked paid: skater, day and time, attendance, amount"; ADR-MASTER §24)*
+coach hasn't marked paid: skater, day and time, attendance, amount"; `FeatureDecriptions/Family Pay Buttons.md`)*
 
 **1.2 A no-show is listed at its share of the price**
 - **Given** Mia's no-show of Thursday 2027-01-07, still `UNPAID`
@@ -175,10 +175,6 @@ access pattern 12, "Client: GSI1 (by client), filtered on `studentId` and `payme
 4. **Phase 2 late-cancellation fees on this page.** A charged late cancellation is a `CANCELLED#`
    line in the coach's partition, not a seat on GSI1, so the family can't read it today; and the
    wording for a fee that differs from the price is open. (ADR-MASTER §25, "What the Phase 2 fee is
-   charged against"; `docs/Open-Pending.md`, missed-lesson fee wording "on the outstanding view")
+   charged against"; `docs/specs/phase-2/missed-lesson-fee.md`)
 5. **Attendance labels**, including a past lesson with nothing recorded (`seatStatus = BOOKED`).
 6. **When a lesson counts as past:** at its start or its end.
-7. **The open question is still listed as open.** `docs/Open-Pending.md` §3 (line 313) still asks "Is unpaid
-   history shown to the client, or only the coach?", while ADR-MASTER §24 and
-   `FeatureDecriptions/C_Client Payments.md` say the family sees it in Phase 2. This spec follows the
-   latter; the owner should confirm.

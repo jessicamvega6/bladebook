@@ -2,14 +2,14 @@
 
 **Status:** Draft — 2026-11-16. **Blocked:** review gap G16 must be answered before this is built
 (see Open questions 1).
-**Sources:** the retired ADRs in `docs/adr/retired/`, kept as the Phase 2 record; ADR-MASTER §8, §13 and §24; `FeatureDecriptions/Schedule lesson split` ("Invitation", "Phase 2: an
+**Sources:** the retired ADRs in `docs/adr/retired/`, kept as the Phase 2 record; ADR-MASTER §8 and §13; `FeatureDecriptions/Schedule lesson split` ("Invitation", "Phase 2: an
 invitation waiting on the coach"); `FeatureDecriptions/Email templates Needed:` ("Phase 2 — the consent-link
 roster join"); `docs/Open-Pending.md` §2a
 **Depends on:** Minimum Viable Product (MVP) shared lessons (share codes, invited seats, the invited family's signed-in confirm
 page, `consumer-invite`, `sched-deadline-sweep` and GSI4 (global secondary index 4, deadlines)); MVP
 coach approval of `PENDING` skaters; for the text versions only, Phase 2 text messages (SMS, Short Message Service) to families
 **Out of scope:** recording and telling the invited family when the coach cancels a lesson with an
-unanswered invitation (a separate Phase 2 item, ADR-MASTER §24); the parts of the 2026-10-07 to
+unanswered invitation (a separate Phase 2 item, `coach-cancel-ends-invitation.md`); the parts of the 2026-10-07 to
 2026-10-13 design that were struck and replaced (`pendingJoins`, `invitedStudentId`, `INVITE#` copies,
 the nightly sweep, `inviteStatus`, re-stamping shares, the "room" check), which are not part of this
 feature
@@ -274,7 +274,7 @@ split`, "A freed place")*
    BladeBook-branded "join Coach X's roster" email; if they confirmed, the coach's approval screen would
    show the guardian's name and email and the skater's registration number. It must be answered before
    this returns, for example by letting families rotate share codes and saying plainly in the email that
-   this is a coach they don't have yet. Note that share codes were ruled never to change, so rotation would reverse that ruling. (ADR-MASTER §24; `docs/Open-Pending.md` §2a)
+   this is a coach they don't have yet. Note that share codes were ruled never to change, so rotation would reverse that ruling. (`FeatureDecriptions/Schedule lesson split`; `docs/Open-Pending.md` §2a)
 2. **What happens to the share-check and the booking's `ConditionCheckItem`**, which refuse any invitee not `ACTIVE` with the coach. Both were added after this design; how
    they change to let a new skater through is not stated.
 3. **Does the link check get back its "skater in the caller's own family" alternative** for

@@ -3,7 +3,7 @@
 **Status:** Draft — 2026-11-16
 **Sources:** `FeatureDecriptions/Coach Payment Section on Dashboard.md`, `FeatureDecriptions/Email templates
 Needed:` ("Payment reminder"), `FeatureDecriptions/C_Coach Profile.md` ("Visibility & texts", "Payments"),
-`FeatureDecriptions/SMS Messages.md`, `docs/Open-Pending.md` §3, ADR-MASTER §12, §24, `docs/architecture.md` §5
+`FeatureDecriptions/SMS Messages.md`, `docs/Open-Pending.md` §3, ADR-MASTER §12, `docs/architecture.md` §5
 (`SEAT`) and §6.3.
 **Depends on:** the Minimum Viable Product (MVP) payment dashboard (ADR-MASTER §12) and the MVP automatic payment reminder
 sent on check-in (`consumer-payment-reminder`, `CheckInRecorded`).

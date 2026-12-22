@@ -1,7 +1,7 @@
 # Spec: Rink-number download (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-MASTER §5 ("Registration number"), §16, §18, §24; `FeatureDecriptions/Coach Dashboard on
+**Sources:** ADR-MASTER §5 ("Registration number"), §16, §18; `FeatureDecriptions/Coach Dashboard on
 website.md` (Student List, "Rink download", decided by the owner 2026-11-09); `docs/architecture.md` data model
 (`STUDENT#`) and the "rink-number download" note; `README.md` gap G-19
 **Depends on:** Minimum Viable Product (MVP) registration numbers (every skater gives one; `consumer-family-sync` copies
@@ -96,7 +96,7 @@ cleaned form")*
 4. **Does the file include the organization?** The Students list shows the number with its
    organization; the file's column is *Skater Number* only. And if a skater may one day hold more
    than one number, what does the file hold? (`docs/Items to ask Kim About.md` §12)
-5. **Per rink:** once rink selection ships, is the file for one rink's skaters or all? (ADR-MASTER §24)
+5. **Per rink:** once rink selection ships, is the file for one rink's skaters or all? (`FeatureDecriptions/Schedule Creater.md`, "(R) Rink")
 6. **Row order:** the Students tab's order (family contact's name, then skater's name), or another?
 7. **Cells that a spreadsheet would read as a formula.** Names are typed by families; the sources
    don't say whether a value starting with `=`, `+`, `-` or `@` is neutralised when the file is made.

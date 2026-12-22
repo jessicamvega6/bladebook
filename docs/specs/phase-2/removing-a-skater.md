@@ -1,7 +1,7 @@
 # Spec: Removing a skater (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-MASTER §5, §8, §16, §20, §24; `FeatureDecriptions/ClientProfileView` (items n, "Open
+**Sources:** ADR-MASTER §5, §8, §16, §20; `FeatureDecriptions/ClientProfileView` (items n, "Open
 questions"); `FeatureDecriptions/Coach Dashboard on website.md` (Student List); `FeatureDecriptions/Bookings:`;
 `FeatureDecriptions/Email templates Needed:`; `docs/Open-Pending.md` §8 ("What does 'delete a student/client' …
 mean?")
@@ -96,13 +96,13 @@ available'")*
   recomputes `otherCoaches` on every coach's record for the skater. *(`also-coached-by.md` 1.5)*
 - **Removal is not erasure.** Erasing a skater's data on request is an explicit delete that must
   reach the table, the archive, the monthly backups and every coach the skater had; it is designed
-  separately. *(ADR-MASTER §20, §24)*
+  separately. *(ADR-MASTER §20; the drafts in `docs/deletion/`)*
 
 ## Open questions
 
 1. **What removing means for the data:** going forward or retroactive; whether the coach's
    `STUDENT#` record is deleted or kept with a new status; how long anything kept is held.
-   (`docs/Open-Pending.md` §8; blocker #17; registration-number retention)
+   (`docs/Open-Pending.md` §8; registration-number retention)
 2. **Upcoming lessons with the removing coach.** The design (`students-remove.html`) reads it as:
    upcoming lessons are cancelled and the family is emailed. Not decided: whether they are cancelled,
    as `cancelledBy = COACH` (so never charged), and whether each lesson time is released or held.

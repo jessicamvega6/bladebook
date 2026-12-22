@@ -4,7 +4,7 @@
 **Sources:** `FeatureDecriptions/C_Coach Profile.md`, `FeatureDecriptions/Bookings:` ("More than one coach"),
 `FeatureDecriptions/cancelation.md` ("Client cancelation", "Coach told about a client cancellation", "Where the
 coach sets it"), `FeatureDecriptions/Re-pricing Booked Lessons.md`, ADR-MASTER §4, §7 ("Booking with more than
-one coach"), §24, §25, `docs/Open-Pending.md` §3 and §4.
+one coach"), §25, `docs/Open-Pending.md` §3 and §4.
 **Depends on:** the Minimum Viable Product (MVP) coach profile (ADR-MASTER §4); MVP booking with more than one coach (§7);
 MVP cancellation and the coach's late-cancellation email and text (§10, §13); re-pricing (§9).
 **Out of scope:** the missed-lesson fee and what a late cancellation is charged
@@ -74,7 +74,7 @@ see each coach's own period when booking.
 - **When** they open the confirm pop-up
 - **Then** it says *"Coaches can have different cancellation notice periods."*
 - **And** it doesn't list each coach's notice period
-*(source: d and its 2026-11-08 amendment; ADR-MASTER §7, §24)*
+*(source: d and its 2026-11-08 amendment; ADR-MASTER §7; `FeatureDecriptions/Bookings:`)*
 
 **2.4 With one coach, the line isn't shown**
 - **Given** the Tran family's only coach is Sam

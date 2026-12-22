@@ -2,7 +2,7 @@
 
 **Status:** Draft — 2026-11-16
 **Sources:** ADR-MASTER §3 ("Ended invitation"), §7 ("Seats"), §8 ("Ending an invitation", "Who sends what",
-"Coaches see every skater"), §10 ("By the coach"), §20, §24; `docs/architecture.md` §5 data model (Seat end) and
+"Coaches see every skater"), §10 ("By the coach"), §20; `docs/architecture.md` §5 data model (Seat end) and
 event catalog; `FeatureDecriptions/cancelation.md` ("Coach cancelation", changed 2026-11-08);
 `FeatureDecriptions/Schedule lesson split` ("Coaches see every skater"); `docs/glossary.md`
 (`SEATEND.seatOutcome`, `endedBy`)
@@ -36,7 +36,7 @@ record with `endedBy` the coach, and the invited family is told.
   studentId>#<isoTs>` record is written with `endedAt`, `endedBy` = the coach, `studentId`,
   `studentName`, `clientId` and `inviteId`
 *(source: — "*Phase 2:* record the ending"; ADR-MASTER §8, "Ending an
-invitation", and §24; ADR-MASTER §3, "Ended invitation" — "`endedBy` (the family or `SWEEP`; the coach
+invitation"; `FeatureDecriptions/cancelation.md`, "Coach cancelation"; ADR-MASTER §3, "Ended invitation" — "`endedBy` (the family or `SWEEP`; the coach
 from Phase 2)"; ADR-MASTER §7 — "A seat that ends is moved, not kept")*
 
 **1.2 The invited family is told**
@@ -45,8 +45,7 @@ from Phase 2)"; ADR-MASTER §7 — "A seat that ends is moved, not kept")*
 - **Then** the Okafor family gets an email saying the invitation for Zoe to share the 2027-01-13 4:00 PM
   lesson with Coach Dana has ended because the coach cancelled the lesson, and that nothing was booked for
   Zoe
-*(source: ADR-MASTER §24 — "record it (a `SEATEND#` line) and tell the invited family";
-`FeatureDecriptions/cancelation.md`, "Coach cancelation" — "*Phase 2:* record it and tell the invited family".
+*(source: `FeatureDecriptions/cancelation.md`, "Coach cancelation" — "*Phase 2:* record it and tell the invited family".
 The wording is open.)*
 
 **1.3 The inviting family gets the ordinary coach-cancellation email**
@@ -95,7 +94,7 @@ ADR-MASTER §10, "By the coach")*
 2. **What `endedBy` holds for the coach** (the coach's ID, or a constant such as `COACH`), and whether this
    is the same "coach from Phase 2" the glossary means. The glossary says the coach value arrives "when the
    coach can decline an invited skater" (the consent-link join, `docs/glossary.md`, `endedBy`), while
-   ADR-MASTER §24 attaches it to the coach's cancel.
+   `FeatureDecriptions/cancelation.md` ("Coach cancelation") attaches the Phase 2 record to the coach's cancel.
 3. **Which function sends the email.** `consumer-invite` sends every other invitation outcome email from a
    seat's move to `SEATEND#` (ADR-MASTER §8, "Who sends what"); the change notifier sends cancellation
    emails. Which one sends this, and with what guard?

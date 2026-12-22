@@ -1,7 +1,7 @@
 # Spec: Cancellation reasons (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-MASTER §10 ("By the coach"), §13, §24; `docs/architecture.md` §10 Phase 2+;
+**Sources:** ADR-MASTER §10 ("By the coach"), §13; `docs/architecture.md` §10 Phase 2+;
 `FeatureDecriptions/cancelation.md` ("Coach cancelation", "Phase 2: Make different types of emails for
 cancelation"); `FeatureDecriptions/Email templates Needed:` ("Cancelation from Coach", "Phase 2: Cancellation
 reasons"); `FeatureDecriptions/C_Coach Time Off.md`; `FeatureDecriptions/C_Coach Email Templates.md`
@@ -30,7 +30,7 @@ records what is fixed and lists the rest.
 - **Then** before the cancellation is accepted she can choose its reason from a list that includes sick,
   emergency and vacation (where on screen the choice sits is open, question 5)
 *(source: `FeatureDecriptions/cancelation.md`, "Phase 2: Make different types of emails for cancelation … and
-allow the coach to select type of cancelation"; ADR-MASTER §24)*
+allow the coach to select type of cancelation"; `FeatureDecriptions/Email templates Needed:`)*
 
 **1.2 The family gets the version of the email for that reason**
 - **Given** Coach Dana chose "sick" for Monday 2027-01-11
