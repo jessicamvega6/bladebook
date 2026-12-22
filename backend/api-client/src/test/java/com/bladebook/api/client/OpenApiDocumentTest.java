@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.fail;
 
 /**
  * api-client's OpenAPI document, generated from the code and committed as {@code docs/api/api-client.openapi.yaml}
- * (ADR-013, amended 2026-11-25 and 2026-12-01). springdoc is a test dependency only, so no deployed API serves it. The
+ * (2026-12-01). springdoc is a test dependency only, so no deployed API serves it. The
  * document is made deterministic: keys sorted, a fixed server, the local profile's routes left out, both sign-in parts
  * described (D1), the public routes marked as needing no sign-in (D2), and no generic error responses (D3).
  */

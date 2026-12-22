@@ -1,6 +1,6 @@
 /**
  * The coach's Financial summary (design: coach/screens-money-profile.js SCREENS.finances and MODALS.finExport;
- * FeatureDecriptions/Coach Financial Page.md; ADR-MASTER section 12 "Financial page"; ADR-030). Batch 12.
+ * FeatureDecriptions/Coach Financial Page.md; ADR-MASTER section 12 "Financial page"). Batch 12.
  *
  * This year's gross so far, month by month: money received, meaning lessons marked paid (a no-show marked paid
  * included), counted in the month the lesson was taught. A lesson from last year marked paid this year counts in the
@@ -72,7 +72,7 @@ export function Finances({ api, year, onError }: { api: FinancesApi; year: numbe
   const first = data.months.findIndex((month) => month.hasLessons || month.earlierLessons > 0 || month.undoneLessons > 0);
   /** Only last year's lessons are read, so "earlier" is always the year before (FinancialService). */
   const earlier = (amounts: Record<string, number>) => `${formatMoney(amounts[cur] ?? 0)} for ${data.year - 1} lessons`;
-  /** A closed year's payment undone this year counts in the month it's undone (ADR-030 d4, amended 2026-11-16). */
+  /** A closed year's payment undone this year counts in the month it's undone. */
   const undone = (amounts: Record<string, number>) =>
     `${formatMoney(amounts[cur] ?? 0)} for ${data.year - 1} lessons marked unpaid`;
   const monthName = (ym: string) => MONTHS_LONG[Number(ym.slice(5, 7)) - 1];

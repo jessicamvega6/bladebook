@@ -3,7 +3,7 @@
  *
  * Built: the family's name and mobile (saved to the family's own profile; each coach's copy follows through
  * consumer-family-sync, called in-process locally), the skaters with their numbers and coaches, and the
- * coaches; Add a skater, with "None of my coaches yet", and Add a coach (A9; ADR-025 d2 and item k; Batch 15).
+ * coaches; Add a skater, with "None of my coaches yet", and Add a coach (A9; and item k; Batch 15).
  * The login email is shown read-only: families don’t change it (owner, 2026-11-20, I32). Not built here: share codes (gap G-17).
  *
  * "Which coaches?" lists only coaches who've approved one of the family's skaters: a waiting family is never given a

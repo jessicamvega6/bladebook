@@ -15,7 +15,7 @@
     <description>Framework-free domain, DynamoDB access and events. Plain Java and AWS SDK v2; no Spring.</description>
 
     <properties>
-        <!-- PIT (mutation testing, ADR-013). Each can be overridden with -D on the command line. -->
+        <!-- PIT (mutation testing). Each can be overridden with -D on the command line. -->
         <targetClasses>com.bladebook.core.*</targetClasses>
         <targetTests>com.bladebook.core.*</targetTests>
         <pit.threads>4</pit.threads>
@@ -37,7 +37,7 @@
                 </exclusion>
             </exclusions>
         </dependency>
-        <!-- Both APIs ask Cognito whether a session is still signed in (GetUser; ADR-023, amended 2026-11-25). -->
+        <!-- Both APIs ask Cognito whether a session is still signed in (GetUser). -->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>cognitoidentityprovider</artifactId>
@@ -148,13 +148,13 @@
             <artifactId>url-connection-client</artifactId>
         </dependency>
 
-        <!-- SES's template data (SesMailer), and the shared cases at the repo root, schedule-cases.json (ADR-013 d3b). -->
+        <!-- SES's template data (SesMailer), and the shared cases at the repo root, schedule-cases.json. -->
         <dependency>
             <groupId>tools.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
         </dependency>
 
-        <!-- DynamoDB Local in Docker for the repository and service tests (ADR-013). -->
+        <!-- DynamoDB Local in Docker for the repository and service tests. -->
         <dependency>
             <groupId>org.testcontainers</groupId>
             <artifactId>testcontainers</artifactId>
@@ -165,7 +165,7 @@
     <build>
         <plugins>
             <!--
-              Mutation testing on core/ only (ADR-013 decision 3). From backend/:
+              Mutation testing on core/ only. From backend/:
                 ./mvnw -pl core test-compile pitest:mutationCoverage
               Report: core/target/pit-reports/index.html. Needs Docker (DynamoDB Local tests).
 

@@ -3,7 +3,7 @@
  * the waiting family's Home and Profile. Batch 4: once a coach approves, Book a lesson (#/book…) and Home's
  * Today and Coming up. Batch 5: My bookings (#/bookings), with Cancel on each lesson. Batch 11: the invitation page
  * (#/invite/<inviteId>), and Home's invitations and staying-family cards. Batch 18: real sign-in, BladeBook's own forms
- * calling Cognito (ADR-023 d11): Log in, "Forgot/change password" (I32) and sign-up's account and email code.
+ * calling Cognito: Log in, "Forgot/change password" (I32) and sign-up's account and email code.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiError } from '../shared/api/client';
@@ -109,7 +109,7 @@ export function App() {
           setLoad({ state: 'no-account' });
           setSigningUp(true);
         } else if (error instanceof ApiError && error.status === 403) {
-          // A coach's account (one user pool, ADR-023 d7, d9): asked whether they're also signing up as a skater
+          // A coach's account (one user pool): asked whether they're also signing up as a skater
           // (Batch 33). Any other account the API refuses is signed out again, with its reason on Log in.
           if (token && groupsFromToken(token).includes('Coach')) setLoad({ state: 'other-side', reason: error.message });
           else signOut(error.message);
@@ -188,7 +188,7 @@ export function App() {
     const [coachId = '', rid = ''] = route.slice('#/bookings/series/'.length).split('/');
     page = <FamilyShell family={load.family} section="My bookings" wide><SeriesChange key={route} api={api} coachId={coachId} recurrenceId={rid} onError={handleError} /></FamilyShell>;
   } else if (route === '#/bookings') {
-    // A waiting family has no bookings page (ADR-022 d6): Home says who they're waiting for.
+    // A waiting family has no bookings page: Home says who they're waiting for.
     page = load.family.waiting
       ? <FamilyShell family={load.family} section="Home"><Home family={load.family} /></FamilyShell>
       : <FamilyShell family={load.family} section="My bookings"><Bookings family={load.family} api={api} onError={handleError} /></FamilyShell>;

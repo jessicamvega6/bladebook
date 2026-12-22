@@ -8,7 +8,7 @@ import java.time.LocalTime;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** One bookable time (ADR-031 decision 1). */
+/** One bookable time. */
 class LessonTimeTest {
 
     private static LessonTime at(int price, int maxSkaters, LessonTime.Status status, long version) {

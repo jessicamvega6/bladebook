@@ -20,7 +20,7 @@ import java.time.Duration;
 
 /**
  * Every api-client route needs a verified family token except {@code /api/client/health} and the coach-code
- * lookup before sign-up (ADR-023 d7, amended 2026-10-24), and, in the local profile only, the token stub.
+ * lookup before sign-up, and, in the local profile only, the token stub.
  * Bearer tokens only: no cookies, no sessions, so no CSRF token.
  */
 @Configuration
@@ -41,8 +41,8 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http, JwtDecoder decoder, SessionCheck sessionCheck, FamilyTokenRules rules, Clock clock)
             throws Exception {
         // CSRF protection is off on purpose (CodeQL java/spring-disabled-csrf-protection, dismissed in Batch 30b): the API is
-        // stateless and authenticates only with a bearer token the website's JavaScript puts in the Authorization header
-        // (ADR-023). No cookie or session authenticates a request, so a cross-site request carries no credentials. Revisit
+        // stateless and authenticates only with a bearer token the website's JavaScript puts in the Authorization header.
+        // No cookie or session authenticates a request, so a cross-site request carries no credentials. Revisit
         // if sign-in ever moves to a cookie. See docs/runbooks/security-scanning.md.
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -55,12 +55,12 @@ public class SecurityConfig {
                 })
                 .oauth2ResourceServer(oauth -> oauth.jwt(ignored -> { }))
                 .addFilterAfter(new FamilyTokenFilter(rules, clock), BearerTokenAuthenticationFilter.class)
-                // After the token rules: is the session still signed in at Cognito (ADR-023, amended 2026-11-25)?
+                // After the token rules: is the session still signed in at Cognito?
                 .addFilterAfter(new LiveSessionFilter(decoder, sessionCheck), FamilyTokenFilter.class);
         return http.build();
     }
 
-    /** Every signed-in request's access token, checked against this API's app client and Cognito (ADR-023, 2026-11-25). */
+    /** Every signed-in request's access token, checked against this API's app client and Cognito (2026-11-25). */
     @Bean
     SessionCheck sessionCheck(@Value("${bladebook.auth.client-app-client-id}") String appClientId, SessionCheck.Sessions sessions) {
         return new SessionCheck(appClientId, sessions);

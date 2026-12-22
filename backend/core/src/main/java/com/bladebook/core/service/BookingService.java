@@ -64,8 +64,8 @@ public final class BookingService {
 
     /**
      * Everything the booking pages need for one coach and skater: the whole window at once. {@code skaterLessons} is the
-     * skater's lessons with every coach, from today to the end of stored seats, for the clash warning (ADR-025 d5,
-     * amended 2026-11-30): a seat they're only invited to isn't one.
+     * skater's lessons with every coach, from today to the end of stored seats, for the clash warning:
+     * a seat they're only invited to isn't one.
      */
     public record BookingPage(String coachFirstName, String coachLastName, String coachTimezone, int requiredNoticeHours,
                               LocalDate today, LocalTime now, LocalDate windowFirst, LocalDate windowLast,
@@ -151,7 +151,7 @@ public final class BookingService {
         }
     }
 
-    /** How far back My bookings looks for Recent. Older lessons are archived (ADR-017). */
+    /** How far back My bookings looks for Recent. Older lessons are archived. */
     static final int RECENT_DAYS = 366;
     static final int RECENT_SHOWN = 4;
 
@@ -236,7 +236,7 @@ public final class BookingService {
         LinkedSkater skater = links.requireActive(ctx, request.coachId(), request.studentId(), "book");
         CoachClock coach = coachOf(ctx, skater);
         Instant now = clock.instant();
-        // The picks must be inside the window; a series' later dates may run past it, up to 12 months (ADR-031 d3).
+        // The picks must be inside the window; a series' later dates may run past it, up to 12 months.
         BookingWindow.at(now, ZoneId.of(coach.coachTimezone())).requireAll(request.dates());
         Partners.Resolved share = null;
         if (shareCode != null && !shareCode.isBlank()) {

@@ -1,7 +1,7 @@
 package com.bladebook.core.accesslog;
 
 /**
- * The correlation ID of the work this thread is doing (ADR-010 d8, ADR-MASTER section 19, Batch 32b): API Gateway's request
+ * The correlation ID of the work this thread is doing (ADR-MASTER section 19, Batch 32b): API Gateway's request
  * ID for an API request; the triggering record's {@code requestId} for an event consumer; {@code <function>:<Lambda request
  * ID>} for a scheduled job. {@link RequestIdStamp} writes it as {@code requestId} on every item, so the stream carries it on.
  *

@@ -1,10 +1,10 @@
-// The database gate (ADR-MASTER §16; ADR-021, ADR-022, ADR-024, ADR-033). Neither API function's own role can touch the
+// The database gate (ADR-MASTER §16). Neither API function's own role can touch the
 // table: per request, `api-coach` assumes `coach-tenant` tagged with the coach's `sub`, and `api-client` assumes
 // `client-tenant` tagged with the family's `sub` (and, for its second session, the coach and its standing with them), or
 // `code-lookup` before sign-in; either API assumes `support-ticket-writer` for BladeBook Support's form. Each policy limits the session to its own partition by `dynamodb:LeadingKeys`.
 //
 // The database gate tests (docs/runbooks/database-gate-tests.sh) run against these very roles in dev (I11), through
-// `<prefix>-gate-test`, which only dev's tenant roles trust. Change a statement here, then re-run them (ADR-022 d9).
+// `<prefix>-gate-test`, which only dev's tenant roles trust. Change a statement here, then re-run them.
 
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -17,19 +17,19 @@ import { CODE_WRITE_ATTRIBUTES } from './write-lists.ts';
 
 /**
  * The read allowlists, from the one copy both sides use: core's `client-read-allowlist.json`, which core.data's local mode
- * also enforces (ADR-022 d3, d6, d7; written 2026-11-17, I2). They fail closed.
+ * also enforces (written 2026-11-17, I2). They fail closed.
  */
 const allowlist = JSON.parse(readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), '../../backend/core/src/main/resources/bladebook/client-read-allowlist.json'), 'utf8',
 )) as { coachPublic: string[]; coachCode: string[]; skaterCode: string[] };
 
-/** What a family may read in an `ACTIVE` coach's partition (ADR-022 decision 6). */
+/** What a family may read in an `ACTIVE` coach's partition. */
 export const COACH_PUBLIC_ATTRIBUTES: readonly string[] = allowlist.coachPublic;
 
-/** A `CODE#` item's fields: what the code screen shows (ADR-022 decision 7). */
+/** A `CODE#` item's fields: what the code screen shows. */
 export const CODE_ATTRIBUTES: readonly string[] = allowlist.coachCode;
 
-/** A `SKATERCODE#` item's fields: the skater's ID and display name (ADR-MASTER §16, ADR-026). */
+/** A `SKATERCODE#` item's fields: the skater's ID and display name (ADR-MASTER §16). */
 export const SKATER_CODE_ATTRIBUTES: readonly string[] = allowlist.skaterCode;
 
 /** A BladeBook Support ticket's attributes (Batch 28b), from the one copy core's SupportRepository also reads. */
@@ -83,7 +83,7 @@ export class TenantRoles extends Construct {
     this.apiClientRole = lambdaRole('ApiClientRole',
       'api-client: no DynamoDB actions; assumes client-tenant per request and code-lookup before sign-in.');
     // Dev only (I11): the owner signs into it (anyone in this account who may assume roles) and it can do nothing but
-    // start tenant sessions, under the same tag rules as the APIs. No DynamoDB actions of its own (ADR-021 row 8).
+    // start tenant sessions, under the same tag rules as the APIs. No DynamoDB actions of its own.
     if (props.gateTest) {
       this.gateTest = new iam.Role(this, 'GateTestRole', {
         roleName: `${props.gateTest.prefix}-gate-test`,

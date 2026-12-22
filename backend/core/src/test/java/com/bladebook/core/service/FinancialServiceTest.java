@@ -28,7 +28,7 @@ import static com.bladebook.core.service.ScheduleTestSupport.mondayMornings;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The financial page and its download (ADR-MASTER section 12 "Financial page"; ADR-030). */
+/** The financial page and its download (ADR-MASTER section 12 "Financial page"). */
 class FinancialServiceTest {
 
     private static final Instant BOOKED_AT = Instant.parse("2026-11-10T15:00:00Z");

@@ -1,10 +1,10 @@
 /**
  * Shared lessons on the family website, Batch 11 (design: client/screens-booking.js → bkShareBox, bkShareResult,
- * bkAskFull*, bkFullCancelAll; client/screens-account.js → acInviteCard, invite; ADR-MASTER section 8, ADR-033;
+ * bkAskFull*, bkFullCancelAll; client/screens-account.js → acInviteCard, invite; ADR-MASTER section 8;
  * FeatureDecriptions/Schedule lesson split, cancelation.md).
  *
  * The share box asks the share-check as soon as a whole code is in, and the booking can't be sent while the box holds
- * anything that hasn't checked out (ADR-033 2a). Invitations, and the staying family's question, are worked out from the
+ * anything that hasn't checked out (2a). Invitations, and the staying family's question, are worked out from the
  * clock (B8): an invitation whose lessons have all started is no longer available. A date past its answer-by time
  * has no card: no answer keeps the lesson at the full price, which the leave already set (owner, 2026-11-23).
  */
@@ -59,7 +59,7 @@ export function ShareBox({ api, coachId, coachFirstName, priceMinor, currency, k
   const answer = checked && checked.key === key ? checked : null;
 
   useEffect(() => {
-    // A sibling is known to the page: no call (ADR-033 d1). Anyone else's code is checked as soon as it's whole.
+    // A sibling is known to the page: no call. Anyone else's code is checked as soon as it's whole.
     if (!code || sibling) return;
     let live = true;
     setChecked({ key, at: 'checking' });

@@ -43,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Shared lessons end to end on DynamoDB Local (ADR-MASTER section 8; ADR-026, ADR-031, ADR-033): booking with a share code,
+ * Shared lessons end to end on DynamoDB Local (ADR-MASTER section 8): booking with a share code,
  * the invited family's answer, withdrawing, leaving in time and late, the staying family's answer, the hourly sweep,
  * freed places, a shared series (B4), and the coach's cancel of an unanswered invitation (S11). Prices are shares of the
  * lesson's $50 (B10).
@@ -171,7 +171,7 @@ class ShareServiceTest {
         shares.accept(chen, shares.invitations(chen).get(0).inviteId());
     }
 
-    // ------------------------------------------------------------------ share-check (ADR-033 d2a)
+    // ------------------------------------------------------------------ share-check
 
     @Test
     void theShareCheckGivesTheDisplayNameAndWhetherTheCoachAcceptedThem() {

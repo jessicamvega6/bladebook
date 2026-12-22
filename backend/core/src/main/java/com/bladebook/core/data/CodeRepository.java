@@ -23,7 +23,7 @@ public final class CodeRepository {
 
     /**
      * A code resolved inside a family's session: the coach, as a {@link LinkedCoach} only core.data can make, so it can tag
-     * the session that writes the family's waiting request into that coach's partition (ADR-022 d2, d8; I30). Its standing
+     * the session that writes the family's waiting request into that coach's partition (I30). Its standing
      * is {@code PENDING}: the writes don't depend on it, and nothing is read with it.
      */
     public record Found(LinkedCoach coach, CoachName name) {

@@ -1,4 +1,4 @@
-// Bootstraps one account for CDK with the data denies (ADR-032, amended 2026-11-17, I13). Run by hand, once per
+// Bootstraps one account for CDK with the data denies (I13). Run by hand, once per
 // account and again whenever lib/data-deny.ts changes:
 //
 //   node bootstrap/bootstrap.ts dev --profile bladebook-dev

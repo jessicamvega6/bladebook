@@ -73,7 +73,7 @@
   .bb .ac-code { padding-left: 20px; }
   .bb .ac-code__btns { margin-left: 0; }
 }
-/* Many coaches (ADR-025): each skater's coaches, and adding a coach. */
+/* Many coaches: each skater's coaches, and adding a coach. */
 .bb .ac-kc { border-bottom: 0; padding-bottom: 8px; }
 .bb .ac-kc__list { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .bb .card__body > .ac-kc:not(:has(+ .ac-code)) { border-bottom: 1px solid var(--border); padding-bottom: 12px; }

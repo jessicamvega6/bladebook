@@ -7,7 +7,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Overlaps between a skater's lessons (ADR-MASTER section 7, "Clash warning, not refusal"; ADR-025 d5): any overlap in
+ * Overlaps between a skater's lessons (ADR-MASTER section 7, "Clash warning, not refusal"): any overlap in
  * time clashes, lessons that only touch don't, and every clashing date is listed (B7). A warning, never a refusal. Times
  * are each coach's local ones; MVP coaches share one rink, so they compare as they are.
  */

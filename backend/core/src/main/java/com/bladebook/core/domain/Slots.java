@@ -6,12 +6,12 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Back-to-back lesson slots (ADR-008 decision 4, ADR-MASTER section 6). Shared with the website's
+ * Back-to-back lesson slots (ADR-MASTER section 6). Shared with the website's
  * {@code web/src/shared/logic/schedule.ts}; both pass {@code schedule-cases.json}.
  */
 public final class Slots {
 
-    /** Where the slots run to when a block's end is blank (ADR-008 decision 4). */
+    /** Where the slots run to when a block's end is blank. */
     public static final LocalTime DEFAULT_END = LocalTime.of(19, 0);
     /** The slot length while a block's lesson length is blank. */
     public static final int DEFAULT_MINUTES = 30;

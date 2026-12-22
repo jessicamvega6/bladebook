@@ -17,7 +17,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 
 /**
- * After {@link FamilyTokenFilter}: a signed-out session stops working at once (ADR-023, amended 2026-11-25; G-34). The
+ * After {@link FamilyTokenFilter}: a signed-out session stops working at once (G-34). The
  * access token in {@link SessionCheck#HEADER} is verified against the same user pool's keys, then {@link SessionCheck}
  * asks Cognito. Missing, mismatched or revoked is 401, which the website treats as signed out; Cognito unreachable is
  * 503, never a pass.

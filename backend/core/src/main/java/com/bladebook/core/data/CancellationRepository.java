@@ -62,8 +62,8 @@ public final class CancellationRepository {
 
     /**
      * The family's own seat for one skater and time, or empty if there's none. Read from GSI1, which {@code LeadingKeys}
-     * locks to the family: in the coach's partition a seat gives up only {@code idempotencyKey} (ADR-022, amended
-     * 2026-11-17, I2). The index can be a moment behind a write, which is safe: the cancel's own conditions check the seat
+     * locks to the family: in the coach's partition a seat gives up only {@code idempotencyKey} (I2).
+     * The index can be a moment behind a write, which is safe: the cancel's own conditions check the seat
      * is still this family's and still booked, so a stale read fails the write rather than touching anything else.
      */
     public Optional<Seat> ownSeat(ClientContext ctx, LinkedSkater skater, LocalDate date, LocalTime start) {
@@ -89,7 +89,7 @@ public final class CancellationRepository {
      *   <li>{@code WITHDRAW}: the invitation this family sent, still unanswered, ends {@code WITHDRAWN} in the same
      *       transaction, and the time is released;</li>
      *   <li>{@code IN_TIME}: the time stays booked for the other skater, private at the full price at once
-     *       ({@code shareCount = 1}), with {@code pending} recorded for their family's keep-or-cancel question; no answer
+     *  ({@code shareCount = 1}), with {@code pending} recorded for their family's keep-or-cancel question; no answer
      *       keeps it (owner, 2026-11-23);</li>
      *   <li>{@code LATE}: the time stays booked; {@code shareCount} and {@code joinOrder} don't change.</li>
      * </ul>

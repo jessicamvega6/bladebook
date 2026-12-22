@@ -8,7 +8,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The payment types a coach takes (ADR-016 d7, amended 2026-10-12). One switch per type, all off by
+ * The payment types a coach takes. One switch per type, all off by
  * default. A type with a handle needs the handle before it can switch on; switching off keeps the
  * handle. Immutable.
  */

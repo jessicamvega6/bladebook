@@ -1,15 +1,13 @@
 # Spec: Real delivery confirmation (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-006 decision 5 (notification state) and Open; ADR-007 decision 9 and Open; ADR-010
-decision 4 (alerts); ADR-MASTER §3 (Cancellation line, Re-price line, enumerations), §13 ("Notification
-state"), §19 ("Alarms"), §24; `docs/architecture.md` §9 and §10 Phase 2+; `docs/Open-Pending.md` §7
-("Real delivery confirmation") and §9 ("What happens to a hard-bounced address?", SES event destinations,
-SNS delivery status logging); `docs/glossary.md`
-(`CANCELLED_LESSON.notificationStatus`)
+**Sources:** ADR-MASTER §3 (Cancellation line, Re-price line, enumerations), §13 ("Notification state"), §19
+("Alarms"), §24; `docs/architecture.md` §9 and §10 Phase 2+; `docs/Open-Pending.md` §7 ("Real delivery
+confirmation") and §9 ("What happens to a hard-bounced address?", SES event destinations, SNS delivery status
+logging); `docs/glossary.md` (`CANCELLED_LESSON.notificationStatus`)
 **Depends on:** Minimum Viable Product (MVP) notification state on `CANCELLED#` and `REPRICED#` lines; MVP verified email sign-up and
 email change; SES account-level suppression list (MVP)
-**Out of scope:** the alarms on bounce and complaint rate (MVP, ADR-010); texts to families (see
+**Out of scope:** the alarms on bounce and complaint rate (MVP); texts to families (see
 `family-sms.md`); the coach's and family's cancellation history pages (Phase 2, separate spec)
 
 ## Summary
@@ -34,14 +32,14 @@ open.
 - **Then** the family's `CANCELLED#` line records `notificationStatus = SENT`, `notifiedAt` and
   `channels = [EMAIL]`
 - **And** `SENT` says nothing about whether the email reached Grace's inbox
-*(source: ADR-006 d5; `docs/glossary.md`, `CANCELLED_LESSON.notificationStatus`; architecture.md §9)*
+*(source: `docs/glossary.md`, `CANCELLED_LESSON.notificationStatus`; architecture.md §9)*
 
 **1.2 FAILED and SUPPRESSED stay distinct**
 - **Given** the notifier tried a text to a number that has texted STOP
 - **When** the opt-out check finds the number opted out
 - **Then** the line records `SUPPRESSED`, not `FAILED`: "we were not permitted to try", not "we tried and
   could not reach them"
-*(source: ADR-006 d5; ADR-007 d9)*
+*(source)*
 
 ## 2. A bounced family email
 
@@ -79,16 +77,16 @@ ClientProfileView`, change-email code)*
 stays in place under the Phase 2 flag)*
 
 ## 3. Rules that must always hold
-- Every family always gets email; texts only point to it. *(ADR-007 d3)*
+- Every family always gets email; texts only point to it. **
 - `notificationStatus` is recorded per line even though the message is one per family per batch, because
-  the coach's question is "was this family told about this lesson?" *(ADR-006 d6; glossary)*
+  the coach's question is "was this family told about this lesson?" *(glossary)*
 - Alerts about SES (bounce rate near 5%, complaint rate near 0.1%) go to the owner's phone by SNS, never
-  by email. *(ADR-010 d4; ADR-MASTER §19)*
+  by email. *(ADR-MASTER §19)*
 
 ## Open questions
 1. **New values for `notificationStatus`.** Does a delivery event move a line from `SENT` to a new
    value (e.g. delivered), and does a bounce turn `SENT` into `FAILED` with a `failureReason`? Open-Pending §7
-   ("Pending decision: Real delivery confirmation"); ADR-006 Open.
+   ("Pending decision: Real delivery confirmation").
 2. **Which events to subscribe to** (bounce, complaint, delivery, and possibly open or click) and **which
    function** receives them: a new function, with its own role, changes the function count.
 3. **Complaints.** What happens when a family marks a BladeBook email as spam: flag, stop sending, tell the
@@ -104,7 +102,7 @@ stays in place under the Phase 2 flag)*
    business email: no rule.
 9. **Texts.** SNS SMS delivery status logging is a to-do (Open-Pending §9); does a failed text delivery
    change the line's status or the family's `smsOptIn`?
-10. **A family with texts on whose email bounces** gets only pointers to an unreadable email. ADR-007 Open;
+10. **A family with texts on whose email bounces** gets only pointers to an unreadable email.
     Open-Pending §7.
 11. **When the event destinations are configured.** Open-Pending §9 lists "Configure SES event destinations
     for bounce, complaint and delivery" as a to-do for the bounce and complaint alarms, while ADR-MASTER §24

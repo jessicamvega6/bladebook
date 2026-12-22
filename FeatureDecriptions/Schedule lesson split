@@ -108,7 +108,7 @@ Invitation (changed 2026-10-07):
     at once.
   *Changed 2026-10-20 (ADR-033 d5): there is no "not yet accepted" warning; it is Phase 2 with the consent link.*
 
-See docs/adr/ADR-026-shared-lessons-by-invitation.md.
+See docs/adr/ADR-MASTER.md §8.
 
 
 

@@ -95,7 +95,7 @@ public final class RecurrenceService {
                 .sorted(Comparator.comparing(Seat::lessonDate)).toList();
         Map<String, AvailableTime> times = bookings.timesAt(ctx, skater.coach(),
                 future.stream().map(seat -> LessonTime.key(seat.lessonDate(), seat.startTime())).toList());
-        // A series is shared while any lesson still to come has another skater, joined or invited (B4; ADR-031 d9).
+        // A series is shared while any lesson still to come has another skater, joined or invited (B4).
         boolean shared = future.stream().map(seat -> times.get(LessonTime.key(seat.lessonDate(), seat.startTime())))
                 .anyMatch(time -> time != null && time.seatsTaken() >= 2);
         if (shared && kind != Recurrence.Change.STOP) {

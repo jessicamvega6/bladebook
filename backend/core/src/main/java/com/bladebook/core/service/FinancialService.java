@@ -18,12 +18,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The coach's financial page and its summary download (ADR-MASTER section 12 "Financial page"; ADR-030 as amended
- * 2026-11-12). Built on the Payments page's rows, so a lesson's amount is the same share Payments shows, and only
+ * The coach's financial page and its summary download (ADR-MASTER section 12 "Financial page").
+ * Built on the Payments page's rows, so a lesson's amount is the same share Payments shows, and only
  * lessons that have happened count. Gross only: rink fees are Phase 2.
  *
- * <p>This year is added up from the seats on every read. A closed year is read from its saved figures (Batch 26;
- * ADR-030 decision 4, amended 2026-11-16): saved once, by the January job ({@link ClosedYearJob}), by the first read
+ * <p>This year is added up from the seats on every read. A closed year is read from its saved figures (Batch 26):
+ * saved once, by the January job ({@link ClosedYearJob}), by the first read
  * of the year, or by the first undo of one of its payments, whichever comes first, and never changed after.
  */
 public final class FinancialService {

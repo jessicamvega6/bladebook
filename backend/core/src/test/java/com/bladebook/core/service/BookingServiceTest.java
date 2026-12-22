@@ -204,7 +204,7 @@ class BookingServiceTest {
 
     @Test
     void thePageListsTheSkatersLessonsWithEveryCoachPastTheWindowForTheClashWarning() {
-        // ADR-025 d5, amended 2026-11-30 (Batch 19): the website checks for clashes from this list before booking.
+        // The website checks for clashes from this list before booking.
         AccessContext ben = t.coach("Ben", "4R8T-WH6C");
         new ScheduleService(scheduleRepo, t.coaches).save(ben, 0, List.of(mondayMornings(6000)));
         new ScheduleChangeService(scheduleRepo, t.coaches, Clock.fixed(NOW, ZoneOffset.UTC)).apply(ben);

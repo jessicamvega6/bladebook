@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * A date whose booking transaction failed is attributed by reading the family's own seat key for that skater
- * (ADR-031 decision 4; ADR-MASTER section 7, "Booking a time").
+ * (ADR-MASTER section 7, "Booking a time").
  */
 class BookingOutcomeTest {
 

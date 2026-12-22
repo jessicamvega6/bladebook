@@ -9,7 +9,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** One skater's place in one lesson time (ADR-031 decision 2). */
+/** One skater's place in one lesson time. */
 class SeatTest {
 
     private static final AvailableTime SIX = new AvailableTime(LocalDate.of(2026, 11, 16), LocalTime.of(6, 0),

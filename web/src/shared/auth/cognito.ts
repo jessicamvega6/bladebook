@@ -1,9 +1,9 @@
 /**
- * The only file that imports Amplify (ADR-023, amended 2026-11-12): its Auth module, pinned to an exact version, signing
+ * The only file that imports Amplify: its Auth module, pinned to an exact version, signing
  * in with Secure Remote Password (SRP), so the password never leaves the browser, not even to Cognito. Everything
  * else uses the `Auth` interface in ./index.ts, and the tests mock that, not Amplify.
  *
- * Passwords and codes go from here to Cognito only, never to `api-coach` or `api-client` (ADR-023 d11); the APIs see
+ * Passwords and codes go from here to Cognito only, never to `api-coach` or `api-client`; the APIs see
  * only the tokens Cognito returns: the ID token, and the access token they check with Cognito (amended 2026-11-25).
  */
 import { Amplify } from 'aws-amplify';
@@ -74,7 +74,7 @@ export function cognitoAuth(site: Site): Auth {
       Amplify.configure({
         Auth: { Cognito: { userPoolId: config.userPoolId, userPoolClientId: config.appClientId, loginWith: { email: true } } },
       });
-      // Tab storage, set explicitly: never Amplify's default, localStorage (ADR-023, 2026-11-12).
+      // Tab storage, set explicitly: never Amplify's default, localStorage (2026-11-12).
       cognitoUserPoolsTokenProvider.setKeyValueStorage(storage);
     }).catch((error: unknown) => {
       configured = null;
@@ -134,7 +134,7 @@ export function cognitoAuth(site: Site): Auth {
     async confirmSignUp(email, code) {
       await call(async () => {
         const result = await confirmSignUp({ username: email.trim(), confirmationCode: code });
-        // The account is confirmed and auth-post-confirmation has given it its group (ADR-023 d10); signing in now
+        // The account is confirmed and auth-post-confirmation has given it its group; signing in now
         // gets tokens that carry it. On a reload the password is gone, so the person logs in instead.
         if (result.nextStep.signUpStep === 'COMPLETE_AUTO_SIGN_IN') step((await autoSignIn()).nextStep);
       });
@@ -157,7 +157,7 @@ export function cognitoAuth(site: Site): Auth {
     },
 
     async confirmPassword(email, password, code) {
-      // Signing in again (ADR-023 d4): staged, so a wrong password or code leaves this tab signed in as it was. With
+      // Signing in again: staged, so a wrong password or code leaves this tab signed in as it was. With
       // two-step sign-in on, the box took the code with the password (one box, both answers; Batch 28a).
       await ready();
       staging = true;

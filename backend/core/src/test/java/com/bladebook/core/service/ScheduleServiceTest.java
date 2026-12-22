@@ -19,7 +19,7 @@ import static com.bladebook.core.service.ScheduleTestSupport.mondayMornings;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Reading and saving the weekly schedule (ADR-008). Writing lesson times is ScheduleChangeService's. */
+/** Reading and saving the weekly schedule. Writing lesson times is ScheduleChangeService's. */
 class ScheduleServiceTest {
 
     private ScheduleService service;

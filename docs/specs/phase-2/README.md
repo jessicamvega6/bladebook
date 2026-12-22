@@ -79,9 +79,8 @@ Kept for reference; not to be built from.
 These came up while the specs were being written. Each spec follows the newest ruling it could
 find, and lists the disagreement under its open questions.
 
-1. **What a no-show owes.** `ADR-018:66-67` and `architecture.md:955-958` say the missed-lesson
-   fee. Elsewhere it's the skater's share of the price, with the fee "an extra charge"
-   (`ADR-018:70`). *Since Batch 36 (2026-12-06) MVP charges both a no-show and a late
+1. **What a no-show owes.** `architecture.md:955-958` says the missed-lesson
+   fee. Elsewhere it's the skater's share of the price, with the fee "an extra charge". *Since Batch 36 (2026-12-06) MVP charges both a no-show and a late
    cancellation at the seat price; whether the Phase 2 fee replaces that or adds to it is open
    question 1 in `missed-lesson-fee`.*
 2. **Booked lessons after a notice-period change.** `cancelation.md:274` says they keep their
@@ -89,16 +88,16 @@ find, and lists the disagreement under its open questions.
    undecided.
 3. **A definite fee in confirmations.** `ADR-MASTER.md:1751-1752` lists it as Phase 2 scope.
    `cancelation.md:289-290` says it's decided later.
-4. **Day-of reminders.** `architecture.md:2559` says one per lesson. `ADR-MASTER.md:1152` and
-   `ADR-002:250` say one per family per coach per day (G-37).
-5. **The text opt-in confirmation.** `ADR-007:180` sends it on every change from off to on.
-   `ADR-007:242` says once per family for the life of the account.
+4. **Day-of reminders.** `architecture.md:2559` says one per lesson. `ADR-MASTER.md:1152`
+   says one per family per coach per day (G-37).
+5. **The text opt-in confirmation.** One source sends it on every change from off to on;
+   another says once per family for the life of the account.
 6. **"Just booked" wording.** `cancelation.md:196` and
    `design/harbor/coach/screens-money-profile.js:381` word the email differently.
 7. **SES (Simple Email Service) event destinations.** `Open-Pending.md:671` lists them as an
    MVP task for the alarms. `ADR-MASTER.md:1789` and `architecture.md:2708` put them in Phase 2.
 8. ~~**`endedBy` = coach.**~~ *Settled 2026-12-16: not a conflict. Both are Phase 2 cases: the
-   coach declining an invited skater (ADR-033 d7) and the coach's cancel (ADR-MASTER §8, "Ending an
+   coach declining an invited skater and the coach's cancel (ADR-MASTER §8, "Ending an
    invitation"). The glossary now names both. The value's form and a `seatOutcome` for the cancel stay open in
    `coach-cancel-ends-invitation.md`.*
 9. **The family's text box at sign-up.** It must start unticked (carriers reject pre-ticked
@@ -107,16 +106,15 @@ find, and lists the disagreement under its open questions.
 10. ~~**Unpaid history for families.**~~ *Settled 2026-12-03: yes, in MVP (Batch 34, the family
     Payments page; `Family Pay Buttons.md`).*
 11. ~~**A coach's view of cancellations.**~~ *Settled 2026-12-06: MVP, the Cancelled tab on Lessons
-    (Batch 36; ADR-015 amended; G-29 in the root `README.md`).*
+    (Batch 36; G-29 in the root `README.md`).*
 12. **Learn to Skate USA numbers.** `Open-Pending.md:287` says digits only. `ADR-MASTER.md:409`
     says letters and digits, 1 to 20 characters.
 13. **`consumer-student-link`'s permissions** (`ADR-MASTER.md:146`) don't include the read that
-    "Also coached by" needs, though ADR-025 decision 4 says the function already has it.
-14. **Share codes.** They "never change" (`ADR-026:91`, `:285`; `ClientProfileView:29-30`), but
-    the suggested fix for G16 is rotatable share codes (`ADR-033:203`, `Open-Pending:202`).
+    "Also coached by" needs, though an earlier decision says the function already has it.
+14. **Share codes.** They "never change" (`:91`, `:285`; `ClientProfileView:29-30`), but
+    the suggested fix for G16 is rotatable share codes (`:203`, `Open-Pending:202`).
 15. *Removed 2026-12-16; settled.*
 16. **Shared-lesson invitation emails.** One email per invitation listing every date
     (`Schedule lesson split:59`, G-38), against a Phase 2 warning sent for each lesson in the
     same file.
-17. **Citation.** `architecture.md:2666` and `ADR-031:191` cite ADR-009 for a coach booking for
-    a family, but ADR-009 doesn't mention it. Only `cancelation.md:217` does.
+17. *Removed; settled.*

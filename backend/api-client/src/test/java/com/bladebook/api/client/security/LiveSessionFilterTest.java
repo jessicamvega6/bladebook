@@ -30,7 +30,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * ADR-023, amended 2026-11-25 (G-34): a signed-out session stops working at once. A revoked access token gets 401 on
+ * A signed-out session stops working at once. A revoked access token gets 401 on
  * every route; another person's, another app client's, an ID token in its place, or none gets 401; Cognito
  * unavailable gets 503, never a pass.
  */
@@ -166,7 +166,7 @@ class LiveSessionFilterTest {
     void aCoachWhoIsAlsoAParentSignedInOnTheCoachWebsiteIsRefusedOnEveryRoute() throws Exception {
         // A coach who is also a parent signs in on the coach website and takes that token to the family API.
         // Every route on the family API must turn it away, even though the account is in the Client group.
-        // Both groups don't make the other website's token good here: the app client still decides (ADR-023 d9).
+        // Both groups don't make the other website's token good here: the app client still decides.
         String id = stub.token(newEmail(), List.of("Coach", "Client"), "coach-app-client", Instant.now());
         assertThat(answers(id)).allSatisfy(answer -> assertThat(answer).matches(".* -> (401|403)( refused)?"));
     }

@@ -1,6 +1,6 @@
 /**
  * The coach code card and the "not working yet" banner (design/harbor/coach/app.js, codeCardA and
- * codePendingBanner; ADR-016, amended 2026-11-06).
+ * codePendingBanner).
  */
 import { useState, type ReactNode } from 'react';
 import { Badge, Banner, Button } from '../../shared/components/harbor';

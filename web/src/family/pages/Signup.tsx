@@ -2,12 +2,12 @@
  * Family sign-up (design: client/screens-account.js SCREENS.signup; FeatureDecriptions/Client Sign Up;
  * ADR-MASTER section 5). Five steps on the stepper:
  *
- *   1 Coach code: checked as it's typed, several coaches allowed (ADR-025 item h).
+ *   1 Coach code: checked as it's typed, several coaches allowed (item h).
  *   2 Your details: who the lessons are for, names, mobile, and the account. Cognito creates the account from the
- *     browser (ADR-023 d11) and refuses an email that already has one. Already signed in (an account with no family
+ *     browser and refuses an email that already has one. Already signed in (an account with no family
  *     yet), the email is shown, not asked for.
  *   3 Verify email: the 6-digit code Cognito emails (design: signup-3-verify). Confirming it gives the account the
- *     Client group (ADR-023 d10), and the website signs in.
+ *     Client group, and the website signs in.
  *   4 Skaters: the adult themselves, or a guardian's children (minors only, A7), each with an organization and
  *     number and the coaches they join. An adult ticks "I’m 18 or older" before sending (owner, 2026-11-09).
  *   5 Waiting for approval. No page promises an approval email (A10).
@@ -288,7 +288,7 @@ export function Signup({ token, verifyEmail, addedSide, onToken, onDone, onSignI
       setError('');
       try {
         await familyAuth().confirmSignUp(email, code6);
-        // Signed in with the Client group now on the account (ADR-023 d10). After a reload the password is gone, so
+        // Signed in with the Client group now on the account. After a reload the password is gone, so
         // the family logs in and comes back here, with an account and no family yet.
         const newToken = await familyAuth().refresh();
         if (!newToken) { onSignInAgain(); return; }

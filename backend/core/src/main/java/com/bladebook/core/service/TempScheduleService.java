@@ -17,7 +17,7 @@ import java.util.UUID;
  * Time off and special schedules (ADR-MASTER section 6; FeatureDecriptions/C_Coach Time Off.md and Schedule Creater.md).
  * Saving writes the date items and the header and nothing else; the lesson times follow from
  * {@link ScheduleChangeService#apply}, which the {@code ScheduleChanged} event runs. Editing replaces every date
- * of the old version: per-date changes inside it are lost (ADR-008 decision 7a).
+ * of the old version: per-date changes inside it are lost.
  */
 public final class TempScheduleService {
 

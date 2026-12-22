@@ -78,7 +78,7 @@ const auth = coachAuth();
 
 export function App() {
   // undefined while this tab's sign-in is looked up. Requests get a current token from the sign-in (auth.idToken),
-  // refreshed as needed for the page's 4 hours (ADR-023 d6).
+  // refreshed as needed for the page's 4 hours.
   const [token, setToken] = useState<string | null | undefined>(undefined);
   const [notice, setNotice] = useState('');
   useEffect(() => {
@@ -101,7 +101,7 @@ export function App() {
   );
 }
 
-/** Log in: the coach website's sign-in (ADR-023 d2), BladeBook's own form talking to Cognito (d11). */
+/** Log in: the coach website's sign-in, BladeBook's own form talking to Cognito. */
 function SignIn({ notice, onSignedIn }: { notice: string; onSignedIn: () => Promise<void> }) {
   const [email, setEmail] = useState('');
   const [pw, setPw] = useState('');

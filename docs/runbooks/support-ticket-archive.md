@@ -1,6 +1,6 @@
 # Move closed support tickets to the archive
 
-*Decided by the owner 2026-12-03 (ADR-017, amended; `FeatureDecriptions/Support.md`). Built with Batch 28.*
+*Decided by the owner 2026-12-03 (`FeatureDecriptions/Support.md`). Built with Batch 28.*
 
 ## The quick way
 
@@ -17,8 +17,7 @@ do *Getting a ticket back*. The steps below are what it runs, for reference.
 
 Run every command here as the **support admin role** (`<prefix>-support-admin`), which only the owner's IAM Identity
 Center sign-in can take on (Identity Center asks for MFA). Set `<profile>` to an AWS CLI profile that assumes it;
-`support-ticket.sh` takes it on for you. CloudTrail logs every change it makes, with who made it (ADR-012, amended
-2026-12-03): dev's trail is `bladebook-dev-support-changes` (Batch 28c); production's goes to the central log bucket.
+`support-ticket.sh` takes it on for you. CloudTrail logs every change it makes, with who made it: dev's trail is `bladebook-dev-support-changes` (Batch 28c); production's goes to the central log bucket.
 
 ## When
 
@@ -129,4 +128,4 @@ aws s3 cp "s3://$BUCKET/support-tickets/<year>/<ticketId>.json" - --profile "$PR
 
 ## How long the archive keeps them
 
-The archive bucket has no expiry yet: it waits on the legal review (ADR-017). Tickets follow whatever it is given.
+The archive bucket has no expiry yet: it waits on the legal review. Tickets follow whatever it is given.

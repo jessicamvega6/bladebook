@@ -1,5 +1,5 @@
 /**
- * Parts the sign-in forms share on both websites (ADR-023 d11): the password rules, ticked off as they're met (the
+ * Parts the sign-in forms share on both websites: the password rules, ticked off as they're met (the
  * design's pwRules), and the 6-digit code boxes (the design's codeBoxes).
  */
 import { useId, useRef, useState } from 'react';

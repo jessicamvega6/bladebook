@@ -7,7 +7,7 @@ import type { Family } from '../api';
 const FAMILY_STEPS = ['Coach code', 'Your details', 'Verify email', 'Skaters', 'Done'];
 
 /**
- * A waiting family sees only Home and Profile (ADR-022 d6). Once a coach approves, Book a lesson (Batch 4) and
+ * A waiting family sees only Home and Profile. Once a coach approves, Book a lesson (Batch 4) and
  * My bookings (Batch 5) open.
  */
 function nav(family: Family): Array<[string, string | null]> {

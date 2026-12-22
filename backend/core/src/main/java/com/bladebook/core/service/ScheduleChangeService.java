@@ -187,7 +187,7 @@ public final class ScheduleChangeService {
     }
 
     /**
-     * {@code reconcile-schedule} and {@code sched-drift-check}'s finish (ADR-MASTER section 19; ADR-010, 2026-11-17):
+     * {@code reconcile-schedule} and {@code sched-drift-check}'s finish (ADR-MASTER section 19; 2026-11-17):
      * first settles every batch stuck for over an hour (its remaining lines skipped, its header {@code EXECUTED} with what
      * was done), then compares the lesson times the schedule makes with the stored ones and writes any difference as a new
      * {@code RECONCILE} batch. Safe to run any time: a batch still running (under an hour) is left alone.

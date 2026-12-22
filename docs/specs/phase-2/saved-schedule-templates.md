@@ -1,21 +1,18 @@
 # Spec: Saved, named schedule templates (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-MASTER §6 ("The editor", "Temporary schedules") and §9, §24; ADR-008 (decision 2 "Name
-is stored, not applied", decision 7, Open, Revisit if); ADR-006 (decision 2, Revisit if);
-`FeatureDecriptions/Schedule Creater.md` ("Name (optional)", "A saved named schedule is able to be
-reloaded and then modified", "Checks before review", "What the review page shows");
-`docs/Open-Pending.md` §4; `docs/architecture.md` §10
+**Sources:** ADR-MASTER §6 ("The editor", "Temporary schedules") and §9, §24; `FeatureDecriptions/Schedule
+Creater.md` ("Name (optional)", "A saved named schedule is able to be reloaded and then modified", "Checks
+before review", "What the review page shows"); `docs/Open-Pending.md` §4; `docs/architecture.md` §10
 **Depends on:** Minimum Viable Product (MVP) schedule editor (weekly and special schedules, the review page, the change batch)
-**Out of scope:** editing an existing special schedule from the schedule hub (MVP, ADR-008 decision
-7a); block names (MVP); rink selection (`rink-selection.md`)
+**Out of scope:** editing an existing special schedule from the schedule hub (MVP); block names (MVP); rink selection (`rink-selection.md`)
 
 ## Summary
 
 A coach saves a schedule under a name ("summer camp", "off-season") and later applies it again
 instead of re-entering every block. MVP already stores the schedule's optional Name; Phase 2 adds
 saving a schedule for reuse and applying it. It brings back, in a more useful form, the named
-temporary-schedule entity that ADR-006 dissolved. Most of how it works is still open.
+temporary-schedule entity that was dissolved. Most of how it works is still open.
 
 ## Assumed in every example
 
@@ -33,7 +30,7 @@ temporary-schedule entity that ADR-006 dissolved. Most of how it works is still 
 - **Then** the header `SCHEDULE#TEMP#<tempId>` is stored with `scheduleName = "Holiday camp"`,
   `startDate = 2026-12-21` and `endDate = 2026-12-27`
 - **And** one `SCHEDULE#DATE#` item per date carries that `tempId`
-*(source: ADR-008 decisions 2 and 7; ADR-MASTER §6, "Temporary schedules"; `Schedule Creater.md`,
+*(source: ADR-MASTER §6, "Temporary schedules"; `Schedule Creater.md`,
 "Name (optional)")*
 
 **1.2 The weekly schedule's name is stored on it**
@@ -41,7 +38,7 @@ temporary-schedule entity that ADR-006 dissolved. Most of how it works is still 
 - **And** she enters the Name "Fall season"
 - **When** she accepts the review
 - **Then** `SCHEDULE#DEFAULT` is stored with `scheduleName = "Fall season"`
-*(source: ADR-008 decision 2 and "Model changes", `scheduleName` on `SCHEDULE#DEFAULT`)*
+*(source: and "Model changes", `scheduleName` on `SCHEDULE#DEFAULT`)*
 
 ## 2. Reloading a saved schedule
 
@@ -77,8 +74,7 @@ Applying a saved schedule changes the schedule, so every rule for a schedule sav
 ## Open questions
 
 1. **Is a saved template a third item type, or a header that is not currently in effect?** This
-   decides whether "save" and "apply" are one action or two. (ADR-008 Open; `docs/Open-Pending.md` §4;
-   ADR-008 Revisit if says a saved-but-not-applied schedule "needs its own item type")
+   decides whether "save" and "apply" are one action or two. (`docs/Open-Pending.md` §4; says a saved-but-not-applied schedule "needs its own item type")
 2. **Can a template be applied as the weekly schedule, as a special schedule over a date range, or
    both?** The examples ("summer camp", "off-season") suggest both; nothing decides it.
 3. **Where saved schedules are listed** and how the coach picks one. MVP has no saved-schedule list

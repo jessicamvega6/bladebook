@@ -330,7 +330,7 @@ export interface Saved { lessons: number; families: number; since: number }
 export { SIGNED_OUT_WRONG_PASSWORDS, WRONG_PASSWORDS_ALLOWED } from '../components/PasswordAgain';
 
 /**
- * Saving with the 15-minute sign-in (ADR-023 d4): a refused save asks for the password again, keeps the edits, and
+ * Saving with the 15-minute sign-in: a refused save asks for the password again, keeps the edits, and
  * retries with the new sign-in. Wrong passwords follow components/PasswordAgain's rule: the third in a row signs the
  * coach out, edits lost (owner, I33).
  */
@@ -357,7 +357,7 @@ export function useGuardedSave(profile: Profile, onToken: (token: string) => voi
   const [reauthError, setReauthError] = useState('');
   const [signingIn, setSigningIn] = useState(false);
   const closeReauth = () => { setReauth(null); setPassword(''); setCode(''); setReauthError(''); };
-  /** The password again (Cognito, from the browser; ADR-023 d11), then the same save with the new sign-in. */
+  /** The password again (Cognito, from the browser), then the same save with the new sign-in. */
   const signInAndSave = async (event: FormEvent) => {
     event.preventDefault();
     const save = reauth;

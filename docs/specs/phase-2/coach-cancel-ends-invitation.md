@@ -1,15 +1,14 @@
 # Spec: The coach's cancel ends an invitation (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-031 (decision 2, decision 14, amendment 2026-11-08, amendment 2026-11-13); ADR-033
-(decisions 3, 6); ADR-017; ADR-MASTER §3 ("Ended invitation"), §7 ("Seats"), §8 ("Ending an invitation",
-"Who sends what", "Coaches see every skater"), §10 ("By the coach"), §20, §24; `docs/architecture.md` §5
-data model (Seat end) and event catalog; `FeatureDecriptions/cancelation.md` ("Coach cancelation", changed
-2026-11-08); `FeatureDecriptions/Schedule lesson split` ("Coaches see every skater"); `docs/glossary.md`
+**Sources:** ADR-MASTER §3 ("Ended invitation"), §7 ("Seats"), §8 ("Ending an invitation", "Who sends what",
+"Coaches see every skater"), §10 ("By the coach"), §20, §24; `docs/architecture.md` §5 data model (Seat end) and
+event catalog; `FeatureDecriptions/cancelation.md` ("Coach cancelation", changed 2026-11-08);
+`FeatureDecriptions/Schedule lesson split` ("Coaches see every skater"); `docs/glossary.md`
 (`SEATEND.seatOutcome`, `endedBy`)
 **Depends on:** Minimum Viable Product (MVP) shared lessons by invitation (invited seats, `consumer-invite`, the hourly deadline
 sweep); MVP coach cancellation of a lesson, a day or the rest of the week
-**Out of scope:** the consent-link roster join and the coach declining an invited skater (Phase 2, ADR-033 d7);
+**Out of scope:** the consent-link roster join and the coach declining an invited skater (Phase 2);
 cancellation reasons (see `cancellation-reasons.md`)
 
 ## Summary
@@ -36,7 +35,7 @@ record with `endedBy` the coach, and the invited family is told.
 - **And** in the same transaction Zoe's `INVITED` seat is deleted and a `SEATEND#2027-01-13#16:00#<Zoe's
   studentId>#<isoTs>` record is written with `endedAt`, `endedBy` = the coach, `studentId`,
   `studentName`, `clientId` and `inviteId`
-*(source: ADR-031 amendment 2026-11-08 — "*Phase 2:* record the ending"; ADR-MASTER §8, "Ending an
+*(source: — "*Phase 2:* record the ending"; ADR-MASTER §8, "Ending an
 invitation", and §24; ADR-MASTER §3, "Ended invitation" — "`endedBy` (the family or `SWEEP`; the coach
 from Phase 2)"; ADR-MASTER §7 — "A seat that ends is moved, not kept")*
 
@@ -64,8 +63,8 @@ each family is told"; ADR-MASTER §13, "Routing by actor")*
 - **When** Tom selects "Go ahead" for Zoe
 - **Then** nothing is written, because the seat is no longer `INVITED`
 - **And** Tom sees that the invitation is no longer available
-*(source: ADR-033 d3 — the accept is conditional on the seat being `INVITED`; ADR-MASTER §8, "The invited
-family"; ADR-031 amendment 2026-11-08)*
+*(source: — the accept is conditional on the seat being `INVITED`; ADR-MASTER §8, "The invited
+family")*
 
 **1.5 An invitation the family had already accepted is an ordinary seat**
 - **Given** Tom had already accepted on Sunday 2027-01-10, so Zoe's seat is `BOOKED`
@@ -79,11 +78,11 @@ ADR-MASTER §10, "By the coach")*
 - **Given** the `SEATEND#` record of 1.1
 - **When** retention is applied
 - **Then** it is kept for the same window as cancellation lines
-*(source: ADR-MASTER §20 — "`SEATEND#` | Written | Cancellation window"; ADR-031 d14)*
+*(source: ADR-MASTER §20 — "`SEATEND#` | Written | Cancellation window")*
 
 ## 2. Rules that must always hold
 - The coach's cancel never leaves an `INVITED` seat behind on a cancelled lesson: it ends in the same
-  transaction as the other seats. *(ADR-031 amendment 2026-11-08)*
+  transaction as the other seats. **
 - An ended invitation is moved to `SEATEND#`, never kept as a seat; its seat key is then free.
   *(ADR-MASTER §7)*
 - An invitation that ends this way books nothing and costs nothing for the invited family. *(ADR-MASTER §8,

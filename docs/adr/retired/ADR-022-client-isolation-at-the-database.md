@@ -19,7 +19,7 @@ decision 1, [ADR-013](ADR-013-testing-requirement.md) decision 4,
 field).
 
 **Verified — 2026-10-05.** Decision 9's tests ran against a real table, using
-[the gate-test runbook](../runbooks/database-gate-tests.md): **every row passes.** Row 1 on
+[the gate-test runbook](../../runbooks/database-gate-tests.md): **every row passes.** Row 1 on
 GSI1 came back as hoped: the index is locked to the family, so bookings need no copy under
 `CLIENT#`. **Building on this ADR no longer waits.**
 

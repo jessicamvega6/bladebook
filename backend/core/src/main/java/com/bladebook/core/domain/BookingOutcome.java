@@ -1,7 +1,7 @@
 package com.bladebook.core.domain;
 
 /**
- * What happened to one picked date (ADR-031 decision 4; ADR-006 d4b). A date whose transaction failed is
+ * What happened to one picked date. A date whose transaction failed is
  * attributed by reading the family's own seat key for that skater, so another family's booking stays invisible.
  */
 public enum BookingOutcome {

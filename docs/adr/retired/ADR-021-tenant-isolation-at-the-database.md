@@ -25,7 +25,7 @@ withdraws `api-checkin`, so decisions 1 and 2 cover `api-coach` and `coach-tenan
 There is no `checkin-tenant` role; check-in routes run under `coach-tenant`.
 
 **Verified — 2026-10-05.** Decision 7's tests ran against a real table, using
-[the gate-test runbook](../runbooks/database-gate-tests.md): **all eight rows pass**. Row 3,
+[the gate-test runbook](../../runbooks/database-gate-tests.md): **all eight rows pass**. Row 3,
 the open one, came back as hoped: `LeadingKeys` on a GSI3 query is checked against the
 index's own partition key, so GSI3 stays on `coach-tenant`. **Building on this ADR no longer
 waits.** Results: `gate-results-20261005-174949.txt` (results file, since removed; recoverable from git history).

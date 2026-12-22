@@ -16,7 +16,7 @@ export function normaliseShareCode(typed: string): string | null {
 }
 
 /**
- * What the share box holds before the share-check is asked (ADR-033 2a): nothing, a code still being typed, the skater's
+ * What the share box holds before the share-check is asked (2a): nothing, a code still being typed, the skater's
  * own code (the page knows it; no call), a shape that can't be a code, or a whole code to check.
  */
 export type CodeState = 'empty' | 'typing' | 'self' | 'wrong' | 'ready';

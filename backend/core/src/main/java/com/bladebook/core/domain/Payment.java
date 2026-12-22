@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Payment, per seat (ADR-MASTER section 12; ADR-003). BladeBook never moves money: the coach records that it arrived.
+ * Payment, per seat (ADR-MASTER section 12). BladeBook never moves money: the coach records that it arrived.
  * {@code UNPAID} → {@code PAID} (mark paid, optionally with how they paid) or {@code WAIVED} (mark waived). Waived is
  * final (R7, owner 2026-11-09); only a paid lesson goes back to unpaid. Only the coach sets any of it.
  */

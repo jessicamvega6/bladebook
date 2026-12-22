@@ -10,9 +10,9 @@ import java.util.Objects;
  * {@link ProfileRules}; this class only holds them.
  *
  * <p>{@code businessEmail} holds only a <b>confirmed</b> address, or the login email. An address waiting for its link
- * sits in {@code pendingBusinessEmails} with its token's hash and expiry (ADR-016, amended 2026-11-12); while a new
- * coach's first address waits, {@code businessEmail} is empty and the coach code doesn't work (ADR-016, amended
- * 2026-11-06). {@code confirmedBusinessEmails} are the other confirmed addresses on Profile → Business email's list.
+ * sits in {@code pendingBusinessEmails} with its token's hash and expiry; while a new
+ * coach's first address waits, {@code businessEmail} is empty and the coach code doesn't work.
+ * {@code confirmedBusinessEmails} are the other confirmed addresses on Profile → Business email's list.
  */
 public final class CoachProfile {
 

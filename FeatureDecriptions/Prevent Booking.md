@@ -89,7 +89,7 @@ Decided by the owner, 2026-12-14:
   35. No dated warning email for no-shows and late cancellations in the MVP is fine: the booking page warns.
   36. The block is enforced when a booking is written, not only on the page: a marker on the family's student
       records with the coach, checked inside every booking transaction, as Claude suggested (owner, 2026-12-14).
-      Details: docs/adr/ADR-035-late-payment-fee-and-booking-block.md, decisions 4 and 5. The share-check
+      Details: docs/adr/ADR-MASTER.md §12. The share-check
       answers a blocked invited skater with decision 34's message as soon as the code is entered.
   37. Only overdue lines count toward the $0 that lifts a block (owner, 2026-12-14). A line not yet past the
       coach's days, such as last night's lesson, doesn't keep a family blocked; it can block them again later

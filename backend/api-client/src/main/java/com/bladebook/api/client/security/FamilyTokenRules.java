@@ -7,7 +7,7 @@ import java.util.Map;
 
 /**
  * The shared check every signed-in api-client route runs after the token's signature and expiry are
- * verified (ADR-MASTER section 15, ADR-023 d7 and d9):
+ * verified (ADR-MASTER section 15):
  * <ul>
  *   <li>an ID token ({@code token_use = id}) issued to the <b>family</b> app client ({@code aud});</li>
  *   <li>the {@code Client} group in {@code cognito:groups};</li>

@@ -597,7 +597,7 @@ describe('the database gate (ADR-MASTER §16, ADR-022)', () => {
     const read = statements.find((s) => s.Sid === 'CoachPartitionPublicRead')!;
     assert.deepEqual(read.Condition!.StringEquals, { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES', 'aws:PrincipalTag/linkStatus': 'ACTIVE' });
     const allowed = read.Condition!['ForAllValues:StringEquals']!['dynamodb:Attributes'] as string[];
-    // Nothing that names or reaches a person (ADR-022, 2026-11-17).
+    // Nothing that names or reaches a person (2026-11-17).
     for (const personal of ['studentName', 'clientName', 'clientEmail', 'clientPhone', 'clientId', 'studentId', 'loginEmail',
       'pendingLeave', 'paymentInstructions', 'registrationNumber']) {
       assert.ok(!allowed.includes(personal), `${personal} must not be readable`);

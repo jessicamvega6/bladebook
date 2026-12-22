@@ -1,15 +1,13 @@
 # BladeBook — Master Decision Record
 
-**What this is.** Every decision in ADR-001 to ADR-035 (ADR-034 unused) that is still in force, merged into one
-statement of what gets built. Superseded decisions, history, dates and rejected alternatives are
-left out. Each section names the ADRs it comes from, for the reasoning.
-Product content — screens, wording, user flows and product rules — lives in `FeatureDecriptions/`
-(split out 2026-11-08); sections here point to the feature file instead of restating it.
+**What this is.** The one live statement of what gets built: every decision in force. Product
+content — screens, wording, user flows and product rules — lives in `FeatureDecriptions/`;
+sections here point to the feature file instead of restating it.
 
-**Current through:** ADR-035.
-
-**Where this and an ADR disagree, the ADR wins**, and this file needs correcting. When an ADR is
-added or amended, update the section it touches here.
+**This file is authoritative.** A new or changed decision is written here, in the section it
+touches. The ADRs it was first built from (ADR-001 to ADR-035, ADR-034 unused) are retired to
+[`retired/`](retired/): kept for their original reasoning and rejected alternatives, no longer
+maintained. Each section names the ADRs it came from, for that reasoning.
 
 **Words used here.** A **skater** (`student` in the model) is the person coached, any age. A
 **family** (`client` in the model) is whoever books and is billed: the skater themselves when
@@ -2206,38 +2204,38 @@ Which ADRs feed which sections. Read an ADR for the reasoning and the alternativ
 
 | ADR | Title | Feeds |
 |---|---|---|
-| [001](ADR-001-backend-stack.md) | Backend stack and project layout | §1, §2, §3 |
-| [002](ADR-002-client-registration.md) | Client registration and the client↔student link | §4, §5 |
-| [003](ADR-003-lesson-pricing-and-payment.md) | Lesson pricing and payment tracking | §3, §12 |
-| [004](ADR-004-schedule-patterns.md) | Schedule patterns | §6 |
-| [005](ADR-005-booking-horizon-and-recurring-lessons.md) | Booking horizon | *Nothing — fully superseded* |
-| [006](ADR-006-open-booking-recurring-lessons-and-cancellation.md) | Overrides, recurring lessons, cancellation records | §6, §7, §9 |
-| [007](ADR-007-sms-message-constraints.md) | SMS message constraints | §13 |
-| [008](ADR-008-schedule-editor.md) | The schedule editor | §6, §9 |
-| [009](ADR-009-cancellation.md) | Cancellation | §10 |
-| [010](ADR-010-availability-and-reliability.md) | Availability, reliability and alerting | §9, §14, §19 |
-| [011](ADR-011-staging-environment.md) | Production data masking | §21 (masking rules) |
-| [012](ADR-012-pii-access-logging.md) | Personal-data access logging | §18 |
-| [013](ADR-013-testing-requirement.md) | Testing requirement | §22 |
-| [014](ADR-014-check-in-app-and-offline-capture.md) | Check-in and offline capture | §11 |
-| [015](ADR-015-late-cancellation-and-no-show-charges.md) | Late-cancellation and no-show charges | §10, §12 |
-| [016](ADR-016-coach-signup.md) | Coach sign-up | §4, §13 |
-| [017](ADR-017-data-retention-ttl-and-archive.md) | Retention, TTL and archive | §20 |
-| [018](ADR-018-unpaid-lesson-reminder-to-coach.md) | Unpaid-lesson reminder | §12 |
-| [019](ADR-019-waf-in-mvp.md) | Web Application Firewall | §1, §8, §17 |
-| [020](ADR-020-repricing-booked-lessons.md) | Re-pricing booked lessons | §9 |
-| [021](ADR-021-tenant-isolation-at-the-database.md) | Tenant isolation at the database | §16, §22 |
-| [022](ADR-022-client-isolation-at-the-database.md) | Client isolation at the database | §5, §8, §16, §22 |
-| [023](ADR-023-rinkside-check-in-joins-the-coach-website.md) | Rinkside joins the coach website | §1, §11, §13, §15, §22 |
-| [024](ADR-024-client-write-link-check.md) | The client write link check | §16 |
-| [025](ADR-025-many-coaches-per-skater.md) | Many coaches per skater | §5, §7 |
-| [026](ADR-026-shared-lessons-by-invitation.md) | Shared lessons by invitation | §5, §8, §16 |
-| [027](ADR-027-on-demand-dev-environment.md) | On-demand dev environment | §19, §21 |
-| [028](ADR-028-dev-table-built-from-one-import.md) | Dev table built from one import | §21 |
-| [029](ADR-029-skater-registration-number.md) | Skater registration number | §5, §18 |
-| [030](ADR-030-financial-page-gross-and-rink-fees.md) | Financial page | §12 |
-| [031](ADR-031-lessons-and-seats.md) | Lessons and seats | §3, §7, §8, §9 |
-| [032](ADR-032-ci-on-github-actions.md) | CI on GitHub Actions | §23 |
-| [033](ADR-033-invite-only-accepted-skaters.md) | Only a coach's accepted skaters can share a lesson | §2, §3, §5, §7, §8, §13, §16, §17, §18, §22, §24 |
+| [001](retired/ADR-001-backend-stack.md) | Backend stack and project layout | §1, §2, §3 |
+| [002](retired/ADR-002-client-registration.md) | Client registration and the client↔student link | §4, §5 |
+| [003](retired/ADR-003-lesson-pricing-and-payment.md) | Lesson pricing and payment tracking | §3, §12 |
+| [004](retired/ADR-004-schedule-patterns.md) | Schedule patterns | §6 |
+| [005](retired/ADR-005-booking-horizon-and-recurring-lessons.md) | Booking horizon | *Nothing — fully superseded* |
+| [006](retired/ADR-006-open-booking-recurring-lessons-and-cancellation.md) | Overrides, recurring lessons, cancellation records | §6, §7, §9 |
+| [007](retired/ADR-007-sms-message-constraints.md) | SMS message constraints | §13 |
+| [008](retired/ADR-008-schedule-editor.md) | The schedule editor | §6, §9 |
+| [009](retired/ADR-009-cancellation.md) | Cancellation | §10 |
+| [010](retired/ADR-010-availability-and-reliability.md) | Availability, reliability and alerting | §9, §14, §19 |
+| [011](retired/ADR-011-staging-environment.md) | Production data masking | §21 (masking rules) |
+| [012](retired/ADR-012-pii-access-logging.md) | Personal-data access logging | §18 |
+| [013](retired/ADR-013-testing-requirement.md) | Testing requirement | §22 |
+| [014](retired/ADR-014-check-in-app-and-offline-capture.md) | Check-in and offline capture | §11 |
+| [015](retired/ADR-015-late-cancellation-and-no-show-charges.md) | Late-cancellation and no-show charges | §10, §12 |
+| [016](retired/ADR-016-coach-signup.md) | Coach sign-up | §4, §13 |
+| [017](retired/ADR-017-data-retention-ttl-and-archive.md) | Retention, TTL and archive | §20 |
+| [018](retired/ADR-018-unpaid-lesson-reminder-to-coach.md) | Unpaid-lesson reminder | §12 |
+| [019](retired/ADR-019-waf-in-mvp.md) | Web Application Firewall | §1, §8, §17 |
+| [020](retired/ADR-020-repricing-booked-lessons.md) | Re-pricing booked lessons | §9 |
+| [021](retired/ADR-021-tenant-isolation-at-the-database.md) | Tenant isolation at the database | §16, §22 |
+| [022](retired/ADR-022-client-isolation-at-the-database.md) | Client isolation at the database | §5, §8, §16, §22 |
+| [023](retired/ADR-023-rinkside-check-in-joins-the-coach-website.md) | Rinkside joins the coach website | §1, §11, §13, §15, §22 |
+| [024](retired/ADR-024-client-write-link-check.md) | The client write link check | §16 |
+| [025](retired/ADR-025-many-coaches-per-skater.md) | Many coaches per skater | §5, §7 |
+| [026](retired/ADR-026-shared-lessons-by-invitation.md) | Shared lessons by invitation | §5, §8, §16 |
+| [027](retired/ADR-027-on-demand-dev-environment.md) | On-demand dev environment | §19, §21 |
+| [028](retired/ADR-028-dev-table-built-from-one-import.md) | Dev table built from one import | §21 |
+| [029](retired/ADR-029-skater-registration-number.md) | Skater registration number | §5, §18 |
+| [030](retired/ADR-030-financial-page-gross-and-rink-fees.md) | Financial page | §12 |
+| [031](retired/ADR-031-lessons-and-seats.md) | Lessons and seats | §3, §7, §8, §9 |
+| [032](retired/ADR-032-ci-on-github-actions.md) | CI on GitHub Actions | §23 |
+| [033](retired/ADR-033-invite-only-accepted-skaters.md) | Only a coach's accepted skaters can share a lesson | §2, §3, §5, §7, §8, §13, §16, §17, §18, §22, §24 |
 | 034 | *Unused* (a draft, "Business emails are unique", never adopted; see ADR-016's amendment of 2026-11-30) | *Nothing* |
-| [035](ADR-035-late-payment-fee-and-booking-block.md) | The late-payment fee is stored on the seat, and the booking block is enforced in the booking transaction | §2, §3, §4, §7, §8, §10, §12, §13, §14, §16, §19, §22, §25 |
+| [035](retired/ADR-035-late-payment-fee-and-booking-block.md) | The late-payment fee is stored on the seat, and the booking block is enforced in the booking transaction | §2, §3, §4, §7, §8, §10, §12, §13, §14, §16, §19, §22, §25 |

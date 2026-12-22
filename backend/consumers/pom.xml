@@ -27,7 +27,7 @@
             <groupId>com.amazonaws</groupId>
             <artifactId>aws-lambda-java-events</artifactId>
         </dependency>
-        <!-- auth-post-confirmation: adds a new account to its group (ADR-023 d10). -->
+        <!-- auth-post-confirmation: adds a new account to its group. -->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>cognitoidentityprovider</artifactId>

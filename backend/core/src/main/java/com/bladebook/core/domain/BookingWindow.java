@@ -7,7 +7,7 @@ import java.util.Collection;
 
 /**
  * The dates a family can pick: today through the end of the month two months after this one, in the coach's
- * time zone (ADR-031 decision 3). Checked with the request's other checks, before anything is written: one
+ * time zone. Checked with the request's other checks, before anything is written: one
  * pick outside it refuses the whole request. It only grows as time passes, so a retry is never refused by it.
  */
 public record BookingWindow(LocalDate first, LocalDate last) {

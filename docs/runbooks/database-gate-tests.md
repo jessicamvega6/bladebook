@@ -5,8 +5,7 @@
 family allowlist (`backend/core/src/main/resources/bladebook/client-read-allowlist.json`) or the key layout changes.
 **Closes:** G-26 and SC-3 in the root
 `README.md`.
-**Source:** [ADR-021](../adr/ADR-021-tenant-isolation-at-the-database.md) decision 7 and
-[ADR-022](../adr/ADR-022-client-isolation-at-the-database.md) decision 9; ruling I11 (`AI/plan-history.md`).
+**Source:** `docs/adr/ADR-MASTER.md` §16 and §22; ruling I11 (`AI/plan-history.md`).
 **Script:** [`database-gate-tests.sh`](database-gate-tests.sh), in this folder.
 
 ---
@@ -27,7 +26,7 @@ table and roles from policies pasted from the ADRs, in a sandbox account; those 
 
 ## How it works
 
-- **The records are the seed's.** Dev's table is created from the seed file (ADR-028), so the script picks, by key
+- **The records are the seed's.** Dev's table is created from the seed file, so the script picks, by key
   only, coach A (the coach whose booked seats come from the most families), families A and B (two of them), coach B,
   two of coach A's lesson times, an `ACTIVE` and a `PENDING` skater, coach A's code and a share code. Nothing personal
   is printed or saved: the results file holds row names and outcomes only.
@@ -89,20 +88,20 @@ deciding what the ADR should say. Note the row, then:
 
 ### 5. Record the result
 
-Commit the results file next to this runbook, update the Status line above, and add the outcome to ADR-021 decision 7
-and ADR-022 decision 9 if a row's answer changed.
+Commit the results file next to this runbook, update the Status line above, and update the rows below
+(and ADR-MASTER §16) if a row's answer changed.
 
 ---
 
 ## The rows
 
-**ADR-021 decision 7** (as coach A's `coach-tenant` session): 1a–1b own profile and partition allowed; 2a–2e coach B
+**Coach rows** (as coach A's `coach-tenant` session): 1a–1b own profile and partition allowed; 2a–2e coach B
 refused for every action; 3a–3b GSI3 locked to the coach; 4 a transaction across two coaches refused whole, 4v nothing
 of it written; 5 own item plus a `CODE#` claim allowed, each carrying `requestId` as the app writes it, 5b renaming the claim with
 `requestId` allowed, 5c a `CODE#` item with a profile field refused; 6a–6e `CLIENT#` writes, GSI1, GSI2, GSI4 and `Scan` refused;
 7a–7b a session without the `coachId` tag, or with an extra tag key, refused; 8 the gate role's own credentials refused.
 
-**ADR-022 decision 9** (as family A's `client-tenant` sessions): 1–2 own partition and GSI1 allowed, family B's
+**Family rows** (as family A's `client-tenant` sessions): 1–2 own partition and GSI1 allowed, family B's
 refused; 3 lesson times and the weekly schedule with allowlisted fields allowed; 4 `pendingLeave`, a seat's
 `studentName` or `clientId`, or no projection refused; 5 a `PENDING` session reads nothing of the coach, an `ACTIVE` one
 reads the profile's public fields but not `loginEmail`; 6 coach B refused; 7 a conditional write into coach A allowed,
@@ -120,7 +119,7 @@ family's own seats in full and nothing of family B's.
 session (waiting) allowed; i30-b the same through the first session refused.
 
 **Not a database row:** "a family session can't change another family's accepted seat" (Blocker 23). Writes into the
-coach's partition can't be limited by family (ADR-022 decision 8); that stays the code's link check, in ADR-013's
+coach's partition can't be limited by family; that stays the code's link check, in
 cross-tenant tests.
 
 ---
@@ -131,7 +130,7 @@ cross-tenant tests.
 
 **76 passed, 0 failed.** File: `gate-results-20261120-155510.txt` (results file, since removed; recoverable from git history).
 
-- Every ADR-021 and ADR-022 row holds against the deployed roles, including ADR-022's 2026-11-17 allowlist,
+- Every coach and family row holds against the deployed roles, including the family read allowlist of 2026-11-17,
   `BatchGetItem` (row 14) and the share-check (row 13).
 - **Row 15, as accepted:** 15 seat keys of coach A came back to family A, with skater IDs and no names.
 - **Row 9:** with `ALL_OLD` on failure the write is refused by IAM, as in 2026-10.

@@ -22,7 +22,7 @@ export function addEnvironment(app: App, given: EnvConfig): EnvStacks {
   const cfg = withAlarmsOverride(app, withWafOverride(app, given));
   const env = { account: cfg.account, region: cfg.region };
   const prefix = resourcePrefix(cfg);
-  // ADR-027 (I15): the owner's test mailbox is a deploy-time setting, never in the repo.
+  // I15: the owner's test mailbox is a deploy-time setting, never in the repo.
   const testMailbox = app.node.tryGetContext('testMailbox') as string | undefined;
   const identity = new IdentityStack(app, `${prefix}-identity`, { env, cfg, ...(testMailbox ? { testMailbox } : {}) });
   // I26: where pages go. Deploy-time settings, never in the repo.
@@ -79,7 +79,7 @@ function withAlarmsOverride(app: App, cfg: EnvConfig): EnvConfig {
   return { ...cfg, alarms: setting === 'on' };
 }
 
-/** cdk-nag's AWS Solutions rules run on every synth; a finding fails it (ADR-001 A4, ADR-032). */
+/** cdk-nag's AWS Solutions rules run on every synth; a finding fails it. */
 export function addSecurityChecks(app: App): void {
   Validations.of(app).addPlugins(new nag.AwsSolutionsChecks(app));
 }

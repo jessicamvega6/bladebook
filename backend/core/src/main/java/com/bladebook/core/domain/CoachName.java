@@ -1,6 +1,6 @@
 package com.bladebook.core.domain;
 
-/** What a coach code reveals about its coach: the name only (ADR-022 d7; A6, no rink or sport line). */
+/** What a coach code reveals about its coach: the name only (A6, no rink or sport line). */
 public record CoachName(String firstName, String lastName) {
 
     /** Initials for the avatar: photos are Phase 2 (A1). */

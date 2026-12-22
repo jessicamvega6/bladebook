@@ -2,10 +2,10 @@
 
 **Status:** Draft — 2026-11-16. **Rescoped 2026-12-16:** the coach's view moved to Minimum Viable Product (MVP)
 in Batch 36; this spec now covers only the family's view.
-**Sources:** ADR-MASTER §3 (Change batch, Cancellation line), §16, §18, §20, §24; ADR-006 decision 5 and
-Open; ADR-021; ADR-022; `FeatureDecriptions/cancelation.md` ("All cancelations will be tracked …");
-`docs/architecture.md` §5 data model (Cancellation batch, Cancelled lesson; access patterns 14 and 15)
-and §6.6; `README.md` gap G-29; `docs/glossary.md` (`CHANGE_BATCH.cancelledBy`)
+**Sources:** ADR-MASTER §3 (Change batch, Cancellation line), §16, §18, §20, §24;
+`FeatureDecriptions/cancelation.md` ("All cancelations will be tracked …"); `docs/architecture.md` §5 data model
+(Cancellation batch, Cancelled lesson; access patterns 14 and 15) and §6.6; `README.md` gap G-29;
+`docs/glossary.md` (`CHANGE_BATCH.cancelledBy`)
 **Depends on:** Minimum Viable Product (MVP) cancellation (family per-lesson cancel, coach cancel of a lesson, day or week,
 schedule-change cancellations, the hourly deadline sweep), which already writes every
 `CHANGEBATCH#` header and `CANCELLED#` line this spec reads
@@ -38,11 +38,11 @@ and one `CANCELLED#` line per cancelled seat, which say who cancelled and which 
 
 ## 1. The coach's view of cancellations — moved to MVP
 
-*Removed 2026-12-16.* The coach's view is MVP since Batch 36 (owner, 2026-12-06; ADR-015 amended):
+*Removed 2026-12-16.* The coach's view is MVP since Batch 36 (owner, 2026-12-06):
 the **Cancelled** tab on the coach's Lessons page lists every cancellation in its date range,
 whatever cancelled it, late ones marked *Cancelled late*, 50 to a page. Its nine scenarios
 (1.1–1.9) were dropped from this spec; see `FeatureDecriptions/Family Pay Buttons.md`, "Late
-cancellations", and ADR-015.
+cancellations".
 
 ## 2. The family's cancellation history
 
@@ -66,7 +66,7 @@ Settled 2026-10-12 by the owner: yes, in Phase 2"; ADR-MASTER §24)*
   `CANCELLED#` line whose `clientId` is the Chen family's
 - **When** Laura opens the family's cancellation history
 - **Then** Leo C.'s cancelled lesson is not listed
-*(source: ADR-022, a family is held to its own records at the database; ADR-MASTER §16, the
+*(source: a family is held to its own records at the database; ADR-MASTER §16, the
 `client-tenant` reads of a coach's partition are allowlisted and fail closed)*
 
 **2.4 The family's read is logged**
@@ -81,10 +81,10 @@ Settled 2026-10-12 by the owner: yes, in Phase 2"; ADR-MASTER §24)*
 
 - **The view reads the records MVP already writes.** One `CHANGEBATCH#` header per cancelling
   action and one `CANCELLED#` line per cancelled seat, whoever cancelled; a single-lesson cancel is
-  a batch of one. *(ADR-006 decision 5; `docs/architecture.md` §6.6)*
+  a batch of one. *(`docs/architecture.md` §6.6)*
 - **A coach reads only her own partition, and a family only what its allowlist and its own records
-  give it.** *(ADR-021; ADR-022; ADR-MASTER §16)*
-- **Every read that returns a name is logged, never the values.** *(ADR-012; ADR-MASTER §18)*
+  give it.** *(ADR-MASTER §16)*
+- **Every read that returns a name is logged, never the values.** *(ADR-MASTER §18)*
 - **Cancellation lines don't live forever.** Each non-chargeable `CANCELLED#` line gets `expiresAt`
   when written, from the cancellation window, and the header is kept no earlier than its latest
   line. *(ADR-MASTER §20)*
@@ -98,7 +98,7 @@ Settled 2026-10-12 by the owner: yes, in Phase 2"; ADR-MASTER §24)*
    (ADR-MASTER §16; §25, "The family read allowlist")
 2. **Where the view lives and what it says:** My bookings, Payments or its own page; labels and
    wording. Nothing is drawn yet; the coach's Cancelled tab (Batch 36) is the nearest model.
-   (G-29; ADR-006 Consequences)
+   (G-29)
 3. **Which lines are shown:** `SKIPPED` lines (`BOOKING_GONE`, `NO_LONGER_NEEDED`, `LESSON_PASSED`),
    lines still `PLANNED`, `REPRICED#` lines in the same batch, and ended invitations (`SEATEND#`).
 4. **What each entry shows beyond who and when:** the price, `noticeHours`, whether it was late,
@@ -107,13 +107,12 @@ Settled 2026-10-12 by the owner: yes, in Phase 2"; ADR-MASTER §24)*
    "What the Phase 2 fee is charged against")
 5. **How long cancellation records are kept**, and whether the history says older ones are archived
    and can be requested, as other history screens do. Deferred pending whether coaches need them
-   for tax. (ADR-006 Open, "Retention of cancellation records"; ADR-009 Open; `docs/architecture.md`
-   "Retention of cancellation records"; ADR-MASTER §20 legal review)
+   for tax. ("Retention of cancellation records"; `docs/architecture.md` "Retention of cancellation records"; ADR-MASTER §20 legal review)
 6. ~~**Can a coach clear her cancellation history?**~~ *Belongs to the coach's Cancelled tab (MVP,
-   Batch 36) now, not this spec.* (ADR-006 Open)
+   Batch 36) now, not this spec.*
 7. **Range and paging** for the family's view: a date range and 50 to a page, as on the coach's
    Cancelled tab, or newest first?
 8. **A family with several coaches:** is the family's history grouped by coach, and is a coach the
-   family is still waiting for left out (as `linkStatus` would require)? (ADR-025 d3)
+   family is still waiting for left out (as `linkStatus` would require)?
 9. **Shared lessons:** does the staying family see that the other family cancelled (a line with the
    other family's `clientId`), beyond the pending-leave question MVP already shows?

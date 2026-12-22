@@ -1,6 +1,6 @@
 /**
  * The rinkside Week tab (Batch 23, G-28; design: rinkside/screens-rink.js "Week: cancel lessons", presets week,
- * week-offline, week-lesson, week-day and week-all-confirm; ADR-MASTER section 10 "From the rinkside page"; ADR-009 d5a;
+ * week-offline, week-lesson, week-day and week-all-confirm; ADR-MASTER section 10 "From the rinkside page";
  * FeatureDecriptions/C_Rinkside Cancel Several Lessons.md).
  *
  * Three ways to cancel, and only three (owner, 2026-11-16): one lesson, a whole day, or the rest of the week. Lessons on

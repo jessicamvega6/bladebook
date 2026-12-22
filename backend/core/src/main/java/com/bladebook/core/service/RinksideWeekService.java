@@ -29,7 +29,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The rinkside page's Week tab (Batch 23, G-28; ADR-MASTER section 10 "From the rinkside page"; ADR-009 d5a;
+ * The rinkside page's Week tab (Batch 23, G-28; ADR-MASTER section 10 "From the rinkside page";
  * FeatureDecriptions/C_Rinkside Cancel Several Lessons.md): each day from today to Saturday, in the coach's time zone,
  * with the lessons that can still be cancelled, how many have started, and the open times.
  *

@@ -47,7 +47,7 @@ What happens to a ticket
   No reply within 48 hours: nothing changes, and the person has to send a new ticket.
   The owner marks each ticket closed with its outcome.
 
-Keeping tickets (owner, 2026-12-03; ADR-017)
+Keeping tickets (owner, 2026-12-03)
   A ticket has no expiry. Closed tickets stay in the table until the owner moves them by hand to the archive bucket
   in S3 Glacier Deep Archive (docs/runbooks/support-ticket-archive.md), which deletes them from the table.
   Open tickets are never moved.
@@ -100,7 +100,7 @@ asking to confirm and saying it's off, are SES templates too (`support-mfa-confi
 `support-ticket.sh` as support-admin. From `BladeBook Support <support@<email domain>>`, Reply-To the support mailbox,
 so the person's reply reaches the owner.
 
-Where the change log goes (owner, 2026-12-07): the central log bucket ADR-027 decision 4 plans in production's
+Where the change log goes (owner, 2026-12-07): the central log bucket planned in production's
 data-loading stack, built first; not a trail of each account's own.
 *Amended for dev (owner, 2026-12-08): dev gets a trail and log bucket of its own now, in dev's app stack, so
 support-admin can be used on dev before the production account exists. They are deleted when dev is torn down.
@@ -108,9 +108,9 @@ Production still writes to the central log bucket.*
 
 Open (owner):
   1. ~~What a coach gives on the form.~~ *Decided 2026-12-03, above.*
-  2. ~~How long a ticket is kept (ADR-017)~~ *Decided 2026-12-03: until moved by hand, above.* ~~The access-log
-     rule for reading one (ADR-012).~~ *Decided 2026-12-03: only the owner's support admin role handles tickets,
-     and every change it makes is logged with who made it (above; ADR-012 amended).*
+  2. ~~How long a ticket is kept~~ *Decided 2026-12-03: until moved by hand, above.* ~~The access-log
+     rule for reading one.~~ *Decided 2026-12-03: only the owner's support admin role handles tickets,
+     and every change it makes is logged with who made it (above).*
   3. The support mailbox's full address (owner decides later). This and two more (what the change log covers, and
      who may assume support-admin) are in docs/Open-Pending.md §1, to answer before Batch 28. It goes on the page and in the reply, so it's a deploy-time setting, not
      written in the repository (the repository is public).

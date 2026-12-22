@@ -10,7 +10,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** ADR-013: every public class in core/ has a test class named after it, in the same package. */
+/** Every public class in core/ has a test class named after it, in the same package. */
 class EveryPublicClassHasATestTest {
 
     @Test

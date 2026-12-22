@@ -1,4 +1,4 @@
-// BladeBook Support's operator role and its change log (Batch 28c; FeatureDecriptions/Support.md; ADR-012, amended
+// BladeBook Support's operator role and its change log (Batch 28c; FeatureDecriptions/Support.md
 // 2026-12-03). `<prefix>-support-admin` is the one role the support runbooks run as: it reads and closes tickets, reads
 // one account's records for the identity checks, turns two-step sign-in off and signs every session out, and moves
 // closed tickets to the archive. Nothing else.
@@ -8,7 +8,7 @@
 // sends as data events (Batch 37), and the account's write management events (Cognito's admin calls among them). Its reads aren't logged (owner, 2026-12-03).
 //
 // Where the trail writes: dev's own log bucket, in this stack, deleted with dev (owner, 2026-12-08). Production's goes
-// to the central log bucket in the data-loading stack (ADR-027 d4, d9), built once the production account exists; until
+// to the central log bucket in the data-loading stack, built once the production account exists; until
 // then production has neither the trail nor the role. The role is created after its trail (owner, 2026-12-07).
 //
 // Who may take it on: the owner's IAM Identity Center sign-in, named by its permission set, a deploy-time setting

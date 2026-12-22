@@ -35,7 +35,7 @@ import java.net.URI;
 import java.time.Clock;
 import java.util.UUID;
 
-/** Wires core/ into Spring. core/ itself has no Spring in it (ADR-001). */
+/** Wires core/ into Spring. core/ itself has no Spring in it. */
 @Configuration
 public class CoreConfig {
 
@@ -65,7 +65,7 @@ public class CoreConfig {
         return clients;
     }
 
-    /** USA Hockey's season check digit is a setting (ADR-029); off until both values are set. */
+    /** USA Hockey's season check digit is a setting; off until both values are set. */
     @Bean
     RegistrationNumbers registrationNumbers(@Value("${bladebook.usa-hockey.check-digit-position:}") String position,
                                             @Value("${bladebook.usa-hockey.check-digit:}") String digit) {

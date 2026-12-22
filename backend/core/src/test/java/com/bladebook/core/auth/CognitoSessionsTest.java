@@ -23,7 +23,7 @@ import java.util.logging.Logger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** GetUser's answers, mapped to a session's state (ADR-023, amended 2026-11-25). */
+/** GetUser's answers, mapped to a session's state. */
 class CognitoSessionsTest {
 
     /** A Cognito client whose GetUser answers with {@code answer}: a response, or a thrown exception. */

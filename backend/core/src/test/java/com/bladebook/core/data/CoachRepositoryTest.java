@@ -256,7 +256,7 @@ class CoachRepositoryTest {
         assertThat(codeItem("CCCC-DDDD")).isEmpty();
     }
 
-    // ---- business email (ADR-016, amended 2026-11-12) ----
+    // ---- business email ----
 
     private static final java.time.Instant NOW = java.time.Instant.parse("2026-11-16T14:00:00Z");
     private static final String HASH = com.bladebook.core.domain.LinkToken.hash("token-one");

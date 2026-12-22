@@ -1,7 +1,7 @@
 /**
  * The family website's Log in and Forgot password (designs: client login, forgot-password, forgot-password-code;
  * FeatureDecriptions/C_Client Log In.md, C_Client Forgot Password.md). BladeBook's own forms, talking to Cognito from
- * the browser (ADR-023 d11): the password and code go to Cognito only, never to api-client.
+ * the browser: the password and code go to Cognito only, never to api-client.
  *
  * A family changes its password through "Forgot/change password"; the family Profile has no Change password (I32).
  */

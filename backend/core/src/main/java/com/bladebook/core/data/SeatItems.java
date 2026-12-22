@@ -11,7 +11,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * A seat as DynamoDB attributes (ADR-031 decision 2): {@code COACH#<coachId> / SEAT#<date>#<startTime>#<studentId>},
+ * A seat as DynamoDB attributes: {@code COACH#<coachId> / SEAT#<date>#<startTime>#<studentId>},
  * with GSI1 by client ({@code GSI1PK = CLIENT#<clientId>}, {@code GSI1SK = SEAT#<date>#<startTime>}) for the
  * family's own seats. A new seat is {@code paymentStatus = UNPAID} (Batch 8). Batch 13 adds GSI2, by local date, for
  * the 7am job ({@code GSI2PK = DATE#<date>}, {@code GSI2SK = COACH#<coachId>#<startTime>}, on every {@code BOOKED},

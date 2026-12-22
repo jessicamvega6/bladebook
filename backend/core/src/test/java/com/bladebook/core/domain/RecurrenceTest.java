@@ -10,7 +10,7 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Changing a repeating booking only takes lessons away (ADR-MASTER section 10, "By the family"; ADR-009 d4b). */
+/** Changing a repeating booking only takes lessons away (ADR-MASTER section 10, "By the family"). */
 class RecurrenceTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, 11, 18); // a Wednesday

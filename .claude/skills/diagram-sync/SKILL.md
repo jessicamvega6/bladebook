@@ -1,12 +1,13 @@
 ---
 name: diagram-sync
-description: Sync every BladeBook diagram with the current design — the Mermaid diagrams in architecture.md and the ADRs, the rendered architecture-diagrams page, the C4 map, and the student-erasure SVG pages. Finds stale boxes, arrows, attributes and participants, cross-diagram disagreements, flows no diagram shows yet, and diagrams that fail to render; shows each proposed change as a before/after picture in a private review artifact; applies only what the owner approves; then rebuilds and republishes. Use whenever the owner runs /diagram-sync, asks whether the diagrams are current, "update the diagrams", "is the C4 map right?", or after an ADR or decision changes something a diagram shows. doc-audit hands all diagram work to this skill.
+description: Sync every BladeBook diagram with the current design — the Mermaid diagrams in architecture.md, the rendered architecture-diagrams page, the C4 map, and the student-erasure SVG pages. Finds stale boxes, arrows, attributes and participants, cross-diagram disagreements, flows no diagram shows yet, and diagrams that fail to render; shows each proposed change as a before/after picture in a private review artifact; applies only what the owner approves; then rebuilds and republishes. Use whenever the owner runs /diagram-sync, asks whether the diagrams are current, "update the diagrams", "is the C4 map right?", or after a decision changes something a diagram shows. doc-audit hands all diagram work to this skill.
 ---
 
 # diagram-sync
 
-BladeBook's diagrams restate decisions that live in prose: the ADRs in `docs/adr/` and the text
-of `docs/architecture.md`. When a decision changes, the prose usually gets updated and the
+BladeBook's diagrams restate decisions that live in prose: `docs/adr/ADR-MASTER.md` and the text
+of `docs/architecture.md`. The individual ADRs are retired to `docs/adr/retired/` (owner,
+2026-12-21): frozen, never synced, and diagrams don't cite them. When a decision changes, the prose usually gets updated and the
 diagrams don't. This skill finds those gaps and fixes them **only with the owner's explicit
 approval, given after seeing each change as a picture**.
 
@@ -20,13 +21,13 @@ names. Never commit; the owner commits, or asks for a commit, themselves.
 
 | # | Diagram | Source | Kind | Checked against |
 |---|---------|--------|------|-----------------|
-| D1 | System diagrams | `docs/architecture.md` Mermaid `flowchart` blocks: §3 (overview), §3.1 (the event consumers, one by one), §7 *Lower environments* (production and dev accounts) | hand-written | ADRs, §3 and §7 text, event catalog |
-| D2 | Data model (§4) | `docs/architecture.md` Mermaid `erDiagram` | hand-written | §4/§5 text, ADR item types and attributes |
-| D3 | Sequence diagrams | `docs/architecture.md` Mermaid `sequenceDiagram` blocks (§6.1–§6.11 plus two in §7, 14 today) | hand-written | the ADR that defines each flow, event catalog |
-| D4 | ADR diagrams | Mermaid blocks inside `docs/adr/*.md` (today: one in ADR-006, two in ADR-031) | hand-written | later ADRs that amend that ADR |
+| D1 | System diagrams | `docs/architecture.md` Mermaid `flowchart` blocks: §3 (overview), §3.1 (the event consumers, one by one), §7 *Lower environments* (production and dev accounts) | hand-written | ADR-MASTER, §3 and §7 text, event catalog |
+| D2 | Data model (§4) | `docs/architecture.md` Mermaid `erDiagram` | hand-written | §4/§5 text, ADR-MASTER item types and attributes |
+| D3 | Sequence diagrams | `docs/architecture.md` Mermaid `sequenceDiagram` blocks (§6.1–§6.11 plus two in §7, 14 today) | hand-written | the ADR-MASTER section that defines each flow, event catalog |
+| D4 | *(retired)* | The Mermaid blocks inside `docs/adr/retired/*.md` are frozen with their ADRs: not checked or edited | — | — |
 | D5 | Rendered diagrams page | `design/architecture-diagrams/` — `index.html` plus one `diagrams/<slug>.mmd` per diagram | **generated** by `python3 design/render-diagrams.py` from D1–D3 — never edit by hand | its source |
 | D6 | C4 map | `design/c4-map.html` — data in the `Q`, `E`, `FOUNDATION`, `SETTLED`, `VIEWS` objects | hand-written; published | see *C4 map checks* below |
-| D7 | Student-erasure options | `docs/deletion/erasure-by-token.html`, `docs/deletion/erasure-by-constant.html` (inline SVG) | hand-written | `architecture.md` §7 and any ADR on student deletion |
+| D7 | Student-erasure options | `docs/deletion/erasure-by-token.html`, `docs/deletion/erasure-by-constant.html` (inline SVG) | hand-written | `architecture.md` §7 and ADR-MASTER's student-deletion section |
 
 Published artifacts kept in sync:
 - **C4 Map** — https://claude.ai/artifact/NwTPtAWeFF63c4k4obdMhq (from D6)
@@ -60,7 +61,7 @@ the known set (the owner approves edits to this file too).
 ### 1. Find what changed
 
 - `git status`, `git diff --stat`, `git log --oneline -10`.
-- The newest ADRs and any `Amended — <date>` / `Note — <date>` lines since the last commit.
+- Recent changes to `docs/adr/ADR-MASTER.md` and `docs/architecture.md`.
 - Anything the owner names in the request.
 
 Map each change to the diagrams it could affect (a new Lambda function → D1, D3, D6; a new item
@@ -73,33 +74,33 @@ Run these in parallel with read-only helpers (`Explore`, or `general-purpose` to
 edit). Give each the scope from step 1. Each returns findings only: diagram ID, file and line,
 the stale element quoted, why it's stale, and the source that proves it (file:line).
 
-**Agent A — stale content (D1–D4, D7)**
-- Every node, edge, participant, message, entity and attribute matches the current ADRs and
-  `architecture.md` text. Look for retired pieces still drawn (e.g. `api-checkin`, ADR-023;
-  "staging", ADR-027; Phase 2 features drawn as MVP), and current pieces missing (every Lambda
+**Agent A — stale content (D1–D3, D7)**
+- Every node, edge, participant, message, entity and attribute matches ADR-MASTER and the
+  `architecture.md` text. Look for retired pieces still drawn (e.g. `api-checkin`,
+  "staging", Phase 2 features drawn as MVP), and current pieces missing (every Lambda
   function, consumer, EventBridge rule and schedule, every item type and attribute).
 - Labels: event names, function names, and times (e.g. the 7:00am and 9:00pm schedulers) match
-  the event catalog and ADRs exactly.
-- D7: the zones, record keys and fields match what §7 and the deletion ADR say, and the page
+  the event catalog and ADR-MASTER exactly. Labels don't cite retired ADRs (`ADR-0NN`).
+- D7: the zones, record keys and fields match what §7 and ADR-MASTER say, and the page
   correctly says which option was chosen (or that neither has been chosen yet).
 
 **Agent B — C4 map (D6)**
-- **Questions (`Q`)**: every open item matches a live item in `Open-Pending.md`, `Items to ask Kim About.md` or an ADR *Open* section. Anything since settled
+- **Questions (`Q`)**: every open item matches a live item in `Open-Pending.md`, `Items to ask Kim About.md` or an open item in ADR-MASTER. Anything since settled
   or moved to Phase 2 leaves `Q` and every `refs` list, and gains a line in `SETTLED`. New open
   items that block a part are added.
-- **Boxes (`E`, `VIEWS`)**: containers and components match `architecture.md` §3 and the ADRs:
+- **Boxes (`E`, `VIEWS`)**: containers and components match `architecture.md` §3 and ADR-MASTER:
   every Lambda function and consumer, nothing retired, no description contradicting a later
   decision.
 - **`FOUNDATION`** matches `Open-Pending.md` §1 (*Blocking — settle before the code it touches*), and the *Design status as of* line
-  names the newest ADR and today's date.
+  names today's date and its sources (`architecture.md`, ADR-MASTER, Open-Pending, the Kim list).
 
 **Agent C — consistency and gaps (all diagrams)**
 - **Cross-diagram consistency**: the same component has the same name everywhere; D1, D3 and the
   C4 `E` boxes list the same functions; D2 and the C4 data boxes list the same item types;
-  function and item-type counts agree with each other and with `architecture.md`, ADR-001's
-  amendments and the glossary.
-- **Missing diagrams**: flows an ADR describes step by step that no sequence diagram shows (new
-  events, schedulers, multi-step client/coach flows), and data relationships the ADRs add that
+  function and item-type counts agree with each other and with `architecture.md`, ADR-MASTER §2
+  and the glossary.
+- **Missing diagrams**: flows ADR-MASTER describes step by step that no sequence diagram shows (new
+  events, schedulers, multi-step client/coach flows), and data relationships ADR-MASTER adds that
   D2 lacks. Suggest where each would go (which section of `architecture.md`) and what it would
   show. Don't draft it yet.
 - **Discovery**: run the scan in *Discovery* above and return new finds.
@@ -122,8 +123,7 @@ the stale element quoted, why it's stale, and the source that proves it (file:li
 ### 4. Verify before reporting
 
 Helpers over-report. Open every cited line yourself and confirm. Drop anything that is:
-- **historical on purpose**: a diagram inside a dated amendment, a superseded ADR's original
-  diagram already followed by an amended version, the `SETTLED` list, or D7's description of the
+- **historical on purpose**: anything in `docs/adr/retired/`, the `SETTLED` list, or D7's description of the
   option that wasn't chosen;
 - already fixed, or taste rather than a contradiction. Layout nitpicks only count if they hurt
   readability.
@@ -156,14 +156,14 @@ report.
 Review page: <artifact link>
 
 ### Proposed changes (see the matching number on the review page)
-1. D1 `docs/architecture.md:66` — §3 flowchart still draws `api-checkin` (retired, ADR-023).
+1. D1 `docs/architecture.md:66` — §3 flowchart still draws `api-checkin` (retired).
    → remove node and its 2 edges.
-2. D6 `design/c4-map.html` — `Q.B14` settled in ADR-028 → move to `SETTLED`, drop from refs on
+2. D6 `design/c4-map.html` — `Q.B14` settled (ADR-MASTER §21) → move to `SETTLED`, drop from refs on
    `E.api`, `E.db`.
 ...
 
 ### Needs your decision
-7. Missing diagram — ADR-026's lesson-sharing flow has no sequence diagram. Draft on the review
+7. Missing diagram — the lesson-sharing flow (ADR-MASTER §8) has no sequence diagram. Draft on the review
    page (§7). Options: (a) add to architecture.md §6 as drafted (b) skip. Recommend (a) because ...
 
 ### Rebuild and publish (happen only if you approve them)
@@ -196,9 +196,6 @@ End with: *Look over the review page, then reply with the numbers to apply (e.g.
 - Apply exactly the approved numbers. If an approval is ambiguous, ask.
 - **Diagrams in `architecture.md`**: edit the Mermaid block in place, and update *Last updated*
   if the doc uses it.
-- **ADR diagrams**: edit the Mermaid block in place **and** add a dated note directly under it:
-  `*Amended <date>: diagram updated to <what changed> (<source ADR>).*` Never delete the note
-  trail.
 - **C4 map**: edit the data objects, update the *Design status as of* line, then confirm every
   `refs` id still exists in `Q`.
 - **Erasure SVGs**: edit the SVG and any matching caption text together.

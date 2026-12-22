@@ -1,4 +1,4 @@
-# Mutation testing (PIT) on backend/core only — ADR-013 decision 3, run by CI per ADR-032.
+# Mutation testing (PIT) on backend/core only, run by CI.
 #
 # Runs on all of core, nightly and by hand only (owner, 2026-11-16): not on pull requests or pushes to main,
 # so a pull request never waits on it or fails because of it. A run fails below the threshold in

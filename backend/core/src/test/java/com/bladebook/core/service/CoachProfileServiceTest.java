@@ -32,7 +32,7 @@ import java.util.function.Supplier;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The business-details step, Profile → Details and Payments, and the coach code (ADR-016). */
+/** The business-details step, Profile → Details and Payments, and the coach code. */
 class CoachProfileServiceTest {
 
     private static final String LOGIN = "dana.whitfield@gmail.com";
@@ -295,7 +295,7 @@ class CoachProfileServiceTest {
         assertThat(service.rotateCode(ctx).coachCode()).isEqualTo(fresh);
     }
 
-    // ---- business email (ADR-016, amended 2026-11-12; architecture.md section 6.13) ----
+    // ---- business email (architecture.md section 6.13) ----
 
     @Test
     void signingUpWithADifferentEmailSendsItsConfirmationLink() {

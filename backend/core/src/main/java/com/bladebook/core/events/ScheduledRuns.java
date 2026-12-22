@@ -246,7 +246,7 @@ public final class ScheduledRuns {
      * job fails, an email it didn't get accepted included, so Lambda retries it (or, for a job with a queue, puts it there).
      */
     public Outcome run(String json, String lambdaRequestId) {
-        RequestIds.begin(RequestIds.forJob(function, lambdaRequestId)); // ADR-010 d8, Batch 32b
+        RequestIds.begin(RequestIds.forJob(function, lambdaRequestId)); // Batch 32b
         try {
             Outcome outcome = run(json);
             // Counts only (ADR-MASTER section 18). The completion metric is its own line, written by the handler.

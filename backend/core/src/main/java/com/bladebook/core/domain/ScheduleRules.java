@@ -15,7 +15,7 @@ import java.util.Set;
 import java.util.TreeMap;
 
 /**
- * The weekly editor's rules (ADR-008 decisions 2a, 3, 4, 5 and 8; ADR-MASTER section 6): block
+ * The weekly editor's rules (ADR-MASTER section 6): block
  * templates become the stored per-day blocks, the stored blocks become templates again for editing, and
  * {@link #problems} says what stops a save. Shared with {@code web/src/shared/logic/schedule.ts}; both
  * pass {@code schedule-cases.json}, messages included.
@@ -27,11 +27,9 @@ import java.util.TreeMap;
  */
 public final class ScheduleRules {
 
-    /** ADR-008 decision 5. */
     public static final List<Integer> LESSON_LENGTHS = List.of(30, 45, 60, 90, 120);
-    /** The most skaters per lesson a coach may choose, held as a setting (ADR-026 decision 1). */
+    /** The most skaters per lesson a coach may choose, held as a setting. */
     public static final int MAX_SKATERS = 2;
-    /** ADR-008 decision 2a. */
     public static final int MAX_NAME = 40;
     /** Prices are under $10,000 (settled in Batch 2). */
     public static final int MAX_PRICE_MINOR = 999_999;
@@ -218,7 +216,7 @@ public final class ScheduleRules {
         return out;
     }
 
-    /** One above the highest {@code seq}: numbers are never renumbered (ADR-008 decision 2a). */
+    /** One above the highest {@code seq}: numbers are never renumbered. */
     public static int nextSeq(List<BlockTemplate> templates) {
         return templates.stream().mapToInt(BlockTemplate::seq).max().orElse(0) + 1;
     }
