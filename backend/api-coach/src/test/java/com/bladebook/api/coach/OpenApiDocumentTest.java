@@ -57,17 +57,17 @@ class OpenApiDocumentTest {
 
     static final String DESCRIPTION = """
             BladeBook's coach API (api-coach), used by the coach website and its rinkside page. Generated from the code \
-            by a test and committed (ADR-013); don't edit it by hand.
+            by a test and committed; don't edit it by hand.
 
             **Signing in.** Every route needs both parts of the Cognito sign-in unless it says otherwise: the ID token \
-            as a bearer token and the access token in `X-BladeBook-Access` (ADR-023). The ID token must carry the \
+            as a bearer token and the access token in `X-BladeBook-Access`. The ID token must carry the \
             `Coach` group and the coach website's app client.
 
             **Errors.** Each route lists only its success response. Every error has the same body: \
             `{"error": "<CODE>", "message": "<text for the person>"}`. A token that isn't a coach's is **403**. A \
             **401** with `SIGN_IN_AGAIN` means the password was entered more than 60 minutes ago (4 hours on \
             `/api/coach/rinkside/…`) or the session has been signed out; `SIGN_IN_TO_SAVE` means a schedule save needs \
-            the password entered in the last 15 minutes (ADR-023 d4, d6). A rejected request is **400** and a clash \
+            the password entered in the last 15 minutes. A rejected request is **400** and a clash \
             with the stored state **409**, each with its code.
             """;
 
@@ -84,7 +84,7 @@ class OpenApiDocumentTest {
             return new OpenAPI()
                     .info(new Info().title("BladeBook api-coach").version("mvp").description(DESCRIPTION))
                     .servers(List.of(new Server().url("https://app.bladebook.org")
-                            .description("The coach website's host; CloudFront sends /api/* to the API (ADR-019)")))
+                            .description("The coach website's host; CloudFront sends /api/* to the API")))
                     .components(new Components()
                             .addSecuritySchemes("idToken", new SecurityScheme().type(SecurityScheme.Type.HTTP)
                                     .scheme("bearer").bearerFormat("JWT").description("The Cognito ID token"))
@@ -154,7 +154,7 @@ class OpenApiDocumentTest {
                 && committedLines[line].equals(generatedLines[line])) {
             line++;
         }
-        return "docs/api/api-coach.openapi.yaml doesn't match the code (ADR-013). First difference at line " + (line + 1)
+        return "docs/api/api-coach.openapi.yaml doesn't match the code. First difference at line " + (line + 1)
                 + ":\n  committed: " + (line < committedLines.length ? committedLines[line] : "<end of file>")
                 + "\n  generated: " + (line < generatedLines.length ? generatedLines[line] : "<end of file>")
                 + "\nUpdate it from backend/ with: ./mvnw verify -Dopenapi.update=true"
