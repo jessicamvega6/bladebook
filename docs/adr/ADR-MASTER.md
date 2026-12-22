@@ -59,7 +59,7 @@ is one skater's place in a lesson time. Acronyms are defined in [glossary.md](..
 | API functions | **Spring Boot 4** through `aws-serverless-java-container` 3.x. Two functions, `api-coach` and `api-client`, split on the trust boundary (coach versus family). |
 | Event and scheduled functions | Plain `RequestHandler` classes, no framework, all in one `consumers.jar` with one handler entry point per function. |
 | Domain code | `backend/core/` is **framework-free**: plain Java and AWS SDK v2, no Spring annotations below the controller layer. |
-| API | API Gateway **REST API** with the built-in **Cognito authorizer** on every protected route. Cross-origin resource sharing (CORS) set for the sites' domain. |
+| API | API Gateway **REST API** with the built-in **Cognito authorizer** on every protected route. No cross-origin resource sharing (CORS): the API is served from the sites' own host, under `/api/*` (§17). |
 | Data | One DynamoDB table, on-demand. |
 | Sign-in | One Cognito user pool. Groups `Coach` and `Client`. |
 | Events | DynamoDB Streams → EventBridge Pipe → custom EventBridge bus; EventBridge Scheduler for timed jobs. |

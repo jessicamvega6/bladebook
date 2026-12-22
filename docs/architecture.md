@@ -2697,21 +2697,41 @@ Because a coach's roster can mix both, the safe default is to treat a student as
 - The storage guardrails above — they cost nothing extra to apply uniformly and avoid a per-record compliance branch.
 
 ### Edge
-- **WAF, in MVP**: one web ACL attached to the REST API's stage and to the Cognito
-  user pool — AWS managed core rules (SQL injection (SQLi) and cross-site scripting (XSS)), known bad inputs and Internet Protocol (IP) address reputation, an
-  overall rate rule and a tighter one on the unauthenticated routes (sign-up, coach-code
-  lookup, `/health`). Because it sits on the API itself, every request passes through it whatever address
-  it was sent to. Limits per address per 5 minutes: **1,000** overall, **20** for client
-  sign-up, the coach-code lookup, the share-code lookup and the share-check (one rule), **10** for Cognito sign-up and sign-in; `/health` has its own limit, number Open. **In production every
-  rule counts, not blocks, for the first two weeks after launch**, then blocks. The WAF is a
-  pair of settings per environment (`wafEnabled`, `wafMode`). **Dev starts with it off**;
-  turning it on in block mode and re-running the Playwright flows is one of the last checks
-  before the initial launch. **WAF logs** (`wafLogging`) record only requests a
-  rule matched, with the sign-in token redacted, kept 30 days pending the legal review; on in
-  production from launch, and in dev whenever its WAF is on. The browser calls the API on its
-  own domain, so API Gateway allows cross-origin resource sharing (CORS) from the site's domain.
-  The JWT and the WAF do different jobs: the token decides who may call a route; the WAF
-  stops floods and attack patterns, including on routes with no token.
+- **WAF (Web Application Firewall), in MVP**: one web access control list (ACL) attached to the
+  REST API's stage and to the Cognito user pool. CloudFront has no ACL of its own: it serves both
+  sites and the API under `/api/*`, from the same host, so the API needs no cross-origin resource
+  sharing (CORS).
+  - **Only CloudFront reaches the API.** CloudFront adds a secret origin header (kept in Secrets
+    Manager), and the firewall's first rule refuses any API request without it.
+  - **Rate rules count by the visitor's address**, which a CloudFront Function on `/api/*` writes
+    into a BladeBook header, overwriting any value sent. Cognito's requests count by their own
+    source address. Limits per address:
+
+    | Rule | Limit |
+    |---|---|
+    | Every request (separate counters for the API and for Cognito) | **1,000** per 5 minutes |
+    | Client sign-up, the coach-code lookup, the share-code lookup and `/share-check` | **20** per 5 minutes |
+    | Cognito sign-up and sign-in | **10** per 5 minutes |
+    | `/health` | **100** per 5 minutes |
+    | BladeBook Support's form (both APIs) | **10** per 10 minutes, its own counter |
+
+  - **AWS managed rules**: the core rule set (SQL injection (SQLi), cross-site scripting (XSS)) and
+    known bad inputs, on everything; the Internet Protocol (IP) address reputation list on Cognito
+    only, because the API's requests arrive from CloudFront's addresses.
+  - **Both sites allow visitors from the United States only** (the 50 states and DC), by a
+    CloudFront Function on every request: a plain-language page on the site paths, a short JSON
+    error on `/api/*`. Cognito has no country rule for now, so sign-up and sign-in can be reached
+    from abroad, under Cognito's rate rules.
+  - **In production every rule counts, not blocks, for the first two weeks after launch**, then
+    blocks. The firewall is a pair of settings per environment (`wafEnabled`, `wafMode`);
+    production's is never off. **Dev starts with it off**; turning it on in block mode and
+    re-running the Playwright flows is one of the last checks before the initial launch and
+    before releases that change the API's routes or request shapes.
+  - **Logs** (`wafLogging`) record only requests a rule matched, with the `Authorization` header
+    redacted, kept 30 days pending the legal review; on in production from launch, and in dev
+    whenever its firewall is on.
+  - The JSON Web Token (JWT) and the firewall do different jobs: the token decides who may call a
+    route; the firewall stops floods and attack patterns, including on routes with no token.
 - API Gateway **throttling** to cap abuse and cost.
 
 ---
