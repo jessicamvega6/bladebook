@@ -35,7 +35,7 @@ The support form (two-step sign-in only)
   The coach website and the rinkside page show the coach questions; the family website shows the family ones.
   Sending it always shows the same message, whether or not the email has an account, so the form can't be used to
     learn which emails are registered. The message also says to expect an email from BladeBook support
-    (bladebook+support, the support mailbox) with further instructions.
+    (the support mailbox) with further instructions.
 
 What happens to a ticket
   Saved in the table and emailed to the owner. Only the owner's support-admin role handles it (see "Who can handle
@@ -96,7 +96,7 @@ ticket's full details, sent only to the support mailbox.
 
 The emails to the account (Batch 37): the two emails the runbook sends the account's login email,
 asking to confirm and saying it's off, are SES templates too (`support-mfa-confirm`, `support-mfa-turned-off`), sent by
-`support-ticket.sh` as support-admin. From `BladeBook Support <support@<email domain>>`, Reply-To the support mailbox,
+`support-ticket.sh` as support-admin. From `BladeBook Support`, Reply-To the support mailbox,
 so the person's reply reaches the owner.
 
 Where the change log goes: production writes to the central log bucket planned in production's data-loading

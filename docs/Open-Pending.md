@@ -25,6 +25,11 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
   - the owner's approval required before every production deploy;
   - `main` protected, with two-factor authentication on the account.
 
+- **To-do (next infrastructure batch): stop a login email being changed through Cognito.** The user
+  pool lets `email` change (`infra/lib/identity-stack.ts`), and neither app client limits which
+  attributes it can write, so a signed-in account could change its email with its own token. Limit
+  both app clients' write attributes so `email` isn't one of them. (ADR-MASTER §15)
+
 - **Pending decision: Who sends the SMS opt-in confirmation?** The opt-in confirmation is required (ADR-MASTER §13),
   but no function holds `sns:Publish` where it happens. Suggested: a stream consumer on
   `smsOptIn` changing from false to true. All SMS to clients is Phase 2 (§7), so this blocks

@@ -360,7 +360,7 @@ archiver reads them.
 | `displayPhoneToClients`, `displayEmailToClients` | Off by default |
 | `smsCancellationAlerts` | Set on the profile only; false until the coach turns it on. When the opt-in confirmation goes, and its wording: `FeatureDecriptions/SMS Messages.md` and `FeatureDecriptions/C_Coach Profile.md`, "Visibility & texts" (SMS not built yet). |
 | `latePaymentFeeOn`, `latePaymentFeeMinor`, `latePaymentFeeDays` | The late-payment fee's switch, amount (minor units, in the coach's `currency`) and days after the lesson ends (product: `FeatureDecriptions/Late-Payment Fee.md`; not built yet) |
-| `bookingBlockOn`, `bookingBlockDays`, `bookingBlockAcknowledgedAt` | The booking block's switch (on by default) and days, and when the coach acknowledged what cancelling a shared lesson costs them (product: `FeatureDecriptions/Prevent Booking.md` d47; not built yet). **Save rule** (`api-coach`): with both the fee and the block on, the two days must match; an amount or days of 0 or missing is refused; a switched-off setting stores no amount or days. **Turning the block on** (sign-up with it on, or a save that switches it from off to on) must carry `bookingBlockAcknowledged: true`, or the save is refused (400); `api-coach` then stamps `bookingBlockAcknowledgedAt` with the server's time, never a time the request sends. Switching the block off removes `bookingBlockAcknowledgedAt`, so turning it back on needs the acknowledgement again. A save that leaves the block on keeps the stamp and needs no flag |
+| `bookingBlockOn`, `bookingBlockDays`, `bookingBlockAcknowledgedAt` | The booking block's switch and days, and when the coach acknowledged what cancelling a shared lesson costs them (product: `FeatureDecriptions/Prevent Booking.md` d47; not built yet). **Save rule** (`api-coach`) enforces the settings rules in `Prevent Booking.md` (decisions 22–26) and `Coach Sign Up`; a switched-off setting stores no amount or days. **Turning the block on** (sign-up with it on, or a save that switches it from off to on) must carry `bookingBlockAcknowledged: true`, or the save is refused (400); `api-coach` then stamps `bookingBlockAcknowledgedAt` with the server's time, never a time the request sends. Switching the block off removes `bookingBlockAcknowledgedAt`. A save that leaves the block on keeps the stamp and needs no flag |
 | `morningEmailSentOn` | Guard for the morning email (§13) |
 | `themeId` | Harbor only in MVP |
 
@@ -810,8 +810,8 @@ Either family, the same rules. One transaction per date.
   the **lesson time** records a **`pendingLeave`** (`leaveId`, `leftStudentId`, `leftAt`,
   `stayingStudentId`, `answerBy`) for the staying family's question.
 - **Late** (inside the notice period, or a no-show): the leaver's line records their share of the
-  lesson price, unpaid until the coach marks it paid or waives it (§12). The staying skater keeps their share and
-  isn't asked.
+  lesson price, unpaid until the coach marks it paid or waives it (§12). No question is written for the
+  staying family (their side: `cancelation.md`).
 
 **The staying family's answer.** When `answerBy` falls, what each choice means and what the family is told:
 `FeatureDecriptions/cancelation.md` and `FeatureDecriptions/Schedule lesson split`. The lesson is already private
@@ -1044,9 +1044,9 @@ and confirmations, and their wording are product: `FeatureDecriptions/Coach App`
   and one `CANCELLED#` line per seat, **`cancelledBy = UNPAID_BALANCE`**, **`batchSource = UNPAID_BALANCE`**. Such
   lines are **never chargeable**. It writes nothing to the family's `RECURRENCE#` headers, since only the family's
   side touches them; every date of a series is booked when it's made, so cancelling every future seat ends it.
-  The family gets one "Lessons cancelled for an unpaid balance" email (§13); the coach is sent nothing. In a
-  shared lesson the blocked family's seat goes as an ordinary leave (§8), except that inside the notice period its
-  line is not chargeable either: the staying skater keeps their share and no one is charged the leaver's.
+  The family gets one "Lessons cancelled for an unpaid balance" email (§13). In a
+  shared lesson the blocked family's seat goes as an ordinary leave (§8), except that inside the notice period no
+  chargeable line is written (who pays what: `Prevent Booking.md` decision 45).
 
 ---
 
@@ -1131,8 +1131,8 @@ happens (§18).
 - **Payment is per seat.** A shared lesson's families pay and are marked separately.
 - **What a line owes** (a seat, or a chargeable `CANCELLED#` line) is its share, worked out from the lesson
   time (§8; a chargeable line keeps the share it was cancelled at), plus, once added, `latePaymentFeeMinor` unless
-  `latePaymentFeeWaivedAt` is set (the fee not built yet). In MVP every skater pays the schedule's price — no
-  personal prices. Every reader that shows an amount (Payments, the family's Pay page, the weekly unpaid reminder,
+  `latePaymentFeeWaivedAt` is set (the fee not built yet). No per-skater price is stored in MVP
+  (personal prices are Phase 2: `Lesson Pricing.md`). Every reader that shows an amount (Payments, the family's Pay page, the weekly unpaid reminder,
   the financial page) works it out the same way, through one shared `core/` function.
 - **The late-payment fee** (not built yet; its rules: `FeatureDecriptions/Late-Payment Fee.md`) is added once
   to an owed line (`CHECKED_IN` or `NO_SHOW` seat, or chargeable `CANCELLED#` line) still `UNPAID` the coach's
@@ -1168,10 +1168,9 @@ happens (§18).
 ### No-shows and late cancellations
 
 - **A no-show keeps its seat**, `UNPAID`, until the coach marks it paid or waived.
-- **The missed-lesson fee is 0 in MVP.** A line is chargeable when `cancelledBy = CLIENT` and
-  `noticeHours < requiredNoticeHours`, or for a no-show, at the skater's seat price (their share in a shared
-  lesson), at the coach's discretion; `missedLessonFeeMinor` isn't used. A staying family's *Cancel, no charge*
-  is never charged.
+- **A line is chargeable** when `cancelledBy = CLIENT` and `noticeHours < requiredNoticeHours`, or for a no-show;
+  `missedLessonFeeMinor` isn't used. A staying family's *Cancel, no charge* writes no chargeable line. What is
+  charged, and how much: `Late-Payment Fee.md` (*Related, already decided*) and `cancelation.md`.
 - A chargeable cancellation line is written `UNPAID`, with its GSI3 keys, and is marked paid or waived like a
   seat. What the family and the coach are told, and where cancellations are listed:
   `FeatureDecriptions/cancelation.md`.
@@ -1185,7 +1184,7 @@ happens (§18).
 
 - `sched-unpaid-reminder` runs **weekly, Monday morning** in the launch timezone.
 - It scans GSI3 for **past** seats still `UNPAID` and older than a **threshold held in Parameter
-  Store**, set to **7 days**. **No threshold set means it sends nothing.**
+  Store** (its value: `Email templates Needed:`, *Unpaid lessons*). **No threshold set means it sends nothing.**
 - **One email per coach**, to the **login email**. Which lessons it lists, how often, and its wording:
   `FeatureDecriptions/Email templates Needed:`, "Unpaid lessons". Each listed seat is stamped
   **`settleReminderSentOn`** with that Monday's date, so a re-run for the same Monday doesn't list it twice.
@@ -1253,8 +1252,8 @@ ADR-018, ADR-021, ADR-023, ADR-026, ADR-031 d14, ADR-033, ADR-035 d3, d4a.*
 | Message | To | When | Rule |
 |---|---|---|---|
 | Booking confirmation | Family | A booking request's marker (one email for the request's seats; a series is one line: start, how often, end date) | Guard `confirmationSent` on each seat |
-| Day-of reminder | Family | ~7:00am | **One per family per coach per day**, listing each of that family's lessons with that coach (per coach because each family email carries its coach's `Reply-To`). Guard `remindedOn` on every seat in it, keyed on (seat, date): all are claimed before sending and given back if it isn't accepted |
-| Coach's morning email | Coach | ~7:00am, only if the coach has lessons that day | Lists the day's lessons and links to the rinkside page (a plain link, no sign-in token). Same job as the day-of reminder. Guard `morningEmailSentOn` keyed on (coach, date). No off switch in MVP |
+| Day-of reminder | Family | ~7:00am | Grouping: `Email templates Needed:` (*Day-of reminder*); it is per coach because each family email carries its coach's `Reply-To`. Guard `remindedOn` on every seat in it, keyed on (seat, date): all are claimed before sending and given back if it isn't accepted |
+| Coach's morning email | Coach | ~7:00am, only if the coach has lessons that day | Lists the day's lessons and links to the rinkside page (a plain link, no sign-in token). Same job as the day-of reminder. Guard `morningEmailSentOn` keyed on (coach, date) |
 | Payment reminder | Family | `CheckInRecorded` | The seat's amount and the coach's `paymentInstructions`. One per lesson |
 | Cancellation or re-price | Family | Batch header `EXECUTED` | **One per family per batch**, listing every cancelled and re-priced lesson |
 | Family cancelled | Coach | A family's cancellation **inside `requiredNoticeHours`** | One email per batch, listing every late lesson in it; and one SMS if `smsCancellationAlerts` is on (SMS not built yet) |
@@ -1263,7 +1262,7 @@ ADR-018, ADR-021, ADR-023, ADR-026, ADR-031 d14, ADR-033, ADR-035 d3, d4a.*
 | Weekly unpaid reminder | Coach | §12 | |
 | Business-email confirmation link | Coach | New business email | |
 | The booking-paused email (not built yet) | Coach (`businessEmail` if set, else `loginEmail`) | A family's booking block starts (sent by `sched-late-payment`) | One per new block, guarded by `bookingBlockEmailedAt`; not sent when *Undo* brings a block back. Content and wording: `FeatureDecriptions/Prevent Booking.md` |
-| Lessons cancelled for an unpaid balance (not built yet) | Family | Coach answers *Cancel* for a blocked family (§10) | **One per family**, listing every cancelled lesson; the coach is sent nothing. Wording: `FeatureDecriptions/Prevent Booking.md` |
+| Lessons cancelled for an unpaid balance (not built yet) | Family | Coach answers *Cancel* for a blocked family (§10) | Grouping, recipients and wording: `FeatureDecriptions/Prevent Booking.md` |
 
 **Routing by actor:** `COACH` and `SCHEDULE_CHANGE` batches go to each affected family; `CLIENT`
 batches go to the coach (late ones only), and their "now private: keep or cancel" email to the staying family.
@@ -1388,6 +1387,9 @@ minutes for the consumers, 6 for the reminder jobs, which time out after 5) is t
   fails the sign-in. Adding a group the account already has changes nothing, and either group is open to anyone
   who signs up. A family who adds `Coach` goes on to the coach sign-up's profile step (§4). When coach sign-up
   gains its licence gate, this path must pass it too.
+- **A login email can't be changed after sign-up** (not built yet: the user pool still allows it). Both app
+  clients' write attributes leave out `email`, so no account can change it through Cognito with its own token.
+  Product rule: `FeatureDecriptions/ClientProfileView` and `C_Coach Profile.md`.
 - **One code email for everything Cognito sends**: sign-up, forgot
   password and a changed email all get Cognito's built-in verification message. There is **no
   custom message trigger**, so the email names no coach or family and states no expiry.

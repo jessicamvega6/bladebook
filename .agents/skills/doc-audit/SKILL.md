@@ -136,8 +136,9 @@ Then end with: *Reply with the numbers to apply (e.g. "apply 1–4, 7"), or "all
   - settle an Open-Pending item by deleting it, once its answer is recorded in a feature file
     (business logic), ADR-MASTER (architecture), a spec or the code; if it is recorded nowhere
     else, propose where to record it first, by that rule;
-  - delete an answered Kim question the same way; keep the section heading with one line pointing
-    to where the answer is, so citations like "Kim §6" still resolve;
+  - delete an answered Kim question the same way; when a whole section is answered, delete the
+    section, heading and all, and reword every citation of it ("Kim §6") to point at where the
+    answer is recorded (owner, 2026-12-22);
   - in any living document, state the current position only: no struck-through text, no dated
     change notes.
 - If applying an item reveals something new, don't fix it — add it to the closing report as a

@@ -96,7 +96,7 @@ Decisions:
   37. Only overdue lines count toward the $0 that lifts a block. A line not yet past the
       coach's days, such as last night's lesson, doesn't keep a family blocked; it can block them again later
       only if it becomes overdue.
-  38. The coach's keep-or-cancel email goes to their businessEmail if it's set, otherwise to their login email.
+  38. The coach's booking-paused email goes to their businessEmail if it's set, otherwise to their login email.
   39. Undo on the payment that brought the overdue balance to $0 brings the block back at once, not at the next
       run, as Undo sets everything back to how it was (Late-Payment Fee.md, decision 39).
   40. What Cancel does:
@@ -113,7 +113,7 @@ Decisions:
       when Undo brings it back (wording in decision 42).
   42. Wording, the coach's side and the family's cancellation email (the family's and skaters' names, dates and counts filled in). Recurring lessons are spoken of generally, never
       by skater or "weekly series".
-      Keep-or-cancel email (decision 9), to the coach:
+      Booking-paused email (decision 9), to the coach:
         Subject: "Rossi family: booking paused for an unpaid balance"
         "The Rossi family has a balance more than 1 day overdue, so they can't book new lessons with you until
         it's paid.
@@ -162,11 +162,11 @@ Decisions:
       "Leaving"). Outside the notice period, the other skater's lesson becomes private at the full price and their
       family gets the "now private: keep or cancel" email. Inside the notice period, the other skater keeps their
       share, and the blocked skater's share isn't charged to anyone: the coach absorbs it.
-      The coach is told before choosing: the keep-or-cancel email and Cancel's confirmation say when any of the
+      The coach is told before choosing: the booking-paused email and Cancel's confirmation say when any of the
       lessons is shared (decision 42), and the coach has already acknowledged the cost when turning blocking on
       (decision 47).
   46. When attendance recorded late blocks a family at once (decision 27), the Payments banner shows at once and
-      the coach's keep-or-cancel email goes at the next 2am run.
+      the coach's booking-paused email goes at the next 2am run.
   47. Blocking can't be turned on until the coach acknowledges what cancelling a shared lesson costs them
       (decision 45). Wherever the switch is on (sign-up, where it starts on, and the profile), a box under it
       must be ticked before the coach can continue or save; turning blocking off instead is always allowed. The
