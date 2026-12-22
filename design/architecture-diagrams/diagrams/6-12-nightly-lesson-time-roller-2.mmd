@@ -1,0 +1,12 @@
+sequenceDiagram
+    participant Sch as EventBridge Scheduler (January 1-7, 8am)
+    participant R as Lesson-time roller λ
+    participant DB as DynamoDB
+    participant CW as CloudWatch
+    Sch->>R: year-close trigger
+    R->>DB: keys-only Scan - list the coaches
+    loop each coach whose year has closed
+        R->>DB: PutItem CLOSEDYEAR#35;<year> - attribute_not_exists (written once)
+    end
+    R->>CW: completion metric - dashboard only, no page
+    Note over R,DB: api-coach also saves the year first on a read or an Undo -<br/>an Undo in a closed year writes PAYCORRECTION#35, in the same transaction

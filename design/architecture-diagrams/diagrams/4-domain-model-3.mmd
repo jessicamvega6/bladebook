@@ -1,9 +1,9 @@
 erDiagram
     CLIENT ||--o{ SKATER : "registers"
-    SKATER ||--o{ STUDENT : "one per coach (ADR-025)"
+    SKATER ||--o{ STUDENT : "one per coach"
     SKATER ||--|| SKATER_CODE : "shared by"
     CLIENT ||--o{ CLIENT_STUDENT_LINK : "sees each coach through"
-    CLIENT_STUDENT_LINK }o--|| STUDENT : "mirrors (ADR-021 d6)"
+    CLIENT_STUDENT_LINK }o--|| STUDENT : "mirrors"
     CLIENT ||--o{ STUDENT : "books and is billed for"
 
     CLIENT {
@@ -12,16 +12,16 @@ erDiagram
         string clientEmail
         string clientPhone
         enum   clientRelationship "SELF|GUARDIAN"
-        bool   smsOptIn "Phase 2; ADR-007"
+        bool   smsOptIn "Phase 2"
     }
     SKATER {
         string studentId "one ID across every coach"
         string studentName
         bool   isMinor
         enum   clientRelationship "SELF|GUARDIAN"
-        enum   skatingOrg "USFS|USA_HOCKEY|LEARN_TO_SKATE_USA; ADR-029"
-        string registrationNumber "cleaned-up form; ADR-029"
-        string shareCode "never changes, ADR-026 d4 (amended 2026-10-13)"
+        enum   skatingOrg "USFS|USA_HOCKEY|LEARN_TO_SKATE_USA"
+        string registrationNumber "cleaned-up form"
+        string shareCode "never changes"
     }
     SKATER_CODE {
         string code
@@ -39,20 +39,22 @@ erDiagram
         string clientPhone "denormalized from CLIENT"
         bool   smsOptIn "denormalized from CLIENT; Phase 2"
         enum   studentStatus "PENDING|ACTIVE"
-        enum   skatingOrg "copied from SKATER, ADR-029"
-        string registrationNumber "copied from SKATER, ADR-029"
-        datetime bookingBlockedAt "family blocked for an overdue balance; ADR-035 d4"
+        enum   skatingOrg "copied from SKATER"
+        string registrationNumber "copied from SKATER"
+        datetime bookingBlockedAt "family blocked for an overdue balance"
         enum   bookingBlockAnswer "KEEP|CANCEL, the coach's answer; kept when lifted"
         datetime bookingBlockEmailedAt "coach emailed about this block"
         string bookingBlockLiftedBy "sort key of the line whose marking lifted it"
         int    priceMinorOverride "optional; Phase 2"
-        list   otherCoaches "Phase 2; ADR-025 d4"
+        list   otherCoaches "Phase 2"
     }
     CLIENT_STUDENT_LINK {
         string studentName "mirrored from STUDENT"
         enum   studentStatus "mirrored from STUDENT"
-        datetime bookingBlockedAt "mirrored from STUDENT; ADR-035 d4"
+        datetime bookingBlockedAt "mirrored from STUDENT"
         int    priceMinorOverride "mirrored from STUDENT; Phase 2"
         string coachFirstName "copied from COACH_CODE at registration"
         string coachLastName "copied from COACH_CODE at registration"
+        datetime signedUpAt "the family sign-up the decline answers"
+        datetime declineEmailAt "the decline email claim, before the link is deleted"
     }
