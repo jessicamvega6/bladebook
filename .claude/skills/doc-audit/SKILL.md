@@ -67,8 +67,7 @@ edit anything.
 - **Counts that drift**: Lambda functions, MVP features, item types. Compare across ADR-MASTER §2,
   `architecture.md` and the glossary.
 - **Diagrams are not checked here.** `/diagram-sync` owns every diagram (the Mermaid blocks in
-  `architecture.md`, `design/architecture-diagrams/`, `design/c4-map.html`, the
-  `docs/deletion/` erasure pages). If the changes in scope touch anything a diagram shows,
+  `architecture.md`, `design/architecture-diagrams/`, `design/c4-map.html`). If the changes in scope touch anything a diagram shows,
   say so in one line in the report and recommend running `/diagram-sync`.
 
 **Agent C — tracking and feature notes**

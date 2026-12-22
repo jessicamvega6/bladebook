@@ -142,7 +142,7 @@ What one account costs:
   One password for both sides: a password stolen through family use also opens the coach side. MFA is the guard
     (question 6: it applies on both websites).
   Closing one side keeps the other: removing the coach side drops the Coach group and coach data but keeps the
-    account and family data, and the reverse (question 8; docs/deletion needs these cases). Phase 2, with
+    account and family data, and the reverse (question 8; the erasure design must cover these cases). Phase 2, with
     account closing.
   A new email or password changes both sides at once; the screens that change them should say so.
   Every check is tested with a token that has both groups.
@@ -160,7 +160,7 @@ Things to check:
     the coach routes only with the Coach group.
   A coach's own skater must not appear differently to the coach from any other family's skater, unless the
     owner decides otherwise (question 4: same approval as any student).
-  Erasing one side's data (docs/deletion) must not touch the other side's.
+  Erasing one side's data must not touch the other side's.
 
 Related: ADR-MASTER §4 (coach sign-up, login email), §5 and §16 (family isolation and approval), §15 (group checks
 and app clients), Client Sign Up, Coach Sign Up.

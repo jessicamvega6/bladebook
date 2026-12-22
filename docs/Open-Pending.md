@@ -220,18 +220,17 @@ is about email (SES), not SMS, so it stays open.
   Every way of removing a student — from the coach's student list, from one coach or from all
   coaches — is Phase 2, so MVP has no Remove button on either website.
   (`FeatureDecriptions/Coach Dashboard on website.md`)
-- **Pending decision (Phase 2): How student data is deleted on request.** Two approaches
-  drafted (erasure by constant, erasure by token), neither chosen; the two to-dos below go
-  with it. (architecture §7, `docs/deletion/`)
+- **Pending decision (Phase 2): How student data is deleted on request.** Not yet
+  designed; the two to-dos below go with it. (architecture §7)
 - **To-do (Phase 2): Extend the erasure design to the archive.** An erasure request must reach the
   table, the archive bucket (one object per item, keyed by coach and student), Point-in-Time
   Recovery (for 35 days, unselectively) and the monthly backups (12 months, §10), which also
-  can't be edited. (`docs/deletion/`)
+  can't be edited.
 - **To-do (Phase 2, with the erasure design): An erased-ID list.** A small record, kept outside every
   backup, of each erased student and client ID and the date. It holds IDs only, no names. Any
   restore (PITR, monthly backup, archive) re-applies the erasure for every listed ID before the
   data goes live, so a restore never brings an erased child back. An entry can be dropped once
-  the oldest backup that could hold it has been deleted. (`docs/deletion/`)
+  the oldest backup that could hold it has been deleted.
 - **Open question: Retention of the PII access log** — itself a record about minors. For the
   legal review; the interim values (90 days in CloudWatch, 2 years in the archive) stand until
   then.

@@ -1,6 +1,6 @@
 ---
 name: diagram-sync
-description: Sync every BladeBook diagram with the current design — the Mermaid diagrams in architecture.md, the rendered architecture-diagrams page, the C4 map, and the student-erasure SVG pages. Finds stale boxes, arrows, attributes and participants, cross-diagram disagreements, flows no diagram shows yet, and diagrams that fail to render; shows each proposed change as a before/after picture in a private review artifact; applies only what the owner approves; then rebuilds and republishes. Use whenever the owner runs /diagram-sync, asks whether the diagrams are current, "update the diagrams", "is the C4 map right?", or after a decision changes something a diagram shows. doc-audit hands all diagram work to this skill.
+description: Sync every BladeBook diagram with the current design — the Mermaid diagrams in architecture.md, the rendered architecture-diagrams page, and the C4 map. Finds stale boxes, arrows, attributes and participants, cross-diagram disagreements, flows no diagram shows yet, and diagrams that fail to render; shows each proposed change as a before/after picture in a private review artifact; applies only what the owner approves; then rebuilds and republishes. Use whenever the owner runs /diagram-sync, asks whether the diagrams are current, "update the diagrams", "is the C4 map right?", or after a decision changes something a diagram shows. doc-audit hands all diagram work to this skill.
 ---
 
 # diagram-sync
@@ -27,7 +27,6 @@ names. Never commit; the owner commits, or asks for a commit, themselves.
 | D4 | *(retired)* | The Mermaid blocks inside `docs/adr/retired/*.md` are frozen with their ADRs: not checked or edited | — | — |
 | D5 | Rendered diagrams page | `design/architecture-diagrams/` — `index.html` plus one `diagrams/<slug>.mmd` per diagram | **generated** by `python3 design/render-diagrams.py` from D1–D3 — never edit by hand | its source |
 | D6 | C4 map | `design/c4-map.html` — data in the `Q`, `E`, `FOUNDATION`, `SETTLED`, `VIEWS` objects | hand-written; published | see *C4 map checks* below |
-| D7 | Student-erasure options | `docs/deletion/erasure-by-token.html`, `docs/deletion/erasure-by-constant.html` (inline SVG) | hand-written | `architecture.md` §7 and ADR-MASTER's student-deletion section |
 
 Published artifacts kept in sync:
 - **C4 Map** — https://claude.ai/artifact/NwTPtAWeFF63c4k4obdMhq (from D6)
@@ -74,15 +73,13 @@ Run these in parallel with read-only helpers (`Explore`, or `general-purpose` to
 edit). Give each the scope from step 1. Each returns findings only: diagram ID, file and line,
 the stale element quoted, why it's stale, and the source that proves it (file:line).
 
-**Agent A — stale content (D1–D3, D7)**
+**Agent A — stale content (D1–D3)**
 - Every node, edge, participant, message, entity and attribute matches ADR-MASTER and the
   `architecture.md` text. Look for retired pieces still drawn (e.g. `api-checkin`,
   "staging", Phase 2 features drawn as MVP), and current pieces missing (every Lambda
   function, consumer, EventBridge rule and schedule, every item type and attribute).
 - Labels: event names, function names, and times (e.g. the 7:00am and 9:00pm schedulers) match
   the event catalog and ADR-MASTER exactly. Labels don't cite retired ADRs (`ADR-0NN`).
-- D7: the zones, record keys and fields match what §7 and ADR-MASTER say, and the page
-  correctly says which option was chosen (or that neither has been chosen yet).
 
 **Agent B — C4 map (D6)**
 - **Questions (`Q`)**: every open item matches a live item in `Open-Pending.md`, `Items to ask Kim About.md` or an open item in ADR-MASTER. Anything since settled
@@ -113,7 +110,7 @@ the stale element quoted, why it's stale, and the source that proves it (file:li
 - Check every Mermaid block (D1–D4 and any new finds) for syntax errors. Where Mermaid's command
   line tool (`npx -y @mermaid-js/mermaid-cli`) is available, render each block to SVG in the
   scratchpad. Otherwise, render them in a browser.
-- Look at each rendered diagram (D1–D7) for problems a parser won't catch: overlapping or
+- Look at each rendered diagram (D1–D6) for problems a parser won't catch: overlapping or
   clipped labels, arrows crossing into unreadable tangles, text too small to read, a diagram so
   wide it's unusable on a phone. For D6, also check that every `refs` id exists in `Q` (a missing
   one breaks the page).
@@ -123,15 +120,14 @@ the stale element quoted, why it's stale, and the source that proves it (file:li
 ### 4. Verify before reporting
 
 Helpers over-report. Open every cited line yourself and confirm. Drop anything that is:
-- **historical on purpose**: anything in `docs/adr/retired/`, the `SETTLED` list, or D7's description of the
-  option that wasn't chosen;
+- **historical on purpose**: anything in `docs/adr/retired/`, or the `SETTLED` list;
 - already fixed, or taste rather than a contradiction. Layout nitpicks only count if they hurt
   readability.
 
 ### 5. Draft the changes and build the review artifact
 
 For every confirmed finding, draft the exact change (the full replacement Mermaid block, the
-`Q`/`E`/... object edit, or the SVG change), then build one review page in the scratchpad
+`Q`/`E`/... object edit), then build one review page in the scratchpad
 (`<scratchpad>/diagram-sync-review.html`):
 
 - One numbered section per proposed item, matching the report numbers.
@@ -139,7 +135,7 @@ For every confirmed finding, draft the exact change (the full replacement Mermai
   changed elements called out in a short caption ("adds `notify-reminder` consumer; removes
   `api-checkin`"). Load Mermaid from a pinned cdnjs version so the page renders outside
   Artifacts too.
-- For C4 data edits and SVG edits, show the before/after picture where it changes, plus the
+- For C4 data edits, show the before/after picture where it changes, plus the
   data diff for edits that aren't visible.
 - For *Missing diagram* items, show a proposed draft so the owner can approve the picture.
 - For render-only issues, show the broken or cluttered rendering and the fixed one.
@@ -198,7 +194,6 @@ End with: *Look over the review page, then reply with the numbers to apply (e.g.
   if the doc uses it.
 - **C4 map**: edit the data objects, update the *Design status as of* line, then confirm every
   `refs` id still exists in `Q`.
-- **Erasure SVGs**: edit the SVG and any matching caption text together.
 - **Rebuild D5** with `python3 design/render-diagrams.py` (only if approved), after the source
   edits. Never hand-edit D5. Note the changed, new and removed files it prints; those are all
   the publish needs. If the Mermaid version in `MERMAID_JS` changes, update `MERMAID_SRI` beside it

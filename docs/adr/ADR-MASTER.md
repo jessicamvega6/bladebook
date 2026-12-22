@@ -1820,7 +1820,7 @@ new images.
   object size below 128 KB** so small objects transition; expiry after the archive window (at
   least 210 days), set by the legal review.
 - **Erasure** on request is an explicit delete, never TTL, and must reach the table, the archive
-  and every coach the skater had (design in `docs/deletion/`). Phase 2.
+  and every coach the skater had. Phase 2, not yet designed.
 
 ---
 

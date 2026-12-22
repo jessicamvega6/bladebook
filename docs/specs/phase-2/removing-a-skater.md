@@ -7,8 +7,8 @@ questions"); `FeatureDecriptions/Coach Dashboard on website.md` (Student List); 
 mean?")
 **Depends on:** Minimum Viable Product (MVP) multi-coach skaters, the write link check (`ClientLinks.requireActive`), the
 share-check; `also-coached-by.md` for what removal does to `otherCoaches`
-**Out of scope:** **deleting a skater's data on request (erasure)**, a separate Phase 2 feature with
-its own design in `docs/deletion/`; declining a `PENDING` skater (MVP)
+**Out of scope:** **deleting a skater's data on request (erasure)**, a separate Phase 2 feature, not yet
+designed; declining a `PENDING` skater (MVP)
 
 ## Summary
 A skater can be removed from one coach or from all of them; in MVP neither website has a Remove
@@ -96,7 +96,7 @@ available'")*
   recomputes `otherCoaches` on every coach's record for the skater. *(`also-coached-by.md` 1.5)*
 - **Removal is not erasure.** Erasing a skater's data on request is an explicit delete that must
   reach the table, the archive, the monthly backups and every coach the skater had; it is designed
-  separately. *(ADR-MASTER §20; the drafts in `docs/deletion/`)*
+  separately. *(ADR-MASTER §20)*
 
 ## Open questions
 
