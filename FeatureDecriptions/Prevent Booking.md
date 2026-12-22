@@ -120,6 +120,9 @@ Decisions:
         - Thu, Dec 17, 5:00 PM — Mia R. (weekly)
         - Thu, Dec 24, 5:00 PM — Mia R. (weekly)
         Do you want to keep these lessons or cancel them? If you don't choose, they stay booked."
+        Only when a lesson is shared, before the question:
+        "1 of these lessons is shared with another skater. Cancelling changes that lesson for the other family,
+        and we'll tell them about any change in its price."
         Button: "Choose on Payments". No amount shown.
       Payments banner (decision 9):
         "Rossi family: booking paused for an unpaid balance. Keep or cancel their 2 upcoming lessons?"
@@ -129,6 +132,9 @@ Decisions:
         This cancels all their upcoming lessons with you, including any later today. Any recurring lessons will
         end and need to be booked again. They won't be charged, and they'll get an email saying why.
         This can't be undone."
+        Only when a lesson is shared, added before "This can't be undone.":
+        "1 of these lessons is shared with another skater. Cancelling changes that lesson for the other family,
+        and we'll tell them about any change in its price."
         Buttons: "Cancel lessons" and "Go back".
       After a Cancel answer, when the coach's payment or waive lifts the block (decision 41):
         "The Rossi family can book again. The lessons you cancelled can't be brought back. Any recurring lessons
@@ -152,7 +158,11 @@ Decisions:
   44. If the 2am run lifts a block on its own (catching up on a payment the coach marked moments before), no
       "lessons can't be brought back" note is shown, and no Undo brings that block back.
   45. Cancel and shared lessons: the blocked skater leaves the lesson under the ordinary leave rules (ADR-MASTER §8,
-      "Leaving"); the other family keeps their place.
+      "Leaving"). Outside the notice period, the other skater's lesson becomes private at the full price and their
+      family gets the "now private: keep or cancel" email. Inside the notice period, the other skater keeps their
+      share, and the blocked skater's share isn't charged to anyone: the coach absorbs it.
+      The coach is told before choosing: the keep-or-cancel email and Cancel's confirmation say when any of the
+      lessons is shared (decision 42).
   46. When attendance recorded late blocks a family at once (decision 27), the Payments banner shows at once and
       the coach's keep-or-cancel email goes at the next 2am run.
 

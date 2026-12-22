@@ -1045,7 +1045,8 @@ and confirmations, and their wording are product: `FeatureDecriptions/Coach App`
   lines are **never chargeable**. It writes nothing to the family's `RECURRENCE#` headers, since only the family's
   side touches them; every date of a series is booked when it's made, so cancelling every future seat ends it.
   The family gets one "Lessons cancelled for an unpaid balance" email (§13); the coach is sent nothing. In a
-  shared lesson the blocked family's seat goes as an ordinary leave (§8).
+  shared lesson the blocked family's seat goes as an ordinary leave (§8), except that inside the notice period its
+  line is not chargeable either: the staying skater keeps their share and no one is charged the leaver's.
 
 ---
 

@@ -338,8 +338,7 @@ payment-reminder email. BladeBook still never moves money.
   waive does. *(Late-Payment Fee.md d20)*
 - **The lesson and its fee are paid together**, never one without the other. The coach may waive the fee
   alone; waiving the lesson waives both. *(Late-Payment Fee.md d27, d28)*
-- **It is never the missed-lesson fee**, and the weekly unpaid reminder's "late fee" label still means a
-  charged late cancellation. *(Late-Payment Fee.md d1, d10)*
+- **It is never the missed-lesson fee.** *(Late-Payment Fee.md d1, d10)*
 - **Nothing is sent when a fee is added.** *(Late-Payment Fee.md d6)*
 - **Fees are added only by the 02:00 CT daily run** (every coach, whatever their time zone), or at once when attendance is recorded late on a lesson
   already past its days. *(Late-Payment Fee.md d32, d35, d41)*

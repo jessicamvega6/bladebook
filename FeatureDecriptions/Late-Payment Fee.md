@@ -25,8 +25,7 @@ Decisions:
   7. The coach can waive a late fee on Payments, as for any lesson.
   8. A paid late fee counts in gross on the financial page, with its own column in the breakdown.
   9. Shared lessons: each late family pays the full fee, not a share. It's a charge for that family's lateness.
-  10. Its name is the late-payment fee, everywhere. "Late fee" stays the weekly unpaid reminder's label for a
-      charged late cancellation.
+  10. Its name is the late-payment fee, everywhere.
   13. Families are warned on the booking page and in the payment-reminder email.
   14. Sign-up has no default: the coach must choose on or off.
   15. BladeBook sets no maximum on the amount or the days: each coach chooses their own (the minimum is in
@@ -61,8 +60,7 @@ Decisions:
       "$60.00 ($50.00 + $10.00 late-payment fee)".
   30. Decision 8 stands: gross includes the whole $60 once paid, and the financial breakdown shows the $10 in its
       own late-payment fee column.
-  31. That column is titled "Late Payment fee", so it isn't confused with the weekly reminder's "late fee"
-      (decision 10).
+  31. That column is titled "Late Payment fee", so it isn't confused with "Late cancellations paid".
   Answers to the spec's open questions (docs/specs/mvp/late-payment-fee.md):
   32. Fees are added by a run at a set time, 2am Central Time (CT) each day, not to the minute. A line whose end
       plus the coach's days has passed by the run gets its fee then.
@@ -87,8 +85,9 @@ Decisions:
         Mia's lesson will still be owed at $50.00.
         This can't be undone."
         Buttons: "Waive fee" and "Go back".
-  43. The financial page's summary CSV download gets a sixth column, "Late Payment fee": each month's paid
-      late-payment fees, already included in "Gross received", matching the page (decision 31).
+  43. The financial page's summary CSV download gets a seventh column, "Late Payment fee", after "Late
+      cancellations paid": each month's paid late-payment fees, already included in "Gross received", matching
+      the page (decision 31).
 
 What it's charged for:
   An attended lesson, no-show or charged late cancellation left unpaid more than the coach's chosen number of days

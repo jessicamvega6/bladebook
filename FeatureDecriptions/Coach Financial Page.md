@@ -75,11 +75,15 @@ The note above the figures:
 Export:
   MVP: a summary export. A Download button saves a comma-separated values (CSV) file for a chosen calendar
     year, this year or last: one row per month, plus year totals. The columns (2026 download): Month, Paid lessons,
-    Gross received, Paid in 2026 for 2025 lessons, Taken off in 2026 for 2025 lessons marked unpaid, Late Payment fee
-    (amounts in the coach's currency).
+    Gross received, Paid in 2026 for 2025 lessons, Taken off in 2026 for 2025 lessons marked unpaid, Late
+    cancellations paid, Late Payment fee (amounts in the coach's currency). The last is added with the late-payment
+    fee (not built yet).
     The two year columns name the years. One year is always right: only last year's lessons can be paid late or
       undone. "Paid in 2026 for 2025 lessons" is late payments only, never net of undos, so never negative. "Taken off
       in 2026 for 2025 lessons marked unpaid" is a positive amount. "Gross received" is net of undos.
+    "Late cancellations paid" is each month's paid late cancellations, at their seat prices, by the month of the
+      lesson; "Late Payment fee" is each month's paid late-payment fees (Late-Payment Fee.md). Both are already
+      included in "Gross received".
     "Late Payment fee" is the month's paid late-payment fees, already included in Gross received.
     It has no skater names and no personal data. It covers what a tax preparer needs and lets the coach keep their
       own copy before records age out.
