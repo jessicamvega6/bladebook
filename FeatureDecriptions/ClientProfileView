@@ -67,9 +67,8 @@ When email can't be delivered:
   that worked has since died (a closed school or work account, a lapsed domain), so bounces will be rare.
   **MVP:** the account-level suppression list of SES (Amazon Simple Email Service, which sends BladeBook's email)
     stops sends to a hard-bounced address and protects the bounce rate.
-  **Phase 2:** a bounce flag on the family's profile, set from the SES bounce event. The family sees "We couldn't
-    deliver email to *address*. Please update it" at login, and the coach sees an "email not working" marker on the
-    roster. It clears when the email changes.
+  There is no bounce flag on the family's profile, in MVP or Phase 2. The owner sees how many emails bounced on the
+    morning dashboard, and which addresses SES has stopped sending to on its suppression list.
 
 Open questions:
   Designs for the new multi-coach screens, for about 10 coaches. Booking, the profile's coaches, sign-up, Home, the

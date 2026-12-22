@@ -42,7 +42,7 @@ applied, was deleted.
 | [end-of-day-report](end-of-day-report.md) | 9 | 9 | Ready, apart from the guard against a second email |
 | [morning-email-switch](morning-email-switch.md) | 6 | 5 | Ready |
 | [coach-cancel-ends-invitation](coach-cancel-ends-invitation.md) | 6 | 8 | Blocked: the `seatOutcome` value, and which function sends the email |
-| [delivery-confirmation](delivery-confirmation.md) | 7 | 11 | Mostly open |
+| [delivery-confirmation](delivery-confirmation.md) | 3 | 9 | Mostly open |
 
 ## Views
 
@@ -63,7 +63,7 @@ applied, was deleted.
 | [rink-selection](rink-selection.md) | 11 | 7 | Ready, apart from rinks with no ice-type list |
 | [shared-lesson-roster-join](shared-lesson-roster-join.md) | 22 | 8 | Blocked: gap G16, a stranger reaching a family through a share code |
 
-**Total:** 213 scenarios and 196 open questions across 23 specs (252, 210 and 25 before the
+**Total:** 209 scenarios and 194 open questions across 23 specs (252, 210 and 25 before the
 2026-12-16 update).
 
 ## Superseded

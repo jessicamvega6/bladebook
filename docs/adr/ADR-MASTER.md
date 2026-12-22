@@ -1714,7 +1714,7 @@ times and seats in that window.
   which the owner registers when ready; until it's approved, the paging topic **also emails** the owner, and the
   email is removed once texts work. The phone number and the address are **deploy-time settings, never in the repo**, like the test
   mailbox.
-- Everything else is a morning dashboard read. The dashboard also shows the API's 4xx, 5xx and latency, and `api-coach`'s and `api-client`'s errors and throttles. No X-Ray tracing for now.
+- Everything else is a morning dashboard read. The dashboard also shows the API's 4xx, 5xx and latency, and `api-coach`'s and `api-client`'s errors and throttles, and (not built yet) email: SES's sends, bounces and complaints and the bounce rate, from SES's own account-level metrics, with no event destinations. Which addresses bounced is on SES's suppression list (`aws sesv2 list-suppressed-destinations`), not the dashboard. No X-Ray tracing for now.
 - **Alarms live in production permanently.** In dev they are switched on only to prove they fire.
 
 The alarms are built in `infra/lib/alarms.ts`.

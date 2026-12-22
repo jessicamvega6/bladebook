@@ -252,7 +252,7 @@ is about email (SES), not SMS, so it stays open.
   The design shows organization and number; check the rest when building.
   (Harbor design)
 - **To-do (Phase 2): Configure SES event destinations** for bounce, complaint and delivery.
-  They're needed only for Phase 2's per-address bounce flag and for real delivery confirmation;
+  They're needed only for real delivery confirmation;
   the pages on bounce and complaint rate read SES's account-level
   `Reputation.BounceRate` and `Reputation.ComplaintRate` metrics, which SES reports on its own
   (`infra/lib/alarms.ts`). (`docs/specs/phase-2/delivery-confirmation.md`)

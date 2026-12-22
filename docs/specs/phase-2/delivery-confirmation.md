@@ -13,9 +13,9 @@ delivered"); `docs/glossary.md` (`CANCELLED_LESSON.notificationStatus`)
 In MVP, `notificationStatus = SENT` on a cancellation or re-price line means only that Simple Email Service
 (SES), or Simple Notification Service (SNS) for a text, accepted the message: not that it was delivered or
 read. Phase 2 adds real delivery confirmation from SES event destinations (bounces, complaints, deliveries).
-The one product rule decided so far is a bounce flag on the family's profile: the family is asked to update
-the address at login and the coach sees an "email not working" marker on the roster. Most of the rest is
-open.
+No product rule is decided yet. In MVP, SES's account-level suppression list stops sends to a hard-bounced
+address, and the owner's morning dashboard shows how many emails bounced (ADR-MASTER §19). There is no
+per-family bounce flag.
 
 ## Assumed in every example
 - Coach Dana Whitfield.
@@ -42,38 +42,11 @@ open.
 
 ## 2. A bounced family email
 
-**2.1 A bounce marks the family's email as not working**
-- **Given** grace.chen@example.com has stopped accepting mail
-- **When** SES reports a bounce for an email sent to it
-- **Then** a bounce flag is set on the Chen family's profile
-*(source: `FeatureDecriptions/ClientProfileView`, "When email can't be delivered" — settled by the owner 2026-10-12,
-"Phase 2: a bounce flag on the family's profile, set from the SES bounce event")*
-
-**2.2 The family is asked to update the address at login**
-- **Given** the Chen family's profile carries the bounce flag
-- **When** Grace logs in
-- **Then** she sees "We couldn't deliver email to grace.chen@example.com. Please update it"
-*(source: `FeatureDecriptions/ClientProfileView`, "When email can't be delivered", settled 2026-10-12)*
-
-**2.3 The coach sees a marker on the roster**
-- **Given** the Chen family's profile carries the bounce flag
-- **When** Coach Dana opens her Students roster
-- **Then** Mia's row shows an "email not working" marker
-*(source: `FeatureDecriptions/ClientProfileView`, "When email can't be delivered", settled 2026-10-12)*
-
-**2.4 Changing the email clears the flag**
-- **Given** the Chen family's profile carries the bounce flag
-- **When** Grace's change to grace.chen@newmail.example is verified with its code
-- **Then** the bounce flag is cleared and the login message and roster marker are gone
-*(source: `FeatureDecriptions/ClientProfileView`, "When email can't be delivered", settled 2026-10-12 — "It clears when the email changes"; `FeatureDecriptions/
-ClientProfileView`, change-email code)*
-
-**2.5 A dead address is not mailed again**
+**2.1 A dead address is not mailed again**
 - **Given** grace.chen@example.com has hard-bounced
 - **When** the next reminder to the Chen family is sent
 - **Then** SES's account-level suppression list stops the send, protecting the account's bounce rate
-*(source: `FeatureDecriptions/ClientProfileView`, "When email can't be delivered", settled 2026-10-12 — "MVP: rely on SES's account-level suppression list"; this
-stays in place under the Phase 2 flag)*
+*(source: `FeatureDecriptions/ClientProfileView`, "When email can't be delivered", settled 2026-10-12 — "MVP: rely on SES's account-level suppression list")*
 
 ## 3. Rules that must always hold
 - Every family always gets email; texts only point to it. **
@@ -89,14 +62,12 @@ stays in place under the Phase 2 flag)*
 2. **Which events to subscribe to** (bounce, complaint, delivery, and possibly open or click) and **which
    function** receives them: a new function, with its own role, changes the function count.
 3. **Complaints.** What happens when a family marks a BladeBook email as spam: flag, stop sending, tell the
-   coach? Only bounces have a decided rule.
-4. **Soft versus hard bounces.** Does a temporary bounce (a full mailbox) set the flag too?
+   coach?
+4. **Soft versus hard bounces.** Does a temporary bounce (a full mailbox) count, or only a hard bounce?
 5. **Which family emails count.** Only messages with a line to stamp (cancellations, re-prices) have a
-   `notificationStatus`; how does a bounce on a day-of or payment reminder reach the flag and any record?
-6. **Several coaches.** The flag lives on the family's profile; is it copied to every coach's `STUDENT#`
-   record (as `consumer-family-sync` copies contact details) so each roster shows the marker?
-7. **Exact field name** for the flag, and the exact wording and placement of the login message and
-   roster marker (Harbor has no design for them).
+   `notificationStatus`; how does a bounce on a day-of or payment reminder reach any record?
+6. *Removed: there is no bounce flag.*
+7. *Removed: there is no bounce flag.*
 8. **The coach's own address.** A bounce on the coach's login email (morning email, unpaid reminder) or
    business email: no rule.
 9. **Texts.** SNS SMS delivery status logging is a to-do (Open-Pending §9); does a failed text delivery
