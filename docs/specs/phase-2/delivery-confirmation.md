@@ -5,8 +5,7 @@
 ("Alarms"); `docs/architecture.md` §9 and §10 Phase 2+; `docs/Open-Pending.md` §7 ("Real delivery
 confirmation") and §9 (SNS delivery status logging); `FeatureDecriptions/ClientProfileView` ("When email can't be
 delivered"); `docs/glossary.md` (`CANCELLED_LESSON.notificationStatus`)
-**Depends on:** Minimum Viable Product (MVP) notification state on `CANCELLED#` and `REPRICED#` lines; MVP verified email sign-up and
-email change; SES account-level suppression list (MVP)
+**Depends on:** Minimum Viable Product (MVP) notification state on `CANCELLED#` and `REPRICED#` lines; MVP verified email sign-up; SES account-level suppression list (MVP)
 **Out of scope:** the alarms on bounce and complaint rate (MVP); texts to families (see
 `family-sms.md`); the coach's and family's cancellation history pages (Phase 2, separate spec)
 

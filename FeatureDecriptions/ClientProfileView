@@ -62,7 +62,8 @@ Skaters first"):
     profile-add-coach-new-skater).
 
 When email can't be delivered:
-  Typos can't reach the system: sign-up and every email change are verified with a code. A bounce means an address
+  Typos can't reach the system: sign-up is verified with a code, and a family's login email can't be changed
+  afterwards. A bounce means an address
   that worked has since died (a closed school or work account, a lapsed domain), so bounces will be rare.
   **MVP:** the account-level suppression list of SES (Amazon Simple Email Service, which sends BladeBook's email)
     stops sends to a hard-bounced address and protects the bounce rate.

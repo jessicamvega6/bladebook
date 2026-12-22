@@ -258,8 +258,6 @@ is about email (SES), not SMS, so it stays open.
   (`infra/lib/alarms.ts`). (`docs/specs/phase-2/delivery-confirmation.md`)
 - **To-do: Confirm the SES account-level suppression list is on** (bounces and complaints) in
   the production account. Planned in Batch 29.
-- **To-do: Refresh every `STUDENT#` item's `clientEmail` copy** once a family's email change is
-  verified, so messages never go to a stale copy. (architecture §4)
 - **To-do: Turn on Simple Notification Service (SNS) SMS delivery status logging.** Without it a
   failed text can't be told from a delivered one. (`docs/specs/phase-2/delivery-confirmation.md`)
 - **To-do: Unit-test what each personally identifiable information (PII) access log line records**
