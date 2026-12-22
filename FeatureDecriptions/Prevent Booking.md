@@ -20,7 +20,8 @@ Decisions:
      booking (decisions 15, 22).
   4. The whole family is blocked, with that coach only. Their booking with other coaches is unaffected.
   5. The coach has an on/off switch for it, on by default, asked at sign-up whether or not the late-payment fee
-     is on, and changeable on the profile (decision 22).
+     is on, and changeable on the profile (decision 22). Turning it on needs the coach's acknowledgement
+     (decision 47).
   6. Only the coach's marking, paid or waived, lifts the block (decision 30). A family's "reported as paid"
      (Family Pay Buttons.md) does not.
   7. What counts toward the balance: owed lessons (attended, unpaid), no-shows and charged late cancellations,
@@ -162,9 +163,17 @@ Decisions:
       family gets the "now private: keep or cancel" email. Inside the notice period, the other skater keeps their
       share, and the blocked skater's share isn't charged to anyone: the coach absorbs it.
       The coach is told before choosing: the keep-or-cancel email and Cancel's confirmation say when any of the
-      lessons is shared (decision 42).
+      lessons is shared (decision 42), and the coach has already acknowledged the cost when turning blocking on
+      (decision 47).
   46. When attendance recorded late blocks a family at once (decision 27), the Payments banner shows at once and
       the coach's keep-or-cancel email goes at the next 2am run.
+  47. Blocking can't be turned on until the coach acknowledges what cancelling a shared lesson costs them
+      (decision 45). Wherever the switch is on (sign-up, where it starts on, and the profile), a box under it
+      must be ticked before the coach can continue or save; turning blocking off instead is always allowed. The
+      box starts unticked and is asked again every time blocking is turned back on. Wording:
+        "I understand that if I cancel a blocked family's shared lesson inside the notice period, neither family
+        pays that skater's share of it."
+      Until it's ticked: "Tick the box to turn on booking pauses, or turn them off."
 
 Who or what is stopped from booking:
   Every skater in the family, with the coach they owe (decision 4).

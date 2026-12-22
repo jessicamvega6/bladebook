@@ -39,6 +39,14 @@ confirming payment lifts the block.
 - **And** they can switch it off or change the days before finishing
 *(source: Prevent Booking.md d5, d22)*
 
+**1.1a Blocking can't be on until the coach acknowledges the shared-lesson cost**
+- **Given** a new coach is signing up, with the booking block switched on
+- **When** they try to continue without ticking the box under it
+- **Then** they can't, and are told "Tick the box to turn on booking pauses, or turn them off."
+- **And** ticking the box, or switching the block off, lets them continue
+- **And** on the profile, switching the block back on shows the box unticked again, and saving waits for it
+*(source: Prevent Booking.md d45, d47)*
+
 **1.2 The coach changes the days on her profile**
 - **Given** Dana's block is on at 1 day and her late-payment fee is off
 - **When** she changes the block's days to 3 on her profile
