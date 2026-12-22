@@ -102,12 +102,13 @@ export class IdentityStack extends Stack {
     // ---------------------------------------------------------------------- auth-post-confirmation
     // Adds Coach or Client by the app client a new account confirmed through. It needs both clients' IDs, and the pool
     // needs it as its trigger: so the pool names it by its ARN, built from its fixed name, not by a reference, and
-    // CloudFormation sees no loop. Cognito calls it synchronously and waits 5 seconds; a failure fails the
-    // confirmation and the person tries again, so it has no dead-letter queue.
-    // Batch 33 (owner, 2026-11-30, option A): the same function takes the post-authentication slot, telling the two
-    // apart by triggerSource. It runs on every sign-in, on both websites and the rinkside page, and an error or a
-    // wait past 5 seconds fails that sign-in. For now a sign-in is handed straight back, so dev can measure what a
-    // cold start adds before anything is built on it.
+    // CloudFormation sees no loop. Cognito calls it synchronously and waits 5 seconds. Cognito confirms the account
+    // first, so a failure leaves it confirmed with no group: its errors page the owner, who adds the group by hand
+    // (docs/runbooks/stuck-account.md). It has no dead-letter queue.
+    // The same function takes the post-authentication slot, telling the two apart by triggerSource. It runs on every
+    // sign-in, on both websites and the rinkside page, and an error or a wait past 5 seconds fails that sign-in. A
+    // sign-in without the "add the other side" note is handed straight back; with it, the function adds the group of
+    // the app client signed in through.
     const triggerName = `${prefix}-auth-post-confirmation`;
     const triggerArn = Stack.of(this).formatArn({
       service: 'lambda', resource: 'function', resourceName: triggerName, arnFormat: ArnFormat.COLON_RESOURCE_NAME,

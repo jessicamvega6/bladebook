@@ -95,17 +95,12 @@ find, and lists the disagreement under its open questions.
 6. **"Just booked" wording.** `cancelation.md:196` and
    `design/harbor/coach/screens-money-profile.js:381` word the email differently.
 7. *Removed; settled.*
-8. ~~**`endedBy` = coach.**~~ *Settled 2026-12-16: not a conflict. Both are Phase 2 cases: the
-   coach declining an invited skater and the coach's cancel (ADR-MASTER §8, "Ending an
-   invitation"). The glossary now names both. The value's form and a `seatOutcome` for the cancel stay open in
-   `coach-cancel-ends-invitation.md`.*
+8. *Removed; settled.*
 9. **The family's text box at sign-up.** It must start unticked (carriers reject pre-ticked
    consent), but the Harbor family sign-up demo starts ticked
    (`design/harbor/client/screens-account.js:11`).
-10. ~~**Unpaid history for families.**~~ *Settled 2026-12-03: yes, in MVP (Batch 34, the family
-    Payments page; `Family Pay Buttons.md`).*
-11. ~~**A coach's view of cancellations.**~~ *Settled 2026-12-06: MVP, the Cancelled tab on Lessons
-    (Batch 36; G-29 in the root `README.md`).*
+10. *Removed; settled.*
+11. *Removed; settled.*
 12. *Removed; settled.*
 13. **`consumer-student-link`'s permissions** (`ADR-MASTER.md:146`) don't include the read that
     "Also coached by" needs.
