@@ -1,16 +1,17 @@
 Prevent Booking
-(Decided by the owner, 2026-12-14. Each decision below is in its final form; replaced ones are removed, so some numbers are skipped.)
+(Each decision below is in its final form; replaced ones are removed, so some numbers are skipped.)
 
-What the owner asked for, 2026-12-14:
+What the owner asked for:
   A way to prevent booking.
 
 Related, already decided (read before changing anything here):
-  Only accepted skaters can book (ADR-033); a skater who stops being bookable while the family has the page open
+  Only accepted skaters can book (ADR-MASTER §5); a skater who stops being bookable while the family has the page open
     is handled in Bookings:.
   Removing a skater from the coach (docs/specs/phase-2/removing-a-skater.md).
-  Rink registration number expiry: settled 2026-10-16 (Kim), docs/Open-Pending.md.
+  Rink registration number expiry: nothing happens when a number lapses in MVP (Client Sign Up, "Registration
+    number").
 
-Decided by the owner, 2026-12-14:
+Decisions:
   1. Booking is stopped automatically when a family's unpaid lessons pass a limit. Not a hand-set block, not a
      coach-wide pause.
   2. When a family is blocked, the coach chooses whether their already-booked lessons (including recurring
@@ -24,8 +25,8 @@ Decided by the owner, 2026-12-14:
      (Family Pay Buttons.md) does not.
   7. What counts toward the balance: owed lessons (attended, unpaid), no-shows and charged late cancellations,
      and late-payment fees (Late-Payment Fee.md). Pending lessons (past, no attendance recorded) don't count.
-  8. MVP, not Phase 2. (Pulls work into the Minimum Viable Product: it needs a plan entry, and an ADR for its code and data-model
-     parts only.)
+  8. MVP, not Phase 2. (Pulls work into the Minimum Viable Product: it needs a plan entry, and an ADR-MASTER entry for its code and
+     data-model parts only.)
   9. When a family becomes blocked, the coach is asked to keep or cancel their upcoming lessons in two places: an
      email naming the family and their upcoming lessons, and a banner on the Payments page, which stays until the
      coach answers.
@@ -76,7 +77,7 @@ Decided by the owner, 2026-12-14:
       - Its button goes to the family website's Payments page, not to booking, since the family can't book
         while blocked.
       - The coach is sent nothing; they made the choice on screen.
-  Answers to the spec's open questions (owner, 2026-12-14; docs/specs/mvp/prevent-booking.md):
+  Answers to the spec's open questions (docs/specs/mvp/prevent-booking.md):
   30. The block lifts when the family's overdue balance with the coach is $0: every overdue line decision 7 counts
       is paid or waived (decision 37). A waived line isn't owed, so waiving counts toward it. Only the coach's
       marking lifts it, never the family's report (decision 6).
@@ -88,22 +89,21 @@ Decided by the owner, 2026-12-14:
       the coach's first name filled in).
   35. No dated warning email for no-shows and late cancellations in the MVP is fine: the booking page warns.
   36. The block is enforced when a booking is written, not only on the page: a marker on the family's student
-      records with the coach, checked inside every booking transaction, as Claude suggested (owner, 2026-12-14).
+      records with the coach, checked inside every booking transaction.
       Details: docs/adr/ADR-MASTER.md §12. The share-check
       answers a blocked invited skater with decision 34's message as soon as the code is entered.
-  37. Only overdue lines count toward the $0 that lifts a block (owner, 2026-12-14). A line not yet past the
+  37. Only overdue lines count toward the $0 that lifts a block. A line not yet past the
       coach's days, such as last night's lesson, doesn't keep a family blocked; it can block them again later
       only if it becomes overdue.
-  38. The coach's keep-or-cancel email goes to their businessEmail if it's set, otherwise to their login email
-      (owner, 2026-12-14).
+  38. The coach's keep-or-cancel email goes to their businessEmail if it's set, otherwise to their login email.
   39. Undo on the payment that brought the overdue balance to $0 brings the block back at once, not at the next
-      run (owner, 2026-12-14), as Undo sets everything back to how it was (Late-Payment Fee.md, decision 39).
+      run, as Undo sets everything back to how it was (Late-Payment Fee.md, decision 39).
   40. What Cancel does:
       - The lessons are recorded with a new cancelledBy, UNPAID_BALANCE: not the coach's ordinary cancellation.
         They are never charged.
       - It ends the family's recurring series with the coach, by cancelling every future lesson in them.
       - It cancels every lesson not yet started, a lesson later the same day included (unlike a family
-        cancelling their own series, which leaves today's lesson, ADR-009 d4).
+        cancelling their own series, which leaves today's lesson; see cancelation.md).
       - The coach is asked to confirm first, and told it can't be undone.
   41. A block brought back by Undo (decision 39) keeps the coach's earlier keep-or-cancel answer: the coach isn't
       asked again. Decision 33 still holds for a new block. If the earlier answer was Cancel,
@@ -151,8 +151,8 @@ Decided by the owner, 2026-12-14:
       again (decision 33).
   44. If the 2am run lifts a block on its own (catching up on a payment the coach marked moments before), no
       "lessons can't be brought back" note is shown, and no Undo brings that block back.
-  45. Cancel and shared lessons: the blocked skater leaves the lesson under the ordinary leave rules (ADR-031
-      decision 8); the other family keeps their place.
+  45. Cancel and shared lessons: the blocked skater leaves the lesson under the ordinary leave rules (ADR-MASTER §8,
+      "Leaving"); the other family keeps their place.
   46. When attendance recorded late blocks a family at once (decision 27), the Payments banner shows at once and
       the coach's keep-or-cancel email goes at the next 2am run.
 

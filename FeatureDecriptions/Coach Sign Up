@@ -1,112 +1,105 @@
 Coach Sign Up:
-*Updated 2026-10-12 to match the Harbor design. The design is the source of truth.*
+*Matches the Harbor design. The design is the source of truth.*
 
-~~Form that has fields:~~
+Who can sign up:
+  Sign-up is self-serve and ungated: no invite, approval queue, identity check or business identifier. A coach
+  account is useless until a family enters its code, and enrolment always needs that code handed over outside the
+  site. There is no public coach directory, searchable profile or open join link.
+
 *Design:* five steps: 1 account, 2 verify login email, 3 how families reach you, 4 confirm business email (skipped when it's the login email), 5 all set. Fields:
     first name (step 1)
     last name (step 1)
     password (step 1), with the password rules listed under it (at least 8 characters)
-        *Decided by the owner 2026-11-09 (ADR-023 d11):* steps 1 and 2 are BladeBook's own pages, not Cognito's hosted
+        Steps 1 and 2 are BladeBook's own pages, not Cognito's hosted
         sign-up page, so sign-up stays one flow. The browser sends the email, password and code straight to Cognito,
         which creates the account, sends the code and enforces the password rules; BladeBook's servers never see them.
-    <!-- business EIN / tbd Canada's version -->
-    login email (step 1): private; the coach logs in with it and gets ~~the daily report and~~ the morning email *and the weekly unpaid reminder* there *(daily report Phase 2, owner 2026-11-11)*.
+    login email (step 1): private; the coach logs in with it and gets the morning email and the weekly unpaid
+                    reminder there (the daily report is Phase 2).
                     Step 2 verifies it with a 6-digit emailed code, with Resend code and Change email links.
-    business email ~~(optional and will be login email if left blank)~~ *(step 3: "Use my login email" or "Use a different email". A different address gets a confirmation link, not a code, on step 4, with Resend link, Change address and "Use my login email instead". Families can't reach the coach until it's confirmed.)*
+    business email *(step 3: "Use my login email" or "Use a different email". A different address gets a confirmation link, not a code, on step 4, with Resend link, Change address and "Use my login email instead". Families can't reach the coach until it's confirmed.)*
                     (will be what a client responds to if they click reply within an automated email)
-    phone number (step 3, ~~optional~~ *required (owner, 2026-12-03): families see it only if the coach switches it on;
-      support checks its last 4 digits, and the late-cancellation text needs it*)
-    ~~Display phone number to clients (y/n) checkbox~~ *Design: not at sign-up; it's the Phone number switch on the profile's Visibility tab (C_Coach Profile.md).*
+    phone number (step 3, required: families see it only if the coach switches it on;
+      support checks its last 4 digits, and the late-cancellation text needs it)
+    *Design: showing the phone number to families isn't asked at sign-up; it's the Phone number switch on the profile's Visibility tab (C_Coach Profile.md).*
     timezone (step 3)
     currency (step 3): USD or CAD, chosen once. Every lesson is priced in it.
 
     Profile photo upload (optional, capped at 2MB and resize server-side to 512px)
-                         *Profile photo is Phase 2 (ADR-016 d5); MVP shows initials.*
+                         *Profile photo is Phase 2; MVP shows initials.*
                          (will only be shown once the client enters the coachCode in the client sign up page.)
 
     paymentInstructions (step 3, "How families pay you")
-    ~~Display payment types to clients checkbox~~       : checking this box will show 
-                                                        the supplied payment handles in the payment reminder emails
-                    *Design: not at sign-up; it's the Payment handles switch on the profile's Visibility tab.*
-                    *Replaced 2026-10-12 (ADR-016 d7):* each payment type has its own switch, below.
     PaymentTypes to be included in payment reminder email to client
     Cashapp: (optional)
     Venmo: (optional)
     Paypal: (optional)
-    Cash: an "I accept cash" switch.
-    *Decided 2026-10-12 (ADR-016 d7):* Cash, Cash App, Venmo and PayPal each get an on/off switch here and on the
+    Cash: an "I accept cash" switch (`acceptsCash`).
+    Cash, Cash App, Venmo and PayPal each get an on/off switch here and on the
         profile. A type switched on is a how-paid option and is shown to approved families. Cash App, Venmo and
-        PayPal need their handle to be switched on.
-    *Decided 2026-10-12:* Cash comes back as an "I accept cash" switch (`acceptsCash`), at sign-up and on the profile.
-        When it's on, Cash is one of the how-paid options. (ADR-016 d7, ADR-003 d4)
-    *Decided by the owner 2026-11-12:* a warning sits above the step 3 button ("Save and continue" / "Finish setup"):
+        PayPal need their handle to be switched on. *Design: showing payment handles in the payment reminder isn't
+        a sign-up question; it's the Payment handles switch on the profile's Visibility tab.*
+    A warning sits above the step 3 button ("Save and continue" / "Finish setup"):
         "Check your handles before you save. BladeBook doesn't verify payment handles and isn't responsible for
         payments sent to an incorrect one." It shows whether or not any type is switched on. The profile's Payments
         tab has the same warning (see C_Coach Profile.md).
-    *Added 2026-12-14 (owner; Late-Payment Fee.md d2, d14, d33; Prevent Booking.md d5, d22, d23, d26):* the payment step
-        also asks for the late-payment fee (on/off, no default: the coach must choose; an amount and days, $0.00, 0 days
-        or blank refused) and booking block (on/off, on by default; days preset to 1). With both on, one shared days
-        field serves both.
+    The payment step also asks for the late-payment fee (on/off, no default: the coach must choose; an amount and
+        days, $0.00, 0 days or blank refused) and booking block (on/off, on by default; days preset to 1). With both
+        on, one shared days field serves both. (Late-Payment Fee.md, Prevent Booking.md)
 
     Step 5, all set: where families will reach the coach, the coach code with a Copy button, and "Build your teaching
     week" (opens the weekly schedule editor) or "go to your dashboard".
 
-Business email (from ADR-016, moved 2026-11-08):
-  *Decided by the owner 2026-10-13 through the Harbor design (design/harbor/coach, sign-up step 4 and Profile → Business
-    email):* a business email that differs from the login email must be confirmed by a link before it is used.
+Business email:
+  A business email that differs from the login email must be confirmed by a link before it is used.
   At sign-up, step 3 offers "Use my login email" or "Use a different email". A different address gets a link on
     step 4, with "Resend link", "Change address" and "Use my login email instead".
-    *(from ADR-016, amendment 2026-10-13)*
-  *Decided by the owner 2026-11-12:* the link works once and lasts 3 days. Resend sends a new link and the old one stops
-    working. The coach signs in to confirm. (ADR-016, amendment 2026-11-12)
-  *Built 2026-11-16 (Batch 14; settled while building, owner may override):* the link opens a page that names the
-    address and asks the coach to choose Confirm; a link opened while signed out comes back to that page after sign-in.
-    A used, replaced or expired link says "This link doesn't work any more" with a way to send a new one. Step 4's
-    "Change address" opens a box on the same page for the corrected address, which replaces the waiting one (the design
-    goes back to step 3, whose answers are saved by then). Resend waits a minute after the last link.
-  *Decided by the owner 2026-11-06, settling a conflict with the Harbor design (design/harbor/coach/app.js, sign-up
-    step 4):* at sign-up, families can't reach the coach until a different business email is confirmed. Until the link
+  The link works once and lasts 3 days. Resend sends a new link and the old one stops
+    working. The coach signs in to confirm.
+  The link opens a page that names the address and asks the coach to choose Confirm; a link opened while signed out
+    comes back to that page after sign-in. A used, replaced or expired link says "This link doesn't work any more"
+    with a way to send a new one. Step 4's "Change address" opens a box on the same page for the corrected address,
+    which replaces the waiting one (the design goes back to step 3, whose answers are saved by then). Resend waits a
+    minute after the last link.
+  At sign-up, families can't reach the coach until a different business email is confirmed. Until the link
     is clicked, the login email is not used as the address families reply to. Step 4's banner stands as drawn:
     "Families can't reach you until this is confirmed." A coach who picks "Use my login email" (or "Use my login
     email instead") is reachable straight away.
-  What it blocks (owner, same day): the coach code doesn't work until the address is confirmed. No family can sign up
+  What it blocks: the coach code doesn't work until the address is confirmed. No family can sign up
     with, or add, this coach before then. A family who tries sees the ordinary "That code doesn't match a coach"
     message, which reveals nothing about an unfinished sign-up.
   The coach is told: until it's confirmed, the coach's code is shown with "Your code starts working once you confirm
-    your business email." Drawn 2026-11-06 in design/harbor/coach/ (today-code-pending,
+    your business email." Drawn in design/harbor/coach/ (today-code-pending,
     profile-details-code-pending, and the code card on signup-4-confirm-email).
-    *(from ADR-016, amendment 2026-11-06)*
 
 Not at sign-up:
-  *Decided by the owner 2026-11-06, settling a conflict with the Harbor design:* "Text me when a family cancels late"
-    is on the profile only (Profile → Visibility & texts), not on the sign-up form. One less question at sign-up.
-    *(from ADR-016, amendment 2026-11-06, moved 2026-11-08)*
+  "Text me when a family cancels late" is on the profile only (Profile → Visibility & texts), not on the sign-up
+    form. One less question at sign-up.
 
 Open questions:
-  What a coach sees on first login. First login completes a partial sign-up (ADR-016 d9), and time zone and currency
-    are mandatory (ADR-016 d6) — but ADR-008's open item "a coach with no schedule at all" means the first thing a
-    new coach meets is an empty grey month. The two need designing together.
-    *(from ADR-016 Open, moved 2026-11-08)*
-    
+  What a coach sees on first login. First login completes a partial sign-up, and time zone and currency
+    are mandatory (ADR-MASTER §4) — but a coach with no schedule at all meets an empty grey month first
+    (the empty-schedule state, ADR-MASTER §6). The two need designing together.
 
 
 
-Cognito will take care of this. 
-Username: 
-Forgot password: 
-*2026-11-09 (ADR-023 d11):* Cognito keeps the passwords and checks them; the forms the coach types into are
+
+Cognito will take care of this.
+Username:
+Forgot password:
+Cognito keeps the passwords and checks them; the forms the coach types into are
 BladeBook's own pages (see C_Coach Log In.md and C_Coach Forgot Password.md).
 
 
 
 Notes:
-~~Check to see if there is a way to validate the EIN, if there isn't then yes anybody can sign up.~~ *Settled: EIN gate abandoned (ADR-016).*
+There is no business identifier (such as an Employer Identification Number, EIN) at sign-up: there is no way to
+validate one, so anybody can sign up.
 
-Commented out fields are ones that will probably be removed after research 
+Commented out fields are ones that will probably be removed after research
 
 Coach signup url will at some point be gated by a license number, the coaches will need to buy access to the software, idk how that works atm so for now the signup is un-gated.
 
-**Where the licence gate sits (owner, 2026-12-17).** How licensing works is still open (Open-Pending §2), but
+**Where the licence gate sits.** How licensing works is still open (Open-Pending §2), but
 where the check goes is decided: the licence number is asked for and checked on the coach profile step
 (sign-up's business details, the first save of the coach's `PROFILE`), in `api-coach`, not in Cognito's
 post-authentication trigger. That one check covers both ways in: a new coach, and a family adding the coach
@@ -117,12 +110,7 @@ and no licence; it has no coach code and nothing to work with, the same as a coa
 through sign-up.
 
 
-coaches have USFSA/USA Hockey registration number which they will enter at sign up. 
-This number will be their coach code and will show up on their students profile page along with the coach name.  *Abandoned 2026-10-12 (ADR-029): no way to verify it is valid and for hockey this code changes. Implementing it adds more complexity for no reward.*
-
-This registration number is provided by the USFSA/USA Hockey organization and changes each year. See if there is an API to hook into to validate a number.  *Abandoned. no way to verify it is valid and for hockey this code changes. Implementing it adds more complexity for no reward.* 
-
-Coaches will need to add their new number each year. The old numbers will either need to be kept or the reoccurring bookings will need to be updated with the new number. *Settled: bookings and recurrences use the coach's internal ID, never the code, so a code change doesn't touch them (Open-Pending §2).*
-
-
-
+A coach's U.S. Figure Skating or USA Hockey registration number is not asked for and is not their coach code:
+there is no way to verify it is valid, and for hockey it changes each year. Implementing it adds more complexity
+for no reward. The coach code is system-generated, and bookings and recurrences use the coach's internal ID, never
+the code, so a code change doesn't touch them (Open-Pending §2).

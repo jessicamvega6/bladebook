@@ -1,5 +1,5 @@
 Coach Schedule Hub
-(Written 2026-10-12 from the Harbor design: design/harbor/coach/static/schedule-hub.html)
+(From the Harbor design: design/harbor/coach/static/schedule-hub.html)
 
 The landing page of the Schedule section ("Your schedule"). Reached from Schedule in the main navigation.
 The editors it leads to are described in Schedule Creater.md and C_Coach Time Off.md.
@@ -11,24 +11,21 @@ Two ways in:
     holiday hours. Opens the "What's different about these dates?" choice (see C_Coach Time Off.md).
 
 No schedule yet:
-  *Settled by the owner, 2026-08-30:* for the coach, an empty schedule is a task, not a status, so their own view
+  For the coach, an empty schedule is a task, not a status, so their own view
   prompts them to build a schedule. (Families see an all-grey calendar with a line saying the coach hasn't posted
-  any times yet; see Bookings:.) *(from ADR-008 Open, moved 2026-11-08)*
+  any times yet; see Bookings:.)
 
 Time off and special schedules:
   Every upcoming one, with its name, whether it's a special schedule or time off ("No lessons"), its dates,
   and an Edit button.
-  *Built 2026-11-12 (Batch 6): Edit shows on a special schedule only, as the design draws it.*
-  *Decided by the owner 2026-11-12: time off gets Edit too (implementation plan, Batch 21). Changing its dates goes
-    through the same review page, which lists only the dates added or removed, so families hear only about lessons
-    that actually change.*
-  *Built 2026-12-07 (Batch 21), as designed 2026-11-23: Edit on every time off opens its form with the saved name and
-    dates, and Review stays off until something changes. Time off that has started keeps its first day, and its last
-    day can't move before today. Lessons on the added dates are cancelled; the dates taken away go back to the weekly
-    schedule ("Dates given back" on the review), and nobody is emailed about them.*
+  Edit on time off (Batch 21) opens its form with the saved name and dates, and Review stays off until something
+    changes. Changing its dates goes through the same review page, which lists only the dates added or removed, so
+    families hear only about lessons that actually change. Time off that has started keeps its first day, and its
+    last day can't move before today. Lessons on the added dates are cancelled; the dates taken away go back to the
+    weekly schedule ("Dates given back" on the review), and nobody is emailed about them.
 
 Deleting time off or a special schedule:
-  *Added by the owner, 2026-11-12. Not in the Harbor design.*
+  *Not in the Harbor design.*
   Every one in the list has a Delete button, time off and special schedules alike.
   Delete opens the same review page as any schedule change (see Schedule Creater.md), titled
   "Delete <name> · <dates>":
@@ -42,7 +39,7 @@ Deleting time off or a special schedule:
   A deleted one is gone: there's no undo. The coach adds it again if it was a mistake.
   Past dates of one that has already started (a camp under way) aren't changed: past lessons are never
     cancelled or re-priced.
-  *Phase 2 note (owner, 2026-11-12):* if Kim says coaches are likely to add the wrong special schedule
+  *Phase 2 note:* if Kim says coaches are likely to add the wrong special schedule
     (Items to ask Kim About.md §14), take out the automatic emailing of families after a schedule change,
     so a mistake and its fix don't email families twice. The coach would review and send the emails instead.
 
