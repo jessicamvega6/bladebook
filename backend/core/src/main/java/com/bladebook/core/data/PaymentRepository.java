@@ -1,10 +1,12 @@
 package com.bladebook.core.data;
 
+import com.bladebook.core.domain.CancellationLine;
 import com.bladebook.core.domain.Payment;
 import com.bladebook.core.domain.Seat;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
+import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
@@ -31,11 +33,19 @@ import java.util.Optional;
  */
 public final class PaymentRepository {
 
+    /** Every seat attribute a payment writes or removes: the status, how and when, and the unpaid index's keys (GSI3). */
+    public static final List<String> ATTRIBUTES = List.of("paymentStatus", "paidAt", "markedPaidBy", "paidVia", "paidViaOther",
+            "waivedAt", "waivedBy", "GSI3PK", "GSI3SK");
+
     /**
      * A seat with its payment as stored. {@code paidVia} and {@code paidAt} only when paid; {@code paidViaOther}, what
      * "Other" was in the coach's words, only with {@code OTHER}.
      */
     public record PaidSeat(Seat seat, Payment.Status status, Payment.Via paidVia, Instant paidAt, String paidViaOther) {
+    }
+
+    /** A family's late cancellation with its payment as stored (Batch 36): the line is owed until marked paid or waived. */
+    public record OwedLine(CancellationLine line, Payment.Status status, Payment.Via paidVia, Instant paidAt, String paidViaOther) {
     }
 
     private final TenantClients clients;
@@ -53,18 +63,58 @@ public final class PaymentRepository {
         do {
             QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND SK BETWEEN :a AND :b")
-                    .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()),
-                            ":a", FamilyItems.s(SeatItems.SEAT + from), ":b", FamilyItems.s(SeatItems.SEAT + to + "#~")))
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString(ctx.partitionKey()),
+                            ":a", FamilyItems.dynamoString(SeatItems.SEAT + from), ":b", FamilyItems.dynamoString(SeatItems.SEAT + to + "#~")))
                     .exclusiveStartKey(start).build());
             for (Map<String, AttributeValue> item : response.items()) {
-                out.add(new PaidSeat(SeatItems.seat(item), Payment.of(FamilyItems.str(item, "paymentStatus")),
+                out.add(new PaidSeat(SeatItems.seat(item), Payment.of(FamilyItems.readString(item, "paymentStatus")),
                         item.containsKey("paidVia") ? Payment.Via.valueOf(item.get("paidVia").s()) : null,
                         item.containsKey("paidAt") ? Instant.parse(item.get("paidAt").s()) : null,
-                        FamilyItems.str(item, "paidViaOther")));
+                        FamilyItems.readString(item, "paidViaOther")));
             }
             start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
         return out;
+    }
+
+    /**
+     * Late cancellations whose lesson is from {@code from} to {@code to} inclusive: only lines that carry a payment status.
+     * A line's key sorts by when it was cancelled, so every line is read and the range applied here.
+     */
+    public List<OwedLine> lines(AccessContext ctx, LocalDate from, LocalDate to) {
+        List<OwedLine> out = new ArrayList<>();
+        Map<String, AttributeValue> start = null;
+        do {
+            QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
+                    .keyConditionExpression("PK = :pk AND begins_with(SK, :line)").filterExpression("attribute_exists(paymentStatus)")
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString(ctx.partitionKey()), ":line", FamilyItems.dynamoString(CancellationItems.LINE)))
+                    .exclusiveStartKey(start).build());
+            for (Map<String, AttributeValue> item : response.items()) {
+                OwedLine owed = owed(item);
+                if (!owed.line().lessonDate().isBefore(from) && !owed.line().lessonDate().isAfter(to)) {
+                    out.add(owed);
+                }
+            }
+            start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
+        } while (start != null);
+        return out;
+    }
+
+    /** One late cancellation by its key, if it is one that's owed (carries a payment status). */
+    public Optional<OwedLine> line(AccessContext ctx, String key) {
+        if (key == null || !key.startsWith(CancellationItems.LINE)) {
+            return Optional.empty();
+        }
+        Map<String, AttributeValue> item = db(ctx).getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
+                .key(FamilyItems.key(ctx.partitionKey(), key)).build()).item();
+        return item == null || !item.containsKey("paymentStatus") ? Optional.empty() : Optional.of(owed(item));
+    }
+
+    private static OwedLine owed(Map<String, AttributeValue> item) {
+        return new OwedLine(CancellationItems.lineFrom(item), Payment.of(FamilyItems.readString(item, "paymentStatus")),
+                item.containsKey("paidVia") ? Payment.Via.valueOf(item.get("paidVia").s()) : null,
+                item.containsKey("paidAt") ? Instant.parse(item.get("paidAt").s()) : null,
+                FamilyItems.readString(item, "paidViaOther"));
     }
 
     /**
@@ -75,7 +125,7 @@ public final class PaymentRepository {
      */
     public Optional<LocalDate> oldestUnpaid(AccessContext ctx) {
         QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).indexName(LocalTable.GSI3)
-                .keyConditionExpression("GSI3PK = :pk").expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey())))
+                .keyConditionExpression("GSI3PK = :pk").expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString(ctx.partitionKey())))
                 .projectionExpression("GSI3SK").limit(1).build());
         return response.items().stream().findFirst().map(item -> LocalDate.parse(item.get("GSI3SK").s().split("#")[1]));
     }
@@ -87,37 +137,47 @@ public final class PaymentRepository {
      */
     public boolean markPaid(AccessContext ctx, String seatKey, Payment.Status was, Instant wasPaidAt, Payment.Via wasVia,
                             Payment.Via via, String other, Instant now) {
-        Map<String, AttributeValue> values = new HashMap<>(Map.of(":paid", FamilyItems.s("PAID"), ":by", FamilyItems.s(ctx.coachId())));
+        Map<String, AttributeValue> values = new HashMap<>(Map.of(":paid", FamilyItems.dynamoString("PAID"), ":by", FamilyItems.dynamoString(ctx.coachId())));
         String set = "SET paymentStatus = :paid, markedPaidBy = :by";
         if (was != Payment.Status.PAID) {
             set += ", paidAt = :at";
-            values.put(":at", FamilyItems.s(now.toString()));
+            values.put(":at", FamilyItems.dynamoString(now.toString()));
+            if (isLine(seatKey)) {
+                set += ", expiresAt = :exp"; // settled now: kept for the lesson-record window (Batch 36)
+                values.put(":exp", AttributeValue.fromN(Long.toString(Payment.expiresAt(now))));
+            }
         }
         List<String> remove = new ArrayList<>(List.of("GSI3PK", "GSI3SK"));
         if (via == null) {
             remove.add("paidVia");
         } else {
             set += ", paidVia = :via";
-            values.put(":via", FamilyItems.s(via.name()));
+            values.put(":via", FamilyItems.dynamoString(via.name()));
         }
         if (via != Payment.Via.OTHER || other == null) {
             remove.add("paidViaOther");
         } else {
             set += ", paidViaOther = :other";
-            values.put(":other", FamilyItems.s(other));
+            values.put(":other", FamilyItems.dynamoString(other));
         }
         return update(ctx, seatKey, was, wasPaidAt, wasVia, set + " REMOVE " + String.join(", ", remove), values);
     }
 
     /** Waives an unpaid lesson: final, with no amount. */
     public boolean waive(AccessContext ctx, String seatKey, Instant now) {
-        return update(ctx, seatKey, Payment.Status.UNPAID, null, null, "SET paymentStatus = :w, waivedAt = :at, waivedBy = :by REMOVE paidVia, paidViaOther, GSI3PK, GSI3SK",
-                new HashMap<>(Map.of(":w", FamilyItems.s("WAIVED"), ":at", FamilyItems.s(now.toString()), ":by", FamilyItems.s(ctx.coachId()))));
+        Map<String, AttributeValue> values = new HashMap<>(Map.of(":w", FamilyItems.dynamoString("WAIVED"), ":at", FamilyItems.dynamoString(now.toString()),
+                ":by", FamilyItems.dynamoString(ctx.coachId())));
+        String set = "SET paymentStatus = :w, waivedAt = :at, waivedBy = :by";
+        if (isLine(seatKey)) {
+            set += ", expiresAt = :exp";
+            values.put(":exp", AttributeValue.fromN(Long.toString(Payment.expiresAt(now))));
+        }
+        return update(ctx, seatKey, Payment.Status.UNPAID, null, null, set + " REMOVE paidVia, paidViaOther, GSI3PK, GSI3SK", values);
     }
 
     /** A paid lesson back to unpaid. {@code paidAt} and {@code paidVia}: the payment the coach saw. */
     public boolean undo(AccessContext ctx, String seatKey, Instant paidAt, Payment.Via paidVia) {
-        return update(ctx, seatKey, Payment.Status.PAID, paidAt, paidVia, UNDO, undoValues(ctx, seatKey));
+        return update(ctx, seatKey, Payment.Status.PAID, paidAt, paidVia, undo(seatKey), undoValues(ctx, seatKey));
     }
 
     /**
@@ -130,7 +190,7 @@ public final class PaymentRepository {
         try {
             db(ctx).transactWriteItems(TransactWriteItemsRequest.builder().transactItems(
                     TransactWriteItem.builder().update(Update.builder().tableName(table).key(FamilyItems.key(ctx.partitionKey(), seatKey))
-                            .conditionExpression(condition(Payment.Status.PAID, paidAt, paidVia, values)).updateExpression(UNDO)
+                            .conditionExpression(condition(Payment.Status.PAID, paidAt, paidVia, values)).updateExpression(undo(seatKey))
                             .expressionAttributeValues(values).build()).build(),
                     TransactWriteItem.builder().put(Put.builder().tableName(table).item(FinancialRepository.correctionItem(ctx, correction))
                             .conditionExpression("attribute_not_exists(SK)").build()).build()).build());
@@ -142,9 +202,21 @@ public final class PaymentRepository {
 
     private static final String UNDO = "SET paymentStatus = :u, GSI3PK = :GSI3PK, GSI3SK = :GSI3SK REMOVE paidAt, markedPaidBy, paidVia, paidViaOther";
 
-    private static Map<String, AttributeValue> undoValues(AccessContext ctx, String seatKey) {
-        String[] keyParts = seatKey.split("#"); // SEAT#<date>#<startTime>#<studentId>
-        Map<String, AttributeValue> values = new HashMap<>(Map.of(":u", FamilyItems.s("UNPAID")));
+    /** Unpaid again: a late cancellation's expiry goes too, since it isn't settled any more. */
+    private static String undo(String key) {
+        return isLine(key) ? UNDO + ", expiresAt" : UNDO;
+    }
+
+    /** A cancellation line's key, {@code CANCELLED#<stamp>#<batchId>#SEAT#...}, rather than a seat's. */
+    private static boolean isLine(String key) {
+        return key.startsWith(CancellationItems.LINE);
+    }
+
+    private static Map<String, AttributeValue> undoValues(AccessContext ctx, String key) {
+        // SEAT#<date>#<startTime>#<studentId>, also the end of a line's key
+        String seatKey = isLine(key) ? key.substring(key.indexOf(SeatItems.SEAT)) : key;
+        String[] keyParts = seatKey.split("#");
+        Map<String, AttributeValue> values = new HashMap<>(Map.of(":u", FamilyItems.dynamoString("UNPAID")));
         SeatItems.unpaidIndex(ctx.coachId(), java.time.LocalDate.parse(keyParts[1]), keyParts[3])
                 .forEach((placeholder, val) -> values.put(":" + placeholder, val));
         return values;
@@ -168,14 +240,14 @@ public final class PaymentRepository {
      * were, or none.
      */
     private static String condition(Payment.Status was, Instant wasPaidAt, Payment.Via wasVia, Map<String, AttributeValue> values) {
-        values.put(":was", FamilyItems.s(was.name()));
+        values.put(":was", FamilyItems.dynamoString(was.name()));
         String paid = wasPaidAt == null ? "attribute_not_exists(paidAt)" : "paidAt = :wasAt";
         if (wasPaidAt != null) {
-            values.put(":wasAt", FamilyItems.s(wasPaidAt.toString()));
+            values.put(":wasAt", FamilyItems.dynamoString(wasPaidAt.toString()));
         }
         paid += wasVia == null ? " AND attribute_not_exists(paidVia)" : " AND paidVia = :wasVia";
         if (wasVia != null) {
-            values.put(":wasVia", FamilyItems.s(wasVia.name()));
+            values.put(":wasVia", FamilyItems.dynamoString(wasVia.name()));
         }
         return "attribute_exists(SK) AND " + (was == Payment.Status.UNPAID
                 ? "(attribute_not_exists(paymentStatus) OR paymentStatus = :was)" : "paymentStatus = :was") + " AND " + paid;

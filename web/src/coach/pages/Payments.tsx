@@ -15,6 +15,7 @@ import { Avatar, Badge, Banner, Button, Card, Dialog, Field, Icon, Seg } from '.
 import { plural } from '../../shared/logic/booking';
 import { DAYS, MONTHS, dayOfWeek, formatMoney, formatTime, shortDate } from '../../shared/logic/schedule';
 import type { PaidVia, PaymentRowDto, PaymentsApi, PaymentsDto } from '../api';
+import { cancelledAtText, noticeText } from './Lessons';
 
 const VIA: Record<PaidVia, string> = { CASH: 'Cash', CASHAPP: 'Cash App', VENMO: 'Venmo', PAYPAL: 'PayPal', OTHER: 'Other' };
 /** The most a coach can type for what Other was (the API refuses more). */
@@ -22,7 +23,7 @@ const MAX_OTHER = 40;
 /** How they paid, with what Other was when the coach said: "Other: Zelle". */
 const viaText = (row: PaymentRowDto) =>
   (row.paidVia === 'OTHER' && row.paidViaOther ? `Other: ${row.paidViaOther}` : row.paidVia ? VIA[row.paidVia] : '');
-const ATTEND: Record<PaymentRowDto['attendance'], [string, string, string?]> = {
+const ATTEND: Record<NonNullable<PaymentRowDto['attendance']>, [string, string, string?]> = {
   CHECKED_IN: ['Attended', 'success', 'check'], NO_SHOW: ['No-show', 'danger', 'x'], BOOKED: ['Booked', 'neutral'],
   NOT_RECORDED: ['Not recorded', 'warning', 'alert'],
 };
@@ -31,7 +32,8 @@ const PAY: Record<PaymentRowDto['status'], [string, string, string?]> = {
 };
 const dDow = (date: string) => `${DAYS[dayOfWeek(date)]}, ${shortDate(date)}`;
 const dFull = (date: string) => `${MONTHS[Number(date.slice(5, 7)) - 1]} ${Number(date.slice(8))}, ${date.slice(0, 4)}`;
-const keyOf = (row: PaymentRowDto) => `${row.date}#${row.startTime}#${row.studentId}`;
+// A late cancellation's key is its line's: the lesson may have been booked again at the same time.
+const keyOf = (row: PaymentRowDto) => row.lateCancel?.key ?? `${row.date}#${row.startTime}#${row.studentId}`;
 
 function Empty({ icon, title, body }: { icon: string; title: string; body: string }) {
   return <div className="mp-empty"><span className="mp-empty__icon"><Icon name={icon} size={22} /></span><b>{title}</b><span className="muted">{body}</span></div>;
@@ -111,7 +113,8 @@ export function Payments({ api, onError }: { api: PaymentsApi; onError: (error: 
     void act(() => api.undo(row), () => `${row.fullName}, ${shortDate(row.date)}: back to unpaid.`);
   const oldest = `Lessons from before January 1, ${data.thisYear - 1} can be viewed but not changed.`;
   const rows = list.map((row) => {
-    const [at, atone, aicon] = ATTEND[row.attendance];
+    // A family's late cancellation (Batch 36): it never took place, so its status is Cancelled late.
+    const [at, atone, aicon] = row.attendance ? ATTEND[row.attendance] : ['Cancelled late', 'danger', 'x'];
     const [pt, ptone, picon] = PAY[row.status];
     const acts = row.status === 'UNPAID'
       ? <><Button variant="ghost" sm onClick={() => setModal({ kind: 'waive', r: row })}>Waive</Button>
@@ -125,7 +128,8 @@ export function Payments({ api, onError }: { api: PaymentsApi; onError: (error: 
         <td><span className="cellname"><Avatar name={row.fullName} size="sm" /><span>{row.fullName}
           {row.relationship === 'GUARDIAN' && row.familyName && <small className="mp-sub">{row.familyName}</small>}
           {row.sharedWith.length > 0 && <small className="mp-sub"><Icon name="users" size={12} /> Shared with {row.sharedWith.join(', ')}</small>}</span></span></td>
-        <td className="num">{dDow(row.date)} · {formatTime(row.startTime)}</td>
+        <td className="num">{dDow(row.date)} · {formatTime(row.startTime)}
+          {row.lateCancel && <small className="mp-sub">Cancelled {cancelledAtText(row.lateCancel.cancelledAt)} · {noticeText(row.lateCancel.noticeHours)} notice</small>}</td>
         <td><Badge tone={atone} icon={aicon}>{at}</Badge></td>
         <td className="r money">{formatMoney(row.amountMinor)}</td>
         <td><Badge tone={ptone} icon={picon}>{pt}</Badge>

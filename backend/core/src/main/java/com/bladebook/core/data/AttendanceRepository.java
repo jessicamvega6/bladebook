@@ -43,8 +43,8 @@ public final class AttendanceRepository {
             db(ctx).updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key(ctx.partitionKey(), seatKey))
                     .conditionExpression("seatStatus = :booked")
                     .updateExpression("SET seatStatus = :st, outcomeAt = :at, recordedAt = :now")
-                    .expressionAttributeValues(Map.of(":booked", FamilyItems.s(Seat.Status.BOOKED.name()), ":st", FamilyItems.s(outcome.name()),
-                            ":at", FamilyItems.s(outcomeAt.toString()), ":now", FamilyItems.s(now.toString()))).build());
+                    .expressionAttributeValues(Map.of(":booked", FamilyItems.dynamoString(Seat.Status.BOOKED.name()), ":st", FamilyItems.dynamoString(outcome.name()),
+                            ":at", FamilyItems.dynamoString(outcomeAt.toString()), ":now", FamilyItems.dynamoString(now.toString()))).build());
             return Capture.RECORDED;
         } catch (ConditionalCheckFailedException error) {
             Map<String, AttributeValue> item = db(ctx).getItem(GetItemRequest.builder().tableName(table).consistentRead(true)
@@ -59,8 +59,8 @@ public final class AttendanceRepository {
             db(ctx).updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key(ctx.partitionKey(), seatKey))
                     .conditionExpression("attribute_exists(SK) AND seatStatus IN (:booked, :in, :no)")
                     .updateExpression("SET seatStatus = :st, recordedAt = :now, outcomeAt = if_not_exists(outcomeAt, :now)")
-                    .expressionAttributeValues(Map.of(":booked", FamilyItems.s("BOOKED"), ":in", FamilyItems.s("CHECKED_IN"),
-                            ":no", FamilyItems.s("NO_SHOW"), ":st", FamilyItems.s(outcome.name()), ":now", FamilyItems.s(now.toString()))).build());
+                    .expressionAttributeValues(Map.of(":booked", FamilyItems.dynamoString("BOOKED"), ":in", FamilyItems.dynamoString("CHECKED_IN"),
+                            ":no", FamilyItems.dynamoString("NO_SHOW"), ":st", FamilyItems.dynamoString(outcome.name()), ":now", FamilyItems.dynamoString(now.toString()))).build());
             return true;
         } catch (ConditionalCheckFailedException error) {
             return false;
@@ -74,8 +74,8 @@ public final class AttendanceRepository {
         do {
             QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND SK BETWEEN :a AND :b")
-                    .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()),
-                            ":a", FamilyItems.s(SeatItems.SEAT + from), ":b", FamilyItems.s(SeatItems.SEAT + to + "#~")))
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString(ctx.partitionKey()),
+                            ":a", FamilyItems.dynamoString(SeatItems.SEAT + from), ":b", FamilyItems.dynamoString(SeatItems.SEAT + to + "#~")))
                     .exclusiveStartKey(start).build());
             for (Map<String, AttributeValue> item : response.items()) {
                 out.add(new SeatOutcome(SeatItems.seat(item), item.containsKey("outcomeAt") ? Instant.parse(item.get("outcomeAt").s()) : null));

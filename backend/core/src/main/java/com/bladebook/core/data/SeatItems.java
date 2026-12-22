@@ -31,33 +31,33 @@ final class SeatItems {
     static Map<String, AttributeValue> item(Seat seat) {
         Map<String, AttributeValue> item = new HashMap<>(FamilyItems.key("COACH#" + seat.coachId(), seat.key()));
         if (seat.clientId() != null) {
-            item.put("GSI1PK", FamilyItems.s("CLIENT#" + seat.clientId()));
-            item.put("GSI1SK", FamilyItems.s(SEAT + seat.lessonDate() + "#" + seat.startTime()));
-            item.put("clientId", FamilyItems.s(seat.clientId()));
+            item.put("GSI1PK", FamilyItems.dynamoString("CLIENT#" + seat.clientId()));
+            item.put("GSI1SK", FamilyItems.dynamoString(SEAT + seat.lessonDate() + "#" + seat.startTime()));
+            item.put("clientId", FamilyItems.dynamoString(seat.clientId()));
         }
         if (seat.seatStatus() != Seat.Status.INVITED) {
             item.putAll(dateIndex(seat.coachId(), seat.lessonDate(), seat.startTime()));
             item.putAll(unpaidIndex(seat.coachId(), seat.lessonDate(), seat.studentId()));
         }
         if (seat.seatStatus() == Seat.Status.INVITED) {
-            item.put(DUE_PK, FamilyItems.s(DUE));
-            item.put(DUE_SK, FamilyItems.s(Sharing.dueKey(seat.startsAtUtc(), seat.coachId(), seat.key())));
-            item.put("dueKind", FamilyItems.s(EXPIRE));
-            item.put("dueAt", FamilyItems.s(seat.startsAtUtc().toString()));
+            item.put(DUE_PK, FamilyItems.dynamoString(DUE));
+            item.put(DUE_SK, FamilyItems.dynamoString(Sharing.dueKey(seat.startsAtUtc(), seat.coachId(), seat.key())));
+            item.put("dueKind", FamilyItems.dynamoString(EXPIRE));
+            item.put("dueAt", FamilyItems.dynamoString(seat.startsAtUtc().toString()));
         }
-        item.put("lessonDate", FamilyItems.s(seat.lessonDate().toString()));
-        item.put("startTime", FamilyItems.s(seat.startTime().toString()));
-        item.put("studentId", FamilyItems.s(seat.studentId()));
-        item.put("studentName", FamilyItems.s(seat.studentName()));
-        item.put("seatStatus", FamilyItems.s(seat.seatStatus().name()));
-        item.put("startsAtUtc", FamilyItems.s(seat.startsAtUtc().toString()));
-        item.put("coachTz", FamilyItems.s(seat.coachTz()));
+        item.put("lessonDate", FamilyItems.dynamoString(seat.lessonDate().toString()));
+        item.put("startTime", FamilyItems.dynamoString(seat.startTime().toString()));
+        item.put("studentId", FamilyItems.dynamoString(seat.studentId()));
+        item.put("studentName", FamilyItems.dynamoString(seat.studentName()));
+        item.put("seatStatus", FamilyItems.dynamoString(seat.seatStatus().name()));
+        item.put("startsAtUtc", FamilyItems.dynamoString(seat.startsAtUtc().toString()));
+        item.put("coachTz", FamilyItems.dynamoString(seat.coachTz()));
         item.put("durationMinutes", AttributeValue.fromN(Integer.toString(seat.durationMinutes())));
-        item.put("joinedAt", FamilyItems.s(seat.joinedAt().toString()));
-        item.put("idempotencyKey", FamilyItems.s(seat.idempotencyKey()));
-        item.put("paymentStatus", FamilyItems.s("UNPAID"));
+        item.put("joinedAt", FamilyItems.dynamoString(seat.joinedAt().toString()));
+        item.put("idempotencyKey", FamilyItems.dynamoString(seat.idempotencyKey()));
+        item.put("paymentStatus", FamilyItems.dynamoString("UNPAID"));
         if (seat.recurrenceId() != null) {
-            item.put("recurrenceId", FamilyItems.s(seat.recurrenceId()));
+            item.put("recurrenceId", FamilyItems.dynamoString(seat.recurrenceId()));
             item.put("bookedIntervalWeeks", AttributeValue.fromN(Integer.toString(seat.bookedIntervalWeeks())));
         }
         Seat.Share share = seat.share();
@@ -70,12 +70,12 @@ final class SeatItems {
 
     /** GSI2's keys for a seat that will happen (ADR-MASTER section 3). */
     static Map<String, AttributeValue> dateIndex(String coachId, LocalDate date, LocalTime start) {
-        return Map.of("GSI2PK", FamilyItems.s("DATE#" + date), "GSI2SK", FamilyItems.s("COACH#" + coachId + "#" + start));
+        return Map.of("GSI2PK", FamilyItems.dynamoString("DATE#" + date), "GSI2SK", FamilyItems.dynamoString("COACH#" + coachId + "#" + start));
     }
 
     /** GSI3's keys while a seat is unpaid; paying or waiving removes them, undoing a payment puts them back. */
     static Map<String, AttributeValue> unpaidIndex(String coachId, LocalDate date, String studentId) {
-        return Map.of("GSI3PK", FamilyItems.s("COACH#" + coachId), "GSI3SK", FamilyItems.s("UNPAID#" + date + "#" + studentId));
+        return Map.of("GSI3PK", FamilyItems.dynamoString("COACH#" + coachId), "GSI3SK", FamilyItems.dynamoString("UNPAID#" + date + "#" + studentId));
     }
 
     /** GSI4, the sweep's index (ADR-MASTER section 3): sparse, every deadline under one key. */
@@ -86,23 +86,23 @@ final class SeatItems {
 
     private static void putIf(Map<String, AttributeValue> item, String name, String value) {
         if (value != null) {
-            item.put(name, FamilyItems.s(value));
+            item.put(name, FamilyItems.dynamoString(value));
         }
     }
 
     static Seat seat(Map<String, AttributeValue> item) {
-        return new Seat(item.get("PK").s().substring("COACH#".length()), LocalDate.parse(FamilyItems.str(item, "lessonDate")),
-                LocalTime.parse(FamilyItems.str(item, "startTime")), FamilyItems.str(item, "studentId"),
-                FamilyItems.str(item, "clientId"),
-                FamilyItems.str(item, "studentName"), Seat.Status.valueOf(FamilyItems.str(item, "seatStatus")),
-                Instant.parse(FamilyItems.str(item, "startsAtUtc")), FamilyItems.str(item, "coachTz"),
-                Integer.parseInt(item.get("durationMinutes").n()), Instant.parse(FamilyItems.str(item, "joinedAt")),
-                FamilyItems.str(item, "idempotencyKey"), FamilyItems.str(item, "recurrenceId"),
+        return new Seat(item.get("PK").s().substring("COACH#".length()), LocalDate.parse(FamilyItems.readString(item, "lessonDate")),
+                LocalTime.parse(FamilyItems.readString(item, "startTime")), FamilyItems.readString(item, "studentId"),
+                FamilyItems.readString(item, "clientId"),
+                FamilyItems.readString(item, "studentName"), Seat.Status.valueOf(FamilyItems.readString(item, "seatStatus")),
+                Instant.parse(FamilyItems.readString(item, "startsAtUtc")), FamilyItems.readString(item, "coachTz"),
+                Integer.parseInt(item.get("durationMinutes").n()), Instant.parse(FamilyItems.readString(item, "joinedAt")),
+                FamilyItems.readString(item, "idempotencyKey"), FamilyItems.readString(item, "recurrenceId"),
                 item.containsKey("bookedIntervalWeeks") ? Integer.parseInt(item.get("bookedIntervalWeeks").n()) : 0,
-                new Seat.Share(FamilyItems.str(item, "inviteId"), FamilyItems.str(item, "invitedByClientId"), FamilyItems.str(item, "invitedByName"),
-                        FamilyItems.str(item, "invitedStudentId"), FamilyItems.str(item, "invitedClientId"), FamilyItems.str(item, "partnerName"),
-                        FamilyItems.str(item, "partnerStatus"),
-                        item.containsKey("choiceAnswerBy") ? Instant.parse(FamilyItems.str(item, "choiceAnswerBy")) : null,
+                new Seat.Share(FamilyItems.readString(item, "inviteId"), FamilyItems.readString(item, "invitedByClientId"), FamilyItems.readString(item, "invitedByName"),
+                        FamilyItems.readString(item, "invitedStudentId"), FamilyItems.readString(item, "invitedClientId"), FamilyItems.readString(item, "partnerName"),
+                        FamilyItems.readString(item, "partnerStatus"),
+                        item.containsKey("choiceAnswerBy") ? Instant.parse(FamilyItems.readString(item, "choiceAnswerBy")) : null,
                         item.containsKey("freedPlace") && Boolean.TRUE.equals(item.get("freedPlace").bool())));
     }
 }

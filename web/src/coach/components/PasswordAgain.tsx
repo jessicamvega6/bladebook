@@ -8,9 +8,11 @@
  * (design: schedule.html's reauthBox). A wrong code isn't a wrong password, so it isn't counted.
  */
 import { useEffect, useState, type FormEvent } from 'react';
-import { ApiError } from '../../shared/api/client';
-import { AuthFailure, addWrongPassword, clearWrongPasswords, coachAuth } from '../../shared/auth';
+import type { ApiError } from '../../shared/api/client';
+import { coachAuth } from '../../shared/auth';
+import { checkPasswordAgain, type PasswordCheck } from '../../shared/components/passwordAgain';
 import { Banner, Button, Dialog, Field } from '../../shared/components/harbor';
+import { CodeField } from '../../shared/components/TwoStep';
 
 /** Whether two-step sign-in is on, asked of Cognito once per page load; Profile → Account sets it when it changes. */
 let mfaKnown: Promise<boolean> | null = null;
@@ -31,43 +33,18 @@ export function useMfaOn(): boolean {
   return on;
 }
 
-/** The code field under the password, when two-step sign-in is on (design: reauthBox's ra-code). */
-export function CodeField({ value, onChange }: { value: string; onChange: (code: string) => void }) {
-  return <Field label="Code from your authenticator app" value={value} onChange={(typed) => onChange(typed.replace(/\D/g, '').slice(0, 6))}
-    inputMode="numeric" autoComplete="one-time-code" placeholder="6 digits"
-    hint="The app shows a new code every 30 seconds. Any code it shows now works." />;
-}
-
-export const WRONG_PASSWORDS_ALLOWED = 3;
-/** The 401 code the coach website shows on Log in after the third wrong password (App's handleError). */
-export const SIGNED_OUT_WRONG_PASSWORDS = 'WRONG_PASSWORDS';
+export { CodeField };
+export { SIGNED_OUT_WRONG_PASSWORDS, WRONG_PASSWORDS_ALLOWED } from '../../shared/components/passwordAgain';
 
 /** What every password box warns, never singling out the last try (I33). */
 export const WRONG_PASSWORDS_WARNING = 'Warning: several wrong passwords will sign you out, and your changes won’t be saved.';
 
-/** The error the website shows on Log in after the third wrong password. */
-const signedOut = () => new ApiError(401, SIGNED_OUT_WRONG_PASSWORDS,
-  'You were signed out after too many wrong passwords. Your changes weren’t saved.');
+/** What Log in says after the third wrong password. */
+const SIGNED_OUT = 'You were signed out after too many wrong passwords. Your changes weren’t saved.';
 
-/**
- * The password again, to Cognito from the browser. Resolves when the coach is signed in afresh; otherwise
- * says why: a message for the box, or the 401 to hand on after the third wrong password has signed them out. Wrong
- * passwords in a row are counted in the tab's sign-in storage, shared by every box and kept across a reload; a right
- * one starts again.
- */
-export async function passwordAgain(email: string, password: string, code?: string): Promise<{ ok: true } | { ok: false; message: string } | { ok: false; out: ApiError }> {
-  try {
-    await coachAuth().confirmPassword(email, password, code);
-  } catch (err) {
-    if (err instanceof AuthFailure && err.code === 'WRONG_PASSWORD' && addWrongPassword() >= WRONG_PASSWORDS_ALLOWED) {
-      clearWrongPasswords();
-      await coachAuth().signOut();
-      return { ok: false, out: signedOut() };
-    }
-    return { ok: false, message: err instanceof Error ? err.message : 'Something went wrong. Try again.' };
-  }
-  clearWrongPasswords();
-  return { ok: true };
+/** The password again on the coach website: the shared check (shared/components/passwordAgain.ts) with coachAuth. */
+export function passwordAgain(email: string, password: string, code?: string): Promise<PasswordCheck> {
+  return checkPasswordAgain(coachAuth(), SIGNED_OUT, email, password, code);
 }
 
 const plural = (count: number) => `${count} minute${count === 1 ? '' : 's'}`;

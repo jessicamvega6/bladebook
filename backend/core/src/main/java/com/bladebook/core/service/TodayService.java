@@ -9,6 +9,7 @@ import com.bladebook.core.data.StudentRepository;
 import com.bladebook.core.domain.CoachProfile;
 import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.LessonTime;
+import com.bladebook.core.domain.Payment;
 import com.bladebook.core.domain.TodayBoard;
 import com.bladebook.core.domain.Weeks;
 
@@ -95,7 +96,23 @@ public final class TodayService {
                             .nextLessonAfter(today).orElse(null));
         }
         return new View(coach.coachTimezone(), currency, today, local.toLocalTime().truncatedTo(ChronoUnit.MINUTES), sunday, saturday,
-                lessons, next, board.booked(sunday, saturday), board.unpaid());
+                lessons, next, board.booked(sunday, saturday), withLateCancels(board.unpaid(), ctx, from));
+    }
+
+    /**
+     * The unpaid figure with every family's late cancellation still owed from {@code from} on (Batch 36; owner,
+     * 2026-12-21): owed from the moment it was cancelled, so a lesson whose time hasn't come yet counts too.
+     */
+    private TodayBoard.Figures withLateCancels(TodayBoard.Figures lessons, AccessContext ctx, LocalDate from) {
+        Map<String, Long> amounts = new HashMap<>(lessons.amounts());
+        int count = lessons.count();
+        for (PaymentRepository.OwedLine owed : payments.lines(ctx, from, LocalDate.MAX)) {
+            if (owed.status() == Payment.Status.UNPAID) {
+                amounts.merge(owed.line().currency(), (long) owed.line().priceMinor(), Long::sum);
+                count++;
+            }
+        }
+        return new TodayBoard.Figures(count, amounts);
     }
 
     private List<TodayBoard.BoardSeat> boardSeats(AccessContext ctx, LocalDate from, LocalDate to) {

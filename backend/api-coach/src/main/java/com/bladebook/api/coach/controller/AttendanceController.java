@@ -1,5 +1,6 @@
 package com.bladebook.api.coach.controller;
 
+import com.bladebook.api.coach.dto.AttendanceDtos.CancelledPageDto;
 import com.bladebook.api.coach.dto.AttendanceDtos.ContactDto;
 import com.bladebook.api.coach.dto.AttendanceDtos.OutcomeBody;
 import com.bladebook.api.coach.dto.AttendanceDtos.PastLessonDto;
@@ -85,7 +86,14 @@ public class AttendanceController {
         return attendance.lessons(CurrentCoach.of(jwt), date(from), date(to)).stream().map(PastLessonDto::of).toList();
     }
 
-    /** A correction: overwrites whatever was recorded. */
+    /** The Cancelled tab (Batch 36): every lesson cancelled in the range, 50 to a page; {@code page} counts from 0. */
+    @GetMapping("/api/coach/lessons/cancelled")
+    public CancelledPageDto cancelled(@AuthenticationPrincipal Jwt jwt, @RequestParam String from, @RequestParam String to,
+                                      @RequestParam(defaultValue = "0") int page) {
+        return CancelledPageDto.of(attendance.cancelled(CurrentCoach.of(jwt), date(from), date(to), page));
+    }
+
+        /** A correction: overwrites whatever was recorded. */
     @PutMapping("/api/coach/lessons/attendance")
     public SkaterDto correct(@AuthenticationPrincipal Jwt jwt, @RequestBody OutcomeBody body) {
         return SkaterDto.of(attendance.correct(CurrentCoach.of(jwt), date(body.date()), time(body.startTime()), body.studentId(), body.outcome()));

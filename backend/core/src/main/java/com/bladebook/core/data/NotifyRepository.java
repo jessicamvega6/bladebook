@@ -117,7 +117,7 @@ public final class NotifyRepository {
      */
     public List<String> coachIds() {
         List<String> out = new ArrayList<>();
-        scan("begins_with(PK, :c) AND SK = :p", Map.of(":c", FamilyItems.s("COACH#"), ":p", FamilyItems.s("PROFILE")), null, true,
+        scan("begins_with(PK, :c) AND SK = :p", Map.of(":c", FamilyItems.dynamoString("COACH#"), ":p", FamilyItems.dynamoString("PROFILE")), null, true,
                 item -> out.add(item.get("PK").s().substring("COACH#".length())));
         return out;
     }
@@ -147,9 +147,9 @@ public final class NotifyRepository {
     public Optional<LeaveRow> pendingLeave(String coachId, LocalDate date, LocalTime start) {
         return get("COACH#" + coachId, LessonTime.key(date, start)).filter(item -> item.containsKey("pendingLeave")).map(item -> {
             Map<String, AttributeValue> leave = item.get("pendingLeave").m();
-            return new LeaveRow(new ShareRepository.PendingLeave(FamilyItems.str(leave, "leaveId"), FamilyItems.str(leave, "leftStudentId"),
-                    FamilyItems.str(leave, "leftStudentName"), Instant.parse(FamilyItems.str(leave, "leftAt")),
-                    FamilyItems.str(leave, "stayingStudentId"), Instant.parse(FamilyItems.str(leave, "answerBy"))),
+            return new LeaveRow(new ShareRepository.PendingLeave(FamilyItems.readString(leave, "leaveId"), FamilyItems.readString(leave, "leftStudentId"),
+                    FamilyItems.readString(leave, "leftStudentName"), Instant.parse(FamilyItems.readString(leave, "leftAt")),
+                    FamilyItems.readString(leave, "stayingStudentId"), Instant.parse(FamilyItems.readString(leave, "answerBy"))),
                     sent(leave.get("emailSent")));
         });
     }
@@ -160,9 +160,9 @@ public final class NotifyRepository {
     }
 
     private static EndRow endRow(Map<String, AttributeValue> item) {
-        return new EndRow(item.get("SK").s(), ShareRepository.Ended.valueOf(FamilyItems.str(item, "seatOutcome")),
-                FamilyItems.str(item, "studentId"), FamilyItems.str(item, "studentName"), FamilyItems.str(item, "clientId"),
-                FamilyItems.str(item, "invitedByClientId"), FamilyItems.str(item, "inviteId"), Instant.parse(FamilyItems.str(item, "endedAt")),
+        return new EndRow(item.get("SK").s(), ShareRepository.Ended.valueOf(FamilyItems.readString(item, "seatOutcome")),
+                FamilyItems.readString(item, "studentId"), FamilyItems.readString(item, "studentName"), FamilyItems.readString(item, "clientId"),
+                FamilyItems.readString(item, "invitedByClientId"), FamilyItems.readString(item, "inviteId"), Instant.parse(FamilyItems.readString(item, "endedAt")),
                 sent(item.get("emailSent")));
     }
 
@@ -178,7 +178,7 @@ public final class NotifyRepository {
         do {
             QueryResponse response = db().query(QueryRequest.builder().tableName(table).indexName(LocalTable.GSI1)
                     .keyConditionExpression("GSI1PK = :pk AND begins_with(GSI1SK, :s)")
-                    .expressionAttributeValues(Map.of(":pk", FamilyItems.s("CLIENT#" + clientId), ":s", FamilyItems.s(SeatItems.SEAT)))
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString("CLIENT#" + clientId), ":s", FamilyItems.dynamoString(SeatItems.SEAT)))
                     .exclusiveStartKey(start).build());
             response.items().stream().map(NotifyRepository::seatRow)
                     .filter(row -> coachId.equals(row.seat().coachId()) && inviteId.equals(row.seat().share().inviteId()))
@@ -200,7 +200,7 @@ public final class NotifyRepository {
         Map<String, AttributeValue> start = null;
         do {
             QueryResponse response = db().query(QueryRequest.builder().tableName(table).indexName(LocalTable.GSI2)
-                    .keyConditionExpression("GSI2PK = :d").expressionAttributeValues(Map.of(":d", FamilyItems.s("DATE#" + date)))
+                    .keyConditionExpression("GSI2PK = :d").expressionAttributeValues(Map.of(":d", FamilyItems.dynamoString("DATE#" + date)))
                     .exclusiveStartKey(start).build());
             response.items().forEach(item -> out.add(seatRow(item)));
             start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
@@ -208,10 +208,15 @@ public final class NotifyRepository {
         return out;
     }
 
-    /** GSI3, scanned (ADR-MASTER section 2): every seat still unpaid, across coaches. */
+    /** GSI3, scanned (ADR-MASTER section 2): every seat still unpaid, across coaches; never a late cancellation. */
     public List<SeatRow> unpaid() {
         List<SeatRow> out = new ArrayList<>();
-        scan(null, Map.of(), LocalTable.GSI3, false, item -> out.add(seatRow(item)));
+        scan(null, Map.of(), LocalTable.GSI3, false, item -> {
+            // A family's late cancellation is on the index too (Batch 36), but the weekly email lists lessons only (owner, 2026-12-21).
+            if (!item.get("SK").s().startsWith(CancellationItems.LINE)) {
+                out.add(seatRow(item));
+            }
+        });
         return out;
     }
 
@@ -223,11 +228,11 @@ public final class NotifyRepository {
             ChangeBatch batch = CancellationItems.batch(header);
             String suffix = batch.stamp() + "#" + batch.batchId() + "#";
             List<LineRow> lines = queryPrefix("COACH#" + coachId, CancellationItems.LINE + suffix).stream()
-                    .map(item -> new LineRow(item.get("SK").s(), CancellationItems.lineFrom(item), FamilyItems.str(item, "notificationStatus"),
-                            FamilyItems.str(item, "skippedReason")))
+                    .map(item -> new LineRow(item.get("SK").s(), CancellationItems.lineFrom(item), FamilyItems.readString(item, "notificationStatus"),
+                            FamilyItems.readString(item, "skippedReason")))
                     .toList();
             List<RepriceRow> reprices = queryPrefix("COACH#" + coachId, CancellationItems.REPRICED + suffix).stream()
-                    .map(item -> new RepriceRow(item.get("SK").s(), CancellationItems.repriceFrom(item), FamilyItems.str(item, "notificationStatus")))
+                    .map(item -> new RepriceRow(item.get("SK").s(), CancellationItems.repriceFrom(item), FamilyItems.readString(item, "notificationStatus")))
                     .toList();
             return new BatchRow(batch, lines, reprices);
         });
@@ -261,13 +266,13 @@ public final class NotifyRepository {
                     .conditionExpression("attribute_exists(SK) AND (attribute_not_exists(notificationStatus) OR "
                             + "(notificationStatus = :p AND (attribute_not_exists(claimedAt) OR claimedAt <= :stale)))")
                     .updateExpression("SET notificationStatus = :p, claimedAt = :now")
-                    .expressionAttributeValues(Map.of(":p", FamilyItems.s("PENDING"), ":now", FamilyItems.s(sortable(now)),
-                            ":stale", FamilyItems.s(sortable(now.minus(LINE_CLAIM_ABANDONED)))))
+                    .expressionAttributeValues(Map.of(":p", FamilyItems.dynamoString("PENDING"), ":now", FamilyItems.dynamoString(sortable(now)),
+                            ":stale", FamilyItems.dynamoString(sortable(now.minus(LINE_CLAIM_ABANDONED)))))
                     .build());
             return LineClaim.CLAIMED;
         } catch (ConditionalCheckFailedException error) {
             Map<String, AttributeValue> line = db().getItem(GetItemRequest.builder().tableName(table).key(key).consistentRead(true).build()).item();
-            boolean pending = line != null && "PENDING".equals(FamilyItems.str(line, "notificationStatus"));
+            boolean pending = line != null && "PENDING".equals(FamilyItems.readString(line, "notificationStatus"));
             return pending ? LineClaim.IN_PROGRESS : LineClaim.DONE;
         }
     }
@@ -277,7 +282,7 @@ public final class NotifyRepository {
         try {
             db().updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key("COACH#" + coachId, sk))
                     .conditionExpression("notificationStatus = :p").updateExpression("REMOVE notificationStatus, claimedAt")
-                    .expressionAttributeValues(Map.of(":p", FamilyItems.s("PENDING"))).build());
+                    .expressionAttributeValues(Map.of(":p", FamilyItems.dynamoString("PENDING"))).build());
         } catch (ConditionalCheckFailedException error) {
             // not ours to give back
         }
@@ -287,12 +292,12 @@ public final class NotifyRepository {
     public void markLines(String coachId, List<String> lineSks, String status, String failureReason, Instant at) {
         for (String sk : lineSks) {
             Map<String, AttributeValue> values = new HashMap<>();
-            values.put(":s", FamilyItems.s(status));
-            values.put(":at", FamilyItems.s(at.toString()));
-            values.put(":ch", AttributeValue.fromL(List.of(FamilyItems.s("EMAIL"))));
+            values.put(":s", FamilyItems.dynamoString(status));
+            values.put(":at", FamilyItems.dynamoString(at.toString()));
+            values.put(":ch", AttributeValue.fromL(List.of(FamilyItems.dynamoString("EMAIL"))));
             String set = "SET notificationStatus = :s, notifiedAt = :at, channels = :ch";
             if (failureReason != null) {
-                values.put(":r", FamilyItems.s(failureReason));
+                values.put(":r", FamilyItems.dynamoString(failureReason));
                 set += ", failureReason = :r";
             }
             db().updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key("COACH#" + coachId, sk))
@@ -360,7 +365,7 @@ public final class NotifyRepository {
 
     /** A once-only guard ({@code confirmationSent}, {@code paymentReminderSent}, {@code inviteEmailSent}, the joined guards). */
     public static Guard once(String pk, String sk, String attr, Instant now) {
-        return new Guard(pk, sk, List.of(attr), "", FamilyItems.s(now.toString()), PENDING + "@" + sortable(now), null, Map.of());
+        return new Guard(pk, sk, List.of(attr), "", FamilyItems.dynamoString(now.toString()), PENDING + "@" + sortable(now), null, Map.of());
     }
 
     /**
@@ -368,22 +373,22 @@ public final class NotifyRepository {
      * {@code emailSent} with {@code true}): its value is {@code value} once sent, and a later value claims it again.
      */
     public static Guard dated(String pk, String sk, String attr, String value, Instant now) {
-        return new Guard(pk, sk, List.of(attr), value, FamilyItems.s(value), PENDING + value + "@" + sortable(now), null, Map.of());
+        return new Guard(pk, sk, List.of(attr), value, FamilyItems.dynamoString(value), PENDING + value + "@" + sortable(now), null, Map.of());
     }
 
     /** The "keep or cancel" email's guard, on the pending leave itself, so a new leave on the same lesson is emailed again. */
     public static Guard leaveEmail(String coachId, LocalDate date, LocalTime start, String leaveId, Instant now) {
         return new Guard("COACH#" + coachId, LessonTime.key(date, start), List.of("pendingLeave", "emailSent"), "",
                 AttributeValue.fromBool(true), PENDING + "@" + sortable(now), "#a0.leaveId = :leaveId",
-                Map.of(":leaveId", FamilyItems.s(leaveId)));
+                Map.of(":leaveId", FamilyItems.dynamoString(leaveId)));
     }
 
     /** Claims {@code guard}: free, a dated one of another value, or a {@code PENDING} claim older than {@code abandonedAfter}. */
     public GuardClaim claim(Guard guard, Instant now, Duration abandonedAfter) {
         Map<String, AttributeValue> values = new HashMap<>(guard.alsoValues());
-        values.put(":pending", FamilyItems.s(guard.pending()));
-        values.put(":pfx", FamilyItems.s(guard.prefix()));
-        values.put(":stale", FamilyItems.s(guard.prefix() + sortable(now.minus(abandonedAfter))));
+        values.put(":pending", FamilyItems.dynamoString(guard.pending()));
+        values.put(":pfx", FamilyItems.dynamoString(guard.prefix()));
+        values.put(":stale", FamilyItems.dynamoString(guard.prefix() + sortable(now.minus(abandonedAfter))));
         String attributeName = guard.name();
         String free = "attribute_not_exists(" + attributeName + ")";
         if (!guard.scope().isEmpty()) {
@@ -411,13 +416,13 @@ public final class NotifyRepository {
 
     /** The email has gone (or there was nobody to tell): the claim takes the guard's sent value, if it is still this one. */
     public void confirm(Guard guard) {
-        Map<String, AttributeValue> values = new HashMap<>(Map.of(":pending", FamilyItems.s(guard.pending()), ":sent", guard.sent()));
+        Map<String, AttributeValue> values = new HashMap<>(Map.of(":pending", FamilyItems.dynamoString(guard.pending()), ":sent", guard.sent()));
         update(guard, "SET " + guard.name() + " = :sent", values);
     }
 
     /** Takes a claim back when the email wasn't accepted, so the retry tries again; someone else's claim is left. */
     public void release(Guard guard) {
-        update(guard, "REMOVE " + guard.name(), new HashMap<>(Map.of(":pending", FamilyItems.s(guard.pending()))));
+        update(guard, "REMOVE " + guard.name(), new HashMap<>(Map.of(":pending", FamilyItems.dynamoString(guard.pending()))));
     }
 
     private void update(Guard guard, String expression, Map<String, AttributeValue> values) {
@@ -465,7 +470,7 @@ public final class NotifyRepository {
         do {
             QueryResponse response = db().query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND begins_with(SK, :p)")
-                    .expressionAttributeValues(Map.of(":pk", FamilyItems.s(pk), ":p", FamilyItems.s(prefix)))
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString(pk), ":p", FamilyItems.dynamoString(prefix)))
                     .exclusiveStartKey(start).build());
             out.addAll(response.items());
             start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;

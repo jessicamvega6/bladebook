@@ -217,7 +217,6 @@ public final class ScheduledJobs {
                 });
                 continue;
             }
-            long total = 0;
             String currency = coach.currency().name();
             List<Map<String, Object>> rows = new ArrayList<>();
             for (SeatRow row : mine) {
@@ -226,7 +225,6 @@ public final class ScheduledJobs {
                 List<SeatRow> in = repo.seatsAt(coach.coachId(), seat.lessonDate(), seat.startTime());
                 int amount = lessonTime.map(time -> NotificationService.share(time, seat.studentId(), in)).orElse(0);
                 currency = lessonTime.map(LessonTime::currency).orElse(currency);
-                total += amount;
                 List<String> notes = new ArrayList<>();
                 if (seat.seatStatus() == Seat.Status.NO_SHOW) {
                     notes.add("No-show");
@@ -246,7 +244,6 @@ public final class ScheduledJobs {
             }
             Map<String, Object> data = notifications.coachData(coach);
             data.put("lessonCount", Integer.toString(rows.size()));
-            data.put("total", EmailFormat.money(total, currency));
             data.put("threshold", unpaidThresholdDays + (unpaidThresholdDays == 1 ? " day" : " days"));
             data.put("lessons", rows);
             if (unsent.of(() -> {

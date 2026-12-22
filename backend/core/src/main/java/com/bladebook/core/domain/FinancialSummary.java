@@ -29,15 +29,26 @@ import java.util.OptionalInt;
  */
 public final class FinancialSummary {
 
-    /** One skater's lesson that has happened. {@code paidAt} only when paid. */
-    public record Entry(LocalDate lessonDate, int amountMinor, String currency, Payment.Status status, Instant paidAt) {
+    /**
+     * One skater's lesson that has happened, or a family's late cancellation ({@code lateCancel}, Batch 36): a paid one
+     * counts in gross in the month of its lesson, never as a paid lesson (owner, 2026-12-21). {@code paidAt} only when paid.
+     */
+    public record Entry(LocalDate lessonDate, int amountMinor, String currency, Payment.Status status, Instant paidAt, boolean lateCancel) {
+
+        public Entry(LocalDate lessonDate, int amountMinor, String currency, Payment.Status status, Instant paidAt) {
+            this(lessonDate, amountMinor, currency, status, paidAt, false);
+        }
     }
 
     /**
      * A payment undone after the year it counted in had closed (Batch 26): {@code at} is when it was undone, which puts
      * it in that year and month; {@code lessonDate} is the lesson's. The amount is what the payment had counted.
      */
-    public record Correction(Instant at, LocalDate lessonDate, int amountMinor, String currency) {
+    public record Correction(Instant at, LocalDate lessonDate, int amountMinor, String currency, boolean lateCancel) {
+
+        public Correction(Instant at, LocalDate lessonDate, int amountMinor, String currency) {
+            this(at, lessonDate, amountMinor, currency, false);
+        }
     }
 
     /**
@@ -45,11 +56,13 @@ public final class FinancialSummary {
      * {@code gross} include the earlier years' lessons paid this month, which {@code earlierLessons} and
      * {@code earlierGross} count again on their own. {@code gross} is net of {@code undoneGross}, the earlier years'
      * payments undone this month, and {@code paidLessons} is net of {@code undoneLessons} but never below zero (owner,
-     * 2026-11-16): a month with an undo and nothing else paid shows 0, however it was read. Amounts per currency, never
-     * added across.
+     * 2026-11-16): a month with an undo and nothing else paid shows 0, however it was read. {@code lateGross}: the late
+     * cancellations whose lesson was this month that have been paid, already in {@code gross} (Batch 36); only the
+     * download shows it on its own (owner, 2026-12-21). Amounts per currency, never added across.
      */
     public record Month(YearMonth month, boolean hasLessons, int paidLessons, Map<String, Long> gross, Map<String, Long> unpaid,
-                        int earlierLessons, Map<String, Long> earlierGross, int undoneLessons, Map<String, Long> undoneGross) {
+                        int earlierLessons, Map<String, Long> earlierGross, int undoneLessons, Map<String, Long> undoneGross,
+                        Map<String, Long> lateGross) {
 
         public Month {
             paidLessons = Math.max(0, paidLessons);
@@ -57,13 +70,20 @@ public final class FinancialSummary {
             unpaid = Map.copyOf(unpaid);
             earlierGross = Map.copyOf(earlierGross);
             undoneGross = Map.copyOf(undoneGross);
+            lateGross = Map.copyOf(lateGross);
+        }
+
+        /** A month from before Batch 36, or saved then: no late cancellations. */
+        public Month(YearMonth month, boolean hasLessons, int paidLessons, Map<String, Long> gross, Map<String, Long> unpaid,
+                     int earlierLessons, Map<String, Long> earlierGross, int undoneLessons, Map<String, Long> undoneGross) {
+            this(month, hasLessons, paidLessons, gross, unpaid, earlierLessons, earlierGross, undoneLessons, undoneGross, Map.of());
         }
     }
 
     /** A year: January to this month (this year) or to December (a closed year). {@code paidLessons}: the months' summed. */
     public record Summary(int year, boolean closed, LocalDate today, List<Month> months, int paidLessons, Map<String, Long> gross,
                           Map<String, Long> unpaid, int earlierLessons, Map<String, Long> earlierGross, int undoneLessons,
-                          Map<String, Long> undoneGross) {
+                          Map<String, Long> undoneGross, Map<String, Long> lateGross) {
 
         public Summary {
             months = List.copyOf(months);
@@ -71,6 +91,7 @@ public final class FinancialSummary {
             unpaid = Map.copyOf(unpaid);
             earlierGross = Map.copyOf(earlierGross);
             undoneGross = Map.copyOf(undoneGross);
+            lateGross = Map.copyOf(lateGross);
         }
     }
 
@@ -130,13 +151,15 @@ public final class FinancialSummary {
             List<Payment.Amount> unpaidAmounts = new ArrayList<>();
             List<Payment.Amount> eg = new ArrayList<>();
             List<Payment.Amount> ug = new ArrayList<>();
+            List<Payment.Amount> lateAmounts = new ArrayList<>();
             for (Entry entry : entries) {
                 Payment.Amount amount = new Payment.Amount(entry.amountMinor(), entry.currency());
+                int lesson = entry.lateCancel() ? 0 : 1; // a late cancellation is never counted as a paid lesson
                 if (entry.lessonDate().getYear() < year) {
                     if (entry.status() == Payment.Status.PAID && entry.paidAt() != null && !entry.paidAt().isBefore(opensAt)
                             && entry.paidAt().isBefore(closedAt) && YearMonth.from(entry.paidAt().atZone(coachZone)).equals(ym)) {
-                        paid++;
-                        earlier++;
+                        paid += lesson;
+                        earlier += lesson;
                         grossAmounts.add(amount);
                         eg.add(amount);
                     }
@@ -147,8 +170,11 @@ public final class FinancialSummary {
                 }
                 has = true;
                 if (entry.status() == Payment.Status.PAID && (entry.paidAt() == null || entry.paidAt().isBefore(closedAt))) {
-                    paid++;
+                    paid += lesson;
                     grossAmounts.add(amount);
+                    if (entry.lateCancel()) {
+                        lateAmounts.add(amount);
+                    }
                 } else if (entry.status() == Payment.Status.UNPAID) {
                     unpaidAmounts.add(amount);
                 }
@@ -156,13 +182,13 @@ public final class FinancialSummary {
             for (Correction correction : corrections) {
                 if (!correction.at().isBefore(opensAt) && correction.at().isBefore(closedAt)
                         && YearMonth.from(correction.at().atZone(coachZone)).equals(ym)) {
-                    undone++;
+                    undone += correction.lateCancel() ? 0 : 1;
                     grossAmounts.add(new Payment.Amount(-correction.amountMinor(), correction.currency()));
                     ug.add(new Payment.Amount(correction.amountMinor(), correction.currency()));
                 }
             }
             months.add(new Month(ym, has, paid - undone, Payment.totals(grossAmounts), Payment.totals(unpaidAmounts), earlier,
-                    Payment.totals(eg), undone, Payment.totals(ug)));
+                    Payment.totals(eg), undone, Payment.totals(ug), Payment.totals(lateAmounts)));
         }
         return totals(year, closed, today, months, true);
     }
@@ -181,7 +207,7 @@ public final class FinancialSummary {
         List<Month> out = new ArrayList<>();
         for (Month month : months) {
             out.add(new Month(month.month(), month.hasLessons(), month.paidLessons(), month.gross(), Map.of(),
-                    month.earlierLessons(), month.earlierGross(), month.undoneLessons(), month.undoneGross()));
+                    month.earlierLessons(), month.earlierGross(), month.undoneLessons(), month.undoneGross(), month.lateGross()));
         }
         return totals(year, true, today, out, false);
     }
@@ -194,6 +220,7 @@ public final class FinancialSummary {
         Map<String, Long> unpaid = new HashMap<>();
         Map<String, Long> earlierGross = new HashMap<>();
         Map<String, Long> undoneGross = new HashMap<>();
+        Map<String, Long> lateGross = new HashMap<>();
         for (Month month : months) {
             paidLessons += month.paidLessons();
             earlierLessons += month.earlierLessons();
@@ -204,9 +231,10 @@ public final class FinancialSummary {
             }
             month.earlierGross().forEach((currency, minor) -> earlierGross.merge(currency, minor, Long::sum));
             month.undoneGross().forEach((currency, minor) -> undoneGross.merge(currency, minor, Long::sum));
+            month.lateGross().forEach((currency, minor) -> lateGross.merge(currency, minor, Long::sum));
         }
         return new Summary(year, closed, today, months, paidLessons, gross, unpaid, earlierLessons, earlierGross, undoneLessons,
-                undoneGross);
+                undoneGross, lateGross);
     }
 
     /**
@@ -215,14 +243,16 @@ public final class FinancialSummary {
      * what was paid this month for lessons in earlier years (owner, 2026-11-13); the fifth, what was taken off for
      * earlier years' lessons marked unpaid this month (owner, 2026-11-16). Both are positive. Their headers name the
      * years ("Paid in 2026 for 2025 lessons"; owner, 2026-11-25): only last year's lessons can be paid late or
-     * undone (Batch 27).
+     * undone (Batch 27). The sixth, the late cancellations paid, in the month of the lesson, already in gross (Batch 36;
+     * owner, 2026-12-21).
      */
     public static String csv(Summary summary, String currency) {
         StringBuilder out = new StringBuilder();
         int year = summary.year();
         line(out, "Month", "Paid lessons", "Gross received (" + currency + ")",
                 "Paid in " + year + " for " + (year - 1) + " lessons (" + currency + ")",
-                "Taken off in " + year + " for " + (year - 1) + " lessons marked unpaid (" + currency + ")");
+                "Taken off in " + year + " for " + (year - 1) + " lessons marked unpaid (" + currency + ")",
+                "Late cancellations paid (" + currency + ")");
         for (Month month : summary.months()) {
             String label = month.month().getMonth().getDisplayName(TextStyle.FULL, Locale.US) + " " + summary.year();
             if (!summary.closed() && month.month().equals(YearMonth.from(summary.today()))) {
@@ -231,12 +261,14 @@ public final class FinancialSummary {
             }
             line(out, label, String.valueOf(month.paidLessons()), decimal(month.gross().getOrDefault(currency, 0L), currency),
                     decimal(month.earlierGross().getOrDefault(currency, 0L), currency),
-                    decimal(month.undoneGross().getOrDefault(currency, 0L), currency));
+                    decimal(month.undoneGross().getOrDefault(currency, 0L), currency),
+                    decimal(month.lateGross().getOrDefault(currency, 0L), currency));
         }
         line(out, summary.year() + (summary.closed() ? " total" : " to date"), String.valueOf(summary.paidLessons()),
                 decimal(summary.gross().getOrDefault(currency, 0L), currency),
                 decimal(summary.earlierGross().getOrDefault(currency, 0L), currency),
-                decimal(summary.undoneGross().getOrDefault(currency, 0L), currency));
+                decimal(summary.undoneGross().getOrDefault(currency, 0L), currency),
+                decimal(summary.lateGross().getOrDefault(currency, 0L), currency));
         return out.toString();
     }
 

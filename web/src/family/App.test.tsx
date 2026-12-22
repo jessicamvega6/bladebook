@@ -256,3 +256,104 @@ test('Log in links to BladeBook Support; its form goes to api-client and ends on
   expect(await screen.findByRole('heading', { name: 'Thanks. We’ve got your request.' })).toBeInTheDocument();
   expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe('/api/client/support-tickets');
 });
+
+// ------------------------------------------------------------------ two-step sign-in on Profile (Batch 35)
+
+function profileAs(email: string) {
+  fakes.family.signedInAs(email);
+  window.location.hash = '#/profile';
+  vi.stubGlobal('fetch', vi.fn(() => json(200, APPROVED)));
+  render(<App />);
+}
+
+test('Profile turns two-step sign-in on: the password, the QR code and key, then the app’s first code', async () => {
+  profileAs('sarah@example.com');
+  const card = within((await screen.findByRole('heading', { name: 'Signing in' })).closest('.card') as HTMLElement);
+  expect(card.getByText('You log in with sarah@example.com. To change your password, use Forgot/change password on Log in.')).toBeInTheDocument();
+  expect(await card.findByText('Off')).toBeInTheDocument();
+  expect(card.getByText(/^Optional\. Ask for a code/)).toBeInTheDocument();
+  await userEvent.click(card.getByRole('button', { name: 'Turn on' }));
+
+  let dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByRole('heading', { name: 'Turn on two-step sign-in' })).toBeInTheDocument();
+  expect(dialog.getByText('Also a coach on BladeBook? It’s the same setting there: your coach website will ask for the code too.')).toBeInTheDocument();
+  expect(dialog.getByText('Warning: several wrong passwords will sign you out.')).toBeInTheDocument();
+  expect(dialog.queryByText(/rinkside|schedule/)).not.toBeInTheDocument();
+  await userEvent.type(dialog.getByLabelText('Your password'), 'Right-pw1');
+  await userEvent.click(dialog.getByRole('button', { name: 'Continue' }));
+
+  dialog = within(await screen.findByRole('dialog'));
+  expect(await dialog.findByRole('heading', { name: 'Add BladeBook to the app' })).toBeInTheDocument();
+  expect(dialog.getByRole('img', { name: 'QR code to add BladeBook to your authenticator app' })).toBeInTheDocument();
+  expect(dialog.getByRole('link', { name: 'Open in my authenticator app' }).getAttribute('href')).toMatch(/^otpauth:\/\/totp\/BladeBook:sarah/);
+  expect(dialog.getByText('TEST KEY')).toBeInTheDocument();
+  await userEvent.click(dialog.getByRole('button', { name: 'I’ve added it' }));
+
+  await userEvent.type(dialog.getByLabelText('Code'), '111111');
+  await userEvent.click(dialog.getByRole('button', { name: 'Turn on' }));
+  expect(await dialog.findByText('That code didn’t match. Check you added BladeBook from this page, then type the newest code.')).toBeInTheDocument();
+  expect(fakes.family.mfa.has('sarah@example.com')).toBe(false);
+
+  await userEvent.type(dialog.getByLabelText('Code'), MFA_CODE);
+  await userEvent.click(dialog.getByRole('button', { name: 'Turn on' }));
+  expect(await screen.findByText('Two-step sign-in is on. Next time you log in, you’ll be asked for a code from the app.')).toBeInTheDocument();
+  expect(fakes.family.mfa.has('sarah@example.com')).toBe(true);
+  expect(card.getByText('On')).toBeInTheDocument();
+  // Cognito doesn't record when (owner, 2026-12-21, as for coaches): no date.
+  expect(screen.queryByText(/On since/)).not.toBeInTheDocument();
+  expect(fakes.family.calls).toEqual(['confirmPassword sarah@example.com', 'startMfa sarah@example.com', 'finishMfa 111111', `finishMfa ${MFA_CODE}`]);
+});
+
+test('turning it off asks for the password and a code (owner, 2026-12-21); a wrong code leaves it on', async () => {
+  fakes.family.mfa.add('sarah@example.com');
+  profileAs('sarah@example.com');
+  expect(await screen.findByText('On')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Turn off' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Turn off two-step sign-in?' }));
+  expect(dialog.getByText('Also a coach on BladeBook? This turns it off on your coach website too. Turning it on again gives you a new code to add.')).toBeInTheDocument();
+  await userEvent.type(dialog.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.type(dialog.getByLabelText('Code from your authenticator app'), '111111');
+  await userEvent.click(dialog.getByRole('button', { name: 'Turn off' }));
+  expect(await dialog.findByText('That code didn’t work. Type the code the app shows now. Each one only lasts 30 seconds.')).toBeInTheDocument();
+  expect(fakes.family.mfa.has('sarah@example.com')).toBe(true);
+
+  await userEvent.type(dialog.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.type(dialog.getByLabelText('Code from your authenticator app'), MFA_CODE);
+  await userEvent.click(dialog.getByRole('button', { name: 'Turn off' }));
+  expect(await screen.findByText('Two-step sign-in is off. You’ll log in with your password only.')).toBeInTheDocument();
+  expect(fakes.family.mfa.has('sarah@example.com')).toBe(false);
+  expect(screen.getByText('Off')).toBeInTheDocument();
+  expect(fakes.family.calls).toContain('turnOffMfa sarah@example.com');
+});
+
+test('the third wrong password in a row signs the family out, and Log in says why (owner, 2026-12-21; I33)', async () => {
+  profileAs('sarah@example.com');
+  await userEvent.click(await screen.findByRole('button', { name: 'Turn on' }));
+  const dialog = within(screen.getByRole('dialog'));
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await userEvent.type(dialog.getByLabelText('Your password'), 'wrong');
+    await userEvent.click(dialog.getByRole('button', { name: 'Continue' }));
+    expect(await dialog.findByText('That email and password don’t match. Check them and try again.')).toBeInTheDocument();
+    expect(fakes.family.token).not.toBeNull();
+  }
+  await userEvent.type(dialog.getByLabelText('Your password'), 'wrong');
+  await userEvent.click(dialog.getByRole('button', { name: 'Continue' }));
+  expect(await screen.findByRole('heading', { name: 'Log in' })).toBeInTheDocument();
+  expect(screen.getByText('You were signed out after too many wrong passwords.')).toBeInTheDocument();
+  expect(fakes.family.token).toBeNull();
+});
+
+test('a wrong code when turning it off isn’t a wrong password: three leave the family signed in', async () => {
+  fakes.family.mfa.add('sarah@example.com');
+  profileAs('sarah@example.com');
+  await userEvent.click(await screen.findByRole('button', { name: 'Turn off' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Turn off two-step sign-in?' }));
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await userEvent.type(dialog.getByLabelText('Password'), 'Right-pw1');
+    await userEvent.type(dialog.getByLabelText('Code from your authenticator app'), '111111');
+    await userEvent.click(dialog.getByRole('button', { name: 'Turn off' }));
+    expect(await dialog.findByText('That code didn’t work. Type the code the app shows now. Each one only lasts 30 seconds.')).toBeInTheDocument();
+  }
+  expect(fakes.family.token).not.toBeNull();
+  expect(fakes.family.mfa.has('sarah@example.com')).toBe(true);
+});

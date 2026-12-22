@@ -64,6 +64,10 @@ prefer if you know.
 - [x] ~~Profile: move the **Save** button for the family's details (name, email, mobile) up to
   that part of the form. It currently sits at the very bottom beside **Log out**, far from the
   fields it saves (`Profile.tsx:135`).~~ *Done 2026-12-17 (branch `lookRefactor`)*
+- [ ] **New feature:** let a family set a primary coach, so that coach is shown first on the
+  **Book** page. Today the Book page starts on the skater's first approved coach, in the order
+  the server sends them, and lists the coaches in that order in the **Coach** menu
+  (`web/src/family/pages/Book.tsx:67`, `Book.tsx:263`) (owner, 2026-12-21).
 
 ## Rinkside app
 
@@ -103,3 +107,8 @@ prefer if you know.
   later each getting their own way of doing things (wording, formatting, who gets it) instead of
   sharing the common logic. For each difference, decide whether it's warranted; fold back the
   ones that aren't (`NotificationService.java`, `BusinessEmails.java`, `EmailFormat.java`).
+
+## Legal and licensing
+
+- [ ] Send the code through a prompt to check which laws apply to this software, since the owner
+  plans to sell licences for it (owner, 2026-12-21).

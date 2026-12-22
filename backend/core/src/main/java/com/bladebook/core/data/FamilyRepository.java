@@ -164,8 +164,8 @@ public final class FamilyRepository {
                             .key(FamilyItems.key(ctx.partitionKey(), FamilyItems.PROFILE))
                             .conditionExpression("attribute_exists(PK)")
                             .updateExpression("SET firstName = :f, lastName = :l, clientName = :n, clientPhone = :p")
-                            .expressionAttributeValues(Map.of(":f", FamilyItems.s(firstName), ":l", FamilyItems.s(lastName),
-                                    ":n", FamilyItems.s(firstName + " " + lastName), ":p", FamilyItems.s(phone)))
+                            .expressionAttributeValues(Map.of(":f", FamilyItems.dynamoString(firstName), ":l", FamilyItems.dynamoString(lastName),
+                                    ":n", FamilyItems.dynamoString(firstName + " " + lastName), ":p", FamilyItems.dynamoString(phone)))
                             .build()).build()).build());
         } catch (TransactionCanceledException error) {
             throw DomainException.notFound("Finish signing up first.");
@@ -214,16 +214,16 @@ public final class FamilyRepository {
         Set<Type> on = EnumSet.noneOf(Type.class);
         Map<Type, String> handles = new EnumMap<>(Type.class);
         for (Type type : Type.values()) {
-            if (FamilyItems.bool(item, type.switchField())) {
+            if (FamilyItems.readBoolean(item, type.switchField())) {
                 on.add(type);
                 if (type.hasHandle() && item.containsKey(type.handleField())) {
-                    handles.put(type, FamilyItems.str(item, type.handleField()));
+                    handles.put(type, FamilyItems.readString(item, type.handleField()));
                 }
             }
         }
-        return Optional.of(new CoachPublicProfile(FamilyItems.str(item, "firstName"), FamilyItems.str(item, "lastName"),
-                FamilyItems.str(item, "phone"), FamilyItems.str(item, "businessEmail"),
-                FamilyItems.bool(item, "displayPhoneToClients"), FamilyItems.bool(item, "displayEmailToClients"),
+        return Optional.of(new CoachPublicProfile(FamilyItems.readString(item, "firstName"), FamilyItems.readString(item, "lastName"),
+                FamilyItems.readString(item, "phone"), FamilyItems.readString(item, "businessEmail"),
+                FamilyItems.readBoolean(item, "displayPhoneToClients"), FamilyItems.readBoolean(item, "displayEmailToClients"),
                 PaymentTypes.of(on, handles)));
     }
 
@@ -241,7 +241,7 @@ public final class FamilyRepository {
         do {
             QueryResponse response = db.query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk")
-                    .expressionAttributeValues(Map.of(":pk", FamilyItems.s(pk)))
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString(pk)))
                     .exclusiveStartKey(start).build());
             items.addAll(response.items());
             start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;

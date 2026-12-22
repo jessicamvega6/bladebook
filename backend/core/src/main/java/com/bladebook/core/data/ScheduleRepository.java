@@ -114,13 +114,13 @@ public final class ScheduleRepository {
             }
         });
         item.put("days", AttributeValue.fromM(days));
-        item.put("scheduleVersion", n(schedule.scheduleVersion()));
+        item.put("scheduleVersion", dynamoNumber(schedule.scheduleVersion()));
         PutItemRequest.Builder put = PutItemRequest.builder().tableName(table).item(item);
         if (schedule.scheduleVersion() <= 1) {
             put.conditionExpression("attribute_not_exists(SK)");
         } else {
             put.conditionExpression("scheduleVersion = :prev")
-                    .expressionAttributeValues(Map.of(":prev", n(schedule.scheduleVersion() - 1)));
+                    .expressionAttributeValues(Map.of(":prev", dynamoNumber(schedule.scheduleVersion() - 1)));
         }
         try {
             db(ctx).putItem(put.build());
@@ -180,7 +180,7 @@ public final class ScheduleRepository {
                 }
                 try {
                     db(ctx).deleteItem(DeleteItemRequest.builder().tableName(table).key(key(ctx, DATE + date))
-                            .conditionExpression("tempId = :id").expressionAttributeValues(Map.of(":id", s(previous.tempId()))).build());
+                            .conditionExpression("tempId = :id").expressionAttributeValues(Map.of(":id", dynamoString(previous.tempId()))).build());
                 } catch (ConditionalCheckFailedException gone) {
                     // Already gone or someone else's: nothing to remove.
                 }
@@ -190,10 +190,10 @@ public final class ScheduleRepository {
         temp.dateBlocks().entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
             Map<String, AttributeValue> item = new HashMap<>(key(ctx, DATE + entry.getKey()));
             item.put("blocks", blocksAttr(entry.getValue()));
-            item.put("tempId", s(temp.tempId()));
+            item.put("tempId", dynamoString(temp.tempId()));
             writes.add(TransactWriteItem.builder().put(Put.builder().tableName(table).item(item)
                     .conditionExpression("attribute_not_exists(SK) OR tempId = :id")
-                    .expressionAttributeValues(Map.of(":id", s(temp.tempId()))).build()).build());
+                    .expressionAttributeValues(Map.of(":id", dynamoString(temp.tempId()))).build()).build());
         });
         for (int chunkStart = 0; chunkStart < writes.size(); chunkStart += DATE_CHUNK) {
             try {
@@ -214,7 +214,7 @@ public final class ScheduleRepository {
         for (LocalDate date : temp.dates()) {
             try {
                 db(ctx).deleteItem(DeleteItemRequest.builder().tableName(table).key(key(ctx, DATE + date))
-                        .conditionExpression("tempId = :id").expressionAttributeValues(Map.of(":id", s(temp.tempId()))).build());
+                        .conditionExpression("tempId = :id").expressionAttributeValues(Map.of(":id", dynamoString(temp.tempId()))).build());
             } catch (ConditionalCheckFailedException gone) {
                 // Already gone or someone else's: nothing to remove.
             }
@@ -224,26 +224,26 @@ public final class ScheduleRepository {
 
     private static Map<String, AttributeValue> tempItem(AccessContext ctx, TempSchedule temp) {
         Map<String, AttributeValue> item = new HashMap<>(key(ctx, temp.key()));
-        item.put("tempId", s(temp.tempId()));
-        item.put("tempKind", s(temp.kind().name()));
-        item.put("scheduleName", s(temp.name()));
-        item.put("startDate", s(temp.startDate().toString()));
-        item.put("endDate", s(temp.endDate().toString()));
+        item.put("tempId", dynamoString(temp.tempId()));
+        item.put("tempKind", dynamoString(temp.kind().name()));
+        item.put("scheduleName", dynamoString(temp.name()));
+        item.put("startDate", dynamoString(temp.startDate().toString()));
+        item.put("endDate", dynamoString(temp.endDate().toString()));
         List<AttributeValue> templates = new ArrayList<>();
         for (BlockTemplate template : temp.templates()) {
             Map<String, AttributeValue> templateItem = new HashMap<>();
-            templateItem.put("seq", n(template.seq()));
-            templateItem.put("blockName", s(template.name()));
-            templateItem.put("startTime", s(template.startTime().toString()));
-            templateItem.put("endTime", s(template.effectiveEnd().toString()));
-            templateItem.put("lessonMinutes", n(template.lessonMinutes()));
-            templateItem.put("priceMinor", n(template.priceMinor()));
-            templateItem.put("maxSkaters", n(template.maxSkaters()));
-            templateItem.put("iceType", s(template.iceType().name()));
+            templateItem.put("seq", dynamoNumber(template.seq()));
+            templateItem.put("blockName", dynamoString(template.name()));
+            templateItem.put("startTime", dynamoString(template.startTime().toString()));
+            templateItem.put("endTime", dynamoString(template.effectiveEnd().toString()));
+            templateItem.put("lessonMinutes", dynamoNumber(template.lessonMinutes()));
+            templateItem.put("priceMinor", dynamoNumber(template.priceMinor()));
+            templateItem.put("maxSkaters", dynamoNumber(template.maxSkaters()));
+            templateItem.put("iceType", dynamoString(template.iceType().name()));
             Map<String, AttributeValue> off = new HashMap<>();
             temp.off().getOrDefault(template.seq(), Map.of()).forEach((date, times) ->
                     off.put(date.toString(), AttributeValue.fromL(times.stream().sorted()
-                            .map(offTime -> s(offTime.toString())).toList())));
+                            .map(offTime -> dynamoString(offTime.toString())).toList())));
             templateItem.put("off", AttributeValue.fromM(off));
             templates.add(AttributeValue.fromM(templateItem));
         }
@@ -257,10 +257,10 @@ public final class ScheduleRepository {
         if (item.containsKey("templates")) {
             for (AttributeValue value : item.get("templates").l()) {
                 Map<String, AttributeValue> templateItem = value.m();
-                int seq = i(templateItem, "seq");
+                int seq = readInt(templateItem, "seq");
                 templates.add(new BlockTemplate(seq, templateItem.get("blockName").s(),
                         LocalTime.parse(templateItem.get("startTime").s()), LocalTime.parse(templateItem.get("endTime").s()),
-                        i(templateItem, "lessonMinutes"), i(templateItem, "priceMinor"), i(templateItem, "maxSkaters"),
+                        readInt(templateItem, "lessonMinutes"), readInt(templateItem, "priceMinor"), readInt(templateItem, "maxSkaters"),
                         IceType.valueOf(templateItem.get("iceType").s()), java.util.Set.of(), Map.of()));
                 Map<LocalDate, java.util.Set<LocalTime>> byDate = new HashMap<>();
                 templateItem.getOrDefault("off", AttributeValue.fromM(Map.of())).m().forEach((dateText, times) ->
@@ -307,12 +307,12 @@ public final class ScheduleRepository {
         for (LessonTime lessonTime : plan.remove()) {
             writes.add(new Write(1, TransactWriteItem.builder().delete(Delete.builder().tableName(table)
                     .key(key(ctx, lessonTime.key())).conditionExpression("lessonStatus = :s")
-                    .expressionAttributeValues(Map.of(":s", s(lessonTime.lessonStatus().name()))).build()).build()));
+                    .expressionAttributeValues(Map.of(":s", dynamoString(lessonTime.lessonStatus().name()))).build()).build()));
         }
         for (LessonTime lessonTime : plan.replace()) {
             writes.add(new Write(2, TransactWriteItem.builder().put(Put.builder().tableName(table).item(lessonItem(ctx, lessonTime))
                     .conditionExpression("lessonStatus = :s")
-                    .expressionAttributeValues(Map.of(":s", s(LessonTime.Status.OPEN.name()))).build()).build()));
+                    .expressionAttributeValues(Map.of(":s", dynamoString(LessonTime.Status.OPEN.name()))).build()).build()));
         }
         for (int chunkStart = 0; chunkStart < writes.size(); chunkStart += CHUNK) {
             List<Write> chunk = writes.subList(chunkStart, Math.min(writes.size(), chunkStart + CHUNK));
@@ -388,7 +388,7 @@ public final class ScheduleRepository {
         if (defaultVersion == null) {
             weekly.conditionExpression("attribute_not_exists(SK)");
         } else {
-            weekly.conditionExpression("scheduleVersion = :v").expressionAttributeValues(Map.of(":v", n(defaultVersion)));
+            weekly.conditionExpression("scheduleVersion = :v").expressionAttributeValues(Map.of(":v", dynamoNumber(defaultVersion)));
         }
         out.add(TransactWriteItem.builder().conditionCheck(weekly.build()).build());
         return out;
@@ -419,17 +419,17 @@ public final class ScheduleRepository {
         List<AttributeValue> out = new ArrayList<>();
         for (ScheduleBlock block : blocks) {
             Map<String, AttributeValue> item = new HashMap<>();
-            item.put("seq", n(block.seq()));
+            item.put("seq", dynamoNumber(block.seq()));
             if (block.blockName() != null) {
-                item.put("blockName", s(block.blockName()));
+                item.put("blockName", dynamoString(block.blockName()));
             }
-            item.put("startTime", s(block.startTime().toString()));
-            item.put("endTime", s(block.endTime().toString()));
-            item.put("lessonMinutes", n(block.lessonMinutes()));
-            item.put("priceMinor", n(block.priceMinor()));
-            item.put("missedLessonFeeMinor", n(block.missedLessonFeeMinor()));
-            item.put("maxSkaters", n(block.maxSkaters()));
-            item.put("iceType", s(block.iceType().name()));
+            item.put("startTime", dynamoString(block.startTime().toString()));
+            item.put("endTime", dynamoString(block.endTime().toString()));
+            item.put("lessonMinutes", dynamoNumber(block.lessonMinutes()));
+            item.put("priceMinor", dynamoNumber(block.priceMinor()));
+            item.put("missedLessonFeeMinor", dynamoNumber(block.missedLessonFeeMinor()));
+            item.put("maxSkaters", dynamoNumber(block.maxSkaters()));
+            item.put("iceType", dynamoString(block.iceType().name()));
             out.add(AttributeValue.fromM(item));
         }
         return AttributeValue.fromL(out);
@@ -439,9 +439,9 @@ public final class ScheduleRepository {
         List<ScheduleBlock> out = new ArrayList<>();
         for (AttributeValue value : list.l()) {
             Map<String, AttributeValue> item = value.m();
-            out.add(new ScheduleBlock(i(item, "seq"), item.containsKey("blockName") ? item.get("blockName").s() : null,
-                    LocalTime.parse(item.get("startTime").s()), LocalTime.parse(item.get("endTime").s()), i(item, "lessonMinutes"),
-                    i(item, "priceMinor"), i(item, "missedLessonFeeMinor"), i(item, "maxSkaters"),
+            out.add(new ScheduleBlock(readInt(item, "seq"), item.containsKey("blockName") ? item.get("blockName").s() : null,
+                    LocalTime.parse(item.get("startTime").s()), LocalTime.parse(item.get("endTime").s()), readInt(item, "lessonMinutes"),
+                    readInt(item, "priceMinor"), readInt(item, "missedLessonFeeMinor"), readInt(item, "maxSkaters"),
                     IceType.valueOf(item.get("iceType").s())));
         }
         return out;
@@ -449,32 +449,32 @@ public final class ScheduleRepository {
 
     static Map<String, AttributeValue> lessonItem(AccessContext ctx, LessonTime lessonTime) {
         Map<String, AttributeValue> item = new HashMap<>(key(ctx, lessonTime.key()));
-        item.put("lessonStatus", s(lessonTime.lessonStatus().name()));
-        item.put("lessonDate", s(lessonTime.lessonDate().toString()));
-        item.put("startTime", s(lessonTime.startTime().toString()));
-        item.put("startsAtUtc", s(lessonTime.startsAtUtc().toString()));
-        item.put("coachTz", s(lessonTime.coachTz()));
-        item.put("durationMinutes", n(lessonTime.durationMinutes()));
-        item.put("priceMinor", n(lessonTime.priceMinor()));
-        item.put("currency", s(lessonTime.currency()));
-        item.put("missedLessonFeeMinor", n(lessonTime.missedLessonFeeMinor()));
-        item.put("requiredNoticeHours", n(lessonTime.requiredNoticeHours()));
-        item.put("maxSkaters", n(lessonTime.maxSkaters()));
-        item.put("seatsTaken", n(lessonTime.seatsTaken()));
-        item.put("shareCount", n(0));
-        item.put("blockSeq", n(lessonTime.blockSeq()));
-        item.put("iceType", s(lessonTime.iceType().name()));
-        item.put("scheduleVersion", n(lessonTime.scheduleVersion()));
+        item.put("lessonStatus", dynamoString(lessonTime.lessonStatus().name()));
+        item.put("lessonDate", dynamoString(lessonTime.lessonDate().toString()));
+        item.put("startTime", dynamoString(lessonTime.startTime().toString()));
+        item.put("startsAtUtc", dynamoString(lessonTime.startsAtUtc().toString()));
+        item.put("coachTz", dynamoString(lessonTime.coachTz()));
+        item.put("durationMinutes", dynamoNumber(lessonTime.durationMinutes()));
+        item.put("priceMinor", dynamoNumber(lessonTime.priceMinor()));
+        item.put("currency", dynamoString(lessonTime.currency()));
+        item.put("missedLessonFeeMinor", dynamoNumber(lessonTime.missedLessonFeeMinor()));
+        item.put("requiredNoticeHours", dynamoNumber(lessonTime.requiredNoticeHours()));
+        item.put("maxSkaters", dynamoNumber(lessonTime.maxSkaters()));
+        item.put("seatsTaken", dynamoNumber(lessonTime.seatsTaken()));
+        item.put("shareCount", dynamoNumber(0));
+        item.put("blockSeq", dynamoNumber(lessonTime.blockSeq()));
+        item.put("iceType", dynamoString(lessonTime.iceType().name()));
+        item.put("scheduleVersion", dynamoNumber(lessonTime.scheduleVersion()));
         return item;
     }
 
     static LessonTime lessonFrom(Map<String, AttributeValue> item) {
         return new LessonTime(LocalDate.parse(item.get("lessonDate").s()), LocalTime.parse(item.get("startTime").s()),
-                Instant.parse(item.get("startsAtUtc").s()), item.get("coachTz").s(), i(item, "durationMinutes"), i(item, "priceMinor"),
-                item.get("currency").s(), i(item, "missedLessonFeeMinor"), i(item, "requiredNoticeHours"), i(item, "maxSkaters"),
-                i(item, "seatsTaken"), i(item, "blockSeq"), IceType.valueOf(item.get("iceType").s()),
+                Instant.parse(item.get("startsAtUtc").s()), item.get("coachTz").s(), readInt(item, "durationMinutes"), readInt(item, "priceMinor"),
+                item.get("currency").s(), readInt(item, "missedLessonFeeMinor"), readInt(item, "requiredNoticeHours"), readInt(item, "maxSkaters"),
+                readInt(item, "seatsTaken"), readInt(item, "blockSeq"), IceType.valueOf(item.get("iceType").s()),
                 Long.parseLong(item.get("scheduleVersion").n()), LessonTime.Status.valueOf(item.get("lessonStatus").s()),
-                item.containsKey("shareCount") ? i(item, "shareCount") : 0,
+                item.containsKey("shareCount") ? readInt(item, "shareCount") : 0,
                 item.containsKey("joinOrder") ? item.get("joinOrder").l().stream().map(AttributeValue::s).toList() : List.of());
     }
 
@@ -486,7 +486,7 @@ public final class ScheduleRepository {
         do {
             QueryResponse response = db(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND SK BETWEEN :a AND :b")
-                    .expressionAttributeValues(Map.of(":pk", s(ctx.partitionKey()), ":a", s(from), ":b", s(to)))
+                    .expressionAttributeValues(Map.of(":pk", dynamoString(ctx.partitionKey()), ":a", dynamoString(from), ":b", dynamoString(to)))
                     .exclusiveStartKey(start).build());
             out.addAll(response.items());
             start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
@@ -519,16 +519,16 @@ public final class ScheduleRepository {
                 db(ctx).updateItem(UpdateItemRequest.builder().tableName(table).key(key(ctx, LEASE))
                         .conditionExpression("attribute_not_exists(holder) OR holder = :me OR leasedAt <= :stale")
                         .updateExpression("SET holder = :me, leasedAt = :now REMOVE rerun")
-                        .expressionAttributeValues(Map.of(":me", s(runId), ":now", s(NotifyRepository.sortable(now)),
-                                ":stale", s(NotifyRepository.sortable(now.minus(LEASE_ABANDONED))))).build());
+                        .expressionAttributeValues(Map.of(":me", dynamoString(runId), ":now", dynamoString(NotifyRepository.sortable(now)),
+                                ":stale", dynamoString(NotifyRepository.sortable(now.minus(LEASE_ABANDONED))))).build());
                 return true;
             } catch (ConditionalCheckFailedException held) {
                 try {
                     db(ctx).updateItem(UpdateItemRequest.builder().tableName(table).key(key(ctx, LEASE))
                             .conditionExpression("attribute_exists(holder) AND holder <> :me AND leasedAt > :stale")
                             .updateExpression("SET rerun = :t")
-                            .expressionAttributeValues(Map.of(":me", s(runId), ":t", AttributeValue.fromBool(true),
-                                    ":stale", s(NotifyRepository.sortable(now.minus(LEASE_ABANDONED))))).build());
+                            .expressionAttributeValues(Map.of(":me", dynamoString(runId), ":t", AttributeValue.fromBool(true),
+                                    ":stale", dynamoString(NotifyRepository.sortable(now.minus(LEASE_ABANDONED))))).build());
                     return false;
                 } catch (ConditionalCheckFailedException letGo) {
                     // released or abandoned meanwhile: try to take it again
@@ -546,14 +546,14 @@ public final class ScheduleRepository {
         try {
             db(ctx).deleteItem(DeleteItemRequest.builder().tableName(table).key(key(ctx, LEASE))
                     .conditionExpression("holder = :me AND attribute_not_exists(rerun)")
-                    .expressionAttributeValues(Map.of(":me", s(runId))).build());
+                    .expressionAttributeValues(Map.of(":me", dynamoString(runId))).build());
             return false;
         } catch (ConditionalCheckFailedException rerunOrTaken) {
             try {
                 db(ctx).updateItem(UpdateItemRequest.builder().tableName(table).key(key(ctx, LEASE))
                         .conditionExpression("holder = :me AND attribute_exists(rerun)")
                         .updateExpression("SET leasedAt = :now REMOVE rerun")
-                        .expressionAttributeValues(Map.of(":me", s(runId), ":now", s(NotifyRepository.sortable(now)))).build());
+                        .expressionAttributeValues(Map.of(":me", dynamoString(runId), ":now", dynamoString(NotifyRepository.sortable(now)))).build());
                 return true;
             } catch (ConditionalCheckFailedException taken) {
                 return false; // abandoned and taken by another run, which reads afresh
@@ -565,7 +565,7 @@ public final class ScheduleRepository {
     public void releaseLease(AccessContext ctx, String runId) {
         try {
             db(ctx).deleteItem(DeleteItemRequest.builder().tableName(table).key(key(ctx, LEASE))
-                    .conditionExpression("holder = :me").expressionAttributeValues(Map.of(":me", s(runId))).build());
+                    .conditionExpression("holder = :me").expressionAttributeValues(Map.of(":me", dynamoString(runId))).build());
         } catch (ConditionalCheckFailedException notOurs) {
             // taken over meanwhile
         }
@@ -576,18 +576,18 @@ public final class ScheduleRepository {
     }
 
     private static Map<String, AttributeValue> key(AccessContext ctx, String sk) {
-        return Map.of("PK", s(ctx.partitionKey()), "SK", s(sk));
+        return Map.of("PK", dynamoString(ctx.partitionKey()), "SK", dynamoString(sk));
     }
 
-    private static AttributeValue s(String value) {
+    private static AttributeValue dynamoString(String value) {
         return AttributeValue.fromS(value);
     }
 
-    private static AttributeValue n(long value) {
+    private static AttributeValue dynamoNumber(long value) {
         return AttributeValue.fromN(Long.toString(value));
     }
 
-    private static int i(Map<String, AttributeValue> item, String name) {
+    private static int readInt(Map<String, AttributeValue> item, String name) {
         return Integer.parseInt(item.get(name).n());
     }
 }

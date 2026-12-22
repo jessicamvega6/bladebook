@@ -93,7 +93,7 @@ public final class ShareRepository {
         if (item == null || item.isEmpty()) {
             return Optional.empty();
         }
-        return Optional.of(new CodeMatch(FamilyItems.str(item, "studentId"), FamilyItems.str(item, "studentName")));
+        return Optional.of(new CodeMatch(FamilyItems.readString(item, "studentId"), FamilyItems.readString(item, "studentName")));
     }
 
     /**
@@ -107,7 +107,7 @@ public final class ShareRepository {
         Map<String, AttributeValue> item = clients.clientFor(ctx, coach).getItem(GetItemRequest.builder().tableName(table)
                 .consistentRead(true).key(FamilyItems.studentKey(coach.coachId(), studentId))
                 .projectionExpression("studentStatus").build()).item();
-        return item == null || item.isEmpty() ? Optional.empty() : Optional.of(StudentStatus.parse(FamilyItems.str(item, "studentStatus")));
+        return item == null || item.isEmpty() ? Optional.empty() : Optional.of(StudentStatus.parse(FamilyItems.readString(item, "studentStatus")));
     }
 
     // -------------------------------------------------------------- the invited family
@@ -118,13 +118,13 @@ public final class ShareRepository {
      */
     public boolean accept(ClientContext ctx, LinkedSkater invited, Seat seat, Instant now) {
         Map<String, AttributeValue> values = new HashMap<>();
-        values.put(":invited", FamilyItems.s(Seat.Status.INVITED.name()));
-        values.put(":booked", FamilyItems.s(Seat.Status.BOOKED.name()));
-        values.put(":me", FamilyItems.s(invited.clientId()));
-        values.put(":now", FamilyItems.s(seconds(now)));
-        values.put(":at", FamilyItems.s(now.toString()));
-        values.put(":g1", FamilyItems.s("CLIENT#" + invited.clientId()));
-        values.put(":g1s", FamilyItems.s(SeatItems.SEAT + seat.lessonDate() + "#" + seat.startTime()));
+        values.put(":invited", FamilyItems.dynamoString(Seat.Status.INVITED.name()));
+        values.put(":booked", FamilyItems.dynamoString(Seat.Status.BOOKED.name()));
+        values.put(":me", FamilyItems.dynamoString(invited.clientId()));
+        values.put(":now", FamilyItems.dynamoString(seconds(now)));
+        values.put(":at", FamilyItems.dynamoString(now.toString()));
+        values.put(":g1", FamilyItems.dynamoString("CLIENT#" + invited.clientId()));
+        values.put(":g1s", FamilyItems.dynamoString(SeatItems.SEAT + seat.lessonDate() + "#" + seat.startTime()));
         SeatItems.dateIndex(seat.coachId(), seat.lessonDate(), seat.startTime())
                 .forEach((placeholder, val) -> values.put(":" + placeholder, val));
         SeatItems.unpaidIndex(seat.coachId(), seat.lessonDate(), invited.studentId())
@@ -137,9 +137,9 @@ public final class ShareRepository {
                         + " REMOVE GSI4PK, GSI4SK, dueKind, dueAt")
                 .expressionAttributeValues(values).build()).build());
         Map<String, AttributeValue> lv = new HashMap<>();
-        lv.put(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()));
+        lv.put(":booked", FamilyItems.dynamoString(LessonTime.Status.BOOKED.name()));
         lv.put(":one", AttributeValue.fromN("1"));
-        lv.put(":me", AttributeValue.fromL(List.of(FamilyItems.s(invited.studentId()))));
+        lv.put(":me", AttributeValue.fromL(List.of(FamilyItems.dynamoString(invited.studentId()))));
         lv.put(":none", AttributeValue.fromL(List.of()));
         items.add(TransactWriteItem.builder().update(Update.builder().tableName(table)
                 .key(seatKey(seat.coachId(), LessonTime.key(seat.lessonDate(), seat.startTime())))
@@ -158,8 +158,8 @@ public final class ShareRepository {
         List<TransactWriteItem> items = new ArrayList<>();
         items.add(TransactWriteItem.builder().delete(Delete.builder().tableName(table).key(seatKey(seat.coachId(), seat.key()))
                 .conditionExpression("seatStatus = :invited AND attribute_not_exists(clientId) AND invitedClientId = :me AND startsAtUtc > :now")
-                .expressionAttributeValues(Map.of(":invited", FamilyItems.s(Seat.Status.INVITED.name()), ":me", FamilyItems.s(invited.clientId()),
-                        ":now", FamilyItems.s(seconds(now))))
+                .expressionAttributeValues(Map.of(":invited", FamilyItems.dynamoString(Seat.Status.INVITED.name()), ":me", FamilyItems.dynamoString(invited.clientId()),
+                        ":now", FamilyItems.dynamoString(seconds(now))))
                 .build()).build());
         items.add(put(ended(seat, Ended.DECLINED, invited.clientId(), invited.clientId(), now)));
         items.add(placeFreed(seat.coachId(), seat.lessonDate(), seat.startTime()));
@@ -201,11 +201,11 @@ public final class ShareRepository {
      */
     public boolean keep(ClientContext ctx, LinkedSkater staying, Seat seat, Instant now) {
         Map<String, AttributeValue> lv = new HashMap<>();
-        lv.put(":me", FamilyItems.s(staying.studentId()));
-        lv.put(":now", FamilyItems.s(seconds(now)));
-        lv.put(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()));
+        lv.put(":me", FamilyItems.dynamoString(staying.studentId()));
+        lv.put(":now", FamilyItems.dynamoString(seconds(now)));
+        lv.put(":booked", FamilyItems.dynamoString(LessonTime.Status.BOOKED.name()));
         lv.put(":one", AttributeValue.fromN("1"));
-        lv.put(":order", AttributeValue.fromL(List.of(FamilyItems.s(staying.studentId()))));
+        lv.put(":order", AttributeValue.fromL(List.of(FamilyItems.dynamoString(staying.studentId()))));
         List<TransactWriteItem> items = new ArrayList<>();
         items.add(TransactWriteItem.builder().update(Update.builder().tableName(table)
                 .key(seatKey(staying.coachId(), LessonTime.key(seat.lessonDate(), seat.startTime())))
@@ -215,7 +215,7 @@ public final class ShareRepository {
         items.add(TransactWriteItem.builder().update(Update.builder().tableName(table).key(seatKey(staying.coachId(), seat.key()))
                 .conditionExpression("clientId = :c AND seatStatus = :booked")
                 .updateExpression("SET freedPlace = :t REMOVE choiceAnswerBy")
-                .expressionAttributeValues(Map.of(":c", FamilyItems.s(staying.clientId()), ":booked", FamilyItems.s(Seat.Status.BOOKED.name()),
+                .expressionAttributeValues(Map.of(":c", FamilyItems.dynamoString(staying.clientId()), ":booked", FamilyItems.dynamoString(Seat.Status.BOOKED.name()),
                         ":t", AttributeValue.fromBool(true))).build()).build());
         return write(clients.clientFor(ctx, staying.coach()), items);
     }
@@ -233,18 +233,18 @@ public final class ShareRepository {
         boolean sibling = partner.sibling() != null;
         List<TransactWriteItem> items = new ArrayList<>();
         Map<String, AttributeValue> lv = new HashMap<>();
-        lv.put(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()));
+        lv.put(":booked", FamilyItems.dynamoString(LessonTime.Status.BOOKED.name()));
         lv.put(":one", AttributeValue.fromN("1"));
         lv.put(":two", AttributeValue.fromN("2"));
-        lv.put(":now", FamilyItems.s(seconds(now)));
+        lv.put(":now", FamilyItems.dynamoString(seconds(now)));
         // Filling the place before answering the staying family's question answers it: the pending leave ends, and the
         // one who left goes from joinOrder (owner, 2026-11-23).
         String set = "SET seatsTaken = :two";
         if (sibling) {
-            lv.put(":order", AttributeValue.fromL(List.of(FamilyItems.s(hostSeat.studentId()), FamilyItems.s(partner.studentId()))));
+            lv.put(":order", AttributeValue.fromL(List.of(FamilyItems.dynamoString(hostSeat.studentId()), FamilyItems.dynamoString(partner.studentId()))));
             set += ", shareCount = :two, joinOrder = :order";
         } else {
-            lv.put(":order", AttributeValue.fromL(List.of(FamilyItems.s(hostSeat.studentId()))));
+            lv.put(":order", AttributeValue.fromL(List.of(FamilyItems.dynamoString(hostSeat.studentId()))));
             set += ", joinOrder = :order";
         }
         set += " REMOVE pendingLeave";
@@ -254,7 +254,7 @@ public final class ShareRepository {
                         + " AND startsAtUtc > :now")
                 .updateExpression(set).expressionAttributeValues(lv).build()).build());
         Map<String, AttributeValue> sv = new HashMap<>();
-        sv.put(":c", FamilyItems.s(host.clientId()));
+        sv.put(":c", FamilyItems.dynamoString(host.clientId()));
         sv.put(":t", AttributeValue.fromBool(true));
         Seat second;
         if (sibling) {
@@ -266,8 +266,8 @@ public final class ShareRepository {
                     .updateExpression("SET freedPlace = :f").expressionAttributeValues(Map.of(":c", sv.get(":c"), ":t", sv.get(":t"),
                             ":f", AttributeValue.fromBool(false))).build()).build());
         } else {
-            sv.put(":inv", FamilyItems.s(partner.inviteId()));
-            sv.put(":sid", FamilyItems.s(partner.studentId()));
+            sv.put(":inv", FamilyItems.dynamoString(partner.inviteId()));
+            sv.put(":sid", FamilyItems.dynamoString(partner.studentId()));
             second = Seat.invited(hostSeat, partner.studentId(), partner.fullName(), partner.inviteId(), partner.invitedByName());
             items.add(TransactWriteItem.builder().update(Update.builder().tableName(table).key(seatKey(host.coachId(), hostSeat.key()))
                     .conditionExpression("clientId = :c AND freedPlace = :t")
@@ -298,7 +298,7 @@ public final class ShareRepository {
         List<Seat> seats = queryPrefix(db, coachId, SeatItems.SEAT + at).stream().map(SeatItems::seat).toList();
         Optional<PendingLeave> pending = pendingLeave(coachId, date, start);
         List<Map<String, AttributeValue>> endings = new ArrayList<>(queryPrefix(db, coachId, SEATEND + at));
-        endings.sort(Comparator.comparing(ending -> FamilyItems.str(ending, "endedAt")));
+        endings.sort(Comparator.comparing(ending -> FamilyItems.readString(ending, "endedAt")));
         Map<String, AttributeValue> lastEnd = endings.isEmpty() ? null : endings.get(endings.size() - 1);
         for (Seat seat : seats) {
             Map<String, AttributeValue> values = new HashMap<>();
@@ -309,8 +309,8 @@ public final class ShareRepository {
                         .key(FamilyItems.studentKey(coachId, seat.studentId())).projectionExpression("clientId").build()).item();
                 if (student != null && student.containsKey("clientId")) {
                     values.put(":ic", student.get("clientId"));
-                    values.put(":g1", FamilyItems.s("CLIENT#" + student.get("clientId").s()));
-                    values.put(":g1s", FamilyItems.s(SeatItems.SEAT + date + "#" + start));
+                    values.put(":g1", FamilyItems.dynamoString("CLIENT#" + student.get("clientId").s()));
+                    values.put(":g1s", FamilyItems.dynamoString(SeatItems.SEAT + date + "#" + start));
                     set.add("invitedClientId = :ic");
                     set.add("GSI1PK = :g1");
                     set.add("GSI1SK = :g1s");
@@ -326,12 +326,12 @@ public final class ShareRepository {
                 partnerName = pending.get().leftStudentName();
                 partnerStatus = "LEFT";
             } else if (lastEnd != null) {
-                partnerName = FamilyItems.str(lastEnd, "studentName");
-                partnerStatus = FamilyItems.str(lastEnd, "seatOutcome");
+                partnerName = FamilyItems.readString(lastEnd, "studentName");
+                partnerStatus = FamilyItems.readString(lastEnd, "seatOutcome");
             }
             if (partnerName != null) {
-                values.put(":pn", FamilyItems.s(partnerName));
-                values.put(":ps", FamilyItems.s(partnerStatus));
+                values.put(":pn", FamilyItems.dynamoString(partnerName));
+                values.put(":ps", FamilyItems.dynamoString(partnerStatus));
                 set.add("partnerName = :pn");
                 set.add("partnerStatus = :ps");
             } else {
@@ -339,7 +339,7 @@ public final class ShareRepository {
                 remove.add("partnerStatus");
             }
             if (pending.isPresent() && pending.get().stayingStudentId().equals(seat.studentId())) {
-                values.put(":cab", FamilyItems.s(pending.get().answerBy().toString()));
+                values.put(":cab", FamilyItems.dynamoString(pending.get().answerBy().toString()));
                 set.add("choiceAnswerBy = :cab");
                 // The leave made the lesson private at once, so it's a freed place straight away (owner, 2026-11-23).
                 values.put(":fp", AttributeValue.fromBool(true));
@@ -366,20 +366,20 @@ public final class ShareRepository {
             return Optional.empty();
         }
         Map<String, AttributeValue> leave = item.get("pendingLeave").m();
-        return Optional.of(new PendingLeave(FamilyItems.str(leave, "leaveId"), FamilyItems.str(leave, "leftStudentId"),
-                FamilyItems.str(leave, "leftStudentName"), Instant.parse(FamilyItems.str(leave, "leftAt")), FamilyItems.str(leave, "stayingStudentId"),
-                Instant.parse(FamilyItems.str(leave, "answerBy"))));
+        return Optional.of(new PendingLeave(FamilyItems.readString(leave, "leaveId"), FamilyItems.readString(leave, "leftStudentId"),
+                FamilyItems.readString(leave, "leftStudentName"), Instant.parse(FamilyItems.readString(leave, "leftAt")), FamilyItems.readString(leave, "stayingStudentId"),
+                Instant.parse(FamilyItems.readString(leave, "answerBy"))));
     }
 
     /** A pending leave as the lesson time stores it (written by the leaver's cancel); nothing is due on GSI4 for it. */
     static Map<String, AttributeValue> pendingLeaveItem(PendingLeave leave) {
         Map<String, AttributeValue> item = new HashMap<>();
-        item.put("leaveId", FamilyItems.s(leave.leaveId()));
-        item.put("leftStudentId", FamilyItems.s(leave.leftStudentId()));
-        item.put("leftStudentName", FamilyItems.s(leave.leftStudentName()));
-        item.put("leftAt", FamilyItems.s(leave.leftAt().toString()));
-        item.put("stayingStudentId", FamilyItems.s(leave.stayingStudentId()));
-        item.put("answerBy", FamilyItems.s(leave.answerBy().truncatedTo(ChronoUnit.SECONDS).toString()));
+        item.put("leaveId", FamilyItems.dynamoString(leave.leaveId()));
+        item.put("leftStudentId", FamilyItems.dynamoString(leave.leftStudentId()));
+        item.put("leftStudentName", FamilyItems.dynamoString(leave.leftStudentName()));
+        item.put("leftAt", FamilyItems.dynamoString(leave.leftAt().toString()));
+        item.put("stayingStudentId", FamilyItems.dynamoString(leave.stayingStudentId()));
+        item.put("answerBy", FamilyItems.dynamoString(leave.answerBy().truncatedTo(ChronoUnit.SECONDS).toString()));
         return item;
     }
 
@@ -392,11 +392,11 @@ public final class ShareRepository {
         do {
             QueryResponse response = clients.forConsumer().query(QueryRequest.builder().tableName(table).indexName(LocalTable.GSI4)
                     .keyConditionExpression("GSI4PK = :due AND GSI4SK <= :now")
-                    .expressionAttributeValues(Map.of(":due", FamilyItems.s(SeatItems.DUE), ":now", FamilyItems.s(seconds(now) + "#~")))
+                    .expressionAttributeValues(Map.of(":due", FamilyItems.dynamoString(SeatItems.DUE), ":now", FamilyItems.dynamoString(seconds(now) + "#~")))
                     .exclusiveStartKey(startKey).build());
             for (Map<String, AttributeValue> item : response.items()) {
-                out.add(new Due(item.get("PK").s().substring("COACH#".length()), item.get("SK").s(), FamilyItems.str(item, "dueKind"),
-                        Instant.parse(FamilyItems.str(item, "dueAt"))));
+                out.add(new Due(item.get("PK").s().substring("COACH#".length()), item.get("SK").s(), FamilyItems.readString(item, "dueKind"),
+                        Instant.parse(FamilyItems.readString(item, "dueAt"))));
             }
             startKey = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (startKey != null);
@@ -426,7 +426,7 @@ public final class ShareRepository {
         List<TransactWriteItem> items = new ArrayList<>();
         items.add(TransactWriteItem.builder().delete(Delete.builder().tableName(table).key(seatKey(invited.coachId(), invited.key()))
                 .conditionExpression("seatStatus = :invited AND startsAtUtc <= :now")
-                .expressionAttributeValues(Map.of(":invited", FamilyItems.s(Seat.Status.INVITED.name()), ":now", FamilyItems.s(seconds(now))))
+                .expressionAttributeValues(Map.of(":invited", FamilyItems.dynamoString(Seat.Status.INVITED.name()), ":now", FamilyItems.dynamoString(seconds(now))))
                 .build()).build());
         items.add(put(ended(invited, Ended.EXPIRED, invited.share().invitedClientId(), "SWEEP", now)));
         items.add(placeFreed(invited.coachId(), invited.lessonDate(), invited.startTime()));
@@ -449,7 +449,7 @@ public final class ShareRepository {
     static TransactWriteItem deleteInvited(String table, String coachId, String seatKey, String hostClientId) {
         return TransactWriteItem.builder().delete(Delete.builder().tableName(table).key(FamilyItems.key("COACH#" + coachId, seatKey))
                 .conditionExpression("seatStatus = :invited AND invitedByClientId = :host")
-                .expressionAttributeValues(Map.of(":invited", FamilyItems.s(Seat.Status.INVITED.name()), ":host", FamilyItems.s(hostClientId)))
+                .expressionAttributeValues(Map.of(":invited", FamilyItems.dynamoString(Seat.Status.INVITED.name()), ":host", FamilyItems.dynamoString(hostClientId)))
                 .build()).build();
     }
 
@@ -469,22 +469,22 @@ public final class ShareRepository {
     static Map<String, AttributeValue> ended(Seat seat, Ended how, String clientId, String endedBy, Instant now) {
         Map<String, AttributeValue> item = new HashMap<>(FamilyItems.key("COACH#" + seat.coachId(),
                 SEATEND + seat.lessonDate() + "#" + seat.startTime() + "#" + seat.studentId() + "#" + now));
-        item.put("seatOutcome", FamilyItems.s(how.name()));
-        item.put("endedAt", FamilyItems.s(now.toString()));
-        item.put("endedBy", FamilyItems.s(endedBy));
-        item.put("studentId", FamilyItems.s(seat.studentId()));
-        item.put("studentName", FamilyItems.s(seat.studentName()));
+        item.put("seatOutcome", FamilyItems.dynamoString(how.name()));
+        item.put("endedAt", FamilyItems.dynamoString(now.toString()));
+        item.put("endedBy", FamilyItems.dynamoString(endedBy));
+        item.put("studentId", FamilyItems.dynamoString(seat.studentId()));
+        item.put("studentName", FamilyItems.dynamoString(seat.studentName()));
         // The invited family: given, or as consumer-invite copied it onto the seat (a withdrawal knows only the seat).
         String invitedFamily = clientId != null ? clientId : seat.share().invitedClientId();
         if (invitedFamily != null) {
-            item.put("clientId", FamilyItems.s(invitedFamily));
+            item.put("clientId", FamilyItems.dynamoString(invitedFamily));
         }
         // Batch 13: who invited, for the "declined" email to them (not in the ADR's list).
         if (seat.share().invitedByClientId() != null) {
-            item.put("invitedByClientId", FamilyItems.s(seat.share().invitedByClientId()));
+            item.put("invitedByClientId", FamilyItems.dynamoString(seat.share().invitedByClientId()));
         }
         if (seat.share().inviteId() != null) {
-            item.put("inviteId", FamilyItems.s(seat.share().inviteId()));
+            item.put("inviteId", FamilyItems.dynamoString(seat.share().inviteId()));
         }
         return item;
     }
@@ -495,7 +495,7 @@ public final class ShareRepository {
         do {
             QueryResponse response = db.query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND begins_with(SK, :p)")
-                    .expressionAttributeValues(Map.of(":pk", FamilyItems.s("COACH#" + coachId), ":p", FamilyItems.s(prefix)))
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString("COACH#" + coachId), ":p", FamilyItems.dynamoString(prefix)))
                     .exclusiveStartKey(startKey).build());
             out.addAll(response.items());
             startKey = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;

@@ -11,11 +11,26 @@ import java.time.LocalTime;
  *
  * <p>A cancel by the family or the coach writes its lines {@code EXECUTED}; a schedule change plans them first. {@code recurrenceId} waits for repeating bookings (Batch 9) and the
  * notification fields for the notification batch.
+ *
+ * <p>{@code charge} is the line's payment status, set only on a family's late cancellation (Batch 36
+ * 2026-12-06): {@code UNPAID} when written, decided once with the notice period then, so a later change to the coach's
+ * notice period never changes it. Null on every other line, and on every line written before Batch 36 (owner,
+ * 2026-12-21: no retroactive charges). {@code timeOffName} is the time off that cancelled it, saved with the line because
+ * the time off itself goes when it's deleted or expires (owner, 2026-12-21); null otherwise.
  */
 public record CancellationLine(String batchId, String batchStamp, String seatKey, LocalDate lessonDate, LocalTime startTime,
                                int durationMinutes, int priceMinor, String currency, String studentId, String studentName,
                                String clientId, ChangeBatch.By cancelledBy, Instant cancelledAt, long noticeHours,
-                               ChangeBatch.Execution executionStatus) {
+                               ChangeBatch.Execution executionStatus, Payment.Status charge, String timeOffName) {
+
+    /** A line that isn't charged and wasn't cancelled by a time off. */
+    public CancellationLine(String batchId, String batchStamp, String seatKey, LocalDate lessonDate, LocalTime startTime,
+                            int durationMinutes, int priceMinor, String currency, String studentId, String studentName,
+                            String clientId, ChangeBatch.By cancelledBy, Instant cancelledAt, long noticeHours,
+                            ChangeBatch.Execution executionStatus) {
+        this(batchId, batchStamp, seatKey, lessonDate, startTime, durationMinutes, priceMinor, currency, studentId, studentName,
+                clientId, cancelledBy, cancelledAt, noticeHours, executionStatus, null, null);
+    }
 
     public String key() {
         return "CANCELLED#" + batchStamp + "#" + batchId + "#" + seatKey;
@@ -23,7 +38,20 @@ public record CancellationLine(String batchId, String batchStamp, String seatKey
 
     public CancellationLine withStatus(ChangeBatch.Execution status) {
         return new CancellationLine(batchId, batchStamp, seatKey, lessonDate, startTime, durationMinutes, priceMinor, currency,
-                studentId, studentName, clientId, cancelledBy, cancelledAt, noticeHours, status);
+                studentId, studentName, clientId, cancelledBy, cancelledAt, noticeHours, status, charge, timeOffName);
+    }
+
+    /** This line owed: a family's late cancellation, unpaid until the coach marks it paid or waives it. */
+    public CancellationLine owed() {
+        return new CancellationLine(batchId, batchStamp, seatKey, lessonDate, startTime, durationMinutes, priceMinor, currency,
+                studentId, studentName, clientId, cancelledBy, cancelledAt, noticeHours, executionStatus, Payment.Status.UNPAID,
+                timeOffName);
+    }
+
+    /** This line, cancelled by the time off named {@code name}. */
+    public CancellationLine byTimeOff(String name) {
+        return new CancellationLine(batchId, batchStamp, seatKey, lessonDate, startTime, durationMinutes, priceMinor, currency,
+                studentId, studentName, clientId, cancelledBy, cancelledAt, noticeHours, executionStatus, charge, name);
     }
 
     /** The line for {@code seat}, cancelled now in {@code batch}. */

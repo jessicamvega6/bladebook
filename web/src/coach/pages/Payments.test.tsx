@@ -8,7 +8,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const row = (startTime: string, fullName: string, o: Partial<PaymentRowDto> = {}): PaymentRowDto => ({
   date: '2026-11-16', startTime, durationMinutes: 30, studentId: fullName, fullName, familyName: 'Sarah Park', relationship: 'GUARDIAN',
-  attendance: 'CHECKED_IN', amountMinor: 5000, currency: 'USD', status: 'UNPAID', paidVia: null, paidViaOther: null, sharedWith: [], closedYear: null, viewOnly: false, paidAt: null, ...o,
+  attendance: 'CHECKED_IN', amountMinor: 5000, currency: 'USD', status: 'UNPAID', paidVia: null, paidViaOther: null, sharedWith: [], closedYear: null, viewOnly: false, paidAt: null, lateCancel: null, ...o,
 });
 
 const VIEW: PaymentsDto = {
@@ -217,4 +217,31 @@ test('a lesson from before last year is view only: a paid one says so, an unpaid
   const leo = screen.getByText('Leo Martin').closest('tr')!;                    // last year's lesson stays editable
   expect(within(leo).getByRole('button', { name: 'Undo' })).toBeInTheDocument();
   expect(within(leo).getByRole('link', { name: 'Change' })).toBeInTheDocument();
+});
+
+test('a family’s late cancellation is listed as Cancelled late, and Waive names its line (Batch 36)', async () => {
+  const key = 'CANCELLED#2026-11-15T14:30:00Z#b1#SEAT#2026-11-16#06:00#ava';
+  const late = row('06:00', 'Ava Park', { attendance: null, lateCancel: { key, cancelledAt: '2026-11-15T08:30', noticeHours: 21 } });
+  const posts: Array<{ url: string; body: Record<string, unknown> }> = [];
+  vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      const body = JSON.parse(init.body as string) as Record<string, unknown>;
+      posts.push({ url, body });
+      return Promise.resolve(new Response(JSON.stringify({ ...late, status: 'WAIVED' }), { status: 200 }));
+    }
+    return Promise.resolve(new Response(JSON.stringify({ ...VIEW, rows: [late, row('06:00', 'Ava Park')] }), { status: 200 }));
+  }));
+  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  pick();
+
+  const rows = (await screen.findAllByText('Ava Park')).map((name) => name.closest('tr')!);
+  expect(rows).toHaveLength(2);
+  const cancelled = rows.find((tr) => tr.textContent!.includes('Cancelled late'))!;
+  expect(cancelled).toHaveTextContent('Cancelled Sun, Nov 15, 8:30 AM · 21 hours’ notice');
+  expect(cancelled).toHaveTextContent('$50Unpaid');
+  await userEvent.click(within(cancelled).getByRole('button', { name: 'Waive' }));
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Waive this lesson?' })).getByRole('button', { name: /^Waive/ }));
+  await waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0].url).toMatch(/\/payments\/waive$/);
+  expect(posts[0].body).toMatchObject({ lateCancelKey: key, seen: { status: 'UNPAID', paidAt: null, paidVia: null } });
 });

@@ -49,7 +49,7 @@ public final class SyncRepository {
                     .key(FamilyItems.linkKey(clientId, coachId, studentId))
                     .conditionExpression("attribute_exists(PK)")
                     .updateExpression("SET studentStatus = :s")
-                    .expressionAttributeValues(Map.of(":s", FamilyItems.s(status.name()))).build());
+                    .expressionAttributeValues(Map.of(":s", FamilyItems.dynamoString(status.name()))).build());
         } catch (ConditionalCheckFailedException gone) {
             // nothing to update
         }
@@ -86,7 +86,7 @@ public final class SyncRepository {
                     .key(FamilyItems.linkKey(clientId, coachId, studentId))
                     .conditionExpression(DECLINED_GENERATION + " AND attribute_not_exists(declineEmailAt)")
                     .updateExpression("SET declineEmailAt = :now")
-                    .expressionAttributeValues(Map.of(":t", FamilyItems.s(signedUpAt.toString()), ":now", FamilyItems.s(now.toString())))
+                    .expressionAttributeValues(Map.of(":t", FamilyItems.dynamoString(signedUpAt.toString()), ":now", FamilyItems.dynamoString(now.toString())))
                     .build());
             return DeclineStep.SEND;
         } catch (ConditionalCheckFailedException goneNewOrClaimed) {
@@ -107,7 +107,7 @@ public final class SyncRepository {
             clients.forConsumer().updateItem(UpdateItemRequest.builder().tableName(table)
                     .key(FamilyItems.linkKey(clientId, coachId, studentId))
                     .conditionExpression(DECLINED_GENERATION).updateExpression("REMOVE declineEmailAt")
-                    .expressionAttributeValues(Map.of(":t", FamilyItems.s(signedUpAt.toString()))).build());
+                    .expressionAttributeValues(Map.of(":t", FamilyItems.dynamoString(signedUpAt.toString()))).build());
         } catch (ConditionalCheckFailedException gone) {
             // nothing to give back
         }
@@ -125,7 +125,7 @@ public final class SyncRepository {
             clients.forConsumer().deleteItem(DeleteItemRequest.builder().tableName(table)
                     .key(FamilyItems.linkKey(clientId, coachId, studentId))
                     .conditionExpression(DECLINED_GENERATION)
-                    .expressionAttributeValues(Map.of(":t", FamilyItems.s(signedUpAt.toString()))).build());
+                    .expressionAttributeValues(Map.of(":t", FamilyItems.dynamoString(signedUpAt.toString()))).build());
             return true;
         } catch (ConditionalCheckFailedException goneOrNew) {
             return false;
@@ -151,9 +151,9 @@ public final class SyncRepository {
                         .key(FamilyItems.studentKey(link.coachId(), link.studentId()))
                         .conditionExpression("clientId = :c")
                         .updateExpression("SET clientName = :n, clientPhone = :p, clientEmail = :e")
-                        .expressionAttributeValues(Map.of(":c", FamilyItems.s(profile.clientId()),
-                                ":n", FamilyItems.s(profile.fullName()),
-                                ":p", FamilyItems.s(profile.phone()), ":e", FamilyItems.s(profile.email()))).build());
+                        .expressionAttributeValues(Map.of(":c", FamilyItems.dynamoString(profile.clientId()),
+                                ":n", FamilyItems.dynamoString(profile.fullName()),
+                                ":p", FamilyItems.dynamoString(profile.phone()), ":e", FamilyItems.dynamoString(profile.email()))).build());
                 copied++;
             } catch (ConditionalCheckFailedException notTheirs) {
                 // declined meanwhile, or never this family's record
@@ -179,8 +179,8 @@ public final class SyncRepository {
         for (int attempt = 0; attempt < 20; attempt++) {
             String code = ShareCode.generate(skater.name(), RANDOM);
             Map<String, AttributeValue> item = new HashMap<>(FamilyItems.key(ShareRepository.SKATERCODE + code, "CODE"));
-            item.put("studentId", FamilyItems.s(skater.studentId()));
-            item.put("studentName", FamilyItems.s(DisplayName.of(skater.name())));
+            item.put("studentId", FamilyItems.dynamoString(skater.studentId()));
+            item.put("studentName", FamilyItems.dynamoString(DisplayName.of(skater.name())));
             try {
                 clients.forConsumer().putItem(PutItemRequest.builder().tableName(table).item(item)
                         .conditionExpression("attribute_not_exists(PK)").build());
@@ -192,7 +192,7 @@ public final class SyncRepository {
                         .key(FamilyItems.key("CLIENT#" + clientId, FamilyItems.SKATER + skater.studentId()))
                         .conditionExpression("attribute_exists(PK) AND attribute_not_exists(shareCode)")
                         .updateExpression("SET shareCode = :c")
-                        .expressionAttributeValues(Map.of(":c", FamilyItems.s(code))).build());
+                        .expressionAttributeValues(Map.of(":c", FamilyItems.dynamoString(code))).build());
                 return true;
             } catch (ConditionalCheckFailedException alreadyHasOne) {
                 // Issued meanwhile by another run: this code is never handed out.

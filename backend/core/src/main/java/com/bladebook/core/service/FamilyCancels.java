@@ -59,11 +59,23 @@ final class FamilyCancels {
                     Sharing.answerBy(seat.startsAtUtc(), time.requiredNoticeHours(), now));
         }
         CancellationLine line = CancellationLine.of(batch, seat, time.shareFor(seat.studentId()), time.currency(), now);
+        if (chargeable(batch, late)) {
+            line = line.owed();
+        }
         boolean done = cancels.cancelOwn(ctx, skater, header, seat, line, leave, pending, now);
         if (done && leave != Sharing.Leave.RELEASE) {
             events.seatsChanged(skater.coachId(), seat.lessonDate(), seat.startTime());
         }
         return new Done(done, late, leave, done && leave == Sharing.Leave.WITHDRAW ? seat.share().inviteId() : null);
+    }
+
+    /**
+     * A family's late cancellation may be charged at the skater's seat price, decided now;
+     * the staying family's "Cancel, no charge" never is.
+     */
+    static boolean chargeable(ChangeBatch batch, boolean late) {
+        return late && batch.cancelledBy() == ChangeBatch.By.CLIENT
+                && !ChangeBatch.STAYING_CANCEL.equals(batch.notes().get("kind"));
     }
 
     /**

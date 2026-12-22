@@ -71,12 +71,12 @@ public final class CancellationRepository {
                 .keyConditionExpression("GSI1PK = :c AND GSI1SK = :s")
                 .filterExpression("PK = :p AND studentId = :k")
                 .expressionAttributeValues(Map.of(
-                        ":c", FamilyItems.s("CLIENT#" + skater.clientId()),
-                        ":s", FamilyItems.s(SeatItems.SEAT + date + "#" + start),
-                        ":p", FamilyItems.s("COACH#" + skater.coachId()),
-                        ":k", FamilyItems.s(skater.studentId())))
+                        ":c", FamilyItems.dynamoString("CLIENT#" + skater.clientId()),
+                        ":s", FamilyItems.dynamoString(SeatItems.SEAT + date + "#" + start),
+                        ":p", FamilyItems.dynamoString("COACH#" + skater.coachId()),
+                        ":k", FamilyItems.dynamoString(skater.studentId())))
                 .build());
-        return response.items().stream().filter(item -> skater.clientId().equals(FamilyItems.str(item, "clientId")))
+        return response.items().stream().filter(item -> skater.clientId().equals(FamilyItems.readString(item, "clientId")))
                 .findFirst().map(SeatItems::seat);
     }
 
@@ -136,10 +136,10 @@ public final class CancellationRepository {
     /** A joined lesson one skater leaves: one place freed, and for an in-time leave the staying family's question. */
     private TransactWriteItem leaveShared(String coachId, Seat seat, ShareRepository.PendingLeave pending, Instant now) {
         Map<String, AttributeValue> values = new HashMap<>();
-        values.put(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()));
+        values.put(":booked", FamilyItems.dynamoString(LessonTime.Status.BOOKED.name()));
         values.put(":one", AttributeValue.fromN("1"));
         values.put(":two", AttributeValue.fromN("2"));
-        values.put(":now", FamilyItems.s(seconds(now)));
+        values.put(":now", FamilyItems.dynamoString(seconds(now)));
         String set = "SET seatsTaken = :one";
         if (pending != null) {
             // In time: the staying skater's lesson is private at the full price at once, and their family is asked to keep
@@ -191,10 +191,10 @@ public final class CancellationRepository {
     /** Cancel rest of week: an open time that hasn't started becomes {@code HELD}, if it's still open and empty. */
     public boolean holdOpen(AccessContext ctx, LessonTime time, Instant now) {
         Map<String, AttributeValue> values = new HashMap<>();
-        values.put(":open", FamilyItems.s(LessonTime.Status.OPEN.name()));
-        values.put(":held", FamilyItems.s(LessonTime.Status.HELD.name()));
+        values.put(":open", FamilyItems.dynamoString(LessonTime.Status.OPEN.name()));
+        values.put(":held", FamilyItems.dynamoString(LessonTime.Status.HELD.name()));
         values.put(":zero", AttributeValue.fromN("0"));
-        values.put(":now", FamilyItems.s(seconds(now)));
+        values.put(":now", FamilyItems.dynamoString(seconds(now)));
         try {
             clients.clientFor(ctx).updateItem(UpdateItemRequest.builder().tableName(table)
                     .key(FamilyItems.key("COACH#" + ctx.coachId(), time.key()))
@@ -232,12 +232,12 @@ public final class CancellationRepository {
     /** Delete one seat as it was read: same status and join time, and not started. Optionally still the family's. */
     private TransactWriteItem deleteSeat(Seat seat, Instant now, String clientParam, String clientId) {
         Map<String, AttributeValue> values = new HashMap<>();
-        values.put(":st", FamilyItems.s(seat.seatStatus().name()));
-        values.put(":joined", FamilyItems.s(seat.joinedAt().toString()));
-        values.put(":now", FamilyItems.s(seconds(now)));
+        values.put(":st", FamilyItems.dynamoString(seat.seatStatus().name()));
+        values.put(":joined", FamilyItems.dynamoString(seat.joinedAt().toString()));
+        values.put(":now", FamilyItems.dynamoString(seconds(now)));
         String cond = "seatStatus = :st AND joinedAt = :joined AND startsAtUtc > :now";
         if (clientParam != null) {
-            values.put(clientParam, FamilyItems.s(clientId));
+            values.put(clientParam, FamilyItems.dynamoString(clientId));
             cond += " AND clientId = " + clientParam;
         }
         return TransactWriteItem.builder().delete(Delete.builder().tableName(table)
@@ -248,10 +248,10 @@ public final class CancellationRepository {
     /** The lesson time once {@code leaving} seats have gone, all of them: released ({@code OPEN}) or held. */
     private TransactWriteItem lessonAfter(String coachId, LocalDate date, LocalTime start, int leaving, AfterCancel after, Instant now) {
         Map<String, AttributeValue> values = new HashMap<>();
-        values.put(":booked", FamilyItems.s(LessonTime.Status.BOOKED.name()));
+        values.put(":booked", FamilyItems.dynamoString(LessonTime.Status.BOOKED.name()));
         values.put(":n", AttributeValue.fromN(Integer.toString(leaving)));
-        values.put(":now", FamilyItems.s(seconds(now)));
-        values.put(":after", FamilyItems.s(after.lessonStatus(0).name()));
+        values.put(":now", FamilyItems.dynamoString(seconds(now)));
+        values.put(":after", FamilyItems.dynamoString(after.lessonStatus(0).name()));
         values.put(":zero", AttributeValue.fromN("0"));
         values.put(":none", AttributeValue.fromL(List.of()));
         return TransactWriteItem.builder().update(Update.builder().tableName(table)
@@ -285,7 +285,7 @@ public final class CancellationRepository {
         do {
             QueryResponse response = clients.clientFor(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND begins_with(SK, :p)")
-                    .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()), ":p", FamilyItems.s(prefix)))
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString(ctx.partitionKey()), ":p", FamilyItems.dynamoString(prefix)))
                     .exclusiveStartKey(start).build());
             out.addAll(response.items());
             start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;

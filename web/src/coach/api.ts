@@ -252,9 +252,24 @@ export interface PastLessonDto {
   skater: { studentId: string; shortName: string; fullName: string; familyName: string | null; status: 'BOOKED' | 'CHECKED_IN' | 'NO_SHOW' | 'NOT_RECORDED'; outcomeAt: string | null };
 }
 
+/**
+ * One cancelled lesson on the Lessons page's Cancelled tab (Batch 36). {@code cancelledAt}: the coach's local time, no
+ * offset. {@code charge}: set only on a family's late cancellation; null means never charged.
+ */
+export interface CancelledDto {
+  date: string; startTime: string; durationMinutes: number; studentId: string; shortName: string; fullName: string; familyName: string | null;
+  cause: 'FAMILY' | 'COACH' | 'TIME_OFF' | 'SCHEDULE'; timeOffName: string | null; cancelledAt: string; noticeHours: number;
+  charge: 'UNPAID' | 'PAID' | 'WAIVED' | null;
+}
+
+/** One page of the Cancelled tab: {@code total} and {@code late} count the whole range; {@code page} counts from 0. */
+export interface CancelledPageDto { rows: CancelledDto[]; total: number; late: number; page: number; pages: number }
+
 export function lessonsApi(token: TokenSource) {
   return {
     list: (from: string, to: string) => apiFetch<PastLessonDto[]>(`/api/coach/lessons?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { token }),
+    cancelled: (from: string, to: string, page: number) =>
+      apiFetch<CancelledPageDto>(`/api/coach/lessons/cancelled?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&page=${page}`, { token }),
     /** A correction overwrites whatever was recorded at the rink (R1). */
     correct: (l: PastLessonDto, outcome: 'CHECKED_IN' | 'NO_SHOW') =>
       apiFetch<PastLessonDto['skater']>('/api/coach/lessons/attendance', {
@@ -273,7 +288,8 @@ export type PaidVia = 'CASH' | 'CASHAPP' | 'VENMO' | 'PAYPAL' | 'OTHER';
 /** One skater's lesson that happened, at their share of the price. */
 export interface PaymentRowDto {
   date: string; startTime: string; durationMinutes: number; studentId: string; fullName: string; familyName: string | null;
-  relationship: 'SELF' | 'GUARDIAN' | null; attendance: 'BOOKED' | 'CHECKED_IN' | 'NO_SHOW' | 'NOT_RECORDED';
+  /** Null on a late cancellation, which never took place. */
+  relationship: 'SELF' | 'GUARDIAN' | null; attendance: 'BOOKED' | 'CHECKED_IN' | 'NO_SHOW' | 'NOT_RECORDED' | null;
   amountMinor: number; currency: string; status: PayStatus; paidVia: PaidVia | null;
   /** What Other was, in the coach's words ("Zelle"); only with OTHER. */
   paidViaOther: string | null; sharedWith: string[];
@@ -283,6 +299,8 @@ export interface PaymentRowDto {
   viewOnly: boolean;
   /** When it was marked paid; null unless paid. Sent back with a write, so one from a stale page is refused. */
   paidAt: string | null;
+  /** Only on a family's late cancellation (Batch 36): its key, sent back with a write; when, in the coach's time; the notice in hours. */
+  lateCancel: { key: string; cancelledAt: string; noticeHours: number } | null;
 }
 
 /** Totals per currency, never across. */
@@ -300,7 +318,8 @@ export interface PaymentsDto {
 export function paymentsApi(token: TokenSource) {
   // `seen`: the lesson as the page showed it. If it has changed since (another window), the server refuses (409).
   const seat = (r: PaymentRowDto, paidVia?: PaidVia | null, paidViaOther?: string | null) => ({ date: r.date, startTime: r.startTime,
-    studentId: r.studentId, paidVia: paidVia ?? null, paidViaOther: paidViaOther ?? null, seen: { status: r.status, paidAt: r.paidAt, paidVia: r.paidVia } });
+    studentId: r.studentId, paidVia: paidVia ?? null, paidViaOther: paidViaOther ?? null, seen: { status: r.status, paidAt: r.paidAt, paidVia: r.paidVia },
+    ...(r.lateCancel ? { lateCancelKey: r.lateCancel.key } : {}) });
   const post = (path: string, body: unknown) => apiFetch<PaymentRowDto>(`/api/coach/payments/${path}`, { method: 'POST', body, token, idempotent: true });
   return {
     list: (from: string, to: string) => apiFetch<PaymentsDto>(`/api/coach/payments?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { token }),

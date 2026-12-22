@@ -43,18 +43,18 @@ public final class SupportRepository {
     /** Puts the ticket, as a new item only: an existing key is never overwritten. */
     public void save(SupportTicket ticket) {
         Map<String, AttributeValue> item = new LinkedHashMap<>();
-        item.put("PK", s(PARTITION));
-        item.put("SK", s("TICKET#" + ticket.createdAt() + "#" + ticket.ticketId()));
-        item.put("ticketId", s(ticket.ticketId()));
-        item.put("createdAt", s(ticket.createdAt().toString()));
-        item.put("side", s(ticket.side().name()));
-        item.put("firstName", s(ticket.firstName()));
-        item.put("lastName", s(ticket.lastName()));
-        item.put("loginEmail", s(ticket.loginEmail()));
-        item.put("memberName", s(ticket.memberName()));
+        item.put("PK", dynamoString(PARTITION));
+        item.put("SK", dynamoString("TICKET#" + ticket.createdAt() + "#" + ticket.ticketId()));
+        item.put("ticketId", dynamoString(ticket.ticketId()));
+        item.put("createdAt", dynamoString(ticket.createdAt().toString()));
+        item.put("side", dynamoString(ticket.side().name()));
+        item.put("firstName", dynamoString(ticket.firstName()));
+        item.put("lastName", dynamoString(ticket.lastName()));
+        item.put("loginEmail", dynamoString(ticket.loginEmail()));
+        item.put("memberName", dynamoString(ticket.memberName()));
         item.put("memberCount", AttributeValue.fromN(Integer.toString(ticket.memberCount())));
-        item.put("phoneLast4", s(ticket.phoneLast4()));
-        item.put("ticketStatus", s("OPEN"));
+        item.put("phoneLast4", dynamoString(ticket.phoneLast4()));
+        item.put("ticketStatus", dynamoString("OPEN"));
         clients.forTicketWriter().putItem(PutItemRequest.builder()
                 .tableName(table)
                 .item(item)
@@ -76,7 +76,7 @@ public final class SupportRepository {
         }
     }
 
-    private static AttributeValue s(String value) {
+    private static AttributeValue dynamoString(String value) {
         return AttributeValue.fromS(value);
     }
 }

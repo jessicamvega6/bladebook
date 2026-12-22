@@ -50,11 +50,11 @@ public final class RecurrenceRepository {
                     .conditionExpression("recurrenceStatus = :st AND endDate = :end AND intervalWeeks = :iw"
                             + " AND (attribute_not_exists(changingId) OR changingSince < :stale)")
                     .updateExpression("SET changingId = :id, changingSince = :now")
-                    .expressionAttributeValues(Map.of(":st", FamilyItems.s(asRead.status().name()),
-                            ":end", FamilyItems.s(asRead.endDate().toString()),
+                    .expressionAttributeValues(Map.of(":st", FamilyItems.dynamoString(asRead.status().name()),
+                            ":end", FamilyItems.dynamoString(asRead.endDate().toString()),
                             ":iw", AttributeValue.fromN(Integer.toString(asRead.intervalWeeks())),
-                            ":stale", FamilyItems.s(abandonedBefore.toString()), ":id", FamilyItems.s(changeId),
-                            ":now", FamilyItems.s(now.toString()))).build());
+                            ":stale", FamilyItems.dynamoString(abandonedBefore.toString()), ":id", FamilyItems.dynamoString(changeId),
+                            ":now", FamilyItems.dynamoString(now.toString()))).build());
             return true;
         } catch (ConditionalCheckFailedException error) {
             return false;
@@ -66,7 +66,7 @@ public final class RecurrenceRepository {
         try {
             clients.clientFor(ctx).putItem(request -> request.tableName(table).item(item(ctx, recurrence))
                     .conditionExpression("changingId = :id")
-                    .expressionAttributeValues(Map.of(":id", FamilyItems.s(changeId))));
+                    .expressionAttributeValues(Map.of(":id", FamilyItems.dynamoString(changeId))));
             return true;
         } catch (ConditionalCheckFailedException error) {
             return false;
@@ -78,7 +78,7 @@ public final class RecurrenceRepository {
         try {
             clients.clientFor(ctx).updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key(ctx.partitionKey(), recurrence.key()))
                     .conditionExpression("changingId = :id").updateExpression("REMOVE changingId, changingSince")
-                    .expressionAttributeValues(Map.of(":id", FamilyItems.s(changeId))).build());
+                    .expressionAttributeValues(Map.of(":id", FamilyItems.dynamoString(changeId))).build());
         } catch (ConditionalCheckFailedException gone) {
             // no longer ours
         }
@@ -90,7 +90,7 @@ public final class RecurrenceRepository {
         do {
             QueryResponse response = clients.clientFor(ctx).query(QueryRequest.builder().tableName(table).consistentRead(true)
                     .keyConditionExpression("PK = :pk AND begins_with(SK, :p)")
-                    .expressionAttributeValues(Map.of(":pk", FamilyItems.s(ctx.partitionKey()), ":p", FamilyItems.s("RECURRENCE#")))
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString(ctx.partitionKey()), ":p", FamilyItems.dynamoString("RECURRENCE#")))
                     .exclusiveStartKey(start).build());
             response.items().forEach(item -> out.add(from(item)));
             start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
@@ -100,25 +100,25 @@ public final class RecurrenceRepository {
 
     private static Map<String, AttributeValue> item(ClientContext ctx, Recurrence recurrence) {
         Map<String, AttributeValue> item = new HashMap<>(FamilyItems.key(ctx.partitionKey(), recurrence.key()));
-        item.put("coachId", FamilyItems.s(recurrence.coachId()));
-        item.put("recurrenceId", FamilyItems.s(recurrence.recurrenceId()));
-        item.put("studentId", FamilyItems.s(recurrence.studentId()));
-        item.put("clientId", FamilyItems.s(recurrence.clientId()));
-        item.put("weekday", FamilyItems.s(recurrence.weekday().name()));
-        item.put("startTime", FamilyItems.s(recurrence.startTime().toString()));
+        item.put("coachId", FamilyItems.dynamoString(recurrence.coachId()));
+        item.put("recurrenceId", FamilyItems.dynamoString(recurrence.recurrenceId()));
+        item.put("studentId", FamilyItems.dynamoString(recurrence.studentId()));
+        item.put("clientId", FamilyItems.dynamoString(recurrence.clientId()));
+        item.put("weekday", FamilyItems.dynamoString(recurrence.weekday().name()));
+        item.put("startTime", FamilyItems.dynamoString(recurrence.startTime().toString()));
         item.put("intervalWeeks", AttributeValue.fromN(Integer.toString(recurrence.intervalWeeks())));
-        item.put("endDate", FamilyItems.s(recurrence.endDate().toString()));
-        item.put("startedOn", FamilyItems.s(recurrence.startedOn().toString()));
-        item.put("recurrenceStatus", FamilyItems.s(recurrence.status().name()));
+        item.put("endDate", FamilyItems.dynamoString(recurrence.endDate().toString()));
+        item.put("startedOn", FamilyItems.dynamoString(recurrence.startedOn().toString()));
+        item.put("recurrenceStatus", FamilyItems.dynamoString(recurrence.status().name()));
         return item;
     }
 
     private static Recurrence from(Map<String, AttributeValue> item) {
-        return new Recurrence(FamilyItems.str(item, "coachId"), FamilyItems.str(item, "recurrenceId"),
-                FamilyItems.str(item, "studentId"), FamilyItems.str(item, "clientId"),
-                DayOfWeek.valueOf(FamilyItems.str(item, "weekday")), LocalTime.parse(FamilyItems.str(item, "startTime")),
-                Integer.parseInt(item.get("intervalWeeks").n()), LocalDate.parse(FamilyItems.str(item, "endDate")),
-                LocalDate.parse(FamilyItems.str(item, "startedOn")),
-                Recurrence.Status.valueOf(FamilyItems.str(item, "recurrenceStatus")));
+        return new Recurrence(FamilyItems.readString(item, "coachId"), FamilyItems.readString(item, "recurrenceId"),
+                FamilyItems.readString(item, "studentId"), FamilyItems.readString(item, "clientId"),
+                DayOfWeek.valueOf(FamilyItems.readString(item, "weekday")), LocalTime.parse(FamilyItems.readString(item, "startTime")),
+                Integer.parseInt(item.get("intervalWeeks").n()), LocalDate.parse(FamilyItems.readString(item, "endDate")),
+                LocalDate.parse(FamilyItems.readString(item, "startedOn")),
+                Recurrence.Status.valueOf(FamilyItems.readString(item, "recurrenceStatus")));
     }
 }
