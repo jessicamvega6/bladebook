@@ -45,6 +45,8 @@ confirming payment lifts the block.
 - **Then** they can't, and are told "Tick the box to turn on booking pauses, or turn them off."
 - **And** ticking the box, or switching the block off, lets them continue
 - **And** on the profile, switching the block back on shows the box unticked again, and saving waits for it
+- **And** a save that turns the block on without the acknowledgement is refused by the server, and an accepted one
+  records when the coach acknowledged it
 *(source: Prevent Booking.md d45, d47)*
 
 **1.2 The coach changes the days on her profile**

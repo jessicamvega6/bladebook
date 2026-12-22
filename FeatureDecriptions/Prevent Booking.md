@@ -174,6 +174,7 @@ Decisions:
         "I understand that if I cancel a blocked family's shared lesson inside the notice period, neither family
         pays that skater's share of it."
       Until it's ticked: "Tick the box to turn on booking pauses, or turn them off."
+      The server refuses to turn blocking on without it and records when it was given (ADR-MASTER §4).
 
 Who or what is stopped from booking:
   Every skater in the family, with the coach they owe (decision 4).
