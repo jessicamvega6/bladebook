@@ -131,7 +131,7 @@ export const prod: EnvConfig = {
   alarms: true,
   waf: { enabled: true, mode: 'count' },
   github: { repo: githubRepo, subjectRepo: githubSubjectRepo, environment: 'production' },
-  // Production's canary accounts are settled when production is built.
+  // Production's post-deploy check accounts are settled when production is built.
   seedImport: false,
   gateTest: false,
 };

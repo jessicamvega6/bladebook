@@ -1,10 +1,10 @@
 # BladeBook — Open & Pending
 
-**As of:** 2026-12-21
+**As of:** 2026-12-22
 **Purpose:** Everything not yet decided or done, in one place. Questions for a coach are
 collected in `Items to ask Kim About.md`. Each bullet is a pointer, not the
 full argument; the source in parentheses has the detail. When an item is settled, record it in
-its source (a new or amended Architecture Decision Record (ADR), a feature note or a spec) and
+its source (`docs/adr/ADR-MASTER.md` for architecture, a feature note or a spec) and
 delete it here; git keeps the history.
 
 Legend: **Open question** = needs an answer · **Pending decision** = options exist, one must be
@@ -80,7 +80,7 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
   than a week.
 - *Deferred — Phase 2:* **The consent-link roster join for shared lessons** — inviting a skater
   new to the coach, `AWAITING_COACH` seats, the warning and banners, and the coach's Accept joining
-  seats. The earlier design is kept as the record in the retired ADRs (`docs/adr/retired/`). Before it
+  seats. The earlier design is in `docs/specs/phase-2/shared-lesson-roster-join.md`. Before it
   returns, answer review gap G16, for example with rotatable share codes. Bring it back if
   families or coaches find signing up with the coach code first a burden.
 - **To-do: Include every seat everywhere a lesson is walked** — the schedule-change consumer's
@@ -99,21 +99,9 @@ The research and Kim's questions below are still open.
 - **Research: How each organisation's numbers behave year to year.** USA Hockey may issue a new
   number each season; US Figure Skating member numbers may be permanent with yearly renewal.
   Unverified.
-- **To-do: Validate and sanitize the skater's number.** It's a free-text box, so it needs a
-  rule for each organisation: trim spaces, uppercase, check against a pattern made only of
-  allowed characters, cap the length, and store the cleaned-up form. This checks the shape only;
-  it can't prove the number belongs to a real, current member. What's known so far
-  (researched 2026-10-12):
-  - **USA Hockey:** 14 characters, 9 digits and 5 letters, new every season. One digit
-    position is a check digit that's fixed for the season (2015–16: the 4th digit was 6), so
-    that value must be a setting, not built into the code. Volunteer and manager numbers
-    contain "XX"; older bulletins disagree about where.
-  - **US Figure Skating:** no published format found. Members seem to keep their number when
-    they renew. Learn to Skate USA numbers are a separate series. **Get the length and
-    characters from a real card or from Kim.** Until then: digits only, within a loose length
-    range.
-- **Open question — needs Kim (§9, question 1): Learn to Skate USA's number format,** now that
-  those numbers are accepted. Until then, digits only within a loose length range.
+- **Open question — needs Kim (§9, question 1): US Figure Skating's and Learn to Skate USA's
+  number formats.** No published format was found for either; get the length and characters
+  from a real card or from Kim, so each gets its own shape check.
 - **Open question — needs Kim (§12): Which skating organizations go on the sign-up list**, and can
   a skater have more than one number? Each new one needs a `skatingOrg` value and a shape check;
   more than one number changes `SKATER#`, sign-up, profile and the rink download.
@@ -199,6 +187,8 @@ is about email (SES), not SMS, so it stays open.
   nothing usable.**
 - *Deferred (Phase 2):* **To-do: Text-message templates for price changes** — increase, decrease ("good news") and a
   batch mixing price changes with cancellations, each length-tested.
+- **Open question: Whether suppressing the coach's number in SNS should also turn off
+  `smsCancellationAlerts`.** (ADR-MASTER §25)
 - **Pending decision: Real delivery confirmation** — `SENT` only means "accepted by SES."
 - **To-do: Register the SMS number (toll-free/10DLC)**, and confirm whether alert SMS to the
   owner's number needs it too. (architecture §9)
@@ -211,22 +201,13 @@ is about email (SES), not SMS, so it stays open.
   without erasure on request (Phase 2; architecture §7) is acceptable. Each window, once set, is a
   configuration value applied through Time to Live (TTL), plus a one-off backfill.
   (architecture §7)
-- **Open question: The retention windows still to set** (ADR-MASTER §20) — each needs the legal
-  review. *Floor set by the owner:* any window holding lesson or payment records
-  (settled bookings, chargeable cancellations, re-price lines) is **at least 16 months**,
-  whatever the legal review says. The review can make a window longer, never shorter.
-  **Why 16 months:** the financial page totals the calendar year, so on 31 December a lesson
-  from 1 January is already 12 months old and must still count. After that the coach files their
-  taxes from the year's figures: in the US by 15 April, and for most Canadians by 30 April. That's
-  15.5 to 16 months after 1 January, so 16 months keeps a whole year's records live until
-  those deadlines. It doesn't cover a US filing extension (to 15 October) or Canada's
-  self-employed deadline (15 June), and coaches are self-employed. Those need about 18 months, or
-  22 for the US extension. Records past the floor aren't lost; they're in the archive and can be
-  restored.
-  Each window still needs the legal review:
+- **Open question: The retention windows still to set** (ADR-MASTER §20). Each needs the legal
+  review, which can lengthen a window but never shorten it below the 16-month lesson-record
+  window (ADR-MASTER §20, with its reasoning).
   - settled bookings (paid or waived), measured from settlement;
-  - cancellation records, not chargeable and chargeable — ask a coach whether they are needed
-    for tax, which would set the floor. *Deferred.*;
+  - cancellation lines that aren't chargeable: ask a coach whether they're needed for tax, which
+    would set the floor (`Items to ask Kim About.md`, "Keeping records of cancelled lessons").
+    *Deferred.*
   - re-price lines, which name students like cancellation lines;
   - the archive itself, before objects are deleted from Deep Archive — at least 210 days, or
     objects are billed for time they were not kept.
@@ -260,8 +241,12 @@ is about email (SES), not SMS, so it stays open.
 ## 9. Monitoring, logging and tenant isolation
 
 - **To-do: Cross-tenant isolation test in continuous integration (CI).**
-- **To-do: Confirm a gate-test row covers this exact case:** coach B's session updating coach
-  A's `PENDING` `STUDENT#` item is refused. Add it if missing. (`runbooks/database-gate-tests.md`)
+- **To-do: Write the booking-block gate-test rows** (the late-payment fee and booking block's
+  isolation checks), with Batch 39: a blocked family's booking refused at the database through a
+  direct API call; a shared booking inviting a blocked skater refused, returning nothing about
+  the item; the share-check answering `bookable: false`; `client-tenant` unable to write
+  `bookingBlockedAt`; the late-payment run adding a fee once when run twice; its role unable to
+  write any other seat attribute. (ADR-MASTER §25, `runbooks/database-gate-tests.md`)
 - **To-do: Check the approval screen shows enough to recognise the family:** guardian name and
   email, skaters' names, and each skater's organization and number (US Figure Skating, USA Hockey or Learn to Skate USA).
   The design shows organization and number; check the rest when building.
@@ -316,9 +301,6 @@ is about email (SES), not SMS, so it stays open.
 
 ## 11. Dev environment and testing
 
-*There is no staging environment: production is the only long-running environment, and dev is
-built on demand and destroyed when done.*
-
 - **To-do: Write the data-loading stack's cross-account permissions** — dev's table import reading
   the masked bucket, and dev's CloudTrail writing to the log bucket in production.
 - **To-do: Build the masked-build workflow** — the Step Functions workflow, the transform Lambda
@@ -338,11 +320,7 @@ built on demand and destroyed when done.*
 - **Phase 2: A scheduled post-deploy check** — whether to run the post-deploy check on a schedule as well, and where: a GitHub
   Actions schedule with the test passwords as GitHub secrets, or CloudWatch Synthetics.
 - **To-do: Mark the post-deploy check's test accounts and keep them out of anything summed across
-  coaches.** How is settled: a list of the test
-  accounts' `sub`s in production's settings is the authority, and every cross-coach count
-  leaves listed accounts out; the server stamps a visible `testData` label on the account's
-  profile only; the server refuses any link between a listed and an unlisted account, with a
-  test. Still to do: list everything that counts across coaches, and filter each. Planned in
+  coaches.** Still to do: list everything that counts across coaches, and filter each. Planned in
   Batch 40 part 3.
 - **To-do: Check that teardown left nothing behind** — a script or a check at the end of the
   destroy — and an infrastructure test that production's table and buckets stay retained and

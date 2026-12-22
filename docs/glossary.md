@@ -19,7 +19,8 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **Client website** | *(not an acronym)* | The client's side of the website: sign-up with a coach code, booking, My Bookings, cancellation and recurrence management, profile. Calls `api-client`. |
 | **Dev environment** | *(not an acronym)* | A full second stack built from production's infrastructure code when there is work for it and destroyed when done; production is the only long-running environment. Its table is loaded from one import file, seed data or a masked production subset (`build-dev --masked`), never both; built with `build-dev` or from a workflow. |
 | **ADR** | Architecture Decision Record | A numbered document capturing one significant decision, why, and what it costs. The individual ADRs are retired to `docs/adr/retired/` and no longer maintained; **`docs/adr/ADR-MASTER.md`** is the live decision record. |
-| **MVP** | Minimum Viable Product | Phase 1 in §10: the seventeen features that must ship before anything else. |
+| **MVP** | Minimum Viable Product | Phase 1 in §10: the eighteen features that must ship before anything else. |
+| **Issue IDs** | *(not acronyms)* | Short IDs such as I36, G-38, SC-3, B7, R2 or D1 are tracking IDs from the owner's review rounds; each points to where a ruling was made, while the rule itself is in ADR-MASTER or the feature file. `I` — an issue from the reviews of the ADRs, code and `infra/` (`AI/plan-history.md`); `G-` — a gap, and `SC-` a shortcut, in the root `README.md`'s *Gaps & shortcuts* tables; `A`, `S`, `B`, `R` — conflicts between the ADRs and the Harbor screens, by area (`AI/plan-history.md`); `P` — the shared-lesson questions in `FeatureDecriptions/Schedule lesson split`; `D` and other prefixes — a review-round item ID. |
 | **`missedLessonFeeMinor`** | *(not an acronym)* | The fee for a **missed lesson** (a no-show, or a client's cancellation inside the notice period), in minor units. Set per block in the schedule builder and copied onto each lesson time when it is made, so a later policy change can't rewrite what a client agreed to. In a shared lesson a skater may be charged their share; `0` means no charge. |
 | **Late-payment fee** | *(not an acronym)* | An optional coach-wide fee, charged once on a lesson still unpaid a coach-chosen number of days after it ends, added to its cost and waivable alone (`FeatureDecriptions/Late-Payment Fee.md`). Stored on the seat as `latePaymentFeeMinor`. Not the missed-lesson fee, nor the "late fee" in the weekly unpaid reminder (a charged late cancellation). |
 | **`latePaymentFeeMinor`** | *(not an acronym)* | The late-payment fee on one seat or owed cancellation line, in minor units, copied from the coach's setting when added; the only amount stored on a seat. With `latePaymentFeeAddedAt`, and `latePaymentFeeWaivedAt` / `latePaymentFeeWaivedBy` when waived. |
@@ -65,6 +66,7 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **MF** | Missed-lesson Fee | Schedule-builder field: a block's charge for a no-show or late cancellation. |
 | **SD / ED** | Start Date / End Date | Schedule-builder fields for a special (temporary) schedule. |
 | **USD / CAD** | US Dollar / Canadian Dollar | The two currencies a coach can choose; stamped onto every lesson time. |
+| **DC** | District of Columbia | Counted as US for the sites' US-only visitor rule (ADR-MASTER §17). |
 | **RFC** | Request for Comments | An internet standard; RFC 2606 reserves `example.com`, which masked emails use. |
 | **HTML** | HyperText Markup Language | The format of the web pages and of BladeBook's emails. |
 | **URL** | Uniform Resource Locator | A web address. |
@@ -91,7 +93,7 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **Stack** | *(not an acronym)* | A group of AWS resources deployed together as one unit in one account (a CloudFormation stack); not a security boundary, which is the account. Production has an **application stack** and a **data-loading stack**; dev an **account stack** and a disposable application stack. |
 | **IAM Identity Center** | *(not an acronym)* | AWS's single sign-in, with multi-factor authentication, across the Organization's accounts. |
 | **DNS** | Domain Name System | Maps names to addresses. The domain's DNS is in Cloudflare, with subdomains delegated to Route 53 in each account. |
-| **ARN** | Amazon Resource Name | The unique identifier for any AWS resource. Invoking a Lambda's *unqualified* ARN silently bypasses SnapStart, so always use the alias. |
+| **ARN** | Amazon Resource Name | The unique identifier for any AWS resource. |
 | **VPC** | Virtual Private Cloud | A private network inside AWS. BladeBook uses **none**, which avoids a NAT Gateway. |
 | **NAT** | Network Address Translation | A NAT Gateway (~$32/month, always on) lets VPC resources reach the internet; avoiding it is the biggest cost decision in §2. |
 | **S3** | Simple Storage Service | Object storage: the React build, cancellation, report (Phase 2) and TTL archives, and the dev load's buckets. |
@@ -101,7 +103,7 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **KMS** | Key Management Service | Encryption key management. The table and data buckets use AWS-managed keys (`aws/dynamodb`, `aws/s3`). |
 | **CMK** | Customer Managed Key | A KMS key you create and control, versus an AWS-managed default. §7 allows either. |
 | **SSE-KMS** | Server-Side Encryption with KMS | Encryption at rest for the data buckets, with `aws/s3`; the website buckets use SSE-S3 (see OAC). |
-| **WAF** | Web Application Firewall | **In MVP**: one web ACL on the REST API stage and the Cognito user pool, with AWS managed rules and rate limits, ~$12/mo per environment. Why the API is a REST API: WAF can't attach to an HTTP API. |
+| **WAF** | Web Application Firewall | **In MVP**: one regional web ACL on the REST API stage and the Cognito user pool, with 10 rules (1 origin-header, 3 AWS managed, 6 rate-based), ~$15/month per environment plus $0.60 per million requests. Why the API is a REST API: WAF can't attach to an HTTP API. |
 | **IP** | Internet Protocol | A device's network address; the firewall rate-limits per IP. |
 | **CORS** | Cross-Origin Resource Sharing | The browser rule that a page may call an API on another domain only if the API allows it; needed because the site and the API are on different addresses. |
 | **ACL** | Access Control List | Here, a WAF **web ACL**: the rule set on the API stage and the user pool. |
@@ -119,7 +121,7 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **cdk-nag** | *(not an acronym — a tool name)* | Rule packs that fail a CDK build on wildcard IAM actions, unencrypted buckets and the like; automates most of §7's checklist. |
 | **Synth** | *(not an acronym — short for "synthesize")* | The CDK step that turns `infra/` into CloudFormation templates without touching AWS. Every synth runs `cdk-nag`, so `npm test` in `infra/` catches a least-privilege break. |
 | **SAM** | Serverless Application Model | An AWS IaC alternative to CDK, not chosen. |
-| **SSM** | AWS Systems Manager | Parameter Store, holding the default coach timezone for onboarding. |
+| **SSM** | AWS Systems Manager | Parameter Store, holding the weekly unpaid reminder's threshold. |
 | **PITR** | Point-in-Time Recovery | DynamoDB's continuous backup, restorable to any second in the last 35 days, into a **new** table. On, with deletion protection. |
 | **DLQ** | Dead-Letter Queue | Where a message goes after its retries run out; every asynchronous consumer has one except the TTL archiver, `sched-lesson-roller`, `sched-deadline-sweep` and `sched-late-payment`, always with a depth alarm. |
 | **Dead man's switch** | *(not an acronym)* | A check where **inaction produces the alarm**: a cron that fails to fire is detected by alarming when its `Invocations` heartbeat stops. |
@@ -127,12 +129,12 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **`treatMissingData`** | *(CloudWatch alarm setting)* | How an alarm reads missing data. Must be **`breaching`** for a dead man's switch; the default `missing` makes an alarm that can never fire. |
 | **RDS** | Relational Database Service | Managed Postgres/MySQL. Not used; DynamoDB replaced it. |
 | **EC2** | Elastic Compute Cloud | Virtual machines; relevant only as Lambda Managed Instances' billing model, ruled out on budget. |
-| **EFS** | Elastic File System | Network filesystem for Lambda. Foreclosed by SnapStart. |
+| **EFS** | Elastic File System | Network filesystem for Lambda. Not used. |
 | **AZ** | Availability Zone | A separate data centre within an AWS region. |
 | **STS** | Security Token Service | Issues temporary credentials; each API request assumes a tenant role through it. |
-| **SLA** | Service Level Agreement | A published guarantee; AWS gives none for how often a SnapStart snapshot can be invalidated. |
-| **`$LATEST`** | *(Lambda's reserved version name)* | A function's unpublished working version. **SnapStart silently doesn't apply to it**, so `[$LATEST]` in logs means the alias wiring broke. |
-| **Alias** | *(not an acronym)* | A named pointer (`live`) to a published Lambda version. API Gateway must call the alias, which makes SnapStart apply. |
+| **SLA** | Service Level Agreement | A published guarantee of service. |
+| **`$LATEST`** | *(Lambda's reserved version name)* | A function's unpublished working version, the one BladeBook's functions run (no published versions or aliases yet). |
+| **Alias** | *(not an acronym)* | A named pointer to a published Lambda version; recommended for rollback, not required (ADR-MASTER §1). Not used yet. |
 | **λ** | *(symbol, not acronym)* | A Lambda function in the §3 architecture diagram. |
 
 ---
@@ -147,9 +149,9 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **GSI** | Global Secondary Index | An alternate key layout over the same table, for queries the main keys can't serve. |
 | **GSI1** | — | "By client": `GSI1PK = CLIENT#<clientId>`, indexing seats by `SEAT#<date>#<startTime>` for My bookings and Home. |
 | **GSI2** | — | "By date, global": `GSI2PK = DATE#<yyyy-mm-dd>`, one entry per seat, making "everyone with a lesson today" one query. |
-| **GSI3** | Global Secondary Index 3 | "Unpaid", sparse: a seat carries its keys only while `UNPAID`, so the outstanding-lessons view never grows with history. |
+| **GSI3** | Global Secondary Index 3 | "Unpaid", sparse: a seat, or a chargeable cancellation line, carries its keys only while `UNPAID`, so the outstanding-lessons view never grows with history. |
 | **ID** | identifier | A value naming one record, such as `coachId`, `studentId` or `clientId`. |
-| **GSI4** | — | "Deadlines", sparse: `GSI4PK = DUE`, `GSI4SK = <dueAtUtc>#<coachId>#<itemKey>`, holding records with a pending [`dueKind`](#duekind--which-deadline-a-record-is-waiting-on-adr-031-decision-12); read only by the hourly deadline sweep. |
+| **GSI4** | — | "Deadlines", sparse: `GSI4PK = DUE`, `GSI4SK = <dueAtUtc>#<coachId>#<itemKey>`, holding records with a pending [`dueKind`](#duekind--which-deadline-a-record-is-waiting-on); read only by the hourly deadline sweep. |
 | **CDC** | Change Data Capture | Deriving events from committed writes (DynamoDB Streams → EventBridge Pipe → bus), so a write can't succeed while its event is lost. |
 | **`COACH#` / `STUDENT#` / `LESSON#` / `SEAT#` / `SEATEND#` / `CANCELLED#` / `REPRICED#` / `CHANGEBATCH#` / `RECURRENCE#` / `DATE#` / `SCHEDULE#` / `CLOSEDYEAR#` / `PAYCORRECTION#` / `BOOKED#` / `JOINED#` / `ENDED#`** | *(key prefixes)* | Type tags on composite keys, letting one table hold many entity types: `LESSON#` a lesson time, `SEAT#` a seat, `SEATEND#` an ended invitation, `CANCELLED#` / `REPRICED#` one line per cancelled or re-priced seat, `CHANGEBATCH#` a change batch's header, `RECURRENCE#` a series header; `BOOKED#` the booking marker. |
 | **Schedule-change lease** | *(not an acronym)* | The `SCHEDULE#APPLYING` item that lets one run of a coach's schedule change go at a time (ADR-MASTER §9). |
@@ -169,6 +171,7 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **JSON** | JavaScript Object Notation | Wire format for the API and `report.json`. |
 | **OpenAPI** | *(not an acronym)* | The standard format for describing an HTTP API. Each API's document is generated by springdoc-openapi in a test, committed in `docs/api/`, and read by ZAP. |
 | **JWT** | JSON Web Token | Cognito's signed token. `coachId`/`clientId` comes from the **verified claim**, never the request body, which makes tenant isolation structural. |
+| **OAuth** | Open Authorization | A standard for delegated sign-in; the app clients have no OAuth flows. |
 | **Token stub** | *(not an acronym)* | `TestTokenStub`, test code only: signs ID tokens with Cognito's claims so the real checks run against them, for API tests and the seed generator (I31, I32). |
 | **Tenant role** | — | An IAM role an API function assumes **per request**, tagged with the caller's identity, so DynamoDB itself refuses other partitions: `coach-tenant` and `client-tenant`. |
 | **TLS** | Transport Layer Security | Encryption in transit; enforced on the reports bucket. |
@@ -183,15 +186,15 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 
 | Term | Stands for | In BladeBook |
 |---|---|---|
-| **JVM** | Java Virtual Machine | The Java runtime; its startup cost is why SnapStart, Quarkus and Micronaut were weighed. |
+| **JVM** | Java Virtual Machine | The Java runtime; its startup cost is why SnapStart, Quarkus and Micronaut were weighed (none adopted). |
 | **JDK** | Java Development Kit | Compiler and tooling. BladeBook targets **Java 17**. |
 | **AL2 / AL2023** | Amazon Linux 2 / Amazon Linux 2023 | The OS under Lambda's managed runtimes. BladeBook uses `java17.al2023`; AL2 reached end of life 2026-06-30. |
 | **JAR** | Java ARchive | The deployable artifact: `api-coach.jar`, `api-client.jar`, `consumers.jar`. |
 | **SDK** | Software Development Kit | Usually the AWS SDK v2 for Java, used to call DynamoDB, SES and SNS. |
-| **DI** | Dependency Injection | A framework supplying a class's collaborators: Spring at runtime, Quarkus and Micronaut at compile time, an advantage SnapStart largely removes. |
-| **SnapStart** | *(not an acronym)* | A free Lambda feature that snapshots a function's initialized memory and restores it on cold start. |
-| **CRaC** | Coordinated Restore at Checkpoint | The OpenJDK API under SnapStart: `beforeCheckpoint` (where priming goes) and `afterRestore` (10-second limit). |
-| **Priming** | *(not an acronym)* | Doing real work before the snapshot; BladeBook primes with a real DynamoDB query on an empty partition, never with a faked authenticated call. |
+| **DI** | Dependency Injection | A framework supplying a class's collaborators: Spring at runtime, Quarkus and Micronaut at compile time. |
+| **SnapStart** | *(not an acronym)* | A free Lambda feature that snapshots a function's initialized memory and restores it on cold start. **Not used** (ADR-MASTER §1): cold start isn't a design constraint. |
+| **CRaC** | Coordinated Restore at Checkpoint | The OpenJDK API under SnapStart. Not used: only relevant with SnapStart. |
+| **Priming** | *(not an acronym)* | Doing real work before the snapshot. Not used: only relevant with SnapStart. |
 | **AOT** | Ahead-Of-Time compilation | Doing at build time what a JVM normally does at startup; Micronaut's core technique. |
 | **GraalVM** | *(product name)* | Compiles Java to a native binary; rejected because JVM CVE patching would move from AWS to us. |
 | **Jakarta EE** | Jakarta Enterprise Edition | The renamed Java EE spec; version 11 ships with Spring Boot 4. |
@@ -201,7 +204,7 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **OSS** | Open Source Software | As in "Spring Boot 3.x lost OSS support at end of 2025." |
 | **al2023** | Amazon Linux 2023 | The OS behind Lambda runtimes; `provided.al2023` is a custom runtime, patched by you. |
 | **arm64** | *(architecture, not acronym)* | AWS Graviton processors; cheaper than x86 and our build target. |
-| **UUID** | Universally Unique Identifier | Must be generated **inside the handler**, never at init, since a snapshot is cloned across environments. |
+| **UUID** | Universally Unique Identifier | Must be generated **inside the handler**, never at init. |
 | **npm** | node package manager | JavaScript dependency tool; `web/` and `infra/` are npm workspaces. |
 | **TS** | TypeScript | Frontend language and the CDK binding. |
 | **DOM** | Document Object Model | The browser API surface; why `web/` and `infra/` need separate `tsconfig.json` files. |
@@ -379,6 +382,24 @@ Optionally set by the coach when marking a lesson paid, from the payment types o
 | `PAYPAL` | The coach's PayPal handle. |
 | `OTHER` | Any other way, including a payment type since removed. |
 
+### `RECURRENCE.recurrenceStatus` — whether a series is still running
+
+On the `RECURRENCE#` header; the application never deletes a header.
+
+| Value | Meaning |
+|---|---|
+| `ACTIVE` | The series is running. |
+| `ENDED` | The series has ended. |
+
+### `STUDENT.bookingBlockAnswer` — the coach's answer to a booking block
+
+On the `STUDENT#` items of a family blocked from booking; kept when the block is lifted.
+
+| Value | Meaning |
+|---|---|
+| `KEEP` | Keep the family's upcoming lessons. |
+| `CANCEL` | Cancel the family's upcoming lessons and series. |
+
 ### `SKATER.skatingOrg` — which organisation issued the skater's number
 
 | Value | Meaning |
@@ -477,7 +498,7 @@ pattern and do expand.
 
 ## Retired terms
 
-Older ADRs are append-only and still use these names.
+The retired ADRs (`docs/adr/retired/`) still use these names.
 
 - **coach app** — retired; now **Coach website** (desk) or **Rinkside app** (rink).
 - **staging environment** — retired; now **dev environment**.

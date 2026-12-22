@@ -1,7 +1,7 @@
 # Runbook: Database-Gate Tests
 
-**Status:** Run 2026-11-20 against dev's real table and deployed tenant roles: **76 passed, 0 failed**
-(`gate-results-20261120-155510.txt`, results file, since removed; recoverable from git history). Re-run whenever a tenant role's policy, the
+**Status:** Run 2026-11-20 against dev's real table and deployed tenant roles: **76 passed, 0 failed**.
+Re-run whenever a tenant role's policy, the
 family allowlist (`backend/core/src/main/resources/bladebook/client-read-allowlist.json`) or the key layout changes.
 **Closes:** G-26 and SC-3 in the root
 `README.md`.
@@ -88,7 +88,7 @@ deciding what the ADR should say. Note the row, then:
 
 ### 5. Record the result
 
-Commit the results file next to this runbook, update the Status line above, and update the rows below
+Record the pass count (the file stays out of git), update the Status line above, and update the rows below
 (and ADR-MASTER §16) if a row's answer changed.
 
 ---
@@ -100,6 +100,7 @@ refused for every action; 3a–3b GSI3 locked to the coach; 4 a transaction acro
 of it written; 5 own item plus a `CODE#` claim allowed, each carrying `requestId` as the app writes it, 5b renaming the claim with
 `requestId` allowed, 5c a `CODE#` item with a profile field refused; 6a–6e `CLIENT#` writes, GSI1, GSI2, GSI4 and `Scan` refused;
 7a–7b a session without the `coachId` tag, or with an extra tag key, refused; 8 the gate role's own credentials refused.
+2d stands for every item in another coach's partition, a `PENDING` `STUDENT#` item included: the key condition is on the whole partition.
 
 **Family rows** (as family A's `client-tenant` sessions): 1–2 own partition and GSI1 allowed, family B's
 refused; 3 lesson times and the weekly schedule with allowlisted fields allowed; 4 `pendingLeave`, a seat's
@@ -118,7 +119,7 @@ family's own seats in full and nothing of family B's.
 `code-lookup`; gsi4 a family can't query GSI4; i30-a own items plus one coach's in a transaction through that coach's
 session (waiting) allowed; i30-b the same through the first session refused.
 
-**Not a database row:** "a family session can't change another family's accepted seat" (Blocker 23). Writes into the
+**Not a database row:** "a family session can't change another family's accepted seat". Writes into the
 coach's partition can't be limited by family; that stays the code's link check, in
 cross-tenant tests.
 
@@ -128,7 +129,7 @@ cross-tenant tests.
 
 ### 2026-11-20, dev (793581837527), us-east-1, the real table and deployed roles
 
-**76 passed, 0 failed.** File: `gate-results-20261120-155510.txt` (results file, since removed; recoverable from git history).
+**76 passed, 0 failed.**
 
 - Every coach and family row holds against the deployed roles, including the family read allowlist of 2026-11-17,
   `BatchGetItem` (row 14) and the share-check (row 13).
@@ -139,7 +140,6 @@ cross-tenant tests.
 
 ### Earlier: 2026-10-05, a sandbox account with copied policies
 
-46 passed, 0 failed, over two runs (`gate-results-20261005-174949.txt` and
-`gate-results-20261005-175359.txt`, results file, since removed; recoverable from git history). GSI3 locked to the coach (Blocker #4), GSI1
-locked to the family (Blocker #5), and row 9 refused by IAM. Those runs used the 2026-10 key layout (`SLOT#`,
+46 passed, 0 failed, over two runs. GSI3 locked to the coach, GSI1
+locked to the family, and row 9 refused by IAM. Those runs used the 2026-10 key layout (`SLOT#`,
 `BOOKING#`), which no longer exists.

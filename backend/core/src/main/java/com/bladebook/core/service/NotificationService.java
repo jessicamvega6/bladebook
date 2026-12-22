@@ -868,7 +868,7 @@ public final class NotificationService {
     }
 
     /**
-     * "The other skater can't make it — keep or cancel", to each staying family, once per leaving family's change batch,
+     * "Now private: keep or cancel", to each staying family, once per leaving family's change batch,
      * listing every date the other skater left in time with its own answer-by time (G-38, owner 2026-11-13). Run by the
      * change notifier on the {@code CLIENT} batch, whose header is {@code EXECUTED} only once every date of it is written,
      * so a series stopped in one go is one email. Each date's guard is on its pending leave; all are claimed before sending

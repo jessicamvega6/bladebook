@@ -1,11 +1,11 @@
 # Items to Ask Kim About
 
 **Started:** 2026-09-30
-**As of:** 2026-12-21
+**As of:** 2026-12-22
 **Purpose:** Questions only a working coach can answer. Each one is holding up a decision in
 the design, or checks one the owner has already made. Plain-language questions first; what each
 answer decides is underneath, for recording afterwards. Answered questions are removed once the
-answer is recorded in an architecture decision record (ADR) or feature note; git holds the history.
+answer is recorded in `docs/adr/ADR-MASTER.md` or a feature note; git holds the history.
 
 Questions marked **(Phase 2)** are not needed for the first release, the minimum viable product
 (MVP).
@@ -27,19 +27,16 @@ Questions marked **(Phase 2)** are not needed for the first release, the minimum
 
 **Questions:**
 
-1. How often do you change your prices? Once a season, once a year, whenever?
-2. When you change them, is it for everyone at once, or student by student?
 3. How far ahead do your families usually book? Would anyone want to book a single lesson more
    than three months out?
 4. When you raise or lower your prices, **by how much** do you usually change them? Roughly a
    percentage — 5%, 10%, 25%?
 
-**What the answers decide:** the owner has already decided all three; Kim's answers check them.
+**What the answers decide:** the owner has already decided both; Kim's answers check them.
 
-- **The three-month booking limit** (question 3). (ADR-031 decision 3)
-- **How price changes reach booked lessons** (questions 1–2). (ADR-020)
+- **The three-month booking limit** (question 3). (`FeatureDecriptions/Bookings:`, the booking window)
 - **The 50% "check this amount" warning** (question 4): it should sit above a normal price
-  change. (ADR-020 decision 4)
+  change. (`FeatureDecriptions/Schedule Creater.md`, "Big price change warning")
 
 ---
 
@@ -75,23 +72,11 @@ while.
 
 - **The shape of the per-student discount**: a fixed price, a percentage off, or a dollar
   amount off. A percentage or dollar amount off would follow the coach's price changes; a
-  fixed price would not. (ADR-003, ADR-004 decision 4)
+  fixed price would not. (`FeatureDecriptions/Lesson Pricing.md`)
 - **Whether changing a family's discount re-prices lessons they have already booked**, under
-  ADR-020's rules — likely yes, since that is the point of the discount.
+  the re-pricing rules (`FeatureDecriptions/Re-pricing Booked Lessons.md`) — likely yes, since that is the point of the discount.
 - **What "no discount" looks like**: an empty field, so that `0` can mean free if free
   lessons are a real case.
-
----
-
-## 6. Approving new families before they can book
-
-Answered — see ADR-002 (amendments of 2026-10-08 and 2026-10-09).
-
----
-
-## 7. A family books a time you are in the middle of removing
-
-Answered — see ADR-006 and ADR-020 (amendments of 2026-10-08).
 
 ---
 
@@ -108,7 +93,7 @@ the other skater dropped out, whichever comes first.
    longer?
 
 **What the answer decides:** how long the staying family has to answer. The owner chose 7 days;
-Kim's answer can change it. (ADR-031 decision 8, `Open-Pending.md` §2a)
+Kim's answer can change it. (`FeatureDecriptions/Schedule lesson split`, `Open-Pending.md` §2a)
 
 ---
 
@@ -159,13 +144,13 @@ the coach downloads the numbers for the rinks.
 
 - **Whether the multi-coach screens' layout holds up** (questions 1–3): the coach switcher,
   lessons and payments grouped by coach, and each skater's list of coaches, designed for about
-  10. (ADR-025 decision 7; `Open-Pending.md` §2)
+  10. (`Open-Pending.md` §2; `FeatureDecriptions/Coach Dashboard on website.md`)
 - **Whether "Also coached by" ships at all**, and whether it stays a plain list or needs
-  grouping or truncating (question 5). ADR-025 already says it can be dropped or made opt-in if
-  a coach objects. (ADR-025 decision 4, "Revisit if")
+  grouping or truncating (question 5). It can already be dropped or made opt-in if a coach
+  objects. (`docs/specs/phase-2/also-coached-by.md`)
 - **Whether adding and dropping coaches mid-season needs more than a simple remove**
   (question 4), including what the family sees when one coach removes their skater while another
-  keeps them. Removing a student is Phase 2. (ADR-025 Open)
+  keeps them. Removing a student is Phase 2. (`docs/specs/phase-2/removing-a-skater.md`)
 
 ---
 
@@ -182,7 +167,7 @@ Follows on from §9.
 
 **The scenario.** When a family signs up, each skater picks the organization that issued their
 number, then types the number. The list has three: **US Figure Skating**, **USA Hockey** and
-**Learn to Skate USA**. Skate Canada and Hockey Canada come in Phase 2 (ADR-029). A skater whose
+**Learn to Skate USA**. Skate Canada and Hockey Canada come in Phase 2. A skater whose
 organization isn't on the list can't sign up.
 
 **Other organizations that might apply, for her to confirm or rule out** (not researched in
@@ -209,18 +194,13 @@ depth):
 
 **What the answers decide:**
 
-- **Which organizations go on the sign-up list** (`skatingOrg`, ADR-029 decisions 2–3). Each new
-  one needs a value and a shape check.
+- **Which organizations go on the sign-up list** (`skatingOrg`). Each new one needs a value and a
+  shape check. (`FeatureDecriptions/Client Sign Up`, "Registration number")
 - **Whether a skater can have more than one number.** Today it's one number from one
-  organization per skater (ADR-029 decision 1). More than one would change the `SKATER#` item,
-  the sign-up and profile screens, and the rink download.
-- **What the rink download holds** if a skater has several numbers (ADR-029).
-
----
-
-## 13. Coaches who are also parents
-
-No longer needed — the owner decided it; see `FeatureDecriptions/Coach Who Is Also a Parent.md`.
+  organization per skater. More than one would change the `SKATER#` item, the sign-up and
+  profile screens, and the rink download. (`FeatureDecriptions/Client Sign Up`, "Registration number")
+- **What the rink download holds** if a skater has several numbers (`FeatureDecriptions/Client Sign Up`,
+  "Registration number").
 
 ---
 
@@ -264,7 +244,7 @@ every 3 weeks can't space it out further without cancelling the series and booki
 **What the answers decide:**
 
 - Whether "Make it less frequent" learns to re-space a series onto new dates, or keeps offering
-  only the rhythms the booked dates already fit (ADR-009 §4a; `FeatureDecriptions/cancelation.md`).
+  only the rhythms the booked dates already fit (`FeatureDecriptions/cancelation.md`).
 
 ---
 
@@ -293,10 +273,6 @@ Ava keeps the lesson at $90."*
 
 These came up earlier and are recorded in `Open-Pending.md` as needing coach input.
 
-### 2. Being told about client cancellations
-
-Answered — see ADR-009.
-
 ### 3. Keeping records of cancelled lessons
 
 1. Do you need records of cancelled lessons for taxes or your own bookkeeping?
@@ -304,9 +280,4 @@ Answered — see ADR-009.
 3. If so, which records? (for example, that they booked, that they attended lessons, something
    else)
 
-**Decides:** the floor for how long cancellation records are kept before they expire from the
-live system and move to the archive. (ADR-006, ADR-009, ADR-017)
-
-### 4. Reminders about unpaid lessons
-
-Answered — see ADR-018.
+**Decides:** the floor for cancellation records that aren't chargeable (ADR-MASTER §20).
