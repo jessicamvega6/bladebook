@@ -13,8 +13,11 @@ owner's explicit approval**.
 **Living documents keep no history (owner, 2026-12-21).** `docs/architecture.md`, `docs/Open-Pending.md`, `docs/glossary.md` and `docs/Items to ask Kim About.md` say only what is true or open
 now. Git is the history. A settled item is deleted from them once its answer is recorded in ADR-MASTER,
 a feature note, a spec or the code; struck-through text and dated *Added / Changed / Settled* notes
-don't belong in them. `docs/adr/ADR-MASTER.md` is the one live decision record and follows the
-same rule. The individual ADRs are retired to `docs/adr/retired/` (owner, 2026-12-21): frozen, never
+don't belong in them. **Where a decision goes (owner, 2026-12-22):** business logic (product
+rules, what users can do, prices, fees, deadlines, wording, screens, flows, phase moves) goes in the
+feature file in `FeatureDecriptions/`; only architecture (data model, APIs, functions, jobs, events,
+infrastructure, security, isolation, testing and CI) goes in `docs/adr/ADR-MASTER.md`, which follows
+the same no-history rule. A ruling with both parts is split between them. The individual ADRs are retired to `docs/adr/retired/` (owner, 2026-12-21): frozen, never
 edited, audited or cited — living docs, specs, feature notes and code comments don't point at them.
 Section numbers in the living documents stay fixed, because other files cite
 them.
@@ -50,6 +53,8 @@ edit anything.
   note, or by the code (`backend/`, `web/`, `infra/`, `.github/workflows/`).
 - Nothing it lists as open, pending or "not built yet" is settled or built.
 - Phase 2 decisions are marked Phase 2 everywhere they appear.
+- It holds architecture only: a business rule (product behaviour, prices, fees, deadlines, wording)
+  stated here rather than pointed to in its feature file is a finding; propose moving it.
 - It carries no history: struck-through text, dated *Amended / Changed / Settled* notes. (Its
   per-section *source ADRs* lines may name the retired ADRs: that is the bridge to their reasoning.)
 
@@ -75,7 +80,8 @@ edit anything.
 - **Citations that no longer resolve**: references elsewhere (`docs/`, `FeatureDecriptions/`,
   `AI/implementation-plan.md`) to an Open-Pending section or a Kim question number whose item is
   gone or has moved, and live pointers to deleted files.
-- `FeatureDecriptions/`: anything that contradicts ADR-MASTER.
+- `FeatureDecriptions/`: anything that contradicts ADR-MASTER, and business rules that exist
+  only in ADR-MASTER or a living doc rather than in their feature file.
 - **Citations of retired ADRs** (`ADR-0NN`) in living docs, specs, feature notes, `AI/implementation-plan.md`
   or code comments, outside ``` diagram blocks (those are `/diagram-sync`'s) and string literals.
 - Retired terms still in live text — e.g. "staging", `api-checkin`, "canary" for the post-deploy
@@ -125,9 +131,12 @@ Then end with: *Reply with the numbers to apply (e.g. "apply 1–4, 7"), or "all
 - Apply exactly the approved numbers. "All mechanical" means the mechanical group only. If an
   approval is ambiguous, ask.
 - Follow the house style:
+  - record a business rule in its feature file and an architecture decision in ADR-MASTER, split
+    between them when a ruling has both parts;
   - change ADR-MASTER in place, stating the current position only; never edit `docs/adr/retired/`;
-  - settle an Open-Pending item by deleting it, once its answer is recorded in ADR-MASTER, a feature
-    note, a spec or the code; if it is recorded nowhere else, propose where to record it first;
+  - settle an Open-Pending item by deleting it, once its answer is recorded in a feature file
+    (business logic), ADR-MASTER (architecture), a spec or the code; if it is recorded nowhere
+    else, propose where to record it first, by that rule;
   - delete an answered Kim question the same way; keep the section heading with one line pointing
     to where the answer is, so citations like "Kim §6" still resolve;
   - in any living document, state the current position only: no struck-through text, no dated

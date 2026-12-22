@@ -5,9 +5,9 @@
 **Status:** Design and implementation under way (the `backend/` and `web/` code exist and deploy)
 **Last updated:** 2026-12-21
 
-> This document describes the design as it currently stands. Decisions live in
-> [ADR-MASTER.md](adr/ADR-MASTER.md); where this document and it disagree, **ADR-MASTER is
-> authoritative** (§11).
+> This document describes the design as it currently stands. Architecture decisions live in
+> [ADR-MASTER.md](adr/ADR-MASTER.md), business-logic decisions in the feature files in
+> `FeatureDecriptions/`; where this document disagrees with either, **they are authoritative** (§11).
 
 ---
 
@@ -2902,9 +2902,15 @@ delivery confirmation needs SES event destinations and is not in MVP.
 
 ## 11. Decision Record
 
-**[ADR-MASTER.md](adr/ADR-MASTER.md) is the decision record**: every decision in force, by
-topic, and the place a new or changed decision is written. Where this document and ADR-MASTER
-disagree, ADR-MASTER wins. The ADRs it was built from are retired to
+Decisions are written in one of two places, by what they are about:
+
+- **Architecture** — the data model, APIs, functions, jobs, events, infrastructure, security,
+  isolation, and testing and CI — goes in [ADR-MASTER.md](adr/ADR-MASTER.md), by topic.
+- **Business logic** — product rules, what users can do, prices, fees, deadlines, wording, screens,
+  flows and phase moves — goes in the feature file in `FeatureDecriptions/`.
+
+A ruling with both parts is split: the rule in the feature file, and only the structural change it
+forces in ADR-MASTER. Where this document disagrees with either, they win. The ADRs it was built from are retired to
 [`adr/retired/`](adr/retired/), kept for their original reasoning and rejected alternatives,
 and no longer maintained.
 

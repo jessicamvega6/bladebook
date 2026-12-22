@@ -1,11 +1,14 @@
 # BladeBook — Master Decision Record
 
-**What this is.** The one live statement of what gets built: every decision in force. Product
-content — screens, wording, user flows and product rules — lives in `FeatureDecriptions/`;
-sections here point to the feature file instead of restating it.
+**What this is.** The one live record of BladeBook's architecture decisions: the data model,
+APIs, functions, jobs, events, infrastructure, security, isolation, and testing and CI. Business
+logic — product rules, what users can do, prices, fees, deadlines, wording, screens, flows and
+phase moves — is decided in the feature files in `FeatureDecriptions/`, not here; sections here
+point to the feature file instead of restating it. A ruling with both parts is split: the rule goes
+in the feature file, and only the structural change it forces is written here.
 
-**This file is authoritative.** A new or changed decision is written here, in the section it
-touches. The ADRs it was first built from (ADR-001 to ADR-035, ADR-034 unused) are retired to
+**This file is authoritative for architecture.** A new or changed architecture decision is
+written here, in the section it touches. The ADRs it was first built from (ADR-001 to ADR-035, ADR-034 unused) are retired to
 [`retired/`](retired/): kept for their original reasoning and rejected alternatives, no longer
 maintained. Each section names the ADRs it came from, for that reasoning.
 
