@@ -3,7 +3,7 @@
 > A scheduling, student-management, and payment-reminder platform for hockey / figure-skating coaches.
 
 **Status:** Design and implementation under way (the `backend/` and `web/` code exist and deploy)
-**Last updated:** 2026-12-21
+**Last updated:** 2026-12-22
 
 > This document describes the design as it currently stands. Architecture decisions live in
 > [ADR-MASTER.md](adr/ADR-MASTER.md), business-logic decisions in the feature files in
@@ -20,7 +20,7 @@ A **student** may be a child *or* an adult, so "parent" is not a universal role.
 | **Student** | The person taking the lesson — any age. |
 | **Client** | The person who books, is billed, and receives notifications for a student. For an adult student that's the student themselves; for a minor it's their guardian. |
 | **`clientRelationship`** | `SELF` \| `GUARDIAN` — records which of the above applies. A parent is recorded as a guardian. |
-| **`isMinor`** | Drives the child-data obligations in §7. Only students flagged as minors pull in consent/COPPA handling. |
+| **`isMinor`** | Drives the child-data obligations in §7. Only students flagged as minors pull in consent/Children's Online Privacy Protection Act (COPPA) handling. |
 
 "Guardian" means whoever books for a minor, parent or otherwise. The product doesn't distinguish the two.
 
@@ -42,10 +42,10 @@ Booking is stored as **lesson times** and **seats**:
 
 | Priority | What it means for the design |
 |---|---|
-| **Security-first** | Least-privilege IAM per function, Cognito auth, encryption everywhere, PII minimization — and because **some students are minors**, explicit attention to guardian-consent / child-data handling wherever that applies (see §7). |
+| **Security-first** | Least-privilege Identity and Access Management (IAM) per function, Cognito auth, encryption everywhere, personally identifiable information (PII) minimization — and because **some students are minors**, explicit attention to guardian-consent / child-data handling wherever that applies (see §7). |
 | **Event-driven** | Domain events (`LessonBooked`, `CheckInRecorded`, …) flow through EventBridge; reminders and reports are event/schedule consumers, not inline code. |
-| **Low cost at low scale** | Fully serverless, pay-per-use, no always-on infrastructure. Target **~$22–34/month idle in production**, plus the dev environment for the hours it is up (on-demand dev environment, costed in §12). |
-| **AWS-native** | Deployable to AWS from day one via infrastructure-as-code. |
+| **Low cost at low scale** | Fully serverless, pay-per-use, no always-on infrastructure. Target **~$25–37/month idle in production**, plus the dev environment for the hours it is up (on-demand dev environment, costed in §12). |
+| **AWS-native** | Deployable to Amazon Web Services (AWS) from day one via infrastructure-as-code. |
 
 ---
 
@@ -53,17 +53,17 @@ Booking is stored as **lesson times** and **seats**:
 
 | Layer | Choice | Rationale |
 |---|---|---|
-| **Compute** | Java on AWS **Lambda** (seventeen functions in MVP; the end-of-day report is Phase 2 —, plus `sched-lesson-roller` and `sched-deadline-sweep`, and `auth-post-confirmation`, and `sched-late-payment`. `consumer-invite` stays, for the shared-lesson emails and the seats' read-only copies — , Consequences) | Language you know; pay-per-use ≈ $0 at low traffic. |
-| **Java runtime** | **Spring Boot 4** on **Java 17**, the **`java17.al2023` managed runtime** (Amazon Linux 2023), **arm64** | Java 17 over Java 25: the same 2029-06-30 deprecation date. Chosen on ecosystem depth, published support policy, and AWS-managed JVM patching — *not* on latency. **SnapStart is not used**: cold start is not a design constraint. The async consumers use plain `RequestHandler` classes with no framework. |
-| **API** | API Gateway (**REST API**) | Chosen over the cheaper HTTP API (~$3.50/M requests vs ~$1/M — cents at this volume) because only a REST API can take a Web Application Firewall. Cognito authorizer on every protected route. |
-| **Data** | **DynamoDB** (single-table, on-demand) | No VPC required → avoids ~$32/mo NAT Gateway. ~$0–2/mo at our scale. |
+| **Compute** | Java on AWS **Lambda** (seventeen functions in the minimum viable product (MVP), listed in §3; the end-of-day report is Phase 2) | Language you know; pay-per-use ≈ $0 at low traffic. |
+| **Java runtime** | **Spring Boot 4** on **Java 17**, the **`java17.al2023` managed runtime** (Amazon Linux 2023), **arm64** | Java 17 over Java 25: the same 2029-06-30 deprecation date. Chosen on ecosystem depth, published support policy, and AWS-managed Java Virtual Machine (JVM) patching — *not* on latency. **SnapStart is not used**: cold start is not a design constraint. The async consumers use plain `RequestHandler` classes with no framework. |
+| **API** (application programming interface) | API Gateway (**REST API**: representational state transfer (REST)) | Chosen over the cheaper Hypertext Transfer Protocol (HTTP) API (~$3.50/M requests vs ~$1/M — cents at this volume) because only a REST API can take a Web Application Firewall (WAF). Cognito authorizer on every protected route. |
+| **Data** | **DynamoDB** (single-table, on-demand) | No virtual private cloud (VPC) required → avoids ~$32/mo network address translation (NAT) gateway. ~$0–2/mo at our scale. |
 | **Auth** | **Cognito** User Pool | Managed auth; free up to tens of thousands of users. Groups for `Coach` / `Client` (an adult student or a minor's guardian). |
 | **Events** | **EventBridge** (custom bus + Scheduler) | Central event backbone + cron for scheduled jobs. |
 | **Email** | **Simple Email Service (SES)** | ~$0.10 per 1,000 emails. |
-| **SMS** | **SNS** (MVP: the coach's late-cancellation text only; client texts are **Phase 2**, **opt-in per phone number**) | ~$0.01–0.02/text; requires toll-free/10DLC registration. Opt-in keeps cost + compliance contained. |
-| **Frontend** | **React + TypeScript** on **S3 + CloudFront** | ~$1/mo hosting; clean split from backend. Two sites: the **coach website**, which includes the rinkside check-in page at `/rinkside/` on the coach host, and the **family website**. Visual theme is **Harbor** (`design/harbor/`). Coach-selectable alternates are Phase 2. |
-| **Edge security** | **WAF** on the API and Cognito | **In MVP**: one web ACL attached to the REST API's stage and the Cognito user pool, so sign-up, sign-in and every API call pass through it. CloudFront serves only the static site. ~$12/mo per environment (7 rules). |
-| **IaC** | **AWS CDK (TypeScript)** (A4) | Maven is wired into `cdk.json`'s app command so `cdk deploy` cannot ship a stale JAR, and `cdk-nag` runs in CI as the §7 checklist, enforcing §7's least-privilege rules. |
+| **Short Message Service (SMS)** | **Simple Notification Service (SNS)** (MVP: the coach's late-cancellation text only; client texts are **Phase 2**, **opt-in per phone number**) | ~$0.01–0.02/text; requires toll-free or 10-digit long code (10DLC) registration. Opt-in keeps cost + compliance contained. |
+| **Frontend** | **React + TypeScript** on **Simple Storage Service (S3) + CloudFront** | ~$1/mo hosting; clean split from backend. Two sites: the **coach website**, which includes the rinkside check-in page at `/rinkside/` on the coach host, and the **family website**. Visual theme is **Harbor** (`design/harbor/`). Coach-selectable alternates are Phase 2. |
+| **Edge security** | **WAF** on the API and Cognito | **In MVP**: one web access control list (ACL) attached to the REST API's stage and the Cognito user pool, so sign-up, sign-in and every API call pass through it. CloudFront serves the sites and the API under `/api/*`; the API accepts only requests carrying CloudFront's secret origin header. ~$15/mo per environment (10 rules: 1 origin-header, 3 AWS managed rule groups, 6 rate-based), plus requests. |
+| **IaC** (infrastructure as code) | **AWS Cloud Development Kit (CDK)**, in TypeScript | Maven is wired into `cdk.json`'s app command so `cdk deploy` cannot ship a stale Java archive (JAR), and `cdk-nag` runs in continuous integration (CI) as the §7 checklist, enforcing §7's least-privilege rules. |
 
 ---
 
@@ -152,7 +152,9 @@ flowchart TB
     L_Group -.->|error: alarm, I27| Alerts
 ```
 
-**Key idea:** the API Lambdas only read/write DynamoDB. All notification, cancellation
+**Key idea:** the API Lambdas only read and write DynamoDB, apart from two kinds of email: `api-coach`
+sends the business-email confirmation, and both APIs email BladeBook Support tickets (the `support-ticket`
+template). All other notification, cancellation
 and reporting logic lives in **independent event/schedule consumers** — so we can add,
 change, or split them (e.g. the rinkside check-in page) without touching the core API.
 Domain events are derived from committed writes via change-data-capture (§6), never
@@ -162,14 +164,16 @@ published alongside them.
 
 The fourteen consumers in the box above, one by one: what starts each one, and what each one reads or writes. Events reach them through the EventBridge bus, schedules through EventBridge Scheduler, and expired items through DynamoDB Streams (§6 has the step-by-step flows).
 
+They are `consumer-booking-confirmation`, `consumer-payment-reminder`, `consumer-schedule-change`, `consumer-change-notifier`, `consumer-student-link`, `consumer-family-sync`, `consumer-invite` and `consumer-ttl-archiver` on events or the stream; and `sched-day-reminder`, `sched-unpaid-reminder`, `sched-drift-check`, `sched-lesson-roller` (also `sched-year-close`, its January rule), `sched-deadline-sweep` and `sched-late-payment` (not built yet) on schedules. With `api-coach`, `api-client` and `auth-post-confirmation` that makes seventeen functions (ADR-MASTER §2).
+
 **Shared lessons and the scheduled jobs:**
 
-- **`consumer-invite` keeps read-only copies.** Each seat carries the other skater's name and status (`partnerName` + `partnerStatus`), and **`consumer-invite` writes them**, reacting to seat changes about a second later — never either family's request. It keeps two more read-only copies the same way: `invitedClientId` + GSI1 keys on an invited seat, so the invitation shows on the invited family's Home and My bookings before they accept, and `choiceAnswerBy` on the staying seat while a pending leave waits. The lesson time's pending leave stays the authority. **It only ever copies:** its role allows reads, and `UpdateItem` limited by the `dynamodb:Attributes` condition to the key fields plus `partnerName`, `partnerStatus`, `invitedClientId`, `GSI1PK`, `GSI1SK`, `choiceAnswerBy`, `freedPlace`, the email guards (`inviteEmailSent`, `joinedEmailSent`, `joinedHostEmailSent`, `emailSent`) and `requestId` — no `PutItem` or `DeleteItem`. The coach's Accept changes only the `STUDENT#` item.
-- **`consumer-invite` also sends the shared-lesson emails**. It reacts to seat changes and to lesson-time `pendingLeave` changes, through the change stream, and sends the shared-lesson emails that aren't deadlines: the invitation to the invited family, and every outcome email — joined, declined, withdrawn and expired. It never ends a seat: the inviting family's cancel ends an invited seat still `INVITED` as `WITHDRAWN` in the same transaction; once accepted, the seat is `BOOKED` and the cancel is an ordinary leave. Cancellation emails, including *cancel all*, and "now private — keep or cancel" come from the change notifier (G-38). There is no no-answer email (I36).
+- **`consumer-invite` keeps read-only copies.** Each seat carries the other skater's name and status (`partnerName` + `partnerStatus`), and **`consumer-invite` writes them**, reacting to seat changes about a second later — never either family's request. It keeps two more read-only copies the same way: `invitedClientId` + the keys of GSI1, a global secondary index (GSI), on an invited seat, so the invitation shows on the invited family's Home and My bookings before they accept, and `choiceAnswerBy` on the staying seat while a pending leave waits. The lesson time's pending leave stays the authority. **It only ever copies:** its role allows reads, and `UpdateItem` limited by the `dynamodb:Attributes` condition to the key fields plus `partnerName`, `partnerStatus`, `invitedClientId`, `GSI1PK`, `GSI1SK`, `choiceAnswerBy`, `freedPlace`, the email guards (`inviteEmailSent`, `joinedEmailSent`, `joinedHostEmailSent`, `emailSent`) and `requestId` — no `PutItem` or `DeleteItem`. The coach's Accept changes only the `STUDENT#` item.
+- **`consumer-invite` also sends the shared-lesson emails**. It reacts to seat changes and to lesson-time `pendingLeave` changes, through the change stream, and sends the shared-lesson emails that aren't deadlines: the invitation to the invited family, and every outcome email — joined, declined, withdrawn and expired. It never ends a seat: the inviting family's cancel ends an invited seat still `INVITED` as `WITHDRAWN` in the same transaction; once accepted, the seat is `BOOKED` and the cancel is an ordinary leave. Cancellation emails, including *cancel all*, and "now private: keep or cancel" (`share-other-cant-make-it`) come from the change notifier (G-38). There is no no-answer email (I36).
 - **`sched-deadline-sweep`** runs **every hour** and acts on invitation deadlines (§6.10).
 - **`sched-lesson-roller`** runs **nightly** and keeps lesson times stored about 15 months ahead.
 - **`consumer-family-sync`** also updates, on a skater's name change, `studentName` on their upcoming seats, found per coach by querying that coach's upcoming `SEAT#` items and keeping the skater's (no index across families); `consumer-invite` then refreshes `partnerName` on the seats sharing a lesson with them.
-- **`sched-lesson-roller` and `sched-deadline-sweep` have no dead-letter queues.** They are scheduled functions, not event consumers, and each is safe to run twice. Their completion metrics drive missed-run alarms instead.
+- **`sched-lesson-roller`, `sched-deadline-sweep` and `sched-late-payment` have no dead-letter queues.** They are scheduled functions, not event consumers, and each is safe to run twice. Their completion metrics drive missed-run alarms instead.
 
 ```mermaid
 flowchart LR
@@ -220,7 +224,7 @@ flowchart LR
 **The whole model at a glance.** Boxes and relationships only; each group's fields are in the
 smaller diagrams below.
 
-*Every item also carries `requestId`, the correlation ID of the request, job or command that wrote it;
+*Every item also carries `requestId`, the correlation identifier (ID) of the request, job or command that wrote it;
 it isn't repeated in the boxes below.*
 
 ```mermaid
@@ -685,12 +689,16 @@ later.*
 
 DynamoDB is **access-pattern-first**: we design keys around the queries, not the entities.
 
+**The one exception to the single table is BladeBook Support's tickets.** They are kept in a table of
+their own, `bladebook-<env>-support`, so the main table's backups leave them out; it has its own
+point-in-time recovery. Only the `support-ticket-writer` role writes to it (§7).
+
 ### Access patterns
 
 | # | Query | Served by |
 |---|---|---|
-| 1 | Get a coach's profile | Main table, PK |
-| 2 | List all students for a coach | Main table, `begins_with(SK, "STUDENT#")` |
+| 1 | Get a coach's profile | Main table, partition key (PK) |
+| 2 | List all students for a coach | Main table, `begins_with(SK, "STUDENT#")` on the sort key (SK) |
 | 3 | Get one student | Main table, PK+SK |
 | 4 | **A coach's availability for a date range** | **One range query on lesson times**: main table, `SK between LESSON#<from> and LESSON#<to>`. `OPEN` is free; `BOOKED` and `HELD` both show as taken |
 | 5 | A coach's day or range — lesson times and who is in them (coach day view) | **Two range queries** on the main table: `SK between LESSON#<from> and LESSON#<to>`, and `SK between SEAT#<from> and SEAT#<to>` |
@@ -740,19 +748,19 @@ reserved, which is why each carries a prefix.
 
 | Entity | PK | SK | Notable attributes |
 |---|---|---|---|
-| Coach profile | `COACH#<coachId>` | `PROFILE` | firstName, lastName, loginEmail, **businessEmail** (Reply-To; defaults to loginEmail), phone, displayPhoneToClients, **displayEmailToClients**, **coachTimezone** (IANA, required), currency (USD\|CAD, default USD), **requiredNoticeHours** (default 24 and never below it, raisable from Phase 2), **smsCancellationAlerts** (default false), **latePaymentFeeOn / latePaymentFeeMinor / latePaymentFeeDays**, **bookingBlockOn / bookingBlockDays** (a switched-off setting stores no amount or days; both on means equal days), coachCode, profilePhotoKey, paymentInstructions, cashapp/venmo/paypal handles, **acceptsCash / acceptsCashapp / acceptsVenmo / acceptsPaypal** (one switch per payment type), **morningEmailSentOn** (the date the coach's morning email went out; retry guard), themeId *(Phase 2)* |
-| Default schedule | `COACH#<coachId>` | `SCHEDULE#DEFAULT` | `scheduleName` (optional), `days` — weekday → ordered blocks, **scheduleVersion** (goes up on every save, default or temporary; each lesson time records the version that made it —) |
+| Coach profile | `COACH#<coachId>` | `PROFILE` | firstName, lastName, loginEmail, **businessEmail** (Reply-To; defaults to loginEmail), phone, displayPhoneToClients, **displayEmailToClients**, **coachTimezone** (an Internet Assigned Numbers Authority (IANA) time zone name, required), currency (USD\|CAD, default USD), **requiredNoticeHours** (default 24 and never below it, raisable from Phase 2), **smsCancellationAlerts** (default false), **latePaymentFeeOn / latePaymentFeeMinor / latePaymentFeeDays**, **bookingBlockOn / bookingBlockDays** (a switched-off setting stores no amount or days; both on means equal days), coachCode, profilePhotoKey, paymentInstructions, cashapp/venmo/paypal handles, **acceptsCash / acceptsCashapp / acceptsVenmo / acceptsPaypal** (one switch per payment type), **morningEmailSentOn** (the date the coach's morning email went out; retry guard), themeId *(Phase 2)* |
+| Default schedule | `COACH#<coachId>` | `SCHEDULE#DEFAULT` | `scheduleName` (optional), `days` — weekday → ordered blocks, **scheduleVersion** (goes up on every save, default or temporary; each lesson time records the version that made it) |
 | Temp schedule header | `COACH#<coachId>` | `SCHEDULE#TEMP#<tempId>` | `scheduleName` (optional), `startDate`, `endDate` |
 | Date override | `COACH#<coachId>` | `SCHEDULE#DATE#<yyyy-mm-dd>` | `tempId`, `blocks` — empty list means no lessons that day |
 | Schedule-change lease | `COACH#<coachId>` | `SCHEDULE#APPLYING` | holder, leasedAt, **rerun** — one run of the schedule change per coach at a time; present only while a run holds it (ADR-MASTER §9) |
 | Student | `COACH#<coachId>` | `STUDENT#<studentId>` | studentName, isMinor, clientRelationship, clientId, studentStatus, clientName/Email/Phone, smsOptIn, **skatingOrg + registrationNumber** (copied from the skater's `SKATER#` by `consumer-family-sync`; shown on the Students list and Waiting for approval), priceMinorOverride (Phase 2), **otherCoaches** (*Phase 2*; names of the skater's other `ACTIVE` coaches, kept by `consumer-student-link`), **bookingBlockedAt**, **bookingBlockAnswer** (`KEEP\|CANCEL`), **bookingBlockEmailedAt**, **bookingBlockLiftedBy**. One coach's view of a skater; the same `studentId` can appear under several coaches. |
-| Lesson time | `COACH#<coachId>` | `LESSON#<yyyy-mm-dd>#<startTime>` | **lessonStatus** (`OPEN\|BOOKED\|HELD`), lessonDate, startTime, startsAtUtc, coachTz, durationMinutes, **priceMinor + currency + missedLessonFeeMinor + requiredNoticeHours** (stamped from the schedule when the lesson time is made, so a booking stamps nothing new —), **maxSkaters** (from the block; never lowered once `BOOKED`) + **seatsTaken**, **shareCount** (how many ways the price is split: +1 when a skater joins or fills a freed place, 1 at once when the other skater leaves in time (I36), unchanged by a late leave —), **joinOrder** (the skater IDs sharing the price, earliest first; a joiner is appended; after an in-time leave the leaver stays in it until the staying family answers, and Keep sets it to the remaining skaters; a late leaver stays in it and in `shareCount`, so the odd cent may sit with them; odd cents go to the earliest —), blockSeq, iceType, **scheduleVersion** (the schedule save that made it), and while the staying family has a question to answer, a **pending leave** (`pendingLeave` map: `leaveId`, `leftStudentId`, `leftAt`, `stayingStudentId`, `answerBy` —), with no deadline for the sweep (I36). **`priceMinor` is the lesson's total price and the only place it is stored**. Made by the nightly `sched-lesson-roller` about 15 months ahead. Holds no names and nothing about who booked — a pending leave holds only random skater IDs and a time, and isn't in the availability read — so the availability query reveals nothing. No GSI keys. |
-| Seat | `COACH#<coachId>` | `SEAT#<yyyy-mm-dd>#<startTime>#<studentId>` | One skater's place in a lesson time: studentId, **clientId** (GSI1 key, an invited seat has none until the invited family accepts it), studentName (display form, "Mia R."), **seatStatus** (`INVITED\|BOOKED\|CHECKED_IN\|NO_SHOW`), copies of the lesson time's **startsAtUtc, coachTz and durationMinutes** (so the 7am and 9pm jobs never read the lesson time), **idempotencyKey** (the request that created it, for retry attribution), joinedAt (no share stored: worked out from the lesson time, **latePaymentFeeMinor, latePaymentFeeAddedAt, latePaymentFeeWaivedAt/By** when a late-payment fee is added), recurrenceId + **bookedIntervalWeeks** (never updated), inviteId + **invitedByClientId** (shared lessons; the inviting family owns an invited seat until it is accepted), **partnerName + partnerStatus** (the other skater's display name and status), **invitedClientId** (on an invited seat, the invited family, with their GSI1 keys, so the invitation shows on their Home and My bookings before they accept) and **choiceAnswerBy** (on the staying seat, a copy of the pending leave's `answerBy`, cleared once answered) — all three **read-only copies written by `consumer-invite`**, never by a family's request; the lesson time's pending leave stays the authority, **confirmationSent**, **remindedOn**, **settleReminderSentOn**, **outcomeAt + recordedAt**, paymentStatus, paidAt, markedPaidBy, **paidVia** (CASH\|CASHAPP\|VENMO\|PAYPAL\|OTHER; optional, editable, coach-only; none when waived), **paidViaOther** (with `OTHER` only: the coach's optional note of what it was, at most 40 characters), **waivedAt + waivedBy**, paymentReminderSent, *(Phase 2)* paymentReminderCount + lastPaymentReminderAt, **dueAt + dueKind** (`EXPIRE`, on an invited seat), and its GSI1 (from `clientId`, or before accepting from `invitedClientId`), GSI2 (only once `BOOKED`), GSI3 and GSI4 keys. A separate `SEAT#` prefix keeps seats out of the availability query. |
-| Seat end | `COACH#<coachId>` | `SEATEND#<yyyy-mm-dd>#<startTime>#<studentId>#<isoTs>` | A declined, withdrawn or expired invitation, moved here in one transaction with the seat's delete, **seatOutcome** (`DECLINED\|WITHDRAWN\|EXPIRED`), **endedAt**, **endedBy** (the family or `SWEEP`; the coach from Phase 2), studentId, studentName, clientId, inviteId. Kept for the same window as cancellation lines. |
-| Recurrence header | `CLIENT#<clientId>` | `RECURRENCE#<coachId>#<recurrenceId>` | studentId, clientId, weekday, startTime, **intervalWeeks** (1–4), endDate, startedOn, **recurrenceStatus** (`ACTIVE\|ENDED` — never deleted) — read only by recurrence management, never on the booking path |
+| Lesson time | `COACH#<coachId>` | `LESSON#<yyyy-mm-dd>#<startTime>` | **lessonStatus** (`OPEN\|BOOKED\|HELD`), lessonDate, startTime, startsAtUtc, coachTz, durationMinutes, **priceMinor + currency + missedLessonFeeMinor + requiredNoticeHours** (stamped from the schedule when the lesson time is made, so a booking stamps nothing new), **maxSkaters** (from the block; never lowered once `BOOKED`) + **seatsTaken**, **shareCount** (how many ways the price is split: +1 when a skater joins or fills a freed place, 1 at once when the other skater leaves in time (I36), unchanged by a late leave), **joinOrder** (the skater IDs sharing the price, earliest first; a joiner is appended; after an in-time leave the leaver stays in it until the staying family answers, and Keep sets it to the remaining skaters; a late leaver stays in it and in `shareCount`, so the odd cent may sit with them; odd cents go to the earliest), blockSeq, iceType, **scheduleVersion** (the schedule save that made it), and while the staying family has a question to answer, a **pending leave** (`pendingLeave` map: `leaveId`, `leftStudentId`, `leftAt`, `stayingStudentId`, `answerBy`), with no deadline for the sweep (I36). **`priceMinor` is the lesson's total price and the only place it is stored**. Made by the nightly `sched-lesson-roller` about 15 months ahead. Holds no names and nothing about who booked — a pending leave holds only random skater IDs and a time, and isn't in the availability read — so the availability query reveals nothing. No GSI keys. |
+| Seat | `COACH#<coachId>` | `SEAT#<yyyy-mm-dd>#<startTime>#<studentId>` | One skater's place in a lesson time: studentId, **clientId** (GSI1 key, an invited seat has none until the invited family accepts it), studentName (display form, "Mia R."), **seatStatus** (`INVITED\|BOOKED\|CHECKED_IN\|NO_SHOW`), copies of the lesson time's **startsAtUtc, coachTz and durationMinutes** (so the 7am and 9pm jobs never read the lesson time), **idempotencyKey** (the request that created it, for retry attribution), joinedAt (no share stored: worked out from the lesson time, **latePaymentFeeMinor, latePaymentFeeAddedAt, latePaymentFeeWaivedAt/By** when a late-payment fee is added), recurrenceId + **bookedIntervalWeeks** (never updated), inviteId + **invitedByClientId** (shared lessons; the inviting family owns an invited seat until it is accepted), **partnerName + partnerStatus** (the other skater's display name and status), **invitedClientId** (on an invited seat, the invited family, with their GSI1 keys, so the invitation shows on their Home and My bookings before they accept) and **choiceAnswerBy** (on the staying seat, a copy of the pending leave's `answerBy`, cleared once answered) — all three **read-only copies written by `consumer-invite`**, never by a family's request; the lesson time's pending leave stays the authority, **freedPlace** (on the staying seat once a pending leave names it, written by `consumer-invite`), **inviteEmailSent / joinedEmailSent / joinedHostEmailSent** (`consumer-invite`'s email guards), **confirmationSent**, **remindedOn**, **settleReminderSentOn**, **outcomeAt + recordedAt**, paymentStatus, paidAt, markedPaidBy, **paidVia** (CASH\|CASHAPP\|VENMO\|PAYPAL\|OTHER; optional, editable, coach-only; none when waived), **paidViaOther** (with `OTHER` only: the coach's optional note of what it was, at most 40 characters), **waivedAt + waivedBy**, paymentReminderSent, *(Phase 2)* paymentReminderCount + lastPaymentReminderAt, **dueAt + dueKind** (`EXPIRE`, on an invited seat), and its GSI1 (from `clientId`, or before accepting from `invitedClientId`), GSI2 (only once `BOOKED`), GSI3 and GSI4 keys. A separate `SEAT#` prefix keeps seats out of the availability query. |
+| Seat end | `COACH#<coachId>` | `SEATEND#<yyyy-mm-dd>#<startTime>#<studentId>#<isoTs>` | A declined, withdrawn or expired invitation, moved here in one transaction with the seat's delete, **seatOutcome** (`DECLINED\|WITHDRAWN\|EXPIRED`), **endedAt**, **endedBy** (the family or `SWEEP`; the coach from Phase 2), studentId, studentName, clientId, inviteId, **emailSent** (`consumer-invite`'s guard). Kept for the same window as cancellation lines. |
+| Recurrence header | `CLIENT#<clientId>` | `RECURRENCE#<coachId>#<recurrenceId>` | studentId, clientId, weekday, startTime, **intervalWeeks** (1–4), endDate, startedOn, **recurrenceStatus** (`ACTIVE\|ENDED` — never deleted), **changingId + changingSince** (a change in progress, claimed before any lesson is cancelled; stale after 5 minutes) — read only by recurrence management, never on the booking path |
 | Cancellation batch | `COACH#<coachId>` | `CHANGEBATCH#<isoTs>#<batchId>` | **cancelledBy** (`CLIENT\|COACH\|SCHEDULE_CHANGE\|UNPAID_BALANCE\|NO_ANSWER` — `UNPAID_BALANCE` is the coach's *Cancel* for a family blocked from booking, never chargeable, `NO_ANSWER` appears on older records only and is never chargeable, I36), cancelledById, batchSource, affectedFrom, affectedTo, lessonCount, clientCount, **executionStatus** (`PLANNED\|EXECUTED`), **planStatus** (`WRITING\|COMPLETE`; nothing carried out until `COMPLETE`) |
-| Cancelled lesson | `COACH#<coachId>` | `CANCELLED#<isoTs>#<batchId>#<seatKey>` — one line per cancelled **seat** | **cancelledBy**, lessonDate, startTime, durationMinutes, priceMinor, studentId, studentName, clientId, recurrenceId, **cancelledAt, noticeHours**, **executionStatus** (`PLANNED\|EXECUTED\|SKIPPED`), **skippedReason** (`BOOKING_GONE\|NO_LONGER_NEEDED\|LESSON_PASSED`), notificationStatus, notifiedAt, channels, failureReason, for a family's late cancellation (at the coach's discretion) the charge at the skater's seat price — for a late leave of a shared lesson, the leaver's share — and its paymentStatus, paidAt, markedPaidBy, paidVia, waivedAt, waivedBy; owed lines gain the same four late-payment fee attributes as a seat |
-| Re-priced lesson | `COACH#<coachId>` | `REPRICED#<isoTs>#<batchId>#<seatKey>` — one line per **seat** | lessonDate, startTime, studentId, clientId, **oldPriceMinor + newPriceMinor**, old and new missedLessonFeeMinor, direction (`INCREASE\|DECREASE`), **executionStatus** (`PLANNED\|EXECUTED\|SKIPPED`), **skippedReason** (`BOOKING_GONE\|NO_LONGER_NEEDED\|LESSON_PASSED`), notificationStatus, notifiedAt, channels, failureReason |
+| Cancelled lesson | `COACH#<coachId>` | `CANCELLED#<isoTs>#<batchId>#<seatKey>` — one line per cancelled **seat** | **cancelledBy**, lessonDate, startTime, durationMinutes, priceMinor, studentId, studentName, clientId, recurrenceId, **cancelledAt, noticeHours**, **executionStatus** (`PLANNED\|EXECUTED\|SKIPPED`), **skippedReason** (`BOOKING_GONE\|NO_LONGER_NEEDED\|LESSON_PASSED\|CHECKED_IN`), notificationStatus, notifiedAt, channels, failureReason, **claimedAt** (a recipient's email claimed), **timeOffName** (when a time off cancelled it), for a family's late cancellation (at the coach's discretion) the charge at the skater's seat price — for a late leave of a shared lesson, the leaver's share — and its paymentStatus, paidAt, markedPaidBy, paidVia, paidViaOther, waivedAt, waivedBy; owed lines gain the same four late-payment fee attributes as a seat |
+| Re-priced lesson | `COACH#<coachId>` | `REPRICED#<isoTs>#<batchId>#<seatKey>` — one line per **seat** | lessonDate, startTime, studentId, clientId, **oldPriceMinor + newPriceMinor**, old and new missedLessonFeeMinor, direction (`INCREASE\|DECREASE`), **executionStatus** (`PLANNED\|EXECUTED\|SKIPPED`), **skippedReason** (`BOOKING_GONE\|NO_LONGER_NEEDED\|LESSON_PASSED\|CHECKED_IN`), notificationStatus, notifiedAt, channels, failureReason |
 | Closed year's figures | `COACH#<coachId>` | `CLOSEDYEAR#<year>` | year, **months** (per month: lessons, paid lessons, gross, earlier and undone counts and gross; amounts per currency), savedAt, **savedBy** (`JOB\|READ\|UNDO`) — written once (ADR-MASTER §12) |
 | Payment correction | `COACH#<coachId>` | `PAYCORRECTION#<isoTs>#<seatKey>` | undoneAt, lessonDate, startTime, studentId, **amountMinor**, currency, **forYear**, undoneBy, expiresAt (lesson-record window) — a payment undone in a closed year (ADR-MASTER §12) |
 | Booking marker | `COACH#<coachId>` | `BOOKED#<clientId>#<idempotencyKey>` | clientId, **seatKeys**, bookedAt, expiresAt (30 days) — written by `api-client` after a request's seats; `LessonBooked` and `SharedLessonChanged` match it |
@@ -760,7 +768,7 @@ reserved, which is why each carries a prefix.
 | Ended marker | `COACH#<coachId>` | `ENDED#<clientId>#<inviteId>#<DECLINED\|WITHDRAWN>` | clientId, bookedAt, expiresAt (30 days) — `SharedLessonChanged` matches it |
 | Client profile | `CLIENT#<cognitoSub>` | `PROFILE` | clientName, clientEmail, clientPhone, clientRelationship, smsOptIn — copied to every coach's `STUDENT#` records by `consumer-family-sync` |
 | Skater | `CLIENT#<cognitoSub>` | `SKATER#<studentId>` | studentName, isMinor, clientRelationship, **skatingOrg** (`USFS\|USA_HOCKEY\|LEARN_TO_SKATE_USA`; Phase 2 adds `SKATE_CANADA\|HOCKEY_CANADA`) **+ registrationNumber** (copied to each coach's `STUDENT#` by `consumer-family-sync`), **shareCode** (never changes) — the source of truth for who the skater is; one `studentId` across all their coaches |
-| Client→student link | `CLIENT#<cognitoSub>` | `STUDENT#<coachId>#<studentId>` | studentName, studentStatus, **bookingBlockedAt**, priceMinorOverride (Phase 2) — all mirrored from the `STUDENT#` item by `consumer-student-link`; coachFirstName, coachLastName — copied from the `CODE#` item at registration |
+| Client→student link | `CLIENT#<cognitoSub>` | `STUDENT#<coachId>#<studentId>` | studentName, studentStatus, **bookingBlockedAt**, priceMinorOverride (Phase 2) — all mirrored from the `STUDENT#` item by `consumer-student-link`; coachFirstName, coachLastName — copied from the `CODE#` item at registration; **signedUpAt** (the coach record's, so a decline deletes only its own link); **declineEmailAt** (the decline email's claim) |
 | Coach code lookup | `CODE#<coachCode>` | `CODE` | coachId, **coachFirstName, coachLastName, profilePhotoKey** (shown on the sign-up code screen before the family has an account, and on the pending screens) — written with `attribute_not_exists(PK)` |
 | Skater share code | `SKATERCODE#<code>` | `CODE` | studentId, display name (first name, last initial); issued by `consumer-family-sync` with `attribute_not_exists(PK)` |
 
@@ -768,7 +776,7 @@ A **block** is `{ seq, blockName?, startTime, endTime, lessonMinutes, priceMinor
 and **coach-facing only**; anything that must refer to a block falls
 back to `Block <seq>`, a per-schedule sequence assigned at creation, never reused and never
 renumbered — where `lessonMinutes` is one of
-30, 45, 60, 90 or 120 (— a UI constraint; the stored field is an
+30, 45, 60, 90 or 120 (a user interface (UI) constraint; the stored field is an
 integer). Blocks within a day must not overlap (abutting is allowed); breaks are simply
 the gaps between blocks. A whole schedule is one item, a few kilobytes, far inside the
 400 KB limit.
@@ -823,7 +831,7 @@ A seat gets its GSI2 keys **only when it becomes `BOOKED`**: `INVITED` seats hav
 `GSI3PK = COACH#<coachId>`, `GSI3SK = UNPAID#<date>#<studentId>`, written **only while
 a seat is `UNPAID`** and removed when marked paid or waived, so the index holds only
 outstanding debts and stays permanently small. That smallness is what lets the weekly
-unpaid-lesson reminder **scan** it across every coach — the one scan in the design. Late-cancellation `CANCELLED#`
+unpaid-lesson reminder **scan** it across every coach (as does the nightly late-payment run); the only other scan is the lesson roller's keys-only scan to list coaches. Late-cancellation `CANCELLED#`
 lines join GSI3 while unpaid, because a cancelled seat is moved to its line and the charge
 has to live on the line instead.
 
@@ -842,7 +850,7 @@ across every coach, like GSI2, so only `sched-deadline-sweep` can read it. The I
 
 ## 6. Event-Driven Flows
 
-We publish domain events **reliably** using **DynamoDB Streams → EventBridge Pipe → EventBridge bus** (change-data-capture). This avoids the "dual-write" problem of writing to the DB and separately to the bus and having one fail — the event is derived from the committed write.
+We publish domain events **reliably** using **DynamoDB Streams → EventBridge Pipe → EventBridge bus** (change-data-capture). This avoids the "dual-write" problem of writing to the table and separately to the bus and having one fail — the event is derived from the committed write.
 
 ### 6.1 Booking a lesson
 
@@ -1154,7 +1162,7 @@ s3://bladebook-reports/coach=<coachId>/date=<yyyy-mm-dd>/report.json
 ```
 
 - `report.json` is machine-readable (per-student checked-in / no-show / pending breakdown) so it can later feed the Phase-2 coach analytics dashboard — queryable directly with **Athena**, no DynamoDB load.
-- The bucket is **private** (Block Public Access on, no public policy), **SSE-KMS** encrypted, with a **lifecycle policy**. See §7 — some of that data is about minors.
+- The bucket is **private** (Block Public Access on, no public policy), encrypted with **server-side encryption using AWS Key Management Service (KMS) keys (SSE-KMS)**, with a **lifecycle policy**. See §7 — some of that data is about minors.
 
 ### 6.5 Schedule change → lesson times added, removed, cancelled and re-priced → notification
 
@@ -1351,7 +1359,7 @@ one transaction, already `EXECUTED`. Two differences from §6.5:
 
 A coach cancelling **one lesson** is asked whether to **release** the time for rebooking (every
 seat moves to its line and the lesson time goes back to `OPEN`) or **hold** it (the lesson time
-becomes `HELD`, with no seats —).
+becomes `HELD`, with no seats).
 
 **A coach cancelling a whole day or the rest of the week makes it time off** (I24). Those dates become a time off named **"Cancelled"** (from today on,
 for the week), or, inside a special schedule, that schedule's times are switched off on those dates.
@@ -1570,8 +1578,8 @@ the box allows a private booking.
   available to add until Coach Dana accepts them**, and can't be picked. No invitation.
 - **The invitation email** goes to Family B. `consumer-invite` sends it,
   reacting to the seat change. It also sends every outcome email: joined,
-  declined, withdrawn and expired ("no longer available"). "The other skater can't make it —
-  keep or cancel" comes from the change notifier instead (see *Leaving a shared lesson*, below; G-38).
+  declined, withdrawn and expired ("no longer available").
+  "Now private: keep or cancel" (`share-other-cant-make-it`) comes from the change notifier instead (see *Leaving a shared lesson*, below; G-38).
 
 **Who owns the invited seat**. It is **Family A's** record until Family B accepts.
 Family B reaches it through the emailed link, Home or My bookings.
@@ -1727,11 +1735,11 @@ nothing waits more than a week.
 - **No answer by `answerBy`** → **the lesson stays booked at the full price.** The card stops
   showing, worked out from the clock; nothing runs (I36).
 
-The "now private — keep or cancel" email is always sent, by the change notifier from the leaving
+The "now private: keep or cancel" email (`share-other-cant-make-it`) is always sent, by the change notifier from the leaving
 family's batch. There is no "cancelled, no answer" email.
 
 **Changing a shared series**. While a series is shared, a family can only
-**cancel one lesson** or **cancel the series** (all future lessons, not today's —).
+**cancel one lesson** or **cancel the series** (all future lessons, not today's).
 *End earlier* and *make less frequent* are hidden. A series counts as shared while **any future
 lesson in it has another skater, joined or invited**. Once none does, both come back; filling a
 freed date makes it shared again until that lesson is over.
@@ -2106,7 +2114,7 @@ Scheduler invokes each function directly, and each schedule is named after its f
 | Event | Source | Consumers |
 |---|---|---|
 | `LessonBooked` | A booking request's `BOOKED#` marker, written after its seats — **one per booking request**, so the family gets one confirmation listing every lesson, a series as one line (start, how often, end date) | Confirmation email |
-| `LessonsChanged` | **`CHANGEBATCH#` header reaching `executionStatus = EXECUTED`** (— *not* the seat's move and *not* a line write) | Change notifier — covers cancellations and re-pricing; one message per client per batch, routed **by actor**: coach- and schedule-driven cancellations go to each affected client; client-driven ones go to the coach, only inside the coach's `requiredNoticeHours`; `UNPAID_BALANCE` batches go to the family as one "Lessons cancelled for an unpaid balance" email, and nothing to the coach (Prevent Booking.md d29) |
+| `LessonsChanged` | **`CHANGEBATCH#` header reaching `executionStatus = EXECUTED`** (*not* the seat's move and *not* a line write) | Change notifier — covers cancellations and re-pricing; one message per client per batch, routed **by actor**: coach- and schedule-driven cancellations go to each affected client; client-driven ones go to the coach, only inside the coach's `requiredNoticeHours`; `UNPAID_BALANCE` batches go to the family as one "Lessons cancelled for an unpaid balance" email, and nothing to the coach (Prevent Booking.md d29) |
 | `ScheduleChanged` | Schedule / date-override write | Schedule change λ — adds, removes, cancels and re-prices lesson times |
 | `CheckInRecorded` | Attendance write, `CHECKED_IN` only | Payment reminder |
 | `NoShowRecorded` | Attendance write, `NO_SHOW` only | Payment reminder — **Phase 2**, when the missed-lesson charge switches on. A separate event from `CheckInRecorded` because the reminder wording differs: a missed lesson is not an attended one. |
@@ -2118,6 +2126,7 @@ Scheduler invokes each function directly, and each schedule is named after its f
 | `sched-unpaid-reminder` (schedule) | Scheduler, weekly | Unpaid-lesson reminder λ |
 | `sched-drift-check` (schedule) | Scheduler, nightly | Drift check λ — reads only; finishes a stuck batch through `consumer-schedule-change` |
 | `sched-lesson-roller` (schedule) | Scheduler, nightly | Lesson roller λ (`sched-lesson-roller`) — keeps lesson times stored to the end of the booking window plus 12 months |
+| `sched-year-close` (schedule) | Scheduler, January 1–7, 8:00am Central | Lesson roller λ (its second rule): saves last year's figures (`CLOSEDYEAR#`) for every coach whose year has closed |
 | `sched-late-payment` (schedule) | Scheduler, daily 02:00 America/Chicago | Late-payment run λ (`sched-late-payment`) — adds the late-payment fee to overdue unpaid lines, blocks families with an overdue balance and emails their coach, and clears blocks whose overdue balance is $0 |
 | `sched-deadline-sweep` (schedule) | Scheduler, every hour | Deadline sweep λ (`sched-deadline-sweep`) — acts on `EXPIRE` deadlines (invited seats) through GSI4; emits `DeadlineSweepCompleted` |
 
@@ -2127,18 +2136,18 @@ Scheduler invokes each function directly, and each schedule is named after its f
 
 ### Authentication
 - **Cognito User Pool** with two groups: `Coach` and `Client` (an adult student booking for themselves, or a guardian booking for a minor — same permissions either way).
-- API Gateway's **Cognito authorizer** validates the token on every protected request (a REST API —). No custom authorizer is needed: the rinkside page uses the coach website's app
+- API Gateway's **Cognito authorizer** validates the token on every protected request. No custom authorizer is needed: the rinkside page uses the coach website's app
   client, and the API code tells the coach and family app clients apart (below).
 - **Two app clients:** one for the coach website (rinkside page included) and one for the
   family website. `api-coach` and `api-client` each refuse, with 403, a token
   issued to the other website's app client. The check is in the API code, alongside the group
   check below, because the REST API's Cognito authorizer can't tell app clients apart.
-- Multi-factor authentication (MFA) available for coaches and families; coaches hold the most sensitive data.
+- **Two-step sign-in** (multi-factor authentication (MFA), by authenticator app) is built for both coaches and families, optional for each; coaches hold the most sensitive data. Cognito has no backup codes, so a lost phone goes through BladeBook Support (below).
 - **BladeBook's own sign-in forms**. Sign-up, verifying the email,
   log-in, forgot password, the password asked again, change password and the MFA code are all
   BladeBook's own pages. The browser calls Cognito directly, signing in with Secure Remote
   Password (SRP); passwords and codes never reach the APIs. Cognito's hosted pages aren't used,
-  so the app clients have no sign-in redirects.
+  so the app clients have no sign-in redirects. Cognito's "Prevent user existence errors" setting is on.
 - **Coach signup is self-serve and ungated for now**. Cognito owns credentials and
   recovery entirely — there is no recovery of BladeBook's own making; the forgot-password page
   only calls Cognito — and the login email must be verified before the account can hold
@@ -2151,8 +2160,8 @@ Scheduler invokes each function directly, and each schedule is named after its f
   therefore also requires `Coach` in the token's `cognito:groups` claim, in one shared check on
   every route, and refuses a token without it with 403. `api-client` does the same for the
   `Client` group, so a coach's token can't use the family website's routes. These checks cover
-  every route that needs a sign-in; `api-client`'s coach-code lookup before sign-up and `/health`
-  take no token. The rinkside page
+  every route that needs a sign-in; `api-client`'s coach-code lookup before sign-up, both APIs'
+  `support-tickets` routes and `/health` take no token. The rinkside page
   shows only its sign-in screen until the coach signs in, and every screen after that links
   back to the coach website's Today page.
 - **A new account gets its group when its email is confirmed**. A Cognito
@@ -2196,21 +2205,36 @@ sequenceDiagram
 ```
 
 - **Cognito sends one code email**. Sign-up, forgot password and a
-  changed email all get the user pool's built-in verification message, sent through SES. There is
+  changed email all get the user pool's built-in verification message. Production's user pool sends
+  it through SES; dev's uses Cognito's own email sender, because dev's SES stays in the sandbox. There is
   no custom message trigger, so the email names no coach or family and states no expiry
   (`design/harbor/email/cognito/cognito-code.html`).
 - **Schedule saves require a recent sign-in**. Saving a schedule change is
   refused unless the token's `auth_time` is within the last 15 minutes; the website then asks
-  for the password (and MFA code, if on) and retries. This guards the most destructive action
-  in the system on every device, in place of the separate rinkside token.
+  for the password (and MFA code, if on) and retries. The third wrong password there signs the coach
+  out. This guards the most destructive action in the system on every device, in place of the
+  separate rinkside token.
 - **Sessions last 60 minutes on the coach and family websites and 4 hours on the rinkside
   page**, counted from sign-in. Cognito's refresh token lasts 4 hours on the coach app client and
   60 minutes on the family app client; `api-coach`
   and `api-client` refuse requests whose `auth_time` is past their route's limit.
+- **A signed-out session stops working at once**. The websites send the access token in
+  `X-BladeBook-Access` beside the ID token. After the checks above, each API verifies it and calls
+  Cognito's `GetUser` with it: a signed-out, missing or mismatched one gets **401**; Cognito
+  unreachable or throttled gets **503**, never a pass.
+- **BladeBook Support works signed out**, because the person asking can't log in
+  (`FeatureDecriptions/Support.md`). Its form posts to `/api/coach/support-tickets` or
+  `/api/client/support-tickets`, each API's one signed-out write, rate-limited by the firewall. The API
+  saves the ticket through the untagged `support-ticket-writer` role, which may only put a new item in
+  the `SUPPORT` partition of the separate `bladebook-<env>-support` table and gets nothing back, and
+  emails it to the support mailbox with the `support-ticket` template. The owner works tickets as the
+  `support-admin` role (`infra/lib/support-admin.ts`), which reads and closes tickets, reads one
+  account's records for the identity checks, turns two-step sign-in off and signs every session out;
+  a CloudTrail trail with log-file validation records every change it makes.
 
 ### Authorization (data isolation)
 
-- The `coachId` / `clientId` comes from the **verified JWT claim**, never from the request body. `clientId` is the Cognito `sub`.
+- The `coachId` / `clientId` comes from the **verified JSON Web Token (JWT) claim**, never from the request body. `clientId` is the Cognito `sub`.
 - Every DynamoDB key is scoped by that identity (`PK = COACH#<coachId-from-token>`), so a coach structurally cannot read another coach's students. Every client read is rooted at `PK = CLIENT#<sub-from-token>`, so a client cannot enumerate another client's students.
 - **Coach access is gated twice — in code and at the database**. `api-coach`
   holds no DynamoDB permissions of its own. Per request, it assumes a
@@ -2222,7 +2246,7 @@ sequenceDiagram
   **Clients are gated the same way**: a `client-tenant` role tagged `clientId`,
   `coachId` and `linkStatus` gives full access to `CLIENT#<sub>` and GSI1 (keyed by
   client), reads of the coach's partition **limited to an attribute allowlist** — schedule,
-  `LESSON#` attributes for availability (and, for any lesson time — an attribute list can't be limited to their own — `priceMinor`, `shareCount` and `joinOrder`, never `pendingLeave` —), the family's own `SEAT#` key for retry attribution,
+  `LESSON#` attributes for availability (and, for any lesson time — an attribute list can't be limited to their own — `priceMinor`, `shareCount` and `joinOrder`, never `pendingLeave`), the family's own `SEAT#` key for retry attribution,
  `studentStatus` and `bookingBlockedAt` on `STUDENT#` items, by key only, for the share-check,
  and public profile fields, never another family's student or seat
   — **and only for an `ACTIVE` family**: a family with no approved skater reads
@@ -2282,7 +2306,7 @@ sequenceDiagram
   the same coach. Gate tests need rows for `LESSON#`, `SEAT#`, `SEATEND#`
   and GSI4, and, because only accepted skaters can be invited: a booking transaction whose invited seat names a skater who isn't
   `ACTIVE` with the coach is refused whole; a `GetItem` of a `STUDENT#` item projecting only
-  `studentStatus` is allowed for an `ACTIVE` session; any other `STUDENT#` attribute is still
+  `studentStatus` and `bookingBlockedAt` is allowed for an `ACTIVE` session; any other `STUDENT#` attribute is still
   refused; and a `PENDING` session is refused. The booking block adds: a booking for a blocked family's
   skater is refused at the database when sent straight to the API; a shared booking inviting a
   blocked skater is refused and returns nothing about the item; the share-check answers
@@ -2393,7 +2417,7 @@ sequenceDiagram
   so a role permitted to write `CANCELLED#` lines can write `SCHEDULE#DATE#` items too.
   **A static execution role cannot scope a function to one coach** — `dynamodb:LeadingKeys`
   compares against the caller's credentials, and an execution role serves every tenant.
-  That is why the two coach-facing functions use **per-request tenant roles** instead;
+  That is why the two API functions use **per-request tenant roles** instead;
  everything else keeps its execution
   role. What roles bound is **which actions**, **which indexes** (index ARNs are separate
   resources, so omitting GSI2 genuinely blocks cross-tenant reads), **which services**, and —
@@ -2460,7 +2484,7 @@ findings never reach a public run log.
  Restores land in a *new* table, so recovery is a runbook rather
   than a button — and that runbook does not yet exist. A **monthly DynamoDB export to S3** (Glacier
   Instant Retrieval, kept 12 months) covers what PITR's 35 days can't.
-- **In transit:** TLS everywhere (CloudFront, API GW); enforce `aws:SecureTransport` on the reports bucket policy.
+- **In transit:** Transport Layer Security (TLS) everywhere (CloudFront, API Gateway); enforce `aws:SecureTransport` on the reports bucket policy.
 - **S3 reports bucket:** private — **Block Public Access** on, no public bucket policy, SSE-KMS, versioning + a retention **lifecycle policy**.
 - **Cancellation records** name students and carry contact-adjacent data, so they inherit the same posture as any other student data. Their retention window is set by the legal review and applied through TTL.
 - **Retention and archive**. Items expire from the table through TTL. A dedicated
@@ -2509,7 +2533,7 @@ sequenceDiagram
   specified in ADR-MASTER §18: application-layer logging names
   the human (CloudTrail can for the two API functions, which run under sessions named for the coach or client, but not for functions on an execution role), scheduled jobs emit one aggregate line per run, client reads are tagged by
   relationship, the share-code lookup and the share-check are logged reads (each returns a child's display name), and log lines carry identifiers but **never values**. Retention is deferred
-  to the legal review. What pages and what waits for the morning dashboard is
+  to the legal review. What pages and what waits for the morning dashboard is in ADR-MASTER §19
   (the API answering with server errors pages). Tenant-isolation proof remains open — see
   [Open-Pending.md](Open-Pending.md) §9. The one boundary in the system that
   only code enforces is the client-write link check in the Authorization section above;
@@ -2521,7 +2545,7 @@ sequenceDiagram
 stack built from the same infrastructure code — is built when there is work for it and
 destroyed when that work is done; one at a time, not one per branch. The owner builds it with
 `build-dev`, from their own machine signed in through IAM Identity Center, or from a workflow.
-There is no long-running staging environment. Each dev table is **created from one import file** when the
+Each dev table is **created from one import file** when the
 stack is built: **seed data** by default, or, after launch and only on request, a **masked
 subset of production** — never both. Because a copy of
 production is a copy of children's data, **masking happens in the export→transform→import
@@ -2616,7 +2640,7 @@ sequenceDiagram
 ```
 
 Replacements are **non-deliverable by construction**: emails become `@example.com` (reserved
-by RFC 2606), phones become `+1 555 01XX` (reserved by the North American Numbering Plan).
+by Request for Comments (RFC) 2606), phones become `+1 555 01XX` (reserved by the North American Numbering Plan).
 Dev additionally never leaves Simple Email Service (SES) sandbox mode and has no
 toll-free/10DLC number, so it cannot reach a real person even if a mask were missed.
 Masking is deterministic per load so the model's denormalised copies stay consistent, and
@@ -2674,7 +2698,7 @@ Because a coach's roster can mix both, the safe default is to treat a student as
 
 ### Edge
 - **WAF, in MVP**: one web ACL attached to the REST API's stage and to the Cognito
-  user pool — AWS managed core rules (SQLi/XSS), known bad inputs and IP reputation, an
+  user pool — AWS managed core rules (SQL injection (SQLi) and cross-site scripting (XSS)), known bad inputs and Internet Protocol (IP) address reputation, an
   overall rate rule and a tighter one on the unauthenticated routes (sign-up, coach-code
   lookup, `/health`). Because it sits on the API itself, every request passes through it whatever address
   it was sent to. Limits per address per 5 minutes: **1,000** overall, **20** for client
@@ -2702,7 +2726,7 @@ Because a coach's roster can mix both, the safe default is to treat a student as
 | Drift check | EventBridge Scheduler, nightly | For every coach with lessons in the next 30 days (found through GSI2), check for unfinished change batches and for lesson times that don't match the current schedule. Writes nothing itself: a batch stuck over an hour goes to `consumer-schedule-change` to finish, paging only if that fails; pages for a lesson that should have been cancelled; dashboard for outstanding re-prices. |
 | **Lesson roller** (`sched-lesson-roller`) | EventBridge Scheduler, nightly | Keeps lesson times stored to the end of the booking window **plus 12 months** — about 15 months ahead — so every date a series can reach already exists, creating only lesson times that don't exist. Reports a completion metric: a missed night shows on the dashboard after one night and pages after **3** (defaults that can be changed). No dead-letter queue. A second rule, `sched-year-close` (January 1–7), saves last year's figures for every coach (ADR-MASTER §12). |
 | **Deadline sweep** (`sched-deadline-sweep`) | EventBridge Scheduler, **every hour** | Queries GSI4 for invited seats whose deadline is due, re-checks each, and acts: expires invitations not accepted by the lesson's start (`EXPIRE`); no answer to a pending leave keeps the lesson (I36). Sets each record's next deadline or removes it. Its `DeadlineSweepCompleted` metric drives the missed-run alarm, which pages after **2 hours** with no completed run (a default that can be changed). No dead-letter queue (§6.10). |
-| **Late-payment run** (`sched-late-payment`) | EventBridge Scheduler, daily 02:00 Central Time | Scans GSI3 for overdue unpaid lines; adds the late-payment fee once (conditional update); sets `bookingBlockedAt` on blocked families and emails the coach keep-or-cancel; clears blocks whose overdue balance is $0 |
+| **Late-payment run** (`sched-late-payment`) | EventBridge Scheduler, daily 02:00 Central Time | Scans GSI3 for overdue unpaid lines; adds the late-payment fee once (conditional update); sets `bookingBlockedAt` on blocked families and sends the coach the booking-paused email; clears blocks whose overdue balance is $0 |
 
 **These are the only seven scheduled functions, six of them in MVP** (the end-of-day report is Phase 2). One more schedule runs no function of ours: a monthly DynamoDB export to S3, started by EventBridge Scheduler, kept in S3 Glacier Instant Retrieval and deleted after 12 months. The third exists because a lesson only expires once
 settled, so an unsettled one would otherwise sit forever unnoticed. The fourth
@@ -2712,7 +2736,7 @@ them stored ahead of the families. The sixth exists because an invitation's expi
 due at a time, not on an event. It runs hourly because nothing here needs better than an hour
 and one-off timers would each need creating, moving and cancelling. The seventh, `sched-late-payment`, exists because a late-payment fee and a
 booking block start when time passes, not on an event: it runs once a night at 2am Central
-Time for every coach. The fifth and sixth (jobs) have no dead-letter queue: each is safe to run twice,
+Time for every coach. The fifth, sixth and seventh have no dead-letter queue: each is safe to run twice,
 and a missed run is caught by its completion metric's alarm instead. Their IAM
 roles are in `infra/lib/jobs.ts` (ADR-MASTER §2). Recurrences are materialized at booking time, and cancellation is
 event-driven.
@@ -2720,7 +2744,7 @@ event-driven.
 *Timezone:* `Coach.coachTimezone` is a required IANA identifier stored from the first write,
 and every lesson time carries `startsAtUtc` and `coachTz`. MVP runs one
 Scheduler rule per job pinned to the launch timezone (Central, `America/Chicago`) using Scheduler's native IANA
-support, which handles DST. A second timezone is one more rule — no migration, no key
+support, which handles daylight saving time (DST). A second timezone is one more rule — no migration, no key
 redesign.
 
 ---
@@ -2743,7 +2767,7 @@ the application's verified domain, so SES identity and bounce handling are unaff
 means the day-of and payment reminders read the coach profile as well as the student.
 
 **Email to the coach goes to the login email.** The morning email and the weekly unpaid-lesson reminder (and, from Phase 2, the end-of-day report) go to `loginEmail`, the address Cognito verified, never to `businessEmail`. *Exception: the
-keep-or-cancel email, sent when a family is blocked for an overdue balance, goes to `businessEmail` if set,
+booking-paused email, sent when a family is blocked for an overdue balance, goes to `businessEmail` if set,
 else `loginEmail`.*
 
 **Reminders are per lesson**, never grouped: a client with two children who both have
@@ -2754,8 +2778,7 @@ that client's cancelled lessons, because the triggering event is one decision th
 happened to touch several lessons rather than one lesson. When the
 **client** cancels **inside the coach's notice period** (`requiredNoticeHours`), the message
 goes to the **coach** instead — by email, and **by text too if the coach has opted in**
-(`smsCancellationAlerts`, unticked by default): *"BladeBook: Mia R. cancelled Tue 14 Oct
-4:00pm. See email."* When the coach chooses *Cancel* for a family blocked for an overdue balance
+(`smsCancellationAlerts`, unticked by default). When the coach chooses *Cancel* for a family blocked for an overdue balance
 (`cancelledBy = UNPAID_BALANCE`), the family gets one "Lessons cancelled for an unpaid balance" email
 listing every cancelled lesson, and the coach gets nothing.
 
@@ -2767,7 +2790,7 @@ Phase 2.*
 | Rule | Why |
 |---|---|
 | **160 characters, hard-enforced** before `sns:Publish` | Past one segment the carrier splits the message, bills per segment, and guarantees nothing about ordering or reassembly |
-| **GSM-7 characters only** | One character outside GSM-7 — `’`, `—`, `é`, any emoji — flips the whole message to UCS-2 and drops the limit to **70**. Extension-table characters (`[ ] { } \ ~ ^ \|` and `€`) count as two |
+| **GSM-7 characters only** (the Global System for Mobile Communications (GSM) 7-bit alphabet) | One character outside GSM-7 — `’`, `—`, `é`, any emoji — flips the whole message to UCS-2 (Universal Coded Character Set, two bytes a character) and drops the limit to **70**. Extension-table characters (`[ ] { } \ ~ ^ \|` and `€`) count as two |
 | **The SMS is a pointer; the email is the record** | 160 characters cannot hold a lesson list or payment instructions, so it states what happened and directs to the email — which every client always receives |
 | **Never interpolate user-authored free text** | `paymentInstructions` above all: unbounded, PII-adjacent, and half of it is worse than none because it looks complete |
 | **Budget and truncate variable fields deterministically** | A long student name must never push a message into a second segment |
@@ -2801,7 +2824,7 @@ delivery confirmation needs SES event destinations and is not in MVP.
 |---|---|---|
 | 1 | **Coach signup** (self-serve; timezone + currency captured here), coach auth, student roster, and the **PENDING confirmation queue** | — |
 | 2 | Client **self-registration with a `coachCode`**, including multiple children in one sign-up, **one or more coach codes at sign-up**, and **adding further coaches** later; a skater can have several coaches, each approving separately; each skater gives one registration number (US Figure Skating, USA Hockey or Learn to Skate USA), checked for shape only | — |
-| 3 | Coach **schedule editor**, reached from two dashboard buttons — *Edit weekly schedule* and *Add time off or a special schedule*. Time off is a name and a date range, nothing else; a special schedule is the tabbed form (SOD, EOD, lesson length, cost, **rink** — fixed to Pelham Civic Center (PCC) in Phase 1 — and **ice type**, required and never shown to families) with a live slot calendar and per-slot selection | `FeatureDecriptions/Schedule Creater.md` |
+| 3 | Coach **schedule editor**, reached from two dashboard buttons — *Edit weekly schedule* and *Add time off or a special schedule*. Time off is a name and a date range, nothing else; a special schedule is the tabbed form (start of day (SOD), end of day (EOD), lesson length, cost, **rink** — fixed to Pelham Civic Center (PCC) in Phase 1 — and **ice type**, required and never shown to families) with a live slot calendar and per-slot selection | `FeatureDecriptions/Schedule Creater.md` |
 | 4 | **Monthly calendar** for both coach and client, with prev/next navigation; the coach also gets a **Sun–Sat week view**, and the client opens a day, whose strip shows its week | — |
 | 5 | Clients book open lesson times **up to three months ahead** (the months the booking page shows, checked by the system) — **single or recurring with an end date** (≤12 months after the first pick), partial success reported per skipped date. Every booking is private; the booking family can **invite another family's skater by share code** to share it, up to the block's `maxSkaters` (default 1, at most 2 — a setting that may be raised; the lesson's set price is split evenly between the skaters). Only a skater the coach has accepted can be invited or added as a sibling. Either family can leave under the same rules; after an in-time leave the staying family keeps the lesson at the full price or cancels with no charge — for a series, **Keep all** or **Cancel all remaining dates**, or date by date — and a lesson the other skater left in time is a **freed place** that can take a one-lesson invite. An unaccepted invitation expires at the lesson start, acted on by an **hourly sweep** | — |
 | 6 | **Validation, impact preview and explicit acceptance** before any schedule save — covering default *and* temporary changes, cancellations *and* re-pricing, with a large-price-change warning, an **odd-cents warning** when a shared block's price doesn't split evenly, and the change's status shown until it finishes | — |
@@ -2817,8 +2840,9 @@ delivery confirmation needs SES event destinations and is not in MVP.
 | 16 | **Financial page** for taxes: year-to-date (YTD) total gross (money received: lessons marked paid plus missed-lesson fees collected, plus late-payment fees paid, in their own column; counted by lesson date; calendar year, closed once it ends), plus a **summary CSV download** (monthly gross and paid-lesson counts, and the month's paid late-payment fees) for this year or last. *Rink fees are Phase 2.* | `FeatureDecriptions/Coach Financial Page.md` |
 | 17 | **Late-payment fee**: a coach's optional fee, one amount, added once to a line still unpaid the coach's days after the lesson ends; paid with the lesson, shown split out, waivable alone | `FeatureDecriptions/Late-Payment Fee.md`, `docs/specs/mvp/late-payment-fee.md` |
 | 18 | **Booking block**: a family with an overdue balance can't book with that coach until the coach's marking brings it to $0; the coach is asked to keep or cancel their upcoming lessons | `FeatureDecriptions/Prevent Booking.md`, `docs/specs/mvp/prevent-booking.md` |
+| 19 | **BladeBook Support**: a signed-out Support page and form on both websites and the rinkside page, for someone who has lost the phone their two-step sign-in code comes from; the ticket is saved and emailed to support, which turns two-step sign-in off after identity checks | `FeatureDecriptions/Support.md` |
 
-> **Scope warning.** MVP has seventeen features (feature 14 is Phase 2). Features 3, 4, 6, 9
+> **Scope warning.** MVP has eighteen features (feature 14 is Phase 2). Features 3, 4, 6, 9
 > and 10 are all the same surface — a coach spends nearly all their time in the schedule and
 > week views, and that surface is the largest single piece of MVP work by a wide margin, as
 > well as the thing a coach judges the product by. Feature 12 is the **rinkside check-in page**, which is
@@ -2919,9 +2943,9 @@ and no longer maintained.
 - **Queued check-ins.** Check-in captures locally with no signal and replays when signal returns;
  how long a queued entry may sit unreplayed is open.
 - **The coach-signup gate**. Signup is self-serve and
-  ungated for now; what makes that acceptable is decision 1a: **a fraudulent coach account is
+  ungated for now; what makes that acceptable is that **a fraudulent coach account is
   empty**, because student data arrives only when a family enters a `coachCode` handed over in
-  person, and even then the student is `PENDING` until the coach confirms them. The signup URL
+  person, and even then the student is `PENDING` until the coach confirms them. The signup uniform resource locator (URL)
   is intended to be gated by a **licence number issued on purchase**,
   which gates *commerce, not identity*, and does not discharge §7. If enrolment ever stops
   requiring an out-of-band code, the gate question reopens.
@@ -2957,16 +2981,16 @@ and no longer maintained.
 | EventBridge | ~$0 |
 | SES (email) | ~$0–1 |
 | S3 + CloudFront, including the archive | ~$1 |
-| **WAF** — web ACL + 7 rules (3 managed, 4 rate-based) | ~$12 |
+| **WAF** — one web ACL ($5) + 10 rules at $1 each (1 origin-header, 3 AWS managed rule groups, 6 rate-based), plus $0.60 per million requests | ~$15 |
 | **SMS** — for the coach's late-cancellation text (client texts are Phase 2): the number, plus carrier registration fees; a monthly campaign fee if 10DLC is chosen (toll-free vs 10DLC is open) | ~$3–12 |
 | **CloudWatch alarms** — the pages and dead man's switches, ~15–20 | ~$2 |
 | **Route 53 hosted zone** for the production subdomain (~$0.50) + the domain's yearly renewal at Cloudflare | ~$2 |
 | Encryption keys — **AWS-managed**, no monthly fee (§7) | ~$0 |
-| CloudTrail data events, Secrets Manager (including the post-deploy check's test-account credentials, ~$0.40 —), WAF logs | under $1 |
+| CloudTrail data events, Secrets Manager (including the post-deploy check's test-account credentials, ~$0.40), WAF logs | under $1 |
 | Up-check: two health checks, home page and API `/health` | about $1 |
-| **Production subtotal** | **~$22–34** |
+| **Production subtotal** | **~$25–37** |
 
-**Dev** (— built on demand, destroyed when done)
+**Dev** (built on demand, destroyed when done)
 
 | State | Monthly |
 |---|---|
@@ -2975,7 +2999,7 @@ and no longer maintained.
 | WAF on — before launch and before WAF-relevant releases | the web ACL and rules prorated for those hours |
 | A masked build — after launch, on request | a cent or two per build: the production export, the transform and the import |
 
-**Total, most months: ~$23–35** (production, plus dev's hosted zone), plus dev for the hours it is up.
+**Total, most months: ~$26–38** (production, plus dev's hosted zone), plus dev for the hours it is up.
 
 > Costs scale with *usage*, and usage here is tiny — the design deliberately has **no always-on infrastructure** (no NAT gateway, no idle DB instance, no load balancer).
 >
