@@ -194,7 +194,7 @@ export function Book({ family, api, route, onError }: {
   }
   if (!page) return <><Head title="Book a lesson" actions={pickers} /><Loading /></>;
 
-  // The skater's lessons with every coach, for the clash warning (ADR-025 d5; Batch 19). Older answers have none.
+  // The skater's lessons with every coach, for the clash warning (Batch 19). Older answers have none.
   const held: Held[] = page.skaterLessons ?? [];
   const panel = (
     <PicksPanel picks={picks} held={held} onRemove={remove} onContinue={() => setConfirming(true)} />
@@ -230,7 +230,7 @@ function Head({ title, lede, actions, crumb }: { title: string; lede?: string; a
   );
 }
 
-/** A waiting family never sees the booking pages (ADR-022 d6). */
+/** A waiting family never sees the booking pages. */
 function PendingGate({ family }: { family: Family }) {
   const names = family.coaches.filter((coach) => coach.status === 'PENDING').map((coach) => `Coach ${coach.firstName}`);
   return (
@@ -245,7 +245,7 @@ function PendingGate({ family }: { family: Family }) {
   );
 }
 
-/** Booking for, and the Coach dropdown when the skater has more than one coach (ADR-025 d3). */
+/** Booking for, and the Coach dropdown when the skater has more than one coach. */
 function Pickers({ kids, kid, coachId, picks, onKid, onCoach }: {
   kids: Skater[]; kid: Skater; coachId: string; picks: Pick[]; onKid: (id: string) => void; onCoach: (id: string) => void;
 }) {
@@ -442,7 +442,7 @@ function DayPage({ page, kid, coachId, picks, held, date, pickers, kept, panel, 
               <div className="tl__col">{run.map((time) => {
                 const mine = own(time), st = slotState(time, picked(time), !!mine);
                 const label = st === 'yours' ? `${firstName(mine!.studentName)}’s lesson` : st === 'taken' ? 'Taken' : st === 'past' ? 'Past' : formatMoney(time.priceMinor);
-                // Overlaps the skater's lesson or pick with another coach: warned about, never refused (ADR-025 d5).
+                // Overlaps the skater's lesson or pick with another coach: warned about, never refused.
                 const cl = (st === 'open' || st === 'picked') ? clashWith(coachId, time.date, time.startTime, time.durationMinutes, held, picks) : null;
                 const cls = `slot slot--${time.durationMinutes} ${st === 'picked' ? 'slot--mine' : st === 'taken' || st === 'past' ? 'slot--taken' : st === 'yours' ? 'slot--taken bk-yours' : 'slot--open'}${cl ? ' bk-clash' : ''}`;
                 const inner = <>
@@ -536,7 +536,7 @@ function ConfirmDialog({ kid, picks, held, repeat, onRepeat, sending, windowLast
   const total = (ps: Pick[]) => formatMoney(ps.reduce((sum, pick) => sum + pick.priceMinor, 0));
   const err = untilError(picks, repeat);
   const occ = err ? [] : occurrences(picks, repeat);
-  // Every clashing date, none left out (B7); booking anyway is allowed (ADR-025 d5).
+  // Every clashing date, none left out (B7); booking anyway is allowed.
   const clashes = clashList(occ, held);
   const count = plural(occ.length || picks.length, 'lesson');
   const first = picks.map((pick) => pick.date).sort()[0]!;

@@ -2,7 +2,7 @@
 
 **Status:** Draft, 2026-09-30. Written before the command exists; the command, its output and
 the alert wording will be filled in when they are built.
-**Source:** [ADR-010](../adr/ADR-010-availability-and-reliability.md) decisions 5g–5l and 2a.
+**Source:**.
 
 ---
 
@@ -53,9 +53,9 @@ schedule may be wrong, and applying it would cancel lessons for real.
 
 *Optional, for anything unclear:* reproduce it in dev first. Build a dev stack, then load a
 masked copy of the coach's data with
-`load-dev --coaches <coachId> --as-of "<time just before the failure>"`
-(ADR-027 decision 2, ADR-011 decision 8a), and dry-run there. Tear dev down when done —
-unless the scanner has reported a finding, which is triaged first (ADR-027 decision 4).
+`load-dev --coaches <coachId> --as-of "<time just before the failure>"`,
+and dry-run there. Tear dev down when done —
+unless the scanner has reported a finding, which is triaged first.
 
 ### 4. Check for lessons whose time has passed
 Records marked **`LESSON_PASSED`** are lessons that were due to be cancelled but whose time
@@ -70,11 +70,11 @@ reconcile-schedule --coach <coachId>
 Stage 1 finishes the stuck batches — the notifier then tells the families. Stage 2 applies
 anything else, as a new batch with `batchSource = RECONCILE`.
 
-If the command itself fails partway, run it again: it resumes (ADR-010 decisions 5g–5i).
+If the command itself fails partway, run it again: it resumes.
 
 ### 6. Confirm
 - Run the **dry run again**. It should report nothing to do.
-- On the coach website the change shows **"Done — N families emailed"** (decision 5l).
+- On the coach website the change shows **"Done — N families emailed"**.
 - The next night's drift check is clean for this coach.
 
 ### 7. Record what happened
@@ -86,13 +86,13 @@ who was contacted. If the cause was a defect, link the fix.
 ## If the reconcile itself was wrong
 
 If a reconcile cancelled lessons it should not have, the cancelled bookings are recoverable
-from Point-in-Time Recovery for 35 days (ADR-010 decision 7). That is the restore runbook —
+from Point-in-Time Recovery for 35 days. That is the restore runbook —
 **still to be written** (see `Open-Pending.md`).
 
 ---
 
 ## Known limitation
 
-Until the question of hand-edited booking prices is settled (ADR-020 Open, *Items to Ask Kim
+Until the question of hand-edited booking prices is settled (*Items to Ask Kim
 About* §5), stage 2's **re-pricing** could overwrite a price a coach set by hand. Cancellations
 are unaffected.

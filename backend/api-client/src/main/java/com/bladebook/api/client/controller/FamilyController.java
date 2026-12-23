@@ -72,14 +72,14 @@ public class FamilyController {
         return response;
     }
 
-    /** Profile → Add a skater (A9; ADR-025 item k): waiting for each approved coach picked, or with none yet. */
+    /** Profile → Add a skater (A9; item k): waiting for each approved coach picked, or with none yet. */
     @PostMapping("/api/client/me/skaters")
     public FamilyResponse addSkater(@AuthenticationPrincipal Jwt jwt, @RequestBody AddSkaterBody body) {
         ClientContext ctx = CurrentFamily.of(jwt);
         return withShareCodes(ctx, registration.addSkater(ctx, body.toRequest()));
     }
 
-    /** Profile → Add a coach (ADR-025 d2): each chosen skater waits for that coach alone. */
+    /** Profile → Add a coach: each chosen skater waits for that coach alone. */
     @PostMapping("/api/client/me/coaches")
     public FamilyResponse addCoach(@AuthenticationPrincipal Jwt jwt, @RequestBody AddCoachBody body) {
         return FamilyResponse.of(registration.addCoach(CurrentFamily.of(jwt), body.coachCode(), body.studentIds()));

@@ -218,7 +218,7 @@ public final class PaymentService {
     /**
      * A paid lesson back to unpaid. When the year its payment counted in has closed, that year's figures are saved first
      * (if nothing has saved them yet), and the undo is written with a correction that counts in this year, flagged as
-     * for an earlier year, so the closed year doesn't change (Batch 26; ADR-030 decision 4, amended 2026-11-16).
+     * for an earlier year, so the closed year doesn't change (Batch 26).
      */
     public Row undo(AccessContext ctx, LocalDate date, LocalTime start, String studentId, Seen seen) {
         Row out = undoRow(ctx, date, start, studentId, seen);

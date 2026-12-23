@@ -158,7 +158,7 @@ pre.src{
 <div class="wrap">
   <p class="eyebrow">BladeBook · generated from docs/architecture.md</p>
   <h1>Architecture Diagrams</h1>
-  <p class="lede">All 36 mermaid diagrams from <code>architecture.md</code>, rendered.
+  <p class="lede">All 39 mermaid diagrams from <code>architecture.md</code>, rendered.
   <strong>Nothing here is hand-drawn</strong> — each one is lifted verbatim from the document,
   so re-running <code>design/render-diagrams.py</code> after an edit regenerates this page
   rather than letting it drift. Every diagram keeps its source one click away.</p>
@@ -257,13 +257,13 @@ pre.src{
 "f": "6-2-day-of-reminders.mmd",
 "h": "6.2 Day-of reminders",
 "k": "Sequence",
-"c": ""
+"c": "The same run also sends each coach with lessons that day one morning email listing them, with the rinkside link first. It goes to the coach's login email, not the business email. It is marked as sent on the coach's profile (morningEmailSentOn), the way…"
 },
 {
 "f": "6-3-attendance-check-in-no-show-payment-reminder.mmd",
 "h": "6.3 Attendance (check-in / no-show) → payment reminder",
 "k": "Sequence",
-"c": "The email states the specific amount owed for that lesson — the full price for a private lesson, the skater's share of a shared one — plus the coach's paymentInstructions (HTML-escaped). No amount is ever copied onto the seat (ADR-031 d7): the share is worked…"
+"c": "The email states the specific amount owed for that lesson — the full price for a private lesson, the skater's share of a shared one — plus the coach's paymentInstructions (HTML-escaped). No amount is ever copied onto the seat: the share is worked out from the…"
 },
 {
 "f": "6-3-attendance-check-in-no-show-payment-reminder-2.mmd",
@@ -338,6 +338,12 @@ pre.src{
 "c": ""
 },
 {
+"f": "6-12-nightly-lesson-time-roller-2.mmd",
+"h": "6.12 Nightly lesson-time roller",
+"k": "Sequence",
+"c": ""
+},
+{
 "f": "6-13-business-email-confirmation.mmd",
 "h": "6.13 Business-email confirmation",
 "k": "Sequence",
@@ -363,6 +369,18 @@ pre.src{
 },
 {
 "f": "authentication.mmd",
+"h": "Authentication",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "authentication-2.mmd",
+"h": "Authentication",
+"k": "Sequence",
+"c": ""
+},
+{
+"f": "authentication-3.mmd",
 "h": "Authentication",
 "k": "Sequence",
 "c": ""
@@ -401,7 +419,7 @@ pre.src{
 "f": "lower-environments-2.mmd",
 "h": "Lower environments",
 "k": "Sequence",
-"c": "Replacements are non-deliverable by construction: emails become @example.com (reserved by RFC 2606), phones become +1 555 01XX (reserved by the North American Numbering Plan). Dev additionally never leaves Simple Email Service (SES) sandbox mode and has no…"
+"c": "Replacements are non-deliverable by construction: emails become @example.com (reserved by Request for Comments (RFC) 2606), phones become +1 555 01XX (reserved by the North American Numbering Plan). Dev additionally never leaves Simple Email Service (SES)…"
 }
 ];
   var TV = {"fontFamily": "IBM Plex Sans, system-ui, sans-serif", "fontSize": "18px", "primaryColor": "#D6F7DD", "primaryTextColor": "#20241F", "primaryBorderColor": "#2F633E", "secondaryColor": "#E4EDE8", "secondaryTextColor": "#20241F", "secondaryBorderColor": "#4A5651", "tertiaryColor": "#FFFAFB", "tertiaryTextColor": "#20241F", "tertiaryBorderColor": "#4A5651", "lineColor": "#3D4643", "textColor": "#20241F", "mainBkg": "#D6F7DD", "nodeBorder": "#2F633E", "clusterBkg": "#F1F6F3", "clusterBorder": "#7E8A86", "titleColor": "#20241F", "edgeLabelBackground": "#FFFAFB", "actorBkg": "#D6F7DD", "actorBorder": "#2F633E", "actorTextColor": "#20241F", "actorLineColor": "#6E7A76", "signalColor": "#20241F", "signalTextColor": "#20241F", "labelBoxBkgColor": "#E4EDE8", "labelBoxBorderColor": "#2F633E", "labelTextColor": "#20241F", "loopTextColor": "#20241F", "noteBkgColor": "#FBF1D6", "noteBorderColor": "#B08900", "noteTextColor": "#20241F", "activationBkgColor": "#B6ECC3", "activationBorderColor": "#2F633E", "sequenceNumberColor": "#FFFAFB", "attributeBackgroundColorOdd": "#FFFAFB", "attributeBackgroundColorEven": "#EFF5F1"};

@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The three Phase 1 organisations (ADR-029 decision 2, Learn to Skate USA added 2026-10-16). */
+/** The three Phase 1 organisations (Learn to Skate USA added 2026-10-16). */
 class SkatingOrgTest {
 
     @Test

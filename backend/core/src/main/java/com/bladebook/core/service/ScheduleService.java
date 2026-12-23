@@ -11,7 +11,7 @@ import com.bladebook.core.domain.WeeklySchedule;
 import java.util.List;
 
 /**
- * The weekly schedule as the editor reads and saves it (ADR-008, ADR-MASTER section 6). Saving writes the
+ * The weekly schedule as the editor reads and saves it (ADR-MASTER section 6). Saving writes the
  * schedule and nothing else; the lesson times follow from {@link ScheduleChangeService}, which the
  * {@code ScheduleChanged} event runs (ADR-MASTER section 9).
  */

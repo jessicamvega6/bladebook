@@ -17,7 +17,7 @@ import java.util.Set;
 
 /**
  * Reads {@code schedule-cases.json} at the repository root: the cases the Java and TypeScript schedule
- * logic must both pass (ADR-013 decision 3b). The web's tests read the same file.
+ * logic must both pass. The web's tests read the same file.
  */
 final class ScheduleCases {
 

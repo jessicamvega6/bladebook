@@ -6,7 +6,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 
 /**
- * Recording attendance (ADR-MASTER section 11; ADR-014). Two outcomes per seat: present ({@code CHECKED_IN}) or absent
+ * Recording attendance (ADR-MASTER section 11). Two outcomes per seat: present ({@code CHECKED_IN}) or absent
  * ({@code NO_SHOW}). The phone's tap time, {@code outcomeAt}, is accepted whenever it arrives if it falls between one
  * hour before the lesson's start and the end of that day on the coach's clock, and isn't in the future beyond a small
  * clock skew.

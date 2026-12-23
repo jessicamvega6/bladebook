@@ -1,30 +1,26 @@
 # Spec: End-to-end flows (MVP)
 
 **Status:** Draft — 2026-12-17
-**Sources:** ADR-013 (decision 3c: the two Playwright flows), ADR-027 (decision 7 and the 2026-10-15 amendment:
-the post-deploy check; decision 3: test accounts on the test mailbox), ADR-016 (the business email, amendments
-2026-10-13, 2026-11-06, 2026-11-12), ADR-002 (decision 1: family registration), ADR-029 (skater numbers),
-`FeatureDecriptions/Coach Sign Up`, `FeatureDecriptions/Client Sign Up`, `FeatureDecriptions/Bookings:`,
-`FeatureDecriptions/Schedule Creater.md`, `FeatureDecriptions/Email templates Needed:`, Open-Pending (the
-2026-10-12 cross-tenant canary ruling; the WAF block-mode to-do); the owner, 2026-12-17 (the four sign-up flows)
+**Sources:** `FeatureDecriptions/Coach Sign Up`, `FeatureDecriptions/Client Sign Up`,
+`FeatureDecriptions/Bookings:`, `FeatureDecriptions/Schedule Creater.md`, `FeatureDecriptions/Email templates
+Needed:`, Open-Pending (the 2026-10-12 cross-tenant check ruling; the WAF block-mode to-do); the owner,
+2026-12-17 (the four sign-up flows)
 **Depends on:** coach sign-up, family sign-up, coach approval, the weekly schedule editor and its review page, booking,
-the schedule-change email, and dev built from seed data (ADR-028)
-**Out of scope:** component and API tests (ADR-013 decisions 1–3b); the ZAP scan (Batch 30c); repeating bookings,
+the schedule-change email, and dev built from seed data
+**Out of scope:** component and API tests; the ZAP scan (Batch 30c); repeating bookings,
 shared lessons and the coach's calendar cancel. These are covered below the end-to-end level.
 
 ## Summary
 Six flows that drive the real websites in a browser (Playwright), against a real stack, signed in through real
 Cognito. They catch what component and API tests can't: the frontend sending a field the backend doesn't read, the
 change-data-capture path stalling, and an email that never goes out. Flows 1–4 are sign-ups. Flows 5 and 6 are
-ADR-013's two flows: booking a lesson, and saving a schedule change that cancels bookings. Flow 6 also runs once
+the two required browser flows: booking a lesson, and saving a schedule change that cancels bookings. Flow 6 also runs once
 against production after every approved deploy, as the post-deploy check.
 
 ## Assumed in every example
-- **Where they run:** all six run against dev, built from seed data. Only flow 6 runs against production (ADR-027,
-  amended 2026-10-15), and it uses the post-deploy check's standing test accounts (section 7), never accounts made by sign-up.
+- **Where they run:** all six run against dev, built from seed data. Only flow 6 runs against production, and it uses the post-deploy check's standing test accounts (section 7), never accounts made by sign-up.
 - **Email:** every address is on the test receiving domain, `e2e.dev.bladebook.org` in dev. SES (Simple Email
-  Service) receives the mail and stores it in an S3 bucket, and the test reads it from there (ADR-027, amended
-  2026-12-17). Each address carries the run's id, so every run signs up fresh accounts.
+  Service) receives the mail and stores it in an S3 bucket, and the test reads it from there. Each address carries the run's id, so every run signs up fresh accounts.
 - **One chain in dev (proposed, owner to confirm; see Open questions):** flows run in order and each builds on the
   last. Flow 1's coach builds the schedule that flows 3–6 use, so the bookings are known exactly and the seed's
   coaches are left alone.
@@ -50,7 +46,7 @@ against production after every approved deploy, as the post-deploy check.
 - **And** a 6-digit code is emailed to the login email. 
 - **And** Cognito holds an unconfirmed user for that email. It isn't in the Coach group yet, and BladeBook has no coach
   record or coach code for it
-*(source: Coach Sign Up, steps 1–2; ADR-023 d11; `web/src/coach/pages/SignIn.tsx`, `SignupAccount`)*
+*(source: Coach Sign Up, steps 1–2; `web/src/coach/pages/SignIn.tsx`, `SignupAccount`)*
 
 **1.2 Step 2 verifies the login email**
 - **Given** 1.1
@@ -125,7 +121,7 @@ away")*
 - **And** it says "Families can't reach you until this is confirmed. The link works for 3 days."
 - **And** his code card shows the "Not working yet" badge and "Starts working once you confirm your business email."
 - **And** a confirmation link (not a code) is emailed to the business address
-*(source: Coach Sign Up, step 4; ADR-016, amended 2026-11-06 and 2026-11-12)*
+*(source: Coach Sign Up, step 4; and 2026-11-12)*
 
 **2.3 The code doesn't work before the address is confirmed**
 - **Given** 2.2, with the link not yet opened
@@ -145,7 +141,7 @@ away")*
 - **Given** 2.4
 - **When** a family types Theo's coach code on step 1 of family sign-up
 - **Then** it shows "Code found" with Theo's card (initials "TG"), and the button reads "Continue with Theo"
-*(source: Client Sign Up, step 1; ADR-022 d7)*
+*(source: Client Sign Up, step 1)*
 
 ## 3. Family sign-up, a guardian with a minor
 
@@ -174,13 +170,13 @@ away")*
 - **Then** before sending, Nora is listed as "Under 18 · your child", and the send button was disabled until she was
   added
 - **And** "You're in" shows, with "One thing left: Coach Lena's approval." and Nora marked "Waiting for approval"
-*(source: Client Sign Up, steps 4–5; ADR-002 d1, amended 2026-11-06)*
+*(source: Client Sign Up, steps 4–5)*
 
 **3.5 Waiting, the family can't book**
 - **Given** 3.4
 - **When** Pat chooses "Go to my account" and the coach has not approved them yet
 - **Then** only Home and Profile are offered, and Lena's times aren't shown
-*(source: Client Sign Up, step 5; ADR-022 d6)*
+*(source: Client Sign Up, step 5)*
 
 ## 4. Family sign-up, an adult skating themselves
 
@@ -203,14 +199,14 @@ away")*
 - **Then** "You're in" shows, with Sky marked "Waiting for approval"
 *(source: Client Sign Up, steps 4–5)*
 
-## 5. Coach approval, then booking a lesson (ADR-013 flow 1)
+## 5. Coach approval, then booking a lesson (flow 1)
 
 **5.1 Lena sees both waiting**
 - **Given** flows 3 and 4 have run
 - **When** Lena opens Students → waiting for approval
 - **Then** the Students tab's title shows 2 waiting, and Nora Rowe and Sky Brennan are listed with their organization
   and number
-*(source: Client Sign Up, "Coach approval"; ADR-029 Consequences)*
+*(source: Client Sign Up, "Coach approval")*
 
 **5.2 Lena approves both**
 - **Given** 5.1
@@ -222,7 +218,7 @@ away")*
 - **Given** 5.2
 - **When** Pat opens "Book a lesson" and picks Wednesday 2026-12-23
 - **Then** the day shows 06:00, 06:30 open, in Coach Lena's time zone, Central
-*(source: ADR-013 d3c flow 1; Bookings:)*
+*(source: flow 1; Bookings)*
 
 **5.4 Pat books Nora's lesson: pick, confirm, result**
 - **Given** 5.3
@@ -230,7 +226,7 @@ away")*
 - **Then** the result shows Nora's lesson on Wednesday 2026-12-23 06:00–06:30 with Coach Lena, $40.00, as booked
 - **And** it is listed under Pat's My Bookings
 - **And** Pat's mailbox receives the booking confirmation email
-*(source: ADR-013 d3c flow 1; Email templates Needed:, "Booking confirmation")*
+*(source: flow 1; Email templates Needed:, "Booking confirmation")*
 
 **5.5 Sky books their own lesson**
 - **Given** 5.4
@@ -238,7 +234,7 @@ away")*
 - **Then** it is booked, and 06:00 shows to Sky as taken, without naming Nora
 *(source: Bookings:; Book.tsx header: "A family sees only open or taken, never who holds a time")*
 
-## 6. A schedule change that cancels bookings (ADR-013 flow 2)
+## 6. A schedule change that cancels bookings (flow 2)
 
 **6.1 The review page shows what will be cancelled**
 - **Given** 5.5
@@ -246,7 +242,7 @@ away")*
 - **Then** the review page shows "Cancelled: 2 lessons" and the card "2 lessons will be cancelled", listing Nora Rowe
   06:00 and Sky Brennan 06:30 on Wednesday 2026-12-23
 - **And** the button reads "Accept & email 2 families"
-*(source: ADR-013 d3c flow 2; Schedule Creater.md, "What the review page shows")*
+*(source: flow 2; Schedule Creater.md, "What the review page shows")*
 
 **6.2 Accepting saves and emails each family once**
 - **Given** 6.1
@@ -255,25 +251,22 @@ away")*
 - **And** Pat's mailbox and Sky's mailbox each receive one schedule-change email saying the lesson is cancelled, with
   a link to book a different time
 - **And** neither lesson is listed under the family's upcoming lessons on My Bookings any more
-*(source: ADR-013 d3c flow 2; Email templates Needed:, "Schedule change" and "Cancelation from Coach")*
+*(source: flow 2; Email templates Needed:, "Schedule change" and "Cancelation from Coach")*
 
 **6.3 A stalled save fails the test**
 - **Given** 6.2's save
 - **When** the save status hasn't reached "Saved", or either email hasn't arrived, within the test's time limit
 - **Then** the test fails. This is the change-data-capture stall the post-deploy check is there to catch.
-*(source: ADR-013 d3c, "The same tests double as the synthetic canary")*
+*(source: ADR-MASTER §19, "Checks on production")*
 
 ## 7. The post-deploy check
-
-*Called "the canary" in older docs (ADR-010, ADR-013, ADR-027 d7). Renamed 2026-12-20 (owner): it runs right after a
-release, and BladeBook doesn't do canary releases. "Canary" is kept for the Phase 2 scheduled check.*
 
 **7.1 Flow 6 after every approved production deploy**
 - **Given** an approved production deploy has finished
 - **When** the deploy job runs flow 6 against production as the post-deploy check's test coach and test family
 - **Then** a failure fails the deploy job, with the owner there to roll back
 - **And** it needs no second approval
-*(source: ADR-027, amended 2026-10-15; ADR-032)*
+*(source)*
 
 **7.2 Cross-tenant reads are refused**
 - **Given** the post-deploy check's test coach A, a second test coach B, and the test family
@@ -281,14 +274,14 @@ release, and BladeBook doesn't do canary releases. "Canary" is kept for the Phas
   isn't theirs
 - **Then** every attempt is refused
 - **And** any attempt that succeeds pages the owner
-*(source: Open-Pending, decided 2026-10-12; ADR-027 d7, ADR-021, ADR-022)*
+*(source: Open-Pending, decided 2026-10-12)*
 
 **7.3 Sign-ups never run against production**
 - **Given** a production run
 - **When** the post-deploy check runs
 - **Then** flows 1–4 are not run, and no account is created
 - **And** the post-deploy check books its lesson as a test family (flow 5's steps), then cancels it with flow 6
-*(source: ADR-027 d7, amended 2026-12-20: the post-deploy check uses standing test accounts, and books and cancels)*
+*(source: : the post-deploy check uses standing test accounts, and books and cancels)*
 
 **7.4 The seed resets the test data before the post-deploy check runs**
 - **Given** an approved production deploy whose new code has gone out, and the test accounts as the last run left
@@ -298,27 +291,26 @@ release, and BladeBook doesn't do canary releases. "Canary" is kept for the Phas
   with five skaters) and their links are as the seed defines them
 - **And** every test lesson left booked and unpaid is cancelled
 - **And** nothing was deleted, and it acted only as listed test accounts, through the APIs' real routes
-*(source: ADR-027, amended 2026-12-20)*
+*(source)*
 
 **7.5 A test account can't link with a real one**
 - **Given** a listed test family and an unlisted coach's code, or an unlisted family and a test coach's code
 - **When** the family tries to sign up with, or add, that coach
 - **Then** the server refuses it
 - **And** the test coach's profile carries `testData = true`, and no request can set or clear it
-*(source: ADR-027, amended 2026-12-20)*
+*(source)*
 
 ## 8. Rules that must always hold
 - Only flow 6 and section 7 run against production. Everything else refuses to start unless the target is dev and
-  dev was built from seed data (as the ZAP scan does). *(ADR-027 d7; ADR-028 d3)*
-- No real person's data, phone number or address is used. Phone numbers are in 555-01xx. *(ADR-028 d2)*
+  dev was built from seed data (as the ZAP scan does). **
+- No real person's data, phone number or address is used. Phone numbers are in 555-01xx. **
 - Test email is read only from the receiving bucket, never from the owner's own mailbox, and the test's access
-  reaches that bucket alone. The bucket deletes mail after 2 days. *(ADR-027, amended 2026-12-17)*
-- The test passwords are never committed. They come from GitHub secrets or Secrets Manager. *(ADR-027 d7; ADR-032)*
-- The flows also run before launch with dev's Web Application Firewall (WAF) in block mode. *(Open-Pending, "Turn on
-  dev's WAF in block mode and re-test"; ADR-019 d4a)*
+  reaches that bucket alone. The bucket deletes mail after 2 days. **
+- The test passwords are never committed. They come from GitHub secrets or Secrets Manager. **
+- The flows also run before launch with dev's Web Application Firewall (WAF) in block mode. *(Open-Pending, "Turn on dev's WAF in block mode and re-test")*
 
 ## Open questions
-1. ~~**How do the tests read the mailbox?**~~ **Settled 2026-12-17 by the owner (ADR-027, amended):** SES receives
+1. ~~**How do the tests read the mailbox?**~~ **Settled 2026-12-17 by the owner:** SES receives
    mail for a test-only domain and stores it in an S3 bucket, and the test polls the bucket for the newest message to
    the address it's waiting on. The test domain is `e2e.dev.bladebook.org` in dev, and a production subdomain for the
    post-deploy check, chosen when production's sending domain is (Batch 29). The emails really get delivered, and no mailbox
@@ -328,14 +320,13 @@ release, and BladeBook doesn't do canary releases. "Canary" is kept for the Phas
 2. **Dev runs as one chain (flows 1–6 building on each other), or flows 5–6 on the seed's accounts?** The chain keeps
    the counts exact (two lessons, two families). The seed's coaches already hold bookings, so a change to their
    schedules would cancel an unknown number of lessons. (New; proposed in this spec)
-3. ~~**What does the post-deploy check cancel?**~~ **Settled 2026-12-20 by the owner (ADR-027, amended):** a
+3. ~~**What does the post-deploy check cancel?**~~ **Settled 2026-12-20 by the owner:** a
    production seed script makes the test data and resets it on every deploy, and the post-deploy check books a lesson as a test
    family and then cancels it. Later the same day: three test coaches and three families (one adult skater; two guardians of
    minors, one with five skaters); the reset runs after the new code goes out, cancels test lessons left booked and
    unpaid, and never deletes (7.4). None left open.
 4. **Cleaning up after a dev run.** Each run creates four Cognito accounts, and the account stack is kept between dev
-   builds (ADR-027, revised 2026-11-17). Should they be deleted at the end of the run, or left for the next teardown?
-   (ADR-027 d5 and Open)
+   builds. Should they be deleted at the end of the run, or left for the next teardown?
 5. **The late-payment fee and the booking block at sign-up.** Step 3 is to ask about both (Late-Payment Fee.md d2;
    Prevent Booking.md d5). The built page doesn't yet. Once Batches 38 and 39 add them, 1.3–1.5 and 2.2 must answer
    them. (Implementation plan, Batches 38–39)

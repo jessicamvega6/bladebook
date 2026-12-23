@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * A closed year's saved figures and the corrections to closed years, in the coach's partition (Batch 26; ADR-030
+ * A closed year's saved figures and the corrections to closed years, in the coach's partition (Batch 26
  * decision 4 and ADR-MASTER section 12, amended 2026-11-16).
  *
  * <ul>

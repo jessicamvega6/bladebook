@@ -1,4 +1,4 @@
-// Dev's seed generator (ADR-028 decisions 2, 4 and 5; Batch 17b). Writes the one file dev's table is created from.
+// Dev's seed generator (Batch 17b). Writes the one file dev's table is created from.
 //
 // It runs the real application, not a copy of its rules: both APIs start in the local profile against a fresh table on
 // DynamoDB Local, and the seed's coaches and families sign up, post schedules, link, get approved and book through the
@@ -113,7 +113,7 @@ async function waitFor(url: string): Promise<void> {
 }
 
 type Json = Record<string, any>;
-/** A sign-in's ID token and its access token: the APIs check the session with the second (ADR-023, amended 2026-11-25). */
+/** A sign-in's ID token and its access token: the APIs check the session with the second. */
 type Tokens = { id: string; access: string };
 
 async function call(base: string, token: Tokens, method: string, path: string, body?: unknown): Promise<Json> {
@@ -189,7 +189,7 @@ async function book(f: Family, fam: { token: Tokens; me: Json }): Promise<number
 // ------------------------------------------------------------------------------------------------------- import file
 
 interface Manifest {
-  /** Items in the file. The build compares the import's own count with this (ADR-028 decision 5). */
+  /** Items in the file. The build compares the import's own count with this. */
   itemCount: number;
   sha256: string;
   generatedAt: string;
@@ -198,7 +198,7 @@ interface Manifest {
 
 function exportTable(): { gz: Buffer; manifest: Manifest } {
   const items = JSON.parse(local('dynamodb', 'scan', '--table-name', TABLE)).Items as Json[];
-  // A scan can't return a key twice, but the import would keep one silently if it did (decision 5), so check anyway.
+  // A scan can't return a key twice, but the import would keep one silently if it did, so check anyway.
   const keys = new Set<string>();
   for (const it of items) {
     const k = `${it.PK.S}\u0000${it.SK.S}`;

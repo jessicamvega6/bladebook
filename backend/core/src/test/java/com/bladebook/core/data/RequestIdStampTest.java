@@ -25,7 +25,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The correlation ID on every item written (ADR-010 d8, Batch 32b). */
+/** The correlation ID on every item written (Batch 32b). */
 class RequestIdStampTest {
 
     private static final Map<String, AttributeValue> KEY = Map.of("PK", text("COACH#c1"), "SK", text("PROFILE"));

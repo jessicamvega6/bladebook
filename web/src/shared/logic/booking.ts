@@ -38,7 +38,7 @@ export const samePick = (pick: Pick, coachId: string, date: string, startTime: s
 export const sortPicks = (picks: Pick[]) =>
   [...picks].sort((left, right) => (left.date + left.startTime).localeCompare(right.date + right.startTime));
 
-/** Picks grouped by coach, in first-picked order of coaches; each family pays each coach on their own (ADR-025 d7). */
+/** Picks grouped by coach, in first-picked order of coaches; each family pays each coach on their own. */
 export function byCoach(picks: Pick[]): Array<{ coachId: string; coachFirstName: string; picks: Pick[] }> {
   const out: Array<{ coachId: string; coachFirstName: string; picks: Pick[] }> = [];
   for (const pick of sortPicks(picks)) {
@@ -77,7 +77,7 @@ export function blockRuns<T extends { blockSeq: number; startTime: string; endTi
   return runs;
 }
 
-/** A new idempotency key for each request; the same key goes with a retry (ADR-006 d4b). */
+/** A new idempotency key for each request; the same key goes with a retry. */
 export function newKey(): string {
   return crypto.randomUUID();
 }
@@ -123,15 +123,15 @@ export interface Clash { date: string; a: { coachFirstName: string; startTime: s
 const minutes = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 
 /**
- * Any overlap in time clashes; lessons that only touch (one ends at 8:00, the next starts at 8:00) don't (ADR-025 b).
- * Each coach's local times compare as they are: MVP coaches share one rink (ADR-025 d5, amended 2026-11-30).
+ * Any overlap in time clashes; lessons that only touch (one ends at 8:00, the next starts at 8:00) don't.
+ * Each coach's local times compare as they are: MVP coaches share one rink.
  */
 export const overlaps = (aStart: string, aLen: number, bStart: string, bLen: number) =>
   minutes(aStart) < minutes(bStart) + bLen && minutes(bStart) < minutes(aStart) + aLen;
 
 /**
  * The skater's lesson, or else a pick, with a coach other than {@code coachId} that this time overlaps, or null.
- * A warning, never a refusal (ADR-025 d5).
+ * A warning, never a refusal.
  */
 export function clashWith(coachId: string, date: string, startTime: string, durationMinutes: number,
   lessons: Held[], picks: Pick[]): ClashHit | null {

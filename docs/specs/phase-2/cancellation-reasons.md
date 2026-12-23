@@ -1,11 +1,10 @@
 # Spec: Cancellation reasons (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-009 decision 9 and Revisit if; ADR-MASTER §10 ("By the coach"), §13, §24;
-`docs/architecture.md` §10 Phase 2+; `FeatureDecriptions/cancelation.md` ("Coach cancelation", "Phase 2:
-Make different types of emails for cancelation"); `FeatureDecriptions/Email templates Needed:`
-("Cancelation from Coach", "Phase 2: Cancellation reasons"); `FeatureDecriptions/C_Coach Time Off.md`;
-`FeatureDecriptions/C_Coach Email Templates.md`
+**Sources:** ADR-MASTER §10 ("By the coach"), §13; `docs/architecture.md` §10 Phase 2+;
+`FeatureDecriptions/cancelation.md` ("Coach cancelation", "Phase 2: Make different types of emails for
+cancelation"); `FeatureDecriptions/Email templates Needed:` ("Cancelation from Coach", "Phase 2: Cancellation
+reasons"); `FeatureDecriptions/C_Coach Time Off.md`; `FeatureDecriptions/C_Coach Email Templates.md`
 **Depends on:** Minimum Viable Product (MVP) coach cancellation (one lesson, a day, or the rest of the week, from the week view or
 the rinkside page) and its "Lesson cancelled by you" email
 **Out of scope:** time off and special schedules (schedule changes, with their own email); a family's
@@ -31,7 +30,7 @@ records what is fixed and lists the rest.
 - **Then** before the cancellation is accepted she can choose its reason from a list that includes sick,
   emergency and vacation (where on screen the choice sits is open, question 5)
 *(source: `FeatureDecriptions/cancelation.md`, "Phase 2: Make different types of emails for cancelation … and
-allow the coach to select type of cancelation"; ADR-MASTER §24)*
+allow the coach to select type of cancelation"; `FeatureDecriptions/Email templates Needed:`)*
 
 **1.2 The family gets the version of the email for that reason**
 - **Given** Coach Dana chose "sick" for Monday 2027-01-11
@@ -40,13 +39,12 @@ allow the coach to select type of cancelation"; ADR-MASTER §24)*
 - **And** the Chen family gets one email, the "sick" version of "Cancelled by the coach", listing the
   cancelled lesson with a link to book another time
 *(source: `FeatureDecriptions/Email templates Needed:`, "Phase 2: Cancellation reasons — separate 'Cancelled by
-the coach' versions the coach picks from: sick, emergency or vacation"; ADR-009 d9; `FeatureDecriptions/
+the coach' versions the coach picks from: sick, emergency or vacation"; `FeatureDecriptions/
 cancelation.md`, "The cancellation email")*
 
 ## 2. Rules that must always hold
 - Whatever reason is picked, each family still gets one email per cancellation, listing all its cancelled
-  lessons, never one per lesson. *(ADR-006 d6; `FeatureDecriptions/Email templates Needed:`, "Cancelation
-  from Coach")*
+  lessons, never one per lesson. *(`FeatureDecriptions/Email templates Needed:`, "Cancelation from Coach")*
 - The email says the lesson is cancelled and links to the open times; it suggests no specific time and
   moves nothing. *(`FeatureDecriptions/cancelation.md`, "The cancellation email")*
 - A coach cancellation is never charged to the family, whatever the reason. *(ADR-MASTER §10, "General")*
@@ -58,7 +56,7 @@ cancelation.md`, "The cancellation email")*
    plain "no reason given" choice, and is one the default?
 2. **Is a reason required?** Can the coach cancel without picking one, and which email goes then?
 3. **Free text.** May the coach add their own words? If so it must be HTML-escaped (ADR-MASTER §13) and
-   can never reach a text message (ADR-007 d4).
+   can never reach a text message.
 4. **Where the reason is stored**: on the `CHANGEBATCH#` header (one reason per cancelling action) or on
    each `CANCELLED#` line, and its name and values. It would also feed the Phase 2 cancellation history.
 5. **Which surfaces offer it**: the week view's one lesson, "Cancel day" and "Cancel rest of week"; the
@@ -69,8 +67,8 @@ cancelation.md`, "The cancellation email")*
    coach cancellation, and does a time-off save get reason-specific wording?
 7. **Each version's wording**, and what differs between them (an apology, a promise of make-up times?).
 8. **The text-message version.** The Phase 2 cancellation digest says "were cancelled by your coach". Does
-   the reason change it? It must stay a pointer of at most 160 characters (ADR-007).
-9. **Whether to build it now.** ADR-009's Revisit if names the trigger: "coaches begin cancelling frequently
+   the reason change it? It must stay a pointer of at most 160 characters.
+9. **Whether to build it now.** The named trigger is: "coaches begin cancelling frequently
    enough that clients complain".
 10. **The email templates page.** Are the reason versions previewed there as separate entries under "Lesson
     cancelled by you"?

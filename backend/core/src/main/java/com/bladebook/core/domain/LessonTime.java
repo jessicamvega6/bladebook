@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * One bookable time, {@code COACH#<coachId> / LESSON#<date>#<startTime>} (ADR-031 decision 1). The date
+ * One bookable time, {@code COACH#<coachId> / LESSON#<date>#<startTime>}. The date
  * and start are the coach's local ones; {@code startsAtUtc} is the moment it starts. Batch 2 writes only
  * {@code OPEN} times; booking (Batch 4) and holding (Batch 5) come later.
  */
@@ -31,7 +31,7 @@ public record LessonTime(LocalDate lessonDate, LocalTime startTime, Instant star
     }
 
     /**
-     * A skater's share of this price (ADR-031 decision 7), from the lesson time's own {@code shareCount} and {@code joinOrder},
+     * A skater's share of this price, from the lesson time's own {@code shareCount} and {@code joinOrder},
      * as the family's pages work it out. A lesson time from before Batch 11 has no {@code shareCount}; then the booked seats,
      * in the order they joined, stand in for it.
      */
@@ -58,7 +58,7 @@ public record LessonTime(LocalDate lessonDate, LocalTime startTime, Instant star
     }
 
     /**
-     * Seat capacity (ADR-031 decisions 2 and 4): a time takes a new seat only while it's {@code OPEN}, hasn't
+     * Seat capacity: a time takes a new seat only while it's {@code OPEN}, hasn't
      * started, and has a place left. The booking transaction's condition is the same rule, and is the authority.
      */
     public boolean canTakeSeat(Instant now) {

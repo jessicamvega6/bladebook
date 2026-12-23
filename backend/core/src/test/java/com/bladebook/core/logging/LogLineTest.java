@@ -12,7 +12,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** One JSON log format for every function (ADR-010 d8, ADR-MASTER section 19, Batch 32b). */
+/** One JSON log format for every function (ADR-MASTER section 19, Batch 32b). */
 class LogLineTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();

@@ -212,8 +212,8 @@ function WaiveDialog({ r, onClose, onWaive }: { r: PaymentRowDto; onClose: () =>
 }
 
 /**
- * A payment that counted in a closed year: its year stays as it closed, and the undo comes off this year, in this month
- * (ADR-030 decision 4, amended 2026-11-16). Asks first (owner, 2026-11-16).
+ * A payment that counted in a closed year: its year stays as it closed, and the undo comes off this year, in this month.
+ * Asks first (owner, 2026-11-16).
  */
 function UndoClosedDialog({ r, thisYear, onClose, onUndo }: { r: PaymentRowDto; thisYear: number; onClose: () => void; onUndo: () => void }) {
   const id = useId();

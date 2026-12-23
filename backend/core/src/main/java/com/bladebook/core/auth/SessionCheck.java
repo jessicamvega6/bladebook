@@ -4,7 +4,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Whether a signed-in request's session is still live (ADR-023, amended 2026-11-25). Cognito can't say whether an ID
+ * Whether a signed-in request's session is still live. Cognito can't say whether an ID
  * token has been revoked, only an access token, so the websites send the access token beside the ID token (in
  * {@link #HEADER}) and each API runs this after its ID-token rules:
  * <ul>

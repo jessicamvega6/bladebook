@@ -21,7 +21,7 @@ Write what you see beside each step, and copy the results into `AI/batch-logs/ba
    it. Open the page with signal: it asks you to log in. After log-in, Today shows **Saved for use without signal**
    again.
 6. **Cleared, then no signal.** Delete the website data again, turn on Airplane Mode, and open the page. Expected:
-   Safari can't open it at all (ADR-014's amendment of 2026-10-13). That's why the banner says to open it with signal
+   Safari can't open it at all (of 2026-10-13). That's why the banner says to open it with signal
    before leaving for the rink.
 
 ## At the rink

@@ -1,5 +1,5 @@
 /**
- * Batch 33: one account on both websites (FeatureDecriptions/Coach Who Is Also a Parent.md; ADR-023 d10, amended
+ * Batch 33: one account on both websites (FeatureDecriptions/Coach Who Is Also a Parent.md
  * 2026-11-30; designs: client/screens-other-side, coach/screens-other-side). Someone logs in on the website their account
  * isn't for yet; its API answers 403 and, instead of logging them out, the website asks whether they're also signing up
  * on this side.

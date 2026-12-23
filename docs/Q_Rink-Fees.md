@@ -4,9 +4,8 @@
 **Purpose:** Every open question about how BladeBook calculates what a coach pays the rink. Kept
 apart from `Items to ask Kim About.md` and `Open-Pending.md` because it is complex enough to
 need its own session. Part A is for Kim; Part B is for the owner. Record answers here first, then
-carry the decisions into `FeatureDecriptions/Coach Financial Page.md` and Architecture
-Decision Record (ADR) 030, `docs/adr/ADR-030-financial-page-gross-and-rink-fees.md`, as
-amendments to its decision 8.
+carry the decisions into `FeatureDecriptions/Coach Financial Page.md` and the financial-page
+section of the decision record, `docs/adr/ADR-MASTER.md` §12.
 
 ---
 

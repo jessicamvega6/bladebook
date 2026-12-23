@@ -14,12 +14,12 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The skater's registration number, checked for shape only (ADR-029 decision 4, amended 2026-11-06). */
+/** The skater's registration number, checked for shape only. */
 class RegistrationNumbersTest {
 
     private static final RegistrationNumbers NO_SEASON_CHECK = RegistrationNumbers.withoutSeasonCheck();
 
-    /** registration-number-cases.json at the repository root, shared with the web's tests (ADR-013 d3b). */
+    /** registration-number-cases.json at the repository root, shared with the web's tests. */
     @TestFactory
     List<DynamicTest> sharedCases() {
         List<DynamicTest> tests = new ArrayList<>();

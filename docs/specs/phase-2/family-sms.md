@@ -1,21 +1,18 @@
 # Spec: Text messages to families (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-007 (decisions 1–9, amendments 2026-09-30 and 2026-10-12, Open); ADR-006 decision 5
-(notification state) and decision 6; ADR-009 decision 9 and Note 2026-10-12; ADR-020 decision 6 and
-Note 2026-10-12; ADR-026 decision 5 and Note 2026-10-12; ADR-002 decision 4; ADR-MASTER §3, §13, §24;
-`docs/architecture.md` §9 ("SMS is one segment") and §10 Phase 2+;
-`FeatureDecriptions/SMS Messages.md`; `FeatureDecriptions/Client Sign Up` (step 2, "Text me reminders
-too"); `FeatureDecriptions/ClientProfileView`; `FeatureDecriptions/cancelation.md` ("The cancellation
-email"); `FeatureDecriptions/Re-pricing Booked Lessons.md` ("What the family is told");
-`FeatureDecriptions/Email templates Needed:`; `docs/Open-Pending.md` §7
+**Sources:** ADR-MASTER §3, §13; `docs/architecture.md` §9 ("SMS is one segment") and §10 Phase 2+;
+`FeatureDecriptions/SMS Messages.md`; `FeatureDecriptions/Client Sign Up` (step 2, "Text me reminders too");
+`FeatureDecriptions/ClientProfileView`; `FeatureDecriptions/cancelation.md` ("The cancellation email");
+`FeatureDecriptions/Re-pricing Booked Lessons.md` ("What the family is told"); `FeatureDecriptions/Email
+templates Needed:`; `docs/Open-Pending.md` §7
 **Depends on:** Minimum Viable Product (MVP) emails to families (day-of reminder, payment reminder, cancellation and
 re-price email, shared-lesson invitation); the MVP coach late-cancellation text, which already
 builds the 160-character check, the GSM-7 (Global System for Mobile Communications 7-bit alphabet)
 rules, the opt-out check and the opt-in confirmation path; 10-digit long code (10DLC) registration
 of the sending number
 **Out of scope:** the coach's own late-cancellation text (MVP, `smsCancellationAlerts`); alert texts to
-the owner (ADR-010); the consent-link roster join's warning text (Phase 2, `FeatureDecriptions/Schedule
+the owner; the consent-link roster join's warning text (Phase 2, `FeatureDecriptions/Schedule
 lesson split`); real delivery confirmation (see `delivery-confirmation.md`)
 
 ## Summary
@@ -45,7 +42,7 @@ wording.
 - **When** Grace ticks "Text me reminders too" and selects "Create account"
 - **Then** `smsOptIn = true` is stored on `CLIENT#<sub>/PROFILE`, beside `clientPhone`
 - **And** the flag is copied to each of the family's `STUDENT#` records with every coach
-*(source: ADR-007 d8a; ADR-002 d4; `FeatureDecriptions/Client Sign Up`, step 2; architecture.md §5 data model)*
+*(source: `FeatureDecriptions/Client Sign Up`, step 2; architecture.md §5 data model)*
 
 **1.2 Turning texts on sends one opt-in confirmation to the phone**
 - **Given** the Chen family's `smsOptIn` is false
@@ -55,14 +52,14 @@ wording.
 - **And** it states who is sending, how often, that message and data rates may apply, and to reply
   HELP for help or STOP to cancel, with the terms and privacy links
 - **And** it may run to two segments, at most 306 GSM-7 characters
-*(source: ADR-007 d8; `FeatureDecriptions/SMS Messages.md`, "Opt-in confirmation")*
+*(source: `FeatureDecriptions/SMS Messages.md`, "Opt-in confirmation")*
 
 **1.3 A family with two skaters gets one confirmation, not two**
 - **Given** the Chen family has two skaters, Mia and Leo
 - **When** Grace turns texts on
 - **Then** exactly one opt-in confirmation is sent to (205) 555-0196
 - **And** nothing is chosen per skater: texts about both Mia and Leo go to that phone
-*(source: ADR-007 d8, d8a)*
+*(source)*
 
 **1.4 Turning texts on from the profile**
 - **Given** Grace signed up without ticking the box, so `smsOptIn` is false
@@ -70,7 +67,7 @@ wording.
 - **Then** `smsOptIn = true` is stored on `CLIENT#<sub>/PROFILE` and copied to every coach's `STUDENT#`
   records for her skaters
 - **And** the opt-in confirmation of 1.2 is sent
-*(source: `FeatureDecriptions/ClientProfileView`; ADR-007 d8, d8a; ADR-MASTER §5, "Skaters and coaches")*
+*(source: `FeatureDecriptions/ClientProfileView`; ADR-MASTER §5, "Skaters and coaches")*
 
 ## 2. Which texts are sent
 
@@ -82,7 +79,7 @@ wording.
 - **And** a text is sent to (205) 555-0196 following the template
   `<coach> via BladeBook: <student> has a lesson today at <time>.` with coach "Dana Whitfield",
   student "Mia" and the lesson's 4:00 PM start
-*(source: `FeatureDecriptions/SMS Messages.md`, "Texts to families"; ADR-007 d6; architecture.md §6.2)*
+*(source: `FeatureDecriptions/SMS Messages.md`, "Texts to families"; architecture.md §6.2)*
 
 **2.2 Payment reminder text states the amount and points to the email**
 - **Given** the Chen family has texts on
@@ -92,7 +89,7 @@ wording.
 - **And** a text is sent following `<coach> via BladeBook: $<amount> due for <student>'s lesson on
   <date>. See email to pay.` with amount 50, student "Mia" and the lesson date
 - **And** the text does not contain the coach's `paymentInstructions`
-*(source: ADR-007 Status, d4, d6; `FeatureDecriptions/SMS Messages.md`, "Texts to families")*
+*(source: `FeatureDecriptions/SMS Messages.md`, "Texts to families")*
 
 **2.3 Payment reminder text for a shared lesson states the skater's share**
 - **Given** Mia and Zoe share a $50.00 lesson, `shareCount = 2`
@@ -112,23 +109,22 @@ amount is the skater's share"; ADR-MASTER §8, "Price shares")*
 - **And** one text following `<coach> via BladeBook: <n> of your lessons <from>-<to> were cancelled
   by your coach. See email.` with n = 3, from = Wednesday 2027-01-13 and to = Saturday 2027-01-16
 - **And** the text lists no lessons
-*(source: ADR-006 d6; `FeatureDecriptions/cancelation.md`, "The cancellation email"; `FeatureDecriptions/SMS
+*(source: `FeatureDecriptions/cancelation.md`, "The cancellation email"; `FeatureDecriptions/SMS
 Messages.md`, "Texts to families"; ADR-MASTER §13, "Routing by actor")*
 
 **2.5 A schedule change that cancels lessons sends the digest too**
 - **Given** the Chen family has texts on
 - **When** a schedule save by Coach Dana cancels two of Mia's lessons (`cancelledBy = SCHEDULE_CHANGE`)
 - **Then** the family gets one schedule-change email and one text pointing to it
-*(source: ADR-009 Note 2026-10-12 — "The SMS forms of the client-directed rows (`COACH`,
-`SCHEDULE_CHANGE`) wait for Phase 2"; ADR-006 d6)*
+*(source: Note 2026-10-12 — "The SMS forms of the client-directed rows (`COACH`,
+`SCHEDULE_CHANGE`) wait for Phase 2")*
 
 **2.6 A price change sends a text pointing to the email**
 - **Given** the Okafor family has texts on
 - **When** a schedule save re-prices Zoe's three upcoming lessons from $60 to $50
 - **Then** the family gets one email framed as good news and one text that points to it
 - **And** the text holds no lesson list and no free text
-*(source: `FeatureDecriptions/Re-pricing Booked Lessons.md`, "What the family is told"; ADR-020 d6;
-`FeatureDecriptions/SMS Messages.md`, "Price changes". The wording is open.)*
+*(source: `FeatureDecriptions/Re-pricing Booked Lessons.md`, "What the family is told"; `FeatureDecriptions/SMS Messages.md`, "Price changes". The wording is open.)*
 
 **2.7 A shared-lesson invitation sends a text pointing to the email**
 - **Given** the Okafor family has texts on
@@ -136,14 +132,14 @@ Messages.md`, "Texts to families"; ADR-MASTER §13, "Routing by actor")*
 - **When** Grace's booking is saved with Zoe's invited seat (`INVITED`)
 - **Then** `consumer-invite` emails the Okafor family the invitation
 - **And** sends a text to their phone pointing to that email
-*(source: ADR-026 d5 step 2 and Note 2026-10-12; ADR-MASTER §24. The wording is open.)*
+*(source: step 2 and Note 2026-10-12; `FeatureDecriptions/SMS Messages.md`. The wording is open.)*
 
 **2.8 A family with texts off gets email only**
 - **Given** the Chen family's `smsOptIn` is false
 - **When** any of the events in 2.1–2.7 happens for Mia
 - **Then** the email is sent and no text is sent
 - **And** the notification lines record `channels = [EMAIL]`
-*(source: ADR-007 d3; ADR-006 d5; architecture.md §9)*
+*(source: architecture.md §9)*
 
 ## 3. What every text must be
 
@@ -152,26 +148,26 @@ Messages.md`, "Texts to families"; ADR-MASTER §13, "Routing by actor")*
 - **When** the sender checks it before `sns:Publish`
 - **Then** the text is not published
 - **And** the email for the same event is still sent
-*(source: ADR-007 d1, d2, d3)*
+*(source)*
 
 **3.2 Characters outside GSM-7 are transliterated before counting**
 - **Given** a skater whose display name is "Zoë" and a template typed with a typographic apostrophe `’`
 - **When** the text is built
 - **Then** it is sent as "Zoe" and `'`, so the message stays in GSM-7 with a 160-character limit
 - **And** each of `[ ] { } \ ~ ^ |` and `€` counts as two characters
-*(source: ADR-007 d2)*
+*(source)*
 
 **3.3 A long coach name is shortened**
 - **Given** a coach whose first and last name together are 26 characters
 - **When** any family text is built
 - **Then** the name in the prefix is cut to its 20-character budget, ending with a single `.`
-*(source: ADR-007 d5, d5a)*
+*(source)*
 
 **3.4 A long skater name never pushes a text into a second segment**
 - **Given** a skater named "Christopher-Alexander"
 - **When** a payment reminder text with a three-figure amount is built
 - **Then** the text is at most 160 characters (worst case 115 with a 20-character coach name)
-*(source: ADR-007 d5, d6)*
+*(source)*
 
 **3.5 A number that texted STOP is not sent to**
 - **Given** the Chen family has `smsOptIn = true`
@@ -182,48 +178,47 @@ Messages.md`, "Texts to families"; ADR-MASTER §13, "Routing by actor")*
 - **And** the family's `CANCELLED#` line records `notificationStatus = SUPPRESSED`, not `FAILED`
 - **And** `smsOptIn` is set to false on `CLIENT#<sub>/PROFILE` and copied to the family's `STUDENT#`
   records
-*(source: ADR-007 d9; ADR-006 d5)*
+*(source)*
 
 **3.6 Both channels are recorded on the notification line**
 - **Given** the Chen family has texts on and the number is not opted out
 - **When** the notifier sends a cancellation email and text that SES and SNS both accept
 - **Then** the family's `CANCELLED#` lines record `notificationStatus = SENT`, `notifiedAt` and
   `channels = [EMAIL, SMS]`
-*(source: ADR-006 d5; ADR-MASTER §13, "Notification state")*
+*(source: ADR-MASTER §13, "Notification state")*
 
 ## 4. Rules that must always hold
-- Every family always gets the email; a text is never the only place information exists. *(ADR-007 d3)*
+- Every family always gets the email; a text is never the only place information exists. **
 - Every text except the opt-in confirmation is exactly one segment of at most 160 GSM-7 characters,
-  checked in code before `sns:Publish`. *(ADR-007 d1, d2)*
+  checked in code before `sns:Publish`. **
 - No user-authored free text appears in a text, `paymentInstructions` above all. Names are budgeted
-  fields. *(ADR-007 d4, d5)*
+  fields. **
 - Every family text opens with `<Coach name> via BladeBook:`, the coach's first and last name, at most
-  20 characters, transliterated to GSM-7. *(ADR-007 d5a)*
+  20 characters, transliterated to GSM-7. **
 - Consent belongs to the phone number: `smsOptIn` lives on the family profile and is copied to each
-  coach's `STUDENT#` records; nothing is chosen per skater. *(ADR-007 d8a)*
-- One cancellation text per family per batch, never one per lesson. *(ADR-006 d6)*
-- One length-and-encoding unit test per template at worst-case field values. *(ADR-007 d7)*
+  coach's `STUDENT#` records; nothing is chosen per skater. **
+- One cancellation text per family per batch, never one per lesson. **
+- One length-and-encoding unit test per template at worst-case field values. **
 - The opt-out list is checked before every publish; a suppressed send is `SUPPRESSED`, distinct from
-  `FAILED`. *(ADR-007 d9)*
+  `FAILED`. **
 
 ## Open questions
 1. **Wording of the price-change texts** (increase, decrease, and a batch mixing re-pricing with
-   cancellations) and of the shared-lesson invitation text. Tracked: ADR-007 Open;
+   cancellations) and of the shared-lesson invitation text. Tracked:
    `FeatureDecriptions/Re-pricing Booked Lessons.md`, "Open questions"; Open-Pending §7.
 2. **Which other shared-lesson emails get a text** (joined, declined, withdrawn, "no longer
-   available", "the other skater can't make it — keep or cancel", cancelled with no answer). Only the
-   invitation is named (ADR-026 d5). The digest's wording "were cancelled by your coach" doesn't fit a
-   `NO_ANSWER` batch.
+   available", "now private: keep or cancel" (`share-other-cant-make-it`)). Only the
+   invitation is named.
 3. **Day-of text after G-37.** The day-of email is now one per family per coach per day
    (ADR-MASTER §13), but the text template names one skater and one time. Is a family with Mia at
    4:00 PM and Leo at 5:00 PM sent one text or two, and what does a combined text say? (The day-of
    template also predates G-37: `docs/architecture.md` §9 still says "Reminders are per lesson".)
 4. **Date and time format inside a text** (`<date>`, `<from>-<to>`, `<time>`), and each field's
-   character budget. ADR-007 d5 requires budgets; none is written for these fields.
+   character budget. Every variable field needs a budget (`docs/architecture.md` §9); none is written for these fields.
 5. **Who sends the opt-in confirmation**: no function is named. Open-Pending §1 ("Who sends the SMS
    opt-in confirmation?"); ADR-MASTER §25.
-6. **Re-opt-in and a changed phone number.** ADR-007 d8 sends the confirmation on every false → true
-   change, while its Consequences call it "sent once per client for the life of the account". Does
+6. **Re-opt-in and a changed phone number.** The confirmation is sent on every false → true
+   change, but it is also described as "sent once per client for the life of the account". Does
    turning texts off and on again, or changing `clientPhone` while texts are on, send a new
    confirmation or need a new opt-in?
 7. **The box's starting state.** The coach's text box starts unticked because "carriers do not accept
@@ -232,11 +227,11 @@ Messages.md`, "Texts to families"; ADR-MASTER §13, "Routing by actor")*
 8. **The SMS terms under the box** say texts arrive "the morning of a lesson and when a lesson is
    cancelled", but payment, invitation and price-change texts are sent too. Reword?
 9. **Does the carrier accept a single confirmation**, or is periodic re-disclosure needed? Answered by
-   10DLC campaign vetting. ADR-007 Open; Open-Pending §7.
+   10DLC campaign vetting. Open-Pending §7.
 10. **`START`/`UNSTOP` asymmetry**: a family that texts START is re-subscribed at the carrier while
-    `smsOptIn` stays false. Explain it in the UI? ADR-007 Open; Open-Pending §7.
+    `smsOptIn` stays false. Explain it in the UI? Open-Pending §7.
 11. **A family with texts on whose email bounces** gets only pointers to an email they can't read.
-    ADR-007 Open; Open-Pending §7.
+    Open-Pending §7.
 12. **Email switches and texts.** On the Phase 2 email templates page the coach can switch off the
     day-of and payment reminder emails (`FeatureDecriptions/C_Coach Email Templates.md`). Does that
     also stop the matching text?

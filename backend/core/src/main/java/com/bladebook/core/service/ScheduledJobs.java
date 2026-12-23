@@ -181,8 +181,8 @@ public final class ScheduledJobs {
     // --------------------------------------------------------- sched-unpaid-reminder
 
     /**
-     * Monday morning: one email per coach listing every lesson still unpaid from more than the threshold ago (7 days;
-     * ADR-018, amended 2026-11-12), each at its share, a no-show labelled, and "attendance not recorded" where nothing was
+     * Monday morning: one email per coach listing every lesson still unpaid from more than the threshold ago (7 days),
+     * each at its share, a no-show labelled, and "attendance not recorded" where nothing was
      * recorded. A lesson is listed every Monday until it is paid or waived; each listed seat is stamped
      * {@code settleReminderSentOn} with this Monday, so a re-run for the same Monday doesn't list it twice. No threshold set
      * means nothing is sent. A coach's email not accepted fails the run after the others, as {@link #dayOf}.

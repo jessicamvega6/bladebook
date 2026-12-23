@@ -5,7 +5,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
 
-/** No token needed (ADR-023 d7, amended 2026-10-24). Says nothing about the system beyond "up". */
+/** No token needed. Says nothing about the system beyond "up". */
 @RestController
 public class HealthController {
 

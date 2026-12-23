@@ -1,12 +1,13 @@
 ---
 name: diagram-sync
-description: Sync every BladeBook diagram with the current design — the Mermaid diagrams in architecture.md and the ADRs, the rendered architecture-diagrams page, the C4 map, and the student-erasure SVG pages. Finds stale boxes, arrows, attributes and participants, cross-diagram disagreements, flows no diagram shows yet, and diagrams that fail to render; shows each proposed change as a before/after picture in a private review artifact; applies only what the owner approves; then rebuilds and republishes. Use whenever the owner runs /diagram-sync, asks whether the diagrams are current, "update the diagrams", "is the C4 map right?", or after an ADR or decision changes something a diagram shows. doc-audit hands all diagram work to this skill.
+description: Sync every BladeBook diagram with the current design — the Mermaid diagrams in architecture.md, the rendered architecture-diagrams page, and the C4 map. Finds stale boxes, arrows, attributes and participants, cross-diagram disagreements, flows no diagram shows yet, and diagrams that fail to render; shows each proposed change as a before/after picture in a private review artifact; applies only what the owner approves; then rebuilds and republishes. Use whenever the owner runs /diagram-sync, asks whether the diagrams are current, "update the diagrams", "is the C4 map right?", or after a decision changes something a diagram shows. doc-audit hands all diagram work to this skill.
 ---
 
 # diagram-sync
 
-BladeBook's diagrams restate decisions that live in prose: the ADRs in `docs/adr/` and the text
-of `docs/architecture.md`. When a decision changes, the prose usually gets updated and the
+BladeBook's diagrams restate decisions that live in prose: `docs/adr/ADR-MASTER.md` and the text
+of `docs/architecture.md`. The individual ADRs are retired to `docs/adr/retired/` (owner,
+2026-12-21): frozen, never synced, and diagrams don't cite them. When a decision changes, the prose usually gets updated and the
 diagrams don't. This skill finds those gaps and fixes them **only with the owner's explicit
 approval, given after seeing each change as a picture**.
 
@@ -20,18 +21,19 @@ names. Never commit; the owner commits, or asks for a commit, themselves.
 
 | # | Diagram | Source | Kind | Checked against |
 |---|---------|--------|------|-----------------|
-| D1 | System diagrams | `docs/architecture.md` Mermaid `flowchart` blocks: §3 (overview), §3.1 (the event consumers, one by one), §7 *Lower environments* (production and dev accounts) | hand-written | ADRs, §3 and §7 text, event catalog |
-| D2 | Data model (§4) | `docs/architecture.md` Mermaid `erDiagram` | hand-written | §4/§5 text, ADR item types and attributes |
-| D3 | Sequence diagrams | `docs/architecture.md` Mermaid `sequenceDiagram` blocks (§6.1–§6.11 plus two in §7, 14 today) | hand-written | the ADR that defines each flow, event catalog |
-| D4 | ADR diagrams | Mermaid blocks inside `docs/adr/*.md` (today: one in ADR-006, two in ADR-031) | hand-written | later ADRs that amend that ADR |
-| D5 | Rendered diagrams page | `design/architecture-diagrams.html` | **generated** by `python3 design/render-diagrams.py` from D1–D3 — never edit by hand | its source |
+| D1 | System diagrams | `docs/architecture.md` Mermaid `flowchart` blocks: §3 (overview), §3.1 (the event consumers, one by one), §7 *Lower environments* (production and dev accounts) | hand-written | ADR-MASTER, §3 and §7 text, event catalog |
+| D2 | Data model (§4) | `docs/architecture.md` Mermaid `erDiagram` | hand-written | §4/§5 text, ADR-MASTER item types and attributes |
+| D3 | Sequence diagrams | `docs/architecture.md` Mermaid `sequenceDiagram` blocks (§6.1–§6.11 plus two in §7, 14 today) | hand-written | the ADR-MASTER section that defines each flow, event catalog |
+| D4 | *(retired)* | The Mermaid blocks inside `docs/adr/retired/*.md` are frozen with their ADRs: not checked or edited | — | — |
+| D5 | Rendered diagrams page | `design/architecture-diagrams/` — `index.html` plus one `diagrams/<slug>.mmd` per diagram | **generated** by `python3 design/render-diagrams.py` from D1–D3 — never edit by hand | its source |
 | D6 | C4 map | `design/c4-map.html` — data in the `Q`, `E`, `FOUNDATION`, `SETTLED`, `VIEWS` objects | hand-written; published | see *C4 map checks* below |
-| D7 | Student-erasure options | `docs/deletion/erasure-by-token.html`, `docs/deletion/erasure-by-constant.html` (inline SVG) | hand-written | `architecture.md` §7 and any ADR on student deletion |
 
 Published artifacts kept in sync:
 - **C4 Map** — https://Codex.ai/artifact/NwTPtAWeFF63c4k4obdMhq (from D6)
-- **Architecture Diagrams** — https://Codex.ai/artifact/JVjHRjxzQb7ZumNqbVLqR3 (from D5;
-  publish `design/architecture-diagrams.html` to this URL after every rebuild)
+- **Architecture Diagrams** — https://Codex.ai/artifact/9s3V4gvWU9DSQ6cFMZUC6N (from D5, since
+  2026-11-30; it replaced the single-page one at JVjHRjxzQb7ZumNqbVLqR3, which was too large to
+  republish). After a rebuild, republish `design/architecture-diagrams/index.html` and only the
+  `.mmd` files the script reports as changed or new.
 - **Diagram Sync Review** — https://Codex.ai/artifact/BkDrY7iXT3JkD4GnQWDX2A — the private
   review page this skill republishes each run (replace its contents; its images go up as
   supporting files under `img/`)
@@ -55,7 +57,7 @@ the known set (the owner approves edits to this file too).
 ### 1. Find what changed
 
 - `git status`, `git diff --stat`, `git log --oneline -10`.
-- The newest ADRs and any `Amended — <date>` / `Note — <date>` lines since the last commit.
+- Recent changes to `docs/adr/ADR-MASTER.md` and `docs/architecture.md`.
 - Anything the owner names in the request.
 
 Map each change to the diagrams it could affect (a new Lambda function → D1, D3, D6; a new item
@@ -68,34 +70,31 @@ Run these in parallel with read-only helpers (`Explore`, or `general-purpose` to
 edit). Give each the scope from step 1. Each returns findings only: diagram ID, file and line,
 the stale element quoted, why it's stale, and the source that proves it (file:line).
 
-**Agent A — stale content (D1–D4, D7)**
-- Every node, edge, participant, message, entity and attribute matches the current ADRs and
-  `architecture.md` text. Look for retired pieces still drawn (e.g. `api-checkin`, ADR-023;
-  "staging", ADR-027; Phase 2 features drawn as MVP), and current pieces missing (every Lambda
+**Agent A — stale content (D1–D3)**
+- Every node, edge, participant, message, entity and attribute matches ADR-MASTER and the
+  `architecture.md` text. Look for retired pieces still drawn (e.g. `api-checkin`,
+  "staging", Phase 2 features drawn as MVP), and current pieces missing (every Lambda
   function, consumer, EventBridge rule and schedule, every item type and attribute).
 - Labels: event names, function names, and times (e.g. the 7:00am and 9:00pm schedulers) match
-  the event catalog and ADRs exactly.
-- D7: the zones, record keys and fields match what §7 and the deletion ADR say, and the page
-  correctly says which option was chosen (or that neither has been chosen yet).
+  the event catalog and ADR-MASTER exactly. Labels don't cite retired ADRs (`ADR-0NN`).
 
 **Agent B — C4 map (D6)**
-- **Questions (`Q`)**: every open item matches a live row in `Blockers-Before-Coding.md`,
-  `Open-Pending.md`, `Items to ask Kim About.md` or an ADR *Open* section. Anything since settled
+- **Questions (`Q`)**: every open item matches a live item in `Open-Pending.md`, `Items to ask Kim About.md` or an open item in ADR-MASTER. Anything since settled
   or moved to Phase 2 leaves `Q` and every `refs` list, and gains a line in `SETTLED`. New open
   items that block a part are added.
-- **Boxes (`E`, `VIEWS`)**: containers and components match `architecture.md` §3 and the ADRs:
+- **Boxes (`E`, `VIEWS`)**: containers and components match `architecture.md` §3 and ADR-MASTER:
   every Lambda function and consumer, nothing retired, no description contradicting a later
   decision.
-- **`FOUNDATION`** matches `Blockers-Before-Coding.md` §1, and the *Design status as of* line
-  names the newest ADR and today's date.
+- **`FOUNDATION`** matches `Open-Pending.md` §1 (*Blocking — settle before the code it touches*), and the *Design status as of* line
+  names today's date and its sources (`architecture.md`, ADR-MASTER, Open-Pending, the Kim list).
 
 **Agent C — consistency and gaps (all diagrams)**
 - **Cross-diagram consistency**: the same component has the same name everywhere; D1, D3 and the
   C4 `E` boxes list the same functions; D2 and the C4 data boxes list the same item types;
-  function and item-type counts agree with each other and with `architecture.md`, ADR-001's
-  amendments, `design-rationale.md` and the glossary.
-- **Missing diagrams**: flows an ADR describes step by step that no sequence diagram shows (new
-  events, schedulers, multi-step client/coach flows), and data relationships the ADRs add that
+  function and item-type counts agree with each other and with `architecture.md`, ADR-MASTER §2
+  and the glossary.
+- **Missing diagrams**: flows ADR-MASTER describes step by step that no sequence diagram shows (new
+  events, schedulers, multi-step client/coach flows), and data relationships ADR-MASTER adds that
   D2 lacks. Suggest where each would go (which section of `architecture.md`) and what it would
   show. Don't draft it yet.
 - **Discovery**: run the scan in *Discovery* above and return new finds.
@@ -103,30 +102,29 @@ the stale element quoted, why it's stale, and the source that proves it (file:li
 ### 3. Render check (do this yourself)
 
 - Run `python3 design/render-diagrams.py` into the scratchpad, not over D5: copy the script to
-  the scratchpad and change `OUT` there, or otherwise send its output somewhere other than
-  `design/`. Note any block that fails to parse.
+  the scratchpad and change `OUT_DIR` and `DIAG_DIR` there, or otherwise send its output
+  somewhere other than `design/`. Note any block that fails to parse.
 - Check every Mermaid block (D1–D4 and any new finds) for syntax errors. Where Mermaid's command
   line tool (`npx -y @mermaid-js/mermaid-cli`) is available, render each block to SVG in the
   scratchpad. Otherwise, render them in a browser.
-- Look at each rendered diagram (D1–D7) for problems a parser won't catch: overlapping or
+- Look at each rendered diagram (D1–D6) for problems a parser won't catch: overlapping or
   clipped labels, arrows crossing into unreadable tangles, text too small to read, a diagram so
   wide it's unusable on a phone. For D6, also check that every `refs` id exists in `Q` (a missing
   one breaks the page).
-- Mark whether D5 is stale: it's stale if any D1–D3 block differs from what D5 contains.
+- Mark whether D5 is stale: it's stale if any D1–D3 block differs from its `.mmd` file, or a
+  block has no file (the scratchpad run lists the changed and new files).
 
 ### 4. Verify before reporting
 
 Helpers over-report. Open every cited line yourself and confirm. Drop anything that is:
-- **historical on purpose**: a diagram inside a dated amendment, a superseded ADR's original
-  diagram already followed by an amended version, the `SETTLED` list, or D7's description of the
-  option that wasn't chosen;
+- **historical on purpose**: anything in `docs/adr/retired/`, or the `SETTLED` list;
 - already fixed, or taste rather than a contradiction. Layout nitpicks only count if they hurt
   readability.
 
 ### 5. Draft the changes and build the review artifact
 
 For every confirmed finding, draft the exact change (the full replacement Mermaid block, the
-`Q`/`E`/... object edit, or the SVG change), then build one review page in the scratchpad
+`Q`/`E`/... object edit), then build one review page in the scratchpad
 (`<scratchpad>/diagram-sync-review.html`):
 
 - One numbered section per proposed item, matching the report numbers.
@@ -134,7 +132,7 @@ For every confirmed finding, draft the exact change (the full replacement Mermai
   changed elements called out in a short caption ("adds `notify-reminder` consumer; removes
   `api-checkin`"). Load Mermaid from a pinned cdnjs version so the page renders outside
   Artifacts too.
-- For C4 data edits and SVG edits, show the before/after picture where it changes, plus the
+- For C4 data edits, show the before/after picture where it changes, plus the
   data diff for edits that aren't visible.
 - For *Missing diagram* items, show a proposed draft so the owner can approve the picture.
 - For render-only issues, show the broken or cluttered rendering and the fixed one.
@@ -151,20 +149,20 @@ report.
 Review page: <artifact link>
 
 ### Proposed changes (see the matching number on the review page)
-1. D1 `docs/architecture.md:66` — §3 flowchart still draws `api-checkin` (retired, ADR-023).
+1. D1 `docs/architecture.md:66` — §3 flowchart still draws `api-checkin` (retired).
    → remove node and its 2 edges.
-2. D6 `design/c4-map.html` — `Q.B14` settled in ADR-028 → move to `SETTLED`, drop from refs on
+2. D6 `design/c4-map.html` — `Q.B14` settled (ADR-MASTER §21) → move to `SETTLED`, drop from refs on
    `E.api`, `E.db`.
 ...
 
 ### Needs your decision
-7. Missing diagram — ADR-026's lesson-sharing flow has no sequence diagram. Draft on the review
+7. Missing diagram — the lesson-sharing flow (ADR-MASTER §8) has no sequence diagram. Draft on the review
    page (§7). Options: (a) add to architecture.md §6 as drafted (b) skip. Recommend (a) because ...
 
 ### Rebuild and publish (happen only if you approve them)
-9. Rebuild `design/architecture-diagrams.html` (needed if any of D1–D3 is approved).
+9. Rebuild `design/architecture-diagrams/` (needed if any of D1–D3 is approved).
 10. Republish the C4 Map artifact.
-11. Publish / republish the Architecture Diagrams artifact.
+11. Republish the Architecture Diagrams artifact: `index.html` and the changed diagram files only.
 
 ### New diagrams found
 - `docs/...` — what it shows; check it and add it to the known set?
@@ -191,14 +189,13 @@ End with: *Look over the review page, then reply with the numbers to apply (e.g.
 - Apply exactly the approved numbers. If an approval is ambiguous, ask.
 - **Diagrams in `architecture.md`**: edit the Mermaid block in place, and update *Last updated*
   if the doc uses it.
-- **ADR diagrams**: edit the Mermaid block in place **and** add a dated note directly under it:
-  `*Amended <date>: diagram updated to <what changed> (<source ADR>).*` Never delete the note
-  trail.
 - **C4 map**: edit the data objects, update the *Design status as of* line, then confirm every
   `refs` id still exists in `Q`.
-- **Erasure SVGs**: edit the SVG and any matching caption text together.
 - **Rebuild D5** with `python3 design/render-diagrams.py` (only if approved), after the source
-  edits. Never hand-edit D5.
+  edits. Never hand-edit D5. Note the changed, new and removed files it prints; those are all
+  the publish needs. If the Mermaid version in `MERMAID_JS` changes, update `MERMAID_SRI` beside it
+  to that file's hash (cdnjs lists it at `https://api.cdnjs.com/libraries/mermaid/<version>?fields=sri`),
+  or the page's integrity check blocks Mermaid and no diagram draws.
 - **Publish** (only if approved): read the artifact first, then republish to its recorded URL
   with the Artifact tool's `url`. For a first publish of Architecture Diagrams, publish fresh and
   report the new URL so it can be recorded.

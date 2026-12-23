@@ -4,7 +4,7 @@
 
 **Accepted** — 2026-08-30.
 
-Answers §2 of [`docs/monitoring-questions.md`](../monitoring-questions.md), and replaces
+Answers §2 of `docs/monitoring-questions.md` (since folded into `Open-Pending.md` §9), and replaces
 `architecture.md` §7's *"consider a DynamoDB audit trail + S3 access logging for PII
 access."*
 

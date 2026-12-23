@@ -1,7 +1,7 @@
 /**
  * Entering coach codes on step 1 of family sign-up (FeatureDecriptions/Client Sign Up; design
  * client/screens-account.js acCodeState). The code is looked up once it has 8 letters and numbers; case and
- * the dash don't matter. Several coaches can be added (ADR-025 item h).
+ * the dash don't matter. Several coaches can be added (item h).
  */
 
 export interface FoundCoach {

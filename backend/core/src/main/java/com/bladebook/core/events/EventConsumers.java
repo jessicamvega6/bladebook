@@ -185,7 +185,7 @@ public final class EventConsumers {
     }
 
     /**
-     * The run's correlation ID (ADR-010 d8, Batch 32b): the {@code requestId} on the record's new image, so this run's own
+     * The run's correlation ID (Batch 32b): the {@code requestId} on the record's new image, so this run's own
      * writes keep the ID of the request that caused them; for a reconcile, the ID its caller passed. Without one (a
      * removal has no new image, and items written before Batch 32b carry none) it's {@code <function>:<Lambda request ID>}.
      */

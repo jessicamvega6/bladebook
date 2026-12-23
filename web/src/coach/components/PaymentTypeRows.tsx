@@ -1,5 +1,5 @@
 /**
- * One switch per payment type, with its handle (ADR-016 d7, amended 2026-10-12; design's payTypeRows
+ * One switch per payment type, with its handle (design's payTypeRows
  * and payVerify). Used at sign-up and on Profile → Payments.
  *
  * - The handle box shows only while its switch is on (owner, 2026-11-08). A type switched on with no

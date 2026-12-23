@@ -73,7 +73,7 @@ public final class CoachRepository {
 
     /**
      * Writes a new profile. If its business email is confirmed, the {@code CODE#} item is written in
-     * the same transaction; otherwise the code waits (ADR-016, amended 2026-11-06).
+     * the same transaction; otherwise the code waits.
      *
      * @throws DomainException CONFLICT if the coach already has a profile
      * @throws CodeTakenException if another coach has the code
@@ -206,7 +206,7 @@ public final class CoachRepository {
      * confirmed ones, and the ones waiting for their link, with {@code next}'s version. Written only if the stored version
      * is still {@code current}'s, so a link can't be used twice and two tabs can't both change the list. If the change
      * gives a new coach its first confirmed address, the {@code CODE#} item is written in the same transaction, so the
-     * code starts working (ADR-016, amended 2026-11-06).
+     * code starts working.
      *
      * @throws DomainException CONFLICT if the list changed since {@code current} was read
      * @throws CodeTakenException if another coach has {@code next}'s code; the caller picks a new one

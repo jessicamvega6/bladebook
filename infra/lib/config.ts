@@ -1,5 +1,5 @@
 // Every value that differs between dev and production lives here, so the stacks never test
-// the environment name themselves (ADR-027 d1: dev is built from the same code as production).
+// the environment name themselves (dev is built from the same code as production).
 // The product name and the domain are configuration, not code (Open-Pending §1).
 
 import { RemovalPolicy } from 'aws-cdk-lib';
@@ -35,44 +35,44 @@ export interface EnvConfig {
    * undecided (production's sending domain: owner, 2026-11-16, decide later).
    */
   readonly emailDomain?: { readonly name: string; readonly zoneId?: string };
-  /** Production keeps its data when a stack is deleted; dev's teardown deletes everything (ADR-027 d4). */
+  /** Production keeps its data when a stack is deleted; dev's teardown deletes everything. */
   readonly retainData: boolean;
-  /** Ask search engines not to index the sites (ADR-027: dev is not indexed). */
+  /** Ask search engines not to index the sites (dev is not indexed). */
   readonly noindex: boolean;
   /**
    * The Content Security Policy (I17): `report-only` while it's proved (the browser reports what it would block, and
    * blocks nothing), then `enforce`.
    */
   readonly csp: 'report-only' | 'enforce';
-  /** ADR-MASTER §12: the weekly unpaid reminder lists lessons unpaid longer than this (Parameter Store). */
+  /** ADR-MASTER §12: the weekly unpaid reminder lists lessons unpaid longer than this; passed to the job as an environment variable. */
   readonly unpaidThresholdDays: number;
   /** ADR-MASTER §19: alarms and the up-check, on in production; in dev only to prove they fire (`-c alarms=on`). */
   readonly alarms: boolean;
-  /** ADR-019 / ADR-MASTER §17: wafEnabled (off deletes the ACL) and wafMode. */
+  /** ADR-MASTER §17: wafEnabled (off deletes the ACL) and wafMode. */
   readonly waf: { readonly enabled: boolean; readonly mode: 'count' | 'block' };
-  /** ADR-032 d2: the deploy role trusts exactly this repository and GitHub environment. */
+  /** The deploy role trusts exactly this repository and GitHub environment. */
   /**
    * `repo` is the repository's name. `subjectRepo` is how GitHub names it in its OpenID Connect token's `sub`: the
    * repository uses immutable subjects, `<owner>@<owner ID>/<repo>@<repo ID>`, so a renamed or recreated repository with
-   * the same name can't match (ADR-032 d2.3).
+   * the same name can't match (.3).
    */
   readonly github: { readonly repo: string; readonly subjectRepo: string; readonly environment: string };
   /**
-   * ADR-011 8c / ADR-027 d3: the fixed pools of test accounts the account stack creates, on the
+   * The fixed pools of test accounts the account stack creates, on the
    * owner's test mailbox (a deploy-time setting, never in the repo). Undefined: none.
    */
   readonly testAccounts?: { readonly coaches: number; readonly clients: number };
-  /** ADR-028 d1: the table is created by one import from the seed bucket. Dev only. */
+  /** The table is created by one import from the seed bucket. Dev only. */
   readonly seedImport: boolean;
   /**
-   * ADR-021 d7, ADR-022 d9 (I11): the database gate tests run against this environment's real table and tenant roles,
+   * I11: the database gate tests run against this environment's real table and tenant roles,
    * through `<prefix>-gate-test`, a role the owner signs into, which the tenant roles trust. Dev only.
    */
   readonly gateTest: boolean;
   /**
    * Batch 28c: where support-admin's change log goes. `own`: a trail and log bucket in this environment's app stack,
    * deleted with it (dev; owner, 2026-12-08). Undefined: neither the trail nor support-admin yet (production, until the
-   * central log bucket in the data-loading stack exists; ADR-027 d4, d9).
+   * central log bucket in the data-loading stack exists).
    */
   readonly supportTrail?: 'own';
 }
@@ -105,7 +105,7 @@ export const dev: EnvConfig = {
   alarms: false,
   waf: { enabled: false, mode: 'block' },
   github: { repo: githubRepo, subjectRepo: githubSubjectRepo, environment: 'dev' },
-  // ADR-011 8c: three to five coaches, about ten families.
+  // Three to five coaches, about ten families.
   testAccounts: { coaches: 3, clients: 10 },
   seedImport: true,
   gateTest: true,
@@ -131,7 +131,7 @@ export const prod: EnvConfig = {
   alarms: true,
   waf: { enabled: true, mode: 'count' },
   github: { repo: githubRepo, subjectRepo: githubSubjectRepo, environment: 'production' },
-  // Production's canary accounts are settled when production is built (ADR-027 d7).
+  // Production's post-deploy check accounts are settled when production is built.
   seedImport: false,
   gateTest: false,
 };
@@ -143,7 +143,7 @@ export function dataRemovalPolicy(cfg: EnvConfig): RemovalPolicy {
   return cfg.retainData ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY;
 }
 
-/** Prefix for physical resource names: names carry the environment (ADR-011). */
+/** Prefix for physical resource names: names carry the environment. */
 export function resourcePrefix(cfg: EnvConfig): string {
   return `bladebook-${cfg.envName}`;
 }

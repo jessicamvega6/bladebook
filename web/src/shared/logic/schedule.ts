@@ -1,17 +1,17 @@
 /**
  * The weekly editor's rules, in step with backend/core (Slots, ScheduleRules, Weeks). Both pass the same
- * hand-written cases in schedule-cases.json at the repo root (ADR-013 decision 3b), messages included,
+ * hand-written cases in schedule-cases.json at the repo root, messages included,
  * so what the editor shows live is what the server says on save.
  *
  * Times are the coach's local "HH:mm". Days are 0 (Sunday) to 6 (Saturday).
  */
 
 export const LESSON_LENGTHS = [30, 45, 60, 90, 120] as const;
-/** The most skaters per lesson a coach may choose (ADR-026 d1). */
+/** The most skaters per lesson a coach may choose. */
 export const MAX_SKATERS = 2;
 export const MAX_NAME = 40;
 export const MAX_PRICE_MINOR = 999_999;
-/** Where slots run to when a block's end is blank (ADR-008 d4). */
+/** Where slots run to when a block's end is blank. */
 export const DEFAULT_END = '19:00';
 export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
 export const DAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] as const;
@@ -19,7 +19,7 @@ export const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', '
 export const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September',
   'October', 'November', 'December'] as const;
 
-/** One block as the coach edits it (a "tab", ADR-008 d3). Any field may be blank while editing. */
+/** One block as the coach edits it (a "tab"). Any field may be blank while editing. */
 export interface Template {
   seq: number;
   name: string;
@@ -105,7 +105,7 @@ function timesValid(template: Template): boolean {
   return templateSlots(template).length > 0;
 }
 
-/** Each day's stored blocks: one per contiguous run of slots left on (ADR-008 d4). */
+/** Each day's stored blocks: one per contiguous run of slots left on. */
 export function templateBlocks(templates: Template[]): Record<string, Block[]> {
   const out: Record<string, Block[]> = {};
   for (const template of templates) {
@@ -189,7 +189,7 @@ export function problems(templates: Template[]): string[] {
   return out;
 }
 
-/** One above the highest seq: numbers are never reused or renumbered (ADR-008 d2a). */
+/** One above the highest seq: numbers are never reused or renumbered. */
 export const nextSeq = (templates: Template[]): number =>
   templates.reduce((highest, template) => Math.max(highest, template.seq), 0) + 1;
 
@@ -210,7 +210,7 @@ export function parseMoney(typed: string): number | null | undefined {
   return Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
 }
 
-/** The odd-cents warning (ADR-031 d13): shown when a shared lesson's price doesn't split evenly. */
+/** The odd-cents warning: shown when a shared lesson's price doesn't split evenly. */
 export function oddCentsWarning(priceMinor: number | null, maxSkaters: number | null): string | null {
   if (priceMinor == null || !maxSkaters || maxSkaters < 2 || priceMinor % maxSkaters === 0) return null;
   const base = Math.floor(priceMinor / maxSkaters), extra = priceMinor % maxSkaters;

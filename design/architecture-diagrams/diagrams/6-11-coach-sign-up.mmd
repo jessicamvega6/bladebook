@@ -5,12 +5,12 @@ sequenceDiagram
     participant API as api-coach λ
     participant DB as DynamoDB
     participant SES as SES
-    C->>Cog: sign up - login email and password, on the BladeBook form (ADR-016 d3, ADR-023 d11)
+    C->>Cog: sign up - login email and password, on the BladeBook form
     Cog-->>C: one-time code to the email
-    C->>Cog: confirm the code - email verified (d4)
+    C->>Cog: confirm the code - email verified
     Cog->>PC: post-confirmation trigger - signed up through the coach app client
-    PC->>Cog: add to the Coach group (ADR-023 d10)
-    Note over C,Cog: step 1 done - the Cognito user is the source of truth,<br/>coachId is its sub (d9)
+    PC->>Cog: add to the Coach group
+    Note over C,Cog: step 1 done - the Cognito user is the source of truth,<br/>coachId is its sub
     C->>Cog: sign in - Secure Remote Password (SRP), on the BladeBook form
     Cog-->>C: tokens, with the Coach group
     C->>API: GET profile
@@ -19,19 +19,20 @@ sequenceDiagram
         API-->>C: coach website
     else missing - a new signup, or one that failed after step 1
         C->>API: profile - name, phone, coachTimezone and currency (required, d6),<br/>payment details and switches, and the business-email choice
-        API->>DB: PutItem COACH#35;<coachId> / PROFILE - coachCode, requiredNoticeHours 24,<br/>businessEmail defaults to loginEmail (d2)
-        Note over API,DB: idempotent by construction - a retry<br/>cannot create a second coach (d9)
+        Note over C,API: blocking on needs bookingBlockAcknowledged: true, or 400 (not built yet)
+        API->>DB: PutItem COACH#35;<coachId> / PROFILE - coachCode, requiredNoticeHours 24,<br/>businessEmail defaults to loginEmail, bookingBlockAcknowledgedAt = server time if blocking is on
+        Note over API,DB: idempotent by construction - a retry<br/>cannot create a second coach
         alt "Use my login email"
-            loop until the code is free (ADR-002 d2a)
+            loop until the code is free
                 API->>API: generate a coachCode
-                API->>DB: PutItem CODE#35;<coachCode> / CODE - coachId, coachFirstName,<br/>coachLastName, attribute_not_exists(PK) (ADR-022 d7)
+                API->>DB: PutItem CODE#35;<coachCode> / CODE - coachId, coachFirstName,<br/>coachLastName, attribute_not_exists(PK)
             end
             API-->>C: signup complete - the coach code is shown to hand out
         else "Use a different email"
-            API->>DB: UpdateItem PROFILE - pendingBusinessEmails[address] =<br/>tokenHash, expiresAt now + 3 days (ADR-016)
+            API->>DB: UpdateItem PROFILE - pendingBusinessEmails[address] =<br/>tokenHash, expiresAt now + 3 days
             API->>SES: confirmation link to the new address (§6.13)
             API-->>C: signup complete - the code shows "Not working yet"
-            Note over API,DB: no CODE#35; item until the address is confirmed (ADR-016, 2026-11-06)
+            Note over API,DB: no CODE#35; item until the address is confirmed
         end
     end
-    Note over C,DB: no rollback - a failure between Cognito and the profile is finished<br/>by the next sign-in taking the "missing" branch (d9, ADR-010 d5b)
+    Note over C,DB: no rollback - a failure between Cognito and the profile is finished<br/>by the next sign-in taking the "missing" branch

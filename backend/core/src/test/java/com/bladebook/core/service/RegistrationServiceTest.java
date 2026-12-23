@@ -94,7 +94,7 @@ class RegistrationServiceTest {
         assertThat(t.studentRepo.list(dana).get(0).signedUpAt()).isEqualTo(FamilyTestSupport.NOW);
     }
 
-    // ------------------------------------------------ Profile: Add a skater and Add a coach (A9; ADR-025 d2, item k)
+    // ------------------------------------------------ Profile: Add a skater and Add a coach (A9; item k)
 
     private ClientContext parkWithAvaAtDana() {
         ClientContext park = FamilyTestSupport.newFamily();

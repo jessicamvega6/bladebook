@@ -1,5 +1,5 @@
 /**
- * Entering the password again on the coach website (ADR-023 d4, d6). Two places ask: a schedule save past 15 minutes
+ * Entering the password again on the coach website. Two places ask: a schedule save past 15 minutes
  * (*Confirm it's you*, pages/Schedule.tsx) and the 60-minute sign-in running out (*Stay signed in*, below; Batch 20).
  * Both follow one rule: a wrong password leaves the coach signed in as before, edits and all, but the third in a row
  * signs them out, edits lost (owner, I33): several wrong passwords suggest it isn't the coach.
@@ -50,7 +50,7 @@ export function passwordAgain(email: string, password: string, code?: string): P
 const plural = (count: number) => `${count} minute${count === 1 ? '' : 's'}`;
 
 /**
- * *Stay signed in* (ADR-023 d6, amended 2026-12-01; no Harbor design, it borrows Confirm it's you's look). `warn`: the last 5 minutes, with
+ * *Stay signed in* (no Harbor design, it borrows Confirm it's you's look). `warn`: the last 5 minutes, with
  * *Not now*. `over`: the 60 have run out, or a request was refused with "sign in again"; the page behind it stays, and
  * *Log out* signs out. Either way the password signs in afresh, restarting the 60 minutes.
  */

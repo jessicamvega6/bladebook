@@ -24,7 +24,7 @@ import java.time.Instant;
 import java.util.function.Supplier;
 
 /**
- * <b>On AWS only.</b> The API accepts only requests that came through CloudFront (ADR-019, amended 2026-11-17, I1):
+ * <b>On AWS only.</b> The API accepts only requests that came through CloudFront (I1):
  * CloudFront adds {@value #HEADER} with a secret from Secrets Manager, and a request without the right value is refused
  * before anything else runs, so API Gateway's own address can't be used to skip the firewall. The firewall checks the
  * same header. The secret is read once and read again, at most once a minute, when a request doesn't match it, so a

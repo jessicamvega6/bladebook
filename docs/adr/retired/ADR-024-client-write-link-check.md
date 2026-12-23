@@ -5,7 +5,7 @@
 **Accepted** — 2026-10-05. *Decided by the owner.* Clears blocker #6 in
 `Blockers-Before-Coding.md`.
 
-**Settles** `monitoring-questions.md` §1's first two questions and the matching items in
+**Settles** `monitoring-questions.md` §1's first two questions (that file is since folded into `Open-Pending.md` §9) and the matching items in
 `Open-Pending.md` §9: whether the link check is a shared `core/` function, and what a failed
 check does.
 

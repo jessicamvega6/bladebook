@@ -34,7 +34,7 @@ import java.util.Optional;
  * roles: {@code consumer-change-notifier}, {@code consumer-booking-confirmation}, {@code consumer-payment-reminder},
  * {@code consumer-invite}'s emails, {@code consumer-student-link}'s decline, {@code sched-day-reminder} and
  * {@code sched-unpaid-reminder}. Every email has a guard on the record it's about, set here with a conditional write, so a
- * replay or a second run sends nothing twice (section 19, "Every event consumer").
+ * replay or a second run sends nothing twice.
  */
 public final class NotifyRepository {
 

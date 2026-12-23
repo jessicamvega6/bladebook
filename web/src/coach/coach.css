@@ -54,12 +54,12 @@
 .bb .sh-badge small { font-size: 12px; font-weight: var(--w-med); color: var(--text-3); }
 .bb .row__side:has(.sh-badge) { flex-wrap: wrap; justify-content: flex-end; gap: 6px 10px; }
 
-/* Today: the large rinkside link (ADR-023, amended 2026-10-13) */
+/* Today: the large rinkside link */
 .bb .rink-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px 20px; }
 .bb .rink-cta__text { display: grid; gap: 2px; min-width: 0; flex: 1 1 260px; }
 .bb .rink-cta__text b { font-size: 17px; }
 
-/* Coach code waiting for the business email (ADR-016, amended 2026-11-06) */
+/* Coach code waiting for the business email */
 .bb .codecard__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .bb .codecard--pending { background: var(--surface-2, var(--bg)); border-style: dashed; }
 .bb .codecard--pending .codecard__code { color: var(--text-3); }
@@ -137,7 +137,7 @@
   .bb .fin-split { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* One switch per payment type, each with its handle (ADR-016 d7, amended 2026-10-12) */
+/* One switch per payment type, each with its handle */
 .bb .paytype { padding: 4px 0 12px; border-bottom: 1px solid var(--border); }
 .bb .paytype:last-of-type { border-bottom: 0; }
 .bb .paytype .field { margin-top: 4px; }
@@ -244,7 +244,7 @@
 .bb .stu-blocks { padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface-2); display: flex; flex-direction: column; gap: 4px; text-align: left; }
 .bb .stu-table .stu-sub .btn { margin-top: 4px; margin-left: -12px; }
 
-/* pending: a skater invited to share a lesson (ADR-026 d5) */
+/* pending: a skater invited to share a lesson */
 .bb .stu-join { display: flex; align-items: flex-start; gap: 6px; margin-top: 6px; padding: 6px 10px; border-radius: var(--r-sm); background: var(--primary-tint); color: var(--text-2); font-size: 13px; line-height: 1.4; max-width: 520px; }
 .bb .stu-join .ic { flex: none; margin-top: 2px; color: var(--primary-text); }
 

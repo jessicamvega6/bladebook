@@ -1,8 +1,8 @@
-// What dev's seed holds (ADR-028 decision 2): made-up people on the test accounts, no real person's data. Phone numbers
-// are in 555-01xx, the range set aside for fiction; registration numbers are fake ones in each organisation's shape
-// (ADR-028, amended 2026-10-20). Every coach is in the launch time zone, Central (I7).
+// What dev's seed holds: made-up people on the test accounts, no real person's data. Phone numbers
+// are in 555-01xx, the range set aside for fiction; registration numbers are fake ones in each organisation's shape.
+// Every coach is in the launch time zone, Central (I7).
 //
-// Tests that rely on a particular record name it here, and run only against a seed build (ADR-028 decision 3).
+// Tests that rely on a particular record name it here, and run only against a seed build.
 
 export interface Template {
   seq: number;

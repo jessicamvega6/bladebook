@@ -180,7 +180,6 @@ public class TestTokenStub {
     /**
      * The token's {@code sub}: the one {@code bladebook.local.subs-file} gives for this email, else one made from the email.
      * Dev's seed generator gives the file, so the seed file's items belong to the real test accounts' Cognito {@code sub}s
-     * (ADR-028 decision 4).
      */
     String subFor(String email) {
         String normalized = email.trim().toLowerCase(Locale.ROOT);

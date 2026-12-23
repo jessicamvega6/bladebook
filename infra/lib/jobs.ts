@@ -14,7 +14,6 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import type * as lambda from 'aws-cdk-lib/aws-lambda';
 import type * as logs from 'aws-cdk-lib/aws-logs';
 import * as scheduler from 'aws-cdk-lib/aws-scheduler';
-import * as ssm from 'aws-cdk-lib/aws-ssm';
 import type * as sqs from 'aws-cdk-lib/aws-sqs';
 import { Construct } from 'constructs';
 import { backendCode } from './api.ts';
@@ -124,7 +123,7 @@ export interface JobsProps {
   readonly email?: Email;
   /** `consumer-schedule-change`: the drift check hands it a stuck batch to finish (ADR-MASTER §2, §19). */
   readonly scheduleChange: lambda.IFunction;
-  /** The weekly unpaid reminder's threshold in days, held in Parameter Store (ADR-MASTER §12). */
+  /** The weekly unpaid reminder's threshold in days, from the deploy's config (ADR-MASTER §12). */
   readonly unpaidThresholdDays: number;
   readonly removalPolicy: RemovalPolicy;
 }
@@ -132,7 +131,6 @@ export interface JobsProps {
 export class Jobs extends Construct {
   readonly functions = new Map<string, lambda.Function>();
   readonly deadLetters = new Map<string, sqs.Queue>();
-  readonly unpaidThreshold: ssm.StringParameter;
 
   constructor(scope: Construct, id: string, props: JobsProps) {
     super(scope, id);
@@ -140,13 +138,6 @@ export class Jobs extends Construct {
     const schedulerRole = new iam.Role(this, 'SchedulerRole', {
       assumedBy: new iam.ServicePrincipal('scheduler.amazonaws.com'),
       description: 'EventBridge Scheduler: invokes the sched-* functions (ADR-MASTER §14).',
-    });
-
-    // ADR-MASTER §12: the job reads it on every run, so it can be changed without a deploy (a deploy sets it back).
-    this.unpaidThreshold = new ssm.StringParameter(this, 'UnpaidThreshold', {
-      parameterName: `/${props.prefix}/unpaid-reminder/threshold-days`,
-      description: 'sched-unpaid-reminder: lessons unpaid longer than this many days are listed (ADR-MASTER §12). Blank: none.',
-      stringValue: String(props.unpaidThresholdDays),
     });
 
     for (const spec of JOBS) {
@@ -158,7 +149,7 @@ export class Jobs extends Construct {
         templates: spec.templates, ...(props.email ? { email: props.email } : {}),
         timeout: spec.timeout, ...(deadLetters ? { deadLetters } : {}), removalPolicy: props.removalPolicy,
         ...(spec.name === 'sched-unpaid-reminder'
-          ? { environment: { BLADEBOOK_UNPAIDTHRESHOLDPARAMETER: this.unpaidThreshold.parameterName } }
+          ? { environment: { BLADEBOOK_UNPAIDTHRESHOLDDAYS: String(props.unpaidThresholdDays) } }
           : spec.name === 'sched-drift-check'
             ? { environment: { BLADEBOOK_RECONCILEFUNCTION: props.scheduleChange.functionName } }
             : {}),
@@ -166,9 +157,6 @@ export class Jobs extends Construct {
       if (spec.name === 'sched-drift-check') {
         // consumer-schedule-change only (ADR-MASTER §2; owner, 2026-11-17).
         fn.addToRolePolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [props.scheduleChange.functionArn] }));
-      }
-      if (spec.name === 'sched-unpaid-reminder') {
-        fn.addToRolePolicy(new iam.PolicyStatement({ actions: ['ssm:GetParameter'], resources: [this.unpaidThreshold.parameterArn] }));
       }
       // The function itself, not its versions: Scheduler invokes the plain ARN.
       schedulerRole.addToPolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [fn.functionArn] }));
