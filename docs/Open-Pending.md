@@ -1,6 +1,6 @@
 # BladeBook — Open & Pending
 
-**As of:** 2026-12-22
+**As of:** 2026-12-23
 **Purpose:** Everything not yet decided or done, in one place. Questions for a coach are
 collected in `Items to ask Kim About.md`. Each bullet is a pointer, not the
 full argument; the source in parentheses has the detail. When an item is settled, record it in
@@ -53,9 +53,9 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
   repository (the repository is public); the owner supplies them when deploying Batch 28b.
   1. **The support mailbox's full address.** It's shown on the Support page and is the sender
      of every reply.
-  2. **Who may assume the `support-admin` role.** Its trust policy names the owner's own AWS
-     sign-in (an IAM user or an IAM Identity Center user) and requires multi-factor
-     authentication (MFA).
+  2. **Who may take on the `support-admin` role.** The owner's IAM Identity Center sign-in,
+     named by its permission set (`supportAdminPermissionSet`); Identity Center asks for
+     multi-factor authentication (MFA) at sign-in.
 
 ## 2. Coach signup and accounts
 

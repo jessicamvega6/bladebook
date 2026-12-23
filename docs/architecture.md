@@ -1848,8 +1848,8 @@ carries `dueAt` and `dueKind`, and sits in **GSI4** only while it has one
 A pending leave has no deadline: no answer keeps the lesson at the full price (I36). An `ANSWER`
 left on an older record is cleared like any unknown kind.
 
-Each hour the sweep queries what's due, **re-checks each record**, acts, and then sets the
-record's next deadline or removes it. A deadline that no longer applies is skipped. The sweep
+Each hour the sweep queries what's due, **re-checks each record**, acts, and then removes the
+record's deadline; it never sets one. A deadline that no longer applies is skipped. The sweep
 is a system function, so its writes are no family's.
 
 - **Urgent emails go at once** — expired (sent by `consumer-invite` when the seat moves to
@@ -2835,7 +2835,7 @@ Because a coach's roster can mix both, the safe default is to treat a student as
 | Unpaid-lesson reminder | EventBridge Scheduler, weekly (Monday morning) | Scan GSI3 for seats unpaid for more than 7 days, email each coach one list asking them to mark each paid or waived, and stamp `settleReminderSentOn` with that Monday so a re-run doesn't list it twice. A lesson is listed every Monday until it is settled. |
 | Drift check | EventBridge Scheduler, nightly | For every coach with lessons in the next 30 days (found through GSI2), check for unfinished change batches and for lesson times that don't match the current schedule. Writes nothing itself: a batch stuck over an hour goes to `consumer-schedule-change` to finish, paging only if that fails; pages for a lesson that should have been cancelled; dashboard for outstanding re-prices. |
 | **Lesson roller** (`sched-lesson-roller`) | EventBridge Scheduler, nightly | Keeps lesson times stored to the end of the booking window **plus 12 months** — about 15 months ahead — so every date a series can reach already exists, creating only lesson times that don't exist. Reports a completion metric: a missed night shows on the dashboard after one night and pages after **3** (defaults that can be changed). No dead-letter queue. A second rule, `sched-year-close` (January 1–7), saves last year's figures for every coach (ADR-MASTER §12). |
-| **Deadline sweep** (`sched-deadline-sweep`) | EventBridge Scheduler, **every hour** | Queries GSI4 for invited seats whose deadline is due, re-checks each, and acts: expires invitations not accepted by the lesson's start (`EXPIRE`); no answer to a pending leave keeps the lesson (I36). Sets each record's next deadline or removes it. Its `DeadlineSweepCompleted` metric drives the missed-run alarm, which pages after **2 hours** with no completed run (a default that can be changed). No dead-letter queue (§6.10). |
+| **Deadline sweep** (`sched-deadline-sweep`) | EventBridge Scheduler, **every hour** | Queries GSI4 for invited seats whose deadline is due, re-checks each, and acts: expires invitations not accepted by the lesson's start (`EXPIRE`); no answer to a pending leave keeps the lesson (I36). Removes the deadline of each record it acts on and sets none. Its `DeadlineSweepCompleted` metric drives the missed-run alarm, which pages after **2 hours** with no completed run (a default that can be changed). No dead-letter queue (§6.10). |
 | **Late-payment run** (`sched-late-payment`) | EventBridge Scheduler, daily 02:00 Central Time | Scans GSI3 for overdue unpaid lines; adds the late-payment fee once (conditional update); sets `bookingBlockedAt` on blocked families and sends the coach the booking-paused email; clears blocks whose overdue balance is $0 |
 
 **These are the only seven scheduled functions, six of them in MVP** (the end-of-day report is Phase 2). One more schedule runs no function of ours: a monthly DynamoDB export to S3, started by EventBridge Scheduler, kept in S3 Glacier Instant Retrieval and deleted after 12 months. The third exists because a lesson only expires once
