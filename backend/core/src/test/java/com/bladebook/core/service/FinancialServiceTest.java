@@ -71,7 +71,7 @@ class FinancialServiceTest {
         new ScheduleChangeService(repo, support.coaches, clock).apply(dana);
         ClientContext park = FamilyTestSupport.newFamily();
         support.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
-                FamilyTestSupport.kid("Ava Park", DANA_CODE), FamilyTestSupport.kid("Jack Park", DANA_CODE)));
+                FamilyTestSupport.skater("Ava Park", DANA_CODE), FamilyTestSupport.skater("Jack Park", DANA_CODE)));
         support.studentRepo.list(dana)
                 .forEach(student -> support.links.approved(support.studentRepo.approve(dana, student.studentId())));
         ava = support.familyService.view(park).skaters().stream().filter(skater -> skater.name().equals("Ava Park")).findFirst().orElseThrow().studentId();

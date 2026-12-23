@@ -145,10 +145,10 @@ class NotificationServiceTest {
 
         park = FamilyTestSupport.newFamily();
         t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA),
-                FamilyTestSupport.kid("Ava Park", DANA), FamilyTestSupport.kid("Jack Park", DANA)));
+                FamilyTestSupport.skater("Ava Park", DANA), FamilyTestSupport.skater("Jack Park", DANA)));
         chen = FamilyTestSupport.newFamily();
         t.registration.register(chen, "grace@example.com", new RegistrationRequest("Grace", "Chen", "(205) 555-0111", "GUARDIAN",
-                List.of(DANA), List.of(FamilyTestSupport.kid("Mia Chen", DANA))));
+                List.of(DANA), List.of(FamilyTestSupport.skater("Mia Chen", DANA))));
         ava = id(park, "Ava Park");
         jack = id(park, "Jack Park");
         mia = id(chen, "Mia Chen");
@@ -841,7 +841,7 @@ class NotificationServiceTest {
     void aDeclinedSignUpIsTold() {
         ClientContext lee = FamilyTestSupport.newFamily();
         t.registration.register(lee, "lee@example.com", new RegistrationRequest("Kim", "Lee", "(205) 555-0122", "GUARDIAN", List.of(DANA),
-                List.of(FamilyTestSupport.kid("Sam Lee", DANA))));
+                List.of(FamilyTestSupport.skater("Sam Lee", DANA))));
         StudentRecord before = t.studentRepo.list(dana).stream().filter(r -> r.studentName().equals("Sam Lee")).findFirst().orElseThrow();
         assertThat(notifications.declined(before, () -> { })).isTrue();
         Email e = outbox.list().get(0).email();

@@ -18,7 +18,7 @@ class FamilySyncServiceTest {
         AccessContext ben = support.coach("Ben", "4R8T-WH6C");
         ClientContext family = FamilyTestSupport.newFamily();
         support.registration.register(family, "sarah@example.com",
-                FamilyTestSupport.guardian(List.of("7K2Q-M9XT", "4R8T-WH6C"), FamilyTestSupport.kid("Ava Park", "7K2Q-M9XT", "4R8T-WH6C")));
+                FamilyTestSupport.guardian(List.of("7K2Q-M9XT", "4R8T-WH6C"), FamilyTestSupport.skater("Ava Park", "7K2Q-M9XT", "4R8T-WH6C")));
         support.familyService.updateContact(family, "Sara", "Park", "(205) 555-0100");
 
         assertThat(support.familySync.familyChanged(family.clientId())).isEqualTo(2);

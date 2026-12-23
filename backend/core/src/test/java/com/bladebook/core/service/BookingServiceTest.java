@@ -58,7 +58,7 @@ class BookingServiceTest {
 
         park = FamilyTestSupport.newFamily();
         t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
-                FamilyTestSupport.kid("Ava Park", DANA_CODE), FamilyTestSupport.kid("Jack Park", DANA_CODE)));
+                FamilyTestSupport.skater("Ava Park", DANA_CODE), FamilyTestSupport.skater("Jack Park", DANA_CODE)));
         ava = idOf(park, "Ava Park");
         jack = idOf(park, "Jack Park");
         approve("Ava Park");
@@ -148,7 +148,7 @@ class BookingServiceTest {
     @Test
     void aTimeThatDoesntExistOrIsTakenIsUnavailableAndTheRestStillBook() {
         ClientContext rossi = FamilyTestSupport.newFamily();
-        t.registration.register(rossi, "rossi@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE), FamilyTestSupport.kid("Mia Rossi", DANA_CODE)));
+        t.registration.register(rossi, "rossi@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE), FamilyTestSupport.skater("Mia Rossi", DANA_CODE)));
         approve("Mia Rossi");
         book(rossi, idOf(rossi, "Mia Rossi"), UUID.randomUUID().toString(), pick(MONDAY, "06:30"));
 
@@ -179,7 +179,7 @@ class BookingServiceTest {
     @Test
     void anotherFamilysSkaterIsNotFound() {
         ClientContext rossi = FamilyTestSupport.newFamily();
-        t.registration.register(rossi, "rossi@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE), FamilyTestSupport.kid("Mia Rossi", DANA_CODE)));
+        t.registration.register(rossi, "rossi@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE), FamilyTestSupport.skater("Mia Rossi", DANA_CODE)));
         approve("Mia Rossi");
 
         assertThatThrownBy(() -> book(park, idOf(rossi, "Mia Rossi"), UUID.randomUUID().toString(), pick(MONDAY, "06:00")))
@@ -244,7 +244,7 @@ class BookingServiceTest {
     void aCoachWithNoScheduleSaysSo() {
         AccessContext ben = t.coach("Ben", "4R8T-WH6C");
         ClientContext lee = FamilyTestSupport.newFamily();
-        t.registration.register(lee, "lee@example.com", FamilyTestSupport.guardian(List.of("4R8T-WH6C"), FamilyTestSupport.kid("Sam Lee", "4R8T-WH6C")));
+        t.registration.register(lee, "lee@example.com", FamilyTestSupport.guardian(List.of("4R8T-WH6C"), FamilyTestSupport.skater("Sam Lee", "4R8T-WH6C")));
         t.studentRepo.list(ben).forEach(student -> t.links.approved(t.studentRepo.approve(ben, student.studentId())));
 
         BookingPage page = booking.page(lee, ben.coachId(), idOf(lee, "Sam Lee"));

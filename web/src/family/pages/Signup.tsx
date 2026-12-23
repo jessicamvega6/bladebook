@@ -68,7 +68,7 @@ function CoachPick({ coaches, on, onToggle }: { coaches: Listed[]; on: string[];
   return (
     <div className="fieldset">
       <div className="label">Which coaches?</div>
-      <div className="ac-coachkids">
+      <div className="ac-coachskaters">
         {coaches.map((listed) => <Check key={listed.code} label={`Coach ${coachName(listed.coach)}`} checked={on.includes(listed.code)} onChange={() => onToggle(listed.code)} />)}
       </div>
       {on.length === 0 && <div className="hint hint--error"><Icon name="alert" size={14} />Pick at least one coach.</div>}

@@ -78,7 +78,7 @@
 .bb .ac-kc__list { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .bb .card__body > .ac-kc:not(:has(+ .ac-code)) { border-bottom: 1px solid var(--border); padding-bottom: 12px; }
 .bb .card__body > .row:has(+ .ac-kc) { border-bottom: 0; }
-.bb .ac-coachkids { display: flex; flex-direction: column; gap: 8px; }
+.bb .ac-coachskaters { display: flex; flex-direction: column; gap: 8px; }
 .bb .ac-check--done { cursor: default; background: var(--surface-2); align-items: center; }
 .bb .ac-check--done .check__text { flex: 1; }
 /* One card per coach on Home; waiting coaches listed on the waiting home (owner, 2026-10-13). */

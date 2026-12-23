@@ -10,15 +10,15 @@ const PROFILE: Profile = {
   coachCode: '7K2Q-M9XT', codeWorks: true, paymentInstructions: null, paymentTypes: [], showPhone: false, showEmail: false,
 };
 
-const kid = (id: string, name: string, over: Partial<StudentDto> = {}): StudentDto => ({
+const skater = (id: string, name: string, over: Partial<StudentDto> = {}): StudentDto => ({
   studentId: id, familyId: 'park', status: 'PENDING', studentName: name, isMinor: true, relationship: 'GUARDIAN',
   clientName: 'Sarah Park', clientEmail: 'sarah@example.com', clientPhone: '(205) 555-0196', skatingOrg: 'USFS',
   registrationNumber: '1234567', signedUpAt: '2026-11-09T15:00:00Z', ...over,
 });
 
-const AVA = kid('ava', 'Ava Park');
-const JACK = kid('jack', 'Jack Park', { skatingOrg: 'USA_HOCKEY', registrationNumber: '2027KQ4815MX3T' });
-const PRIYA = kid('priya', 'Priya Shah', { familyId: 'shah', isMinor: false, relationship: 'SELF', clientName: 'Priya Shah', clientEmail: 'priya@example.com' });
+const AVA = skater('ava', 'Ava Park');
+const JACK = skater('jack', 'Jack Park', { skatingOrg: 'USA_HOCKEY', registrationNumber: '2027KQ4815MX3T' });
+const PRIYA = skater('priya', 'Priya Shah', { familyId: 'shah', isMinor: false, relationship: 'SELF', clientName: 'Priya Shah', clientEmail: 'priya@example.com' });
 
 function json(status: number, body: unknown) {
   return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }));

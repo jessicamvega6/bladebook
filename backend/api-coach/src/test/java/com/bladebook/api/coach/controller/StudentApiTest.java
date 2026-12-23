@@ -97,13 +97,13 @@ class StudentApiTest {
         family = signUpFamily("Ava Park", "Jack Park");
     }
 
-    private ClientContext signUpFamily(String... kids) {
+    private ClientContext signUpFamily(String... skaters) {
         ClientContext ctx = new ClientContext(UUID.randomUUID().toString());
         FamilyRepository families = new FamilyRepository(clients, table);
         RegistrationService reg = new RegistrationService(new CodeRepository(clients, table), families,
                 new RegistrationRules(RegistrationNumbers.withoutSeasonCheck()), new FamilyService(families),
                 () -> UUID.randomUUID().toString(), Clock.systemUTC());
-        List<SkaterRequest> ks = java.util.Arrays.stream(kids).map(k -> new SkaterRequest(k, "USFS", "1234567", List.of(code))).toList();
+        List<SkaterRequest> ks = java.util.Arrays.stream(skaters).map(k -> new SkaterRequest(k, "USFS", "1234567", List.of(code))).toList();
         reg.register(ctx, "sarah@example.com", new RegistrationRequest("Sarah", "Park", "(205) 555-0196", "GUARDIAN", List.of(code), ks));
         return ctx;
     }
