@@ -35,7 +35,7 @@ export interface Profile {
   showEmail: boolean;
 }
 
-/** One address on Profile → Business email's list (ADR-016, amended 2026-11-12). */
+/** One address on Profile → Business email's list. */
 export interface EmailRow {
   address: string;
   /** Families' replies go here now. */

@@ -16,7 +16,7 @@ import java.util.Map;
  *       {@code remove} open or held times it no longer makes, {@code replace} open times whose stamps changed.</li>
  *   <li><b>Booked times</b>: {@code cancel} one the schedule no longer makes, or makes with a new length (the new
  *       time then takes its place); {@code reprice} one whose block's price changed. A lesson is never both.</li>
- *   <li><b>Re-pricing</b> (ADR-020): a decrease reaches every upcoming time; an increase only times starting later
+ *   <li><b>Re-pricing</b>: a decrease reaches every upcoming time; an increase only times starting later
  *       than the notice period from now. A booked increase it doesn't reach is listed in {@code kept}.</li>
  *   <li>A booked time whose ice type or skaters per lesson changed is left alone (owner, 2026-11-12).</li>
  * </ul>

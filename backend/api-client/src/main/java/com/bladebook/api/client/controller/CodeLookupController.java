@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Step 1 of sign-up, before any account exists: no token (ADR-023 d7). Returns the coach's name only. On
+ * Step 1 of sign-up, before any account exists: no token. Returns the coach's name only. On
  * AWS the Web Application Firewall rate-limits this route (ADR-MASTER section 17); locally nothing does.
  */
 @RestController

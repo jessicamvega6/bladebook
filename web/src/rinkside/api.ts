@@ -1,4 +1,4 @@
-/** The rinkside page's calls to api-coach (Batch 7). Its routes keep a 4-hour session (ADR-023 d6). */
+/** The rinkside page's calls to api-coach (Batch 7). Its routes keep a 4-hour session. */
 import { apiFetch, type TokenSource } from '../shared/api/client';
 
 export type Shown = 'BOOKED' | 'CHECKED_IN' | 'NO_SHOW' | 'NOT_RECORDED';

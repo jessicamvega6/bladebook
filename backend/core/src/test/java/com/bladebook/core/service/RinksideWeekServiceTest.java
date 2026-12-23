@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The rinkside Week tab (Batch 23, G-28; ADR-MASTER section 10 "From the rinkside page"; ADR-009 d5a): the lessons
+ * The rinkside Week tab (Batch 23, G-28; ADR-MASTER section 10 "From the rinkside page"): the lessons
  * left this week that can still be cancelled, the open times *Cancel rest of week* would hold, and the tab's three
  * cancels: one lesson, a whole day, or the rest of the week (owner, 2026-11-16).
  */

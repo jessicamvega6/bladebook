@@ -9,7 +9,7 @@ import java.time.Clock;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The seed generator's file of real Cognito {@code sub}s (Batch 17b, ADR-028 decision 4). */
+/** The seed generator's file of real Cognito {@code sub}s (Batch 17b). */
 class TestTokenStubTest {
 
     @TempDir

@@ -20,7 +20,7 @@ public final class Weeks {
         return today.plusMonths(2).with(TemporalAdjusters.lastDayOfMonth());
     }
 
-    /** How far ahead lesson times are kept: the booking window plus 12 months (ADR-031 decision 1). */
+    /** How far ahead lesson times are kept: the booking window plus 12 months. */
     public static LocalDate storeUntil(LocalDate today) {
         return today.plusMonths(14).with(TemporalAdjusters.lastDayOfMonth());
     }

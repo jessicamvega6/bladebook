@@ -58,7 +58,7 @@ class SupportRepositoryTest {
         assertThat(item.get("phoneLast4").s()).isEqualTo("0110");
         assertThat(item.get("requestId").s()).isEqualTo("req-1");
         assertThat(item.keySet()).containsExactlyInAnyOrderElementsOf(SupportRepository.ATTRIBUTES);
-        assertThat(item).doesNotContainKey("expiresAt"); // a ticket has no expiry (ADR-017)
+        assertThat(item).doesNotContainKey("expiresAt"); // a ticket has no expiry
     }
 
     @Test

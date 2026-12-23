@@ -132,7 +132,7 @@ public final class TodayBoard {
         return new Figures((int) lessonTimes, figures(seatKeys).amounts());
     }
 
-    /** Every skater's lesson that has started and is still unpaid, no-shows included (ADR-015 d4). */
+    /** Every skater's lesson that has started and is still unpaid, no-shows included. */
     public Figures unpaid() {
         return figures(seatOf.values().stream()
                 .filter(seat -> seat.hasStarted(now) && paymentOf.get(seat.key()) == Payment.Status.UNPAID)

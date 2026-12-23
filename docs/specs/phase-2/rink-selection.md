@@ -1,14 +1,12 @@
 # Spec: Rink selection in the schedule builder (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-MASTER §6 ("Shape") and §24; ADR-031 decision 1 (`iceType` on the lesson time);
-ADR-030 (decision 6, Revisit if); `FeatureDecriptions/Schedule Creater.md` ("(R) Rink", "(IT) Ice
-Type", "Checks before review"); `FeatureDecriptions/Bookings:` ("More than one coach");
-`docs/Open-Pending.md` §4; `docs/Q_Rink-Fees.md` (question 20); `docs/architecture.md` §10
+**Sources:** ADR-MASTER §6 ("Shape"); `FeatureDecriptions/Schedule Creater.md` ("(R) Rink", "(IT) Ice
+Type", "Checks before review"); `FeatureDecriptions/Bookings:` ("More than one coach"); `docs/Open-Pending.md`
+§4; `docs/Q_Rink-Fees.md` (question 20); `docs/architecture.md` §10
 **Depends on:** Minimum Viable Product (MVP) schedule editor with the per-block ice type
-**Out of scope:** rink fees and their calculation (Phase 2, undecided: `docs/Q_Rink-Fees.md`, ADR-030
-decision 8); travel time between rinks in the clash check (Phase 3); scheduling in more than one time
-zone (Phase 2, ADR-MASTER §24)
+**Out of scope:** rink fees and their calculation (Phase 2, undecided: `docs/Q_Rink-Fees.md`); travel time between rinks in the clash check (Phase 3); scheduling in more than one time
+zone (Phase 2, not designed yet)
 
 ## Summary
 
@@ -91,7 +89,7 @@ and added to as BladeBook reaches new rinks; coaches don't create their own")*
 - **Given** Coach Dana saves a Monday 15:00–18:00 block at Second Rink with one of its ice types
 - **When** lesson times are made from it
 - **Then** each `LESSON#` item carries that `iceType`
-*(source: ADR-031 decision 1; ADR-MASTER §7, "Lesson times")*
+*(source: ADR-MASTER §7, "Lesson times")*
 
 ## 4. What families see
 
@@ -115,9 +113,9 @@ that only touch don't. Travel time between rinks is Phase 3")*
   "(IT) Ice Type")*
 - Rink ice-type lists are maintained by BladeBook, never by coaches. *(`Schedule Creater.md`)*
 - Rink terms (for the Phase 2 rink fees) are developer-maintained configuration and not
-  coach-editable. *(ADR-030 decision 6)*
+  coach-editable. **
 - `iceType` is stamped on the lesson time, so a later schedule change doesn't alter past lessons'
-  ice type. *(ADR-031 decision 1; `docs/Open-Pending.md` §4)*
+  ice type. *(`docs/Open-Pending.md` §4)*
 
 ## Open questions
 
@@ -126,7 +124,7 @@ that only touch don't. Travel time between rinks is Phase 3")*
    the coach can start? (`docs/Open-Pending.md` §4)
 2. **Is the rink stamped on each lesson time** (as `iceType` is)? The rink-fee calculation needs the
    rink, the ice type, the sport and the length; the block shape has `iceType` but no rink field.
-   (`docs/Q_Rink-Fees.md` question 20; ADR-030 "Revisit if")
+   (`docs/Q_Rink-Fees.md` question 20; "Revisit if")
 3. **Do families see which rink a lesson is at** on the booking pages, My bookings and emails? Not
    stated; only the ice type and block name are ruled family-hidden.
 4. **What happens to a block whose rink is removed from BladeBook's list**, or whose ice type is

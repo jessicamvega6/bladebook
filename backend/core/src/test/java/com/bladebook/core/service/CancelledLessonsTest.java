@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The Lessons page's Cancelled tab (Batch 36; ADR-015 amended 2026-12-06; design {@code screens-cancelled}): every
+ * The Lessons page's Cancelled tab (Batch 36; design {@code screens-cancelled}): every
  * cancellation in the range, whatever cancelled it, in lesson-date order, 50 to a page; never on the Attendance tab.
  */
 class CancelledLessonsTest {

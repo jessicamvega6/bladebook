@@ -1,4 +1,4 @@
-// The account stack (ADR-028 d4): the Cognito user pool, its two groups, the two website app
+// The account stack: the Cognito user pool, its two groups, the two website app
 // clients and, in dev, the test accounts and the seed file's bucket. Built before the application
 // stack, and kept between dev builds (I16). The auth-post-confirmation trigger comes with the
 // backend wiring (Batch 17b).
@@ -20,7 +20,7 @@ import { mailboxDomain, TestAccounts, testAccounts } from './test-accounts.ts';
 export interface IdentityStackProps extends StackProps {
   readonly cfg: EnvConfig;
   /**
-   * The owner's test mailbox (ADR-027, I15): CDK context `testMailbox`, from a GitHub environment
+   * The owner's test mailbox (I15): CDK context `testMailbox`, from a GitHub environment
    * variable or the owner's own ~/.cdk.json. Never written into the repo.
    */
   readonly testMailbox?: string;
@@ -38,7 +38,7 @@ export class IdentityStack extends Stack {
     const { cfg } = props;
     const prefix = resourcePrefix(cfg);
 
-    // One user pool (ADR-MASTER §2). The username is the login email (ADR-016).
+    // One user pool (ADR-MASTER §2). The username is the login email.
     this.userPool = new cognito.UserPool(this, 'UserPool', {
       userPoolName: prefix,
       featurePlan: cognito.FeaturePlan.LITE,
@@ -49,7 +49,7 @@ export class IdentityStack extends Stack {
       // A changed email isn't used until its owner confirms the code sent to it.
       keepOriginal: { email: true },
       standardAttributes: { email: { required: true, mutable: true } },
-      // The browser shows these rules; the pool enforces them (ADR-016).
+      // The browser shows these rules; the pool enforces them.
       passwordPolicy: {
         minLength: 8,
         requireLowercase: true,
@@ -75,7 +75,7 @@ export class IdentityStack extends Stack {
     this.userPool.addGroup('ClientGroup', { groupName: 'Client' });
 
     // Both clients: public (no secret), SRP plus refresh only, no hosted pages, and no
-    // "user doesn't exist" answers (ADR-023 d11, ADR-MASTER §2). The APIs check the ID
+    // "user doesn't exist" answers (ADR-MASTER §2). The APIs check the ID
     // token's aud, so each website gets its own client.
     const clientDefaults = {
       generateSecret: false,
@@ -99,15 +99,16 @@ export class IdentityStack extends Stack {
       refreshTokenValidity: Duration.minutes(60),
     });
 
-    // ---------------------------------------------------------------------- auth-post-confirmation (ADR-023 d10)
+    // ---------------------------------------------------------------------- auth-post-confirmation
     // Adds Coach or Client by the app client a new account confirmed through. It needs both clients' IDs, and the pool
     // needs it as its trigger: so the pool names it by its ARN, built from its fixed name, not by a reference, and
-    // CloudFormation sees no loop. Cognito calls it synchronously and waits 5 seconds; a failure fails the
-    // confirmation and the person tries again, so it has no dead-letter queue.
-    // Batch 33 (owner, 2026-11-30, option A): the same function takes the post-authentication slot, telling the two
-    // apart by triggerSource. It runs on every sign-in, on both websites and the rinkside page, and an error or a
-    // wait past 5 seconds fails that sign-in. For now a sign-in is handed straight back, so dev can measure what a
-    // cold start adds before anything is built on it.
+    // CloudFormation sees no loop. Cognito calls it synchronously and waits 5 seconds. Cognito confirms the account
+    // first, so a failure leaves it confirmed with no group: its errors page the owner, who adds the group by hand
+    // (docs/runbooks/stuck-account.md). It has no dead-letter queue.
+    // The same function takes the post-authentication slot, telling the two apart by triggerSource. It runs on every
+    // sign-in, on both websites and the rinkside page, and an error or a wait past 5 seconds fails that sign-in. A
+    // sign-in without the "add the other side" note is handed straight back; with it, the function adds the group of
+    // the app client signed in through.
     const triggerName = `${prefix}-auth-post-confirmation`;
     const triggerArn = Stack.of(this).formatArn({
       service: 'lambda', resource: 'function', resourceName: triggerName, arnFormat: ArnFormat.COLON_RESOURCE_NAME,
@@ -174,7 +175,7 @@ export class IdentityStack extends Stack {
     );
 
     if (cfg.seedImport) {
-      // ADR-028 (I18): the seed file's bucket. A table import reads its file when the table is
+      // I18: the seed file's bucket. A table import reads its file when the table is
       // created, so the bucket comes first. Fake data only. Emptied and deleted with this stack.
       this.seedBucket = new s3.Bucket(this, 'SeedBucket', {
         encryption: s3.BucketEncryption.KMS_MANAGED,
@@ -196,7 +197,7 @@ export class IdentityStack extends Stack {
       if (props.testMailbox) {
         const accounts = testAccounts(props.testMailbox, cfg.testAccounts);
         this.testAccounts = new TestAccounts(this, 'TestAccounts', { userPool: this.userPool, accounts });
-        // ADR-027 (I15): dev's SES verifies the mailbox's domain once, so the sandbox accepts every
+        // I15: dev's SES verifies the mailbox's domain once, so the sandbox accepts every
         // tagged address. Its DKIM records are added by hand on that domain (outputs below).
         const identity = new ses.EmailIdentity(this, 'TestMailboxDomain', {
           identity: ses.Identity.domain(mailboxDomain(props.testMailbox)),

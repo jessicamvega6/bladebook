@@ -56,7 +56,7 @@ public final class NotificationService {
     static final String RINK = "Pelham Civic Center";
 
     /**
-     * Where the buttons go. The coach and family websites are separate hosts (ADR-023, 2026-11-16; I14), so each has its
+     * Where the buttons go. The coach and family websites are separate hosts (I14), so each has its
      * own setting: {@code coachSite} (production {@code https://app.bladebook.org}) and {@code familySite} ({@code
      * https://family.bladebook.org}). The rinkside page is always at {@code /rinkside/} on the coach site's host. Plain
      * links; each page asks to sign in.
@@ -868,7 +868,7 @@ public final class NotificationService {
     }
 
     /**
-     * "The other skater can't make it — keep or cancel", to each staying family, once per leaving family's change batch,
+     * "Now private: keep or cancel", to each staying family, once per leaving family's change batch,
      * listing every date the other skater left in time with its own answer-by time (G-38, owner 2026-11-13). Run by the
      * change notifier on the {@code CLIENT} batch, whose header is {@code EXECUTED} only once every date of it is written,
      * so a series stopped in one go is one email. Each date's guard is on its pending leave; all are claimed before sending
@@ -996,7 +996,7 @@ public final class NotificationService {
 
     /**
      * {@code consumer-student-link}, a {@code PENDING} skater declined: "your sign-up wasn't accepted", to the family's email
-     * on the coach's record (SC-9's designed wording, ADR-002 d2b). Its guard is a claim on the family's link, which goes
+     * on the coach's record (SC-9's designed wording). Its guard is a claim on the family's link, which goes
      * only after this ({@link StudentLinkService#declined}). If SES doesn't accept it, {@code giveBack} returns the claim
      * and this throws, so the event's retry sends it. SES's own refusal is final.
      */

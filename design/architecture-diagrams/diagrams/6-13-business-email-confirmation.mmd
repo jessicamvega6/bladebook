@@ -7,19 +7,19 @@ sequenceDiagram
     Note over C,DB: the link email was sent at sign-up (§6.11) or from Profile → Business email
     C->>Page: open the link - the token is in the address
     opt not signed in on this device
-        Page->>Cog: sign in - Secure Remote Password (SRP), on the BladeBook form (ADR-023 d11)
+        Page->>Cog: sign in - Secure Remote Password (SRP), on the BladeBook form
         Cog-->>Page: tokens, with the Coach group
     end
     Page-->>C: "Confirm this address?" - opening the link alone changes nothing,<br/>so a mail scanner can't confirm it
     C->>Page: choose Confirm
-    Page->>API: confirm - token (Coach group and coach app client, ADR-023 d7)
+    Page->>API: confirm - token (Coach group and coach app client)
     API->>API: SHA-256 hash of the token
     API->>DB: GetItem COACH#35;<coachId> / PROFILE - tenant role tagged coachId = the token sub (§7)
     alt a pending address's tokenHash matches and expiresAt has not passed
-        API->>DB: UpdateItem PROFILE - businessEmail = the address,<br/>remove pendingBusinessEmails[address] (single use)
+        API->>DB: UpdateItem PROFILE, only if businessEmailsVersion is unchanged - businessEmail = the address,<br/>the other confirmed ones in confirmedBusinessEmails, remove pendingBusinessEmails[address],<br/>businessEmailsVersion + 1 (single use)
         opt no CODE#35; item yet (a new coach)
-            loop until the code is free (ADR-002 d2a)
-                API->>DB: PutItem CODE#35;<coachCode> / CODE - attribute_not_exists(PK) (ADR-022 d7)
+            loop until the code is free
+                API->>DB: PutItem CODE#35;<coachCode> / CODE - attribute_not_exists(PK)
             end
         end
         API-->>Page: confirmed - families' replies now go here

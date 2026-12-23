@@ -1,4 +1,4 @@
-// ADR-028 decision 5: after the application stack is built, the table's import must match the file it was made from. An
+// After the application stack is built, the table's import must match the file it was made from. An
 // import skips a bad item with only a logged error, and keeps one of two items that share a key with no error at all, so
 // the import's own counts are compared with the seed generator's: any difference, or any error, fails the build.
 //

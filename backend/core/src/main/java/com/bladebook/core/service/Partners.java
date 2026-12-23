@@ -16,9 +16,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Turns a share code typed while booking (or on a freed place) into the second skater (ADR-MASTER section 8, "Inviting";
- * ADR-033): another family's skater the coach has accepted, invited; or one of the family's own skaters the coach has
- * accepted, added directly. Anything else refuses the whole request, so nothing is booked (ADR-033 d2). The wording is the
+ * Turns a share code typed while booking (or on a freed place) into the second skater (ADR-MASTER section 8, "Inviting"):
+ * another family's skater the coach has accepted, invited; or one of the family's own skaters the coach has
+ * accepted, added directly. Anything else refuses the whole request, so nothing is booked. The wording is the
  * share box's (FeatureDecriptions/Schedule lesson split; design {@code bkShareBox}).
  */
 final class Partners {

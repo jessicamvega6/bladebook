@@ -1,6 +1,6 @@
 ---------------------------- MODULE WrongPasswords ----------------------------
 (***************************************************************************)
-(* Signing in again before a schedule save (ADR-023 d4).  Ruling I33: the  *)
+(* Signing in again before a schedule save.  Ruling I33: the               *)
 (* third wrong password in a row in the box signs the coach out.  Someone  *)
 (* at an unlocked computer guesses, reloads, and moves between editors     *)
 (* (the sign-in survives both, in the tab's sessionStorage).               *)

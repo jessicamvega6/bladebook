@@ -3,9 +3,6 @@
 # Local Claude Code settings — per-machine, not shared
 .claude/settings.local.json
 
-# Local orientation notes, not part of the design record
-docs/dynamodb-primer.md
-
 # Build output
 target/
 node_modules/
@@ -15,7 +12,7 @@ web/dist-sites/
 # Editor settings
 .idea/
 
-# ZAP scan reports (Batch 30c): a map of what is weak; they stay on the owner's machine (ADR-032)
+# ZAP scan reports (Batch 30c): a map of what is weak; they stay on the owner's machine
 .zap-reports/
 
 # Exported Claude conversation about hosting costs; kept on the owner's machine
@@ -24,3 +21,6 @@ web/dist-sites/
 # Claude Code worktrees and Codex hook settings: local tooling, not project files
 .claude/worktrees/
 .codex/
+
+# Database gate-test output (docs/runbooks/database-gate-tests.sh): the pass count goes in the runbook instead
+docs/runbooks/gate-results-*.txt

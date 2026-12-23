@@ -48,7 +48,7 @@ import java.util.Optional;
  */
 public final class BookingRepository {
 
-    /** The coach's name, clock and notice period: public profile fields (ADR-022's read allowlist). */
+    /** The coach's name, clock and notice period: public profile fields (read allowlist). */
     public record CoachClock(String firstName, String lastName, String coachTimezone, int requiredNoticeHours) {
     }
 
@@ -200,7 +200,7 @@ public final class BookingRepository {
     /**
      * Who else a booking puts in the lesson (ADR-MASTER section 8, "Inviting"): another family's skater, invited
      * ({@code sibling} null), or one of the booking family's own skaters, added directly ({@code sibling} set). Either must be
-     * {@code ACTIVE} with the coach; the transaction checks it ({@code ConditionCheckItem}, ADR-033).
+     * {@code ACTIVE} with the coach; the transaction checks it ({@code ConditionCheckItem}).
      */
     public record Partner(String studentId, String fullName, LinkedSkater sibling, String inviteId, String invitedByName) {
 
@@ -367,7 +367,7 @@ public final class BookingRepository {
 
     // --------------------------------------------------------------------- helpers
 
-    /** ADR-033: the skater added to a lesson is {@code ACTIVE} with the coach, checked in the same transaction. */
+    /** The skater added to a lesson is {@code ACTIVE} with the coach, checked in the same transaction. */
     static TransactWriteItem rosterCheck(String table, String coachId, String studentId) {
         return TransactWriteItem.builder().conditionCheck(ConditionCheck.builder().tableName(table)
                 .key(FamilyItems.studentKey(coachId, studentId))

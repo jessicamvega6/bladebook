@@ -1,7 +1,7 @@
 /**
  * The sign-in interface's own file behind Amplify (./cognito.ts), with Amplify replaced: tokens stay in the tab, never
- * localStorage (ADR-023, amended 2026-11-12); every sign-in is SRP (d11); a wrong password when signing in again changes
- * nothing (d4); Cognito's answers come back in BladeBook's words.
+ * localStorage; every sign-in is SRP; a wrong password when signing in again changes
+ * nothing; Cognito's answers come back in BladeBook's words.
  */
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { KEY_PREFIX, TabStorage, addWrongPassword, clearWrongPasswords, wrongPasswords } from './storage';

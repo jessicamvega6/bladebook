@@ -7,8 +7,8 @@ import java.util.Objects;
  * One email, as SES sends it from a stored template (design/harbor/email/ses): the template's name, who it's to, the
  * sender's display name, the Reply-To, and the template data, already formatted ({@link EmailFormat}).
  *
- * <p>Family emails come from {@code "<coach> via BladeBook"} with Reply-To the coach's business email (ADR-016 d8;
- * ADR-MASTER section 13). Coach emails come from {@code "BladeBook"}, go to the coach's login email, and have no Reply-To
+ * <p>Family emails come from {@code "<coach> via BladeBook"} with Reply-To the coach's business email
+ * (ADR-MASTER section 13). Coach emails come from {@code "BladeBook"}, go to the coach's login email, and have no Reply-To
  * ({@code replyTo} is {@code null}: SES sends no-reply). SES escapes every {@code {{value}}} in the HTML, so the data
  * isn't escaped here, which would show {@code &amp;amp;} in the email.
  */

@@ -11,7 +11,7 @@ import java.util.Set;
  * Checks a family's sign-up (ADR-MASTER section 5, "Registration"; FeatureDecriptions/Client Sign Up).
  *
  * <ul>
- *   <li>1 to 10 coach codes (ADR-025, 2026-10-07); the same code typed twice counts once.</li>
+ *   <li>1 to 10 coach codes (2026-10-07); the same code typed twice counts once.</li>
  *   <li>{@code SELF}: exactly one skater, the account holder, an adult, named from the account.</li>
  *   <li>{@code GUARDIAN}: 1 to 10 skaters, every one a minor (A7).</li>
  *   <li>Each skater picks at least one of the sign-up's coaches, and gives a registration number.</li>

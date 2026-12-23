@@ -21,7 +21,7 @@ import java.io.IOException;
 import java.util.UUID;
 
 /**
- * Starts the request's correlation ID (ADR-010 d8, Batch 32b) before anything else runs, so every item the request
+ * Starts the request's correlation ID (Batch 32b) before anything else runs, so every item the request
  * writes, every log line and every error body carries it, {@link OriginCheck}'s refusal included.
  */
 @Configuration

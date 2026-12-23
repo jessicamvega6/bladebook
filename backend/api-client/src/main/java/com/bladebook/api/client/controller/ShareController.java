@@ -36,7 +36,7 @@ public class ShareController {
         this.cancellations = cancellations;
     }
 
-    /** ADR-033 d2a: the share step's check, before the booking can continue. Advice for the screen only. */
+    /** The share step's check, before the booking can continue. Advice for the screen only. */
     @PostMapping("/api/client/share-check")
     public ShareCheckResponse check(@AuthenticationPrincipal Jwt jwt, @RequestBody ShareCheckBody body) {
         return ShareCheckResponse.of(shares.check(CurrentFamily.of(jwt), body.coachId(), body.shareCode()));

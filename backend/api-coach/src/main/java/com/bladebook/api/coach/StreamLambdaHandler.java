@@ -12,7 +12,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 
 /**
- * Lambda entry point for api-coach. API Gateway is a REST API (ADR-019), so requests
+ * Lambda entry point for api-coach. API Gateway is a REST API, so requests
  * arrive in the AWS proxy format.
  */
 public class StreamLambdaHandler implements RequestStreamHandler {

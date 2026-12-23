@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BladeBook dev test accounts</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #1b1f24; --muted: #5d6673; --line: #e3e6ea;
+    --accent: #1f5fae; --accent-soft: #e7f0fb; --warn: #8a5a00; --warn-soft: #fff4dc;
+    --ok: #1d6b3a; --ok-soft: #e3f4e9; --pend: #8a4b00; --pend-soft: #fdeedd; --bad: #a12c2c; --bad-soft: #fbe6e6;
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111418; --panel: #191d22; --ink: #e7eaee; --muted: #9aa3ae; --line: #2a3038;
+      --accent: #7fb0ef; --accent-soft: #1b2a3d; --warn: #f0c46a; --warn-soft: #2d2412;
+      --ok: #7fd39c; --ok-soft: #15291d; --pend: #f2b06b; --pend-soft: #2e2113; --bad: #f08c8c; --bad-soft: #2f1818;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1120px; margin: 0 auto; padding: 32px 20px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -0.01em; }
+  h2 { font-size: 18px; margin: 36px 0 12px; }
+  h3 { font-size: 16px; margin: 0; }
+  .sub { color: var(--muted); margin: 0; }
+  .banner { margin-top: 16px; padding: 10px 14px; border-radius: 8px; background: var(--warn-soft); color: var(--warn); font-size: 14px; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .panel .label { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  a { color: var(--accent); }
+  code, .mono { font-family: var(--mono); font-size: 13px; }
+  pre { margin: 8px 0 0; padding: 10px 12px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+        overflow-x: auto; font: 12.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-all; }
+  .copy { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 6px;
+          font-size: 12px; padding: 1px 7px; cursor: pointer; margin-left: 6px; vertical-align: 1px; }
+  .copy:hover { color: var(--accent); border-color: var(--accent); }
+  .copy.done { color: var(--ok); border-color: var(--ok); }
+  .guide { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); }
+  .guide div { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; font-size: 14px; }
+  .guide b { display: block; }
+  .tools { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 28px 0 0; position: sticky; top: 0;
+           background: var(--bg); padding: 10px 0; z-index: 1; border-bottom: 1px solid var(--line); }
+  .tools input[type=search] { flex: 1; min-width: 220px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line);
+           background: var(--panel); color: var(--ink); font-size: 14px; }
+  .tools label { font-size: 14px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .card header { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .tag { font-family: var(--mono); font-size: 12px; background: var(--accent-soft); color: var(--accent); padding: 2px 8px; border-radius: 99px; white-space: nowrap; }
+  dl { display: grid; grid-template-columns: 88px 1fr; gap: 3px 10px; margin: 12px 0 0; font-size: 14px; }
+  dt { color: var(--muted); }
+  dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .sec { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .sec .label { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 6px; }
+  ul { margin: 0; padding-left: 18px; font-size: 14px; }
+  li { margin: 2px 0; }
+  .pill { font-size: 11.5px; padding: 1px 7px; border-radius: 99px; margin-left: 4px; white-space: nowrap; }
+  .ACTIVE, .BOOKED { background: var(--ok-soft); color: var(--ok); }
+  .PENDING, .UNPAID { background: var(--pend-soft); color: var(--pend); }
+  .CANCELLED { background: var(--bad-soft); color: var(--bad); }
+  .muted { color: var(--muted); }
+  .past { color: var(--muted); text-decoration: line-through; text-decoration-color: var(--line); }
+  table.lessons { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  table.lessons td { padding: 3px 6px 3px 0; border-bottom: 1px dashed var(--line); vertical-align: top; }
+  table.lessons tr:last-child td { border-bottom: 0; }
+  .hidden { display: none !important; }
+  .pw { font-size: 15px; padding: 3px 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; display: inline-block; margin-top: 4px; }
+  footer { margin-top: 40px; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>BladeBook dev test accounts</h1>
+  <p class="sub" id="meta"></p>
+  <div class="banner hidden" id="stale"></div>
+
+  <h2>Sign in</h2>
+  <div class="grid">
+    <div class="panel"><div class="label">Local · coach</div><a href="http://localhost:5173/coach/">localhost:5173/coach/</a></div>
+    <div class="panel"><div class="label">Local · family</div><a href="http://localhost:5173/family/">localhost:5173/family/</a></div>
+    <div class="panel"><div class="label">Dev · coach</div><a href="https://app.dev.bladebook.org/">app.dev.bladebook.org</a></div>
+    <div class="panel"><div class="label">Dev · rinkside</div><a href="https://app.dev.bladebook.org/rinkside/">app.dev.bladebook.org/rinkside/</a></div>
+    <div class="panel"><div class="label">Dev · family</div><a href="https://family.dev.bladebook.org/">family.dev.bladebook.org</a></div>
+  </div>
+  <div class="panel" style="margin-top:12px">
+    <div class="label">Password (all test accounts)</div>
+    <div id="pwHave" class="hidden">
+      <span class="pw mono" id="pwText">••••••••••••••••••••••••</span>
+      <button class="copy" id="pwShow">show</button><button class="copy" id="pwCopy">copy</button>
+    </div>
+    <div id="pwMissing" class="hidden">
+      The page builder couldn't read it from Secrets Manager (identity stack output <code>TestAccountsPasswordSecret</code>).
+      Sign in to the AWS CLI (<code>aws sso login --profile bladebook-dev</code>) and run <code>node seed/accounts-page.mjs</code> from <code>infra/</code> again, or copy it now:
+      <button class="copy" data-copy-from="pwcmd">copy command</button>
+      <pre id="pwcmd">aws secretsmanager get-secret-value --profile bladebook-dev --query SecretString --output text --secret-id "$(aws cloudformation describe-stacks --profile bladebook-dev --stack-name bladebook-dev-identity --query "Stacks[0].Outputs[?OutputKey=='TestAccountsPasswordSecret'].OutputValue" --output text)" | pbcopy</pre>
+    </div>
+    <p class="muted" style="margin:8px 0 0;font-size:13px">Locally, a test coach's lessons live in dev's table, not the local one, so a test coach starts at sign-up step 3 unless you load the seed file. Local emails go to <code>http://localhost:8080/api/coach/local/outbox</code>.</p>
+  </div>
+
+  <h2>Which account to use</h2>
+  <div class="guide" id="guide"></div>
+
+  <div class="tools">
+    <input type="search" id="q" placeholder="Search names, skaters, emails, codes…">
+    <label><input type="checkbox" id="showPast"> Show past lessons</label>
+  </div>
+
+  <h2>Coaches</h2>
+  <div class="cards" id="coaches"></div>
+
+  <h2>Families</h2>
+  <div class="cards" id="families"></div>
+
+  <footer>Made by <code>infra/seed/accounts-page.mjs</code> from the local seed copy. Run <code>node seed/accounts-page.mjs</code> from <code>infra/</code> after a reseed. This file is in <code>seed/out/</code>, which git ignores, because it holds the test mailbox's addresses and the shared password. Don't share or publish it.</footer>
+</main>
+<script>
+const DATA = /*__DATA__*/null;
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const money = (minor) => '$' + (minor / 100).toFixed(minor % 100 ? 2 : 0);
+const pill = (s, text) => `<span class="pill ${esc(s)}">${esc(text ?? s.toLowerCase())}</span>`;
+const copyBtn = (v) => `<button class="copy" data-copy="${esc(v)}">copy</button>`;
+const org = (o) => o === 'USFS' ? 'USFS' : o === 'LEARN_TO_SKATE_USA' ? 'LTS USA' : o;
+const fmtDate = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+const fmtTime = (t) => { const [h, m] = t.split(':').map(Number); return `${(h % 12) || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+const todayCT = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+const isPast = (d) => d < todayCT;
+
+const coachById = Object.fromEntries(DATA.coaches.map((c) => [c.id, c]));
+const famById = Object.fromEntries(DATA.families.map((f) => [f.id, f]));
+
+if (DATA.password) {
+  $('#pwHave').classList.remove('hidden');
+  let shown = false;
+  $('#pwShow').addEventListener('click', () => { shown = !shown; $('#pwText').textContent = shown ? DATA.password : '••••••••••••••••••••••••'; $('#pwShow').textContent = shown ? 'hide' : 'show'; });
+  $('#pwCopy').dataset.copy = DATA.password;
+} else $('#pwMissing').classList.remove('hidden');
+
+$('#meta').textContent = `Seed generated ${new Date(DATA.generatedAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Chicago' })} CT · ${DATA.itemCount.toLocaleString()} items · ${DATA.coaches.length} coaches, ${DATA.families.length} families`;
+
+const allSeats = DATA.coaches.flatMap((c) => c.seats);
+const pastCount = allSeats.filter((s) => isPast(s.date)).length;
+if (pastCount) {
+  const b = $('#stale');
+  b.textContent = `${pastCount} of the seed's ${allSeats.length} booked lessons are now in the past (seed made ${DATA.generatedAt.slice(0, 10)}). Past lessons are hidden below; tick "Show past lessons" to see them, or reseed for fresh dates.`;
+  b.classList.remove('hidden');
+}
+
+// Quick guide, worked out from the data rather than hard-coded.
+const tagOfFam = (f) => `<span class="tag">${esc(f.account)}</span>`;
+const tagOfCoach = (c) => `<span class="tag">${esc(c.account)}</span>`;
+const guide = [];
+const waiting = DATA.families.filter((f) => f.links.some((l) => l.status === 'PENDING'));
+if (waiting.length) guide.push(['Approve a waiting family', waiting.map((f) => `${tagOfFam(f)} ${esc(f.name)} → ${esc([...new Set(f.links.filter((l) => l.status === 'PENDING').map((l) => l.coach))].join(', '))}`).join('<br>')]);
+const shared = DATA.coaches.filter((c) => c.blocks.some((b) => b.max > 1));
+if (shared.length) guide.push(['Shared (multi-skater) lessons', shared.map((c) => `${tagOfCoach(c)} ${esc(c.name)}, up to ${Math.max(...c.blocks.map((b) => b.max))} skaters`).join('<br>')]);
+const weekly = DATA.families.filter((f) => f.recurrences.length);
+if (weekly.length) guide.push(['Weekly series', weekly.map((f) => `${tagOfFam(f)} ${esc(f.name)}: ${f.recurrences.map((r) => `${esc(r.weekday.toLowerCase())}s ${fmtTime(r.time)} with ${esc(coachById[r.coachId]?.name)}`).join('; ')}`).join('<br>')]);
+const cancels = DATA.coaches.flatMap((c) => c.cancelled.map((x) => ({ ...x, coach: c })));
+if (cancels.length) guide.push(['A cancellation on record', cancels.map((x) => `${tagOfFam(famById[x.clientId] ?? { account: '?' })} ${esc(x.student)} cancelled ${fmtDate(x.date)} with ${esc(x.coach.name)}`).join('<br>')]);
+const multiCoach = DATA.families.filter((f) => new Set(f.links.map((l) => l.coachId)).size > 1);
+if (multiCoach.length) guide.push(['Family with more than one coach', multiCoach.map((f) => `${tagOfFam(f)} ${esc(f.name)}`).join('<br>')]);
+const multiSkater = DATA.families.filter((f) => f.skaters.length > 1);
+if (multiSkater.length) guide.push(['Guardian with two skaters', multiSkater.map((f) => `${tagOfFam(f)} ${esc(f.name)}: ${f.skaters.map((s) => esc(s.name)).join(', ')}`).join('<br>')]);
+const adults = DATA.families.filter((f) => f.relationship === 'SELF');
+if (adults.length) guide.push(['Adult skater (books for self)', adults.map((f) => `${tagOfFam(f)} ${esc(f.name)}`).join('<br>')]);
+const lts = DATA.families.filter((f) => f.skaters.some((s) => s.org === 'LEARN_TO_SKATE_USA'));
+if (lts.length) guide.push(['Learn to Skate USA numbers', lts.map((f) => `${tagOfFam(f)} ${esc(f.name)}`).join('<br>')]);
+$('#guide').innerHTML = guide.map(([t, b]) => `<div><b>${t}</b>${b}</div>`).join('');
+
+function lessonRows(rows) {
+  if (!rows.length) return '<p class="muted" style="margin:0;font-size:14px">None.</p>';
+  return `<table class="lessons">${rows.map((r) => `<tr class="lesson-row${isPast(r.date) ? ' is-past' : ''}"><td class="${isPast(r.date) ? 'past' : ''}" style="white-space:nowrap">${fmtDate(r.date)}</td><td style="white-space:nowrap">${fmtTime(r.time)}</td><td>${r.who}</td><td>${r.badges ?? ''}</td></tr>`).join('')}</table>`;
+}
+
+$('#coaches').innerHTML = DATA.coaches.map((c) => {
+  const seats = [...c.seats].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const rows = seats.map((s) => ({ date: s.date, time: s.time, who: `${esc(s.student)} <span class="muted">· ${esc(famById[s.clientId]?.account ?? '')}</span>`, badges: s.pay ? pill(s.pay) : '' }));
+  for (const x of c.cancelled) rows.push({ date: x.date, time: '00:00', who: `${esc(x.student)} <span class="muted">· ${esc(famById[x.clientId]?.account ?? '')}</span>`, badges: pill('CANCELLED', 'cancelled') });
+  rows.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const search = [c.account, c.name, c.email, c.code, c.phone, ...c.students.map((s) => s.name)].join(' ').toLowerCase();
+  return `<article class="card" data-search="${esc(search)}">
+    <header><h3>${esc(c.name)}</h3>${tagOfCoach(c)}</header>
+    <dl>
+      <dt>Email</dt><dd class="mono">${esc(c.email)}${copyBtn(c.email)}</dd>
+      <dt>Coach code</dt><dd class="mono">${esc(c.code)}${copyBtn(c.code)}</dd>
+      <dt>Phone</dt><dd>${esc(c.phone)}</dd>
+      <dt>Notice</dt><dd>${esc(c.notice)} hours to cancel</dd>
+    </dl>
+    <div class="sec"><div class="label">Schedule</div><ul>${c.blocks.sort((a, b) => a.seq - b.seq).map((b) => `<li><b>${esc(b.name)}</b>: ${b.days.sort().map((d) => DAYS[d]).join(', ')} ${fmtTime(b.start)}–${fmtTime(b.end)} · ${b.minutes} min · ${money(b.price)}${b.max > 1 ? ` · up to ${b.max} skaters` : ''}</li>`).join('')}</ul></div>
+    <div class="sec"><div class="label">Skaters (${c.students.length})</div><ul>${c.students.sort((a, b) => a.name.localeCompare(b.name)).map((s) => `<li>${esc(s.name)} <span class="muted">· ${esc(famById[s.clientId]?.account ?? '')}</span>${s.status !== 'ACTIVE' ? pill(s.status, 'waiting approval') : ''}</li>`).join('')}</ul></div>
+    <div class="sec"><div class="label">Booked lessons <span class="count"></span></div>${lessonRows(rows)}</div>
+  </article>`;
+}).join('');
+
+$('#families').innerHTML = DATA.families.map((f) => {
+  const rows = [];
+  for (const c of DATA.coaches) {
+    for (const s of c.seats.filter((s) => s.clientId === f.id)) rows.push({ date: s.date, time: s.time, who: `${esc(s.student)} <span class="muted">with ${esc(c.name.split(' ')[0])}</span>`, badges: s.pay ? pill(s.pay) : '' });
+    for (const x of c.cancelled.filter((x) => x.clientId === f.id)) rows.push({ date: x.date, time: '00:00', who: `${esc(x.student)} <span class="muted">with ${esc(c.name.split(' ')[0])}</span>`, badges: pill('CANCELLED', 'cancelled') });
+  }
+  rows.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const search = [f.account, f.name, f.email, f.phone, ...f.skaters.flatMap((s) => [s.name, s.reg, s.share]), ...f.links.map((l) => l.coach)].join(' ').toLowerCase();
+  return `<article class="card" data-search="${esc(search)}">
+    <header><h3>${esc(f.name)}</h3>${tagOfFam(f)}</header>
+    <dl>
+      <dt>Email</dt><dd class="mono">${esc(f.email)}${copyBtn(f.email)}</dd>
+      <dt>Phone</dt><dd>${esc(f.phone)}</dd>
+      <dt>Signs up as</dt><dd>${f.relationship === 'SELF' ? 'Adult skater (self)' : 'Guardian'}</dd>
+    </dl>
+    <div class="sec"><div class="label">Skaters</div><ul>${f.skaters.map((s) => {
+      const links = f.links.filter((l) => l.studentId === s.id);
+      return `<li><b>${esc(s.name)}</b> <span class="muted">· ${org(s.org)} <span class="mono">${esc(s.reg)}</span> · share code <span class="mono">${esc(s.share)}</span></span>${copyBtn(s.share)}<br>${links.map((l) => `${esc(l.coach)}${l.status !== 'ACTIVE' ? pill(l.status, 'waiting approval') : ''}`).join(', ')}</li>`;
+    }).join('')}</ul></div>
+    ${f.recurrences.length ? `<div class="sec"><div class="label">Weekly series</div><ul>${f.recurrences.map((r) => `<li>${esc(r.weekday.charAt(0) + r.weekday.slice(1).toLowerCase())}s at ${fmtTime(r.time)} with ${esc(coachById[r.coachId]?.name)} <span class="muted">· ${fmtDate(r.from)} to ${fmtDate(r.to)}</span></li>`).join('')}</ul></div>` : ''}
+    <div class="sec"><div class="label">Booked lessons <span class="count"></span></div>${lessonRows(rows)}</div>
+  </article>`;
+}).join('');
+
+function applyFilters() {
+  const q = $('#q').value.trim().toLowerCase();
+  const showPast = $('#showPast').checked;
+  document.querySelectorAll('.card').forEach((card) => {
+    card.classList.toggle('hidden', !!q && !card.dataset.search.includes(q));
+    const rows = card.querySelectorAll('.lesson-row');
+    let shown = 0;
+    rows.forEach((r) => { const hide = !showPast && r.classList.contains('is-past'); r.classList.toggle('hidden', hide); if (!hide) shown++; });
+    const hiddenPast = rows.length - shown;
+    const count = card.querySelector('.count');
+    if (count) count.textContent = `(${shown}${hiddenPast ? `, ${hiddenPast} past hidden` : ''})`;
+  });
+}
+$('#q').addEventListener('input', applyFilters);
+$('#showPast').addEventListener('change', applyFilters);
+applyFilters();
+
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('.copy');
+  if (!btn || btn.id === 'pwShow') return;
+  const text = btn.dataset.copy ?? document.getElementById(btn.dataset.copyFrom)?.textContent ?? '';
+  try { await navigator.clipboard.writeText(text); } catch {
+    const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove();
+  }
+  const old = btn.textContent; btn.textContent = 'copied'; btn.classList.add('done');
+  setTimeout(() => { btn.textContent = old; btn.classList.remove('done'); }, 1200);
+});
+</script>
+</body>
+</html>

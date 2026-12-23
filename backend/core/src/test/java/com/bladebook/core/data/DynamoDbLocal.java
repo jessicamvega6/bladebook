@@ -7,7 +7,7 @@ import java.util.UUID;
 
 /**
  * Test helper: one DynamoDB Local container for the whole test run, and a fresh table per test
- * class (ADR-013). The table has the same keys as production.
+ * class. The table has the same keys as production.
  */
 public final class DynamoDbLocal {
 

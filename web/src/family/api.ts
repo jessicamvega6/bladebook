@@ -166,7 +166,7 @@ export function familyApi(token: TokenSource) {
       apiFetch<CancelResult>('/api/client/bookings/cancel', {
         method: 'POST', body: { coachId: l.coachId, studentId: l.studentId, date: l.date, startTime: l.startTime }, token, idempotent: true,
       }),
-    /** ADR-033 d2a: a share code's display name, and whether the coach has accepted that skater. 404: no such code. */
+    /** A share code's display name, and whether the coach has accepted that skater. 404: no such code. */
     shareCheck: (shareCode: string, coachId: string) =>
       apiFetch<{ displayName: string; onCoachRoster: boolean }>('/api/client/share-check', { method: 'POST', body: { shareCode, coachId }, token }),
     invitations: () => apiFetch<Invitation[]>('/api/client/invitations', { token }),

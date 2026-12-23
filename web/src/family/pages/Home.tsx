@@ -2,7 +2,7 @@
  * Home (design: client/screens-account.js SCREENS.home and acHomePending; FeatureDecriptions/ClientHomeView).
  *
  * Waiting with every coach: the waiting page, naming each coach (owner, 2026-10-13). Nothing of a waiting
- * coach is shown beyond the name (ADR-022 d6).
+ * coach is shown beyond the name.
  * Approved by a coach (Batch 4 closes G-16): Book a lesson, banners for coaches still waiting, Today and Coming
  * up from the family's own lessons with every coach, the skaters, one card per coach with the contact details and
  * payment types that coach shows, and Go to. Batch 5: each lesson's price, My bookings in Go to and "All bookings"
@@ -24,7 +24,7 @@ const PAYMENT_LABEL = { CASH: 'Cash', CASHAPP: 'Cash App', VENMO: 'Venmo', PAYPA
 const names = (list: string[]) => joinNames(list.map(firstName));
 const coachWords = (cs: Coach[]) => joinNames(cs.map((coach) => `Coach ${coach.firstName}`));
 
-/** A skater a coach declined, or who has no coach yet (ADR-025, 2026-11-06), is with no coach. */
+/** A skater a coach declined, or who has no coach yet (2026-11-06), is with no coach. */
 const NO_COACH = <Badge tone="neutral" icon="info">Not with a coach yet</Badge>;
 
 function skaterBadges(skater: Skater, multi: boolean) {
@@ -172,7 +172,7 @@ function GoTo() {
   );
 }
 
-/** Where Home keeps the banners dismissed in this tab: this tab only, like the sign-in (ADR-023). */
+/** Where Home keeps the banners dismissed in this tab: this tab only, like the sign-in. */
 const DISMISSED_KEY = 'bladebook.family.home.dismissed';
 
 function readDismissed(): string[] {

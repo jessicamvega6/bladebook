@@ -418,7 +418,7 @@ test('opening the plain address starts at sign-in, signed out, even after a coac
   expect(fakes.coach.token).toBeNull();
 });
 
-// ------------------------------------------------- the 60-minute sign-in (ADR-023 d6, amended 2026-12-01; Batch 20)
+// ------------------------------------------------- the 60-minute sign-in (Batch 20)
 
 const MINUTE = 60_000;
 const READY: Profile = { ...PENDING, businessEmail: 'lessons@dana.com', pendingBusinessEmail: null, codeWorks: true };

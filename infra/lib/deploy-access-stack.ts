@@ -1,4 +1,4 @@
-// How GitHub Actions reaches this account (ADR-032 decision 2): OpenID Connect only, no stored
+// How GitHub Actions reaches this account: OpenID Connect only, no stored
 // keys, a trust rule matching exactly one repository and GitHub environment, and a role that
 // can do nothing but hand the deploy to CDK's bootstrap roles. It outlives dev's builds, so it
 // is its own stack, deployed by hand, never by the workflow that uses it (.github/workflows/deploy.yml).
@@ -40,7 +40,7 @@ export class DeployAccessStack extends Stack {
       roleName: `${resourcePrefix(cfg)}-github-deploy`,
       description: `GitHub Actions deploys for ${cfg.github.repo}, environment ${cfg.github.environment}`,
       maxSessionDuration: Duration.hours(1),
-      // Exact matches, no wildcards (ADR-032 d2).
+      // Exact matches, no wildcards.
       assumedBy: new iam.WebIdentityPrincipal(provider.oidcProviderArn, {
         StringEquals: {
           [`${GITHUB_ISSUER}:aud`]: 'sts.amazonaws.com',
@@ -57,7 +57,7 @@ export class DeployAccessStack extends Stack {
         resources: bootstrapRoleArns(this.account, this.region),
       }),
     );
-    // The same denies here, as a second layer (ADR-032, I13).
+    // The same denies here, as a second layer (I13).
     for (const statement of dataDenyStatements(cfg)) this.role.addToPolicy(iam.PolicyStatement.fromJson(statement));
 
     new CfnOutput(this, 'DeployRoleArn', { value: this.role.roleArn });

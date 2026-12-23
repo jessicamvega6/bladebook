@@ -285,7 +285,7 @@ describe('3 · confirm and 4 · result', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await userEvent.click(screen.getByRole('button', { name: 'Book 1 lesson' }));
 
-    // The website already retried once by itself (ADR-006 d4b); both attempts failed.
+    // The website already retried once by itself; both attempts failed.
     expect(await screen.findByRole('heading', { name: 'Nothing was booked for Ava' })).toBeInTheDocument();
     expect(screen.getByText('Didn’t go through')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));

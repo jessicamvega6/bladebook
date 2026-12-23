@@ -18,14 +18,14 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * {@link SessionCheck.Sessions} at Cognito: {@code GetUser} with the access token (ADR-023, amended 2026-11-25). The
+ * {@link SessionCheck.Sessions} at Cognito: {@code GetUser} with the access token. The
  * access token itself authorizes the call, so it is sent unsigned and the API's role needs no Cognito permission.
  * <ul>
  *   <li>Cognito accepts the token: {@code LIVE}.</li>
  *   <li>Cognito refuses it (revoked by a sign-out, the user deleted, disabled or made to reset the password):
  *       {@code SIGNED_OUT}.</li>
  *   <li>Anything else (unreachable, a timeout, a rate limit, Cognito's own error): {@code UNAVAILABLE}, logged with
- *       {@link #UNAVAILABLE_LINE}, which the alarm counts (ADR-010).</li>
+ *       {@link #UNAVAILABLE_LINE}, which the alarm counts.</li>
  * </ul>
  */
 public final class CognitoSessions implements SessionCheck.Sessions {

@@ -13,7 +13,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** ADR-019 (I1): only requests carrying CloudFront's secret header reach the API. */
+/** I1: only requests carrying CloudFront's secret header reach the API. */
 class OriginCheckTest {
 
     private final AtomicReference<String> stored = new AtomicReference<>("s3cret");

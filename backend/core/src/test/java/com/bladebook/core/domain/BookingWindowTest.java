@@ -12,7 +12,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * The booking window: today through the end of the month two months ahead, in the coach's time zone
- * (ADR-031 decision 3; FeatureDecriptions/Bookings:, "its April 24th, so the months shown would be April, May, June").
+ * (FeatureDecriptions/Bookings:, "its April 24th, so the months shown would be April, May, June").
  */
 class BookingWindowTest {
 

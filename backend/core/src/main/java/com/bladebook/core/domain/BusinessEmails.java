@@ -11,7 +11,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The coach's business-email list (Profile → Business email; ADR-016, amended 2026-10-13, 2026-11-06 and 2026-11-12;
+ * The coach's business-email list (Profile → Business email;
  * {@code FeatureDecriptions/C_Coach Profile.md}, "Business email"): the login email, which is always on it; the other
  * confirmed addresses; and the addresses waiting for their link, each with its token's hash and when the link expires.
  * {@code current} is the address families' replies go to, or {@code null} while a new coach's first address waits.

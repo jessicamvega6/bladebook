@@ -1,78 +1,64 @@
 Email templates Needed:
-*Updated 2026-10-12 to match the Harbor design. The design is the source of truth.*
+*Matches the Harbor design. The design is the source of truth.*
 
 Cancelation from Coach
-Cancellation from client to coach — only inside the notice period (ADR-009, Kim 2026-10-08). *2026-11-13 (G-38): one
-  email per cancellation, listing every late lesson in it.*
-  *From ADR-009 decision 9 (moved 2026-11-08):* email templates required: cancellation from coach (to client), and
-    cancellation from client (to coach). Phase 2: distinct templates by reason — sick, emergency, vacation.
+Cancellation from client to coach — only inside the notice period. One email per cancellation, listing every late
+  lesson in it.
+  Email templates required: cancellation from coach (to client), and cancellation from client (to coach). Phase 2:
+    distinct templates by reason — sick, emergency, vacation.
   One message per family per cancellation (not one per lesson), because it is one decision that happened to touch
     several lessons. Messages state that the lesson is cancelled and offer a link to book a different time.
-  Text form (Phase 2 for texts to families; ADR-007 amended 2026-10-12): one 160-character message, pointing at the
-    email.
-  Coach's text when a family cancels late (MVP, opt-in, decided by the owner 2026-09-30): one message, no free text, a
+  Text form (Phase 2 for texts to families): one 160-character message, pointing at the email.
+  Coach's text when a family cancels late (MVP, opt-in): one message, no free text, a
     pointer to the email. Because it goes to the coach rather than from them, it opens "BladeBook:" rather than the
     coach's own name — "BladeBook: Mia R. cancelled Tue 14 Oct 4:00pm. See email." The student's name is shortened to
     fit like any other variable field. (Opt-in rules: cancelation.md, "Coach told about a client cancellation".)
-Phase 2: "Just booked" — a family booked just as the coach's schedule change cancelled that time (ADR-008, amended 2026-10-08).
-Pending student declined by the coach (ADR-002 decision 2b).
-*Changed 2026-10-20 (ADR-033 d6): the two shared-lesson warnings and "Shared lesson expired, skater not yet accepted"
-  moved to Phase 2 (below). Only a skater the coach has already accepted can be invited, so nothing waits on the coach.*
-*Changed 2026-11-13 by the owner (G-38): every shared-lesson email below is one per invitation or answer, listing
-  every date it covers, not one per date. A four-week shared series sends one invitation, one "joined" to each family,
-  one "declined" or "withdrawn", and, when the other family stops the series, one "keep or cancel" listing each date
-  with its own answer-by time. Each email is worded for one date or several.*
-Shared lesson — the other skater can't make it — to the family who stays, when the other skater leaves before the
-  notice period: keep it as a private lesson at the full price, or cancel with no charge, and the answer-by time
-  ~~(the start of the notice period)~~. Always sent. (ADR-026, amended 2026-10-13)
-  *Changed 2026-10-13 (ADR-031 decision 8): the answer-by time is whichever comes first, the start of the notice
-  period or 7 days after the other skater left.*
-Shared lesson cancelled, no answer — to the family who stays, when they didn't answer by ~~the start of the notice
-  period~~ *the answer-by time*: the lesson is cancelled with no charge. Always sent. (ADR-026, amended 2026-10-13)
-  *Changed 2026-10-13 (ADR-031 decisions 8 and 12): sent at once by the hourly check.*
-  *Removed 2026-11-23 (owner, I36): no answer keeps the lesson at the full price, so this email is gone. "The other
-  skater can't make it" now says the lesson is private at the full price, and that no answer keeps it.*
+Phase 2: "Just booked" — a family booked just as the coach's schedule change cancelled that time
+  (docs/specs/phase-2/just-booked-email.md).
+Pending student declined by the coach.
+Every shared-lesson email below is one per invitation or answer, listing every date it covers, not one per date. A
+  four-week shared series sends one invitation, one "joined" to each family, one "declined" or "withdrawn", and, when
+  the other family stops the series, one "now private: keep or cancel" listing each date with its own answer-by
+  time. Each email is worded for one date or several. Only a skater the coach has already accepted can be invited,
+  so nothing waits on the coach; the emails that would are Phase 2 (below).
+Shared lesson now private: keep or cancel (`share-other-cant-make-it`) — to the family who stays, when the other
+  skater leaves before the notice period. Subject "…is now private: keep or cancel". It says the other skater left
+  and the lesson is now private at the full price; they can keep it, or cancel with no charge, by the answer-by time
+  (whichever comes first, the start of the notice period or 7 days after the other skater left); no answer keeps it
+  at the full price. Always sent.
 Shared lesson dates cancelled — to the family who stays, when they choose "Cancel all remaining dates": one email
   listing every cancelled date, with no charge. The coach isn't emailed, because none of these cancellations is late.
-  *Added 2026-10-13 (ADR-031 decision 9).*
-Shared lesson joined — to both families, when the invited skater joins. *Added 2026-10-13 (ADR-031 decision 14).*
-~~Shared lesson cancelled because the other family cancelled first — to the invited family, when the inviting family
-  cancelled before the invited skater joined and the hourly check ends the accepted invitation (`INVITER_LEFT`).~~
-  ~~*Added 2026-10-13 (ADR-031 decision 5, option B).*~~
-  *Changed 2026-10-20 (ADR-033 d4): gone. Once the invited family accepts, their seat is booked, so the inviting family's
-  cancel is an ordinary leave and "Shared lesson — the other skater can't make it" applies. There is no `INVITER_LEFT`.*
+Shared lesson joined — to both families, when the invited skater joins.
+Once the invited family accepts, their seat is booked, so the inviting family's cancel is an ordinary leave and
+  "Shared lesson now private: keep or cancel (`share-other-cant-make-it`)" applies. There is no "other family
+  cancelled first" email.
 
 *In the Harbor design's email list (C_Coach Email Templates.md) and not above:*
 Booking confirmation — to the family, when they book.
 Day-of reminder — to the family, the morning of each lesson day.
-  ~~Reminders are per lesson, not per client. Every scheduled lesson produces its own reminder. A client with two
-  children who both have lessons on the same day receives two reminders, one per lesson. There is no per-client
-  digest, no grouping, and no deduplication.~~ *(from ADR-002 decision 7, moved 2026-11-08)*
-  *Changed 2026-11-13 by the owner (G-37):* one email per family per day, listing each of that day's lessons (skater,
-  time, length, rink, and who it's shared with). A family with two children skating that day gets one email naming
-  both. A family with lessons from two coaches that day gets one from each coach, since each comes from its coach
-  and replies go to that coach.
+  One email per family per day, listing each of that day's lessons (skater, time, length, rink, and who it's shared
+  with). A family with two children skating that day gets one email naming both. A family with lessons from two
+  coaches that day gets one from each coach, since each comes from its coach and replies go to that coach.
 Payment reminder — to the family, after a lesson is checked in. Includes the coach's payment instructions, and handles if switched on.
   It states the specific amount owed for that lesson, in the lesson's currency — not "payment is due"; a number —
   plus the coach's payment instructions. For a shared lesson the amount is the skater's share. One email per
   lesson: a family with two children checked in on the same day gets two reminders, each with its own amount.
-  *(from ADR-003 §7, moved 2026-11-08)* The Phase 2 text-message version only states the amount and points at
-  this email (see SMS Messages.md).
-  *Wording (owner, 2026-11-30):* subject "<skater>'s lesson on <date>: <amount>"; opens "<skater> had a lesson
+  The Phase 2 text-message version only states the amount and points at this email (see SMS Messages.md).
+  *Wording:* subject "<skater>'s lesson on <date>: <amount>"; opens "<skater> had a lesson
   with Coach <first name> on <date> at <time>. Here's what's owed:", then the amount, then how to pay; ends "Already paid? You don't need to do anything." and "You pay
   Coach <first name> directly. BladeBook doesn't handle payments." No "Thanks for <skater>'s lesson". The footer's
   "Questions? Reply…" line covers replies, so the body doesn't repeat it.
-  *Added 2026-12-14 (owner; Late-Payment Fee.md d22, d24; Prevent Booking.md d24):* a warning sentence, by the coach's
-  settings (date = lesson end plus the coach's days). Both on: "If this is still unpaid on Mon, Dec 21, a $10
+  A warning sentence, by the coach's settings (date = lesson end plus the coach's days; see Late-Payment Fee.md and
+  Prevent Booking.md). Both on: "If this is still unpaid on Mon, Dec 21, a $10
   late-payment fee will be added and booking with Dana will pause until it's paid." Fee only: "If this is still unpaid
   on Mon, Dec 21, a $10 late-payment fee will be added." Block only: "If this is still unpaid on Tue, Dec 15, booking
   with Dana will pause until it's paid."
 Schedule change — to the family, when a schedule save cancels or re-prices their lessons. Always sent.
 Lessons cancelled for an unpaid balance — to the family, when their coach chooses Cancel for a family blocked from
-  booking (Prevent Booking.md, decision 29; MVP, owner 2026-12-14). Its own email, not "Cancelation from Coach": it
+  booking (Prevent Booking.md, decision 29; MVP). Its own email, not "Cancelation from Coach": it
   names the reason, an unpaid balance. One per family, listing every cancelled lesson's date and time. Its button
   goes to the family website's Payments page, not to booking. Nothing is sent to the coach.
-  *Wording (owner, 2026-12-14; Prevent Booking.md decision 42):* subject "Your lessons with <coach> have been
+  *Wording (Prevent Booking.md decision 42):* subject "Your lessons with <coach> have been
   cancelled"; body "<coach> has cancelled your upcoming lessons because of an unpaid balance:", the list of
   lessons (date, time, skater), then "Any recurring lessons have ended and will need to be booked again. You won't
   be charged for these cancellations." and "Once your balance is paid, you can book with <coach> again."; button
@@ -80,167 +66,132 @@ Lessons cancelled for an unpaid balance — to the family, when their coach choo
 Booking paused: keep or cancel — to the coach, when a family becomes blocked from booking with them (Prevent
   Booking.md decisions 9, 38; MVP). To their business email, else their login email. Its button opens Payments,
   where the choice is made.
-  *Wording (owner, 2026-12-14; Prevent Booking.md decision 42):* subject "<family> family: booking paused for an
+  *Wording (Prevent Booking.md decision 42):* subject "<family> family: booking paused for an
   unpaid balance"; body "The <family> family has a balance more than <days> overdue, so they can't book new
   lessons with you until it's paid.", "They still have these lessons booked:", the list (date, time, skater,
   "(weekly)" etc. for a series), then "Do you want to keep these lessons or cancel them? If you don't choose,
   they stay booked."; button "Choose on Payments". No amount owed.
-Daily report — to the coach, every evening at 9 PM. *Phase 2 (owner, 2026-11-11)*: not sent in MVP. The wording below
-  stands for when it ships. Until then, an unrecorded lesson shows as *Not recorded* on Payments and the lesson
-  list, and as "attendance not recorded" in the weekly unpaid reminder.
-  The report names the pending students and says what to do. *Added 2026-09-30, in place of a push notification
-  the owner declined:* the email lists each pending student and lesson, with "No attendance recorded. If you
+Daily report — to the coach, every evening at 9 PM. *Phase 2* (docs/specs/phase-2/end-of-day-report.md): not sent
+  in MVP. The wording below stands for when it ships. In MVP an unrecorded lesson shows as *Not recorded* on Payments
+  and the lesson list, and as "attendance not recorded" in the weekly unpaid reminder.
+  The report names the pending students and says what to do, in place of a push notification the owner declined:
+  the email lists each pending student and lesson, with "No attendance recorded. If you
   recorded these on the rinkside app, open it with signal to send them; otherwise record them on the lesson list."
   It is the coach's nightly prompt for both a phone that never reconnected and a lesson nobody recorded.
-  *(from ADR-014 §7, moved 2026-11-08)*
 Unpaid lessons — to the coach, weekly on Monday morning.
-  *Accepted 2026-09-30 (ADR-018).* One email per coach, not one per lesson, listing every past lesson still
-  unpaid that is older than the threshold: 7 days (owner, 2026-11-12). Wording (owner, 2026-11-12, R10a):
+  One email per coach, not one per lesson, listing every past lesson still
+  unpaid that is older than the threshold: 7 days. Wording:
   "You have unpaid lessons from more than [threshold] ago. Please mark each one as paid or waived." — followed
   by the list (date, time, skater, amount), and a link to the payment dashboard.
   A lesson with no recorded outcome says so in the list — "attendance not recorded" — because the coach may need
   to correct attendance on the lesson list before deciding whether it is owed.
   It covers every unpaid past lesson, whatever its attendance, including no-shows. A no-show is listed at
-  ~~its full lesson price~~ what that skater owes (their share; the full price unless the lesson is shared;
-  owner, 2026-11-12, R10c), labelled as a no-show, matching the dashboard. *(Corrected 2026-09-30: this first
-  said a no-show "is not charged" in MVP, which misstated the rule.)*
-  ~~Phase 2:~~ Chargeable late cancellations are listed too, labelled as late fees. *(MVP since 2026-12-06: owner;
-  Batch 36; ADR-015 amended.)*
-  *Added 2026-12-14 (owner; Late-Payment Fee.md d38):* a lesson with a late-payment fee is listed with it split out,
+  what that skater owes (their share; the full price unless the lesson is shared), labelled as a no-show, matching
+  the dashboard.
+  It lists lessons only: late cancellations are on Payments, not in this email.
+  A lesson with a late-payment fee is listed with it split out,
   as on Payments: "$60.00 ($50.00 + $10.00 late-payment fee)".
-  ~~Each lesson is listed once, when it crosses the threshold. Whether it should be listed again is open (ADR-018).~~
-  A lesson is listed every Monday until it is marked paid or waived (owner, 2026-11-12; ADR-018 amendment).
-  *(from ADR-018 §1 and §4, moved 2026-11-08)*
-*Confirmed by the owner 2026-10-12: the coach's "A family cancelled" email is sent only inside the notice period. The design matches.*
+  A lesson is listed every Monday until it is marked paid or waived.
+The coach's "A family cancelled" email is sent only inside the notice period. The design matches.
 
-*Added 2026-10-13: every other email the docs, ADRs and Harbor design mention.*
+*Every other email the docs and Harbor design mention:*
 
 To families:
-~~Skater approved~~ *Phase 2* — to the family, when the coach approves their skater: booking is open. With several coaches, one per coach. (Client Sign Up, ClientHomeView, Harbor client sign-up pages)
-  *ADR-002, amendment 2026-11-06 (owner): the approval email is Phase 2; MVP sends none (see Client Sign Up, "Coach
-  approval").* *Ruled by the owner 2026-11-09.*
+*Phase 2* (docs/specs/phase-2/approval-email.md): Skater approved — to the family, when the coach approves their
+  skater: booking is open. With several coaches, one per coach. MVP sends none (see Client Sign Up, "Coach
+  approval").
 Skater removed by the coach — to the family, when the coach removes their skater, listing the upcoming lessons that were
   cancelled. Sent only if lessons were cancelled. (Harbor coach Students page. This is the design's reading of the open
   "delete a student" decision in Open-Pending.md.)
 Price change — part of the Schedule change email above, when a schedule save re-prices booked lessons. Three versions:
   a price increase (applies only beyond the notice period, lists the lessons and the new price), a decrease
   ("Good news: 3 of your lessons are now $50.") and a mix. One email per family per save; a save that also cancels
-  lessons sends one combined email. (ADR-020)
-Invitation to share a lesson — to Family B, when Family A enters their skater's share code while booking. ~~Two versions:
-  the skater is already the coach's student (accept or decline), or isn't yet ("Coach Dana needs to accept you first.
-  By following the link below you agree to be added to Coach Dana's roster...").~~ One version: accept or decline (the
-  skater is always already the coach's student). The link only opens a page that needs
-  signing in; it does nothing on its own, because mail scanners open links. Always sent. (ADR-026 d5)
-  *Changed 2026-10-20 (ADR-033 d6): the consent-link version moved to Phase 2 (below).*
-  *Added 2026-10-13 (ADR-031 decision 10): the same invitation is sent when the staying family uses "Invite a skater"
-  on a freed place, for that one date only.*
-Shared lesson invitation declined — to Family A, when Family B declines. The lesson goes ahead as a private lesson. (ADR-026)
+  lessons sends one combined email. (Re-pricing Booked Lessons.md)
+Invitation to share a lesson — to Family B, when Family A enters their skater's share code while booking. One
+  version: accept or decline (the skater is always already the coach's student). The link only opens a page that needs
+  signing in; it does nothing on its own, because mail scanners open links. Always sent. The consent-link version is
+  Phase 2 (below).
+  The same invitation is sent when the staying family uses "Invite a skater" on a freed place, for that one date only.
+Shared lesson invitation declined — to Family A, when Family B declines. The lesson goes ahead as a private lesson.
 Shared lesson invitation withdrawn — to Family B, when Family A withdraws the invitation. (Harbor client My bookings)
-*Changed 2026-10-20 (ADR-033 d6): "Shared lesson, invited skater not accepted" (the coach declined the invited skater)
-  moved to Phase 2 (below).*
-Shared lesson no longer available — ~~to Family B, when the coach accepts their skater but the lesson was cancelled, has
-  started or is full. A skater who was already the coach's student gets this one instead of "Shared lesson expired".~~
-  to Family B, when the invitation reaches the lesson's start unanswered, or when they try to accept and the lesson has
-  gone or their skater is no longer the coach's student.
-  *Changed 2026-10-13 (ADR-031 decision 5): the invited place is held from booking, so the lesson can't be full.*
-  *Changed 2026-10-20 (ADR-033 d3, d6): reworded; the coach's Accept no longer joins lessons.*
-  (ADR-026)
+Shared lesson no longer available — to Family B, when the invitation reaches the lesson's start unanswered, or when
+  they try to accept and the lesson has gone or their skater is no longer the coach's student. The invited place is
+  held from booking, so the lesson can't be full.
 
 To the coach:
 Morning email — to the coach, around 7 AM on days with lessons: the rinkside link first, then today's lessons. Sent by the
-  day-of reminder job; the on/off switch is Phase 2. Sent to the coach's login email, like the ~~daily report~~ *weekly unpaid reminder*. (ADR-023,
-  2026-10-13; address decided 2026-10-15)
-  Owner, 2026-10-13: a link at the top of this email is one of the two ways the coach reaches the rinkside page (the
+  day-of reminder job; the on/off switch is Phase 2 (docs/specs/phase-2/morning-email-switch.md). Sent to the coach's
+  login email, like the weekly unpaid reminder, not the business email on the profile.
+  A link at the top of this email is one of the two ways the coach reaches the rinkside page (the
   other is the large link on the coach website's Today page), so neither a home-screen icon nor a bookmark is needed.
   It goes to each coach with lessons that day and lists them, with the rinkside link first. A coach with no lessons
   that day gets no email. The link is a plain address; the page asks the coach to sign in as usual. MVP has no off
   switch; turning it off arrives with the email templates page in Phase 2. This adopts Kim's "daily email about
   lessons scheduled" (docs/Talking with Kim:.md.md).
-  Owner, 2026-10-15: it goes to the coach's login email, the same verified address as the daily report, not the
-  business email on the profile. The weekly unpaid-lesson reminder already goes there (ADR-018).
-  *(from ADR-023's amendments of 2026-10-13 and 2026-10-15, moved 2026-11-08)*
 Lessons that passed before they could be cancelled — to the coach, when a stuck schedule change finishes after some of
   its lessons' times: "These lessons were due to be cancelled, but their time passed before the cancellation could be
-  applied." The coach can waive them and contact the families. (ADR-010)
-  *(from ADR-010 §5i, moved 2026-11-08: the family was not told and may have turned up; the coach is told in the
-  batch's notification.)*
+  applied." The coach can waive them and contact the families. The family was not told and may have turned up; the
+  coach is told in the batch's notification.
 
 Sent by Cognito (Amazon's sign-in service); its wording can be customised but these aren't BladeBook templates:
-*Changed 2026-11-06 (owner, ADR-016 amended): no Cognito custom message trigger. The three codes below all arrive in
-  one email, Cognito's built-in verification message, which names no coach or family and states no expiry.
-  Designed in design/harbor/email/cognito/cognito-code.html.*
-  The Cognito email reads "Enter this code on the BladeBook page that asked for it" and is drawn in
-  design/harbor/email/cognito/cognito-code.html. *(Decided by the owner 2026-11-06; from ADR-016, amendment 2026-11-06,
-  moved 2026-11-08)*
+  There is no Cognito custom message trigger. The two codes below both arrive in one email, Cognito's built-in
+  verification message, which names no coach or family and states no expiry. It reads "Enter this code on the
+  BladeBook page that asked for it" and is drawn in design/harbor/email/cognito/cognito-code.html.
 Sign-up verification code — to a family (sign-up step 3) or a coach (sign-up step 2). 6-digit code; a family's expires
-  in 24 hours. (ADR-016, Client Sign Up, Coach Sign Up)
-Forgot-password code — to a family or a coach, to the login email. 6-digit code, expires in 1 hour. (ADR-016,
-  C_Client Forgot Password.md, C_Coach Forgot Password.md)
-Change-email code — to a family's new address when they change their email on Profile. The old address stays the
-  login until the code is entered. (Open-Pending.md, ClientProfileView)
+  in 24 hours. (Client Sign Up, Coach Sign Up)
+Forgot-password code — to a family or a coach, to the login email. 6-digit code, expires in 1 hour.
+  (C_Client Forgot Password.md, C_Coach Forgot Password.md)
 Business-email confirmation link — to the coach's new business email, at sign-up step 4 (when it differs from the login
   email) or from Profile ("Use a new address"). The address can't be used until it's confirmed. Sent by BladeBook,
   not Cognito, since it isn't the login email. (Coach Sign Up, C_Coach Profile.md)
-  *ADR-016 amended 2026-10-13 to match the design.*
 
 Phase 2:
-Missed-lesson fee reminder — to the family, after a no-show or late cancellation is recorded, once ADR-015's fee
-  switches on. Worded differently from the ordinary payment reminder. MVP sends nothing, because the fee is $0.
-  (ADR-015, architecture.md)
+Missed-lesson fee reminder — to the family, after a no-show or late cancellation is recorded, once the Phase 2
+  missed-lesson fee exists. Worded differently from the ordinary payment reminder. MVP sends none.
+  (docs/specs/phase-2/missed-lesson-fee.md)
 Cancellation reasons — separate "Cancelled by the coach" versions the coach picks from: sick, emergency or vacation.
-  (ADR-009, cancelation.md)
+  (cancelation.md, docs/specs/phase-2/cancellation-reasons.md)
 
-Phase 2 — the consent-link roster join for shared lessons (moved here 2026-10-20 by ADR-033; the design is kept):
-  *ADR-033 decision 6 (owner, 2026-10-20):* consumer-invite still sends the invitation and the outcome emails. Gone
-  from MVP:
+Phase 2 — the consent-link roster join for shared lessons (docs/specs/phase-2/shared-lesson-roster-join.md; the
+design is kept). The invitation and the outcome emails are MVP. Not in MVP:
     the consent-link version of the invitation ("Coach Dana needs to accept you first…");
     the warning to both families and the coach;
     the expiry email asking the family to be accepted onto the coach's roster;
     "no longer available after the coach's Accept";
     the coach-declined outcome for an invited skater.
-  An invitation that reaches the lesson's start unanswered expires with the ordinary "no longer available" email.
-  *(from ADR-033 decision 6, moved 2026-11-08)*
+  In MVP an invitation that reaches the lesson's start unanswered expires with the ordinary "no longer available" email.
 Invitation to share a lesson, consent-link version — to Family B when their skater isn't yet the coach's student
   ("Coach Dana needs to accept you first. By following the link below you agree to be added to Coach Dana's
-  roster..."). The link only opens a page that needs signing in. (ADR-026 d5)
-Shared lesson not yet accepted — to both families (ADR-026 d5a).
-Shared lesson waiting on your acceptance — to the coach (ADR-026 d5a).
-  *Changed 2026-10-13 (ADR-031 decision 12): these two warnings are sent by the hourly check, at the 9pm run before
-  they're due, so they're never late and never sent at night.*
-Shared lesson expired, skater not yet accepted — to the invited family (ADR-026 d5a).
-  *Changed 2026-10-13 (ADR-031 decision 12): sent at once by the hourly check when the lesson starts.*
+  roster..."). The link only opens a page that needs signing in.
+Shared lesson not yet accepted — to both families.
+Shared lesson waiting on your acceptance — to the coach.
+  These two warnings are sent by the hourly check, at the 9pm run before they're due, so they're never late and
+  never sent at night.
+Shared lesson expired, skater not yet accepted — to the invited family. Sent at once by the hourly check when the
+  lesson starts.
 Shared lesson, invited skater not accepted — to Family A, when the coach declines the invited skater or doesn't act
   before the lesson. The lesson goes ahead as a private lesson; the email says whose "no" it was. Family B gets the
-  "Pending student declined" email above. (ADR-026)
+  "Pending student declined" email above.
 Shared lesson no longer available after the coach's Accept — to Family B, when the coach accepts their skater but the
-  lesson was cancelled or has started. (ADR-026, ADR-031 decision 6)
-*(The `INVITER_LEFT` "other family cancelled first" email above is gone from MVP; it would return only with this join.)*
+  lesson was cancelled or has started.
+An "other family cancelled first" email would return only with this join.
 
 Mentioned but not decided:
-~~Morning email to the coach with a link to the rinkside app. ADR-023 asks whether this is how a coach reaches rinkside;
-  no morning email is defined anywhere else.~~
-~~A daily email to the coach listing the lessons scheduled, which the coach can switch on and off. Kim's idea
-  (Talking with Kim), not picked up by any ADR. It may be the same as the morning email.~~
-*Decided 2026-10-13 by the owner (ADR-023): these are one email, now listed under "To the coach".*
-*Added 2026-10-13 (ADR-031):*
 Kept at full price — a confirmation to the family who stays when they keep one date, or choose "Keep all remaining
-  dates". ADR-031 names an email only for "Cancel all remaining dates", so whether keeping sends one is undecided.
+  dates". Only "Cancel all remaining dates" has an email, so whether keeping sends one is undecided.
 Cancelled one freed date — whether choosing "cancel" on a single date (the ordinary card, or one date on the series
-  card) sends a confirmation. ADR-031 doesn't say.
-Several freed dates at once — whether "the other skater can't make it" goes once per date or once per series when the
-  other skater cancels a shared series. ADR-031 gives one card per series but doesn't say how many emails.
+  card) sends a confirmation is undecided.
 
 Not emails, or decided against (listed so they aren't added by mistake):
 Alerts to the owner (alarms, failed jobs, email bounce rates) go by text message, not email, so they still arrive
-  when email is the problem. (ADR-010)
-Reminder to the coach about skaters waiting for approval — decided against 2026-10-09; the Students tab shows the
-  count instead. (ADR-002)
-Evening push to coaches with unrecorded lessons — declined by the owner, 2026-09-30. The 9:00pm daily report
-  already tells the coach which students are pending, and names what to do about them. *Since the daily report
-  moved to Phase 2 (2026-11-11), MVP has no evening prompt of either kind; the push stays declined.* (ADR-014, Open; moved 2026-11-08)
-"Email me when times appear" — removed 2026-10-13. (Bookings:)
-Rebooking email, and a weekly digest of auto-booked repeating lessons — replaced by the cancellation email when
-  ADR-006 superseded ADR-004 and ADR-005.
+  when email is the problem.
+Reminder to the coach about skaters waiting for approval — decided against; the Students tab shows the
+  count instead.
+Evening push to coaches with unrecorded lessons — declined by the owner. With the daily report in Phase 2, MVP has
+  no evening prompt of either kind; the push stays declined.
+"Email me when times appear" — removed. (Bookings:)
+Rebooking email, and a weekly digest of auto-booked repeating lessons — replaced by the cancellation email.
+"Shared lesson cancelled, no answer": no answer keeps the lesson (I36).
 
 
 Notes:

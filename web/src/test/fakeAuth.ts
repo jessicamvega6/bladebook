@@ -1,6 +1,6 @@
 /**
  * Test code only: a stand-in for the sign-in interface (shared/auth), so the tests exercise the forms and the apps
- * without Amplify or Cognito (ADR-023, amended 2026-11-12: "tests mock the interface, not Amplify"). Registered for
+ * without Amplify or Cognito ("tests mock the interface, not Amplify"). Registered for
  * every test in setup.ts. Each website's sign-in keeps its own state, like the real ones.
  *
  * Rules, so tests can reach each answer Cognito gives:

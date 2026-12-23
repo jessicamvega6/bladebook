@@ -78,7 +78,7 @@ public final class FamilyRepository {
     }
 
     /**
-     * Profile → Add a skater (A9; ADR-025 item k): the {@code SKATER#} item, and a link and a {@code PENDING} record per coach
+     * Profile → Add a skater (A9; item k): the {@code SKATER#} item, and a link and a {@code PENDING} record per coach
      * picked, one transaction per coach (I30). With no coach, only the skater: no coach is asked about someone they won't
      * teach.
      *
@@ -90,14 +90,14 @@ public final class FamilyRepository {
                 "That skater was just added. Reload the page.", skater.name() + " is added");
     }
 
-    /** Add a coach: a link and a {@code PENDING} record per chosen skater, for one coach (ADR-025 item k). */
+    /** Add a coach: a link and a {@code PENDING} record per chosen skater, for one coach (item k). */
     public void addCoach(ClientContext ctx, List<StudentRecord> students, CodeRepository.Found coach) {
         perCoach(ctx, List.of(), students, List.of(coach), "One of those skaters was just sent to that coach. Reload the page.", "");
     }
 
     /**
      * {@code own} (the family's own items) with the first coach's records, then each further coach's, each through that
-     * coach's session (ADR-022 d8, I30). A conflict on the first is {@code conflict}; a failure on a later one leaves the
+     * coach's session (I30). A conflict on the first is {@code conflict}; a failure on a later one leaves the
      * earlier writes standing and names the coaches it missed.
      */
     private void perCoach(ClientContext ctx, List<TransactWriteItem> own, List<StudentRecord> students,

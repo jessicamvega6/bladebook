@@ -11,7 +11,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** One editor tab (ADR-008 decision 3). */
+/** One editor tab. */
 class BlockTemplateTest {
 
     @Test

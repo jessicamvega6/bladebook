@@ -1,10 +1,9 @@
 # Spec: Rink-number download (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-029 (amendment 2026-10-16, Open); ADR-012; ADR-021; ADR-MASTER §5 ("Registration
-number"), §16, §18, §24; `FeatureDecriptions/Coach Dashboard on website.md` (Student List, "Rink
-download", decided by the owner 2026-11-09); `docs/architecture.md` data model (`STUDENT#`) and the
-"rink-number download" note; `README.md` gap G-19
+**Sources:** ADR-MASTER §5 ("Registration number"), §16, §18; `FeatureDecriptions/Coach Dashboard on
+website.md` (Student List, "Rink download", decided by the owner 2026-11-09); `docs/architecture.md` data model
+(`STUDENT#`) and the "rink-number download" note; `README.md` gap G-19
 **Depends on:** Minimum Viable Product (MVP) registration numbers (every skater gives one; `consumer-family-sync` copies
 `skatingOrg` and `registrationNumber` to each coach's `STUDENT#` record) and the coach's Students tab
 **Out of scope:** Skate Canada and Hockey Canada numbers (Phase 2, separate); checking whether a
@@ -42,7 +41,7 @@ Name, Student Last Name, Skater Number")*
 - **When** Coach Dana downloads the rink-number file
 - **Then** Mia's row has *Student First Name* "Mia" and *Student Last Name* "Rossi"
 - **And** `studentName` on the record is still the one value "Mia Rossi"; nothing is written back
-*(source: ADR-029 Open, "Decided by the owner 2026-11-09: split when the file is made. Sign-up keeps
+*(source: "Decided by the owner 2026-11-09: split when the file is made. Sign-up keeps
 one full-name box and one `studentName` field"; ADR-MASTER §5)*
 
 **1.3 The download is a logged personal-data read**
@@ -51,7 +50,7 @@ one full-name box and one `studentName` field"; ADR-MASTER §5)*
   returned (Mia's and Leo's), the names of the personal-data fields returned (`studentName`,
   `registrationNumber`), the operation, the time, the request ID and the source address
 - **And** it records none of the names or numbers
-*(source: ADR-029 amendment 2026-10-16; ADR-012; ADR-MASTER §18, "Also logged: … the rink-number
+*(source: ADR-MASTER §18, "Also logged: … the rink-number
 download")*
 
 **1.4 Only the coach's own skaters**
@@ -59,7 +58,7 @@ download")*
 - **When** Coach Dana downloads the rink-number file
 - **Then** the file has no row for Ava
 - **And** the database refuses any read Coach Dana's session makes of Coach Sam's partition
-*(source: ADR-021; ADR-MASTER §16, `coach-tenant` policy)*
+*(source: ADR-MASTER §16, `coach-tenant` policy)*
 
 **1.5 The number is the cleaned, stored form**
 - **Given** the Chen family typed Leo's number as `" lts20481 "` at sign-up, and it was stored as
@@ -79,12 +78,11 @@ cleaned form")*
 
 ## 2. Rules that must always hold
 
-- **Every downloaded file is logged; the log never holds a name or number.** *(ADR-012; ADR-MASTER §18)*
-- **A coach downloads only her own skaters.** *(ADR-021; ADR-MASTER §16)*
+- **Every downloaded file is logged; the log never holds a name or number.** *(ADR-MASTER §18)*
+- **A coach downloads only her own skaters.** *(ADR-MASTER §16)*
 - **`studentName` stays one field.** The split happens only when the file is made.
-  *(ADR-029 Open, decided 2026-11-09)*
-- **Every skater has a number,** so no row is ever without one. *(ADR-MASTER §5; ADR-029 amendment
-  2026-10-16, "Every skater must have one")*
+  *(decided 2026-11-09)*
+- **Every skater has a number,** so no row is ever without one. *(ADR-MASTER §5; "Every skater must have one")*
 - **The number is never a key and never in an index.** The download reads the coach's `STUDENT#`
   records. *(ADR-MASTER §5)*
 
@@ -98,12 +96,12 @@ cleaned form")*
 4. **Does the file include the organization?** The Students list shows the number with its
    organization; the file's column is *Skater Number* only. And if a skater may one day hold more
    than one number, what does the file hold? (`docs/Items to ask Kim About.md` §12)
-5. **Per rink:** once rink selection ships, is the file for one rink's skaters or all? (ADR-MASTER §24)
+5. **Per rink:** once rink selection ships, is the file for one rink's skaters or all? (`FeatureDecriptions/Schedule Creater.md`, "(R) Rink")
 6. **Row order:** the Students tab's order (family contact's name, then skater's name), or another?
 7. **Cells that a spreadsheet would read as a formula.** Names are typed by families; the sources
    don't say whether a value starting with `=`, `+`, `-` or `@` is neutralised when the file is made.
 8. **Does the download need a recent sign-in?** (ADR-MASTER §25, "Whether other actions need a recent
    sign-in")
-9. **How long registration numbers are kept**, for the legal review. (ADR-029 Open, "Retention")
+9. **How long registration numbers are kept**, for the legal review. ("Retention")
 10. **US Figure Skating and Learn to Skate USA number formats**, still to come from Kim; until then
-    the shape check is loose. (ADR-029 Open; ADR-MASTER §25)
+    the shape check is loose. (ADR-MASTER §25)

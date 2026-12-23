@@ -1,5 +1,5 @@
 /**
- * The coach website's sign-in clock (ADR-023 d6, amended 2026-12-01, Batch 20). The sign-in lasts 60 minutes from the
+ * The coach website's sign-in clock (Batch 20). The sign-in lasts 60 minutes from the
  * last time the password was entered (the token's `auth_time`; a refresh doesn't reset it). 5 minutes before the end
  * the website asks for the password to stay signed in; past the end it asks again, keeping the page.
  */

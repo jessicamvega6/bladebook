@@ -75,8 +75,8 @@ export function checkIdToken(jwt: string, account: TestAccount, appClientId: str
 
 /**
  * ZAP's container reads these (`docker run --env-file …`) and adds the header to every request to that host only,
- * so the token never goes anywhere but dev. ZAP's own settings add one header; the APIs also need the access token
- * (ADR-023, amended 2026-11-25), so it's written as `BLADEBOOK_ACCESS_*` for the scan runner (Batch 30c) to add, to
+ * so the token never goes anywhere but dev. ZAP's own settings add one header; the APIs also need the access token,
+ * so it's written as `BLADEBOOK_ACCESS_*` for the scan runner (Batch 30c) to add, to
  * the same host only.
  */
 export function zapEnvFile(account: TestAccount, host: string, idToken: string, accessToken: string, expires: Date): string {

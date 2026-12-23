@@ -3,14 +3,13 @@ sequenceDiagram
     participant R as Day-of reminder λ
     participant DB as DynamoDB (GSI2)
     participant N as SES
-    Sch->>R: cron trigger, carrying its target date (ADR-010)
+    Sch->>R: cron trigger, carrying its target date
     R->>DB: Query GSI2PK = DATE#35;<target date> — BOOKED, CHECKED_IN and NO_SHOW seats
-    loop each seat
-        R->>R: skip if remindedOn == target date
-        R->>N: email (SMS is Phase 2, ADR-007)
-        R->>DB: set remindedOn = target date on the seat
+    loop each family, per coach
+        R->>DB: claim remindedOn = target date on every seat in it<br/>(seats already claimed are left out)
+        R->>N: one email listing that family's lessons with that coach,<br/>Reply-To the coach (SMS is Phase 2)
     end
-    loop each coach with seats that day (ADR-023, amended 2026-10-13)
+    loop each coach with seats that day
         R->>DB: GetItem the coach's profile
         R->>R: skip if morningEmailSentOn == target date
         R->>N: morning email to the coach's login email -<br/>the rinkside link first, then the day's lessons

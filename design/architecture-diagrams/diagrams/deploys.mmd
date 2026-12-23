@@ -6,11 +6,11 @@ sequenceDiagram
     participant PrR as Production deploy role
     participant SM as Secrets Manager
     participant Prod as Production
-    O->>GH: merge a pull request - ADR-013 checks must pass (ADR-032 d2.5)
+    O->>GH: merge a pull request - checks must pass
     GH->>W: the push to main starts the workflow
     Note over O,GH: earlier, while working: the browser flows run in dev
     Note over W: actions pinned to commit hashes,<br/>read-only token by default (d2.1, d2.6)
-    W->>W: build the JARs, run the unit tests, ArchUnit and mutation testing (ADR-013)
+    W->>W: build the JARs, run the unit tests, ArchUnit and mutation testing
     W->>GH: tag the build with a version - production deploys only tagged builds
     W->>Env: ask to deploy to production
     Env->>O: waits for the owner's approval
@@ -19,10 +19,10 @@ sequenceDiagram
     PrR-->>W: short-lived credentials (d2.3, d2.7)
     W->>Prod: deploy the tagged build
     W->>SM: read the test accounts' passwords - the one secret it may read
-    W->>Prod: post-deploy check - as the test coach and family,<br/>save a schedule change that cancels a booking (ADR-013 3c flow 2)
+    W->>Prod: post-deploy check - as the test coach and family,<br/>save a schedule change that cancels a booking
     alt check passes
         Note over W: release done
     else check fails
         W-->>O: the job fails - the owner rolls back
     end
-    Note over Prod: between releases the up-check watches -<br/>a scheduled canary is Phase 2 (ADR-027)
+    Note over Prod: between releases the up-check watches -<br/>a scheduled canary is Phase 2

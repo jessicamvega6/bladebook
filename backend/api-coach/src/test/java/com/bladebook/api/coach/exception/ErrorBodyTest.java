@@ -9,7 +9,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Every error body the API writes carries the request's ID (ADR-010 d8, Batch 32b ruling 4). */
+/** Every error body the API writes carries the request's ID (Batch 32b ruling 4). */
 class ErrorBodyTest {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();

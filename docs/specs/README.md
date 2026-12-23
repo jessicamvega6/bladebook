@@ -27,7 +27,7 @@ One file per feature, named in kebab-case, for example `missed-lesson-fee.md`.
 # Spec: <Feature name> (Phase 2)
 
 **Status:** Draft — <date>
-**Sources:** ADR-0xx (decisions …), `FeatureDecriptions/<file>`, ADR-MASTER §24, …
+**Sources:** ADR-MASTER §N (architecture), the feature file in `FeatureDecriptions/`, …
 **Depends on:** other specs or MVP features that must exist first
 **Out of scope:** what this spec deliberately leaves out, and where it lives instead
 
@@ -46,7 +46,7 @@ the coach's time zone".
 - **When** <one action, by one actor>
 - **Then** <an observable result: what is shown, stored, sent, or refused>
 - **And** <more results>
-*(source: ADR-0xx dN; FeatureDecriptions/<file>, "<section>")*
+*(source: ADR-MASTER §N; FeatureDecriptions/<file>, "<section>")*
 
 ## N. Rules that must always hold
 Invariants that apply across every scenario, each one cited.

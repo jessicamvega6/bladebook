@@ -6,7 +6,7 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The correlation ID of the work a thread is doing (ADR-010 d8, Batch 32b). */
+/** The correlation ID of the work a thread is doing (Batch 32b). */
 class RequestIdsTest {
 
     @AfterEach

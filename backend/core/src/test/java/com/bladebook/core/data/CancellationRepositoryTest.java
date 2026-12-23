@@ -212,7 +212,7 @@ class CancellationRepositoryTest {
         Seat invited = new Seat(dana.coachId(), MONDAY, SIX, "zoe-1", "other-family", "Zoe O.", Seat.Status.INVITED,
                 seat.startsAtUtc(), seat.coachTz(), 30, BOOKED_AT, "key-87654321");
         f.clients.forSetup().putItem(request -> request.tableName(f.table).item(SeatItems.item(invited)));
-        // The invitation holds a place (ADR-031 decision 5).
+        // The invitation holds a place.
         f.clients.forSetup().updateItem(request -> request.tableName(f.table).key(FamilyItems.key("COACH#" + dana.coachId(), LessonTime.key(MONDAY, SIX)))
                 .updateExpression("SET seatsTaken = :two").expressionAttributeValues(Map.of(":two", AttributeValue.fromN("2"))));
 

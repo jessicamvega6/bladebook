@@ -1,5 +1,5 @@
 /**
- * What the sign-in forms need: the region, the user pool and this website's own app client (ADR-023 d9, d11). CI builds
+ * What the sign-in forms need: the region, the user pool and this website's own app client. CI builds
  * one copy of the websites for every environment, so these aren't built in: the stack uploads each website's
  * `config.json` (infra/lib/website.ts, `siteConfig`). Locally, the Vite dev server serves dev's, from the file infra's
  * `dev-pool` script writes (ruling I31). Nothing here is secret.

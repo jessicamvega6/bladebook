@@ -46,7 +46,7 @@ class FamilyStandingTest {
 
     @Test
     void aFamilyWithNoLinksIsWaiting() {
-        // A skater with no coach yet (ADR-025, 2026-11-06) can't be booked, so nothing opens.
+        // A skater with no coach yet (2026-11-06) can't be booked, so nothing opens.
         assertThat(FamilyStanding.of(List.of()).waiting()).isTrue();
     }
 

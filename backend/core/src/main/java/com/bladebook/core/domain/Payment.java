@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * Payment, per seat (ADR-MASTER section 12; ADR-003). BladeBook never moves money: the coach records that it arrived.
+ * Payment, per seat (ADR-MASTER section 12). BladeBook never moves money: the coach records that it arrived.
  * {@code UNPAID} → {@code PAID} (mark paid, optionally with how they paid) or {@code WAIVED} (mark waived). Waived is
  * final (R7, owner 2026-11-09); only a paid lesson goes back to unpaid. Only the coach sets any of it.
  */
@@ -21,7 +21,7 @@ public final class Payment {
     public enum Via { CASH, CASHAPP, VENMO, PAYPAL, OTHER }
 
     /**
-     * The lesson-record window (ADR-017, 2026-11-17): a settled payment record is kept this many months after it was
+     * The lesson-record window (2026-11-17): a settled payment record is kept this many months after it was
      * settled, then the table deletes it and the archive keeps it. Used for a settled late cancellation (Batch 36).
      */
     public static final int LESSON_RECORD_MONTHS = 16;

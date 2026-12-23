@@ -5,9 +5,9 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 
 /**
- * One skater's place in one lesson time, {@code COACH#<coachId> / SEAT#<date>#<startTime>#<studentId>}
- * (ADR-031 decision 2). It copies the time's start, zone and length so the reminder jobs never need the lesson
- * time, and holds no amount: a share is worked out from the lesson time (decision 7).
+ * One skater's place in one lesson time, {@code COACH#<coachId> / SEAT#<date>#<startTime>#<studentId>}.
+ * It copies the time's start, zone and length so the reminder jobs never need the lesson
+ * time, and holds no amount: a share is worked out from the lesson time.
  *
  * <p>A seat booked as part of a series carries its {@code recurrenceId} and {@code bookedIntervalWeeks}, never updated
  * (ADR-MASTER section 7, "Recurring bookings"; Batch 9). What sharing adds (Batch 11) is in {@link Share}; the reminder
@@ -37,7 +37,7 @@ public record Seat(String coachId, LocalDate lessonDate, LocalTime startTime, St
      *       {@code BOOKED} or {@code LEFT}), copied by {@code consumer-invite}.</li>
      *   <li>{@code choiceAnswerBy}: on the staying seat while a pending leave waits, copied by {@code consumer-invite}.</li>
      *   <li>{@code freedPlace}: the staying family kept the lesson at the full price, so it can take a one-lesson invitation
-     *       (settled in Batch 11: the family can't read the lesson time's history).</li>
+     *  (settled in Batch 11: the family can't read the lesson time's history).</li>
      * </ul>
      */
     public record Share(String inviteId, String invitedByClientId, String invitedByName, String invitedStudentId,
@@ -61,7 +61,7 @@ public record Seat(String coachId, LocalDate lessonDate, LocalTime startTime, St
                 joinedAt, idempotencyKey, null, 0);
     }
 
-    /** {@code AWAITING_COACH} is Phase 2 (ADR-033). */
+    /** {@code AWAITING_COACH} is Phase 2. */
     public enum Status { INVITED, BOOKED, CHECKED_IN, NO_SHOW }
 
     public static String key(LocalDate date, LocalTime start, String studentId) {

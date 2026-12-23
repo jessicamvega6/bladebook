@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * The one JSON log format (ADR-010 d8, ADR-MASTER section 19, Batch 32b): time, level, function, {@code requestId}, event
+ * The one JSON log format (ADR-MASTER section 19, Batch 32b): time, level, function, {@code requestId}, event
  * type, internal IDs only, and the message, one line each. What isn't known is left out.
  *
  * <p>An error gives its type and where it was thrown, and its causes' too. <b>Its message only if BladeBook threw it</b>

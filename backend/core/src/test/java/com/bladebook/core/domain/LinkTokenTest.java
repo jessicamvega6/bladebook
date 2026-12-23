@@ -8,7 +8,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The business-email link's token: random, and stored only as its SHA-256 hash (ADR-016, 2026-11-12). */
+/** The business-email link's token: random, and stored only as its SHA-256 hash (2026-11-12). */
 class LinkTokenTest {
 
     @Test

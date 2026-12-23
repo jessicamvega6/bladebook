@@ -3,17 +3,17 @@ package com.bladebook.core.domain;
 import java.util.Locale;
 
 /**
- * Checks and cleans a skater's registration number (ADR-MASTER section 5, "Registration number";
- * ADR-029 decision 4, amended 2026-11-06). <b>Shape only:</b> it can't tell whether a number is real or
+ * Checks and cleans a skater's registration number (ADR-MASTER section 5, "Registration number").
+ * <b>Shape only:</b> it can't tell whether a number is real or
  * current, and a refusal names only the expected shape, never a hint of a lookup.
  *
  * <p>Cleaning drops spaces and uppercases; anything left that isn't a letter or digit is refused, not
  * dropped. The stored form is the cleaned one. The browser runs the same rules
  * ({@code web/src/shared/logic/registrationNumber.ts}); both pass {@code registration-number-cases.json}.
  *
- * <p>USA Hockey's season check digit is a <b>setting</b> because it changes every season (ADR-029):
+ * <p>USA Hockey's season check digit is a <b>setting</b> because it changes every season:
  * the 1-based position among the number's nine digits, and the digit it must be. Where the setting
- * lives and who changes it is still open (ADR-029 Open), so it is off unless configured.
+ * lives and who changes it is still open, so it is off unless configured.
  */
 public final class RegistrationNumbers {
 

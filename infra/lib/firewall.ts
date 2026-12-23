@@ -1,4 +1,4 @@
-// The Web Application Firewall (ADR-019, ADR-MASTER §17): one web ACL on the user pool and on the REST API's stage.
+// The Web Application Firewall (ADR-MASTER §17): one web ACL on the user pool and on the REST API's stage.
 // Not on CloudFront (I1).
 //
 // The two are told apart by the Host header: API Gateway's ends in `.execute-api.<region>.amazonaws.com`.
@@ -17,7 +17,7 @@ import { Construct } from 'constructs';
 export interface FirewallProps {
   readonly name: string;
   readonly mode: 'count' | 'block';
-  /** CloudFront's origin header value (ADR-019, I1): an API request without it is refused. */
+  /** CloudFront's origin header value (I1): an API request without it is refused. */
   readonly originSecret: secrets.ISecret;
   readonly removalPolicy: RemovalPolicy;
 }
@@ -48,7 +48,7 @@ const VIEWER_IP_HEADER = 'x-bladebook-viewer-ip';
 const ORIGIN_HEADER = 'x-bladebook-origin';
 
 /**
- * The routes that need no sign-in and look things up: one counter across all of them (ADR-019, 2026-10-20). Matched
+ * The routes that need no sign-in and look things up: one counter across all of them (2026-10-20). Matched
  * anywhere in the path, since the firewall may see API Gateway's stage in front of it.
  */
 const PUBLIC_LOOKUP_PREFIXES = ['/api/client/registration', '/api/client/coach-codes/', '/api/client/share-check'];
@@ -142,7 +142,7 @@ export class Firewall extends Construct {
       },
       visibilityConfig: visibility(name),
     });
-    // ADR-019 (I1): an API request without CloudFront's secret is refused. A CloudFormation dynamic reference, so the
+    // I1: an API request without CloudFront's secret is refused. A CloudFormation dynamic reference, so the
     // value isn't in the template.
     const originCheck: wafv2.CfnWebACL.RuleProperty = {
       name: 'origin-header',
@@ -186,7 +186,7 @@ export class Firewall extends Construct {
       ],
     });
 
-    // ADR-019: matched requests only, Authorization redacted, 30 days.
+    // Matched requests only, Authorization redacted, 30 days.
     const logGroup = new logs.LogGroup(this, 'Logs', {
       logGroupName: `aws-waf-logs-${props.name}`,
       retention: logs.RetentionDays.ONE_MONTH,

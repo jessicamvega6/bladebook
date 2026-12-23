@@ -1,6 +1,6 @@
 stateDiagram-v2
     [*] --> BOOKED: family books, or adds an accepted sibling
-    [*] --> INVITED: share code at booking, or one-date invite on a freed place<br/>only a skater ACTIVE with the coach (ADR-033)
+    [*] --> INVITED: share code at booking, or one-date invite on a freed place<br/>only a skater ACTIVE with the coach
     INVITED --> BOOKED: invited family accepts
     INVITED --> SEATEND: declined, withdrawn, or lesson starts
     BOOKED --> CANCELLED: family or coach cancels

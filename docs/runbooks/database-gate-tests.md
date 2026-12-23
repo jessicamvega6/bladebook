@@ -1,12 +1,11 @@
 # Runbook: Database-Gate Tests
 
-**Status:** Run 2026-11-20 against dev's real table and deployed tenant roles: **76 passed, 0 failed**
-([`gate-results-20261120-155510.txt`](gate-results-20261120-155510.txt)). Re-run whenever a tenant role's policy, the
+**Status:** Run 2026-11-20 against dev's real table and deployed tenant roles: **76 passed, 0 failed**.
+Re-run whenever a tenant role's policy, the
 family allowlist (`backend/core/src/main/resources/bladebook/client-read-allowlist.json`) or the key layout changes.
-**Clears:** blockers **#4**, **#5** and **#23** in `Blockers-Before-Coding.md`; closes G-26 and SC-3 in the root
+**Closes:** G-26 and SC-3 in the root
 `README.md`.
-**Source:** [ADR-021](../adr/ADR-021-tenant-isolation-at-the-database.md) decision 7 and
-[ADR-022](../adr/ADR-022-client-isolation-at-the-database.md) decision 9; ruling I11 (`AI/plan-history.md`).
+**Source:** `docs/adr/ADR-MASTER.md` §16 and §22; ruling I11 (`AI/plan-history.md`).
 **Script:** [`database-gate-tests.sh`](database-gate-tests.sh), in this folder.
 
 ---
@@ -27,7 +26,7 @@ table and roles from policies pasted from the ADRs, in a sandbox account; those 
 
 ## How it works
 
-- **The records are the seed's.** Dev's table is created from the seed file (ADR-028), so the script picks, by key
+- **The records are the seed's.** Dev's table is created from the seed file, so the script picks, by key
   only, coach A (the coach whose booked seats come from the most families), families A and B (two of them), coach B,
   two of coach A's lesson times, an `ACTIVE` and a `PENDING` skater, coach A's code and a share code. Nothing personal
   is printed or saved: the results file holds row names and outcomes only.
@@ -65,7 +64,7 @@ PASS  022-14d  expected DENY     got DENY      BatchGetItem with a key in coach 
 ```
 `got` is **ALLOW** (it worked), **DENY** (AccessDenied), **CONDFAIL** (a condition failed, as expected for rows 9a and
 12), **ERROR** (something else; the message is printed underneath) or **NOSESSION** (a role couldn't be assumed).
-The results are saved to `docs/runbooks/gate-results-<date>-<time>.txt`.
+The results are saved to `docs/runbooks/gate-results-<date>-<time>.txt`, which `.gitignore` keeps out of git: record the pass count here instead.
 
 ### 3. If it stopped partway
 ```
@@ -89,20 +88,21 @@ deciding what the ADR should say. Note the row, then:
 
 ### 5. Record the result
 
-Commit the results file next to this runbook, update the Status line above, and add the outcome to ADR-021 decision 7
-and ADR-022 decision 9 if a row's answer changed.
+Record the pass count (the file stays out of git), update the Status line above, and update the rows below
+(and ADR-MASTER §16) if a row's answer changed.
 
 ---
 
 ## The rows
 
-**ADR-021 decision 7** (as coach A's `coach-tenant` session): 1a–1b own profile and partition allowed; 2a–2e coach B
+**Coach rows** (as coach A's `coach-tenant` session): 1a–1b own profile and partition allowed; 2a–2e coach B
 refused for every action; 3a–3b GSI3 locked to the coach; 4 a transaction across two coaches refused whole, 4v nothing
 of it written; 5 own item plus a `CODE#` claim allowed, each carrying `requestId` as the app writes it, 5b renaming the claim with
 `requestId` allowed, 5c a `CODE#` item with a profile field refused; 6a–6e `CLIENT#` writes, GSI1, GSI2, GSI4 and `Scan` refused;
 7a–7b a session without the `coachId` tag, or with an extra tag key, refused; 8 the gate role's own credentials refused.
+2d stands for every item in another coach's partition, a `PENDING` `STUDENT#` item included: the key condition is on the whole partition.
 
-**ADR-022 decision 9** (as family A's `client-tenant` sessions): 1–2 own partition and GSI1 allowed, family B's
+**Family rows** (as family A's `client-tenant` sessions): 1–2 own partition and GSI1 allowed, family B's
 refused; 3 lesson times and the weekly schedule with allowlisted fields allowed; 4 `pendingLeave`, a seat's
 `studentName` or `clientId`, or no projection refused; 5 a `PENDING` session reads nothing of the coach, an `ACTIVE` one
 reads the profile's public fields but not `loginEmail`; 6 coach B refused; 7 a conditional write into coach A allowed,
@@ -119,8 +119,8 @@ family's own seats in full and nothing of family B's.
 `code-lookup`; gsi4 a family can't query GSI4; i30-a own items plus one coach's in a transaction through that coach's
 session (waiting) allowed; i30-b the same through the first session refused.
 
-**Not a database row:** "a family session can't change another family's accepted seat" (Blocker 23). Writes into the
-coach's partition can't be limited by family (ADR-022 decision 8); that stays the code's link check, in ADR-013's
+**Not a database row:** "a family session can't change another family's accepted seat". Writes into the
+coach's partition can't be limited by family; that stays the code's link check, in
 cross-tenant tests.
 
 ---
@@ -129,9 +129,9 @@ cross-tenant tests.
 
 ### 2026-11-20, dev (793581837527), us-east-1, the real table and deployed roles
 
-**76 passed, 0 failed.** File: [`gate-results-20261120-155510.txt`](gate-results-20261120-155510.txt).
+**76 passed, 0 failed.**
 
-- Every ADR-021 and ADR-022 row holds against the deployed roles, including ADR-022's 2026-11-17 allowlist,
+- Every coach and family row holds against the deployed roles, including the family read allowlist of 2026-11-17,
   `BatchGetItem` (row 14) and the share-check (row 13).
 - **Row 15, as accepted:** 15 seat keys of coach A came back to family A, with skater IDs and no names.
 - **Row 9:** with `ALL_OLD` on failure the write is refused by IAM, as in 2026-10.
@@ -140,7 +140,6 @@ cross-tenant tests.
 
 ### Earlier: 2026-10-05, a sandbox account with copied policies
 
-46 passed, 0 failed, over two runs ([`gate-results-20261005-174949.txt`](gate-results-20261005-174949.txt),
-[`gate-results-20261005-175359.txt`](gate-results-20261005-175359.txt)). GSI3 locked to the coach (Blocker #4), GSI1
-locked to the family (Blocker #5), and row 9 refused by IAM. Those runs used the 2026-10 key layout (`SLOT#`,
+46 passed, 0 failed, over two runs. GSI3 locked to the coach, GSI1
+locked to the family, and row 9 refused by IAM. Those runs used the 2026-10 key layout (`SLOT#`,
 `BOOKING#`), which no longer exists.

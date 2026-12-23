@@ -1,9 +1,9 @@
 /**
- * BladeBook's sign-in interface (ADR-023 d11 and its 2026-11-12 amendment). The websites use only this; ./cognito.ts is
+ * BladeBook's sign-in interface (its 2026-11-12 amendment). The websites use only this; ./cognito.ts is
  * the one file behind it that imports Amplify, so an upgrade, or another library, touches that file alone, and the tests
  * mock this module, not Amplify. Tokens stay in this browser tab (./storage.ts).
  *
- * Each website has its own app client (ADR-023 d9): the coach website and its rinkside page use `coachAuth`, the family
+ * Each website has its own app client: the coach website and its rinkside page use `coachAuth`, the family
  * website `familyAuth`.
  */
 import type { Tokens } from '../api/client';
@@ -37,10 +37,10 @@ export interface Auth {
   idToken(): Promise<string | null>;
   /**
    * The ID and access tokens for the APIs, from the same session, refreshed together; null when no one is signed in.
-   * The APIs ask Cognito with the access token whether the session is still signed in (ADR-023, amended 2026-11-25).
+   * The APIs ask Cognito with the access token whether the session is still signed in.
    */
   tokens(): Promise<Tokens | null>;
-  /** A fresh ID token now: after the email is confirmed, so it carries the account's group (ADR-023 d10). */
+  /** A fresh ID token now: after the email is confirmed, so it carries the account's group. */
   refresh(): Promise<string | null>;
   /** With `addOtherSide`, the note goes on the password's answer and on the code's, if one follows (Batch 33). */
   signIn(email: string, password: string, options?: SignInOptions): Promise<SignInResult>;
@@ -55,7 +55,7 @@ export interface Auth {
   /** Profile → Account's Change password (the coach's; a family uses forgot password, I32). */
   changePassword(oldPassword: string, newPassword: string): Promise<void>;
   /**
-   * Signs in again with the password (ADR-023 d4), and the authenticator code when two-step sign-in is on. A wrong
+   * Signs in again with the password, and the authenticator code when two-step sign-in is on. A wrong
    * password or code leaves the current sign-in as it was.
    */
   confirmPassword(email: string, password: string, code?: string): Promise<void>;
@@ -80,7 +80,7 @@ export interface Auth {
 let coach: Auth | null = null;
 let family: Auth | null = null;
 
-/** The coach website's sign-in, rinkside page included (ADR-023 d2). */
+/** The coach website's sign-in, rinkside page included. */
 export function coachAuth(): Auth {
   return (coach ??= cognitoAuth('coach'));
 }
@@ -102,7 +102,7 @@ function claims(token: string): Record<string, unknown> {
 
 /**
  * When the password was last entered, in milliseconds, from the token's `auth_time` (seconds); null when it has none.
- * For the coach website's warning before the 60 minutes run out (ADR-023 d6); the APIs check the verified claim.
+ * For the coach website's warning before the 60 minutes run out; the APIs check the verified claim.
  */
 export function signedInAt(token: string): number | null {
   const at = claims(token).auth_time;
@@ -111,7 +111,7 @@ export function signedInAt(token: string): number | null {
 
 /**
  * The account's Cognito groups inside a token (`Coach`, `Client`). Only for choosing what to show: the APIs check the
- * verified claim (ADR-023 d7). Batch 33 asks its question only of an account that has the other website's group.
+ * verified claim. Batch 33 asks its question only of an account that has the other website's group.
  */
 export function groupsFromToken(token: string): string[] {
   const groups = claims(token)['cognito:groups'];

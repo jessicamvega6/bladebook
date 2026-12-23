@@ -11,12 +11,12 @@ erDiagram
         date   affectedTo
         int    lessonCount
         int    clientCount
-        enum   executionStatus "PLANNED|EXECUTED; EXECUTED fires the notifier, ADR-010 d5f"
-        enum   planStatus "WRITING|COMPLETE; nothing carried out until COMPLETE, ADR-010 d5h"
-        number expiresAt "TTL, ADR-017"
+        enum   executionStatus "PLANNED|EXECUTED; EXECUTED fires the notifier"
+        enum   planStatus "WRITING|COMPLETE; nothing carried out until COMPLETE"
+        number expiresAt "TTL"
     }
     CANCELLED_LESSON {
-        string seatKey "the seat it replaced; ADR-031 d2"
+        string seatKey "the seat it replaced"
         string studentId
         string studentName "denormalized"
         string clientId
@@ -25,29 +25,32 @@ erDiagram
         time   startTime
         int    durationMinutes
         int    priceMinor
-        enum   cancelledBy "CLIENT|COACH|SCHEDULE_CHANGE|UNPAID_BALANCE|NO_ANSWER; ADR-031 d2, d14; ADR-035 d4a; NO_ANSWER older records only"
+        enum   cancelledBy "CLIENT|COACH|SCHEDULE_CHANGE|UNPAID_BALANCE|NO_ANSWER; NO_ANSWER older records only"
         datetime cancelledAt
         int    noticeHours "gap to the lesson start"
-        enum   executionStatus "PLANNED|EXECUTED|SKIPPED, ADR-010 d5f"
-        enum   skippedReason "BOOKING_GONE|NO_LONGER_NEEDED|LESSON_PASSED|CHECKED_IN, ADR-010 d5i"
+        string timeOffName "the time off that cancelled it"
+        datetime claimedAt "the payment-reminder claim"
+        bool   paidViaOther "paid through another coach line"
+        enum   executionStatus "PLANNED|EXECUTED|SKIPPED"
+        enum   skippedReason "BOOKING_GONE|NO_LONGER_NEEDED|LESSON_PASSED|CHECKED_IN"
         enum   notificationStatus "PENDING|SENT|FAILED|SUPPRESSED"
         datetime notifiedAt
         list   channels
         string failureReason
-        enum   paymentStatus "UNPAID|PAID|WAIVED, a family's late cancellation only; ADR-015 amended 2026-12-06"
+        enum   paymentStatus "UNPAID|PAID|WAIVED, a family's late cancellation only"
         datetime paidAt
         string markedPaidBy
         enum   paidVia
         datetime waivedAt
         string waivedBy
-        int    latePaymentFeeMinor "owed lines only; ADR-035 d1"
+        int    latePaymentFeeMinor "owed lines only"
         datetime latePaymentFeeAddedAt
         datetime latePaymentFeeWaivedAt
         string latePaymentFeeWaivedBy
-        number expiresAt "TTL, ADR-017"
+        number expiresAt "TTL"
     }
     REPRICED_LESSON {
-        string seatKey "one line per seat; ADR-031 d11"
+        string seatKey "one line per seat"
         string studentId
         string clientId
         date   lessonDate
@@ -63,5 +66,5 @@ erDiagram
         datetime notifiedAt
         list   channels
         string failureReason
-        number expiresAt "TTL, ADR-017"
+        number expiresAt "TTL"
     }

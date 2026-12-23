@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The lesson times a schedule makes over a range of dates (ADR-031 decision 1).
+ * The lesson times a schedule makes over a range of dates.
  *
  * <p><b>Daylight saving</b> (settled in Batch 2; the ADRs require the tests but not the rule): a time
  * is made only if its start exists on the coach's clock that day and it really lasts its length. So on

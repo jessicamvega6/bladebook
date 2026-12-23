@@ -286,7 +286,7 @@ public final class ScheduleRepository {
 
     /**
      * The seats from {@code from} to {@code to} inclusive, in key order: who is booked, for the coach's calendars.
-     * A separate {@code SEAT#} prefix keeps them out of the lesson-time query (ADR-031 decision 2).
+     * A separate {@code SEAT#} prefix keeps them out of the lesson-time query.
      */
     public List<Seat> seats(AccessContext ctx, LocalDate from, LocalDate to) {
         List<Seat> out = new ArrayList<>();

@@ -16,6 +16,6 @@ sequenceDiagram
     alt one missed night
         Note over CW: shows on the dashboard - not urgent, lesson times are stored 12 months past the window
     else three missed nights
-        CW->>SNS: alarm pages the owner (ADR-010 d4)
+        CW->>SNS: alarm pages the owner
     end
-    Note over R,DB: a scheduled function, not an event consumer - no dead-letter queue.<br/>Safe to run twice - it only creates lesson times that don't exist (ADR-031 d1, d12)
+    Note over R,DB: a scheduled function, not an event consumer - no dead-letter queue.<br/>Safe to run twice - it only creates lesson times that don't exist

@@ -3,9 +3,9 @@
  *
  * Retries once on a server error or a dropped connection (ADR-MASTER section 1), but only for a GET or a
  * write marked {@code idempotent}: one that carries an idempotency key in its body, so the retry is recognised
- * as the same request and nothing is done twice (ADR-006 d4b). Booking is the only one so far.
+ * as the same request and nothing is done twice. Booking is the only one so far.
  *
- * Every error body carries the request's `requestId` (ADR-010 d8, Batch 32b). Where references are shown (the coach
+ * Every error body carries the request's `requestId` (Batch 32b). Where references are shown (the coach
  * website and the rinkside page), a server error's or unexpected error's message ends with its first 8 characters,
  * *(ref 7f3a2c1d)*, which Logs Insights finds the request by. The family website doesn't show them.
  */
@@ -34,8 +34,8 @@ export interface Tokens {
 
 /**
  * The tokens, or where to get them: the websites pass the sign-in's `tokens`, so every request carries current ones,
- * refreshed by Cognito when they have expired (ADR-023 d6). The ID token goes in `Authorization` and the access token
- * in `X-BladeBook-Access`, so a signed-out session stops working at once (ADR-023, amended 2026-11-25). Tests may pass
+ * refreshed by Cognito when they have expired. The ID token goes in `Authorization` and the access token
+ * in `X-BladeBook-Access`, so a signed-out session stops working at once. Tests may pass
  * a string: an ID token alone.
  */
 export type TokenSource = string | Tokens | (() => Promise<string | Tokens | null>);

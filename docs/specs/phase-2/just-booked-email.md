@@ -1,12 +1,10 @@
 # Spec: "Just booked" email (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-006 Status (amendments 2026-10-08 and 2026-10-09); ADR-008 Status (same dates);
-ADR-020 Status (same dates); ADR-031 decision 11; ADR-MASTER §9 ("One evaluator", "The preview"),
-§10 ("General"), §13, §24; `FeatureDecriptions/Schedule Creater.md` ("A family books during the
-review"); `FeatureDecriptions/cancelation.md` ("A booking made between the coach's preview and save");
-`FeatureDecriptions/Email templates Needed:`; `FeatureDecriptions/C_Coach Email Templates.md`;
-`docs/Open-Pending.md` §4
+**Sources:** ADR-MASTER §9 ("One evaluator", "The preview"), §10 ("General"), §13;
+`FeatureDecriptions/Schedule Creater.md` ("A family books during the review");
+`FeatureDecriptions/cancelation.md` ("A booking made between the coach's preview and save");
+`FeatureDecriptions/Email templates Needed:`; `FeatureDecriptions/C_Coach Email Templates.md`
 **Depends on:** Minimum Viable Product (MVP) schedule editor preview and save; MVP change batches and the change notifier's
 cancellation email
 **Out of scope:** holding times while the coach reviews (option D, not built); the ordinary
@@ -35,7 +33,7 @@ schedule just as they booked, with a link to other open times.
 - **Then** the save is not stopped and the coach is not asked again
 - **And** the removal of that lesson time becomes a cancel in the same change batch: Mia's seat moves
   to a `CANCELLED#` line with `cancelledBy = SCHEDULE_CHANGE`
-*(source: ADR-006 amendment 2026-10-08; ADR-MASTER §9, "One evaluator" (Remove) and "The preview")*
+*(source: ADR-MASTER §9, "One evaluator" (Remove) and "The preview")*
 
 **1.2 The family gets the "just booked" email, not the ordinary cancellation email**
 - **Given** the batch of 1.1 has reached `executionStatus = EXECUTED`
@@ -44,7 +42,7 @@ schedule just as they booked, with a link to other open times.
   just as you booked. Here are other open times." with a link to the coach's open times
 - **And** the ordinary cancellation email is not sent for that lesson
 - **And** the email's `Reply-To` is lessons@danawhitfieldskating.com
-*(source: ADR-006 amendments 2026-10-08 and 2026-10-09; `FeatureDecriptions/cancelation.md`, "A booking
+*(source: s 2026-10-08 and 2026-10-09; `FeatureDecriptions/cancelation.md`, "A booking
 made between the coach's preview and save"; ADR-MASTER §13)*
 
 **1.3 The cancelled booking is never charged**
@@ -59,13 +57,13 @@ charged"; `FeatureDecriptions/cancelation.md`, "Who is charged")*
   review page listed it as a lesson the change will cancel
 - **When** Coach Dana accepts the change at 9:05 AM
 - **Then** the Okafor family gets the ordinary schedule-change email, not the "just booked" email
-*(source: ADR-006 amendment 2026-10-08 — the separate email is for "any booking made since the preview")*
+*(source: — the separate email is for "any booking made since the preview")*
 
 **1.5 A booking cannot land after the save removed the time**
 - **Given** the save of 1.1 has removed the 2027-01-25 6:00 AM lesson time
 - **When** another family tries to book that time at 9:10 AM
 - **Then** the booking is refused for that date and nothing is cancelled or emailed
-*(source: ADR-031 d11; ADR-MASTER §9, "One evaluator" — "a booking can never land on a time the save
+*(source: ADR-MASTER §9, "One evaluator" — "a booking can never land on a time the save
 removed"; `FeatureDecriptions/Schedule Creater.md`, 2026-10-13 note)*
 
 **1.6 The coach sees it on the email templates page as always sent**
@@ -77,7 +75,7 @@ removed"; `FeatureDecriptions/Schedule Creater.md`, 2026-10-13 note)*
 
 ## 2. Rules that must always hold
 - The save never waits for, or asks, the coach because of a booking made since the preview.
-  *(ADR-006, ADR-008, ADR-020 amendments 2026-10-08)*
+  *(s 2026-10-08)*
 - The review page is a guide; what was cancelled is what the save did. *(`FeatureDecriptions/Schedule
   Creater.md`, "A family books during the review")*
 - The email never suggests a specific other time and moves nothing; it links to the open times.
@@ -85,13 +83,13 @@ removed"; `FeatureDecriptions/Schedule Creater.md`, 2026-10-13 note)*
 - Cancellations from a schedule change are never charged. *(ADR-MASTER §10)*
 
 ## Open questions
-1. **How the notifier knows a booking was made since the preview.** MVP builds no booking counter. ADR-006
+1. **How the notifier knows a booking was made since the preview.** MVP builds no booking counter.
    (2026-10-09) calls "the save recalculates the plan and compares it with the preview's" only the
    *likely* mechanism. Where is the mark stored (on the `CANCELLED#` line, the batch header?), and what
    is it called?
 2. **A family with both kinds in one batch.** If the Chen family also had an older lesson cancelled by the
    same save, does it get one email covering both, or the "just booked" email plus the ordinary one?
-   ADR-006 d6 says one message per family per batch; the 2026-10-08 amendment says a "separate" email.
+   One rule says one message per family per batch; a later amendment says a "separate" email.
 3. **The exact wording and subject.** `FeatureDecriptions/cancelation.md` quotes "Coach updated their schedule
    just as you booked. Here are other open times." The Harbor design's sample
    (`design/harbor/coach/screens-money-profile.js`, `justBooked`) reads differently: "You booked Mia's lesson
@@ -103,4 +101,5 @@ removed"; `FeatureDecriptions/Schedule Creater.md`, 2026-10-13 note)*
    get any special email? Only cancellations are named.
 6. **Text version.** `FeatureDecriptions/SMS Messages.md` names no "just booked" text.
 7. **Whether to build it at all.** The owner moved it to Phase 2 "to be reconsidered if feedback supports
-   that this is an issue" (ADR-006 amendment 2026-10-09; Open-Pending §4).
+   that this is an issue" (`FeatureDecriptions/cancelation.md`, "A booking made between the coach's
+   preview and save").

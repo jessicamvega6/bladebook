@@ -2,18 +2,14 @@
 
 **Status:** Draft — 2026-11-16. **Blocked:** review gap G16 must be answered before this is built
 (see Open questions 1).
-**Sources:** ADR-033 (Status, Context, decisions 1–7, Revisit if); ADR-026 (decision 5 steps 2–5,
-"How an `AWAITING_COACH` invitation closes", decision 5a, Tests), kept as the Phase 2 record;
-ADR-031 (decisions 2, 5, 6, 7, 10, 12, 14), the parts marked "Phase 2 since ADR-033"; ADR-002 and
-ADR-025 (amendments of 2026-10-07); ADR-016 (decisions 7a and 8); ADR-MASTER §8, §13 and §24;
-`FeatureDecriptions/Schedule lesson split` ("Invitation", "Phase 2: an invitation waiting on the
-coach"); `FeatureDecriptions/Email templates Needed:` ("Phase 2 — the consent-link roster join");
-`docs/Open-Pending.md` §2a
+**Sources:** the retired ADRs in `docs/adr/retired/`, kept as the Phase 2 record; ADR-MASTER §8 and §13; `FeatureDecriptions/Schedule lesson split` ("Invitation", "Phase 2: an
+invitation waiting on the coach"); `FeatureDecriptions/Email templates Needed:` ("Phase 2 — the consent-link
+roster join"); `docs/Open-Pending.md` §2a
 **Depends on:** Minimum Viable Product (MVP) shared lessons (share codes, invited seats, the invited family's signed-in confirm
 page, `consumer-invite`, `sched-deadline-sweep` and GSI4 (global secondary index 4, deadlines)); MVP
 coach approval of `PENDING` skaters; for the text versions only, Phase 2 text messages (SMS, Short Message Service) to families
 **Out of scope:** recording and telling the invited family when the coach cancels a lesson with an
-unanswered invitation (a separate Phase 2 item, ADR-MASTER §24); the parts of the 2026-10-07 to
+unanswered invitation (a separate Phase 2 item, `coach-cancel-ends-invitation.md`); the parts of the 2026-10-07 to
 2026-10-13 design that were struck and replaced (`pendingJoins`, `invitedStudentId`, `INVITE#` copies,
 the nightly sweep, `inviteStatus`, re-stamping shares, the "room" check), which are not part of this
 feature
@@ -26,7 +22,7 @@ lets the booking family invite a skater who isn't the coach's student yet: the i
 doubles as a consent link, confirming it puts the skater on the coach's list as `PENDING` with their
 place held (`AWAITING_COACH`), and the coach's Accept joins them to the lesson. A warning, banners and
 an hourly-swept set of deadlines make sure nothing waits forever. It was designed, then moved to Phase
-2 by ADR-033 (2026-10-20), to return if signing up with the coach code first proves a burden.
+2 (2026-10-20), to return if signing up with the coach code first proves a burden.
 
 ## Assumed in every example
 
@@ -50,8 +46,7 @@ an hourly-swept set of deadlines make sure nothing waits forever. It was designe
 - **And** an invited seat for Mia is stored, `seatStatus = INVITED`, with Mia's display name,
   `inviteId` and `invitedByClientId` = Family A, and no `clientId`
 - **And** Family A pays the full $50 until Mia joins
-*(source: ADR-026 decision 5, "The rule underneath" (Phase 2 record); ADR-031 decisions 5 and 7;
-`Schedule lesson split`, "Price")*
+*(source: "The rule underneath" (Phase 2 record); `Schedule lesson split`, "Price")*
 
 **1.2 Family B is emailed the consent-link invitation**
 - **Given** Family A's booking in 1.1 has put Mia's invited seat
@@ -60,7 +55,7 @@ an hourly-swept set of deadlines make sure nothing waits forever. It was designe
   accept you first. By following the link below you agree to be added to Coach Dana's roster of
   students, and Mia will join the lesson on Tue 24 Nov at 4:00 once Coach Dana accepts."
 - **And** the link only opens a page that needs Family B to sign in; opening it does nothing on its own
-*(source: ADR-026 decision 5 steps 2–3; `Schedule lesson split`, "Invitation", Phase 2 record;
+*(source: steps 2–3; `Schedule lesson split`, "Invitation", Phase 2 record;
 `Email templates Needed:`, "Invitation to share a lesson, consent-link version")*
 
 **1.3 The confirm page shows Mia's clashes**
@@ -68,7 +63,7 @@ an hourly-swept set of deadlines make sure nothing waits forever. It was designe
 - **When** Family B signs in and opens the invitation's confirm page
 - **Then** the page shows that clash before they choose
 - **And** the buttons are "Go ahead" and "Decline"
-*(source: ADR-026 decision 5 step 3; ADR-025 amendment 2026-10-07; `Schedule lesson split`,
+*(source: step 3; `Schedule lesson split`,
 "Invitation")*
 
 ## 2. Family B goes ahead
@@ -81,7 +76,7 @@ an hourly-swept set of deadlines make sure nothing waits forever. It was designe
 - **And** Mia's seat goes `INVITED → AWAITING_COACH` with `clientId` = Family B
 - **And** the seat carries a `WARN` deadline (`dueKind = WARN`) in GSI4
 - **And** `shareCount` stays 1, so Family A still pays $50
-*(source: ADR-026 decision 5 step 5; ADR-031 decisions 5, 6, 7 and 12; ADR-002 and ADR-025 amendments
+*(source: step 5; and s
 of 2026-10-07)*
 
 **2.2 The accept is checked against Family B's own family, not the coach's list**
@@ -89,14 +84,14 @@ of 2026-10-07)*
 - **When** Family B goes ahead
 - **Then** the write is allowed only if Mia is in Family B's own family, the seat has no `clientId`, is
   `INVITED`, and names Mia
-*(source: ADR-031 decision 5, "for a skater new to the coach, the check that the skater is in their own
-family" (Phase 2 record); ADR-033 decision 3 removed this alternative for MVP)*
+*(source: "for a skater new to the coach, the check that the skater is in their own
+family" (Phase 2 record); removed this alternative for MVP)*
 
 **2.3 Family A can no longer withdraw**
 - **Given** Mia's seat is `AWAITING_COACH`
 - **When** Family A tries to withdraw the invitation
 - **Then** the withdrawal is refused: withdrawing is allowed only while the seat is `INVITED`
-*(source: ADR-031 decision 5, "Withdrawing is allowed only while the seat is `INVITED`")*
+*(source: "Withdrawing is allowed only while the seat is `INVITED`")*
 
 ## 3. The coach's answer
 
@@ -107,7 +102,7 @@ family" (Phase 2 record); ADR-033 decision 3 removed this alternative for MVP)*
 - **And** the lesson time's `shareCount` becomes 2 and `joinOrder` lists Ava then Mia, so each family's
   share is $25
 - **And** Family B gets the booking confirmation for the seat, and both families get the "joined" email
-*(source: ADR-031 decisions 6, 7 and 14; ADR-026 decision 5 step 5; ADR-MASTER §8, "Who sends what";
+*(source: step 5; ADR-MASTER §8, "Who sends what";
 §13)*
 
 **3.2 A series joins lesson by lesson**
@@ -118,7 +113,7 @@ family" (Phase 2 record); ADR-033 decision 3 removed this alternative for MVP)*
 - **When** Coach Dana accepts Mia on Wednesday 25 November at 09:00
 - **Then** Mia's seats for 1, 8 and 15 December become `BOOKED`
 - **And** nothing is written for 24 November
-*(source: ADR-031 decision 6, "A series joins lesson by lesson"; ADR-026 decision 5, "A recurring
+*(source: "A series joins lesson by lesson"; "A recurring
 booking shares every lesson in the series")*
 
 **3.3 An Accept after the lesson has started writes nothing for it**
@@ -128,7 +123,7 @@ booking shares every lesson in the series")*
 - **Then** Mia becomes `ACTIVE`, but nothing is written to that lesson
 - **And** Family B is told the lesson was no longer available ("Shared lesson no longer available after
   the coach's Accept")
-*(source: ADR-026 decision 5 step 5 and Tests, "A coach accepting after the lesson has started writes
+*(source: step 5 and Tests, "A coach accepting after the lesson has started writes
 nothing, and Family B is told"; `Email templates Needed:`, Phase 2 section)*
 
 **3.4 The coach declines Mia**
@@ -138,8 +133,7 @@ nothing, and Family B is told"; `Email templates Needed:`, Phase 2 section)*
   private at $50 for Family A
 - **And** Family A gets "Shared lesson, invited skater not accepted", which says the "no" was the coach's
 - **And** Family B gets the ordinary "Pending student declined" email
-*(source: ADR-026 decision 5, "How an `AWAITING_COACH` invitation closes"; ADR-031 decision 6;
-`Email templates Needed:`, Phase 2 section)*
+*(source: "How an `AWAITING_COACH` invitation closes"; `Email templates Needed:`, Phase 2 section)*
 
 ## 4. When the coach doesn't act
 
@@ -153,16 +147,15 @@ nothing, and Family B is told"; `Email templates Needed:`, Phase 2 section)*
 - **And** that email doesn't print Coach Dana's phone or email, and its `Reply-To` is her
   `businessEmail`
 - **And** Family A gets "Shared lesson, invited skater not accepted"
-*(source: ADR-026 decision 5a, "It closes invitations whose lesson has started" and "Family B's email
-when the lesson expires"; ADR-016 decisions 7a and 8; ADR-031 decision 12; `Schedule lesson split`,
+*(source: "It closes invitations whose lesson has started" and "Family B's email
+when the lesson expires"; `Schedule lesson split`,
 Phase 2 section)*
 
 **4.2 Screens show expired without waiting for the sweep**
 - **Given** Mia's seat is still `AWAITING_COACH` at 16:05 because the sweep hasn't run yet
 - **When** either family opens My bookings at 16:05
 - **Then** the invitation shows as expired
-*(source: ADR-031 decision 12, "Screens work out *expired* ... from the time itself"; ADR-026 decision
-5a)*
+*(source: "Screens work out *expired* ... from the time itself")*
 
 ## 5. The warning and the banners
 
@@ -176,21 +169,20 @@ Phase 2 section)*
   Mia, with a link to her pending list
 - **And** the seat's `WARN` deadline is replaced by its `EXPIRE` deadline, so the warning isn't sent
   twice
-*(source: ADR-026 decision 5a, "The warning" and "It sends early, never late"; ADR-031 decision 12;
-`Schedule lesson split`, "Phase 2: an invitation waiting on the coach")*
+*(source: "The warning" and "It sends early, never late"; `Schedule lesson split`, "Phase 2: an invitation waiting on the coach")*
 
 **5.2 The warning is never sent at night**
 - **Given** the same warning as 5.1
 - **When** the sweep runs at 02:00 on Sunday 22 November
 - **Then** no warning is sent; it waits for the 9pm run before it's due
-*(source: ADR-031 decision 12, "The warning waits for a friendly hour"; ADR-026 decision 5a)*
+*(source: "The warning waits for a friendly hour")*
 
 **5.3 A late confirmation sends the warning at once**
 - **Given** Family B goes ahead at 11:00 on Sunday 22 November, so the warning (due 16:00 that day) falls
   due before the next 9pm run
 - **When** Mia's seat becomes `AWAITING_COACH`
 - **Then** the warning is sent at once, not at 21:00
-*(source: ADR-026 decision 5a, "Late confirmations"; ADR-031 decision 12, "A late confirmation")*
+*(source: "Late confirmations"; "A late confirmation")*
 
 **5.4 The banners show from the warning time**
 - **Given** the warning time for Tuesday 24 November has passed and Coach Dana hasn't accepted or
@@ -201,14 +193,14 @@ Phase 2 section)*
   price."
 - **And** Family B sees a red banner: "Coach Dana hasn't accepted Mia yet. If she doesn't before the
   lesson, Mia won't join the Tue 24 Nov 4:00 lesson."
-*(source: ADR-026 decision 5a, "The banner"; `Schedule lesson split`, "Phase 2: an invitation waiting on
+*(source: "The banner"; `Schedule lesson split`, "Phase 2: an invitation waiting on
 the coach")*
 
 **5.5 The banners go once the coach answers**
 - **Given** the banners in 5.4 are showing
 - **When** Coach Dana accepts Mia
 - **Then** neither family's Home page shows the banner the next time it loads; nothing was stored for it
-*(source: ADR-026 decision 5a, "The banner": worked out on page load from `seatStatus` (or
+*(source: "The banner": worked out on page load from `seatStatus` (or
 `partnerStatus`) and the lesson time)*
 
 ## 6. Family A cancels first
@@ -219,22 +211,22 @@ the coach")*
 - **Then** Ava's seat moves to a `CANCELLED#` line and `seatsTaken` drops to 1
 - **And** Mia's seat isn't touched
 - **And** the lesson time records an `INVITER_LEFT` deadline, due at once, naming Mia's seat
-*(source: ADR-031 decisions 5 and 12, option B, revised 2026-10-13: the deadline sits on the lesson
-time; ADR-026 decision 5, revised 2026-10-13)*
+*(source: : the deadline sits on the lesson
+time)*
 
 **6.2 The sweep ends the invitation and tells Family B**
 - **Given** the lesson time carries the `INVITER_LEFT` deadline from 6.1
 - **When** the hourly sweep runs at 13:00
 - **Then** Mia's seat moves to `SEATEND#` as `WITHDRAWN` and the lesson time goes back to `OPEN`
 - **And** `consumer-invite` emails Family B that the lesson was cancelled
-*(source: ADR-031 decisions 5, 6 and 12; ADR-026 decision 5, revised 2026-10-13)*
+*(source)*
 
 **6.3 After Mia has joined, Family A's cancel is an ordinary leave**
 - **Given** Coach Dana accepted Mia and her seat is `BOOKED` (3.1)
 - **When** Family A cancels Ava's lesson on Friday 20 November at 12:00, outside the notice period
 - **Then** it is an ordinary in-time leave of a shared lesson: Ava's seat moves to a `CANCELLED#` line
   and the lesson time records a pending leave for Family B to answer
-*(source: ADR-033 decision 4; ADR-031 decision 8)*
+*(source)*
 
 ## 7. Siblings and freed places
 
@@ -243,7 +235,7 @@ time; ADR-026 decision 5, revised 2026-10-13)*
 - **When** Family A books Tuesday 24 November at 16:00 for Ava and adds Leo as a sibling
 - **Then** Leo's seat is created `AWAITING_COACH`, with no invitation and no confirmation
 - **And** Coach Dana's Accept of Leo turns it into `BOOKED`, as in 3.1
-*(source: ADR-031 decision 5, "Siblings" (Phase 2 record); ADR-026 decision 5, "A sibling is added
+*(source: "Siblings" (Phase 2 record); "A sibling is added
 directly")*
 
 **7.2 A freed place can be offered to a skater new to the coach**
@@ -252,30 +244,28 @@ directly")*
 - **When** Family A uses "Invite a skater" with `MIA-4K7QX`
 - **Then** Mia's invited seat holds the place for that one lesson only, and Mia goes through the same
   steps: Family B goes ahead, Coach Dana approves Mia, Mia joins
-*(source: ADR-031 decision 10, "is approved by the coach if new" (Phase 2 record); `Schedule lesson
+*(source: "is approved by the coach if new" (Phase 2 record); `Schedule lesson
 split`, "A freed place")*
 
 ## 8. Rules that must always hold
 
 - **The coach accepts a skater before any lesson is booked for them.** An `AWAITING_COACH` seat holds
   the place but isn't paying: it isn't counted in `shareCount` and has no GSI2 keys, so it gets no
-  day-of reminder. *(ADR-026 decision 5; ADR-031 decisions 7 and 14)*
+  day-of reminder. **
 - **`seatStatus` is `INVITED | AWAITING_COACH | BOOKED | CHECKED_IN | NO_SHOW`; `dueKind` is `WARN |
   EXPIRE | ANSWER | INVITER_LEFT`.** `WARN` and `EXPIRE` sit on the invited seat; `ANSWER` and
-  `INVITER_LEFT` on the lesson time. *(ADR-031 decisions 2 and 12, Phase 2 record)*
+  `INVITER_LEFT` on the lesson time. *(Phase 2 record)*
 - **No family writes another family's records**, except answering an invitation addressed to their own
   skater. An `AWAITING_COACH` seat is the invited family's; only they, the coach or the sweep can end it.
-  *(ADR-031 Status, revised 2026-10-13; decision 5)*
 - **The coach's Accept and decline are the coach's own writes**, in `api-coach` under the coach's own
-  partition; no function gains a database permission. *(ADR-026 Consequences; ADR-031 decision 5)*
-- **Clashes are shown on the confirm page and never re-checked at join time.** *(ADR-026 decision 5)*
-- **The invited place can't be lost to "full"**: it is held from booking. *(ADR-031 decision 6)*
+  partition; no function gains a database permission. **
+- **Clashes are shown on the confirm page and never re-checked at join time.** **
+- **The invited place can't be lost to "full"**: it is held from booking. **
 - **Opening an emailed link does nothing on its own**; every answer needs the family signed in.
-  *(ADR-026 decision 5 step 3)*
+  *(step 3)*
 - **Families who have opted in to texts** also get a text pointing to the invitation and the warning
-  emails, once family SMS exists (Phase 2). *(ADR-026 decision 5 step 2; `Schedule lesson split`, "The
-  warning")*
-- **The sweep re-checks every record before acting** and is safe to run twice. *(ADR-031 decision 12)*
+  emails, once family SMS exists (Phase 2). *(step 2; `Schedule lesson split`, "The warning")*
+- **The sweep re-checks every record before acting** and is safe to run twice. **
 
 ## Open questions
 
@@ -284,14 +274,11 @@ split`, "A freed place")*
    BladeBook-branded "join Coach X's roster" email; if they confirmed, the coach's approval screen would
    show the guardian's name and email and the skater's registration number. It must be answered before
    this returns, for example by letting families rotate share codes and saying plainly in the email that
-   this is a coach they don't have yet. Note that share codes were ruled never to change (ADR-026,
-   amended 2026-10-13), so rotation would reverse that ruling. (ADR-033 Context and decision 7;
-   ADR-MASTER §24; `docs/Open-Pending.md` §2a)
-2. **What happens to the share-check and the booking's `ConditionCheckItem`** (ADR-033 decisions 2 and
-   2a), which refuse any invitee not `ACTIVE` with the coach. Both were added after this design; how
+   this is a coach they don't have yet. Note that share codes were ruled never to change, so rotation would reverse that ruling. (`FeatureDecriptions/Schedule lesson split`; `docs/Open-Pending.md` §2a)
+2. **What happens to the share-check and the booking's `ConditionCheckItem`**, which refuse any invitee not `ACTIVE` with the coach. Both were added after this design; how
    they change to let a new skater through is not stated.
-3. **Does the link check (ADR-024) get back its "skater in the caller's own family" alternative** for
-   this accept? ADR-033 decision 3 removed it for MVP.
+3. **Does the link check get back its "skater in the caller's own family" alternative** for
+   this accept? It was removed for MVP.
 4. **One email per invitation, or per lesson?** Since 2026-11-13 (G-38) every shared-lesson email lists
    every date it covers; the Phase 2 warning was designed "for each lesson". Whether the warning, the
    expiry email and the coach's email are grouped is not stated.
