@@ -87,7 +87,7 @@ class FamilyPaymentServiceTest {
         new ScheduleChangeService(schedules, support.coaches, clock).apply(dana);
         park = FamilyTestSupport.newFamily();
         support.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of("7K2Q-M9XT"),
-                FamilyTestSupport.kid("Ava Park", "7K2Q-M9XT"), FamilyTestSupport.kid("Jack Park", "7K2Q-M9XT")));
+                FamilyTestSupport.skater("Ava Park", "7K2Q-M9XT"), FamilyTestSupport.skater("Jack Park", "7K2Q-M9XT")));
         support.studentRepo.list(dana).forEach(student -> support.links.approved(support.studentRepo.approve(dana, student.studentId())));
         ava = skater("Ava Park");
         jack = skater("Jack Park");
@@ -287,7 +287,7 @@ class FamilyPaymentServiceTest {
     void anotherFamilysLessonCantBeReportedOrUndone() {
         ClientContext rossi = FamilyTestSupport.newFamily();
         support.registration.register(rossi, "rossi@example.com", FamilyTestSupport.guardian(List.of("7K2Q-M9XT"),
-                FamilyTestSupport.kid("Mia Rossi", "7K2Q-M9XT")));
+                FamilyTestSupport.skater("Mia Rossi", "7K2Q-M9XT")));
         support.studentRepo.list(dana).stream().filter(student -> student.studentName().equals("Mia Rossi"))
                 .forEach(student -> support.links.approved(support.studentRepo.approve(dana, student.studentId())));
         String mia = support.familyService.view(rossi).skaters().get(0).studentId();
