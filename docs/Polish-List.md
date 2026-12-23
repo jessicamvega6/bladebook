@@ -79,6 +79,12 @@ prefer if you know.
   line "Each coach’s booking goes through on its own. Try again below for the one that didn’t."
   under the heading, and its "ones that didn’t" version (`web/src/family/pages/Book.tsx:626`)
   (owner, 2026-12-23).
+- [ ] Payments page: create a better legend. Today it's one block of text: "Owed: the coach
+  recorded the lesson, or it was cancelled inside the notice period. Pending: it hasn’t ended
+  yet, or the coach hasn’t recorded attendance. You can pay for a lesson once it has ended.
+  Lessons from before January 1 last year aren’t listed; ask your coach about those. Reported
+  paid: you told the coach you paid; it shows as paid once they confirm."
+  (`web/src/family/pages/Payments.tsx:196`, on `feature/batch-34-family-pay`) (owner, 2026-12-23).
 
 ## Rinkside app
 
