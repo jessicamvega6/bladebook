@@ -26,7 +26,7 @@ const at = (iso: string) => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSyst
 
 function Box({ api, onAnswer }: { api: FamilyApi; onAnswer: (a: ShareAnswer) => void }) {
   const [v, setV] = useState('');
-  return <ShareBox api={api} coachId="dana" coachFirstName="Dana" priceMinor={5000} currency="USD" kid={FAMILY.skaters[0]!} family={FAMILY}
+  return <ShareBox api={api} coachId="dana" coachFirstName="Dana" priceMinor={5000} currency="USD" skater={FAMILY.skaters[0]!} family={FAMILY}
     repeat={false} onlyNote="" value={v} onChange={setV} onAnswer={onAnswer} />;
 }
 

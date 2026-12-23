@@ -10,7 +10,7 @@ const PROFILE: Profile = {
   coachCode: '7K2Q-M9XT', codeWorks: true, paymentInstructions: null, paymentTypes: [], showPhone: false, showEmail: false,
 };
 
-const kid = (id: string, name: string, family = 'park', parent = 'Sarah Park'): StudentDto => ({
+const waitingSkater = (id: string, name: string, family = 'park', parent = 'Sarah Park'): StudentDto => ({
   studentId: id, familyId: family, status: 'PENDING', studentName: name, isMinor: true, relationship: 'GUARDIAN',
   clientName: parent, clientEmail: 'sarah@example.com', clientPhone: '(205) 555-0196', skatingOrg: 'USFS',
   registrationNumber: '1234567', signedUpAt: '2026-11-09T15:00:00Z',
@@ -42,7 +42,7 @@ function show(answer: TodayDto | Error, pending: StudentDto[] | undefined = [], 
 }
 
 test('the figures: this week’s lessons and amount booked, unpaid past lessons, and skaters waiting', async () => {
-  show(DAY, [kid('a', 'Ava Park'), kid('j', 'Jack Park'), kid('o', 'Olivia Grant', 'grant', 'Olivia Grant')]);
+  show(DAY, [waitingSkater('a', 'Ava Park'), waitingSkater('j', 'Jack Park'), waitingSkater('o', 'Olivia Grant', 'grant', 'Olivia Grant')]);
 
   const week = (await screen.findByText('This week')).closest('.stat')!;
   expect(week).toHaveTextContent('This week15 lessons$730 booked');
@@ -122,7 +122,7 @@ test('nobody waiting: the figure says so and there is no sign-ups card', async (
 });
 
 test('new families waiting for approval are listed with a way to review them', async () => {
-  show(DAY, [kid('a', 'Ava Park'), kid('j', 'Jack Park')]);
+  show(DAY, [waitingSkater('a', 'Ava Park'), waitingSkater('j', 'Jack Park')]);
   expect(await screen.findByRole('heading', { name: 'New families to approve' })).toBeInTheDocument();
   expect(screen.getByText('Ava Park & Jack Park · signed up Nov 9')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Review sign-ups' })).toHaveAttribute('href', '#/students/pending');
@@ -141,7 +141,7 @@ test('go to: a link to every page, and Email templates shown as Phase 2', async 
 });
 
 test('lessons that fail to load say so, and the rest of the page still works', async () => {
-  const onError = show(new Error('The server didn’t answer.'), [kid('a', 'Ava Park')]);
+  const onError = show(new Error('The server didn’t answer.'), [waitingSkater('a', 'Ava Park')]);
   expect(await screen.findByText('Couldn’t load today’s lessons')).toBeInTheDocument();
   expect(screen.getByText('The server didn’t answer.')).toBeInTheDocument();
   expect(screen.getByText('Heading to the rink?')).toBeInTheDocument();

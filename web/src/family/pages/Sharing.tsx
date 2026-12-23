@@ -43,16 +43,16 @@ type Checked =
   | { key: string; at: 'nomatch' }
   | { key: string; at: 'done'; name: string; onRoster: boolean };
 
-export function ShareBox({ api, coachId, coachFirstName, priceMinor, currency, kid, family, repeat, onlyNote, value, onChange, onAnswer }: {
+export function ShareBox({ api, coachId, coachFirstName, priceMinor, currency, skater, family, repeat, onlyNote, value, onChange, onAnswer }: {
   api: FamilyApi; coachId: string; coachFirstName: string; priceMinor: number; currency: string | null;
-  kid: Family['skaters'][number]; family: Family; repeat: boolean; onlyNote: string; value: string;
+  skater: Family['skaters'][number]; family: Family; repeat: boolean; onlyNote: string; value: string;
   onChange: (value: string) => void; onAnswer: (answer: ShareAnswer) => void;
 }) {
   const [checked, setChecked] = useState<Checked | null>(null);
   const [retry, setRetry] = useState(0);
-  const st = codeState(value, kid.shareCode);
+  const st = codeState(value, skater.shareCode);
   const code = st === 'ready' ? normaliseShareCode(value) : null;
-  const sibs = family.skaters.filter((skater) => skater.studentId !== kid.studentId);
+  const sibs = family.skaters.filter((other) => other.studentId !== skater.studentId);
   const sibling = code ? sibs.find((skater) => skater.shareCode === code) : undefined;
   const siblingOk = !!sibling && sibling.coaches.some((coach) => coach.coachId === coachId && coach.status === 'ACTIVE');
   const key = `${code}|${coachId}`;
@@ -70,7 +70,7 @@ export function ShareBox({ api, coachId, coachFirstName, priceMinor, currency, k
     return () => { live = false; };
   }, [api, code, coachId, key, sibling, retry]);
 
-  const kf = firstName(kid.name);
+  const kf = firstName(skater.name);
   let err = '', hint = '';
   let found: { name: string; sibling: boolean } | null = null;
   if (st === 'typing') hint = 'Keep typing. Book stays off until the whole code is in, or the box is empty.';
@@ -135,10 +135,10 @@ export function shortName(name: string): string {
 }
 
 /** The result page's line about the share code (design: bkShareResult). */
-export function ShareResult({ shared, kidName, coachFirstName }: {
-  shared: { displayName: string; sibling: boolean; lessons: number }; kidName: string; coachFirstName: string;
+export function ShareResult({ shared, skaterName, coachFirstName }: {
+  shared: { displayName: string; sibling: boolean; lessons: number }; skaterName: string; coachFirstName: string;
 }) {
-  const fn = firstName(shared.displayName), kf = firstName(kidName), lessonsText = plural(shared.lessons, 'lesson');
+  const fn = firstName(shared.displayName), kf = firstName(skaterName), lessonsText = plural(shared.lessons, 'lesson');
   return shared.sibling
     ? <Banner tone="success" icon="users" title={`${fn} added to ${kf}’s ${shared.lessons === 1 ? 'lesson' : lessonsText}`}>{fn} is in your family, so there’s no invitation.</Banner>
     : <Banner tone="info" icon="users" title={`Invitation sent to ${shared.displayName}’s family`}>

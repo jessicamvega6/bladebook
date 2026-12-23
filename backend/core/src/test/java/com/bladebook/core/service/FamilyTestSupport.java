@@ -58,11 +58,11 @@ final class FamilyTestSupport {
         return new ClientContext(UUID.randomUUID().toString());
     }
 
-    static SkaterRequest kid(String name, String... codes) {
+    static SkaterRequest skater(String name, String... codes) {
         return new SkaterRequest(name, "USFS", "1234567", List.of(codes));
     }
 
-    static RegistrationRequest guardian(List<String> codes, SkaterRequest... kids) {
-        return new RegistrationRequest("Sarah", "Park", "(205) 555-0196", "GUARDIAN", codes, List.of(kids));
+    static RegistrationRequest guardian(List<String> codes, SkaterRequest... skaters) {
+        return new RegistrationRequest("Sarah", "Park", "(205) 555-0196", "GUARDIAN", codes, List.of(skaters));
     }
 }

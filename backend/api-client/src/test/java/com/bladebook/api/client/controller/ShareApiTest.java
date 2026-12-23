@@ -113,9 +113,9 @@ class ShareApiTest {
         approve("Mia Chen");
     }
 
-    private String signUp(String first, String last, String kid) {
+    private String signUp(String first, String last, String skater) {
         return "{\"firstName\":\"" + first + "\",\"lastName\":\"" + last + "\",\"phone\":\"(205) 555-0196\",\"relationship\":\"GUARDIAN\","
-                + "\"coachCodes\":[\"" + code + "\"],\"skaters\":[{\"name\":\"" + kid + "\",\"skatingOrg\":\"USFS\","
+                + "\"coachCodes\":[\"" + code + "\"],\"skaters\":[{\"name\":\"" + skater + "\",\"skatingOrg\":\"USFS\","
                 + "\"registrationNumber\":\"1234567\",\"coachCodes\":[\"" + code + "\"]}]}";
     }
 
