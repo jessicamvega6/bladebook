@@ -15,7 +15,8 @@ Decisions:
     2. records, on each ticked lesson, that the family reported it paid, when, and with which option.
   Reported, not paid (answer 1): the tap writes reportedAsPaid, reportedVia and reportedPaidAt on each lesson. It
     never sets paymentStatus: only the coach's confirmation does that, so the coach's figures stay the coach's.
-  Undo (answer 2): the family can take back their own report until a month after the lesson's date.
+  Undo (answer 2): the family can take back their own report at any time until the coach marks the lesson paid or
+    waives it. No time limit.
   The coach (answer 3): sees a "reported as paid" indicator on the Payments page and confirms it, which sets
     paymentStatus. No email to the coach about it.
   No receipt email to the family (answer 3).
@@ -28,6 +29,7 @@ Also decided:
       paid with Venmo · Dec 3 · Undo" instead of a checkbox. Cash saves the report with no app to open.
   Undo after the coach confirms: once the coach has confirmed a lesson paid, the family's Undo goes away; the
       coach's record stands.
+      If the coach undoes their own Mark paid, the family's report comes back, with Undo.
 
 Permissions:
   Reading: the family already reads its own lessons through GSI1 (every field: attendance in seatStatus, and

@@ -10,3 +10,6 @@
   2. **A lesson can be reported paid only after it ends.** One later today is listed as Pending with no checkbox. The
      design (`design/harbor/client/screens-pay.js`) still draws a checkbox on it and says it can be paid for.
   3. **The payment reminder still goes out** when the family reported the lesson paid before attendance was recorded.
+  4. **Undo has no time limit**: the family can take a report back until the coach marks the lesson paid or waives it
+     (it was a month after the lesson). The design's Pay dialog still says a month.
+  5. **If the coach undoes their own Mark paid, the family's report comes back**, with Undo.
