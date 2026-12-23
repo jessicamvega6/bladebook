@@ -17,6 +17,7 @@ import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.FinancialSummary;
 import com.bladebook.core.domain.LessonTime;
 import com.bladebook.core.domain.Payment;
+import com.bladebook.core.domain.PaymentReport;
 import com.bladebook.core.domain.Seat;
 import com.bladebook.core.domain.StudentRecord;
 
@@ -47,12 +48,13 @@ public final class PaymentService {
      * can warn before an undo (owner, 2026-11-16); otherwise null. {@code viewOnly}: dated before January 1 of last year in
      * the coach's time zone, so it can't be marked paid, have how they paid changed or be undone; an unpaid one can still
      * be waived (G-39, Batch 27). {@code lateCancel}: set only on a family's late cancellation (Batch 36), whose
-     * {@code attendance} is then null, since the lesson never took place.
+     * {@code attendance} is then null, since the lesson never took place. {@code report}: on an unpaid lesson the family says
+     * it has paid for (Batch 34), when and with what; otherwise null.
      */
     public record Row(LocalDate date, LocalTime startTime, int durationMinutes, String studentId, String fullName, String familyName,
                       ClientRelationship relationship, Attendance.Shown attendance, int amountMinor, String currency,
                       Payment.Status status, Payment.Via paidVia, String paidViaOther, List<String> sharedWith, Instant paidAt, Integer closedYear,
-                      boolean viewOnly, LateCancel lateCancel) {
+                      boolean viewOnly, LateCancel lateCancel, PaymentReport report) {
     }
 
     /**
@@ -345,7 +347,13 @@ public final class PaymentService {
                 r == null ? line.studentName() : r.studentName(), r == null ? null : r.clientName(), r == null ? null : r.relationship(),
                 null, line.priceMinor(), line.currency(), owed.status(), owed.paidVia(), owed.paidViaOther(), List.of(), owed.paidAt(),
                 closedYear, Payment.viewOnly(line.lessonDate(), today),
-                new LateCancel(line.key(), java.time.LocalDateTime.ofInstant(line.cancelledAt(), zone), line.noticeHours()));
+                new LateCancel(line.key(), java.time.LocalDateTime.ofInstant(line.cancelledAt(), zone), line.noticeHours()),
+                reported(owed.status(), owed.report()));
+    }
+
+    /** A family's report shows only while the lesson is unpaid; under a payment it waits, in case the coach undoes it. */
+    private static PaymentReport reported(Payment.Status status, PaymentReport report) {
+        return status == Payment.Status.UNPAID ? report : null;
     }
 
     /** Saves a closed year's figures, if nothing has yet, before one of its payments is undone (Batch 26). */
@@ -409,7 +417,8 @@ public final class PaymentService {
                 r == null ? s.seat().studentName() : r.studentName(), r == null ? null : r.clientName(),
                 r == null ? null : r.relationship(),
                 Attendance.statusOf(s.seat().seatStatus(), s.seat().startsAtUtc(), s.seat().durationMinutes(), now),
-                amount, t == null ? coach.currency().name() : t.currency(), s.status(), s.paidVia(), s.paidViaOther(), others, s.paidAt(), closedYear, viewOnly, null);
+                amount, t == null ? coach.currency().name() : t.currency(), s.status(), s.paidVia(), s.paidViaOther(), others, s.paidAt(), closedYear, viewOnly, null,
+                reported(s.status(), s.report()));
     }
 
     private static Totals totals(List<Row> rows) {

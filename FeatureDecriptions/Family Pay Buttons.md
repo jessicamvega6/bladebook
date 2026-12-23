@@ -35,12 +35,13 @@ Permissions:
   Reading: the family already reads its own lessons through GSI1 (every field: attendance in seatStatus, and
     paymentStatus) and the coach's prices (priceMinor, shareCount) while one of its skaters is the coach's accepted
     student. The coach's payment note (paymentInstructions) is shown in the Pay dialog, so it joins the family read
-    allowlist, for approved families only; that changes the client-tenant role on the next deploy. A lesson with a coach the family is no
+    allowlist, for approved families only; that is part of the client-tenant role. A lesson with a coach the family is no
     longer linked to has no readable price.
   Writing: the report fields on the family's own lessons, in the coach's partition, behind the write link check
     (ADR-MASTER §16, the write link check: the lesson is the family's own), with a condition (still unpaid, already ended, not from before last
-    year). New gate tests on dev: allowed on its own lesson; refused on another family's, a waived or paid one,
-    and one that hasn't happened.
+    year). The database can't limit a write by family or by time, so another family's lesson, a waived or paid one,
+    and one that hasn't ended are refused in code and covered by its tests. The gate tests on dev cover the note:
+    readable by an approved family, refused to a waiting one.
 
 More decisions:
   5. A lesson later today is listed as Pending. It has no checkbox until it ends, so a lesson can't be paid in advance.
@@ -55,7 +56,8 @@ More decisions:
   13. No note is added to the payment.
   14. A coach charging Canadian dollars: Venmo and Cash App aren't offered (US only).
   16. The payment-reminder email's button opens the family website's Payments page, after log-in, with that lesson
-      ticked.
+      ticked. The email goes when the coach checks the skater in, so if it's opened before the lesson ends, the page
+      says the lesson can be paid for once it ends.
   16a. The email is still sent when the family reported the lesson paid before attendance was recorded: only the
       coach's marking it paid or waived stops it.
   17. The family can tick other lessons there too.
@@ -63,8 +65,7 @@ More decisions:
       website, replacing the Phase 2 Payments page.
   19. Designed (static): design/harbor/client/screens-pay.* (Payments, ticked, the options, reported, a
       Canadian-dollar coach, opened from the email), the coach's Payments page with Reported paid and Confirm paid
-      (payments-reported), and the email payment-reminder-batch34 (design only: not deployed until Batch 34 sends its
-      Pay link).
+      (payments-reported), and the payment-reminder email with its Pay button.
 
   6a. A lesson that has ended can be ticked and paid while it's still Pending because its attendance isn't recorded.
   7. Lessons from before January 1 of last year are left off the family's page. The
@@ -77,7 +78,7 @@ Late cancellations (question 4; Batch 36):
   A family's cancellation inside the coach's notice period may be charged at the skater's seat price (their share
   in a shared lesson), at the coach's discretion: it's unpaid until the coach marks it paid or waives it. It shows on
   the coach's Payments page with Mark paid and Waive, on the coach's Lessons page's Cancelled tab marked Cancelled
-  late, and (once Batch 34 is built) on the family's Payments page. Any cancellation made in time, by anyone, and
+  late, and on the family's Payments page. Any cancellation made in time, by anyone, and
   time off, is never charged: it's on the Cancelled tab and never appears on either Payments page.
   The wording stays "may incur" and "you may charge", since charging is the coach's choice. A family can still cancel
   late from My bookings; it may be charged.

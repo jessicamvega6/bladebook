@@ -8,12 +8,12 @@ const FAMILY_STEPS = ['Coach code', 'Your details', 'Verify email', 'Skaters', '
 
 /**
  * A waiting family sees only Home and Profile. Once a coach approves, Book a lesson (Batch 4) and
- * My bookings (Batch 5) open.
+ * My bookings (Batch 5) and Payments (Batch 34) open.
  */
 function nav(family: Family): Array<[string, string | null]> {
   return family.waiting
     ? [['Home', '#/home'], ['Profile', '#/profile']]
-    : [['Home', '#/home'], ['Book a lesson', '#/book'], ['My bookings', '#/bookings'], ['Profile', '#/profile']];
+    : [['Home', '#/home'], ['Book a lesson', '#/book'], ['My bookings', '#/bookings'], ['Payments', '#/payments'], ['Profile', '#/profile']];
 }
 
 export function FamilyShell({ family, section, children, wide, flash }: {

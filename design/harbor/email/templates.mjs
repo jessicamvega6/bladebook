@@ -83,36 +83,10 @@ export const TEMPLATES = [
       ],
     },
   },
+  /* The Pay button opens the family website's Payments page with this lesson ticked (Batch 34; Family Pay Buttons.md). */
   {
     name: 'payment-reminder', group: 'families', title: 'Payment reminder',
     when: 'After a lesson is checked in.', sender: 'λ Payment reminder', switchable: true,
-    ...FROM_FAMILY, to: 'grace.chen@example.com',
-    subject: '{{skater}}’s lesson on {{date}}: {{amount}}',
-    preheader: '{{amount}} for {{skater}}’s lesson with Coach {{coachFirst}}.',
-    eyebrow: 'Payment',
-    headline: '{{skater}}’s lesson on {{date}}',
-    blocks: [
-      'Hi {{familyFirst}},',
-      '{{skater}} had a lesson with Coach {{coachFirst}} on <b>{{date}} at {{time}}</b>. Here’s what’s owed:',
-      { amount: { label: '{{#if shared}}{{skater}}’s share of the shared lesson{{else}}Amount for this lesson{{/if}}', value: '{{amount}}' } },
-      { h: 'How to pay Coach {{coachFirst}}' },
-      { lines: 'instructionLines' },
-      { if: 'methods', then: [{ lessons: { each: 'methods', primary: '{{label}}', aside: '{{handle}}' } }] },
-      // "Questions? Reply…" is in every family email's footer, so the body doesn't repeat it.
-      { fine: 'Already paid? You don’t need to do anything.' },
-      { fine: 'You pay Coach {{coachFirst}} directly. BladeBook doesn’t handle payments.' },
-    ],
-    sample: {
-      ...FAMILY, skater: 'Mia', date: 'Wed, Oct 14', time: '6:30 AM', amount: '$50', shared: false,
-      instructionLines: [{ line: 'Please pay within a week of the lesson.' }, { line: 'Cash is fine at the rink, or use one of these:' }],
-      methods: [{ label: 'Venmo', handle: '@dana-skates' }, { label: 'Cash App', handle: '$DanaWhitfield' }, { label: 'Cash', handle: 'At the rink' }],
-    },
-  },
-  /* Batch 34 (FeatureDecriptions/Family Pay Buttons.md, owner 2026-12-03): the same email with a Pay button that opens
-     the family website's Payments page with this lesson ticked. Design only until Batch 34 sends payUrl. */
-  {
-    name: 'payment-reminder-batch34', group: 'families', title: 'Payment reminder, with Pay (Batch 34)', designOnly: true,
-    when: 'After a lesson is checked in. Replaces the payment reminder in Batch 34.', sender: 'λ Payment reminder', switchable: true,
     ...FROM_FAMILY, to: 'grace.chen@example.com',
     subject: '{{skater}}’s lesson on {{date}}: {{amount}}',
     preheader: '{{amount}} for {{skater}}’s lesson with Coach {{coachFirst}}.',

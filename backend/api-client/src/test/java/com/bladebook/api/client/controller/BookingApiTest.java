@@ -367,4 +367,64 @@ class BookingApiTest {
     void noTokenCantBook() throws Exception {
         assertThat(call("POST", "/api/client/bookings", null, "{}").status()).isEqualTo(401);
     }
+
+    // ------------------------------------------------------------ Payments (Batch 34)
+
+    /** A lesson of Ava's that ended yesterday: booked for {@link #day}, then moved back, since a past time can't be booked. */
+    private String lessonYesterday(String studentId) throws Exception {
+        LocalDate past = LocalDate.now(CHICAGO).minusDays(1);
+        assertThat(call("POST", "/api/client/bookings", token, bookBody(studentId, UUID.randomUUID().toString(), "10:00")).status()).isEqualTo(200);
+        var db = clients.clientFor(dana);
+        String key = "SEAT#" + day + "#10:00#" + studentId;
+        for (String sk : List.of("LESSON#" + day + "#10:00", key)) {
+            var item = new java.util.HashMap<>(db.getItem(get -> get.tableName(table).key(java.util.Map.of(
+                    "PK", s("COACH#" + dana.coachId()), "SK", s(sk)))).item());
+            for (String name : List.of("SK", "GSI1SK", "lessonDate")) {
+                item.computeIfPresent(name, (field, value) -> s(value.s().replace(day.toString(), past.toString())));
+            }
+            item.put("startsAtUtc", s(past.atTime(10, 0).atZone(CHICAGO).toInstant().toString()));
+            db.putItem(put -> put.tableName(table).item(item));
+        }
+        return key.replace(day.toString(), past.toString());
+    }
+
+    private static software.amazon.awssdk.services.dynamodb.model.AttributeValue s(String value) {
+        return software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS(value);
+    }
+
+    @Test
+    void aFamilyReportsALessonPaidAndTakesItBack() throws Exception {
+        approve("Ava Park");
+        String ava = skaterId("Ava Park");
+        String key = lessonYesterday(ava);
+        String lesson = "\"studentId\":\"" + ava + "\",\"key\":\"" + key + "\"";
+
+        JsonNode section = call("GET", "/api/client/payments", token, null).body().get(0);
+        assertThat(section.get("firstName").asString()).isEqualTo("Dana");
+        assertThat(section.get("toPay").get(0).get("key").asString()).isEqualTo(key);
+        assertThat(section.get("toPay").get(0).get("status").asString()).isEqualTo("PENDING");
+        assertThat(section.get("toPay").get(0).get("canPay").asBoolean()).isTrue();
+
+        Res reported = call("POST", "/api/client/payments/report", token,
+                "{\"coachId\":\"" + dana.coachId() + "\",\"lessons\":[{" + lesson + "}],\"via\":\"OTHER\"}");
+        assertThat(reported.status()).isEqualTo(200);
+        assertThat(reported.body().get("totalMinor").asInt()).isEqualTo(5000);
+        assertThat(call("GET", "/api/client/payments", token, null).body().get(0).get("done").get(0).get("report").get("via").asString())
+                .isEqualTo("OTHER");
+
+        String undo = "{\"coachId\":\"" + dana.coachId() + "\"," + lesson + "}";
+        assertThat(call("POST", "/api/client/payments/report/undo", token, undo).status()).isEqualTo(204);
+        assertThat(call("GET", "/api/client/payments", token, null).body().get(0).get("toPay").size()).isEqualTo(1);
+    }
+
+    @Test
+    void paymentsAreRefusedSignedOutAndForASkaterThatIsNotTheirs() throws Exception {
+        approve("Ava Park");
+        assertThat(call("GET", "/api/client/payments", null, null).status()).isEqualTo(401);
+        assertThat(call("POST", "/api/client/payments/report", token, "{\"coachId\":\"" + dana.coachId()
+                + "\",\"lessons\":[{\"studentId\":\"someone-else\",\"key\":\"SEAT#2026-01-01#06:00#someone-else\"}],\"via\":\"OTHER\"}").status())
+                .isEqualTo(404);
+        assertThat(call("POST", "/api/client/payments/report", token, "{\"coachId\":\"" + dana.coachId() + "\",\"via\":\"OTHER\"}").status())
+                .isEqualTo(400);
+    }
 }

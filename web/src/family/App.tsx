@@ -3,7 +3,8 @@
  * the waiting family's Home and Profile. Batch 4: once a coach approves, Book a lesson (#/book…) and Home's
  * Today and Coming up. Batch 5: My bookings (#/bookings), with Cancel on each lesson. Batch 11: the invitation page
  * (#/invite/<inviteId>), and Home's invitations and staying-family cards. Batch 18: real sign-in, BladeBook's own forms
- * calling Cognito: Log in, "Forgot/change password" (I32) and sign-up's account and email code.
+ * calling Cognito: Log in, "Forgot/change password" (I32) and sign-up's account and email code. Batch 34: Payments
+ * (#/payments), which the payment reminder email opens with ?lesson=, kept through Log in.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ApiError } from '../shared/api/client';
@@ -17,6 +18,7 @@ import { Bookings, SeriesChange } from './pages/Bookings';
 import { Home } from './pages/Home';
 import { FAMILY_CODE_HELP, FamilySupport, Forgot, Login } from './pages/Login';
 import { isSupportRoute, SUPPORT_SENT } from '../shared/components/Support';
+import { Payments } from './pages/Payments';
 import { Profile } from './pages/Profile';
 import { InvitePage } from './pages/Sharing';
 import { Signup } from './pages/Signup';
@@ -44,6 +46,8 @@ function useHashRoute(): string {
 function go(route: string) {
   window.location.hash = route;
 }
+
+const isPayments = (route: string) => route === '#/payments' || route.startsWith('#/payments?');
 
 const auth = familyAuth();
 
@@ -122,7 +126,7 @@ export function App() {
 
   // Home's Today and Coming up, read again each time Home opens so a new booking shows. A waiting family has none.
   const approved = load.state === 'ready' && !load.family.waiting;
-  const onHome = route !== '#/profile' && !route.startsWith('#/book') && !route.startsWith('#/invite');  // #/bookings too
+  const onHome = route !== '#/profile' && !route.startsWith('#/book') && !route.startsWith('#/invite') && !route.startsWith('#/payments');  // #/bookings too
   useEffect(() => {
     if (!api || !approved || !onHome) return;
     let live = true;
@@ -157,7 +161,7 @@ export function App() {
   } else if (!token || !api) {
     page = (
       <Login notice={notice} noticeTone={noticeOk ? 'success' : 'info'} onVerify={(email) => { setNotice(''); setVerifyEmail(email); }}
-        onSignedIn={() => { setNotice(''); void auth.idToken().then((newToken) => { setToken(newToken); go('#/home'); }); }} />
+        onSignedIn={() => { setNotice(''); void auth.idToken().then((newToken) => { setToken(newToken); if (!isPayments(window.location.hash)) go('#/home'); }); }} />
     );
   } else if (load.state === 'other-side') {
     const reason = load.reason;
@@ -194,6 +198,8 @@ export function App() {
     page = load.family.waiting
       ? <FamilyShell family={load.family} section="Home"><Home family={load.family} /></FamilyShell>
       : <FamilyShell family={load.family} section="My bookings"><Bookings family={load.family} api={api} onError={handleError} /></FamilyShell>;
+  } else if (isPayments(route) && !load.family.waiting) {
+    page = <FamilyShell family={load.family} section="Payments" wide><Payments api={api} route={route} onError={handleError} /></FamilyShell>;
   } else if (route.startsWith('#/book')) {
     page = (
       <FamilyShell family={load.family} section="Book a lesson" wide>

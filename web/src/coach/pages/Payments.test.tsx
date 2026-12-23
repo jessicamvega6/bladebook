@@ -245,3 +245,16 @@ test('a family’s late cancellation is listed as Cancelled late, and Waive name
   expect(posts[0].url).toMatch(/\/payments\/waive$/);
   expect(posts[0].body).toMatchObject({ lateCancelKey: key, seen: { status: 'UNPAID', paidAt: null, paidVia: null } });
 });
+
+test('a lesson the family reported paid shows it, and Confirm paid starts on what they used (Batch 34)', async () => {
+  const view = { ...VIEW, rows: [row('06:00', 'Ava Park', { report: { via: 'VENMO', at: '2026-11-16T18:00:00Z' } })] };
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(view), { status: 200 }))));
+  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  pick();
+  const ava = (await screen.findByText('Ava Park')).closest('tr')!;
+  expect(within(ava).getByText('Reported paid')).toBeInTheDocument();
+  expect(within(ava).getByText('Venmo · Nov 16 · by the family')).toBeInTheDocument();
+  expect(within(ava).queryByRole('button', { name: 'Mark paid' })).not.toBeInTheDocument();
+  await userEvent.click(within(ava).getByRole('button', { name: 'Confirm paid' }));
+  expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Venmo' })).toHaveAttribute('aria-pressed', 'true');
+});

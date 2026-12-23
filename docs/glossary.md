@@ -146,7 +146,7 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **PK** | Partition Key | First half of a DynamoDB primary key, deciding the partition. Ours is `COACH#<coachId>`, which isolates each coach's data. |
 | **SK** | Sort Key | Second half, enabling range queries like `begins_with(SK, "STUDENT#")`. |
 | **GSI** | Global Secondary Index | An alternate key layout over the same table, for queries the main keys can't serve. |
-| **GSI1** | — | "By client": `GSI1PK = CLIENT#<clientId>`, indexing seats by `SEAT#<date>#<startTime>` for My bookings and Home. |
+| **GSI1** | — | "By client": `GSI1PK = CLIENT#<clientId>`, indexing seats by `SEAT#<date>#<startTime>` for My bookings and Home, and chargeable cancellation lines by `CANCELLED#<date>#<startTime>` for the family's Payments page. |
 | **GSI2** | — | "By date, global": `GSI2PK = DATE#<yyyy-mm-dd>`, one entry per seat, making "everyone with a lesson today" one query. |
 | **GSI3** | Global Secondary Index 3 | "Unpaid", sparse: a seat, or a chargeable cancellation line, carries its keys only while `UNPAID`, so the outstanding-lessons view never grows with history. |
 | **ID** | identifier | A value naming one record, such as `coachId`, `studentId` or `clientId`. |

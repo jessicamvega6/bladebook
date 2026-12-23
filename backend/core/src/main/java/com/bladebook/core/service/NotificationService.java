@@ -74,6 +74,11 @@ public final class NotificationService {
 
         String bookings() { return familySite + "/#/bookings"; }
         String book() { return familySite + "/#/book"; }
+        /** The family's Payments page with one lesson ticked: its key's date, start and skater, so no coach's ID is in the link. */
+        String pay(String seatKey) {
+            return familySite + "/#/payments?lesson=" + java.net.URLEncoder.encode(seatKey.substring("SEAT#".length()),
+                    java.nio.charset.StandardCharsets.UTF_8);
+        }
         String home() { return familySite + "/#/home"; }
         String invite(String inviteId) { return familySite + "/#/invite/" + inviteId; }
         String calendar() { return coachSite + "/#/calendar"; }
@@ -267,6 +272,7 @@ public final class NotificationService {
             }
         }
         data.put("methods", methods);
+        data.put("payUrl", links.pay(seatKey));
         return claims.send(mailer, Email.toFamily("payment-reminder", family.email(), coach, data));
     }
 
