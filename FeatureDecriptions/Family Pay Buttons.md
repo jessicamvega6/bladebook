@@ -8,8 +8,8 @@ Decisions:
     *Late-payment fee (Late-Payment Fee.md, Prevent Booking.md):* a late lesson's amount
       includes any late-payment fee, shown split out: "$60.00 ($50.00 + $10.00 late-payment fee)". A family's report
       of payment neither stops the fee being added nor lifts a booking block; only the coach's marking does.
-  The Pay page: the family's unpaid lessons up to and including today, each with a checkbox. Ticking one adds it
-    to the total.
+  The Pay page: the family's unpaid lessons up to and including today, each with a checkbox once it has ended.
+    Ticking one adds it to the total.
   Pay: shows the payment options the coach has turned on. Choosing one
     1. opens that payment app with the amount filled in, and
     2. records, on each ticked lesson, that the family reported it paid, when, and with which option.
@@ -32,7 +32,8 @@ Also decided:
 Permissions:
   Reading: the family already reads its own lessons through GSI1 (every field: attendance in seatStatus, and
     paymentStatus) and the coach's prices (priceMinor, shareCount) while one of its skaters is the coach's accepted
-    student. Code and ADR-MASTER §16's documented list change; nothing in AWS. A lesson with a coach the family is no
+    student. The coach's payment note (paymentInstructions) is shown in the Pay dialog, so it joins the family read
+    allowlist, for approved families only; that changes the client-tenant role on the next deploy. A lesson with a coach the family is no
     longer linked to has no readable price.
   Writing: the report fields on the family's own lessons, in the coach's partition, behind the write link check
     (ADR-MASTER §16, the write link check: the lesson is the family's own), with a condition (still unpaid, already ended, not from before last
@@ -40,8 +41,7 @@ Permissions:
     and one that hasn't happened.
 
 More decisions:
-  5. A lesson later today is listed before it starts, so it can be paid in advance. It shows as Pending until it
-     has started.
+  5. A lesson later today is listed as Pending. It has no checkbox until it ends, so a lesson can't be paid in advance.
   6. A past lesson with no attendance recorded is listed as Pending too.
   8. Every lesson shows one of four statuses: Paid, Owed, Pending or Waived (plus Reported paid while the coach hasn't
      confirmed). Paid and waived lessons stay on the page, below the ones to pay.
@@ -54,6 +54,8 @@ More decisions:
   14. A coach charging Canadian dollars: Venmo and Cash App aren't offered (US only).
   16. The payment-reminder email's button opens the family website's Payments page, after log-in, with that lesson
       ticked.
+  16a. The email is still sent when the family reported the lesson paid before attendance was recorded: only the
+      coach's marking it paid or waived stops it.
   17. The family can tick other lessons there too.
   18. Built after all the other ready batches. Payments joins the family website's top navigation, as on the coach
       website, replacing the Phase 2 Payments page.
@@ -62,8 +64,7 @@ More decisions:
       (payments-reported), and the email payment-reminder-batch34 (design only: not deployed until Batch 34 sends its
       Pay link).
 
-  6a. A Pending lesson can be ticked and paid, whether it hasn't started or its attendance isn't recorded (follows
-      from answer 5 and the Pending ruling).
+  6a. A lesson that has ended can be ticked and paid while it's still Pending because its attendance isn't recorded.
   7. Lessons from before January 1 of last year are left off the family's page. The
      coach can't mark them paid (Batch 27), so a report could never be confirmed; the coach can still waive them.
   7a. Paid, waived and reported lessons from the last 90 days are shown, with Show older reaching back to whatever
