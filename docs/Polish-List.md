@@ -75,6 +75,10 @@ prefer if you know.
   nothing booked with at the moment. Today the filter lists only coaches with lessons coming up,
   and shows only once two or more have them (`web/src/family/pages/Bookings.tsx:91`,
   `Bookings.tsx:138`). This replaces the earlier ruling (owner, 2026-10-13) (owner, 2026-12-21).
+- [ ] Book page, the result after booking: when a coach's booking didn't go through, remove the
+  line "Each coach’s booking goes through on its own. Try again below for the one that didn’t."
+  under the heading, and its "ones that didn’t" version (`web/src/family/pages/Book.tsx:626`)
+  (owner, 2026-12-23).
 
 ## Rinkside app
 
