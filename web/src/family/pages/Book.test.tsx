@@ -488,3 +488,21 @@ describe('resubmitting without a series the failed attempt booked (Batch 24)', (
     expect(screen.queryByText(/You also have/)).not.toBeInTheDocument();
   });
 });
+
+describe('the result page after a refresh', () => {
+  test('goes to My bookings, and Back doesn’t return to it', async () => {
+    const { fetchMock } = server(APPROVED, { dana: DANA_PAGE });
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => url === '/api/client/bookings'
+      ? json(200, { recent: [], upcoming: [], series: [] }) : base(url, init));
+    window.location.hash = '#/book';
+    const pagesBefore = window.history.length;
+    open('#/book/result');
+
+    expect(await screen.findByRole('heading', { name: 'My bookings' })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/bookings');
+    expect(screen.queryByText('Nothing booked yet')).not.toBeInTheDocument();
+    // Opening the result page added one entry; the move to My bookings replaced it.
+    expect(window.history.length).toBe(pagesBefore + 1);
+  });
+});
