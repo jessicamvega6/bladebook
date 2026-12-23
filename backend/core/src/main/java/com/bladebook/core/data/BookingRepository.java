@@ -12,6 +12,7 @@ import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
 import software.amazon.awssdk.services.dynamodb.model.BatchGetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.BatchGetItemResponse;
 import software.amazon.awssdk.services.dynamodb.model.ConditionCheck;
+import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedException;
 import software.amazon.awssdk.services.dynamodb.model.KeysAndAttributes;
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.Put;
@@ -267,6 +268,29 @@ public final class BookingRepository {
                 throw error;
             }
             return attribute(ctx, skater, time.lessonDate(), time.startTime(), idempotencyKey);
+        }
+    }
+
+    /** What a booking key was first used for: {@code CLIENT#<clientId> / BOOKREQUEST#<idempotencyKey>}. */
+    static final String BOOK_REQUEST = "BOOKREQUEST#";
+
+    /**
+     * Keeps a booking request's key with the request's hash, in the family's own partition, before any date is written: so a
+     * key seen again is known even if the first try died part-way. True for a new key or the same request sent again; false
+     * if the key was used for a different request. Kept as long as a marker ({@link #MARKER_LIFETIME}).
+     */
+    public boolean claimKey(ClientContext ctx, String idempotencyKey, String requestHash, Instant now) {
+        Map<String, AttributeValue> item = new HashMap<>(FamilyItems.key(ctx.partitionKey(), BOOK_REQUEST + idempotencyKey));
+        item.put("requestHash", FamilyItems.dynamoString(requestHash));
+        item.put("requestedAt", FamilyItems.dynamoString(now.truncatedTo(ChronoUnit.SECONDS).toString()));
+        item.put("expiresAt", AttributeValue.fromN(Long.toString(now.plus(MARKER_LIFETIME).getEpochSecond())));
+        try {
+            clients.clientFor(ctx).putItem(PutItemRequest.builder().tableName(table).item(item)
+                    .conditionExpression("attribute_not_exists(SK) OR requestHash = :hash")
+                    .expressionAttributeValues(Map.of(":hash", FamilyItems.dynamoString(requestHash))).build());
+            return true;
+        } catch (ConditionalCheckFailedException usedForAnother) {
+            return false;
         }
     }
 

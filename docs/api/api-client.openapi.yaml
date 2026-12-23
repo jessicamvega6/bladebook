@@ -783,6 +783,8 @@ components:
           format: int32
         recurrenceId:
           type: string
+        requestKey:
+          type: string
         startTime:
           type: string
         studentId:

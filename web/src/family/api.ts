@@ -133,6 +133,8 @@ export interface BookResult {
 export interface MySeries {
   coachId: string; recurrenceId: string; studentId: string; studentName: string; coachFirstName: string; weekday: Weekday;
   startTime: string; intervalWeeks: number; endDate: string; lessonsLeft: number; lastLesson: string;
+  /** The idempotency key of the booking request that made it (Batch 24). */
+  requestKey?: string | null;
 }
 
 export interface SeriesChanged { cancelled: number; late: boolean; coachFirstName: string; studentName: string; endDate: string; intervalWeeks: number; status: 'ACTIVE' | 'ENDED' }

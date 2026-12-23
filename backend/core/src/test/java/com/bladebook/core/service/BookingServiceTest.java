@@ -365,4 +365,45 @@ class BookingServiceTest {
             assertThat(series.recurrence().startedOn()).isEqualTo(MONDAY);
         });
     }
+
+    @Test
+    void aKeySeenAgainWithADifferentRequestIsRefusedAndBooksNothing() {
+        book(park, ava, "reused-key-0001", pick(MONDAY, "06:00"));
+
+        assertThatThrownBy(() -> book(park, ava, "reused-key-0001", pick(MONDAY, "06:00"), pick(MONDAY, "06:30")))
+                .isInstanceOf(DomainException.class).hasMessage(BookingService.KEY_REUSED)
+                .satisfies(error -> assertThat(((DomainException) error).reason()).isEqualTo(DomainException.Reason.CONFLICT));
+
+        assertThat(booking.myBookings(park).upcoming()).singleElement()
+                .satisfies(lesson -> assertThat(lesson.lesson().startTime()).isEqualTo(LocalTime.of(6, 0)));
+    }
+
+    @Test
+    void aRefusedRequestLeavesItsKeyFree() {
+        assertThatThrownBy(() -> book(park, ava, "refused-key-001", pick(LocalDate.of(2027, 2, 15), "06:00")))
+                .hasMessage("That date is further ahead than you can book.");
+        assertThat(book(park, ava, "refused-key-001", pick(MONDAY, "06:00")).picks()).extracting(PickResult::outcome)
+                .containsExactly(BookingOutcome.BOOKED);
+    }
+
+    @Test
+    void theKeyIsRememberedInTheFamilysPartitionForThirtyDaysWithoutTheRequestItself() {
+        book(park, ava, "kept-key-000001", pick(MONDAY, "06:00"));
+        var item = t.f.clients.forSetup().getItem(request -> request.tableName(t.f.table).key(java.util.Map.of(
+                "PK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS("CLIENT#" + park.clientId()),
+                "SK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS("BOOKREQUEST#kept-key-000001")))).item();
+        assertThat(item.get("requestHash").s()).hasSize(64);
+        assertThat(item.get("expiresAt").n()).isEqualTo(Long.toString(NOW.plus(java.time.Duration.ofDays(30)).getEpochSecond()));
+    }
+
+    @Test
+    void aSeriesNamesTheRequestThatBookedItEvenWhenItsHeaderWasNeverWritten() {
+        BookingResult result = bookSeries(ava, "series-key-0006", 1, "2026-11-30", pick(MONDAY, "06:00"));
+        t.f.clients.forSetup().deleteItem(request -> request.tableName(t.f.table).key(java.util.Map.of(
+                "PK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS("CLIENT#" + park.clientId()),
+                "SK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS(
+                        "RECURRENCE#" + dana.coachId() + "#" + result.series().get(0).recurrenceId()))));
+        assertThat(booking.myBookings(park).series()).singleElement()
+                .satisfies(series -> assertThat(series.requestKey()).isEqualTo("series-key-0006"));
+    }
 }

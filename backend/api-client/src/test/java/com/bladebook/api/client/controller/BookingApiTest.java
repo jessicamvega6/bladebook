@@ -197,7 +197,7 @@ class BookingApiTest {
         assertThat(picks.get(1).get("outcome").asString()).isEqualTo("UNAVAILABLE");
         assertThat(picks.get(1).get("message").asString()).isEqualTo("That time was taken or no longer exists.");
 
-        Res again = call("POST", "/api/client/bookings", token, bookBody(ava, key, "10:00"));
+        Res again = call("POST", "/api/client/bookings", token, bookBody(ava, key, "10:00", "11:00"));
         assertThat(again.body().get("picks").get(0).get("outcome").asString()).isEqualTo("BOOKED");
         Res other = call("POST", "/api/client/bookings", token, bookBody(ava, UUID.randomUUID().toString(), "10:00"));
         assertThat(other.body().get("picks").get(0).get("outcome").asString()).isEqualTo("ALREADY_BOOKED");
@@ -260,6 +260,19 @@ class BookingApiTest {
         assertThat(response.status()).isEqualTo(400);
         assertThat(response.s("message")).isEqualTo("That date is further ahead than you can book.");
         assertThat(new ScheduleRepository(clients, table).seats(dana, day, day)).isEmpty();
+    }
+
+    @Test
+    void aKeySentAgainWithADifferentRequestIsRefused() throws Exception {
+        approve("Ava Park");
+        String ava = skaterId("Ava Park"), key = UUID.randomUUID().toString();
+        assertThat(call("POST", "/api/client/bookings", token, bookBody(ava, key, "10:00")).status()).isEqualTo(200);
+
+        Res response = call("POST", "/api/client/bookings", token, bookBody(ava, key, "10:30"));
+
+        assertThat(response.status()).isEqualTo(409);
+        assertThat(response.s("error")).isEqualTo("CONFLICT");
+        assertThat(new ScheduleRepository(clients, table).seats(dana, day, day)).hasSize(1);
     }
 
     private String cancelBody(String studentId, String time) {

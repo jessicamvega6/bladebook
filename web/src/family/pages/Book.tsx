@@ -9,7 +9,8 @@
  * Every date and time is the coach's, from api-client, labelled with the coach's time zone. A family sees only
  * open or taken, never who holds a time; its own lessons show as its own. Switching coach keeps the picks made
  * with other coaches; switching skater clears them. Booking sends one request per coach, each with its own
- * idempotency key, so Try again never books anything twice.
+ * idempotency key, so Try again never books anything twice. A series a failed attempt booked and the next booking leaves
+ * out is asked about on the result page (Batch 24, `earlierAttempts.ts`).
  *
  * Rulings applied: B1 one message for every date that couldn't be booked; B5 the day view stays inside the booking
  * window; B6 every coach's notice is 24 hours (the page shows the coach's stamped value).
@@ -29,6 +30,8 @@ import {
 } from '../../shared/logic/schedule';
 import { timezoneLabel } from '../../shared/logic/timezones';
 import type { BookBody, BookResult, BookingPage, Family, FamilyApi, TimeDto } from '../api';
+import { droppedSeries, earlierThan, forget, rememberFailed, type Dropped } from '../earlierAttempts';
+import { insideNotice } from './Bookings';
 import { ShareBox, ShareResult, type ShareAnswer } from './Sharing';
 import { Loading } from '../../shared/components/Loading';
 
@@ -36,7 +39,9 @@ type Skater = Family['skaters'][number];
 type CoachLink = Skater['coaches'][number];
 
 /** What one coach's request came back with. A failed one keeps its body, key and all, for Try again. */
-interface Section { coachId: string; coachFirstName: string; body: BookBody; result?: BookResult; error?: string; retryable?: boolean }
+interface Section { coachId: string; coachFirstName: string; body: BookBody; result?: BookResult; error?: string; retryable?: boolean;
+  /** A server or connection error, on this try or an earlier one: some of it may have been booked (owner, 2026-12-23). */
+  unsure?: boolean }
 interface Result { studentId: string; studentName: string; sections: Section[] }
 
 /** Skaters who can be booked: approved with at least one coach. */
@@ -75,6 +80,7 @@ export function Book({ family, api, route, onError }: {
   const [repeat, setRepeat] = useState<Repeat>({ on: false, every: 1, until: '' });
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  const [dropped, setDropped] = useState<Dropped[]>([]);
   // The share box (Batch 11): what's typed, and whether the booking may go ahead with it.
   const [share, setShare] = useState('');
   const [shareAnswer, setShareAnswer] = useState<ShareAnswer>({ ready: true, code: null });
@@ -114,7 +120,25 @@ export function Book({ family, api, route, onError }: {
       if (error instanceof ApiError && error.status === 401) throw error;
       // A refusal (the skater can't be booked now, a date outside the window) won't change on a retry.
       const refused = error instanceof ApiError && error.status >= 400 && error.status < 500;
-      return { coachId: body.coachId, coachFirstName, body, error: error instanceof Error ? error.message : 'Something went wrong. Try again.', retryable: !refused };
+      if (!refused) rememberFailed(body);
+      return { coachId: body.coachId, coachFirstName, body, error: error instanceof Error ? error.message : 'Something went wrong. Try again.', retryable: !refused, unsure: !refused };
+    }
+  };
+
+  /** Series that failed attempts booked and these requests leave out. If they can't be read now, the next booking asks. */
+  const askDropped = async (sections: Section[]) => {
+    const through = sections.filter((section) => section.result);
+    forget(through.map((section) => section.body.idempotencyKey));
+    const earlier = through.map((section) => ({ body: section.body, attempts: earlierThan(section.body) }))
+      .filter((entry) => entry.attempts.length > 0);
+    if (!earlier.length) return;
+    try {
+      const bookings = await api.myBookings();
+      const found = earlier.flatMap((entry) => droppedSeries(entry.attempts, entry.body, bookings));
+      forget(earlier.flatMap((entry) => entry.attempts.map((attempt) => attempt.idempotencyKey)));
+      setDropped((current) => [...current.filter((old) => !found.some((entry) => entry.series.recurrenceId === old.series.recurrenceId)), ...found]);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) onError(error);
     }
   };
 
@@ -132,6 +156,8 @@ export function Book({ family, api, route, onError }: {
           ...(shareAnswer.code && group.coachId === shareCoach ? { shareCode: shareAnswer.code } : {}) }, group.coachFirstName));
       }
       setResult({ studentId: kid.studentId, studentName: kid.name, sections });
+      setDropped([]);
+      void askDropped(sections);
       setPicks([]);
       setShare('');
       setRepeat({ on: false, every: 1, until: '' });
@@ -150,7 +176,9 @@ export function Book({ family, api, route, onError }: {
   const retry = async (section: Section) => {
     setSending(true);
     try {
-      const again = await send(section.body, section.coachFirstName);
+      const sentAgain = await send(section.body, section.coachFirstName);
+      const again = sentAgain.error && section.unsure ? { ...sentAgain, unsure: true } : sentAgain;
+      void askDropped([again]);
       setResult((res) => res
         && { ...res, sections: res.sections.map((current) => (current.coachId === section.coachId ? again : current)) });
       setPages({});
@@ -167,6 +195,8 @@ export function Book({ family, api, route, onError }: {
   if (bookRoute.view === 'result') {
     return result
       ? <ResultPage result={result} sending={sending} onRetry={retry}
+          api={api} dropped={dropped} onError={onError}
+          onSettled={(recurrenceId) => setDropped((current) => current.filter((entry) => entry.series.recurrenceId !== recurrenceId))}
           onPickAnother={(cid, date) => { setChosenCoach(cid); setSid(result.studentId); go(`#/book/day/${date}`); }} />
       : <Card><div className="pempty"><b>Nothing booked yet</b><a className="btn btn--primary" href="#/book"><span>Book a lesson</span></a></div></Card>;
   }
@@ -608,10 +638,49 @@ function ConfirmDialog({ kid, picks, held, repeat, onRepeat, sending, windowLast
 
 // -------------------------------------------------------------- 4 · Result
 
-function ResultPage({ result, sending, onRetry, onPickAnother }: {
+/** The series an earlier attempt booked that this booking left out: keep it, or cancel its lessons from tomorrow on. */
+function DroppedCard({ dropped: { series, future, today }, api, onSettled, onError }: {
+  dropped: Dropped; api: FamilyApi; onSettled: (message: string) => void; onError: (error: unknown) => void;
+}) {
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState('');
+  const weekday = `${DAYS_LONG[dayOfWeek(future[0]!.date)]}s at ${formatTime(series.startTime)}`;
+  const late = future.filter((lesson) => insideNotice(lesson));
+  const one = late.length === 1;
+  const cancel = async () => {
+    setSending(true);
+    setFailed('');
+    try {
+      const done = await api.changeSeries({ coachId: series.coachId, recurrenceId: series.recurrenceId, change: 'STOP' });
+      onSettled(`${plural(done.cancelled, 'lesson')} on ${weekday} cancelled.${done.late ? ` Coach ${done.coachFirstName} has been told, because it’s a late cancellation.` : ''}`);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) onError(error);
+      else setFailed(error instanceof Error ? error.message : 'Something went wrong. Try again.');
+      setSending(false);
+    }
+  };
+  return (
+    <section className="card card--attn"><div className="card__body stack">
+      <div className="decide">
+        <div><div className="row__title">You also have {weekday} booked</div>
+          <div className="row__sub">From your earlier attempt ({plural(future.length, 'lesson')}{today ? ' after today' : ''}). Do you still want them?{today ? ' Today’s lesson stays booked either way.' : ''}</div></div>
+        <div className="decide__btns">
+          <Button variant="secondary" disabled={sending} onClick={() => void cancel()}>Cancel them</Button>
+          <Button disabled={sending} onClick={() => onSettled('Kept. Those lessons stay booked.')}>Keep them</Button>
+        </div>
+      </div>
+      {late.length > 0 && <Banner tone="warning" title={`Inside the ${late[0]!.requiredNoticeHours}-hour notice period`}>{joinNames(late.map((lesson) => `${dDow(lesson.date)} · ${formatTime(lesson.startTime)}`))} {one ? 'is' : 'are'} less than {late[0]!.requiredNoticeHours} hours away. Cancelling {one ? 'it' : 'them'} may incur a late cancellation fee from Coach {series.coachFirstName}.</Banner>}
+      {failed && <Banner tone="danger">{failed}</Banner>}
+    </div></section>
+  );
+}
+
+function ResultPage({ result, sending, onRetry, onPickAnother, api, dropped, onSettled, onError }: {
   result: Result; sending: boolean; onRetry: (coachSection: Section) => void;
+  api: FamilyApi; dropped: Dropped[]; onSettled: (recurrenceId: string) => void; onError: (error: unknown) => void;
   onPickAnother: (coachId: string, date: string) => void;
 }) {
+  const [flash, setFlash] = useState('');
   const kf = firstName(result.studentName);
   const items = result.sections.flatMap((coachSection) => (coachSection.result?.picks ?? []).map((pick) => ({ ...pick, coachId: coachSection.coachId, coachFirstName: coachSection.coachFirstName })));
   const booked = items.filter((item) => item.outcome === 'BOOKED');
@@ -620,8 +689,9 @@ function ResultPage({ result, sending, onRetry, onPickAnother }: {
   const failed = result.sections.filter((coachSection) => coachSection.error);
   const perCoach = result.sections.length > 1;
   const bookedCount = booked.length;
+  const unsure = failed.some((coachSection) => coachSection.unsure);
   const title = failed.length
-    ? (bookedCount ? `${plural(bookedCount, 'lesson')} booked for ${kf}, but not with ${joinNames(failed.map((coachSection) => `Coach ${coachSection.coachFirstName}`), 'or')}` : `Nothing was booked for ${kf}`)
+    ? (bookedCount ? `${plural(bookedCount, 'lesson')} booked for ${kf}, but not ${unsure ? 'confirmed ' : ''}with ${joinNames(failed.map((coachSection) => `Coach ${coachSection.coachFirstName}`), 'or')}` : unsure ? `We couldn’t confirm ${kf}’s booking` : `Nothing was booked for ${kf}`)
     : mine.length ? `${kf}’s lessons, as they stand now` : bookedCount ? `${plural(bookedCount, 'lesson')} booked for ${kf}` : `Nothing new was booked for ${kf}`;
   const sub = failed.length ? `Each coach’s booking goes through on its own. Try again below for the ${failed.length === 1 ? 'one' : 'ones'} that didn’t.`
     : mine.length ? `Some of these times were already booked for ${kf}, so nothing was booked twice.${bookedCount ? ' A confirmation email is on its way for the new ones.' : ''}`
@@ -686,13 +756,15 @@ function ResultPage({ result, sending, onRetry, onPickAnother }: {
       <div key={coachSection.coachId} className="stack">
         <div className="bk-rescoach"><Avatar name={coachSection.coachFirstName} size="sm" />
           <div><b>Coach {coachSection.coachFirstName}</b>
-            <span>{coachSection.error ? 'Not booked' : `${nb ? `${plural(nb, 'lesson')} booked · confirmation email sent` : 'Nothing new booked'}${sk.length ? ` · ${plural(sk.length, 'date')} unavailable` : ''}`}</span></div>
-          {coachSection.error ? <Badge tone="danger" icon="alert">Didn’t go through</Badge> : (nb || its.some((item) => item.outcome === 'ALREADY_BOOKED')) ? <Badge tone="success" icon="check">Booked</Badge> : null}
+            <span>{coachSection.error ? (coachSection.unsure ? 'Some lessons may have been booked' : 'Not booked') : `${nb ? `${plural(nb, 'lesson')} booked · confirmation email sent` : 'Nothing new booked'}${sk.length ? ` · ${plural(sk.length, 'date')} unavailable` : ''}`}</span></div>
+          {coachSection.error ? <Badge tone="danger" icon="alert">{coachSection.unsure ? 'Not confirmed' : 'Didn’t go through'}</Badge> : (nb || its.some((item) => item.outcome === 'ALREADY_BOOKED')) ? <Badge tone="success" icon="check">Booked</Badge> : null}
         </div>
         {coachSection.error
           ? <section className="card card--attn"><div className="card__body"><div className="decide">
-              <div><div className="row__title">Nothing was booked with Coach {coachSection.coachFirstName}</div>
-                <div className="row__sub">{coachSection.error} {others.length ? `Lessons with ${joinNames(others)} are booked and aren’t affected. ` : ''}{coachSection.retryable ? 'Trying again books only these, and nothing is booked twice.' : ''}</div></div>
+              <div><div className="row__title">{coachSection.unsure ? 'We couldn’t confirm your booking with' : 'Nothing was booked with'} Coach {coachSection.coachFirstName}</div>
+                <div className="row__sub">{coachSection.unsure
+                  ? `${coachSection.retryable ? '' : `${coachSection.error} `}Some lessons may have been booked. ${others.length ? `Lessons with ${joinNames(others)} are booked and aren’t affected. ` : ''}${coachSection.retryable ? 'Try again to finish; nothing is booked twice.' : 'Check My bookings.'}`
+                  : `${coachSection.error}${others.length ? ` Lessons with ${joinNames(others)} are booked and aren’t affected.` : ''}`}</div></div>
               {coachSection.retryable && <div className="decide__btns"><Button icon="refresh" disabled={sending} onClick={() => onRetry(coachSection)}>Try again</Button></div>}
             </div></div></section>
           : <>{pickCards(its)}{skippedCard(sk)}</>}
@@ -719,6 +791,11 @@ function ResultPage({ result, sending, onRetry, onPickAnother }: {
           ))}
         </Card>
       )}
+      {flash && <Banner tone="success">{flash}</Banner>}
+      {dropped.map((entry) => (
+        <DroppedCard key={entry.series.recurrenceId} dropped={entry} api={api} onError={onError}
+          onSettled={(message) => { setFlash(message); onSettled(entry.series.recurrenceId); }} />
+      ))}
       <div className="actions">
         <div><a className="btn btn--secondary" href="#/book"><span>Book more</span></a></div>
         <div className="actions__r"><a className="btn btn--primary" href="#/bookings"><span>View my bookings</span></a></div>
