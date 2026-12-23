@@ -22,7 +22,7 @@ const STATUS: Record<PayLesson['status'], [string, string, string?]> = {
   OWED: ['Owed', 'warning'], PENDING: ['Pending', 'neutral', 'clock'], PAID: ['Paid', 'success', 'check'], WAIVED: ['Waived', 'neutral'],
 };
 const WHY: Record<NonNullable<PayLesson['why']>, string> = {
-  PRESENT: 'Present', NO_SHOW: 'No-show', CANCELLED_LATE: 'Cancelled late', NOT_ENDED: '', NOT_RECORDED: 'Attendance not recorded yet',
+  PRESENT: 'Present', NO_SHOW: 'No-show', CANCELLED_LATE: 'Cancelled late', NOT_STARTED: '', NOT_RECORDED: 'Attendance not recorded yet',
 };
 
 /** The lesson the reminder email's button named, "2026-11-16#06:00#<skater>", or null. */
@@ -137,7 +137,7 @@ export function Payments({ api, route, onError }: { api: FamilyApi; route: strin
           aria-label={`Undo for ${first(lesson.studentName)}’s lesson on ${dayText(lesson.date)}`}>Undo</button></>
       : lesson.status === 'PAID' ? `Coach ${coach.firstName} marked it paid`
         : lesson.status === 'WAIVED' ? `Coach ${coach.firstName} waived it`
-          : [lesson.why ? WHY[lesson.why] : '', lesson.canPay ? '' : 'You can pay once it ends'].filter(Boolean).join(' · ');
+          : [lesson.why ? WHY[lesson.why] : '', lesson.canPay ? '' : 'You can pay once it starts'].filter(Boolean).join(' · ');
     return (
       <div key={lesson.key} className={`pay-row${open ? '' : ' pay-row--done'}${isTicked ? ' is-on' : ''}`}>
         <span className="pay-row__tick">{open && lesson.canPay && (
@@ -163,7 +163,7 @@ export function Payments({ api, route, onError }: { api: FamilyApi; route: strin
       {emailed && (
         <Banner tone="info" title="From your reminder email">
           {first(emailed.lesson.studentName)}’s lesson on {dayText(emailed.lesson.date)} at {formatTime(emailed.lesson.startTime)}{' '}
-          {emailed.lesson.canPay ? `is ticked. Tick any others you’re paying Coach ${emailed.coach.firstName} for too.` : 'can be paid for once it ends.'}
+          {emailed.lesson.canPay ? `is ticked. Tick any others you’re paying Coach ${emailed.coach.firstName} for too.` : 'can be paid for once it starts.'}
         </Banner>
       )}
       {coaches.map((coach) => {
@@ -193,7 +193,7 @@ export function Payments({ api, route, onError }: { api: FamilyApi; route: strin
           </Card>
         );
       })}
-      <p className="fine">Owed: the coach recorded the lesson, or it was cancelled inside the notice period. Pending: it hasn’t ended yet, or the coach hasn’t recorded attendance. You can pay for a lesson once it has ended. Lessons from before January 1 last year aren’t listed; ask your coach about those. Reported paid: you told the coach you paid; it shows as paid once they confirm.</p>
+      <p className="fine">Owed: the coach recorded the lesson, or it was cancelled inside the notice period. Pending: it hasn’t started yet, or the coach hasn’t recorded attendance. You can pay for a lesson once it has started. Lessons from before January 1 last year aren’t listed; ask your coach about those. Reported paid: you told the coach you paid; it shows as paid once they confirm.</p>
       {payingCoach && <PayDialog coach={payingCoach} lessons={tickedOf(payingCoach)} busy={busy} onClose={() => setPaying(null)}
         onPay={(via, handle) => void pay(payingCoach, via, handle)} />}
     </>

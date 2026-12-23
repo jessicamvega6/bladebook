@@ -47,8 +47,8 @@ class FamilyPaymentServiceTest {
     private static final LocalDate MONDAY = LocalDate.of(2026, 11, 16);
     private static final LocalTime SIX = LocalTime.of(6, 0);
     private static final LocalTime HALF_SIX = LocalTime.of(6, 30);
-    /** Monday at 6:30 AM in Chicago: Ava's 6:00 has just ended, Jack's 6:30 is starting. */
-    private static final Instant SIX_ENDED = Instant.parse("2026-11-16T12:30:00Z");
+    /** Monday at 6:00 AM in Chicago: Ava's 6:00 is just starting, Jack's 6:30 hasn't. */
+    private static final Instant SIX_STARTS = Instant.parse("2026-11-16T12:00:00Z");
     private static final Instant BOTH_ENDED = Instant.parse("2026-11-16T13:00:00Z");
 
     private final AtomicReference<Instant> now = new AtomicReference<>(BOOKED_AT);
@@ -139,12 +139,16 @@ class FamilyPaymentServiceTest {
     // ---------------------------------------------------------------- the page
 
     @Test
-    void lessonsAreListedOnTheirDayAndOnlyAfterTheyEndCanBePaid() {
+    void lessonsAreListedOnTheirDayAndCanBePaidAsSoonAsTheyStart() {
         assertThat(section().toPay()).as("next week's lessons").isEmpty();
 
-        now.set(SIX_ENDED);
+        now.set(SIX_STARTS.minusSeconds(1));
+        assertThat(section().toPay()).extracting(Row::why, Row::canPay).containsOnly(
+                org.assertj.core.groups.Tuple.tuple(Why.NOT_STARTED, false));
+
+        now.set(SIX_STARTS);
         assertThat(section().toPay()).extracting(Row::studentName, Row::status, Row::why, Row::canPay, Row::amountMinor).containsExactly(
-                org.assertj.core.groups.Tuple.tuple("Jack Park", Shown.PENDING, Why.NOT_ENDED, false, 5000),
+                org.assertj.core.groups.Tuple.tuple("Jack Park", Shown.PENDING, Why.NOT_STARTED, false, 5000),
                 org.assertj.core.groups.Tuple.tuple("Ava Park", Shown.PENDING, Why.NOT_RECORDED, true, 5000));
     }
 
@@ -172,17 +176,17 @@ class FamilyPaymentServiceTest {
     }
 
     @Test
-    void aLateCancellationIsOwedAndCanBePaidOnceItsTimeHasPassed() {
+    void aLateCancellationIsOwedAndCanBePaidFromItsStartTime() {
         now.set(Instant.parse("2026-11-15T14:30:00Z")); // Sunday, 21 hours before
         cancels.cancel(park, dana.coachId(), ava, MONDAY, SIX);
-        now.set(Instant.parse("2026-11-16T12:15:00Z"));
+        now.set(SIX_STARTS.minusSeconds(1));
         Row row = section().toPay().stream().filter(lesson -> lesson.studentId().equals(ava)).findFirst().orElseThrow();
         assertThat(row.status()).isEqualTo(Shown.OWED);
         assertThat(row.why()).isEqualTo(Why.CANCELLED_LATE);
         assertThat(row.canPay()).isFalse();
         refused(() -> report("VENMO", new LessonRef(ava, row.key())), DomainException.Reason.CONFLICT);
 
-        now.set(SIX_ENDED);
+        now.set(SIX_STARTS);
         assertThat(report("VENMO", new LessonRef(ava, row.key())).totalMinor()).isEqualTo(5000);
         assertThat(coachRow(ava).report().via()).isEqualTo(Payment.Via.VENMO);
     }
@@ -240,8 +244,8 @@ class FamilyPaymentServiceTest {
     }
 
     @Test
-    void aLessonThatHasNotEndedStopsTheWholeReport() {
-        now.set(SIX_ENDED);
+    void aLessonThatHasNotStartedStopsTheWholeReport() {
+        now.set(SIX_STARTS);
         refused(() -> report("VENMO", avaRef(), jackRef()), DomainException.Reason.CONFLICT);
         assertThat(section().done()).isEmpty();
     }

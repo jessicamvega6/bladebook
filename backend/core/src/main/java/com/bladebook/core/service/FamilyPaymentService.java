@@ -22,7 +22,6 @@ import com.bladebook.core.domain.Seat;
 import com.bladebook.core.domain.Skater;
 
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -48,11 +47,11 @@ public final class FamilyPaymentService {
     public enum Shown { OWED, PENDING, PAID, WAIVED }
 
     /** Why a lesson is owed or pending. Null once it's paid or waived. */
-    public enum Why { PRESENT, NO_SHOW, CANCELLED_LATE, NOT_ENDED, NOT_RECORDED }
+    public enum Why { PRESENT, NO_SHOW, CANCELLED_LATE, NOT_STARTED, NOT_RECORDED }
 
     /**
      * One lesson at the skater's share of its price; {@code amountMinor} is null if the price can't be read. {@code key} names
-     * it when reporting. {@code canPay}: it has ended and is still unpaid. {@code report}: only while unpaid.
+     * it when reporting. {@code canPay}: it has started and is still unpaid. {@code report}: only while unpaid.
      */
     public record Row(String key, String studentId, String studentName, LocalDate date, LocalTime startTime, int durationMinutes,
                       Integer amountMinor, String currency, Shown status, Why why, boolean canPay, PaymentReport report) {
@@ -149,7 +148,7 @@ public final class FamilyPaymentService {
 
     /**
      * Reports the lessons paid, all or none, and returns the total to pay. Each skater passes the write link check, and each
-     * lesson must be the family's own, unpaid, ended, and recent enough for the coach to confirm.
+     * lesson must be the family's own, unpaid, started, and recent enough for the coach to confirm.
      */
     public Reported report(ClientContext ctx, String coachId, List<LessonRef> lessons, String viaText) {
         List<LessonRef> wanted = lessons == null ? List.of() : List.copyOf(new LinkedHashSet<>(lessons));
@@ -176,8 +175,8 @@ public final class FamilyPaymentService {
                 throw DomainException.conflict(CHANGED);
             }
             Payment.checkChangeable(lesson.date(), today);
-            if (!ended(lesson, profile, now)) {
-                throw DomainException.conflict("You can pay for a lesson once it has ended.");
+            if (!started(lesson, profile, now)) {
+                throw DomainException.conflict("You can pay for a lesson once it has started.");
             }
         }
         Map<String, AvailableTime> times = times(ctx, coach, own);
@@ -244,21 +243,20 @@ public final class FamilyPaymentService {
         return time == null ? null : time.shareFor(lesson.studentId());
     }
 
-    private static boolean ended(OwnLesson lesson, CoachPayProfile coach, Instant now) {
+    private static boolean started(OwnLesson lesson, CoachPayProfile coach, Instant now) {
         Instant start = lesson.seat() != null ? lesson.seat().startsAtUtc()
                 : lesson.date().atTime(lesson.line().startTime()).atZone(ZoneId.of(coach.coachTimezone())).toInstant();
-        int minutes = lesson.seat() != null ? lesson.seat().durationMinutes() : lesson.line().durationMinutes();
-        return !start.plus(Duration.ofMinutes(minutes)).isAfter(now);
+        return !start.isAfter(now);
     }
 
     private static Row row(OwnLesson lesson, FamilyAccount account, CoachPayProfile coach, Map<String, AvailableTime> times, Instant now) {
         boolean unpaid = lesson.status() == Payment.Status.UNPAID;
-        boolean ended = ended(lesson, coach, now);
-        Why why = why(lesson, ended);
+        boolean started = started(lesson, coach, now);
+        Why why = why(lesson, started);
         Shown status = switch (lesson.status()) {
             case PAID -> Shown.PAID;
             case WAIVED -> Shown.WAIVED;
-            case UNPAID -> why == Why.NOT_ENDED || why == Why.NOT_RECORDED ? Shown.PENDING : Shown.OWED;
+            case UNPAID -> why == Why.NOT_STARTED || why == Why.NOT_RECORDED ? Shown.PENDING : Shown.OWED;
         };
         Integer amount = amount(lesson, times);
         Seat seat = lesson.seat();
@@ -268,17 +266,17 @@ public final class FamilyPaymentService {
         return new Row(lesson.key(), lesson.studentId(), name, lesson.date(), seat != null ? seat.startTime() : lesson.line().startTime(),
                 seat != null ? seat.durationMinutes() : lesson.line().durationMinutes(), amount,
                 seat != null ? coach.currency() : lesson.line().currency(), status, unpaid ? why : null,
-                unpaid && ended && amount != null, unpaid ? lesson.report() : null);
+                unpaid && started && amount != null, unpaid ? lesson.report() : null);
     }
 
-    private static Why why(OwnLesson lesson, boolean ended) {
+    private static Why why(OwnLesson lesson, boolean started) {
         if (lesson.line() != null) {
             return Why.CANCELLED_LATE;
         }
         return switch (lesson.seat().seatStatus()) {
             case CHECKED_IN -> Why.PRESENT;
             case NO_SHOW -> Why.NO_SHOW;
-            default -> ended ? Why.NOT_RECORDED : Why.NOT_ENDED;
+            default -> started ? Why.NOT_RECORDED : Why.NOT_STARTED;
         };
     }
 

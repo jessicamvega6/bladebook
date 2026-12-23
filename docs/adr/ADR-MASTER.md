@@ -1163,7 +1163,7 @@ happens (§18).
 - **A family's report that it paid** is `reportedAsPaid`, `reportedVia` and `reportedPaidAt` on the line, written by
   `api-client`. It never sets `paymentStatus`, and no figure reads it. One request reports up to 100 of one coach's
   lines in one transaction, all or none, each on condition that it is the family's own, still `UNPAID`, not already
-  reported, and a chargeable line or a booked seat; the server also refuses a lesson that hasn't ended or is from before
+  reported, and a chargeable line or a booked seat; the server also refuses a lesson that hasn't started or is from before
   last year. Undoing a report needs the line still `UNPAID`. The coach marking the line paid or waived leaves the
   three attributes in place, so the coach's own *Undo* brings the report back. What each side sees:
   `FeatureDecriptions/Family Pay Buttons.md`.

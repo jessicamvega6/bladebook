@@ -7,7 +7,8 @@
 - **Ruled by the owner before building, 2026-12-23:**
   1. **The Pay dialog shows the coach's payment note**, as designed. `paymentInstructions` joins the family read
      allowlist, for approved families only, which changes the `client-tenant` role.
-  2. **A lesson can be reported paid only after it ends.** One later today is listed as Pending with no checkbox. The
+  2. **A lesson can be reported paid as soon as it starts** (changed by the owner later that day; first ruled: only
+     after it ends). One later today is listed as Pending with no checkbox. The
      design (`design/harbor/client/screens-pay.js`) still draws a checkbox on it and says it can be paid for.
   3. **The payment reminder still goes out** when the family reported the lesson paid before attendance was recorded.
   4. **Undo has no time limit**: the family can take a report back until the coach marks the lesson paid or waives it
@@ -25,8 +26,8 @@
 - **Checked by:** the full core, API, consumer, website and infra test suites, and the page looked at with sample data at
   desktop and phone widths. Nothing has run on dev, and no payment link has been opened in a real app.
 - **Worth knowing:**
-  - The reminder email goes at check-in, often before the lesson ends. Opened then, the page shows the lesson as Pending
-    and says it can be paid for once it ends.
+  - The reminder email goes at check-in, which can be just before the lesson starts. Opened then, the page says the
+    lesson can be paid for once it starts.
   - Late cancellations written before this batch have no GSI1 keys, so they show on the coach's page only.
   - A reported lesson stays listed however old it is, since Undo has no time limit.
   - Cash App's link format (`cash.app/$<cashtag>/<amount>`) comes from the plan and wasn't confirmed in its documentation.

@@ -22,7 +22,7 @@ public final class PaymentDtos {
 
     /**
      * {@code status}: OWED, PENDING, PAID or WAIVED. {@code why}, only while unpaid: PRESENT, NO_SHOW, CANCELLED_LATE,
-     * NOT_ENDED or NOT_RECORDED. {@code key}: sent back to report it or undo that. {@code report}: only while unpaid.
+     * NOT_STARTED or NOT_RECORDED. {@code key}: sent back to report it or undo that. {@code report}: only while unpaid.
      */
     public record PaymentLessonDto(String key, String studentId, String studentName, String date, String startTime, int durationMinutes,
                             Integer amountMinor, String currency, String status, String why, boolean canPay, ReportDto report) {

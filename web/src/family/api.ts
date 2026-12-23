@@ -142,12 +142,12 @@ export interface SeriesChanged { cancelled: number; late: boolean; coachFirstNam
 
 /**
  * One lesson on the Payments page (Batch 34). {@code why}, only while unpaid, says what makes it owed or pending.
- * {@code canPay}: it has ended. {@code report}: the family said it paid and the coach hasn't answered.
+ * {@code canPay}: it has started. {@code report}: the family said it paid and the coach hasn't answered.
  */
 export interface PayLesson {
   key: string; studentId: string; studentName: string; date: string; startTime: string; durationMinutes: number;
   amountMinor: number | null; currency: string; status: 'OWED' | 'PENDING' | 'PAID' | 'WAIVED';
-  why: 'PRESENT' | 'NO_SHOW' | 'CANCELLED_LATE' | 'NOT_ENDED' | 'NOT_RECORDED' | null; canPay: boolean; report: PaymentReport | null;
+  why: 'PRESENT' | 'NO_SHOW' | 'CANCELLED_LATE' | 'NOT_STARTED' | 'NOT_RECORDED' | null; canPay: boolean; report: PaymentReport | null;
 }
 
 /** One coach's section: {@code choices} are the ways to pay, a handle only on the ones with an app. */

@@ -15,7 +15,7 @@ const DANA: PayCoach = {
   coachId: 'dana', firstName: 'Dana', lastName: 'Whitfield', currency: 'USD', requiredNoticeHours: 24, paymentInstructions: 'Within a week, please.',
   choices: [{ via: 'CASH', handle: null }, { via: 'VENMO', handle: '@dana-skates' }, { via: 'OTHER', handle: null }],
   toPay: [
-    lesson('2026-11-16', { status: 'PENDING', why: 'NOT_ENDED', canPay: false }),
+    lesson('2026-11-16', { status: 'PENDING', why: 'NOT_STARTED', canPay: false }),
     lesson('2026-11-09'),
     lesson('2026-11-02', { why: 'CANCELLED_LATE', key: 'CANCELLED#x#b#SEAT#2026-11-02#06:00#ava' }),
   ],
@@ -41,14 +41,14 @@ const appWindow = () => {
   return opened;
 };
 
-test('one section per coach, nothing ticked, and a lesson that hasn’t ended has no checkbox', async () => {
+test('one section per coach, nothing ticked, and a lesson that hasn’t started has no checkbox', async () => {
   show([DANA, BEN]);
   const dana = await section('Coach Dana Whitfield');
   expect(dana).toHaveTextContent('Owed $100 · plus pending · 24-hour notice period');
   const boxes = within(dana).getAllByRole('checkbox');
   expect(boxes).toHaveLength(2);
   boxes.forEach((box) => expect(box).not.toBeChecked());
-  expect(within(dana).getByText('You can pay once it ends')).toBeInTheDocument();
+  expect(within(dana).getByText('You can pay once it starts')).toBeInTheDocument();
   expect(within(dana).getByText('Cancelled late')).toBeInTheDocument();
   expect(within(dana).getByText('Coach Dana marked it paid')).toBeInTheDocument();
   expect(within(dana).getByRole('button', { name: 'Pay Coach Dana' })).toBeDisabled();
@@ -123,9 +123,9 @@ test('the reminder email’s lesson starts ticked, and can be unticked', async (
   expect(box).not.toBeChecked();
 });
 
-test('the email’s lesson still under way says when it can be paid', async () => {
+test('the email’s lesson that hasn’t started says when it can be paid', async () => {
   show([DANA], {}, '#/payments?lesson=2026-11-16%2306%3A00%23ava');
-  expect(await screen.findByText(/can be paid for once it ends/)).toBeInTheDocument();
+  expect(await screen.findByText(/can be paid for once it starts/)).toBeInTheDocument();
   screen.getAllByRole('checkbox').forEach((box) => expect(box).not.toBeChecked());
 });
 
