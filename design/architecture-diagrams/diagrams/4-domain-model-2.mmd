@@ -13,6 +13,8 @@ erDiagram
         string loginEmail "Cognito username"
         string businessEmail "Reply-To; defaults to loginEmail; a different address only once confirmed"
         map    pendingBusinessEmails "address to tokenHash (SHA-256) and expiresAt (3 days)"
+        list   confirmedBusinessEmails "the other confirmed addresses"
+        int    businessEmailsVersion "every change to the address list is conditioned on it"
         string phone
         bool   displayPhoneToClients
         bool   displayEmailToClients "off by default"

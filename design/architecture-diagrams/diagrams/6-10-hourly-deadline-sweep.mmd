@@ -18,7 +18,7 @@ sequenceDiagram
             Bus->>Inv: route
             Inv->>SES: the ordinary "no longer available" email to both families at once<br/>(Reply-To the coach's businessEmail)
         end
-        Sw->>DB: set the record's next deadline (dueAt, dueKind, GSI4 key), or remove it
+        Sw->>DB: remove the record's deadline (dueAt, dueKind, GSI4 key)
     end
     Sw->>CW: DeadlineSweepCompleted metric
     Note over CW: missed-run alarm pages after 2 hours with no completed run.<br/>A missed hour catches up on the next run

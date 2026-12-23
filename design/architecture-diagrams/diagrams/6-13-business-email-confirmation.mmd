@@ -16,7 +16,7 @@ sequenceDiagram
     API->>API: SHA-256 hash of the token
     API->>DB: GetItem COACH#35;<coachId> / PROFILE - tenant role tagged coachId = the token sub (§7)
     alt a pending address's tokenHash matches and expiresAt has not passed
-        API->>DB: UpdateItem PROFILE - businessEmail = the address,<br/>remove pendingBusinessEmails[address] (single use)
+        API->>DB: UpdateItem PROFILE, only if businessEmailsVersion is unchanged - businessEmail = the address,<br/>the other confirmed ones in confirmedBusinessEmails, remove pendingBusinessEmails[address],<br/>businessEmailsVersion + 1 (single use)
         opt no CODE#35; item yet (a new coach)
             loop until the code is free
                 API->>DB: PutItem CODE#35;<coachCode> / CODE - attribute_not_exists(PK)

@@ -3,7 +3,7 @@
 > A scheduling, student-management, and payment-reminder platform for hockey / figure-skating coaches.
 
 **Status:** Design and implementation under way (the `backend/` and `web/` code exist and deploy)
-**Last updated:** 2026-12-22
+**Last updated:** 2026-12-23
 
 > This document describes the design as it currently stands. Architecture decisions live in
 > [ADR-MASTER.md](adr/ADR-MASTER.md), business-logic decisions in the feature files in
@@ -284,6 +284,8 @@ erDiagram
         string loginEmail "Cognito username"
         string businessEmail "Reply-To; defaults to loginEmail; a different address only once confirmed"
         map    pendingBusinessEmails "address to tokenHash (SHA-256) and expiresAt (3 days)"
+        list   confirmedBusinessEmails "the other confirmed addresses"
+        int    businessEmailsVersion "every change to the address list is conditioned on it"
         string phone
         bool   displayPhoneToClients
         bool   displayEmailToClients "off by default"
@@ -1891,7 +1893,7 @@ sequenceDiagram
             Bus->>Inv: route
             Inv->>SES: the ordinary "no longer available" email to both families at once<br/>(Reply-To the coach's businessEmail)
         end
-        Sw->>DB: set the record's next deadline (dueAt, dueKind, GSI4 key), or remove it
+        Sw->>DB: remove the record's deadline (dueAt, dueKind, GSI4 key)
     end
     Sw->>CW: DeadlineSweepCompleted metric
     Note over CW: missed-run alarm pages after 2 hours with no completed run.<br/>A missed hour catches up on the next run
@@ -2018,7 +2020,7 @@ sequenceDiagram
     API->>API: SHA-256 hash of the token
     API->>DB: GetItem COACH#35;<coachId> / PROFILE - tenant role tagged coachId = the token sub (§7)
     alt a pending address's tokenHash matches and expiresAt has not passed
-        API->>DB: UpdateItem PROFILE - businessEmail = the address,<br/>remove pendingBusinessEmails[address] (single use)
+        API->>DB: UpdateItem PROFILE, only if businessEmailsVersion is unchanged - businessEmail = the address,<br/>the other confirmed ones in confirmedBusinessEmails, remove pendingBusinessEmails[address],<br/>businessEmailsVersion + 1 (single use)
         opt no CODE#35; item yet (a new coach)
             loop until the code is free
                 API->>DB: PutItem CODE#35;<coachCode> / CODE - attribute_not_exists(PK)
@@ -2279,6 +2281,7 @@ sequenceDiagram
     participant Cog as Cognito
     U->>APIGW: request with the ID token,<br/>and the access token in X-BladeBook-Access
     APIGW->>F: ID token verified
+    F->>F: app-client and group check (403 on the wrong one)
     F->>F: access token - signature, token_use = access, client_id,<br/>sub matches the ID token
     F->>Cog: GetUser with the access token
     alt revoked, missing or mismatched
@@ -2286,7 +2289,7 @@ sequenceDiagram
     else Cognito unreachable or throttled
         F-->>U: 503 - never a pass
     else signed in
-        F->>F: continue to the app-client and group check
+        F->>F: continue to the request
     end
 ```
 
@@ -2301,6 +2304,7 @@ sequenceDiagram
     participant T as DynamoDB support table
     participant SES as SES
     participant O as Owner (support-admin, MFA)
+    participant A as S3 archive bucket
     P->>W: POST /api/coach/support-tickets or /api/client/support-tickets<br/>(no sign-in, through CloudFront)
     W->>API: origin header checked
     API->>STS: AssumeRole support-ticket-writer (untagged)
@@ -2309,8 +2313,10 @@ sequenceDiagram
     API-->>P: ticket received
     Note over T: neither tenant role reaches this table, which has its own PITR
     O->>T: read the ticket as support-admin
+    Note over O: check the account's records to confirm who is asking
     O->>SES: support-mfa-confirm to the account's login email
     Note over O: reply within 48 hours - MFA off and a global sign-out,<br/>then support-mfa-turned-off, the ticket closes with its outcome
+    O->>A: the closed ticket moves to support-tickets/
 ```
 
 ### Authorization (data isolation)
