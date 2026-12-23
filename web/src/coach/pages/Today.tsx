@@ -123,7 +123,7 @@ export function Today({ profile, api, onUseLogin, onResend, onError, note, busy,
         <Stat label="This week" value={data ? plural(data.week.count, 'lesson') : '…'} sub={data ? `${money(data.week.amounts)} booked` : ''} icon="calendar" />
         <Stat label="Unpaid" value={data ? money(data.unpaid.amounts) : '…'} sub={data ? plural(data.unpaid.count, 'past lesson') : ''} icon="card" />
         <Stat label="Waiting for approval" value={pending ? plural(pending.length, 'skater') : '…'}
-          sub={pending ? (families.length ? families.map((kids) => kids[0]!.clientName).join(', ') : 'Nobody waiting') : ''} icon="users" />
+          sub={pending ? (families.length ? families.map((skaters) => skaters[0]!.clientName).join(', ') : 'Nobody waiting') : ''} icon="users" />
       </div>
       <CodeCard profile={profile} />
       <div className="split split--today">
@@ -146,11 +146,11 @@ export function Today({ profile, api, onUseLogin, onResend, onError, note, busy,
         <div className="stack">
           {families.length > 0 && (
             <Card title="New families to approve" sub="They can’t see your times or book until you approve them." flush className="card--attn">
-              {families.map((kids) => (
-                <div className="row" key={kids[0]!.familyId}>
-                  <div className="row__main"><Avatar name={kids[0]!.clientName} size="sm" />
-                    <div className="row__title">{kids[0]!.clientName}</div>
-                    <div className="row__sub">{`${kids.map((kid) => kid.studentName).join(' & ')} · signed up ${new Date(kids[0]!.signedUpAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}</div></div>
+              {families.map((skaters) => (
+                <div className="row" key={skaters[0]!.familyId}>
+                  <div className="row__main"><Avatar name={skaters[0]!.clientName} size="sm" />
+                    <div className="row__title">{skaters[0]!.clientName}</div>
+                    <div className="row__sub">{`${skaters.map((skater) => skater.studentName).join(' & ')} · signed up ${new Date(skaters[0]!.signedUpAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`}</div></div>
                 </div>
               ))}
               <div className="card__foot"><a className="btn btn--primary btn--block" href="#/students/pending"><span>Review sign-ups</span></a></div>

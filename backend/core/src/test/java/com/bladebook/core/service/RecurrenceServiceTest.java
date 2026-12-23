@@ -62,7 +62,7 @@ class RecurrenceServiceTest {
         new ScheduleService(repo, t.coaches).save(dana, 0, List.of(mondayMornings(5000)));
         new ScheduleChangeService(repo, t.coaches, clock).apply(dana);
         park = FamilyTestSupport.newFamily();
-        t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE), FamilyTestSupport.kid("Ava Park", DANA_CODE)));
+        t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE), FamilyTestSupport.skater("Ava Park", DANA_CODE)));
         t.studentRepo.list(dana).forEach(student -> t.links.approved(t.studentRepo.approve(dana, student.studentId())));
         String ava = t.familyService.view(park).skaters().get(0).studentId();
         // Mondays at 6:00, Nov 16 to Dec 21: six lessons.

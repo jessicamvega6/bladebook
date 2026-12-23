@@ -73,10 +73,10 @@ class CoachCancelServiceTest {
 
         park = FamilyTestSupport.newFamily();
         t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
-                FamilyTestSupport.kid("Ava Park", DANA_CODE), FamilyTestSupport.kid("Jack Park", DANA_CODE)));
+                FamilyTestSupport.skater("Ava Park", DANA_CODE), FamilyTestSupport.skater("Jack Park", DANA_CODE)));
         rossi = FamilyTestSupport.newFamily();
         t.registration.register(rossi, "gina@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
-                FamilyTestSupport.kid("Mia Rossi", DANA_CODE)));
+                FamilyTestSupport.skater("Mia Rossi", DANA_CODE)));
         t.studentRepo.list(dana).forEach(student -> t.links.approved(t.studentRepo.approve(dana, student.studentId())));
         ava = id(park, "Ava Park");
         jack = id(park, "Jack Park");

@@ -116,10 +116,10 @@ class ShareServiceTest {
 
         park = FamilyTestSupport.newFamily();
         t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA),
-                FamilyTestSupport.kid("Ava Park", DANA), FamilyTestSupport.kid("Jack Park", DANA), FamilyTestSupport.kid("Lily Park", DANA)));
+                FamilyTestSupport.skater("Ava Park", DANA), FamilyTestSupport.skater("Jack Park", DANA), FamilyTestSupport.skater("Lily Park", DANA)));
         chen = FamilyTestSupport.newFamily();
         t.registration.register(chen, "grace@example.com", new com.bladebook.core.domain.RegistrationRequest("Grace", "Chen",
-                "(205) 555-0111", "GUARDIAN", List.of(DANA), List.of(FamilyTestSupport.kid("Mia Chen", DANA))));
+                "(205) 555-0111", "GUARDIAN", List.of(DANA), List.of(FamilyTestSupport.skater("Mia Chen", DANA))));
         ava = id(park, "Ava Park");
         jack = id(park, "Jack Park");
         lily = id(park, "Lily Park");
@@ -252,7 +252,7 @@ class ShareServiceTest {
     @Test
     void anotherFamilysSkaterTheCoachHasntAcceptedCantBeInvited() {
         ClientContext ng = FamilyTestSupport.newFamily();
-        t.registration.register(ng, "ng@example.com", FamilyTestSupport.guardian(List.of(DANA), FamilyTestSupport.kid("Zoe Ng", DANA)));
+        t.registration.register(ng, "ng@example.com", FamilyTestSupport.guardian(List.of(DANA), FamilyTestSupport.skater("Zoe Ng", DANA)));
         t.familySync.issueShareCodes(ng.clientId());
         String zoe = code(ng, id(ng, "Zoe Ng"));
 

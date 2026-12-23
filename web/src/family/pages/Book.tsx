@@ -65,12 +65,12 @@ const dDow = (date: string) => `${DAYS[dayOfWeek(date)]}, ${shortDate(date)}`;
 export function Book({ family, api, route, onError }: {
   family: Family; api: FamilyApi; route: string; onError: (error: unknown) => void;
 }) {
-  const kids = bookableSkaters(family);
-  const [sid, setSid] = useState(kids[0]?.studentId ?? '');
-  const kid = kids.find((skater) => skater.studentId === sid) ?? kids[0];
+  const skaters = bookableSkaters(family);
+  const [sid, setSid] = useState(skaters[0]?.studentId ?? '');
+  const skater = skaters.find((skater) => skater.studentId === sid) ?? skaters[0];
   const [chosenCoach, setChosenCoach] = useState<string | null>(null);
-  const coachId = activeCoaches(kid).some((coach) => coach.coachId === chosenCoach)
-    ? chosenCoach! : activeCoaches(kid)[0]?.coachId ?? '';
+  const coachId = activeCoaches(skater).some((coach) => coach.coachId === chosenCoach)
+    ? chosenCoach! : activeCoaches(skater)[0]?.coachId ?? '';
   const [picks, setPicks] = useState<Pick[]>([]);
   const [pages, setPages] = useState<Record<string, BookingPage>>({});
   const [loadError, setLoadError] = useState('');
@@ -85,25 +85,25 @@ export function Book({ family, api, route, onError }: {
   const [share, setShare] = useState('');
   const [shareAnswer, setShareAnswer] = useState<ShareAnswer>({ ready: true, code: null });
   const bookRoute = parseBookRoute(route);
-  const pageKey = `${coachId}|${kid?.studentId ?? ''}`;
+  const pageKey = `${coachId}|${skater?.studentId ?? ''}`;
   const page = pages[pageKey];
 
   useEffect(() => {
-    if (!kid || !coachId) return;
+    if (!skater || !coachId) return;
     let live = true;
     setLoadError('');
-    api.bookingPage(coachId, kid.studentId)
-      .then((loaded) => { if (live) setPages((all) => ({ ...all, [`${coachId}|${kid.studentId}`]: loaded })); })
+    api.bookingPage(coachId, skater.studentId)
+      .then((loaded) => { if (live) setPages((all) => ({ ...all, [`${coachId}|${skater.studentId}`]: loaded })); })
       .catch((error: unknown) => {
         if (!live) return;
         if (error instanceof ApiError && error.status === 401) onError(error);
         else setLoadError(error instanceof Error ? error.message : 'Something went wrong. Try again.');
       });
     return () => { live = false; };
-  }, [api, coachId, kid, reload, onError]);
+  }, [api, coachId, skater, reload, onError]);
 
   // A refresh forgets the result, so the lessons themselves are shown instead. Replaced, so Back doesn't return here.
-  const resultForgotten = bookRoute.view === 'result' && !result && !!kid && !family.waiting;
+  const resultForgotten = bookRoute.view === 'result' && !result && !!skater && !family.waiting;
   useEffect(() => { if (resultForgotten) window.location.replace('#/bookings'); }, [resultForgotten]);
 
   const toggle = useCallback((time: TimeDto) => {
@@ -147,19 +147,19 @@ export function Book({ family, api, route, onError }: {
   };
 
   const book = async () => {
-    if (!kid || !picks.length || !shareAnswer.ready) return;
+    if (!skater || !picks.length || !shareAnswer.ready) return;
     setSending(true);
     try {
       const sections: Section[] = [];
       // The code goes with the coach of the first pick that can be shared (design: bkShareCoach).
       const shareCoach = picks.find((pick) => pick.shareable)?.coachId;
       for (const group of byCoach(picks)) {
-        sections.push(await send({ coachId: group.coachId, studentId: kid.studentId, idempotencyKey: newKey(),
+        sections.push(await send({ coachId: group.coachId, studentId: skater.studentId, idempotencyKey: newKey(),
           picks: group.picks.map((pick) => ({ date: pick.date, startTime: pick.startTime })),
           ...(repeat.on ? { repeat: true, everyWeeks: repeat.every, until: repeat.until } : {}),
           ...(shareAnswer.code && group.coachId === shareCoach ? { shareCode: shareAnswer.code } : {}) }, group.coachFirstName));
       }
-      setResult({ studentId: kid.studentId, studentName: kid.name, sections });
+      setResult({ studentId: skater.studentId, studentName: skater.name, sections });
       setDropped([]);
       void askDropped(sections);
       setPicks([]);
@@ -194,7 +194,7 @@ export function Book({ family, api, route, onError }: {
     }
   };
 
-  if (family.waiting || !kid) return <PendingGate family={family} />;
+  if (family.waiting || !skater) return <PendingGate family={family} />;
 
   if (bookRoute.view === 'result') {
     return result
@@ -206,8 +206,8 @@ export function Book({ family, api, route, onError }: {
   }
 
   const pickers = (
-    <Pickers kids={kids} kid={kid} coachId={coachId} picks={picks}
-      onKid={(id) => { if (id !== kid.studentId) { setSid(id); setChosenCoach(null); setPicks([]); } }}
+    <Pickers skaters={skaters} skater={skater} coachId={coachId} picks={picks}
+      onSkater={(id) => { if (id !== skater.studentId) { setSid(id); setChosenCoach(null); setPicks([]); } }}
       onCoach={setChosenCoach} />
   );
   const otherPicks = byCoach(picks).filter((group) => group.coachId !== coachId);
@@ -234,19 +234,19 @@ export function Book({ family, api, route, onError }: {
     <PicksPanel picks={picks} held={held} onRemove={remove} onContinue={() => setConfirming(true)} />
   );
   const body = bookRoute.view === 'month'
-    ? <MonthPage page={page} kid={kid} month={month && windowMonths(page.windowFirst, page.windowLast).includes(month) ? month : null}
-        onMonth={setMonth} pickers={pickers} kept={kept} multiCoach={activeCoaches(kid).length > 1} />
-    : <DayPage page={page} kid={kid} coachId={coachId} picks={picks} held={held} date={bookRoute.date!}
+    ? <MonthPage page={page} skater={skater} month={month && windowMonths(page.windowFirst, page.windowLast).includes(month) ? month : null}
+        onMonth={setMonth} pickers={pickers} kept={kept} multiCoach={activeCoaches(skater).length > 1} />
+    : <DayPage page={page} skater={skater} coachId={coachId} picks={picks} held={held} date={bookRoute.date!}
         pickers={pickers} kept={kept} panel={panel} onToggle={toggle} />;
   return (
     <>
       {body}
-      {confirming && <ConfirmDialog kid={kid} picks={picks} held={held} repeat={repeat} onRepeat={setRepeat} sending={sending} windowLast={page.windowLast} onBack={() => setConfirming(false)} onBook={book}
+      {confirming && <ConfirmDialog skater={skater} picks={picks} held={held} repeat={repeat} onRepeat={setRepeat} sending={sending} windowLast={page.windowLast} onBack={() => setConfirming(false)} onBook={book}
         shareBox={picks.some((pick) => pick.shareable) ? (() => {
           const can = picks.filter((pick) => pick.shareable), first = can[0]!;
           const only = can.length < picks.length ? ` Only ${can.map((pick) => `${DAYS[dayOfWeek(pick.date)]} ${formatTime(pick.startTime)}`).join(' and ')} can be shared.` : '';
           return <ShareBox api={api} coachId={first.coachId} coachFirstName={first.coachFirstName} priceMinor={first.priceMinor} currency={page.times[0]?.currency ?? null}
-            kid={kid} family={family} repeat={repeat.on} onlyNote={only} value={share} onChange={setShare} onAnswer={setShareAnswer} />;
+            skater={skater} family={family} repeat={repeat.on} onlyNote={only} value={share} onChange={setShare} onAnswer={setShareAnswer} />;
         })() : null}
         shareReady={!picks.some((pick) => pick.shareable) || shareAnswer.ready} />}
     </>
@@ -280,21 +280,21 @@ function PendingGate({ family }: { family: Family }) {
 }
 
 /** Booking for, and the Coach dropdown when the skater has more than one coach. */
-function Pickers({ kids, kid, coachId, picks, onKid, onCoach }: {
-  kids: Skater[]; kid: Skater; coachId: string; picks: Pick[]; onKid: (id: string) => void; onCoach: (id: string) => void;
+function Pickers({ skaters, skater, coachId, picks, onSkater, onCoach }: {
+  skaters: Skater[]; skater: Skater; coachId: string; picks: Pick[]; onSkater: (id: string) => void; onCoach: (id: string) => void;
 }) {
   const id = useId();
   return (
     <div className="bk-pickers">
-      {kids.length < 2
-        ? <div className="picker"><span className="picker__label">Booking for</span><span className="picker__val"><Avatar name={kid.name} size="sm" />{kid.name}</span></div>
+      {skaters.length < 2
+        ? <div className="picker"><span className="picker__label">Booking for</span><span className="picker__val"><Avatar name={skater.name} size="sm" />{skater.name}</span></div>
         : <div className="picker"><span className="picker__label">Booking for</span>
-            <Seg label="Booking for" options={kids.map((skater) => firstName(skater.name))} selected={kids.indexOf(kid)} onSelect={(index) => onKid(kids[index]!.studentId)} /></div>}
-      {kid.coaches.length > 1 && (
+            <Seg label="Booking for" options={skaters.map((skater) => firstName(skater.name))} selected={skaters.indexOf(skater)} onSelect={(index) => onSkater(skaters[index]!.studentId)} /></div>}
+      {skater.coaches.length > 1 && (
         <div className="picker">
           <label className="picker__label" htmlFor={id}>Coach</label>
           <select id={id} className="ctl bk-coachsel" value={coachId} onChange={(event) => onCoach(event.target.value)}>
-            {kid.coaches.map((coach) => {
+            {skater.coaches.map((coach) => {
               const ok = coach.status === 'ACTIVE' && !!coach.coachId;
               const count = picks.filter((pick) => pick.coachId === coach.coachId).length;
               return (
@@ -321,8 +321,8 @@ function NoticeHelp({ page }: { page: BookingPage }) {
 
 // ------------------------------------------------------------ 1 · Pick a day
 
-function MonthPage({ page, kid, month, onMonth, pickers, kept, multiCoach }: {
-  page: BookingPage; kid: Skater; month: string | null; onMonth: (ym: string) => void; pickers: ReactNode;
+function MonthPage({ page, skater, month, onMonth, pickers, kept, multiCoach }: {
+  page: BookingPage; skater: Skater; month: string | null; onMonth: (ym: string) => void; pickers: ReactNode;
   kept: ReactNode; multiCoach: boolean;
 }) {
   const months = windowMonths(page.windowFirst, page.windowLast);
@@ -365,10 +365,10 @@ function MonthPage({ page, kid, month, onMonth, pickers, kept, multiCoach }: {
     );
   }
 
-  const kf = firstName(kid.name);
+  const kf = firstName(skater.name);
   const cell = (date: string) => {
     const openCount = inWindow(date, page.windowFirst, page.windowLast) ? openOn(page, date).length : 0;
-    const mine = page.familyLessons.some((lesson) => lesson.date === date && lesson.studentId === kid.studentId);
+    const mine = page.familyLessons.some((lesson) => lesson.date === date && lesson.studentId === skater.studentId);
     const today = date === page.today ? ' bk-today' : '';
     // Only a tick in the square: the legend says what it means (owner, 2026-11-11).
     const head = (
@@ -421,8 +421,8 @@ function MonthPage({ page, kid, month, onMonth, pickers, kept, multiCoach }: {
 
 // ------------------------------------------------------- 2 · Pick your times
 
-function DayPage({ page, kid, coachId, picks, held, date, pickers, kept, panel, onToggle }: {
-  page: BookingPage; kid: Skater; coachId: string; picks: Pick[]; held: Held[]; date: string; pickers: ReactNode;
+function DayPage({ page, skater, coachId, picks, held, date, pickers, kept, panel, onToggle }: {
+  page: BookingPage; skater: Skater; coachId: string; picks: Pick[]; held: Held[]; date: string; pickers: ReactNode;
   kept: ReactNode; panel: ReactNode; onToggle: (time: TimeDto) => void;
 }) {
   const { windowFirst: first, windowLast: last } = page;
@@ -515,7 +515,7 @@ function DayPage({ page, kid, coachId, picks, held, date, pickers, kept, panel, 
         <Card title={`Coach ${page.coachFirstName}’s open times`}
           sub={`Tap an open time to add it. Tap it again to remove it. Times are in Coach ${page.coachFirstName}’s time zone, ${timezoneLabel(page.coachTimezone)}.`}>{body}</Card>
         <div className="stack sticky">
-          <Card title="Your picks" sub={`For ${kid.name}`}>{panel}</Card>
+          <Card title="Your picks" sub={`For ${skater.name}`}>{panel}</Card>
           <NoticeHelp page={page} />
         </div>
       </div>
@@ -559,14 +559,14 @@ function PicksPanel({ picks, held, onRemove, onContinue }: { picks: Pick[]; held
 
 // ------------------------------------------------------------ 3 · Confirm
 
-function ConfirmDialog({ kid, picks, held, repeat, onRepeat, sending, windowLast, onBack, onBook, shareBox = null, shareReady = true }: {
-  kid: Skater; picks: Pick[]; held: Held[]; repeat: Repeat; onRepeat: (updated: Repeat) => void; sending: boolean; windowLast: string; onBack: () => void; onBook: () => void;
+function ConfirmDialog({ skater, picks, held, repeat, onRepeat, sending, windowLast, onBack, onBook, shareBox = null, shareReady = true }: {
+  skater: Skater; picks: Pick[]; held: Held[]; repeat: Repeat; onRepeat: (updated: Repeat) => void; sending: boolean; windowLast: string; onBack: () => void; onBook: () => void;
   /** The share box, on picks that can be shared (Batch 11); Book stays off until {@code shareReady}. */
   shareBox?: ReactNode; shareReady?: boolean;
 }) {
   const titleId = useId();
-  const groups = byCoach(picks), multi = groups.length > 1, kf = firstName(kid.name);
-  const fullName = (cid: string) => { const coach = kid.coaches.find((link) => link.coachId === cid); return coach ? `${coach.firstName} ${coach.lastName}` : ''; };
+  const groups = byCoach(picks), multi = groups.length > 1, kf = firstName(skater.name);
+  const fullName = (cid: string) => { const coach = skater.coaches.find((link) => link.coachId === cid); return coach ? `${coach.firstName} ${coach.lastName}` : ''; };
   const total = (ps: Pick[]) => formatMoney(ps.reduce((sum, pick) => sum + pick.priceMinor, 0));
   const err = untilError(picks, repeat);
   const occ = err ? [] : occurrences(picks, repeat);
@@ -783,7 +783,7 @@ function ResultPage({ result, sending, onRetry, onPickAnother, api, dropped, onS
         <div><h1 className="h1">{title}</h1>{sub && <p className="lede">{sub}</p>}</div>
       </div>
       {result.sections.filter((coachSection) => coachSection.result?.shared).map((coachSection) => (
-        <ShareResult key={`share-${coachSection.coachId}`} shared={coachSection.result!.shared!} kidName={result.studentName} coachFirstName={coachSection.coachFirstName} />
+        <ShareResult key={`share-${coachSection.coachId}`} shared={coachSection.result!.shared!} skaterName={result.studentName} coachFirstName={coachSection.coachFirstName} />
       ))}
       {perCoach || failed.length ? result.sections.map(section) : <>{pickCards(items)}{skippedCard(skipped)}</>}
       {mine.length > 0 && (

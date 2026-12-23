@@ -100,7 +100,7 @@ class CalendarServiceTest {
         new ScheduleChangeService(repo, support.coaches, clock).apply(dana);
         ClientContext park = FamilyTestSupport.newFamily();
         support.registration.register(park, "sarah@example.com",
-                FamilyTestSupport.guardian(List.of("7K2Q-M9XT"), FamilyTestSupport.kid("Ava Park", "7K2Q-M9XT")));
+                FamilyTestSupport.guardian(List.of("7K2Q-M9XT"), FamilyTestSupport.skater("Ava Park", "7K2Q-M9XT")));
         support.studentRepo.list(dana)
                 .forEach(student -> support.links.approved(support.studentRepo.approve(dana, student.studentId())));
         String ava = support.familyService.view(park).skaters().get(0).studentId();

@@ -27,7 +27,7 @@ class FamilyServiceTest {
         dana = t.coach("Dana", "7K2Q-M9XT");
         family = FamilyTestSupport.newFamily();
         t.registration.register(family, "sarah@example.com",
-                FamilyTestSupport.guardian(List.of("7K2Q-M9XT"), FamilyTestSupport.kid("Jack Park", "7K2Q-M9XT"), FamilyTestSupport.kid("Ava Park", "7K2Q-M9XT")));
+                FamilyTestSupport.guardian(List.of("7K2Q-M9XT"), FamilyTestSupport.skater("Jack Park", "7K2Q-M9XT"), FamilyTestSupport.skater("Ava Park", "7K2Q-M9XT")));
     }
 
     private void approve(String name) {

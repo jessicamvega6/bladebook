@@ -90,9 +90,9 @@ class ScheduleChangeBookedTest {
         change.apply(dana);
 
         park = FamilyTestSupport.newFamily();
-        t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE), FamilyTestSupport.kid("Ava Park", DANA_CODE)));
+        t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE), FamilyTestSupport.skater("Ava Park", DANA_CODE)));
         rossi = FamilyTestSupport.newFamily();
-        t.registration.register(rossi, "gina@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE), FamilyTestSupport.kid("Mia Rossi", DANA_CODE)));
+        t.registration.register(rossi, "gina@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE), FamilyTestSupport.skater("Mia Rossi", DANA_CODE)));
         t.studentRepo.list(dana).forEach(student -> t.links.approved(t.studentRepo.approve(dana, student.studentId())));
         ava = t.familyService.view(park).skaters().get(0).studentId();
         mia = t.familyService.view(rossi).skaters().get(0).studentId();

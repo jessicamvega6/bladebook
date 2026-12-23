@@ -106,9 +106,9 @@ class RepeatedSaveTest {
         ClientContext chen = FamilyTestSupport.newFamily();
         park = FamilyTestSupport.newFamily();
         asRequest(() -> support.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA),
-                FamilyTestSupport.kid("Ava Park", DANA))));
+                FamilyTestSupport.skater("Ava Park", DANA))));
         asRequest(() -> support.registration.register(chen, "grace@example.com", FamilyTestSupport.guardian(List.of(DANA),
-                FamilyTestSupport.kid("Mia Chen", DANA))));
+                FamilyTestSupport.skater("Mia Chen", DANA))));
         deliver();
         asRequest(() -> support.studentRepo.list(dana).forEach(student -> support.studentRepo.approve(dana, student.studentId())));
         deliver();

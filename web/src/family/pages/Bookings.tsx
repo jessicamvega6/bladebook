@@ -75,7 +75,7 @@ export function Bookings({ family, api, onError }: { family: Family; api: Family
   const load = useCallback(() => api.myBookings().then(setData).catch(onError), [api, onError]);
   useEffect(() => { void load(); }, [load]);
 
-  const kids = family.skaters.filter((kid) => kid.coaches.some((kidCoach) => kidCoach.status === 'ACTIVE'));
+  const skaters = family.skaters.filter((skater) => skater.coaches.some((skaterCoach) => skaterCoach.status === 'ACTIVE'));
   const approvedCoaches = family.coaches.filter((familyCoach) => familyCoach.status === 'ACTIVE');
   const multiCoach = approvedCoaches.length > 1;
   const head = (
@@ -98,7 +98,7 @@ export function Bookings({ family, api, onError }: { family: Family; api: Family
   const up = all ? upAll : upAll.slice(0, SHOWN);
   const recent = data.recent.filter(pass);
   const series = (data.series ?? []).filter((oneSeries) => (who === 'all' || oneSeries.studentId === who) && (coachOn === 'all' || oneSeries.coachId === coachOn));
-  const whoName = who === 'all' ? '' : firstName(kids.find((kid) => kid.studentId === who)?.name ?? '');
+  const whoName = who === 'all' ? '' : firstName(skaters.find((skater) => skater.studentId === who)?.name ?? '');
   const coachName = coachOn === 'all' ? '' : withLessons.find((familyCoach) => familyCoach.coachId === coachOn)?.firstName ?? '';
   const coachTag = (lesson: MyLesson) => (multiCoach ? ` · Coach ${lesson.coachFirstName}` : '');
 
@@ -128,12 +128,12 @@ export function Bookings({ family, api, onError }: { family: Family; api: Family
     }
   };
 
-  const filters = (kids.length > 1 || withLessons.length > 1) && (
+  const filters = (skaters.length > 1 || withLessons.length > 1) && (
     <div className="bk-filter">
-      {kids.length > 1 && (
-        <Seg label="Skater" options={['Everyone', ...kids.map((kid) => firstName(kid.name))]}
-          selected={who === 'all' ? 0 : kids.findIndex((kid) => kid.studentId === who) + 1}
-          onSelect={(index) => { setWho(index === 0 ? 'all' : kids[index - 1]!.studentId); setAll(false); }} />
+      {skaters.length > 1 && (
+        <Seg label="Skater" options={['Everyone', ...skaters.map((skater) => firstName(skater.name))]}
+          selected={who === 'all' ? 0 : skaters.findIndex((skater) => skater.studentId === who) + 1}
+          onSelect={(index) => { setWho(index === 0 ? 'all' : skaters[index - 1]!.studentId); setAll(false); }} />
       )}
       {withLessons.length > 1 && (
         <div className="picker"><label className="picker__label" htmlFor="bk-filter-coach">Coach</label>
@@ -264,8 +264,8 @@ function FreedPlaceDialog({ l, api, family, onClose, onDone, onError }: {
   const [answer, setAnswer] = useState<ShareAnswer>({ ready: true, code: null });
   const [sending, setSending] = useState(false);
   const [failed, setFailed] = useState('');
-  const kid = family.skaters.find((skater) => skater.studentId === l.studentId);
-  if (!kid) return null;
+  const skater = family.skaters.find((skater) => skater.studentId === l.studentId);
+  if (!skater) return null;
   const kf = firstName(l.studentName);
   const send = async () => {
     if (!answer.code) return;
@@ -286,7 +286,7 @@ function FreedPlaceDialog({ l, api, family, onClose, onDone, onError }: {
       <h2 className="h2" id={titleId}>Share {kf}’s lesson on {dDow(l.date)} at {formatTime(l.startTime)}</h2>
       <p className="fine">This lesson only. Until the other skater joins, {kf} pays the full price.</p>
       <ShareBox api={api} coachId={l.coachId} coachFirstName={l.coachFirstName} priceMinor={l.share?.fullPriceMinor ?? l.priceMinor ?? 0}
-        currency={l.currency} kid={kid} family={family} repeat={false} onlyNote="" value={code} onChange={setCode} onAnswer={setAnswer} />
+        currency={l.currency} skater={skater} family={family} repeat={false} onlyNote="" value={code} onChange={setCode} onAnswer={setAnswer} />
       {failed && <Banner tone="danger">{failed}</Banner>}
       <div className="dialog__actions">
         <Button variant="secondary" onClick={onClose}>Back</Button>
