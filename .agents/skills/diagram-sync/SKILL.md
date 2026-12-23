@@ -102,8 +102,8 @@ the stale element quoted, why it's stale, and the source that proves it (file:li
 ### 3. Render check (do this yourself)
 
 - Run `python3 design/render-diagrams.py` into the scratchpad, not over D5: copy the script to
-  the scratchpad and change `OUT` there, or otherwise send its output somewhere other than
-  `design/`. Note any block that fails to parse.
+  the scratchpad and change `OUT_DIR` and `DIAG_DIR` there, or otherwise send its output
+  somewhere other than `design/`. Note any block that fails to parse.
 - Check every Mermaid block (D1–D4 and any new finds) for syntax errors. Where Mermaid's command
   line tool (`npx -y @mermaid-js/mermaid-cli`) is available, render each block to SVG in the
   scratchpad. Otherwise, render them in a browser.
@@ -111,7 +111,8 @@ the stale element quoted, why it's stale, and the source that proves it (file:li
   clipped labels, arrows crossing into unreadable tangles, text too small to read, a diagram so
   wide it's unusable on a phone. For D6, also check that every `refs` id exists in `Q` (a missing
   one breaks the page).
-- Mark whether D5 is stale: it's stale if any D1–D3 block differs from what D5 contains.
+- Mark whether D5 is stale: it's stale if any D1–D3 block differs from its `.mmd` file, or a
+  block has no file (the scratchpad run lists the changed and new files).
 
 ### 4. Verify before reporting
 
@@ -161,7 +162,7 @@ Review page: <artifact link>
 ### Rebuild and publish (happen only if you approve them)
 9. Rebuild `design/architecture-diagrams/` (needed if any of D1–D3 is approved).
 10. Republish the C4 Map artifact.
-11. Publish / republish the Architecture Diagrams artifact.
+11. Republish the Architecture Diagrams artifact: `index.html` and the changed diagram files only.
 
 ### New diagrams found
 - `docs/...` — what it shows; check it and add it to the known set?
@@ -191,7 +192,10 @@ End with: *Look over the review page, then reply with the numbers to apply (e.g.
 - **C4 map**: edit the data objects, update the *Design status as of* line, then confirm every
   `refs` id still exists in `Q`.
 - **Rebuild D5** with `python3 design/render-diagrams.py` (only if approved), after the source
-  edits. Never hand-edit D5.
+  edits. Never hand-edit D5. Note the changed, new and removed files it prints; those are all
+  the publish needs. If the Mermaid version in `MERMAID_JS` changes, update `MERMAID_SRI` beside it
+  to that file's hash (cdnjs lists it at `https://api.cdnjs.com/libraries/mermaid/<version>?fields=sri`),
+  or the page's integrity check blocks Mermaid and no diagram draws.
 - **Publish** (only if approved): read the artifact first, then republish to its recorded URL
   with the Artifact tool's `url`. For a first publish of Architecture Diagrams, publish fresh and
   report the new URL so it can be recorded.
