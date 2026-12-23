@@ -67,7 +67,7 @@ edit anything.
 - **Counts that drift**: Lambda functions, MVP features, item types. Compare across ADR-MASTER §2,
   `architecture.md` and the glossary.
 - **Diagrams are not checked here.** `/diagram-sync` owns every diagram (the Mermaid blocks in
-  `architecture.md`, `design/architecture-diagrams.html`, `design/c4-map.html`). If the changes in scope touch anything a diagram shows,
+  `architecture.md`, `design/architecture-diagrams/`, `design/c4-map.html`). If the changes in scope touch anything a diagram shows,
   say so in one line in the report and recommend running `/diagram-sync`.
 
 **Agent C — tracking and feature notes**
@@ -143,7 +143,7 @@ Then end with: *Reply with the numbers to apply (e.g. "apply 1–4, 7"), or "all
     change notes.
 - If applying an item reveals something new, don't fix it — add it to the closing report as a
   new proposed item.
-- Don't edit diagrams, regenerate `design/architecture-diagrams.html`, or republish the C4 map;
+- Don't edit diagrams, regenerate `design/architecture-diagrams/`, or republish the C4 map;
   that's `/diagram-sync`'s job.
 - **Never commit.**
 

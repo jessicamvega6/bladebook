@@ -177,7 +177,7 @@ They are `consumer-booking-confirmation`, `consumer-payment-reminder`, `consumer
 - **`sched-deadline-sweep`** runs **every hour** and acts on invitation deadlines (§6.10).
 - **`sched-lesson-roller`** runs **nightly** and keeps lesson times stored about 15 months ahead.
 - **`consumer-family-sync`** also updates, on a skater's name change, `studentName` on their upcoming seats, found per coach by querying that coach's upcoming `SEAT#` items and keeping the skater's (no index across families); `consumer-invite` then refreshes `partnerName` on the seats sharing a lesson with them.
-- **`sched-lesson-roller`, `sched-deadline-sweep` and `sched-late-payment` have no dead-letter queues.** They are scheduled functions, not event consumers, and each is safe to run twice. Their completion metrics drive missed-run alarms instead.
+- **`consumer-ttl-archiver`, `sched-lesson-roller` (with its year close), `sched-deadline-sweep` and `sched-late-payment` have no dead-letter queues.** Each is safe to run twice. The roller's, sweep's and late-payment run's completion metrics drive missed-run alarms; the year close's shows on the dashboard only; the archiver relies on the stream-age alarm.
 
 ```mermaid
 flowchart LR
@@ -765,7 +765,7 @@ reserved, which is why each carries a prefix.
 
 | Entity | PK | SK | Notable attributes |
 |---|---|---|---|
-| Coach profile | `COACH#<coachId>` | `PROFILE` | firstName, lastName, loginEmail, **businessEmail** (Reply-To; defaults to loginEmail), phone, displayPhoneToClients, **displayEmailToClients**, **coachTimezone** (an Internet Assigned Numbers Authority (IANA) time zone name, required), currency (USD\|CAD, default USD), **requiredNoticeHours** (default 24 and never below it, raisable from Phase 2), **smsCancellationAlerts** (default false), **latePaymentFeeOn / latePaymentFeeMinor / latePaymentFeeDays**, **bookingBlockOn / bookingBlockDays / bookingBlockAcknowledgedAt** (a switched-off setting stores no amount or days; both on means equal days; the block can't be switched on without the coach's acknowledgement, stamped by `api-coach`), coachCode, profilePhotoKey, paymentInstructions, cashapp/venmo/paypal handles, **acceptsCash / acceptsCashapp / acceptsVenmo / acceptsPaypal** (one switch per payment type), **morningEmailSentOn** (the date the coach's morning email went out; retry guard), themeId *(Phase 2)* |
+| Coach profile | `COACH#<coachId>` | `PROFILE` | firstName, lastName, loginEmail, **businessEmail** (Reply-To; defaults to loginEmail), pendingBusinessEmails, confirmedBusinessEmails, businessEmailsVersion, phone, displayPhoneToClients, **displayEmailToClients**, **coachTimezone** (an Internet Assigned Numbers Authority (IANA) time zone name, required), currency (USD\|CAD, default USD), **requiredNoticeHours** (default 24 and never below it, raisable from Phase 2), **smsCancellationAlerts** (default false), **latePaymentFeeOn / latePaymentFeeMinor / latePaymentFeeDays**, **bookingBlockOn / bookingBlockDays / bookingBlockAcknowledgedAt** (a switched-off setting stores no amount or days; both on means equal days; the block can't be switched on without the coach's acknowledgement, stamped by `api-coach`), coachCode, profilePhotoKey, paymentInstructions, cashapp/venmo/paypal handles, **acceptsCash / acceptsCashapp / acceptsVenmo / acceptsPaypal** (one switch per payment type), **morningEmailSentOn** (the date the coach's morning email went out; retry guard), themeId *(Phase 2)* |
 | Default schedule | `COACH#<coachId>` | `SCHEDULE#DEFAULT` | `scheduleName` (optional), `days` — weekday → ordered blocks, **scheduleVersion** (goes up on every save, default or temporary; each lesson time records the version that made it) |
 | Temp schedule header | `COACH#<coachId>` | `SCHEDULE#TEMP#<tempId>` | `scheduleName` (optional), `startDate`, `endDate` |
 | Date override | `COACH#<coachId>` | `SCHEDULE#DATE#<yyyy-mm-dd>` | `tempId`, `blocks` — empty list means no lessons that day |
@@ -1856,8 +1856,8 @@ is a system function, so its writes are no family's.
 - **An expiry moves the seat to `SEATEND#`** with `seatOutcome = EXPIRED` and
   `endedBy = SWEEP`. `consumer-invite` sends the *expired* email — the ordinary "no longer
   available".
-- **The sweep is one of three functions whose execution role can delete in any coach's
-  partition** (with `consumer-schedule-change` and `consumer-student-link`).
+- **The sweep is one of two functions whose execution role can delete in any coach's
+  partition** (with `consumer-schedule-change`; `consumer-student-link` deletes only in `CLIENT#` partitions).
   `consumer-invite` only copies (§7).
 - **Screens work out *expired* from the time itself**, so families
   never see a stale state between runs.
@@ -2205,11 +2205,11 @@ Scheduler invokes each function directly, and each schedule is named after its f
   post-confirmation trigger adds `Coach` to an account confirmed through the coach app client
   and `Client` to one confirmed through the family app client, so the first signed-in request,
   the coach's profile or the family's registration, already carries its group. The same function
-  is also Cognito's post-authentication trigger (not built), for one account in both groups: on a
+  is also Cognito's post-authentication trigger, for one account in both groups: on a
   sign-in that asks for it, it adds the group for the website signed in on, so a coach can add the
   family side and a family the coach side; told apart by `triggerSource`.
 
-**Adding the other side (one account in both groups; not built)**
+**Adding the other side (one account in both groups)**
 
 ```mermaid
 sequenceDiagram
@@ -2241,8 +2241,8 @@ sequenceDiagram
     Note over W,API: The trigger runs on every sign-in: a failure or a run past 5 seconds<br/>blocks that sign-in, and its errors page the owner.<br/>Asked on the coach website's own sign-in only, not the rinkside page.
 ```
 
-- **Cognito sends one code email**. Sign-up, forgot password and a
-  changed email all get the user pool's built-in verification message. Production's user pool sends
+- **Cognito sends one code email**. Sign-up and forgot password
+  get the user pool's built-in verification message. Production's user pool sends
   it through SES; dev's uses Cognito's own email sender, because dev's SES stays in the sandbox. There is
   no custom message trigger, so the email names no coach or family and states no expiry
   (`design/harbor/email/cognito/cognito-code.html`).
@@ -2374,9 +2374,9 @@ sequenceDiagram
     family's cancel ends an invited seat still `INVITED` as `WITHDRAWN` in the same
     transaction; once accepted, the seat is `BOOKED` and the cancel is an ordinary leave.
    An invitation still unanswered at the lesson's start is ended by the hourly
-    sweep. The sweep's writes are a system function's, and it is **one of three
+    sweep. The sweep's writes are a system function's, and it is **one of two
     functions whose execution role can delete in any coach's partition** (with
-    `consumer-schedule-change` and `consumer-student-link`).
+    `consumer-schedule-change`; `consumer-student-link` deletes only in `CLIENT#` partitions).
 - **A family's read of its own lesson time** may include `priceMinor`, `shareCount` and
   `joinOrder`, which they need to work out their share — **never `pendingLeave`**; the
   keep-or-cancel question is read from their own seat's `choiceAnswerBy`.
@@ -2489,7 +2489,7 @@ sequenceDiagram
 ```
 
 ### Least privilege
-- **One IAM role per Lambda**, granted only the specific actions it needs (e.g. the end-of-day report λ, Phase 2, gets `dynamodb:Query` on GSI2, `dynamodb:GetItem` for student names and the coach profile, `ses:SendEmail` and `s3:PutObject` scoped to the reports bucket/prefix — nothing else). The full per-function table is in **ADR-MASTER §2** (Execution roles). Only the scheduled jobs that need it hold GSI2 (day-of reminder and drift check; the end-of-day report too from Phase 2), an index that crosses tenants. GSI4 crosses tenants too: `sched-deadline-sweep` reads it every hour. So does GSI3 for `sched-late-payment`, which scans it nightly and may update only the fee attributes on `SEAT#` and `CANCELLED#` items and the `bookingBlock…` attributes on `STUDENT#` items, limited by `dynamodb:Attributes`. The end-of-day report (Phase 2) only reads the table; it writes nothing. `consumer-invite` writes across coaches, but only copies: reads, plus `UpdateItem` limited by the `dynamodb:Attributes` condition to the key fields and `partnerName`, `partnerStatus`, `invitedClientId`, `GSI1PK`, `GSI1SK` and `choiceAnswerBy`; no `PutItem` or `DeleteItem`. `sched-deadline-sweep` is one of three functions whose execution role can delete in any coach's partition (with `consumer-schedule-change` and `consumer-student-link`). `sched-deadline-sweep` holds no `ses:SendEmail`: it sends no email. Only `sched-deadline-sweep` can read GSI4; the roles of `sched-lesson-roller` and `sched-deadline-sweep` are in `infra/lib/jobs.ts` (ADR-MASTER §2).
+- **One IAM role per Lambda**, granted only the specific actions it needs (e.g. the end-of-day report λ, Phase 2, gets `dynamodb:Query` on GSI2, `dynamodb:GetItem` for student names and the coach profile, `ses:SendEmail` and `s3:PutObject` scoped to the reports bucket/prefix — nothing else). The full per-function table is in **ADR-MASTER §2** (Execution roles). Only the scheduled jobs that need it hold GSI2 (day-of reminder and drift check; the end-of-day report too from Phase 2), an index that crosses tenants. GSI4 crosses tenants too: `sched-deadline-sweep` reads it every hour. So does GSI3 for `sched-late-payment`, which scans it nightly and may update only the fee attributes on `SEAT#` and `CANCELLED#` items and the `bookingBlock…` attributes on `STUDENT#` items, limited by `dynamodb:Attributes`. The end-of-day report (Phase 2) only reads the table; it writes nothing. `consumer-invite` writes across coaches, but only copies: reads, plus `UpdateItem` limited by the `dynamodb:Attributes` condition to the key fields and `partnerName`, `partnerStatus`, `invitedClientId`, `GSI1PK`, `GSI1SK`, `choiceAnswerBy`, `freedPlace`, its email guards `inviteEmailSent`, `joinedEmailSent`, `joinedHostEmailSent` and `emailSent`, and `requestId`; no `PutItem` or `DeleteItem`. `sched-deadline-sweep` is one of two functions whose execution role can delete in any coach's partition (with `consumer-schedule-change`; `consumer-student-link` deletes only in `CLIENT#` partitions). `sched-deadline-sweep` holds no `ses:SendEmail`: it sends no email. Only `sched-deadline-sweep` can read GSI4; the roles of `sched-lesson-roller` and `sched-deadline-sweep` are in `infra/lib/jobs.ts` (ADR-MASTER §2).
 - No wildcard `dynamodb:*`, `ses:*`, or `s3:*`. `cdk-nag` fails the build on any.
 - **Production deploys come only from GitHub Actions, with no stored AWS keys**. Each account has its own least-privilege deploy role, reached through OpenID Connect (OIDC) by a trust rule locked to this repository and, for production, its `production` environment on `main`. Production takes only a tagged build from `main`, and every production deploy waits for the owner's approval; actions are pinned to commit hashes. Dev may also be built by hand with `build-dev`, signed in through IAM Identity Center.
 - **A limit worth knowing before relying on this:** in a single-table design, per-function
@@ -2746,7 +2746,8 @@ survives. Nothing linking a real identity to a test login is stored. Profile pho
 copied: every coach gets one shared placeholder.
 
 **A separate scanner then checks dev from the outside**, applying
-the same deny-by-default rule to the dev table and reports bucket. It runs as soon as
+the same deny-by-default rule to the dev table, the reports bucket and the archive bucket; any object in
+photo storage other than the placeholder is a finding. It runs as soon as
 every masked build finishes, before anyone signs in — not after a failed build,
 which leaves no dev table to check (no masked file is written, or the stack is torn down) —
 on demand, and **daily while dev exists** — the only trigger that catches data written
@@ -2823,7 +2824,7 @@ Because a coach's roster can mix both, the safe default is to treat a student as
 
 | Job | Trigger | What it does |
 |---|---|---|
-| Day-of reminders | EventBridge Scheduler, ~7:00am (coach timezone) | Query `DATE#today` on GSI2, notify each seat's client by email (SMS is Phase 2). Also emails each coach with lessons that day one list of them, at their login email, with the rinkside link first; no lessons, no email. |
+| Day-of reminders | EventBridge Scheduler, ~7:00am (coach timezone) | Query `DATE#today` on GSI2, email each family once per coach, listing their lessons that day (SMS is Phase 2). Also emails each coach with lessons that day one list of them, at their login email, with the rinkside link first; no lessons, no email. |
 | End-of-day report — *Phase 2* | EventBridge Scheduler, ~9:00pm | Query `DATE#today` on GSI2, split the seats into checked-in, no-show and pending (§6.4), archive to S3 (writes nothing to the table), email the coach. |
 | Unpaid-lesson reminder | EventBridge Scheduler, weekly (Monday morning) | Scan GSI3 for seats unpaid for more than 7 days, email each coach one list asking them to mark each paid or waived, and stamp `settleReminderSentOn` with that Monday so a re-run doesn't list it twice. A lesson is listed every Monday until it is settled. |
 | Drift check | EventBridge Scheduler, nightly | For every coach with lessons in the next 30 days (found through GSI2), check for unfinished change batches and for lesson times that don't match the current schedule. Writes nothing itself: a batch stuck over an hour goes to `consumer-schedule-change` to finish, paging only if that fails; pages for a lesson that should have been cancelled; dashboard for outstanding re-prices. |
@@ -2873,10 +2874,10 @@ means the day-of and payment reminders read the coach profile as well as the stu
 booking-paused email, sent when a family is blocked for an overdue balance, goes to `businessEmail` if set,
 else `loginEmail`.*
 
-**Reminders are per lesson**, never grouped: a client with two children who both have
-lessons on the same day receives two reminders.
+**Day-of reminders are one per family per coach per day**, listing each of that family's
+lessons with that coach.
 
-**Cancellations are the one exception** — one message per client per *batch*, listing
+**Cancellations are grouped too** — one message per client per *batch*, listing
 that client's cancelled lessons, because the triggering event is one decision that
 happened to touch several lessons rather than one lesson. When the
 **client** cancels **inside the coach's notice period** (`requiredNoticeHours`), the message
@@ -2898,7 +2899,7 @@ Phase 2.*
 | **Never interpolate user-authored free text** | `paymentInstructions` above all: unbounded, PII-adjacent, and half of it is worse than none because it looks complete |
 | **Budget and truncate variable fields deterministically** | A long student name must never push a message into a second segment |
 
-Every message opens **`<Coach name> via BladeBook:`** — the coach's name budgeted at 20
+Every text to a family opens **`<Coach name> via BladeBook:`**; texts to the coach open **`BladeBook:`**. The coach's name is budgeted at 20
 characters and transliterated to GSM-7. Worst-case lengths: day-of reminder
 **88**, payment reminder **115**, cancellation digest **105**. As a consequence, the coach's payment instructions are **email-only**.
 
@@ -2999,7 +3000,7 @@ delivery confirmation needs SES event destinations and is not in MVP.
   `AWAITING_COACH` seats, the warning and its 9pm timing, the banners, the late-confirmation
   rule, `INVITER_LEFT`, the coach's Accept joining seats, and their emails. Answer review gap
   G16 first, for example with rotatable share codes.
-- **Scheduled production canary** — whether to run the cancellation-path check on a schedule between releases, and where: a GitHub Actions schedule or CloudWatch Synthetics. MVP runs it after each deploy only.
+- **Scheduled post-deploy check** — whether to run the cancellation-path check on a schedule between releases, and where: a GitHub Actions schedule or CloudWatch Synthetics. MVP runs it after each deploy only.
 - **The end-of-day report** (§6.4): the 9 PM email to the
   coach listing the day's checked-in, no-show and not-recorded lessons, archived to S3, with its
   own function (`sched-daily-report`), IAM role and re-run rule. The coach analytics dashboard

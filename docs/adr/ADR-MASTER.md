@@ -162,14 +162,14 @@ what its single-item actions allow.
 | `consumer-schedule-change` | `GetItem`, `Query`, `PutItem`, `UpdateItem`, `DeleteItem`, `ConditionCheckItem` (a re-price checks the seats it was planned for in its transaction) | none | none |
 | `consumer-student-link` | `UpdateItem`, `DeleteItem` and `GetItem` on the family's link; `GetItem` on the coach profile and the family's profile (the decline email's address). Its link writes also mirror `bookingBlockedAt` (not built yet). | none | `ses:SendEmail` |
 | `consumer-family-sync` | `Query` on the family's partition; `UpdateItem` on it and the coaches' partitions; `PutItem` and `DeleteItem` on `SKATERCODE#` items only (issuing share codes) | none | none |
-| `consumer-invite` | Reads; `UpdateItem` limited by `dynamodb:Attributes` to the key fields, `partnerName`, `partnerStatus`, `invitedClientId`, `GSI1PK`, `GSI1SK`, `choiceAnswerBy`, and its own email guards `inviteEmailSent`, `joinedEmailSent`, `joinedHostEmailSent` and (on ended invitations) `emailSent`. **No `PutItem` or `DeleteItem.`** | **GSI1** (`Query`, the family's seats) | `ses:SendEmail` (SNS from Phase 2) |
+| `consumer-invite` | Reads; `UpdateItem` limited by `dynamodb:Attributes` to the key fields, `partnerName`, `partnerStatus`, `invitedClientId`, `GSI1PK`, `GSI1SK`, `choiceAnswerBy`, `freedPlace`, `requestId`, and its own email guards `inviteEmailSent`, `joinedEmailSent`, `joinedHostEmailSent` and (on ended invitations) `emailSent`. **No `PutItem` or `DeleteItem.`** | **GSI1** (`Query`, the family's seats) | `ses:SendEmail` (SNS from Phase 2) |
 | `consumer-ttl-archiver` | **None** — reads the stream only | none | `s3:PutObject`, `s3:PutObjectTagging` on the archive bucket |
 | `sched-day-reminder` | `Query` on GSI2; `GetItem` on the coach's and family's profiles; `UpdateItem` on the coach's partition (its guards) | **GSI2** | `ses:SendEmail` (SNS from Phase 2) |
 | `sched-unpaid-reminder` | `Scan` on GSI3; `GetItem`, `Query` and `UpdateItem` in the coach's partition (the `Query` lists a lesson's seats, for a shared lesson's split). Reads its threshold with `ssm:GetParameter` on that one parameter | **GSI3** (scanned) | `ses:SendEmail` |
 | `sched-drift-check` | `Query` on GSI2 and the table, `GetItem` — **read-only** | **GSI2** | `lambda:InvokeFunction` on `consumer-schedule-change` only (to finish a stuck batch). CloudWatch metrics, written as log lines (no permission needed): it pages through the alarms on them, like every other job |
 | `sched-lesson-roller` (with `sched-year-close`, its second rule) | `Scan` of the table limited by `dynamodb:Attributes` to `PK` and `SK` (with `Select = SPECIFIC_ATTRIBUTES`), to list the coaches; `GetItem`, `Query`, `PutItem` and `ConditionCheckItem` on the table (a lesson time is added only while the schedule it was planned from is unchanged, checked in the same transaction). **No `UpdateItem` or `DeleteItem`**: it only adds lesson times and saves `CLOSEDYEAR#` items, each under an `attribute_not_exists` condition. | none | CloudWatch metrics (its completion metric) |
 | `sched-late-payment` (not built yet) | `Scan` on GSI3; `GetItem` on the coach's `PROFILE`; `Query` on `STUDENT#` items by coach; `UpdateItem` on `SEAT#` and `CANCELLED#` items limited by `dynamodb:Attributes` to the late-payment fee attributes (§7), and on `STUDENT#` items limited to `bookingBlockedAt`, `bookingBlockEmailedAt`, and `bookingBlockAnswer` and `bookingBlockLiftedBy` (removed on a new block). | **GSI3** (scanned) | `ses:SendEmail` to coaches (the booking-paused email) |
-| `sched-deadline-sweep` | `Query` on GSI4 only; `GetItem`, `PutItem`, `UpdateItem` and `DeleteItem` on the table. **No `Query` or `Scan` of the table itself.** It deletes an expired invited seat and writes its `SEATEND#` (`EXPIRED`), and updates or clears the deadline; it writes no `CHANGEBATCH#` or `CANCELLED#` items. One of two functions whose execution role can delete in any coach's partition (with `consumer-schedule-change`; `consumer-student-link` deletes only in `CLIENT#` partitions). | **GSI4** (only this function) | none: it sends no email; its emails come from `consumer-invite` and `consumer-change-notifier` |
+| `sched-deadline-sweep` | `Query` on GSI4 only; `GetItem`, `PutItem`, `UpdateItem` and `DeleteItem` on the table. **No `Query` or `Scan` of the table itself.** It deletes an expired invited seat and writes its `SEATEND#` (`EXPIRED`), and clears the deadline; it writes no `CHANGEBATCH#` or `CANCELLED#` items. One of two functions whose execution role can delete in any coach's partition (with `consumer-schedule-change`; `consumer-student-link` deletes only in `CLIENT#` partitions). | **GSI4** (only this function) | none: it sends no email; its expired email comes from `consumer-invite` |
 | `auth-post-confirmation` | **None** | none | `cognito-idp:AdminAddUserToGroup` on this user pool only. Cognito calls it synchronously, so it has no dead-letter queue. Cognito confirms the account first, so a failure leaves it confirmed with no group, and the person can't retry. Its errors page the owner, who adds the group by hand (`docs/runbooks/stuck-account.md`). |
 
 **Each role is held by `dynamodb:LeadingKeys` to the partitions it touches** (`COACH#`, `CLIENT#`,
@@ -180,7 +180,7 @@ what its single-item actions allow.
 `ses:SendTemplatedEmail`, and that is the action granted: a role can send nothing but templates.
 
 Every function writes its own log group; those that read personal data also write the separate
-access-log group (§18), with `logs:CreateLogStream` and `logs:PutLogEvents` on that group only. Every event consumer has a dead-letter queue (§19). Key-management
+access-log group (§18), with `logs:CreateLogStream` and `logs:PutLogEvents` on that group only. Every event consumer but `consumer-ttl-archiver` has a dead-letter queue (§19). Key-management
 permissions follow the keys that encrypt the table and buckets.
 
 **Cross-tenant indexes (GSI2, GSI3 scan, GSI4) are held only by scheduled jobs.** No function a
@@ -224,7 +224,7 @@ ADR-016, ADR-017, ADR-020, ADR-022, ADR-025, ADR-026, ADR-029, ADR-031, ADR-033,
 | Date override | `COACH#<coachId>` | `SCHEDULE#DATE#<yyyy-mm-dd>` | `blocks`, `tempId` |
 | Schedule-change lease | `COACH#<coachId>` | `SCHEDULE#APPLYING` | `holder`, `leasedAt`, `rerun`: one run of the schedule change at a time (§9, "Execution"). Present only while a run holds it |
 | Coach's skater record | `COACH#<coachId>` | `STUDENT#<studentId>` | `clientId`, `studentStatus`, `studentName`, contact copies (`clientName`, `clientEmail`, `clientPhone`), `skatingOrg`, `registrationNumber`, and (not built yet) `bookingBlockedAt` (the family is blocked from booking with this coach; set on every skater in the family) and `bookingBlockAnswer` (the coach's *Keep* or *Cancel* answer), `bookingBlockEmailedAt` (the coach has been sent the booking-paused email for this block) and `bookingBlockLiftedBy` (the line whose marking lifted it, for *Undo*) |
-| Lesson time | `COACH#<coachId>` | `LESSON#<date>#<startTime>` | `lessonStatus`, `lessonDate`, `startTime`, `startsAtUtc`, `coachTz`, `durationMinutes`, `priceMinor`, `currency`, `missedLessonFeeMinor`, `requiredNoticeHours`, `maxSkaters`, `seatsTaken`, `shareCount`, `joinOrder`, `blockSeq`, `iceType`, `scheduleVersion`, `pendingLeave`, `dueAt`/`dueKind` |
+| Lesson time | `COACH#<coachId>` | `LESSON#<date>#<startTime>` | `lessonStatus`, `lessonDate`, `startTime`, `startsAtUtc`, `coachTz`, `durationMinutes`, `priceMinor`, `currency`, `missedLessonFeeMinor`, `requiredNoticeHours`, `maxSkaters`, `seatsTaken`, `shareCount`, `joinOrder`, `blockSeq`, `iceType`, `scheduleVersion`, `pendingLeave`, `dueAt`/`dueKind` (older records only; never written) |
 | Seat | `COACH#<coachId>` | `SEAT#<date>#<startTime>#<studentId>` | See §7 |
 | Ended invitation | `COACH#<coachId>` | `SEATEND#<date>#<startTime>#<studentId>#<isoTs>` | `seatOutcome`, `endedAt`, `endedBy` (the family or `SWEEP`; the coach from Phase 2), `studentId`, `studentName`, `clientId`, `inviteId` |
 | Change batch | `COACH#<coachId>` | `CHANGEBATCH#<isoTs>#<batchId>` | `batchSource`, `cancelledBy`, acting identity, `affectedFrom`, `affectedTo`, `lessonCount`, `clientCount`, `planStatus`, `executionStatus` |
@@ -1315,11 +1315,11 @@ minutes for the consumers, 6 for the reminder jobs, which time out after 5) is t
 
 | Job | When | What it does |
 |---|---|---|
-| `sched-day-reminder` | ~7:00am | Query `DATE#today` on GSI2; email each seat's family; email each coach with lessons their morning list. |
+| `sched-day-reminder` | ~7:00am | Query `DATE#today` on GSI2; email each family once per coach, listing their lessons; email each coach with lessons their morning list. |
 | `sched-unpaid-reminder` | Weekly, Monday morning | §12. Threshold from Parameter Store; `settleReminderSentOn` stops a re-run listing a seat twice. |
 | `sched-drift-check` | Nightly | §19. Reads only; finishes a stuck batch through `consumer-schedule-change`. |
 | `sched-lesson-roller` | Nightly | Creates missing lesson times up to the end of the booking window plus 12 months. |
-| `sched-deadline-sweep` | **Hourly** | Queries GSI4 for what's due, **re-checks each record**, acts, sets the next deadline or removes it. It only expires invitations; it cancels nothing. |
+| `sched-deadline-sweep` | **Hourly** | Queries GSI4 for what's due, **re-checks each record**, acts and removes the deadline. It only expires invitations; it cancels nothing. |
 | `sched-year-close` | **January 1–7**, 8:00am in the launch time zone (after midnight everywhere a coach can be) | §12. For every coach whose year has closed, saves last year's figures (`CLOSEDYEAR#<year>`) unless already saved. Safe to run twice. Runs in `sched-lesson-roller`'s function, as a second Scheduler rule. |
 | `sched-late-payment` (not built yet) | **Daily, 02:00 `America/Chicago`**, for every coach whatever their time zone | Scans GSI3 grouped by coach, reading each coach's `PROFILE` once. **Fee:** adds the late-payment fee once to each owed line past the lesson end plus `latePaymentFeeDays`, with one conditional `UpdateItem` (`paymentStatus = UNPAID AND attribute_not_exists(latePaymentFeeMinor)`), so a repeat run or the coach marking it paid can't double it. **Block:** for each family with a line past `bookingBlockDays`, sets `bookingBlockedAt` on every skater's `STUDENT#` item with that coach if not already set, removes any earlier `bookingBlockAnswer`, and sends the coach the booking-paused email (§13). **Backstop:** clears `bookingBlockedAt` from any family whose overdue balance with the coach is now $0. A failed line is logged and retried by the next run. |
 
@@ -1390,8 +1390,8 @@ minutes for the consumers, 6 for the reminder jobs, which time out after 5) is t
 - **A login email can't be changed after sign-up** (not built yet: the user pool still allows it). Both app
   clients' write attributes leave out `email`, so no account can change it through Cognito with its own token.
   Product rule: `FeatureDecriptions/ClientProfileView` and `C_Coach Profile.md`.
-- **One code email for everything Cognito sends**: sign-up, forgot
-  password and a changed email all get Cognito's built-in verification message. There is **no
+- **One code email for everything Cognito sends**: sign-up and forgot
+  password get Cognito's built-in verification message. There is **no
   custom message trigger**, so the email names no coach or family and states no expiry.
   **Production's** user pool sends through SES; **dev's** uses Cognito's own sender, because dev's
   SES stays in the sandbox (`infra/README.md`).
@@ -1416,7 +1416,7 @@ minutes for the consumers, 6 for the reminder jobs, which time out after 5) is t
 - **MFA by authenticator app** is available to coaches and families, optional for both; Cognito holds it. Where
   it's turned on and off, what that asks for, and wrong codes and lost phones: `FeatureDecriptions/C_Coach
   Profile.md` and `FeatureDecriptions/ClientProfileView`.
-- Who can change a login email or password, and where: `FeatureDecriptions/C_Coach Profile.md` and
+- Who can change a password, and where: `FeatureDecriptions/C_Coach Profile.md` and
   `FeatureDecriptions/ClientProfileView`.
 - Queued rinkside check-ins wait across a sign-out and send after the next sign-in **by the same
   coach**. Each entry carries the coach's ID; another coach signing in on that phone leaves them
@@ -1497,6 +1497,11 @@ minutes for the consumers, 6 for the reminder jobs, which time out after 5) is t
   `ReturnValues = NONE`: no read, update or delete, and **nothing in the main table**. That the put is of a new
   item (`attribute_not_exists`) is the code's condition; IAM can't require one. Neither tenant role reaches the
   support table. The form and what a ticket holds: `FeatureDecriptions/Support.md`.
+- **`support-admin`** (the owner's role for Support tickets, `infra/lib/support-admin.ts`): reads and closes
+  tickets, reads one account's records for the identity check, turns off two-step sign-in, signs every session
+  out and sends the two support emails. Taken on only through the owner's IAM Identity Center sign-in, which asks
+  for multi-factor authentication (MFA). A CloudTrail trail records every change it can make; closed tickets go
+  to the archive bucket under `support-tickets/`.
 - **`ReturnValuesOnConditionCheckFailure` is never used on the client path** (an ArchUnit rule on
   `api-client`; the policy also refuses it).
 - A `PENDING` family can't book: a code rule, since its writes into the coach's partition are
@@ -1653,9 +1658,9 @@ same coach (held by `LinkedSkater` and the ownership condition).
 One client's 500 doesn't page, but sustained server errors across the API
 (5 or more 5xx in each of 2 running 5-minute periods) do — see "What pages" below.
 
-### Every event consumer
+### Event consumers and scheduled jobs
 
-- **A dead-letter queue, a depth alarm and a redrive decision**, plus an **idempotency guard**:
+- **A dead-letter queue (except the rows marked No queue), a depth alarm and a redrive decision**, plus an **idempotency guard**:
 
 | Consumer | Guard | When its queue fills |
 |---|---|---|
@@ -1762,7 +1767,7 @@ new images.
 - **Monthly DynamoDB export to S3**, triggered by EventBridge Scheduler, stored in S3 Glacier
   Instant Retrieval, deleted after 12 months. Production only; built with production.
 - **Restore** goes to a new table; recovery **copies data back by default** and repoints only for
-  total loss. The runbook pauses notifications during a restore and, once erasure ships (Phase 2), re-applies the erased-ID list.
+  total loss. The runbook pauses notifications during a restore and, once erasure ships (Phase 2), re-applies the erasures made since the backup.
 
 ---
 

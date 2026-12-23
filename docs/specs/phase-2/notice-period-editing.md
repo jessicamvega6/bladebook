@@ -135,7 +135,7 @@ see each coach's own period when booking.
 
 ## Open questions
 1. **Unit and bounds.** May a coach set 0, or 168 hours, or only pick from a short list? Validation
-   follows the answer. *(Open-Pending §3; ADR-MASTER §25; FeatureDecriptions/cancelation.md, "Open and revisit")*
+   follows the answer. *(Open-Pending §4; ADR-MASTER §25; FeatureDecriptions/cancelation.md, "Open and revisit")*
 2. **Do lesson times already made follow a change?** Lesson times are made about 15 months ahead,
    so if none follow, a change reaches only lessons more than about 15 months away. Whether open
    and booked lesson times are re-stamped, and by what rule, is undecided. *(Open-Pending §4; FeatureDecriptions/Re-pricing Booked Lessons.md, "Open questions"; see the report's note: FeatureDecriptions/cancelation.md says booked lessons don't change)*

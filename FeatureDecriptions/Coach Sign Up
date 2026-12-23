@@ -43,7 +43,8 @@ Who can sign up:
         payments sent to an incorrect one." It shows whether or not any type is switched on. The profile's Payments
         tab has the same warning (see C_Coach Profile.md).
     The payment step also asks for the late-payment fee (on/off, no default: the coach must choose; an amount and
-        days, $0.00, 0 days or blank refused) and booking block (on/off, on by default; days preset to 1). With both
+        days, $0.00, 0 days or blank refused) and booking block (on/off, on by default; days preset to 1; with the acknowledgement box under the
+        blocking switch, Prevent Booking decision 47). With both
         on, one shared days field serves both. (Late-Payment Fee.md, Prevent Booking.md)
 
     Step 5, all set: where families will reach the coach, the coach code with a Copy button, and "Build your teaching

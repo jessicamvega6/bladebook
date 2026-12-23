@@ -123,7 +123,7 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **SAM** | Serverless Application Model | An AWS IaC alternative to CDK, not chosen. |
 | **SSM** | AWS Systems Manager | Parameter Store, holding the weekly unpaid reminder's threshold. |
 | **PITR** | Point-in-Time Recovery | DynamoDB's continuous backup, restorable to any second in the last 35 days, into a **new** table. On, with deletion protection. |
-| **DLQ** | Dead-Letter Queue | Where a message goes after its retries run out; every asynchronous consumer has one except the TTL archiver, `sched-lesson-roller`, `sched-deadline-sweep` and `sched-late-payment`, always with a depth alarm. |
+| **DLQ** | Dead-Letter Queue | Where a message goes after its retries run out; every asynchronous consumer has one except the TTL archiver, `sched-lesson-roller`, `sched-deadline-sweep`, `sched-year-close` and `sched-late-payment`, always with a depth alarm. |
 | **Dead man's switch** | *(not an acronym)* | A check where **inaction produces the alarm**: a cron that fails to fire is detected by alarming when its `Invocations` heartbeat stops. |
 | **Correlation ID** | *(not an acronym)* | One ID that follows a request through every log: API Gateway's request ID, stored as `requestId` on each item written; the coach website shows its first 8 characters as an error reference. |
 | **`treatMissingData`** | *(CloudWatch alarm setting)* | How an alarm reads missing data. Must be **`breaching`** for a dead man's switch; the default `missing` makes an alarm that can never fire. |
@@ -478,7 +478,7 @@ Also on `REPRICED_LESSON` lines. Recorded per lesson, though one message goes pe
 |---|---|
 | `PENDING` | Recorded; the notifier hasn't run or is retrying. |
 | `SENT` | SES (and SNS where opted in) **accepted** the message; not proof of delivery. |
-| `FAILED` | Tried and couldn't reach them: a bounce or an unregistered number. |
+| `FAILED` | SES refused the message (`MessageRejected`) or the number isn't registered. BladeBook doesn't see per-message bounces. |
 | `SUPPRESSED` | **Not permitted** to try: the client texted `STOP`. |
 
 ---

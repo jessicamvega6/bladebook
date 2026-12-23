@@ -32,7 +32,8 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
 
 - **Pending decision: Who sends the SMS opt-in confirmation?** The opt-in confirmation is required (ADR-MASTER §13),
   but no function holds `sns:Publish` where it happens. Suggested: a stream consumer on
-  `smsOptIn` changing from false to true. All SMS to clients is Phase 2 (§7), so this blocks
+  the coach's `smsCancellationAlerts` changing from false to true (family texts and `smsOptIn` are
+  Phase 2). All SMS to clients is Phase 2 (§7), so this blocks
   only the coach's late-cancellation text (`smsCancellationAlerts`) in the minimum viable
   product (MVP), which sends the same opt-in confirmation.
 
@@ -175,11 +176,11 @@ BladeBook's users are older.*
   the page shows today's cached lessons without asking the server. Should it stop once the 4
   hours are up (which would also stop offline check-ins), and should logging out clear the
   cached lessons? The queue itself survives a logout and sends after the same coach signs in
-  again (owner, R2).
+  again.
 
 ## 7. Notifications and SMS
 
-*All SMS to clients is Phase 2 (owner).* The coach's own late-cancellation text
+*All SMS to clients is Phase 2.* The coach's own late-cancellation text
 (`smsCancellationAlerts`) isn't covered by this, so the carrier and
 `START`/`UNSTOP` items below still apply to it if it stays in MVP. "Real delivery confirmation"
 is about email (SES), not SMS, so it stays open.
@@ -251,11 +252,13 @@ is about email (SES), not SMS, so it stays open.
   the item; the share-check answering `bookable: false`; `client-tenant` unable to write
   `bookingBlockedAt`; the late-payment run adding a fee once when run twice; its role unable to
   write any other seat attribute. (ADR-MASTER §25, `runbooks/database-gate-tests.md`)
+- **To-do: Write the `SEATEND#` gate-test row**: prove the tenant roles hold on `SEATEND#` items.
+  (ADR-MASTER §25, `runbooks/database-gate-tests.md`)
 - **To-do: Check the approval screen shows enough to recognise the family:** guardian name and
   email, skaters' names, and each skater's organization and number (US Figure Skating, USA Hockey or Learn to Skate USA).
   The design shows organization and number; check the rest when building.
   (Harbor design)
-- **To-do (Phase 2): Configure SES event destinations** for bounce, complaint and delivery.
+- **With real delivery confirmation (Phase 2): SES event destinations** for bounce, complaint and delivery.
   They're needed only for real delivery confirmation;
   the pages on bounce and complaint rate read SES's account-level
   `Reputation.BounceRate` and `Reputation.ComplaintRate` metrics, which SES reports on its own

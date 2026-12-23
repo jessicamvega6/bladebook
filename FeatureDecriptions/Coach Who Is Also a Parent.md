@@ -144,7 +144,7 @@ What one account costs:
   Closing one side keeps the other: removing the coach side drops the Coach group and coach data but keeps the
     account and family data, and the reverse (question 8; the erasure design must cover these cases). Phase 2, with
     account closing.
-  A new email or password changes both sides at once; the screens that change them should say so.
+  A new password changes both sides at once; the screen that changes it should say so.
   Every check is tested with a token that has both groups.
   Two sign-ins: with two app clients the coach signs in on each website, with the same email and password, and
     there is no link between the sites (question 2).

@@ -102,7 +102,7 @@ available'")*
 
 1. **What removing means for the data:** going forward or retroactive; whether the coach's
    `STUDENT#` record is deleted or kept with a new status; how long anything kept is held.
-   (`docs/Open-Pending.md` §8; registration-number retention)
+   (`docs/Open-Pending.md` §2b; registration-number retention)
 2. **Upcoming lessons with the removing coach.** The design (`students-remove.html`) reads it as:
    upcoming lessons are cancelled and the family is emailed. Not decided: whether they are cancelled,
    as `cancelledBy = COACH` (so never charged), and whether each lesson time is released or held.

@@ -134,7 +134,7 @@ Lessons that passed before they could be cancelled — to the coach, when a stuc
   coach is told in the batch's notification.
 
 Sent by Cognito (Amazon's sign-in service); its wording can be customised but these aren't BladeBook templates:
-  There is no Cognito custom message trigger. The three codes below all arrive in one email, Cognito's built-in
+  There is no Cognito custom message trigger. The two codes below both arrive in one email, Cognito's built-in
   verification message, which names no coach or family and states no expiry. It reads "Enter this code on the
   BladeBook page that asked for it" and is drawn in design/harbor/email/cognito/cognito-code.html.
 Sign-up verification code — to a family (sign-up step 3) or a coach (sign-up step 2). 6-digit code; a family's expires

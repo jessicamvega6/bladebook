@@ -14,7 +14,7 @@ In MVP, `notificationStatus = SENT` on a cancellation or re-price line means onl
 (SES), or Simple Notification Service (SNS) for a text, accepted the message: not that it was delivered or
 read. Phase 2 adds real delivery confirmation from SES event destinations (bounces, complaints, deliveries).
 No product rule is decided yet. In MVP, SES's account-level suppression list stops sends to a hard-bounced
-address, and the owner's morning dashboard shows how many emails bounced (ADR-MASTER §19). There is no
+address, and the owner's morning dashboard will show how many emails bounced (not built yet; ADR-MASTER §19). There is no
 per-family bounce flag.
 
 ## Assumed in every example
@@ -46,7 +46,7 @@ per-family bounce flag.
 - **Given** grace.chen@example.com has hard-bounced
 - **When** the next reminder to the Chen family is sent
 - **Then** SES's account-level suppression list stops the send, protecting the account's bounce rate
-*(source: `FeatureDecriptions/ClientProfileView`, "When email can't be delivered", settled 2026-10-12 — "MVP: rely on SES's account-level suppression list")*
+*(source: `FeatureDecriptions/ClientProfileView`, "When email can't be delivered" — "MVP: rely on SES's account-level suppression list")*
 
 ## 3. Rules that must always hold
 - Every family always gets email; texts only point to it. **
@@ -66,12 +66,10 @@ per-family bounce flag.
 4. **Soft versus hard bounces.** Does a temporary bounce (a full mailbox) count, or only a hard bounce?
 5. **Which family emails count.** Only messages with a line to stamp (cancellations, re-prices) have a
    `notificationStatus`; how does a bounce on a day-of or payment reminder reach any record?
-6. *Removed: there is no bounce flag.*
-7. *Removed: there is no bounce flag.*
-8. **The coach's own address.** A bounce on the coach's login email (morning email, unpaid reminder) or
+6. **The coach's own address.** A bounce on the coach's login email (morning email, unpaid reminder) or
    business email: no rule.
-9. **Texts.** SNS SMS delivery status logging is a to-do (Open-Pending §9); does a failed text delivery
+7. **Texts.** SNS SMS delivery status logging is a to-do (Open-Pending §9); does a failed text delivery
    change the line's status or the family's `smsOptIn`?
-10. **A family with texts on whose email bounces** gets only pointers to an unreadable email.
+8. **A family with texts on whose email bounces** gets only pointers to an unreadable email.
     Open-Pending §7.
-11. **Where the coach sees delivery state**: on the Phase 2 cancellation history (gap G-29), or elsewhere?
+9. **Where the coach sees delivery state**: on the Phase 2 cancellation history (gap G-29), or elsewhere?

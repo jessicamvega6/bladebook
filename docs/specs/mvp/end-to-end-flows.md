@@ -261,9 +261,6 @@ away")*
 
 ## 7. The post-deploy check
 
-*Called "the canary" in older docs. Renamed 2026-12-20 (owner): it runs right after a
-release, and BladeBook doesn't do canary releases. "Canary" is kept for the Phase 2 scheduled check.*
-
 **7.1 Flow 6 after every approved production deploy**
 - **Given** an approved production deploy has finished
 - **When** the deploy job runs flow 6 against production as the post-deploy check's test coach and test family

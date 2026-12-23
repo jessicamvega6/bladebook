@@ -25,13 +25,15 @@ names. Never commit; the owner commits, or asks for a commit, themselves.
 | D2 | Data model (§4) | `docs/architecture.md` Mermaid `erDiagram` | hand-written | §4/§5 text, ADR-MASTER item types and attributes |
 | D3 | Sequence diagrams | `docs/architecture.md` Mermaid `sequenceDiagram` blocks (§6.1–§6.11 plus two in §7, 14 today) | hand-written | the ADR-MASTER section that defines each flow, event catalog |
 | D4 | *(retired)* | The Mermaid blocks inside `docs/adr/retired/*.md` are frozen with their ADRs: not checked or edited | — | — |
-| D5 | Rendered diagrams page | `design/architecture-diagrams.html` | **generated** by `python3 design/render-diagrams.py` from D1–D3 — never edit by hand | its source |
+| D5 | Rendered diagrams page | `design/architecture-diagrams/` — `index.html` plus one `diagrams/<slug>.mmd` per diagram | **generated** by `python3 design/render-diagrams.py` from D1–D3 — never edit by hand | its source |
 | D6 | C4 map | `design/c4-map.html` — data in the `Q`, `E`, `FOUNDATION`, `SETTLED`, `VIEWS` objects | hand-written; published | see *C4 map checks* below |
 
 Published artifacts kept in sync:
 - **C4 Map** — https://Codex.ai/artifact/NwTPtAWeFF63c4k4obdMhq (from D6)
-- **Architecture Diagrams** — https://Codex.ai/artifact/JVjHRjxzQb7ZumNqbVLqR3 (from D5;
-  publish `design/architecture-diagrams.html` to this URL after every rebuild)
+- **Architecture Diagrams** — https://Codex.ai/artifact/9s3V4gvWU9DSQ6cFMZUC6N (from D5, since
+  2026-11-30; it replaced the single-page one at JVjHRjxzQb7ZumNqbVLqR3, which was too large to
+  republish). After a rebuild, republish `design/architecture-diagrams/index.html` and only the
+  `.mmd` files the script reports as changed or new.
 - **Diagram Sync Review** — https://Codex.ai/artifact/BkDrY7iXT3JkD4GnQWDX2A — the private
   review page this skill republishes each run (replace its contents; its images go up as
   supporting files under `img/`)
@@ -157,7 +159,7 @@ Review page: <artifact link>
    page (§7). Options: (a) add to architecture.md §6 as drafted (b) skip. Recommend (a) because ...
 
 ### Rebuild and publish (happen only if you approve them)
-9. Rebuild `design/architecture-diagrams.html` (needed if any of D1–D3 is approved).
+9. Rebuild `design/architecture-diagrams/` (needed if any of D1–D3 is approved).
 10. Republish the C4 Map artifact.
 11. Publish / republish the Architecture Diagrams artifact.
 
