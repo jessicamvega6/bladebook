@@ -137,8 +137,12 @@ public final class BookingService {
         public static final ShareView NONE = new ShareView(null, null, null, null, null, false, false, false);
     }
 
-    /** A series still running: its header, whose it is, and how many lessons are left. */
-    public record SeriesView(Recurrence recurrence, String coachFirstName, String studentName, int lessonsLeft, LocalDate lastLesson) {
+    /**
+     * A series still running: its header, whose it is, and how many lessons are left. {@code requestKey}: the idempotency
+     * key of the family's own request that booked it, so the website can tell a series an earlier, failed attempt booked.
+     */
+    public record SeriesView(Recurrence recurrence, String coachFirstName, String studentName, int lessonsLeft, LocalDate lastLesson,
+                             String requestKey) {
     }
 
     /** My bookings: every lesson not started yet, soonest first, the last four that have, newest first, and the series. */
@@ -150,6 +154,9 @@ public final class BookingService {
             series = List.copyOf(series);
         }
     }
+
+    /** A booking key used again for a different request (ADR-MASTER section 7). The website never does this. */
+    static final String KEY_REUSED = "This booking doesn’t match the one sent before. Reload the page and pick your times again.";
 
     /** How far back My bookings looks for Recent. Older lessons are archived. */
     static final int RECENT_DAYS = 366;
@@ -244,6 +251,11 @@ public final class BookingService {
                 throw DomainException.invalid("shareCode", "Sharing isn’t available here.");
             }
             share = partners.resolve(ctx, skater, shareCode, Partners.inviteIdFor(request.idempotencyKey()));
+        }
+
+        // After every check that refuses the request, and before the first write.
+        if (!bookings.claimKey(ctx, request.idempotencyKey(), request.fingerprint(shareCode), now)) {
+            throw DomainException.conflict(KEY_REUSED);
         }
 
         List<BookingRequest.Occurrence> dates = request.occurrences();
@@ -347,6 +359,11 @@ public final class BookingService {
         }
         upcoming.sort(Comparator.comparing(lesson -> lesson.lesson().startsAtUtc()));
         recent.sort(Comparator.comparing((MyLesson lesson) -> lesson.lesson().startsAtUtc()).reversed());
+        Map<String, String> requestKeys = new HashMap<>();
+        // Never another family's key: a seat joined by invitation isn't one of this family's requests.
+        seats.stream().filter(seat -> seat.recurrenceId() != null && seat.idempotencyKey() != null
+                        && (seat.share().invitedByClientId() == null || seat.share().invitedByClientId().equals(ctx.clientId())))
+                .forEach(seat -> requestKeys.putIfAbsent(seat.recurrenceId(), seat.idempotencyKey()));
         List<SeriesView> series = new ArrayList<>();
         for (Recurrence recurrence : headers.values()) {
             List<MyLesson> left = upcoming.stream()
@@ -354,7 +371,7 @@ public final class BookingService {
             if (recurrence.status() == Recurrence.Status.ACTIVE && !left.isEmpty()) {
                 MyLesson any = left.get(0);
                 series.add(new SeriesView(recurrence, any.lesson().coachFirstName(), any.lesson().studentName(), left.size(),
-                        left.get(left.size() - 1).lesson().date()));
+                        left.get(left.size() - 1).lesson().date(), requestKeys.get(recurrence.recurrenceId())));
             }
         }
         series.sort(Comparator.comparing((SeriesView view) -> view.studentName()).thenComparing(view -> view.recurrence().weekday())

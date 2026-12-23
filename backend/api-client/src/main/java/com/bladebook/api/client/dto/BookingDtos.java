@@ -130,15 +130,17 @@ public final class BookingDtos {
         }
     }
 
-    /** A series still running on My bookings. */
+    /** A series still running on My bookings. {@code requestKey}: the key of the booking request that made it. */
     public record MySeriesDto(String coachId, String recurrenceId, String studentId, String studentName, String coachFirstName,
-                              String weekday, String startTime, int intervalWeeks, String endDate, int lessonsLeft, String lastLesson) {
+                              String weekday, String startTime, int intervalWeeks, String endDate, int lessonsLeft, String lastLesson,
+                              String requestKey) {
         public static MySeriesDto of(BookingService.SeriesView seriesView) {
             return new MySeriesDto(seriesView.recurrence().coachId(), seriesView.recurrence().recurrenceId(),
                     seriesView.recurrence().studentId(), seriesView.studentName(), seriesView.coachFirstName(),
                     seriesView.recurrence().weekday().name(), seriesView.recurrence().startTime().toString(),
                     seriesView.recurrence().intervalWeeks(),
-                    seriesView.recurrence().endDate().toString(), seriesView.lessonsLeft(), seriesView.lastLesson().toString());
+                    seriesView.recurrence().endDate().toString(), seriesView.lessonsLeft(), seriesView.lastLesson().toString(),
+                    seriesView.requestKey());
         }
     }
 

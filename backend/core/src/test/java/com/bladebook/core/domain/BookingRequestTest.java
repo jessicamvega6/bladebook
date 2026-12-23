@@ -122,4 +122,29 @@ class BookingRequestTest {
         }
         assertThatThrownBy(() -> repeating(1, "2027-11-16", seven)).hasMessage("That’s more than 300 lessons. Pick an earlier end date.");
     }
+
+    @Test
+    void theFingerprintIsTheSameForTheSameRequestWhateverTheOrderOfItsPicks() {
+        PickInput six = new PickInput("2026-11-16", "06:00"), seven = new PickInput("2026-11-17", "07:00");
+        String fingerprint = repeating(1, "2026-12-14", six, seven).fingerprint("ELL-3HTVP");
+        assertThat(repeating(1, "2026-12-14", seven, six).fingerprint(" ELL-3HTVP ")).isEqualTo(fingerprint);
+        assertThat(fingerprint).matches("[0-9a-f]{64}");
+    }
+
+    @Test
+    void anythingTheFamilyChangesChangesTheFingerprint() {
+        PickInput six = new PickInput("2026-11-16", "06:00"), seven = new PickInput("2026-11-17", "07:00");
+        BookingRequest once = BookingRequest.parse("coach", "ava", "key-12345678", List.of(six));
+        assertThat(List.of(
+                once.fingerprint(null),
+                once.fingerprint("ELL-3HTVP"),
+                BookingRequest.parse("other", "ava", "key-12345678", List.of(six)).fingerprint(null),
+                BookingRequest.parse("coach", "jack", "key-12345678", List.of(six)).fingerprint(null),
+                BookingRequest.parse("coach", "ava", "key-12345678", List.of(seven)).fingerprint(null),
+                BookingRequest.parse("coach", "ava", "key-12345678", List.of(six, seven)).fingerprint(null),
+                repeating(1, "2026-12-14", six).fingerprint(null),
+                repeating(2, "2026-12-14", six).fingerprint(null),
+                repeating(1, "2026-12-21", six).fingerprint(null))).doesNotHaveDuplicates();
+        assertThat(once.fingerprint("  ")).isEqualTo(once.fingerprint(null));
+    }
 }
