@@ -780,6 +780,7 @@ reserved, which is why each carries a prefix.
 | Re-priced lesson | `COACH#<coachId>` | `REPRICED#<isoTs>#<batchId>#<seatKey>` — one line per **seat** | lessonDate, startTime, studentId, clientId, **oldPriceMinor + newPriceMinor**, old and new missedLessonFeeMinor, direction (`INCREASE\|DECREASE`), **executionStatus** (`PLANNED\|EXECUTED\|SKIPPED`), **skippedReason** (`BOOKING_GONE\|NO_LONGER_NEEDED\|LESSON_PASSED\|CHECKED_IN`), notificationStatus, notifiedAt, channels, failureReason |
 | Closed year's figures | `COACH#<coachId>` | `CLOSEDYEAR#<year>` | year, **months** (per month: lessons, paid lessons, gross, earlier and undone counts and gross; amounts per currency), savedAt, **savedBy** (`JOB\|READ\|UNDO`) — written once (ADR-MASTER §12) |
 | Payment correction | `COACH#<coachId>` | `PAYCORRECTION#<isoTs>#<seatKey>` | undoneAt, lessonDate, startTime, studentId, **amountMinor**, currency, **forYear**, undoneBy, expiresAt (lesson-record window) — a payment undone in a closed year (ADR-MASTER §12) |
+| Booking request | `CLIENT#<clientId>` | `BOOKREQUEST#<idempotencyKey>` | **requestHash**, requestedAt, expiresAt (30 days) — written by `api-client` before a request's first date; a key used again for a different request is refused |
 | Booking marker | `COACH#<coachId>` | `BOOKED#<clientId>#<idempotencyKey>` | clientId, **seatKeys**, bookedAt, expiresAt (30 days) — written by `api-client` after a request's seats; `LessonBooked` and `SharedLessonChanged` match it |
 | Joined marker | `COACH#<coachId>` | `JOINED#<clientId>#<inviteId>` | clientId, **seatKeys** (the dates joined), bookedAt, expiresAt (30 days) — `SharedLessonChanged` matches it |
 | Ended marker | `COACH#<coachId>` | `ENDED#<clientId>#<inviteId>#<DECLINED\|WITHDRAWN>` | clientId, bookedAt, expiresAt (30 days) — `SharedLessonChanged` matches it |
@@ -966,7 +967,9 @@ from the surviving seats once one has been cancelled by hand.
 
 **A failed booking repairs itself**. Each selected time is its own recurrence,
 and its `recurrenceId` is derived from the request's idempotency key and the time, so the
-app's automatic retry recognises the lessons its first attempt wrote. Every seat is
+app's automatic retry recognises the lessons its first attempt wrote. A key used again for a
+different request is refused: a `BOOKREQUEST#` item in the family's partition, written before the
+first date, keeps a hash of what the key was first used for. Every seat is
 stamped with `bookedIntervalWeeks` — the interval it was booked under, never updated — and
 headers are never deleted (ending an arrangement marks it `ENDED`), so a header that was
 never written is rebuilt automatically the next time the client's bookings load. Results

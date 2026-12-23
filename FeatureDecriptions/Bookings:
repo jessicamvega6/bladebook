@@ -101,7 +101,12 @@ A confirmation page will display afterwards showing the successful and unsuccess
       lessons or assumed that time failed. Cancelling on a guess is the one thing it must not do: a released time can
       be taken by another family within minutes, while an unwanted lesson is visible and easy to cancel. The prompt:
       > *You also have Wednesdays at 4:00pm booked from your earlier attempt.* **[Keep them] [Cancel them]**
-      Cancel them cancels all the series' future lessons.
+      Cancel them cancels all the series' future lessons, from tomorrow on. If one of them is today, the prompt says
+        today's lesson stays booked.
+      If any of them is inside the coach's notice period, the prompt names it and warns before the family chooses, as the
+        Change page does: "Wed, Oct 21 · 7:00 AM is less than 24 hours away. Cancelling it may incur a late cancellation
+        fee from Coach Dana." Cancel them is still one tap (owner, 2026-12-23).
+      Only a series the failed attempt itself booked is asked about, never one booked another way.
   *Result wording for a repeating booking:*
     > Booked 22 of 26 lessons. These dates could not be booked:
     > 14 Sep, 21 Sep, 12 Oct, 23 Nov — *That time was taken or no longer exists.*
@@ -128,8 +133,10 @@ book-confirm-two-coaches.html, book-result-two-coaches.html, book-result-coach-f
     button reads "Book anyway". One Repeat and Until apply to every pick. A line saying
     "Coaches can have different cancellation notice periods." is Phase 2.
   Result: one section per coach. Each coach's booking goes through on its own; if one fails, its section says
-    nothing was booked with that coach and offers "Try again", which resends only that coach's picks and never
-    books anything twice.
+    nothing was booked with that coach.
+    After a server or connection error some lessons may have been booked, so it doesn't say that (owner, 2026-12-23):
+    "We couldn't confirm your booking with Coach Dana. Some lessons may have been booked. Try again to finish; nothing
+    is booked twice." "Try again" resends only that coach's picks and never books anything twice.
   Clashes are only warned about to the family; the coach isn't told.
   When a family books, the family website checks the skater's other lessons, with
     any coach, and warns about an overlap:

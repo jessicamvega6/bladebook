@@ -237,6 +237,7 @@ ADR-016, ADR-017, ADR-020, ADR-022, ADR-025, ADR-026, ADR-029, ADR-031, ADR-033,
 | Link (skater ↔ coach) | `CLIENT#<sub>` | `STUDENT#<coachId>#<studentId>` | `studentName`, status, the coach's name, `signedUpAt` (the coach's record's, so a decline deletes only the link it belonged to), `declineEmailAt` (the decline email's claim: the link goes only after the email, so a send SES doesn't accept is retried), `bookingBlockedAt` (mirrored from the coach's record by `consumer-student-link`, so the booking page can show the block; not built yet) |
 | Recurrence header | `CLIENT#<sub>` | `RECURRENCE#<coachId>#<recurrenceId>` | `studentId`, `clientId`, `weekday`, `startTime`, `intervalWeeks`, `endDate`, `startedOn`, `recurrenceStatus`, `changingId` and `changingSince` (a change in progress: claimed before any lesson is cancelled, so a second window's change is refused; counts as abandoned after 5 minutes) |
 | Share code | `SKATERCODE#<code>` | `CODE` | the skater's ID and display name |
+| Booking request | `CLIENT#<sub>` | `BOOKREQUEST#<idempotencyKey>` | `requestHash` (SHA-256 of what the request asks for, share code included; never the request itself), `requestedAt`, `expiresAt` (30 days). Written by `api-client` before a request's first date, so a key used again for a different request is refused even if the first try died part-way (§7) |
 | Booking marker | `COACH#<coachId>` | `BOOKED#<clientId>#<idempotencyKey>` | `clientId`, `seatKeys` (the seats the request booked), `bookedAt`, `expiresAt` (30 days). Written by `api-client` after a booking request's seats and series headers; it is what `LessonBooked` matches, so a request gets one confirmation, and `SharedLessonChanged` too, so a booking that invites another skater sends one invitation |
 | Joined marker | `COACH#<coachId>` | `JOINED#<clientId>#<inviteId>` | As the booking marker: `clientId`, `seatKeys` (the dates the answer joined), `bookedAt`, `expiresAt` (30 days). Written by `api-client` after an accepted invitation's dates; `SharedLessonChanged` matches it, so each family gets one "joined" email per answer |
 | Ended marker | `COACH#<coachId>` | `ENDED#<clientId>#<inviteId>#<DECLINED\|WITHDRAWN>` | `clientId`, `bookedAt`, `expiresAt` (30 days). Written by `api-client` after one family's decline, withdrawal, or cancel or series change that withdrew an invitation; `SharedLessonChanged` matches it, so that email goes once for every date |
@@ -678,15 +679,18 @@ answer (wording: `FeatureDecriptions/Bookings:`).
 - **One recurrence per selected slot**: Monday 4pm and Wednesday 4pm are two series.
 - **Idempotency.** Every request carries a client-generated **idempotency key**. `recurrenceId` is
   **derived from the key, weekday and start time**. A key seen with a different request body is
-  rejected; the app makes a fresh key whenever the request changes. The app retries once on a
-  server error with the same key.
+  rejected (409); the app makes a fresh key whenever the request changes. The app retries once on a
+  server error with the same key. The key is kept with a hash of its request on a `BOOKREQUEST#` item in the
+  **family's own partition**, by one conditional write after the request's checks and before its first date: the
+  booking marker, written last, would miss a try that died part-way.
 - **Header repair.** Whenever a family's bookings load, any `recurrenceId` with at least one
   upcoming lesson and no header gets one rebuilt (from any seat: skater, family, weekday, start
   time; `intervalWeeks` from `bookedIntervalWeeks`; `startedOn` from the first; `endDate` from the
   last), written only if no header exists.
 - **A resubmission that drops a slot** the failed attempt booked asks the family whether to keep
   those lessons; cancelling runs *cancel all future lessons* on that series (wording:
-  `FeatureDecriptions/Bookings:`).
+  `FeatureDecriptions/Bookings:`). The app keeps failed repeating requests in the tab's session storage and
+  finds their series by the request's key, which My bookings returns with each series (`requestKey`).
 
 ### Booking with more than one coach
 
@@ -1796,6 +1800,7 @@ new images.
 | Closed year's figures (`CLOSEDYEAR#`) | Never | Account lifecycle (Phase 2's past years read them) |
 | Payment correction (`PAYCORRECTION#`) | Written | Lesson-record window (16 months). Once its year is saved, nothing reads it |
 | Booking, joined and ended markers (`BOOKED#`, `JOINED#`, `ENDED#`) | Written | 30 days, then archived like any expired item: each records who booked, joined or ended what, and when |
+| Booking request (`BOOKREQUEST#`) | Written, and again by a retry | 30 days, then archived like any expired item |
 | Recurrence header | Written, and when its end date moves | `endDate` + lesson-record window (16 months) |
 | Rejected `PENDING` skater | — | **Deleted immediately** |
 | Profiles, links, `SKATER#`, `CODE#`, default schedule | Never | Account lifecycle; erasure on request from Phase 2 |
