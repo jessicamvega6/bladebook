@@ -5,6 +5,7 @@ sequenceDiagram
     participant Cog as Cognito
     U->>APIGW: request with the ID token,<br/>and the access token in X-BladeBook-Access
     APIGW->>F: ID token verified
+    F->>F: app-client and group check (403 on the wrong one)
     F->>F: access token - signature, token_use = access, client_id,<br/>sub matches the ID token
     F->>Cog: GetUser with the access token
     alt revoked, missing or mismatched
@@ -12,5 +13,5 @@ sequenceDiagram
     else Cognito unreachable or throttled
         F-->>U: 503 - never a pass
     else signed in
-        F->>F: continue to the app-client and group check
+        F->>F: continue to the request
     end
