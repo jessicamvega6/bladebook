@@ -44,7 +44,7 @@ export interface EnvConfig {
    * blocks nothing), then `enforce`.
    */
   readonly csp: 'report-only' | 'enforce';
-  /** ADR-MASTER §12: the weekly unpaid reminder lists lessons unpaid longer than this (Parameter Store). */
+  /** ADR-MASTER §12: the weekly unpaid reminder lists lessons unpaid longer than this; passed to the job as an environment variable. */
   readonly unpaidThresholdDays: number;
   /** ADR-MASTER §19: alarms and the up-check, on in production; in dev only to prove they fire (`-c alarms=on`). */
   readonly alarms: boolean;

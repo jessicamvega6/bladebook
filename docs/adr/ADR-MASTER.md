@@ -165,7 +165,7 @@ what its single-item actions allow.
 | `consumer-invite` | Reads; `UpdateItem` limited by `dynamodb:Attributes` to the key fields, `partnerName`, `partnerStatus`, `invitedClientId`, `GSI1PK`, `GSI1SK`, `choiceAnswerBy`, `freedPlace`, `requestId`, and its own email guards `inviteEmailSent`, `joinedEmailSent`, `joinedHostEmailSent` and (on ended invitations) `emailSent`. **No `PutItem` or `DeleteItem.`** | **GSI1** (`Query`, the family's seats) | `ses:SendEmail` (SNS from Phase 2) |
 | `consumer-ttl-archiver` | **None** — reads the stream only | none | `s3:PutObject`, `s3:PutObjectTagging` on the archive bucket |
 | `sched-day-reminder` | `Query` on GSI2; `GetItem` on the coach's and family's profiles; `UpdateItem` on the coach's partition (its guards) | **GSI2** | `ses:SendEmail` (SNS from Phase 2) |
-| `sched-unpaid-reminder` | `Scan` on GSI3; `GetItem`, `Query` and `UpdateItem` in the coach's partition (the `Query` lists a lesson's seats, for a shared lesson's split). Reads its threshold with `ssm:GetParameter` on that one parameter | **GSI3** (scanned) | `ses:SendEmail` |
+| `sched-unpaid-reminder` | `Scan` on GSI3; `GetItem`, `Query` and `UpdateItem` in the coach's partition (the `Query` lists a lesson's seats, for a shared lesson's split). Its threshold comes in an environment variable set from the deploy's config; no Parameter Store | **GSI3** (scanned) | `ses:SendEmail` |
 | `sched-drift-check` | `Query` on GSI2 and the table, `GetItem` — **read-only** | **GSI2** | `lambda:InvokeFunction` on `consumer-schedule-change` only (to finish a stuck batch). CloudWatch metrics, written as log lines (no permission needed): it pages through the alarms on them, like every other job |
 | `sched-lesson-roller` (with `sched-year-close`, its second rule) | `Scan` of the table limited by `dynamodb:Attributes` to `PK` and `SK` (with `Select = SPECIFIC_ATTRIBUTES`), to list the coaches; `GetItem`, `Query`, `PutItem` and `ConditionCheckItem` on the table (a lesson time is added only while the schedule it was planned from is unchanged, checked in the same transaction). **No `UpdateItem` or `DeleteItem`**: it only adds lesson times and saves `CLOSEDYEAR#` items, each under an `attribute_not_exists` condition. | none | CloudWatch metrics (its completion metric) |
 | `sched-late-payment` (not built yet) | `Scan` on GSI3; `GetItem` on the coach's `PROFILE`; `Query` on `STUDENT#` items by coach; `UpdateItem` on `SEAT#` and `CANCELLED#` items limited by `dynamodb:Attributes` to the late-payment fee attributes (§7), and on `STUDENT#` items limited to `bookingBlockedAt`, `bookingBlockEmailedAt`, and `bookingBlockAnswer` and `bookingBlockLiftedBy` (removed on a new block). | **GSI3** (scanned) | `ses:SendEmail` to coaches (the booking-paused email) |
@@ -1183,8 +1183,9 @@ happens (§18).
 ### Weekly unpaid reminder
 
 - `sched-unpaid-reminder` runs **weekly, Monday morning** in the launch timezone.
-- It scans GSI3 for **past** seats still `UNPAID` and older than a **threshold held in Parameter
-  Store** (its value: `Email templates Needed:`, *Unpaid lessons*). **No threshold set means it sends nothing.**
+- It scans GSI3 for **past** seats still `UNPAID` and older than a **threshold in days, set in the deploy's
+  config** (`infra/lib/config.ts`) and passed to the job as an environment variable; changing it needs a deploy
+  (its value: `Email templates Needed:`, *Unpaid lessons*). **No threshold set means it sends nothing.**
 - **One email per coach**, to the **login email**. Which lessons it lists, how often, and its wording:
   `FeatureDecriptions/Email templates Needed:`, "Unpaid lessons". Each listed seat is stamped
   **`settleReminderSentOn`** with that Monday's date, so a re-run for the same Monday doesn't list it twice.
@@ -1316,7 +1317,7 @@ minutes for the consumers, 6 for the reminder jobs, which time out after 5) is t
 | Job | When | What it does |
 |---|---|---|
 | `sched-day-reminder` | ~7:00am | Query `DATE#today` on GSI2; email each family once per coach, listing their lessons; email each coach with lessons their morning list. |
-| `sched-unpaid-reminder` | Weekly, Monday morning | §12. Threshold from Parameter Store; `settleReminderSentOn` stops a re-run listing a seat twice. |
+| `sched-unpaid-reminder` | Weekly, Monday morning | §12. Threshold from the deploy's config; `settleReminderSentOn` stops a re-run listing a seat twice. |
 | `sched-drift-check` | Nightly | §19. Reads only; finishes a stuck batch through `consumer-schedule-change`. |
 | `sched-lesson-roller` | Nightly | Creates missing lesson times up to the end of the booking window plus 12 months. |
 | `sched-deadline-sweep` | **Hourly** | Queries GSI4 for what's due, **re-checks each record**, acts and removes the deadline. It only expires invitations; it cancels nothing. |

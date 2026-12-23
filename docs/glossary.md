@@ -121,7 +121,6 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **cdk-nag** | *(not an acronym — a tool name)* | Rule packs that fail a CDK build on wildcard IAM actions, unencrypted buckets and the like; automates most of §7's checklist. |
 | **Synth** | *(not an acronym — short for "synthesize")* | The CDK step that turns `infra/` into CloudFormation templates without touching AWS. Every synth runs `cdk-nag`, so `npm test` in `infra/` catches a least-privilege break. |
 | **SAM** | Serverless Application Model | An AWS IaC alternative to CDK, not chosen. |
-| **SSM** | AWS Systems Manager | Parameter Store, holding the weekly unpaid reminder's threshold. |
 | **PITR** | Point-in-Time Recovery | DynamoDB's continuous backup, restorable to any second in the last 35 days, into a **new** table. On, with deletion protection. |
 | **DLQ** | Dead-Letter Queue | Where a message goes after its retries run out; every asynchronous consumer has one except the TTL archiver, `sched-lesson-roller`, `sched-deadline-sweep`, `sched-year-close` and `sched-late-payment`, always with a depth alarm. |
 | **Dead man's switch** | *(not an acronym)* | A check where **inaction produces the alarm**: a cron that fails to fire is detected by alarming when its `Invocations` heartbeat stops. |
