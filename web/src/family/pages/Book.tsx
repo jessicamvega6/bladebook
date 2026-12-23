@@ -4,7 +4,7 @@
  *
  *   #/book                pick a day: the three months of the booking window, one coach at a time
  *   #/book/day/<date>     pick your times on a day
- *   #/book/result         what happened to each pick, one section per coach
+ *   #/book/result         what happened to each pick, one section per coach; after a refresh, My bookings
  *
  * Every date and time is the coach's, from api-client, labelled with the coach's time zone. A family sees only
  * open or taken, never who holds a time; its own lessons show as its own. Switching coach keeps the picks made
@@ -102,6 +102,10 @@ export function Book({ family, api, route, onError }: {
     return () => { live = false; };
   }, [api, coachId, kid, reload, onError]);
 
+  // A refresh forgets the result, so the lessons themselves are shown instead. Replaced, so Back doesn't return here.
+  const resultForgotten = bookRoute.view === 'result' && !result && !!kid && !family.waiting;
+  useEffect(() => { if (resultForgotten) window.location.replace('#/bookings'); }, [resultForgotten]);
+
   const toggle = useCallback((time: TimeDto) => {
     if (!page) return;
     setPicks((ps) => ps.some((pick) => samePick(pick, coachId, time.date, time.startTime))
@@ -198,7 +202,7 @@ export function Book({ family, api, route, onError }: {
           api={api} dropped={dropped} onError={onError}
           onSettled={(recurrenceId) => setDropped((current) => current.filter((entry) => entry.series.recurrenceId !== recurrenceId))}
           onPickAnother={(cid, date) => { setChosenCoach(cid); setSid(result.studentId); go(`#/book/day/${date}`); }} />
-      : <Card><div className="pempty"><b>Nothing booked yet</b><a className="btn btn--primary" href="#/book"><span>Book a lesson</span></a></div></Card>;
+      : null;
   }
 
   const pickers = (
