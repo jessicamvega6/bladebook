@@ -25,10 +25,12 @@ chosen · **To-do** = decided, needs doing · *Deferred* = the owner has chosen 
   - the owner's approval required before every production deploy;
   - `main` protected, with two-factor authentication on the account.
 
-- **To-do (next infrastructure batch): stop a login email being changed through Cognito.** The user
-  pool lets `email` change (`infra/lib/identity-stack.ts`), and neither app client limits which
-  attributes it can write, so a signed-in account could change its email with its own token. Limit
-  both app clients' write attributes so `email` isn't one of them. (ADR-MASTER §15)
+- **To-do: rebuild dev's user pool so the login email can't be changed, and try it.** The pool's
+  `email` attribute is now immutable in the code (`infra/lib/identity-stack.ts`), but Cognito can't
+  change that on an existing pool, so dev's pool has to be rebuilt (its accounts go with it; run
+  `npm --prefix infra run dev-pool` afterwards). Then try sign-up, the confirmation code and
+  *Forgot password* on both websites, and check that changing `email` with an account's own token
+  is refused. Production's pool is created with it. (ADR-MASTER §15)
 
 - **Pending decision: Who sends the SMS opt-in confirmation?** The opt-in confirmation is required (ADR-MASTER §13),
   but no function holds `sns:Publish` where it happens. Suggested: a stream consumer on
