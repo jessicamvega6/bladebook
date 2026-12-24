@@ -38,6 +38,14 @@ class EmailTest {
     }
 
     @Test
+    void theBookingPausedEmailGoesToTheBusinessEmailElseTheLoginEmail() {
+        assertThat(Email.toCoachBusiness("x", dana().businessEmail("dana@whitfieldskating.com").build(), Map.of()).to())
+                .isEqualTo("dana@whitfieldskating.com");
+        assertThat(Email.toCoachBusiness("x", dana().build(), Map.of()).to()).isEqualTo("dana.whitfield@gmail.com");
+        assertThat(Email.toCoachBusiness("x", dana().build(), Map.of()).replyTo()).isNull();
+    }
+
+    @Test
     void anEmailNeedsATemplateAndARecipient() {
         assertThatThrownBy(() -> new Email(null, "a@b.c", "BladeBook", null, Map.of())).isInstanceOf(NullPointerException.class);
         assertThatThrownBy(() -> new Email("x", null, "BladeBook", null, Map.of())).isInstanceOf(NullPointerException.class);

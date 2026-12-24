@@ -82,6 +82,7 @@ public final class NotificationService {
             return familySite + "/#/payments?lesson=" + java.net.URLEncoder.encode(seatKey.substring("SEAT#".length()),
                     java.nio.charset.StandardCharsets.UTF_8);
         }
+        String familyPayments() { return familySite + "/#/payments"; }
         String home() { return familySite + "/#/home"; }
         String invite(String inviteId) { return familySite + "/#/invite/" + inviteId; }
         String calendar() { return coachSite + "/#/calendar"; }
@@ -387,8 +388,11 @@ public final class NotificationService {
                 }
                 break;
             case UNPAID_BALANCE:
-                // The other family in a shared lesson is asked as for any leave (Prevent Booking.md, decision 45). The blocked
-                // family's own email waits for its design (Batch 39; README.md, G-52).
+                for (Map.Entry<String, List<LineRow>> entry : byFamily(done).entrySet()) {
+                    sent += unsent.of(() -> perFamily(coachId, coach, entry.getKey(), entry.getValue(), List.of(),
+                            data -> balanceCancelled(data, entry.getValue()), "lessons-cancelled-unpaid"));
+                }
+                // The other family in a shared lesson is asked as for any leave (Prevent Booking.md, decision 45).
                 sent += keepOrCancel(coachId, coach, done, unsent);
                 break;
             default:
@@ -477,6 +481,12 @@ public final class NotificationService {
         data.put("lessons", ls.stream().map(line -> (Object) Map.of("date", EmailFormat.date(line.lessonDate()),
                 "time", EmailFormat.time(line.startTime()),
                 "skater", EmailFormat.first(line.studentName()), "rink", RINK)).toList());
+    }
+
+    private void balanceCancelled(Map<String, Object> data, List<LineRow> lines) {
+        data.put("paymentsUrl", links.familyPayments());
+        data.put("lessons", sorted(lines).stream().map(line -> (Object) Map.of("date", EmailFormat.date(line.lessonDate()),
+                "time", EmailFormat.time(line.startTime()), "skater", line.studentName())).toList());
     }
 
     private void scheduleChanged(Map<String, Object> data, List<LineRow> cancels, List<RepriceRow> reprices) {

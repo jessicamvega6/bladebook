@@ -68,7 +68,10 @@ describe('1 · pick a day', () => {
     // No week links beside the month (owner, 2026-11-11).
     expect(screen.queryByText('Jump to')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Week \d/ })).not.toBeInTheDocument();
-    expect(screen.getByText('Cancelling with Coach Dana')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Coach Dana’s rules' }).closest('section'))
+      .toHaveTextContent('Coach Dana asks for 24 hours’ notice. Cancelling later than that may be charged.');
+    expect(screen.getByText('Times are in Coach Dana’s time zone, Central — Chicago.')).toBeInTheDocument();
+    expect(screen.queryByText(/three months ahead/)).not.toBeInTheDocument();
 
     await userEvent.click(sixteenth);
     expect(window.location.hash).toBe('#/book/day/2026-11-16');
@@ -507,13 +510,50 @@ describe('the result page after a refresh', () => {
   });
 });
 
-test('a coach with a late-payment fee says so on the booking page; one without says nothing', async () => {
-  server(APPROVED, { dana: { ...DANA_PAGE, late: { feeMinor: 1000, currency: 'USD', feeDays: 7, blockDays: 7 } } });
-  open('#/book');
-  expect(await screen.findByText('Lessons unpaid 7 days after they end have a $10 late-payment fee, and booking with Dana pauses until they’re paid.')).toBeInTheDocument();
-  cleanup();
+test('the rules card says what paying late means, on both booking pages, only for a coach with a rule for it', async () => {
+  const warning = 'Lessons unpaid 7 days after they end have a $10 late-payment fee, and booking with Dana pauses until they’re paid.';
+  for (const page of ['#/book', '#/book/day/2026-11-16']) {
+    server(APPROVED, { dana: { ...DANA_PAGE, late: { feeMinor: 1000, currency: 'USD', feeDays: 7, blockDays: 7 } } });
+    open(page);
+    const rules = (await screen.findByRole('heading', { name: 'Coach Dana’s rules' })).closest('section')!;
+    expect(within(rules).getByText('Cancelling')).toBeInTheDocument();
+    expect(within(rules).getByText('Paying')).toBeInTheDocument();
+    expect(within(rules).getByText(warning)).toBeInTheDocument();
+    cleanup();
+  }
   server(APPROVED, { dana: { ...DANA_PAGE, late: { feeMinor: null, currency: 'USD', feeDays: null, blockDays: null } } });
   open('#/book');
-  await screen.findByText('Cancelling with Coach Dana');
-  expect(screen.queryByText('Paying Coach Dana')).not.toBeInTheDocument();
+  const rules = (await screen.findByRole('heading', { name: 'Coach Dana’s rules' })).closest('section')!;
+  expect(within(rules).queryByText('Paying')).not.toBeInTheDocument();
+});
+
+describe('booking paused for an unpaid balance', () => {
+  const PAUSED = 'Booking with Dana is paused until your balance is paid. Already paid? You can book again once Dana confirms it.';
+
+  test('the message takes the place of the calendar and of a day’s times; the other coach can still be booked', async () => {
+    server(TWO_COACHES, { dana: { ...DANA_PAGE, bookingPaused: true }, ben: BEN_PAGE });
+    open('#/book');
+    expect(await screen.findByRole('heading', { name: PAUSED })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to Payments' })).toHaveAttribute('href', '#/payments');
+    expect(screen.queryByRole('heading', { name: 'Months' })).not.toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Coach'), 'ben');
+    expect(await screen.findByRole('heading', { name: 'Months' })).toBeInTheDocument();
+    cleanup();
+    open('#/book/day/2026-11-16');
+    expect(await screen.findByRole('heading', { name: PAUSED })).toBeInTheDocument();
+  });
+
+  test('a page left open: the refusal is shown once, with no Try again', async () => {
+    server(APPROVED, { dana: DANA_PAGE }, () => json(409, { error: 'BOOKING_PAUSED', message: PAUSED }));
+    open('#/book/day/2026-11-16');
+    await userEvent.click(await screen.findByRole('button', { name: /^6:00 AM/ }));
+    await userEvent.click(screen.getByRole('button', { name: /^7:30 AM/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Continue/ }));
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /^Book/ }));
+    expect(await screen.findByRole('heading', { name: 'Nothing was booked for Ava' })).toBeInTheDocument();
+    expect(screen.getAllByText(PAUSED)).toHaveLength(1);
+    expect(screen.getByText('Paused')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Go to Payments' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
 });

@@ -9,6 +9,7 @@
  * one shows *View only*, and an unpaid one offers Waive alone (owner, 2026-11-16).
  * A lesson the family reported paid (Batch 34) shows Reported paid, with Confirm paid in place of Mark paid.
  * A late lesson (Batch 38) is owed as one amount, split out, with *Waive $10 fee* beside it.
+ * A family whose booking is paused has a banner above the date range until the coach keeps or cancels its lessons.
  * Financial summary opens the financial page (Batch 12). Not yet: Send reminders (Phase 2), shown disabled.
  */
 import { useEffect, useId, useState } from 'react';
@@ -18,7 +19,8 @@ import { plural } from '../../shared/logic/booking';
 import { exactMoney, feeSplit } from '../../shared/logic/latePayments';
 import { VIA, reportText } from '../../shared/logic/payments';
 import { DAYS, MONTHS, dayOfWeek, formatMoney, formatTime, shortDate } from '../../shared/logic/schedule';
-import { lateFeeIn, type PaidVia, type PaymentRowDto, type PaymentsApi, type PaymentsDto } from '../api';
+import { CancelLessonsDialog, PausedFamilies, cancelledMessage, keptMessage, pauseNote } from '../components/PausedFamilies';
+import { lateFeeIn, type PaidVia, type PausedFamilyDto, type PaymentRowDto, type PaymentsApi, type PaymentsDto } from '../api';
 import { cancelledAtText, noticeText } from './Lessons';
 
 /** The most a coach can type for what Other was (the API refuses more). */
@@ -79,6 +81,10 @@ export function Payments({ api, feeDays, onError }: {
   const [modal, setModal] = useState<Modal | null>(null);
   const [failed, setFailed] = useState('');
   const [reload, setReload] = useState(0);
+  const [note, setNote] = useState<{ tone: 'success' | 'warning'; title: string; text: string } | null>(null);
+  const [paused, setPaused] = useState<PausedFamilyDto[]>([]);
+  const [cancelling, setCancelling] = useState<PausedFamilyDto | null>(null);
+  const [answering, setAnswering] = useState(false);
   const rangeError = from && to && from > to ? 'The end date is before the start date.' : '';
   const ready = Boolean(from && to && !rangeError);
 
@@ -89,13 +95,40 @@ export function Payments({ api, feeDays, onError }: {
     return () => { live = false; };
   }, [api, from, to, ready, reload, onError]);
 
+  // Without a range too: the email's button opens the page with none picked.
+  useEffect(() => {
+    let live = true;
+    api.pausedFamilies().then((families) => live && setPaused(families)).catch((error: unknown) => live && onError(error));
+    return () => { live = false; };
+  }, [api, reload, onError]);
+
+  /** The coach's keep or cancel. One already answered, or whose balance was paid meanwhile, says so. */
+  const answer = async (run: () => Promise<string>) => {
+    setFailed('');
+    setFlash('');
+    setNote(null);
+    setAnswering(true);
+    try {
+      setFlash(await run());
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) setFailed(error.message);
+      else onError(error);
+    } finally {
+      setAnswering(false);
+      setCancelling(null);
+      setReload((count) => count + 1);
+    }
+  };
+
   /** One write, then the list again so the figures follow. A write from a stale view is shown, not thrown. */
   const act = async (run: () => Promise<PaymentRowDto>, message: (after: PaymentRowDto) => string) => {
     setFailed('');
     try {
       const after = await run();
       setModal(null);
-      setFlash(message(after));
+      const text = pauseNote(after.bookingPause);
+      setFlash(text ? '' : message(after));
+      setNote(text ? { tone: after.bookingPause!.paused ? 'warning' : 'success', title: message(after), text } : null);
       setReload((count) => count + 1);
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
@@ -125,8 +158,22 @@ export function Payments({ api, feeDays, onError }: {
       {ready && <Seg label="Show" options={['Unpaid', 'All']} selected={all ? 1 : 0} onSelect={(index) => setAll(index === 1)} />}
     </div>
   );
+  const top = (
+    <>
+      {flash && <Banner tone="success">{flash}</Banner>}
+      {note && <Banner tone={note.tone} title={note.title}>{note.text}</Banner>}
+      {failed && <Banner tone="danger">{failed}</Banner>}
+      {head}
+      <PausedFamilies families={paused} busy={answering} onCancel={setCancelling}
+        onKeep={(family) => void answer(() => api.keepLessons(family).then(() => keptMessage(family)))} />
+      {bar}
+      {cancelling && <CancelLessonsDialog family={cancelling} busy={answering} onClose={() => setCancelling(null)}
+        onCancel={() => void answer(() => api.cancelLessons(cancelling).then((done) =>
+          (done.lessonsCancelled ? cancelledMessage(cancelling) : 'There were no upcoming lessons left to cancel.')))} />}
+    </>
+  );
   if (!ready || !data) {
-    return <>{head}{bar}<Card><Empty icon="card" title="Pick a date range" body="Choose a start and end date to see payments for the lessons in it." /></Card></>;
+    return <>{top}<Card><Empty icon="card" title="Pick a date range" body="Choose a start and end date to see payments for the lessons in it." /></Card></>;
   }
 
   const cur = data.currency;
@@ -170,9 +217,7 @@ export function Payments({ api, feeDays, onError }: {
 
   return (
     <>
-      {flash && <Banner tone="success">{flash}</Banner>}
-      {failed && <Banner tone="danger">{failed}</Banner>}
-      {head}{bar}
+      {top}
       <div className="stats">
         <Stat label="Unpaid" value={money(totals.unpaid)} sub={plural(totals.unpaidCount, 'lesson')} icon="card" />
         <Stat label="No-shows" value={String(totals.noShows)} sub={`${money(totals.noShowsUnpaid)} unpaid`} icon="x" />

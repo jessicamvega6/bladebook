@@ -108,8 +108,7 @@ public final class ScheduledRuns {
             Job.LESSON_ROLLER, List.of(),
             Job.YEAR_CLOSE, List.of(),
             Job.DEADLINE_SWEEP, List.of("invitedByName", "leftStudentName", "partnerName", "studentName"),
-            // It adds an amount to each late line, blocks or unblocks families, and outputs counts only.
-            Job.LATE_PAYMENT, List.of(),
+            Job.LATE_PAYMENT, List.of("businessEmail", "loginEmail", "studentName"),
             // It reads seats to find coaches, and outputs counts only.
             Job.DRIFT_CHECK, List.of());
 
@@ -166,7 +165,7 @@ public final class ScheduledRuns {
         PaymentService payments = new PaymentService(new PaymentRepository(clients, table), schedules,
                 new StudentRepository(clients, table), coaches, clock);
         this.yearClose = new ClosedYearJob(notify, new FinancialService(payments, coaches, new FinancialRepository(clients, table), clock));
-        this.latePayment = new LatePaymentJob(notify, new BookingBlockRepository(clients, table));
+        this.latePayment = new LatePaymentJob(notify, new BookingBlockRepository(clients, table), notifications, mailer);
         // No in-process seat events on AWS: consumer-invite follows the sweep's writes through the stream.
         this.sweep = new DeadlineSweepService(new ShareRepository(clients, table), SeatEvents.NONE);
     }
@@ -317,6 +316,7 @@ public final class ScheduledRuns {
                 counts.put("feesAdded", r.feesAdded());
                 counts.put("blocksStarted", r.blocksStarted());
                 counts.put("blocksLifted", r.blocksLifted());
+                counts.put("emails", r.emails());
             }
             case DEADLINE_SWEEP -> {
                 DeadlineSweepService.Swept r = sweep.sweep(scheduledTime.truncatedTo(ChronoUnit.SECONDS));

@@ -72,9 +72,9 @@ export const JOBS: readonly JobSpec[] = [
     deadLetters: true, timeout: Duration.minutes(5),
   },
   {
-    name: 'sched-late-payment', handler: 'LatePayment', templates: [],
+    name: 'sched-late-payment', handler: 'LatePayment', templates: ['coach-booking-paused'],
     description: '2:00 AM: the late-payment fee and the booking block, on lessons left unpaid too long',
-    // It sends nothing. Its one write names only the fee's and the block's attributes, so it can never mark a lesson paid.
+    // Its one write names only the fee's and the block's attributes, so it can never mark a lesson paid.
     dynamo: (table) => [
       new iam.PolicyStatement({ actions: ['dynamodb:Scan'], resources: [`${table}/index/GSI3`] }),
       LIST_COACHES(table), // to lift a block left on a family that owes nothing now

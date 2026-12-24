@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, test, vi } from 'vitest';
-import { paymentsApi, type PaymentRowDto, type PaymentsDto } from '../api';
+import { paymentsApi, type PausedFamilyDto, type PaymentRowDto, type PaymentsDto } from '../api';
 import { Payments } from './Payments';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -21,7 +21,7 @@ const VIEW: PaymentsDto = {
 function serve(onPost: (path: string, body: Record<string, unknown>) => Response = (_path, body) =>
   new Response(JSON.stringify(row(body.startTime as string, body.studentId as string, { status: 'PAID',
     paidVia: (body.paidVia as PaymentRowDto['paidVia']) ?? null,
-    paidViaOther: (body.paidViaOther as string | null) ?? null })), { status: 200 })) {
+    paidViaOther: (body.paidViaOther as string | null) ?? null })), { status: 200 }), paused: () => PausedFamilyDto[] = () => []) {
   const posts: Array<{ path: string; body: Record<string, unknown> }> = [];
   vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
     if (init?.method === 'POST') {
@@ -29,10 +29,14 @@ function serve(onPost: (path: string, body: Record<string, unknown>) => Response
       posts.push({ path: url, body });
       return Promise.resolve(onPost(url, body));
     }
+    if (url === '/api/coach/booking-blocks') return Promise.resolve(new Response(JSON.stringify({ families: paused() }), { status: 200 }));
     return Promise.resolve(new Response(JSON.stringify(VIEW), { status: 200 }));
   }));
   return posts;
 }
+
+/** For a test's own fetch: no family is waiting for an answer. */
+const nonePaused = (url: string) => (url === '/api/coach/booking-blocks' ? new Response('{"families":[]}', { status: 200 }) : null);
 
 const pick = () => {
   fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-16' } });
@@ -111,7 +115,7 @@ test('What Other was is dropped when another type is picked instead', async () =
 
 test('Change on a lesson paid by Other opens with what it was, and the table shows it', async () => {
   const view = { ...VIEW, rows: [row('07:00', 'Mia Rossi', { status: 'PAID', paidVia: 'OTHER', paidViaOther: 'Zelle', paidAt: '2026-11-16T14:00:00Z' })] };
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(view), { status: 200 }))));
+  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(nonePaused(url) ?? new Response(JSON.stringify(view), { status: 200 }))));
   render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
   pick();
   await screen.findByRole('heading', { name: 'Unpaid lessons' });
@@ -167,7 +171,7 @@ test('Undo on a payment that counted in a closed year asks first; other paid les
       posts.push(`${url} ${body.studentId as string}`);
       return Promise.resolve(new Response(JSON.stringify(row(body.startTime as string, body.studentId as string)), { status: 200 }));
     }
-    return Promise.resolve(new Response(JSON.stringify(view), { status: 200 }));
+    return Promise.resolve(nonePaused(url) ?? new Response(JSON.stringify(view), { status: 200 }));
   }));
   render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
   pick();
@@ -198,7 +202,7 @@ test('a lesson from before last year is view only: a paid one says so, an unpaid
     row('06:30', 'Jack Park', { date: '2024-12-30', viewOnly: true }),
     row('07:00', 'Mia Rossi', { date: '2024-12-30', status: 'WAIVED', viewOnly: true }),
     row('07:30', 'Leo Martin', { date: '2025-01-06', status: 'PAID', paidVia: 'VENMO' })] };
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(view), { status: 200 }))));
+  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(nonePaused(url) ?? new Response(JSON.stringify(view), { status: 200 }))));
   render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
   pick();
   await screen.findByRole('heading', { name: 'Unpaid lessons' });
@@ -229,7 +233,7 @@ test('a family’s late cancellation is listed as Cancelled late, and Waive mark
       posts.push({ url, body });
       return Promise.resolve(new Response(JSON.stringify({ ...late, status: 'WAIVED' }), { status: 200 }));
     }
-    return Promise.resolve(new Response(JSON.stringify({ ...VIEW, rows: [late, row('06:00', 'Ava Park')] }), { status: 200 }));
+    return Promise.resolve(nonePaused(url) ?? new Response(JSON.stringify({ ...VIEW, rows: [late, row('06:00', 'Ava Park')] }), { status: 200 }));
   }));
   render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
   pick();
@@ -248,7 +252,7 @@ test('a family’s late cancellation is listed as Cancelled late, and Waive mark
 
 test('a lesson the family reported paid shows as "Rported Paid" and confirming it sets it as paid by that type ', async () => {
   const view = { ...VIEW, rows: [row('06:00', 'Ava Park', { report: { via: 'VENMO', at: '2026-11-16T18:00:00Z' } })] };
-  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(view), { status: 200 }))));
+  vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(nonePaused(url) ?? new Response(JSON.stringify(view), { status: 200 }))));
   render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
   pick();
   const ava = (await screen.findByText('Ava Park')).closest('tr')!;
@@ -270,7 +274,7 @@ test('a late lesson is owed as one amount, split out; its fee can be waived alon
       rows = [after];
       return Promise.resolve(new Response(JSON.stringify(after), { status: 200 }));
     }
-    return Promise.resolve(new Response(JSON.stringify({ ...VIEW, rows }), { status: 200 }));
+    return Promise.resolve(nonePaused(url) ?? new Response(JSON.stringify({ ...VIEW, rows }), { status: 200 }));
   }));
   render(<Payments api={paymentsApi('t')} feeDays={7} onError={vi.fn()} />);
   pick();
@@ -293,4 +297,56 @@ test('a late lesson is owed as one amount, split out; its fee can be waived alon
   expect(await screen.findByText('Ava Park, Nov 16: late-payment fee waived. Still owed at $50.00.')).toBeInTheDocument();
   expect(posts[0]!.url).toBe('/api/coach/payments/waive-fee');
   expect(posts[0]!.body).toMatchObject({ seen: { status: 'UNPAID', lateFeeMinor: 1000 } });
+});
+
+const ROSSIS: PausedFamilyDto = { studentId: 'mia', skaters: [{ name: 'Ava R.', lessons: 0 }, { name: 'Leah R.', lessons: 1 }, { name: 'Mia R.', lessons: 2 }], sharedLessons: 0 };
+
+test('a paused family’s banner shows with no date range, naming its skaters; Keep clears it', async () => {
+  let families = [ROSSIS];
+  const posts = serve(() => { families = []; return new Response(null, { status: 204 }); }, () => families);
+  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  const title = await screen.findByText('Ava R., Leah R. and Mia R.: booking paused for an unpaid balance.');
+  expect(title.closest('.banner')).toHaveTextContent('Keep or cancel their upcoming lessons? Leah R. (1 lesson), Mia R. (2 lessons)');
+  expect(screen.getByText('Pick a date range')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', { name: 'Keep lessons' }));
+  expect(await screen.findByText('Lessons kept: Leah R. (1 lesson), Mia R. (2 lessons).')).toBeInTheDocument();
+  expect(posts).toEqual([{ path: '/api/coach/booking-blocks/keep', body: { studentId: 'mia' } }]);
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Keep lessons' })).not.toBeInTheDocument());
+});
+
+test('Cancel lessons asks first, says when a lesson is shared, and sends nothing on Go back', async () => {
+  let families = [{ ...ROSSIS, sharedLessons: 1 }];
+  const posts = serve(() => { families = []; return new Response(JSON.stringify({ lessonsCancelled: 3 }), { status: 200 }); }, () => families);
+  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Cancel lessons' }));
+  const dialog = screen.getByRole('dialog', { name: 'Cancel lessons for Leah R. (1 lesson) and Mia R. (2 lessons)?' });
+  expect(dialog).toHaveTextContent('1 of these lessons is shared with another skater.');
+  expect(dialog).toHaveTextContent('This can’t be undone.');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Go back' }));
+  expect(posts).toEqual([]);
+  await userEvent.click(screen.getByRole('button', { name: 'Cancel lessons' }));
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel lessons' }));
+  expect(await screen.findByText('Lessons cancelled: Leah R. (1 lesson), Mia R. (2 lessons). We’ve emailed the family.')).toBeInTheDocument();
+  expect(posts).toEqual([{ path: '/api/coach/booking-blocks/cancel', body: { studentId: 'mia' } }]);
+});
+
+test('an answer that is no longer wanted says so and the banner goes', async () => {
+  let families = [ROSSIS];
+  serve(() => { families = []; return new Response(JSON.stringify({ error: 'CONFLICT', message: 'This has already been answered.' }), { status: 409 }); }, () => families);
+  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Keep lessons' }));
+  expect(await screen.findByText('This has already been answered.')).toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Keep lessons' })).not.toBeInTheDocument());
+});
+
+test('after a Cancel answer, a payment that lifts the pause says the lessons don’t come back', async () => {
+  serve((_path, body) => new Response(JSON.stringify(row(body.startTime as string, 'Ava Park', { status: 'WAIVED',
+    bookingPause: { paused: false, skaters: ['Ava P.', 'Jack P.'], lessonsCancelled: true } })), { status: 200 }));
+  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  pick();
+  const ava = (await screen.findByText('Ava Park')).closest('tr')!;
+  await userEvent.click(within(ava).getByRole('button', { name: 'Waive' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Waive lesson' }));
+  const note = (await screen.findByText('Ava Park, Nov 16: waived.')).closest('.banner')!;
+  expect(note).toHaveTextContent('Ava P. and Jack P. can book again. The lessons you cancelled can’t be brought back. Any recurring lessons will need to be booked again.');
 });

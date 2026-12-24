@@ -57,6 +57,14 @@ test('a skater the coach hasn’t accepted stops the booking at the share step (
   expect(onAnswer).toHaveBeenLastCalledWith(expect.objectContaining({ ready: false }));
 });
 
+test('a skater the coach can’t book now stops the booking, saying nothing of why', async () => {
+  const onAnswer = vi.fn();
+  render(<Box api={{ shareCheck: () => Promise.resolve({ displayName: 'Mia R.', onCoachRoster: true, bookable: false }) } as unknown as FamilyApi} onAnswer={onAnswer} />);
+  await userEvent.type(screen.getByLabelText('Skater’s share code'), 'MIA-4K7QX');
+  expect(await screen.findByText('Problem with booking for Mia R. Please have them reach out to Coach Dana.')).toBeInTheDocument();
+  expect(onAnswer).toHaveBeenLastCalledWith(expect.objectContaining({ ready: false }));
+});
+
 test('a code that matches nobody, and one that couldn’t be checked, say so', async () => {
   const shareCheck = vi.fn().mockRejectedValueOnce(new ApiError(404, 'NOT_FOUND', 'x')).mockRejectedValueOnce(new ApiError(503, 'X', 'x'))
     .mockResolvedValue({ displayName: 'Ella A.', onCoachRoster: true });
@@ -107,6 +115,16 @@ test('the invitation shows the share, every clash, and Go ahead joins the lesson
   await userEvent.click(screen.getByRole('button', { name: 'Go ahead' }));
   expect(acceptInvite).toHaveBeenCalledWith('inv-1');
   expect(await screen.findByRole('heading', { name: 'Ava has joined Mia C.’s lesson' })).toBeInTheDocument();
+});
+
+test('a family whose booking is paused can’t accept, is shown the way to Payments, and can still decline', async () => {
+  at('2026-11-10T15:00:00Z');
+  const acceptInvite = vi.fn(() => Promise.reject(new ApiError(409, 'BOOKING_PAUSED', 'Booking with Dana is paused until your balance is paid.')));
+  render(<InvitePage api={{ invitations: () => Promise.resolve([INVITE]), acceptInvite } as unknown as FamilyApi} inviteId="inv-1" onError={vi.fn()} />);
+  await userEvent.click(await screen.findByRole('button', { name: 'Go ahead' }));
+  expect(await screen.findByText(/Booking with Dana is paused/)).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Go to Payments' })).toHaveAttribute('href', '#/payments');
+  expect(screen.getByRole('button', { name: 'Decline' })).toBeEnabled();
 });
 
 test('an invitation whose lesson started, or that has ended, is no longer available (B8)', async () => {

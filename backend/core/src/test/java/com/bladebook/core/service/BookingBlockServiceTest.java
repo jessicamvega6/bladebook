@@ -19,6 +19,7 @@ import com.bladebook.core.domain.ChangeBatch;
 import com.bladebook.core.domain.CoachProfile;
 import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.IceType;
+import com.bladebook.core.domain.Email;
 import com.bladebook.core.domain.LatePaymentSettings;
 import com.bladebook.core.domain.LessonTime;
 import com.bladebook.core.domain.Payment;
@@ -109,7 +110,7 @@ class BookingBlockServiceTest {
         NotifyRepository notify = new NotifyRepository(support.f.clients, table);
         notifications = new NotificationService(notify, outbox, new NotificationService.Links("https://app.b.test", "https://family.b.test"), clock);
         blockRepo = new BookingBlockRepository(support.f.clients, table);
-        job = new LatePaymentJob(notify, blockRepo);
+        job = new LatePaymentJob(notify, blockRepo, notifications, outbox);
         payments = new PaymentService(new PaymentRepository(support.f.clients, table), schedules, support.studentRepo, support.coaches, clock);
         attendance = new AttendanceService(new AttendanceRepository(support.f.clients, table), schedules, support.studentRepo,
                 support.coaches, cancelRepo, clock);
@@ -233,7 +234,7 @@ class BookingBlockServiceTest {
                 .allSatisfy(member -> assertThat(member.blockedAt()).isEqualTo(RUN));
         assertThat(isBlocked(tran)).isFalse();
         assertThat(outbox.list()).isEmpty();
-        assertThat(runAt(RUN)).as("the same night again").isEqualTo(new LatePaymentJob.Result(1, 0, 0, 0));
+        assertThat(runAt(RUN)).as("the same night again").isEqualTo(new LatePaymentJob.Result(1, 0, 0, 0, 0));
     }
 
     @Test
@@ -375,8 +376,8 @@ class BookingBlockServiceTest {
         book(rossi, ava, THIRD_MONDAY, SIX);
         blocked();
         assertThat(blocks.waiting(dana)).singleElement().satisfies(asked -> {
-            assertThat(asked.familyName()).isEqualTo("Sarah Park");
-            assertThat(asked.upcomingLessons()).isEqualTo(2);
+            assertThat(asked.skaters()).containsExactly(new BookingBlockService.SkaterLessons("Ava R.", 1),
+                    new BookingBlockService.SkaterLessons("Mia R.", 1));
             assertThat(asked.sharedLessons()).isZero();
         });
         blocks.keep(dana, mia);
@@ -430,7 +431,8 @@ class BookingBlockServiceTest {
         assertThat(left.lessonStatus()).isEqualTo(LessonTime.Status.BOOKED);
         assertThat(left.shareCount()).as("private at the full price").isEqualTo(1);
         notifications.changeBatch(dana.coachId(), cancelRepo.batches(dana).get(0).key());
-        assertThat(outbox.list()).extracting(sent -> sent.email().template()).containsExactly("share-other-cant-make-it");
+        assertThat(outbox.list()).extracting(sent -> sent.email().template())
+                .containsExactlyInAnyOrder("coach-booking-paused", "lessons-cancelled-unpaid", "share-other-cant-make-it");
     }
 
     @Test
@@ -461,6 +463,125 @@ class BookingBlockServiceTest {
         assertThat(lines()).hasSize(3);
     }
 
+    // ------------------------------------------------------------------ the emails (sections 4 and 8)
+
+    private List<Email> emails(String template) {
+        return outbox.list().stream().map(LocalOutbox.Sent::email).filter(email -> email.template().equals(template)).toList();
+    }
+
+    private void bookWeekly(String studentId, LocalDate first, int weeks, int every) {
+        booking.book(rossi, BookingRequest.parse(dana.coachId(), studentId, UUID.randomUUID().toString(),
+                List.of(new BookingRequest.PickInput(first.toString(), "06:00")), true, every, first.plusWeeks(weeks).toString()));
+    }
+
+    @Test
+    void theCoachIsEmailedOncePerBlockWithOneLinePerSeries() {
+        bookWeekly(mia, NEXT_MONDAY, 2, 1);
+        book(rossi, ava, NEXT_MONDAY, HALF_PAST);
+        checkIn(mia, SIX);
+        assertThat(runAt(RUN).emails()).isEqualTo(1);
+        assertThat(emails("coach-booking-paused")).singleElement().satisfies(email -> {
+            assertThat(email.data()).containsEntry("skaterNames", "Ava R. and Mia R.").containsEntry("severalSkaters", true)
+                    .containsEntry("days", "1 day").containsEntry("sharedCount", "").containsEntry("sharedPlural", false)
+                    .containsEntry("paymentsUrl", "https://app.b.test/#/payments")
+                    .containsEntry("lessons", List.of(
+                            Map.of("date", "Mon, Nov 23", "time", "6:00 AM", "skater", "Mia R.", "frequency", "weekly until Dec 7"),
+                            Map.of("date", "Mon, Nov 23", "time", "6:30 AM", "skater", "Ava R.", "frequency", "")));
+            assertThat(email.data().toString()).doesNotContain("Sarah", "$");
+        });
+        assertThat(runAt(NEXT_RUN).emails()).as("the next night").isZero();
+
+        now.set(AFTER_RUN);
+        pay(mia, SIX);
+        payments.undo(dana, MONDAY, SIX, mia);
+        assertThat(runAt(NEXT_RUN).emails()).as("the same block, back by Undo").isZero();
+    }
+
+    @Test
+    void aSeriesEveryTwoWeeksSaysSo() {
+        bookWeekly(mia, NEXT_MONDAY, 4, 2);
+        blocked();
+        assertThat(emails("coach-booking-paused").get(0).data().get("lessons").toString()).contains("every 2 weeks until Dec 21");
+    }
+
+    @Test
+    void withNoUpcomingLessonsTheCoachIsntEmailed() {
+        blocked();
+        assertThat(emails("coach-booking-paused")).isEmpty();
+    }
+
+    @Test
+    void aBlockFromLateAttendanceIsEmailedAtTheNextRunUnlessAnswered() { // d46
+        book(rossi, mia, NEXT_MONDAY, SIX);
+        runAt(RUN);
+        now.set(AFTER_RUN);
+        attendance.correct(dana, MONDAY, SIX, mia, "CHECKED_IN");
+        assertThat(emails("coach-booking-paused")).isEmpty();
+        assertThat(runAt(NEXT_RUN).emails()).isEqualTo(1);
+    }
+
+    @Test
+    void anAnswerBeforeTheRunMeansNoEmail() {
+        book(rossi, mia, NEXT_MONDAY, SIX);
+        runAt(RUN);
+        now.set(AFTER_RUN);
+        attendance.correct(dana, MONDAY, SIX, mia, "CHECKED_IN");
+        blocks.keep(dana, mia);
+        assertThat(runAt(NEXT_RUN).emails()).isZero();
+    }
+
+    @Test
+    void anEmailNotAcceptedFailsTheRunAndGoesOnTheRetryEvenWithASkaterApprovedSince() {
+        book(rossi, mia, NEXT_MONDAY, SIX);
+        checkIn(mia, SIX);
+        NotifyRepository notify = new NotifyRepository(support.f.clients, support.f.table);
+        LatePaymentJob failing = new LatePaymentJob(notify, blockRepo, notifications, email -> {
+            throw new IllegalStateException("SES is down");
+        });
+        assertThatThrownBy(() -> failing.run(RUN)).isInstanceOf(EmailNotAccepted.class);
+        assertThat(isBlocked(rossi)).isTrue();
+        support.registration.addSkater(rossi, new RegistrationService.AddSkater("Leah Rossi", "USFS", "1234567", List.of(dana.coachId()), false));
+        support.links.approved(support.studentRepo.approve(dana, student(rossi, "Leah Rossi")));
+        assertThat(runAt(RUN).emails()).isEqualTo(1);
+        assertThat(runAt(RUN).emails()).isZero();
+    }
+
+    @Test
+    void theFamilyIsSentOneEmailListingEveryCancelledLesson() { // d29
+        bookWeekly(mia, NEXT_MONDAY, 1, 1);
+        book(rossi, ava, NEXT_MONDAY, HALF_PAST);
+        blocked();
+        blocks.cancel(dana, mia);
+        String batch = cancelRepo.batches(dana).get(0).key();
+        assertThat(notifications.changeBatch(dana.coachId(), batch)).isEqualTo(1);
+        assertThat(notifications.changeBatch(dana.coachId(), batch)).as("a replay").isZero();
+        assertThat(emails("lessons-cancelled-unpaid")).singleElement().satisfies(email -> assertThat(email.data())
+                .containsEntry("coachFirst", "Dana").containsEntry("paymentsUrl", "https://family.b.test/#/payments")
+                .containsEntry("lessons", List.of(
+                        Map.of("date", "Mon, Nov 23", "time", "6:00 AM", "skater", "Mia R."),
+                        Map.of("date", "Mon, Nov 23", "time", "6:30 AM", "skater", "Ava R."),
+                        Map.of("date", "Mon, Nov 30", "time", "6:00 AM", "skater", "Mia R."))));
+    }
+
+    @Test
+    void aCancelThatStopsPartWayStillEmailsWhatItCancelledAndCanBeAnsweredAgain() {
+        book(rossi, ava, NEXT_MONDAY, HALF_PAST);
+        share(rossi, mia, THIRD_MONDAY, SIX, shareCode(tran, "Leo Tran"));
+        acceptOnlyInvitation(tran);
+        blocked();
+        BookingBlockService stopping = new BookingBlockService(blockRepo, schedules, cancelRepo, support.coaches,
+                Clock.fixed(AFTER_RUN, ZoneOffset.UTC), (coachId, date, start) -> {
+            throw new IllegalStateException("stopped");
+        });
+        assertThatThrownBy(() -> stopping.cancel(dana, mia)).hasMessage("stopped");
+        assertThat(cancelRepo.batches(dana)).singleElement()
+                .satisfies(batch -> assertThat(batch.executionStatus()).isEqualTo(ChangeBatch.Execution.EXECUTED));
+        notifications.changeBatch(dana.coachId(), cancelRepo.batches(dana).get(0).key());
+        assertThat(emails("lessons-cancelled-unpaid")).hasSize(1);
+        assertThat(blocks.cancel(dana, mia)).as("nothing left, and the question is answered").isZero();
+        assertThat(blockRepo.of(dana).family(rossi.clientId()).orElseThrow().answer()).isNotNull();
+    }
+
     // ------------------------------------------------------------------ lifting (section 5)
 
     @Test
@@ -469,13 +590,13 @@ class BookingBlockServiceTest {
         blocked();
         blocks.keep(dana, mia);
         Row paid = pay(mia, SIX);
-        assertThat(paid.block()).isEqualTo(new PaymentService.BlockChange(false, "Sarah Park", false));
+        assertThat(paid.block()).isEqualTo(new PaymentService.BlockChange(false, List.of("Ava R.", "Mia R."), false));
         assertThat(isBlocked(rossi)).isFalse();
         book(rossi, ava, NEXT_MONDAY, HALF_PAST);
 
         Row undone = payments.undo(dana, MONDAY, SIX, mia);
         assertThat(undone.status()).isEqualTo(Payment.Status.UNPAID);
-        assertThat(undone.block()).isEqualTo(new PaymentService.BlockChange(true, "Sarah Park", false));
+        assertThat(undone.block()).isEqualTo(new PaymentService.BlockChange(true, List.of("Ava R.", "Mia R."), false));
         assertPaused(() -> booking.book(rossi, request(ava, THIRD_MONDAY, SIX)));
         assertThat(blocks.waiting(dana)).as("not asked again").isEmpty();
     }
@@ -486,7 +607,7 @@ class BookingBlockServiceTest {
         blocked();
         blocks.cancel(dana, mia);
         assertThat(pay(mia, SIX).block().lessonsCancelled()).isTrue();
-        assertThat(payments.undo(dana, MONDAY, SIX, mia).block()).isEqualTo(new PaymentService.BlockChange(true, "Sarah Park", true));
+        assertThat(payments.undo(dana, MONDAY, SIX, mia).block()).isEqualTo(new PaymentService.BlockChange(true, List.of("Ava R.", "Mia R."), true));
         assertThat(schedules.seats(dana, NEXT_MONDAY, NEXT_MONDAY)).isEmpty();
     }
 
@@ -541,7 +662,7 @@ class BookingBlockServiceTest {
     void switchingItOffKeepsBlocksInForceUntilPaid() { // 5.9
         blocked();
         block(null);
-        assertThat(runAt(NEXT_RUN)).isEqualTo(new LatePaymentJob.Result(1, 0, 0, 0));
+        assertThat(runAt(NEXT_RUN)).isEqualTo(new LatePaymentJob.Result(1, 0, 0, 0, 0));
         assertThat(isBlocked(rossi)).isTrue();
         assertThat(pay(mia, SIX).block()).isNotNull();
         assertThat(isBlocked(rossi)).isFalse();
@@ -552,7 +673,7 @@ class BookingBlockServiceTest {
         checkIn(mia, SIX);
         pay(mia, SIX);
         blockRepo.of(dana).start(blockRepo.of(dana).family(rossi.clientId()).orElseThrow(), RUN, 1, null);
-        assertThat(runAt(NEXT_RUN)).isEqualTo(new LatePaymentJob.Result(0, 0, 0, 1));
+        assertThat(runAt(NEXT_RUN)).isEqualTo(new LatePaymentJob.Result(0, 0, 0, 1, 0));
         assertThat(isBlocked(rossi)).isFalse();
         assertThat(payments.undo(dana, MONDAY, SIX, mia).block()).isNull();
         assertThat(isBlocked(rossi)).isFalse();
@@ -601,7 +722,7 @@ class BookingBlockServiceTest {
         support.coaches.updatePayments(dana, coach.paymentInstructions(), coach.payments(),
                 new LatePaymentSettings(1500, 1, BOOKED_AT, 1, BOOKED_AT));
         checkIn(mia, SIX);
-        assertThat(runAt(RUN)).isEqualTo(new LatePaymentJob.Result(1, 1, 1, 0));
+        assertThat(runAt(RUN)).isEqualTo(new LatePaymentJob.Result(1, 1, 1, 0, 0));
         payments.waiveFee(dana, MONDAY, SIX, mia, new PaymentService.Seen(Payment.Status.UNPAID, null, null, 1500));
         assertThat(isBlocked(rossi)).isTrue();
     }

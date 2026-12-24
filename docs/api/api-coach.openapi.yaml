@@ -920,12 +920,14 @@ components:
     BookingPauseDto:
       type: object
       properties:
-        familyName:
-          type: string
         lessonsCancelled:
           type: boolean
         paused:
           type: boolean
+        skaters:
+          type: array
+          items:
+            type: string
     CalendarResponse:
       type: object
       properties:
@@ -1505,6 +1507,14 @@ components:
           type: string
         studentId:
           type: string
+    SkaterLessonsDto:
+      type: object
+      properties:
+        lessons:
+          type: integer
+          format: int32
+        name:
+          type: string
     SpecialDto:
       type: object
       properties:
@@ -1736,16 +1746,15 @@ components:
     WaitingDto:
       type: object
       properties:
-        familyName:
-          type: string
         sharedLessons:
           type: integer
           format: int32
+        skaters:
+          type: array
+          items:
+            $ref: "#/components/schemas/SkaterLessonsDto"
         studentId:
           type: string
-        upcomingLessons:
-          type: integer
-          format: int32
     WaitingResponse:
       type: object
       properties:

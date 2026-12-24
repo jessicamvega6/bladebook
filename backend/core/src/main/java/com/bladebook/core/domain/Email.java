@@ -27,6 +27,12 @@ public record Email(String template, String to, String fromName, String replyTo,
         return new Email(template, to, coach.firstName() + " " + coach.lastName() + " via BladeBook", replyTo, data);
     }
 
+    /** To the coach's business email, or the login email if there's none (Prevent Booking.md, decision 38). */
+    public static Email toCoachBusiness(String template, CoachProfile coach, Map<String, Object> data) {
+        String to = coach.businessEmail() != null ? coach.businessEmail() : coach.loginEmail();
+        return new Email(template, to, "BladeBook", null, data);
+    }
+
     /** To the coach's login email, from BladeBook (ADR-MASTER section 13). */
     public static Email toCoach(String template, CoachProfile coach, Map<String, Object> data) {
         return new Email(template, coach.loginEmail(), "BladeBook", null, data);

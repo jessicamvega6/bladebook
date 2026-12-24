@@ -17,7 +17,7 @@
  */
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react';
 import { ApiError } from '../../shared/api/client';
-import { Avatar, Badge, Banner, Button, Card, Check, Dialog, Help, Icon, Row, Seg } from '../../shared/components/harbor';
+import { Avatar, Badge, Banner, Button, Card, Check, Dialog, Icon, Row, Seg } from '../../shared/components/harbor';
 import {
   UNAVAILABLE, blockLabel, blockRuns, byCoach, clamp, clashList, clashWith, duration, everyLabel, inWindow, maxUntil, newKey, occurrences,
   plural, samePick, untilError, type Held, type Repeat,
@@ -28,7 +28,7 @@ import {
   DAYS, DAYS_LONG, MONTHS, MONTHS_LONG, addDays, dayOfWeek, formatMoney, formatTime, longDate, monthEnd,
   shortDate, weekStart,
 } from '../../shared/logic/schedule';
-import { bookingWarning } from '../../shared/logic/latePayments';
+import { bookingWarning, pausedMessage } from '../../shared/logic/latePayments';
 import { timezoneLabel } from '../../shared/logic/timezones';
 import type { BookBody, BookResult, BookingPage, Family, FamilyApi, TimeDto } from '../api';
 import { droppedSeries, earlierThan, forget, rememberFailed, type Dropped } from '../earlierAttempts';
@@ -42,7 +42,9 @@ type CoachLink = Skater['coaches'][number];
 /** What one coach's request came back with. A failed one keeps its body, key and all, for Try again. */
 interface Section { coachId: string; coachFirstName: string; body: BookBody; result?: BookResult; error?: string; retryable?: boolean;
   /** A server or connection error, on this try or an earlier one: some of it may have been booked (owner, 2026-12-23). */
-  unsure?: boolean }
+  unsure?: boolean;
+  /** Refused because the family's booking with this coach is paused. */
+  paused?: boolean }
 interface Result { studentId: string; studentName: string; sections: Section[] }
 
 /** Skaters who can be booked: approved with at least one coach. */
@@ -94,7 +96,11 @@ export function Book({ family, api, route, onError }: {
     let live = true;
     setLoadError('');
     api.bookingPage(coachId, skater.studentId)
-      .then((loaded) => { if (live) setPages((all) => ({ ...all, [`${coachId}|${skater.studentId}`]: loaded })); })
+      .then((loaded) => {
+        if (!live) return;
+        setPages((all) => ({ ...all, [`${coachId}|${skater.studentId}`]: loaded }));
+        if (loaded.bookingPaused) setPicks((ps) => ps.filter((pick) => pick.coachId !== coachId));
+      })
       .catch((error: unknown) => {
         if (!live) return;
         if (error instanceof ApiError && error.status === 401) onError(error);
@@ -126,7 +132,8 @@ export function Book({ family, api, route, onError }: {
       // A refusal (the skater can't be booked now, a date outside the window) won't change on a retry.
       const refused = error instanceof ApiError && error.status >= 400 && error.status < 500;
       if (!refused) rememberFailed(body);
-      return { coachId: body.coachId, coachFirstName, body, error: error instanceof Error ? error.message : 'Something went wrong. Try again.', retryable: !refused, unsure: !refused };
+      return { coachId: body.coachId, coachFirstName, body, error: error instanceof Error ? error.message : 'Something went wrong. Try again.', retryable: !refused, unsure: !refused,
+        paused: error instanceof ApiError && error.code === 'BOOKING_PAUSED' };
     }
   };
 
@@ -234,9 +241,11 @@ export function Book({ family, api, route, onError }: {
   const panel = (
     <PicksPanel picks={picks} held={held} onRemove={remove} onContinue={() => setConfirming(true)} />
   );
-  const body = bookRoute.view === 'month'
+  const body = page.bookingPaused
+    ? <PausedPage page={page} skater={skater} pickers={pickers} panel={picks.length > 0 && panel} />
+    : bookRoute.view === 'month'
     ? <MonthPage page={page} skater={skater} month={month && windowMonths(page.windowFirst, page.windowLast).includes(month) ? month : null}
-        onMonth={setMonth} pickers={pickers} kept={kept} multiCoach={activeCoaches(skater).length > 1} />
+        onMonth={setMonth} pickers={pickers} kept={kept} />
     : <DayPage page={page} skater={skater} coachId={coachId} picks={picks} held={held} date={bookRoute.date!}
         pickers={pickers} kept={kept} panel={panel} onToggle={toggle} />;
   return (
@@ -280,6 +289,24 @@ function PendingGate({ family }: { family: Family }) {
   );
 }
 
+const ToPayments = () => <a className="btn btn--primary" href="#/payments"><span>Go to Payments</span></a>;
+
+/** In place of the calendar and the day's times. Times already picked with other coaches can still be booked. */
+function PausedPage({ page, skater, pickers, panel }: { page: BookingPage; skater: Skater; pickers: ReactNode; panel: ReactNode }) {
+  const message = (
+    <Card>
+      <div className="bk-paused"><span className="pempty__icon"><Icon name="lock" size={24} /></span>
+        <h2 className="h2">{pausedMessage(page.coachFirstName)}</h2><ToPayments /></div>
+    </Card>
+  );
+  return (
+    <>
+      <Head title="Book a lesson" lede={`Coach ${page.coachFirstName} ${page.coachLastName}`} actions={pickers} />
+      {panel ? <div className="split split--tl">{message}<div className="stack"><Card title="Your picks" sub={`For ${skater.name}`}>{panel}</Card></div></div> : message}
+    </>
+  );
+}
+
 /** Booking for, and the Coach dropdown when the skater has more than one coach. */
 function Pickers({ skaters, skater, coachId, picks, onSkater, onCoach }: {
   skaters: Skater[]; skater: Skater; coachId: string; picks: Pick[]; onSkater: (id: string) => void; onCoach: (id: string) => void;
@@ -312,25 +339,26 @@ function Pickers({ skaters, skater, coachId, picks, onSkater, onCoach }: {
   );
 }
 
-function NoticeHelp({ page }: { page: BookingPage }) {
-  return (
-    <Help title={`Cancelling with Coach ${page.coachFirstName}`}>
-      Coach {page.coachFirstName} asks for {page.requiredNoticeHours} hours’ notice. Cancelling later than that may incur a charge.
-    </Help>
-  );
+function Rule({ icon, title, children }: { icon: string; title: string; children: ReactNode }) {
+  return <div className="bk-rule"><span className="bk-rule__icon"><Icon name={icon} size={18} /></span><div><b>{title}</b><p>{children}</p></div></div>;
 }
 
-/** What paying this coach late costs, told in advance (Batch 38); nothing for a coach with neither setting on. */
-function LatePayHelp({ page }: { page: BookingPage }) {
-  const warning = page.late ? bookingWarning(page.coachFirstName, page.late) : '';
-  return warning ? <Help title={`Paying Coach ${page.coachFirstName}`}>{warning}</Help> : null;
+/** The coach's rules, on both booking pages. Paying: only for a coach who charges or pauses booking for a late payment. */
+function CoachRules({ page }: { page: BookingPage }) {
+  const paying = page.late ? bookingWarning(page.coachFirstName, page.late) : '';
+  return (
+    <Card title={`Coach ${page.coachFirstName}’s rules`}>
+      <Rule icon="clock" title="Cancelling">Coach {page.coachFirstName} asks for {page.requiredNoticeHours} hours’ notice. Cancelling later than that may be charged.</Rule>
+      {paying && <Rule icon="card" title="Paying">{paying}</Rule>}
+    </Card>
+  );
 }
 
 // ------------------------------------------------------------ 1 · Pick a day
 
-function MonthPage({ page, skater, month, onMonth, pickers, kept, multiCoach }: {
+function MonthPage({ page, skater, month, onMonth, pickers, kept }: {
   page: BookingPage; skater: Skater; month: string | null; onMonth: (ym: string) => void; pickers: ReactNode;
-  kept: ReactNode; multiCoach: boolean;
+  kept: ReactNode;
 }) {
   const months = windowMonths(page.windowFirst, page.windowLast);
   const ym = month ?? months[0]!;
@@ -416,11 +444,9 @@ function MonthPage({ page, skater, month, onMonth, pickers, kept, multiCoach }: 
                 <b>{MONTHS_LONG[Number(monthKey.slice(5, 7)) - 1]}</b><span>{plural(openIn(`${monthKey}-01`, monthEnd(`${monthKey}-01`)), 'open time')}</span>
               </button>
             ))}</div>
+            <p className="fine bk-months__note">Times are in Coach {page.coachFirstName}’s time zone, {timezoneLabel(page.coachTimezone)}.</p>
           </Card>
-          <NoticeHelp page={page} />
-          <LatePayHelp page={page} />
-          <Help title="Booking window">You can see three months ahead. Times are in Coach {page.coachFirstName}’s time zone, {timezoneLabel(page.coachTimezone)}.</Help>
-          {multiCoach && <Help title="More than one coach">Pick a coach above to see their times. Times you’ve picked with one coach stay picked when you switch.</Help>}
+          <CoachRules page={page} />
         </div>
       </div>
     </>
@@ -524,8 +550,7 @@ function DayPage({ page, skater, coachId, picks, held, date, pickers, kept, pane
           sub={`Tap an open time to add it. Tap it again to remove it. Times are in Coach ${page.coachFirstName}’s time zone, ${timezoneLabel(page.coachTimezone)}.`}>{body}</Card>
         <div className="stack sticky">
           <Card title="Your picks" sub={`For ${skater.name}`}>{panel}</Card>
-          <NoticeHelp page={page} />
-          <LatePayHelp page={page} />
+          <CoachRules page={page} />
         </div>
       </div>
     </>
@@ -706,7 +731,9 @@ function ResultPage({ result, sending, onRetry, onPickAnother, api, dropped, onS
   const title = failed.length
     ? (bookedCount ? `${plural(bookedCount, 'lesson')} booked for ${kf}, but not ${unsure ? 'confirmed ' : ''}with ${joinNames(failed.map((coachSection) => `Coach ${coachSection.coachFirstName}`), 'or')}` : unsure ? `We couldn’t confirm ${kf}’s booking` : `Nothing was booked for ${kf}`)
     : mine.length ? `${kf}’s lessons, as they stand now` : bookedCount ? `${plural(bookedCount, 'lesson')} booked for ${kf}` : `Nothing new was booked for ${kf}`;
-  const sub = failed.length ? `Each coach’s booking goes through on its own. Try again below for the ${failed.length === 1 ? 'one' : 'ones'} that didn’t.`
+  const sub = failed.length && failed.every((coachSection) => coachSection.paused && !coachSection.unsure)
+    ? (bookedCount ? `A confirmation email is on its way for the ${bookedCount === 1 ? 'lesson that was' : 'lessons that were'} booked.` : '')
+    : failed.length ? `Each coach’s booking goes through on its own. Try again below for the ${failed.length === 1 ? 'one' : 'ones'} that didn’t.`
     : mine.length ? `Some of these times were already booked for ${kf}, so nothing was booked twice.${bookedCount ? ' A confirmation email is on its way for the new ones.' : ''}`
     : `${bookedCount ? `A confirmation email is on its way${perCoach ? ' from each coach' : ''}. ` : ''}${skipped.length ? `${plural(skipped.length, 'date')} couldn’t be booked${bookedCount ? '. Everything else is confirmed.' : '.'}` : ''}`;
   const ok = (bookedCount > 0 || mine.length > 0) && !failed.length;
@@ -770,9 +797,14 @@ function ResultPage({ result, sending, onRetry, onPickAnother, api, dropped, onS
         <div className="bk-rescoach"><Avatar name={coachSection.coachFirstName} size="sm" />
           <div><b>Coach {coachSection.coachFirstName}</b>
             <span>{coachSection.error ? (coachSection.unsure ? 'Some lessons may have been booked' : 'Not booked') : `${nb ? `${plural(nb, 'lesson')} booked · confirmation email sent` : 'Nothing new booked'}${sk.length ? ` · ${plural(sk.length, 'date')} unavailable` : ''}`}</span></div>
-          {coachSection.error ? <Badge tone="danger" icon="alert">{coachSection.unsure ? 'Not confirmed' : 'Didn’t go through'}</Badge> : (nb || its.some((item) => item.outcome === 'ALREADY_BOOKED')) ? <Badge tone="success" icon="check">Booked</Badge> : null}
+          {coachSection.paused && !coachSection.unsure ? <Badge tone="warning" icon="lock">Paused</Badge> : coachSection.error ? <Badge tone="danger" icon="alert">{coachSection.unsure ? 'Not confirmed' : 'Didn’t go through'}</Badge> : (nb || its.some((item) => item.outcome === 'ALREADY_BOOKED')) ? <Badge tone="success" icon="check">Booked</Badge> : null}
         </div>
-        {coachSection.error
+        {coachSection.paused && !coachSection.unsure
+          ? <section className="card card--attn"><div className="card__body"><div className="decide">
+              <div><div className="row__title">{coachSection.error}</div></div>
+              <div className="decide__btns"><ToPayments /></div>
+            </div></div></section>
+          : coachSection.error
           ? <section className="card card--attn"><div className="card__body"><div className="decide">
               <div><div className="row__title">{coachSection.unsure ? 'We couldn’t confirm your booking with' : 'Nothing was booked with'} Coach {coachSection.coachFirstName}</div>
                 <div className="row__sub">{coachSection.unsure

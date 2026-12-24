@@ -33,7 +33,7 @@ public final class PaymentDtos {
                             row.lateCancel().noticeHours()),
                     row.report() == null ? null : new ReportDto(row.report().via().name(), row.report().at().toString()),
                     row.fee() == null ? null : new LateFeeDto(row.fee().minor(), row.fee().waived()),
-                    row.block() == null ? null : new BookingPauseDto(row.block().paused(), row.block().familyName(), row.block().lessonsCancelled()));
+                    row.block() == null ? null : new BookingPauseDto(row.block().paused(), row.block().skaters(), row.block().lessonsCancelled()));
         }
     }
 
@@ -42,10 +42,11 @@ public final class PaymentDtos {
     }
 
     /**
-     * What marking paid, waiving or undoing did to the family's booking pause (Batch 39): {@code paused} true when Undo brought it
-     * back, false when it was lifted. {@code lessonsCancelled}: the coach had cancelled their lessons, which don't come back.
+     * What marking paid, waiving or undoing did to the family's booking pause: {@code paused} true when Undo brought it back,
+     * false when it was lifted. {@code skaters}: the family's, by display name. {@code lessonsCancelled}: the coach had
+     * cancelled their lessons, which don't come back.
      */
-    public record BookingPauseDto(boolean paused, String familyName, boolean lessonsCancelled) {
+    public record BookingPauseDto(boolean paused, List<String> skaters, boolean lessonsCancelled) {
     }
 
     /** On an unpaid lesson the family says it has paid for (Batch 34): with what, and when it said so. */

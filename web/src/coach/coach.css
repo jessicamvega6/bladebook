@@ -293,3 +293,8 @@
 .bb td.money .mp-sub { font-weight: 400; white-space: nowrap; }
 .bb .lp-waive { display: block; margin: 2px 0 0 auto; font-size: 13px; font-weight: 600; }
 .bb .lp-head { margin: 10px 0 2px; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
+/* Booking paused for an unpaid balance: the keep-or-cancel banners. */
+.bb .bp-banners { display: flex; flex-direction: column; gap: 10px; }
+.bb .bp-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* A pop-up on a phone keeps a margin, as on the family website. */
+@media (max-width: 760px) { .bb .dialog { width: calc(100% - 24px); max-width: 440px; top: 80px; padding: 20px; } }

@@ -36,6 +36,7 @@ class BookingBlockRepositoryTest {
     private void student(String studentId, String clientId, String status) {
         Map<String, AttributeValue> item = new HashMap<>(FamilyItems.studentKey(dana.coachId(), studentId));
         item.put("studentId", FamilyItems.dynamoString(studentId));
+        item.put("studentName", FamilyItems.dynamoString(studentId + " " + clientId));
         item.put("clientId", FamilyItems.dynamoString(clientId));
         item.put("clientName", FamilyItems.dynamoString("Pat " + clientId));
         item.put("studentStatus", FamilyItems.dynamoString(status));

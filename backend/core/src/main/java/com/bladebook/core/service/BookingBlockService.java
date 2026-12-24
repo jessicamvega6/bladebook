@@ -25,7 +25,6 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -41,9 +40,14 @@ public final class BookingBlockService {
 
     /**
      * A blocked family the coach hasn't answered about. {@code studentId}: one of its skaters, which an answer names it by.
-     * {@code sharedLessons}: how many of its upcoming lessons another family has a booked place in.
+     * {@code skaters}: every one of its skaters the coach has approved. {@code sharedLessons}: how many of its upcoming lessons
+     * another family has a booked place in.
      */
-    public record Waiting(String studentId, String familyName, Instant blockedAt, int upcomingLessons, int sharedLessons) {
+    public record Waiting(String studentId, List<SkaterLessons> skaters, Instant blockedAt, int sharedLessons) {
+    }
+
+    /** A skater's display name and how many upcoming lessons they have, which may be none. */
+    public record SkaterLessons(String name, int lessons) {
     }
 
     static final String ANSWERED = "This has already been answered, or their balance is paid. Reload the page.";
@@ -78,17 +82,18 @@ public final class BookingBlockService {
         Map<String, List<Seat>> upcoming = upcoming(ctx, clock.instant());
         List<Waiting> out = new ArrayList<>();
         for (Family family : unanswered) {
-            List<List<Seat>> lessons = upcoming.values().stream().filter(seats -> !own(seats, family).isEmpty()).toList();
+            Map<String, List<Seat>> lessons = UpcomingLessons.of(upcoming, family);
             if (!lessons.isEmpty()) {
-                int shared = (int) lessons.stream().filter(seats -> seats.stream()
-                        .anyMatch(seat -> seat.seatStatus() == Seat.Status.BOOKED && !family.clientId().equals(seat.clientId()))).count();
-                out.add(new Waiting(family.members().get(0).studentId(), family.familyName(), family.blockedAt(), lessons.size(), shared));
+                List<Seat> own = lessons.values().stream().flatMap(seats -> UpcomingLessons.own(seats, family).stream()).toList();
+                List<SkaterLessons> skaters = family.skaters().stream().map(skater -> new SkaterLessons(skater.displayName(),
+                        (int) own.stream().filter(seat -> seat.studentId().equals(skater.studentId())).count())).toList();
+                out.add(new Waiting(family.members().get(0).studentId(), skaters, family.blockedAt(), UpcomingLessons.shared(lessons, family)));
             }
         }
-        out.sort(Comparator.comparing(Waiting::blockedAt).thenComparing(Waiting::familyName));
+        out.sort(Comparator.comparing(Waiting::blockedAt).thenComparing(Waiting::studentId));
         if (!out.isEmpty()) {
             AccessLog.coachRead(ctx, "booking-blocks",
-                    new AccessLog.Ids().addAll("studentId", out.stream().map(Waiting::studentId).toList()), List.of("familyName"));
+                    new AccessLog.Ids().addAll("studentId", out.stream().map(Waiting::studentId).toList()), List.of("studentName"));
         }
         return out;
     }
@@ -111,8 +116,7 @@ public final class BookingBlockService {
     public int cancel(AccessContext ctx, String studentId) {
         Family family = unanswered(ctx, studentId);
         Instant now = clock.instant();
-        Map<String, List<Seat>> lessons = new LinkedHashMap<>(upcoming(ctx, now));
-        lessons.values().removeIf(seats -> own(seats, family).isEmpty());
+        Map<String, List<Seat>> lessons = UpcomingLessons.of(upcoming(ctx, now), family);
         if (lessons.isEmpty()) {
             answered(ctx, family);
             return 0;
@@ -127,14 +131,24 @@ public final class BookingBlockService {
         schedules.lessonTimes(ctx, first, last).forEach(time -> times.put(time.key(), time));
         Set<String> withdrawn = new LinkedHashSet<>();
         int done = 0;
-        for (Map.Entry<String, List<Seat>> lesson : lessons.entrySet()) {
-            if (leave(ctx, batch, family, times.get(lesson.getKey()), lesson.getValue(), withdrawn, now)
-                    || retry(ctx, batch, family, lesson.getValue().get(0), withdrawn, now)) {
-                done++;
+        try {
+            for (Map.Entry<String, List<Seat>> lesson : lessons.entrySet()) {
+                if (leave(ctx, batch, family, times.get(lesson.getKey()), lesson.getValue(), withdrawn, now)
+                        || retry(ctx, batch, family, lesson.getValue().get(0), withdrawn, now)) {
+                    done++;
+                }
             }
+            withdrawn.forEach(inviteId -> cancels.markWithdrawn(ctx, family.clientId(), inviteId, now));
+            answered(ctx, family);
+        } catch (RuntimeException failure) {
+            // Finished with what was cancelled, so the family is emailed about it; answering again makes its own batch.
+            try {
+                cancels.finish(ctx, batch.executed(done, 1));
+            } catch (RuntimeException cleanupFailure) {
+                failure.addSuppressed(cleanupFailure);
+            }
+            throw failure;
         }
-        withdrawn.forEach(inviteId -> cancels.markWithdrawn(ctx, family.clientId(), inviteId, now));
-        answered(ctx, family);
         cancels.finish(ctx, batch.executed(done, 1));
         return done;
     }
@@ -145,7 +159,7 @@ public final class BookingBlockService {
                 .filter(seat -> seat.startTime().equals(was.startTime())).toList();
         LessonTime time = schedules.lessonTimes(ctx, was.lessonDate(), was.lessonDate()).stream()
                 .filter(candidate -> candidate.startTime().equals(was.startTime())).findFirst().orElse(null);
-        return !own(seats, family).isEmpty() && leave(ctx, batch, family, time, seats, withdrawn, now);
+        return !UpcomingLessons.own(seats, family).isEmpty() && leave(ctx, batch, family, time, seats, withdrawn, now);
     }
 
     private boolean leave(AccessContext ctx, ChangeBatch batch, Family family, LessonTime time, List<Seat> seats, Set<String> withdrawn,
@@ -153,7 +167,7 @@ public final class BookingBlockService {
         if (time == null) {
             return false;
         }
-        List<Seat> mine = own(seats, family);
+        List<Seat> mine = UpcomingLessons.own(seats, family);
         List<String> order = seats.stream().filter(seat -> seat.seatStatus() == Seat.Status.BOOKED)
                 .sorted(Comparator.comparing(Seat::joinedAt)).map(Seat::studentId).toList();
         List<CancellationLine> lines = mine.stream()
@@ -202,17 +216,6 @@ public final class BookingBlockService {
     private Map<String, List<Seat>> upcoming(AccessContext ctx, Instant now) {
         String zone = coaches.find(ctx).orElseThrow(() -> DomainException.notFound("Finish setting up your account first.")).coachTimezone();
         LocalDate today = LocalDate.ofInstant(now, ZoneId.of(zone));
-        Map<String, List<Seat>> out = new LinkedHashMap<>();
-        for (Seat seat : schedules.seats(ctx, today, Weeks.storeUntil(today))) {
-            if (!seat.hasStarted(now)) {
-                out.computeIfAbsent(LessonTime.key(seat.lessonDate(), seat.startTime()), ignored -> new ArrayList<>()).add(seat);
-            }
-        }
-        return out;
-    }
-
-    /** The family's own booked seats: an invitation it hasn't answered isn't a lesson, and it can still decline it. */
-    private static List<Seat> own(List<Seat> seats, Family family) {
-        return seats.stream().filter(seat -> seat.seatStatus() == Seat.Status.BOOKED && family.clientId().equals(seat.clientId())).toList();
+        return UpcomingLessons.all(schedules.seats(ctx, today, Weeks.storeUntil(today)), now);
     }
 }

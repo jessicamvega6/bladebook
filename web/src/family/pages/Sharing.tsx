@@ -41,7 +41,7 @@ type Checked =
   | { key: string; at: 'checking' }
   | { key: string; at: 'failed' }
   | { key: string; at: 'nomatch' }
-  | { key: string; at: 'done'; name: string; onRoster: boolean };
+  | { key: string; at: 'done'; name: string; onRoster: boolean; bookable: boolean };
 
 export function ShareBox({ api, coachId, coachFirstName, priceMinor, currency, skater, family, repeat, onlyNote, value, onChange, onAnswer }: {
   api: FamilyApi; coachId: string; coachFirstName: string; priceMinor: number; currency: string | null;
@@ -64,7 +64,7 @@ export function ShareBox({ api, coachId, coachFirstName, priceMinor, currency, s
     let live = true;
     setChecked({ key, at: 'checking' });
     api.shareCheck(code, coachId)
-      .then((result) => live && setChecked({ key, at: 'done', name: result.displayName, onRoster: result.onCoachRoster }))
+      .then((result) => live && setChecked({ key, at: 'done', name: result.displayName, onRoster: result.onCoachRoster, bookable: result.bookable !== false }))
       .catch((error: unknown) => live
         && setChecked({ key, at: error instanceof ApiError && error.status === 404 ? 'nomatch' : 'failed' }));
     return () => { live = false; };
@@ -86,6 +86,9 @@ export function ShareBox({ api, coachId, coachFirstName, priceMinor, currency, s
     else if (!answer.onRoster) {
       const theirFirstName = firstName(answer.name);
       err = `${answer.name} isn’t one of Coach ${coachFirstName}’s students yet. ${theirFirstName}’s family can sign up with Coach ${coachFirstName}’s code, and once Coach ${coachFirstName} accepts ${theirFirstName} you can share a lesson.`;
+    } else if (!answer.bookable) {
+      // Says nothing of why. A display name's own full stop ends the sentence.
+      err = `Problem with booking for ${answer.name.replace(/\.$/, '')}. Please have them reach out to Coach ${coachFirstName}.`;
     } else found = { name: answer.name, sibling: false };
   }
   const ready = st === 'empty' || !!found;
@@ -181,6 +184,8 @@ export function InvitationsCard({ invitations }: { invitations: Invitation[] }) 
 export function InvitePage({ api, inviteId, onError }: { api: FamilyApi; inviteId: string; onError: (error: unknown) => void }) {
   const [inv, setInv] = useState<Invitation | null | undefined>(undefined);
   const [done, setDone] = useState<'joined' | 'declined' | null>(null);
+  /** Refused because the family's booking with this coach is paused: it can still decline. */
+  const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
 
@@ -198,13 +203,14 @@ export function InvitePage({ api, inviteId, onError }: { api: FamilyApi; inviteI
     if (!inv) return;
     setBusy(true);
     setErr('');
+    setPaused(false);
     try {
       await (go ? api.acceptInvite(inv.inviteId) : api.declineInvite(inv.inviteId));
       setDone(go ? 'joined' : 'declined');
       window.scrollTo?.(0, 0);
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) onError(error);
-      else setErr(errorText(error));
+      else { setErr(errorText(error)); setPaused(error instanceof ApiError && error.code === 'BOOKING_PAUSED'); }
     } finally {
       setBusy(false);
     }
@@ -257,7 +263,7 @@ export function InvitePage({ api, inviteId, onError }: { api: FamilyApi; inviteI
               ))}</div></>
           : <Row lead={<span className="roundicon roundicon--ok"><Icon name="check" size={16} /></span>} title="No clashes" sub={`Nothing else is booked for ${kf} at ${inv.series ? 'these times' : 'that time'}.`} />}
       </Card>
-      {err && <Banner tone="danger" title="That didn’t go through">{err}</Banner>}
+      {err && <Banner tone="danger" title="That didn’t go through">{err}{paused && <div className="bk-topay"><a className="btn btn--primary" href="#/payments"><span>Go to Payments</span></a></div>}</Banner>}
       <div className="actions"><div><Button variant="secondary" disabled={busy} onClick={() => answer(false)}>Decline</Button></div>
         <div className="actions__r"><Button lg iconRight="arrowR" disabled={busy} onClick={() => answer(true)}>{busy ? 'Sending…' : 'Go ahead'}</Button></div></div>
       <p className="fine">Going ahead adds {kf} to {inv.series ? `all ${plural(open.length, 'lesson')}` : 'the lesson'} now.</p>

@@ -165,7 +165,7 @@ export const CONSUMERS: readonly ConsumerSpec[] = [
   {
     name: 'consumer-change-notifier', handler: 'ChangeNotifier', event: 'LessonsChanged',
     templates: ['lesson-cancelled-by-coach', 'schedule-change', 'coach-lessons-passed', 'share-dates-cancelled',
-      'coach-late-cancellation', 'share-other-cant-make-it'],
+      'coach-late-cancellation', 'share-other-cant-make-it', 'lessons-cancelled-unpaid'],
     dynamo: (table) => [allow(['GetItem', 'Query'], [COACH, CLIENT], table), allow(['UpdateItem'], [COACH], table)],
   },
   {

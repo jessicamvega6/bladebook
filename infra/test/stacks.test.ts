@@ -1053,7 +1053,7 @@ describe('the scheduled jobs (ADR-MASTER §2, §14; owner, 2026-11-18, I23)', ()
       .filter((a: string) => /UpdateItem|DeleteItem/.test(a));
     assert.deepEqual(rollerWrites, []); // it only adds
   });
-  test('the late-payment run adds a fee or a booking block and can write nothing else, and sends no email (Batches 38 and 39)', () => {
+  test('the late-payment run adds a fee or a booking block and can write nothing else, and sends only the booking-paused email', () => {
     const statements = statementsOf('LatePayment');
     const writes = statements.filter((st) => [st.Action].flat().some((a: string) => /^dynamodb:(Put|Update|Delete|BatchWrite)/.test(a)));
     assert.equal(writes.length, 1);
@@ -1063,7 +1063,8 @@ describe('the scheduled jobs (ADR-MASTER §2, §14; owner, 2026-11-18, I23)', ()
       'dynamodb:Attributes': ['PK', 'SK', 'paymentStatus', 'latePaymentFeeMinor', 'latePaymentFeeAddedAt',
         'bookingBlockedAt', 'bookingBlockedDays', 'bookingBlockAnswer', 'bookingBlockEmailedAt', 'bookingBlockLiftedBy', 'requestId'],
     });
-    assert.ok(!statements.some((st) => [st.Action].flat().some((a: string) => a.startsWith('ses:'))));
+    const ses = statements.filter((st) => [st.Action].flat().some((a: string) => a.startsWith('ses:')));
+    assert.deepEqual(ses.map((st) => JSON.stringify(st.Resource).match(/template\/[\w-]+/g)), [['template/coach-booking-paused']]);
     const schedule = schedules().find((s) => s.Properties.Name === 'bladebook-dev-sched-late-payment')!;
     assert.equal(schedule.Properties.ScheduleExpression, 'cron(0 2 * * ? *)');
   });
