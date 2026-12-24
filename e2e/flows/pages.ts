@@ -2,6 +2,7 @@
 
 import { expect, type Locator, type Page } from '@playwright/test';
 import type { Mailbox } from '../lib/mailbox.ts';
+import type { AuthPacer } from '../lib/pace.ts';
 import { sixDigitCode } from '../lib/mime.ts';
 import type { LessonDay } from '../lib/run.ts';
 
@@ -87,12 +88,14 @@ export async function familyAccount(page: Page, mailbox: Mailbox, site: string, 
  * The review page's accept button. A save needs a sign-in from the last 15 minutes; when the chain has taken longer,
  * the website asks for the password again and then saves.
  */
-export async function acceptReview(page: Page, button: string, password: string): Promise<void> {
+export async function acceptReview(page: Page, button: string, password: string, pacer: AuthPacer): Promise<void> {
   await page.getByRole('button', { name: button, exact: true }).click();
   const again = page.getByRole('dialog').filter({ hasText: curly('Confirm it\'s you') });
   const status = page.getByRole('heading', { name: /^(Saved|Saving your changes)$/ });
   await expect(again.or(status).first()).toBeVisible();
   if (await again.isVisible()) {
+    // Signing in again is two more of the calls the firewall counts.
+    await pacer.room(3);
     await again.getByLabel('Password', { exact: true }).fill(password);
     await again.getByRole('button', { name: 'Sign in again and save' }).click();
   }

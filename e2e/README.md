@@ -32,7 +32,7 @@ npx playwright install chromium     # once
 AWS_PROFILE=bladebook-dev npm run flows
 ```
 
-A run takes about ten minutes. Dev's sign-up codes come from Cognito's own sender, which allows about 50 emails a
+A run takes about fifteen minutes, several of them spent waiting (see "The firewall" below). Dev's sign-up codes come from Cognito's own sender, which allows about 50 emails a
 day; a run uses four, so about twelve runs fit in a day.
 
 ## What a run needs, and what it refuses
@@ -48,6 +48,28 @@ day; a run uses four, so about twelve runs fit in a day.
   through OpenID Connect, from the GitHub environment `dev-e2e`. That role can list the bucket, read its tags and read
   its mail. The environment holds no secrets.
 - **No stored password.** Each run makes up one password for its four accounts and keeps it in memory.
+
+## The firewall
+
+Dev's Web Application Firewall (WAF) is off by default and switched on to rehearse. One of its rules allows each
+address 10 Cognito sign-up and sign-in calls every 5 minutes (`infra/lib/firewall.ts`, `rate-cognito-auth`). Every
+browser in a run shares one address, and four sign-ups make about twelve of those calls, so an unpaced run would be
+blocked part-way.
+
+The run paces itself instead (`lib/pace.ts`): it counts the calls its browsers send and, before each sign-up, waits
+until fewer than 8 fall in the last five and a half minutes. It does this whether the firewall is on or off, so a run
+is the same either way, and the firewall has no rule that lets the flows past. An infra test fails if the firewall's
+limit or its list of counted calls changes without the flows' following.
+
+To run the flows with the firewall blocking, before launch:
+
+```sh
+cd infra
+npx cdk deploy bladebook-dev-app --profile bladebook-dev -c waf=block   # with your usual deploy-time settings
+```
+
+Start the workflow, then deploy again without `-c waf=block`. If a step fails, the firewall's log group,
+`aws-waf-logs-bladebook-dev`, holds every request it blocked, with the rule that blocked it.
 
 ## Cleaning up
 
@@ -76,4 +98,3 @@ The workflow runs these first, before it opens a browser. Nothing of the flows r
 
 - **Production's receiver and the post-deploy check** (the spec's section 7): they wait for the production account
   and its sending domain (Batch 29).
-- **A run with dev's Web Application Firewall in block mode**, before launch.
