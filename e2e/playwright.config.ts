@@ -14,7 +14,8 @@ export default defineConfig({
   workers: 1,
   retries: 0,
   forbidOnly: true,
-  timeout: 6 * 60_000,
+  // A step may first wait out the firewall's 5-minute window (lib/pace.ts).
+  timeout: 12 * 60_000,
   expect: { timeout: 30_000 },
   reporter: [['list']],
   outputDir: 'results',

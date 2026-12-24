@@ -13,6 +13,8 @@ import { MAIL_PREFIX, TABLE_SOURCE_TAG, testMailBucketName, testMailReaderRoleNa
 import { apiRequestCode, ASSET_CACHE, contentSecurityPolicy, PAGE_CACHE, REFUSAL_MESSAGE, siteConfig, siteRequestCode, spaRoutingCode, VIEWER_IP_HEADER } from '../lib/website.ts';
 import { build, synthWithSecurityChecks, TEST_MAILBOX, testDev, testProd } from './helpers.ts';
 import { DEV as FLOWS_TARGET, TABLE_SOURCE_TAG as FLOWS_TABLE_SOURCE_TAG } from '../../e2e/lib/target.ts';
+import { AUTH_BUDGET, AUTH_WINDOW_MS, COUNTED_OPERATIONS } from '../../e2e/lib/pace.ts';
+import { COGNITO_AUTH_OPERATIONS, RATE_LIMITS } from '../lib/firewall.ts';
 
 const dev = build(testDev);
 const prod = build(testProd);
@@ -592,6 +594,12 @@ describe('the test email receiver (docs/specs/mvp/end-to-end-flows.md)', () => {
       new RegExp(`:role/${testMailReaderRoleName('bladebook-dev')}"`));
     assert.match(readFileSync(new URL('../../.github/workflows/e2e.yml', import.meta.url), 'utf8'),
       new RegExp(`environment: ${testDev.testMail!.githubEnvironment}\n`));
+  });
+  test('the flows pace their sign-ins under the firewall\'s limit, counting the same Cognito calls (e2e/lib/pace.ts)', () => {
+    assert.deepEqual([...COUNTED_OPERATIONS], [...COGNITO_AUTH_OPERATIONS]);
+    assert.ok(AUTH_BUDGET < RATE_LIMITS.cognitoAuth, `${AUTH_BUDGET} must stay under ${RATE_LIMITS.cognitoAuth}`);
+    // The firewall's rate rules look back 5 minutes; the flows wait out a little more.
+    assert.ok(AUTH_WINDOW_MS > 300_000);
   });
   test('the test domain must be the sending domain or under it', () => {
     assert.throws(() => build({ ...testDev, testMail: { domain: 'e2e.elsewhere.test', githubEnvironment: 'dev-e2e' } }), /testMail\.domain/);
