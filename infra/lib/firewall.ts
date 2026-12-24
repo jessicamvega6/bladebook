@@ -54,7 +54,7 @@ const ORIGIN_HEADER = 'x-bladebook-origin';
 const PUBLIC_LOOKUP_PREFIXES = ['/api/client/registration', '/api/client/coach-codes/', '/api/client/share-check'];
 
 /** Cognito's sign-up and sign-in calls, by their X-Amz-Target operation. */
-const COGNITO_AUTH_OPERATIONS = [
+export const COGNITO_AUTH_OPERATIONS = [
   'AWSCognitoIdentityProviderService.SignUp',
   'AWSCognitoIdentityProviderService.InitiateAuth',
   'AWSCognitoIdentityProviderService.RespondToAuthChallenge',

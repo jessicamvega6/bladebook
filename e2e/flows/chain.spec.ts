@@ -5,10 +5,14 @@
 //
 // The spec's examples use Wednesday 2026-12-23. A run works its dates out from the day it runs: the lesson is three
 // days out, and the schedule change moves the block to the day after.
+//
+// The run paces its own sign-ups to stay under the firewall's limit on Cognito's sign-in calls (lib/pace.ts), so it
+// behaves the same with dev's firewall on or off: the two family sign-ups each wait a few minutes.
 
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { Mailbox } from '../lib/mailbox.ts';
 import { linksStarting } from '../lib/mime.ts';
+import { AuthPacer, isCounted } from '../lib/pace.ts';
 import { checkRunId, lessonDays, newPassword, newRunId, people } from '../lib/run.ts';
 import { DEV } from '../lib/target.ts';
 import {
@@ -22,6 +26,12 @@ const cast = people(runId, DEV.mailDomain);
 const password = newPassword();
 const mailbox = new Mailbox(started);
 const { lesson, movedTo } = lessonDays(started);
+/**
+ * The firewall allows each address 10 Cognito sign-up and sign-in calls every 5 minutes, and all five browsers share
+ * the run's address. Creating an account makes three (sign up, then the two halves of signing in); four is allowed for.
+ */
+const pacer = new AuthPacer();
+const CALLS_PER_ACCOUNT = 4;
 
 const BLOCK = 'Morning freestyle';
 const NO_SUCH_COACH = curly('That code doesn\'t match a coach. Check it with your coach. Codes are 8 letters and numbers.');
@@ -38,6 +48,7 @@ test.beforeAll(async ({ browser }) => {
   // One browser profile per person, as each would have.
   const open = async (): Promise<Page> => {
     const context = await browser.newContext();
+    context.on('request', (request) => { if (isCounted(request.url(), request.headers()['x-amz-target'])) pacer.record(); });
     contexts.push(context);
     return context.newPage();
   };
@@ -51,6 +62,7 @@ test.afterAll(async () => {
 
 test.describe('1. Coach sign-up, business email = login email', () => {
   test('1.1–1.2 the account, then the emailed code verifies the login email', async () => {
+    await pacer.room(CALLS_PER_ACCOUNT);
     await coachAccount(lena, mailbox, DEV.coachSite, cast.lena, password);
   });
 
@@ -131,7 +143,7 @@ test.describe('1. Coach sign-up, business email = login email', () => {
 
     await lena.getByRole('button', { name: 'Review changes' }).click();
     await expect(lena.getByText('No booked lessons are affected')).toBeVisible();
-    await acceptReview(lena, 'Accept & save', password);
+    await acceptReview(lena, 'Accept & save', password, pacer);
     await expect(lena.getByRole('heading', { name: 'Saved', exact: true })).toBeVisible({ timeout: SAVE_AND_EMAIL_MS });
     await expect(lena.getByText('No families needed telling.')).toBeVisible();
     // Still nothing but the sign-up code: choosing the login email sends no confirmation link (1.5).
@@ -141,6 +153,7 @@ test.describe('1. Coach sign-up, business email = login email', () => {
 
 test.describe('2. Coach sign-up, a separate business email', () => {
   test('2.1 steps 1 and 2 as for Lena', async () => {
+    await pacer.room(CALLS_PER_ACCOUNT);
     await coachAccount(theo, mailbox, DEV.coachSite, cast.theo, password);
   });
 
@@ -202,6 +215,7 @@ test.describe('2. Coach sign-up, a separate business email', () => {
 
 test.describe('3. Family sign-up, a guardian with a minor', () => {
   test('3.1–3.3 the coach\'s code, about you as a guardian, and the emailed code', async () => {
+    await pacer.room(CALLS_PER_ACCOUNT);
     await familyAccount(pat, mailbox, DEV.familySite, {
       coachCode: lenaCode, coachFirstName: cast.lena.firstName, coachLastName: cast.lena.lastName, self: false,
       firstName: cast.pat.firstName, lastName: cast.pat.lastName, phone: cast.pat.phone, email: cast.pat.email, password,
@@ -239,6 +253,7 @@ test.describe('3. Family sign-up, a guardian with a minor', () => {
 
 test.describe('4. Family sign-up, an adult skating themselves', () => {
   test('4.1 steps 1 to 3, choosing "Me (18 or older)"', async () => {
+    await pacer.room(CALLS_PER_ACCOUNT);
     await familyAccount(sky, mailbox, DEV.familySite, {
       coachCode: lenaCode, coachFirstName: cast.lena.firstName, coachLastName: cast.lena.lastName, self: true,
       firstName: cast.sky.firstName, lastName: cast.sky.lastName, phone: cast.sky.phone, email: cast.sky.email, password,
@@ -360,7 +375,7 @@ test.describe('6. A schedule change that cancels bookings', () => {
   });
 
   test('6.2–6.3 accepting saves, and each family is emailed once, in time', async () => {
-    await acceptReview(lena, 'Accept & email 2 families', password);
+    await acceptReview(lena, 'Accept & email 2 families', password, pacer);
     // 6.3: a save that never reaches "Saved", or an email that never arrives, fails here. That is the stall in the
     // change-data-capture path this flow is for.
     await expect(lena.getByRole('heading', { name: 'Saved', exact: true })).toBeVisible({ timeout: SAVE_AND_EMAIL_MS });
