@@ -40,9 +40,15 @@
     days. The spec's 6.1 now says so.
   - **"Start" on the all-set page is still switched off,** so 1.6 goes to Schedule from the dashboard (the spec's open
     question 6).
-- **Checked by:** infra's 180 tests (the receiver, the reader role's trust and policy, cdk-nag, and that the flows'
-  target matches the stack) and the flows' own 23 tests (reading an email, the dev-only check, the run's dates and
-  addresses). Two signed-out pages on dev were opened in the flows' browser to check labels and messages: the coach's
+- **The flows and the firewall, 2026-12-24** (branch `feature/batch-40-flows-with-firewall`): the firewall allows each
+  address 10 Cognito sign-up and sign-in calls every 5 minutes, and a run's four sign-ups make about twelve from one
+  address. The run now counts those calls and waits before a sign-up that would pass 8 in five and a half minutes
+  (`e2e/lib/pace.ts`). It paces itself with the firewall on or off, and the firewall gains no rule to let the flows
+  past. An infra test ties the flows' budget and counted calls to the firewall's. The other rate rules leave a run
+  plenty of room: about 4 of the 20 public lookups, and well under the 1,000 requests.
+- **Checked by:** infra's 181 tests (the receiver, the reader role's trust and policy, cdk-nag, and that the flows'
+  target matches the stack) and the flows' own 34 tests (reading an email, the dev-only check, the run's dates and
+  addresses, the pacing). Two signed-out pages on dev were opened in the flows' browser to check labels and messages: the coach's
   sign-up form, and the family's coach-code box with a code nobody holds. **The flows themselves have not run:** the
   receiver isn't on dev yet, so no step past the first form has been tried.
 - **To do on dev, in order:**
@@ -53,3 +59,6 @@
      subdomain without its own verification (the confirmation link, the booking confirmations and the cancellations
      depend on it), and every label and message past the first form.
   4. Run `npm run e2e-clean -- --list`, then `npm run e2e-clean`.
+  5. Before launch: deploy with `-c waf=block`, start the workflow, and deploy again without it (`e2e/README.md`, "The
+     firewall"). That run shows what can't be checked here: whether a managed rule group or the IP reputation list
+     blocks anything a GitHub runner sends.
