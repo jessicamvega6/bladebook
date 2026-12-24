@@ -8,6 +8,7 @@ import com.bladebook.core.domain.ClientRelationship;
 import com.bladebook.core.domain.CoachPublicProfile;
 import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.FamilyAccount;
+import com.bladebook.core.domain.FamilyEmails;
 import com.bladebook.core.domain.FamilyProfile;
 import com.bladebook.core.domain.FamilyStanding;
 import com.bladebook.core.domain.PaymentTypes;
@@ -30,7 +31,7 @@ import java.util.Optional;
 public final class FamilyService {
 
     /** Everything Home and Profile need. {@code waiting}: no coach has approved any skater yet. */
-    public record FamilyView(Contact contact, boolean waiting, List<SkaterView> skaters, List<CoachView> coaches) {
+    public record FamilyView(Contact contact, FamilyEmails emails, boolean waiting, List<SkaterView> skaters, List<CoachView> coaches) {
     }
 
     public record Contact(String firstName, String lastName, String email, String phone, ClientRelationship relationship) {
@@ -132,7 +133,7 @@ public final class FamilyService {
                 .thenComparing(CoachView::lastName, String.CASE_INSENSITIVE_ORDER));
 
         FamilyProfile p = a.profile();
-        return new FamilyView(new Contact(p.firstName(), p.lastName(), p.email(), p.phone(), p.relationship()),
+        return new FamilyView(new Contact(p.firstName(), p.lastName(), p.email(), p.phone(), p.relationship()), p.emails(),
                 standing.waiting(), skaters, coaches);
     }
 
@@ -145,6 +146,12 @@ public final class FamilyService {
             throw DomainException.invalid("phone", "Enter a mobile phone number.");
         }
         families.updateContact(ctx, first, last, ph);
+        return view(ctx);
+    }
+
+    /** Which emails the family gets (Profile → Emails you get). One choice for every coach. */
+    public FamilyView updateEmails(ClientContext ctx, FamilyEmails emails) {
+        families.updateEmails(ctx, emails);
         return view(ctx);
     }
 }

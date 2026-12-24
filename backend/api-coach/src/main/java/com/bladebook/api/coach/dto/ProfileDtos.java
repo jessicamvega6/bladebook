@@ -1,7 +1,9 @@
 package com.bladebook.api.coach.dto;
 
 import com.bladebook.core.domain.BusinessEmails;
+import com.bladebook.core.domain.CoachEmails;
 import com.bladebook.core.domain.CoachProfile;
+import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.LatePaymentSettings;
 import com.bladebook.core.domain.PaymentTypes.Type;
 import com.bladebook.core.service.CoachProfileService;
@@ -55,7 +57,9 @@ public final class ProfileDtos {
             String coachCode, boolean codeWorks,
             String paymentInstructions, List<PaymentTypeDto> paymentTypes, LatePaymentsDto latePayments,
             /* Profile → Visibility & texts: shown to approved families only. */
-            boolean showPhone, boolean showEmail) {
+            boolean showPhone, boolean showEmail,
+            /* Profile → Emails you get. */
+            EmailSwitches emailSwitches) {
 
         public static ProfileResponse of(CoachProfile profile) {
             List<PaymentTypeDto> types = new ArrayList<>();
@@ -67,7 +71,8 @@ public final class ProfileDtos {
                     profile.loginEmail(), profile.businessEmail(), profile.pendingBusinessEmail(), emailRows(profile),
                     profile.phone(), profile.coachTimezone(), profile.currency().name(), profile.requiredNoticeHours(),
                     profile.coachCode().display(), profile.codeWorks(),
-                    profile.paymentInstructions(), types, LatePaymentsDto.of(profile.latePayments()), profile.displayPhoneToClients(), profile.displayEmailToClients());
+                    profile.paymentInstructions(), types, LatePaymentsDto.of(profile.latePayments()), profile.displayPhoneToClients(), profile.displayEmailToClients(),
+                    EmailSwitches.of(profile.emails()));
         }
     }
 
@@ -94,6 +99,24 @@ public final class ProfileDtos {
 
     /** Which address a link is for; with the profile after, once confirmed. */
     public record LinkResponse(String address, ProfileResponse profile) {
+    }
+
+    /**
+     * Profile → Emails you get: the coach's own emails, each on or off. On a request every switch must be there, so a
+     * missing one is refused rather than read as off.
+     */
+    public record EmailSwitches(Boolean morning, Boolean unpaid, Boolean lateCancellation) {
+
+        static EmailSwitches of(CoachEmails emails) {
+            return new EmailSwitches(emails.morning(), emails.unpaid(), emails.lateCancellation());
+        }
+
+        public CoachEmails toEmails() {
+            if (morning == null || unpaid == null || lateCancellation == null) {
+                throw DomainException.invalid("emailSwitches", "Choose on or off for each email.");
+            }
+            return new CoachEmails(morning, unpaid, lateCancellation);
+        }
     }
 
     /** Profile → Visibility & texts: the two contact switches. */

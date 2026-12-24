@@ -88,6 +88,10 @@ public final class NotificationService {
         String calendar() { return coachSite + "/#/calendar"; }
         String lessons() { return coachSite + "/#/lessons"; }
         String payments() { return coachSite + "/#/payments"; }
+        /** Where the coach switches their own emails on and off. */
+        String coachEmails() { return coachSite + "/#/profile/emails-you-get"; }
+        /** Where a family switches its emails on and off. */
+        String familyProfile() { return familySite + "/#/profile"; }
         String rinkside() { return java.net.URI.create(coachSite + "/").resolve("/rinkside/").toString(); }
     }
 
@@ -170,6 +174,12 @@ public final class NotificationService {
             }
         }
         if (mine.isEmpty()) {
+            claims.throwIfInProgress("booking-confirmation");
+            return 0;
+        }
+        if (!family.get().emails().bookingConfirmation()) {
+            // Switched off by the family: the seats are marked done, so switching it on later doesn't confirm old bookings.
+            claims.confirm();
             claims.throwIfInProgress("booking-confirmation");
             return 0;
         }
@@ -379,8 +389,13 @@ public final class NotificationService {
                     // G-38 (owner, 2026-11-13): one email to the coach per batch, listing every late lesson in it.
                     List<LineRow> late = done.stream().filter(lineRow -> lineRow.line().noticeHours() < coach.requiredNoticeHours()).toList();
                     if (!late.isEmpty() && !notified(late, List.of())) {
-                        sent += unsent.of(() -> toCoach(coachId, coach, late, "coach-late-cancellation",
-                                data -> lateCancel(data, coach, late)));
+                        if (coach.emails().lateCancellation()) {
+                            sent += unsent.of(() -> toCoach(coachId, coach, late, "coach-late-cancellation",
+                                    data -> lateCancel(data, coach, late)));
+                        } else {
+                            // Switched off by the coach: final, so switching it on later doesn't send an old cancellation.
+                            repo.markLinesSwitchedOff(coachId, late.stream().map(LineRow::sk).toList(), clock.instant());
+                        }
                     }
                     List<LineRow> inTime = done.stream()
                             .filter(lineRow -> lineRow.line().noticeHours() >= coach.requiredNoticeHours()).toList();
@@ -1078,6 +1093,7 @@ public final class NotificationService {
         data.put("myBookingsUrl", links.bookings());
         data.put("bookUrl", links.book());
         data.put("homeUrl", links.home());
+        data.put("emailSettingsUrl", links.familyProfile());
         return data;
     }
 
@@ -1089,6 +1105,7 @@ public final class NotificationService {
         data.put("calendarUrl", links.calendar());
         data.put("lessonsUrl", links.lessons());
         data.put("paymentsUrl", links.payments());
+        data.put("emailSettingsUrl", links.coachEmails());
         return data;
     }
 

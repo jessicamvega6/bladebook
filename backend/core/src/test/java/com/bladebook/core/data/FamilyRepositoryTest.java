@@ -3,6 +3,7 @@ package com.bladebook.core.data;
 import com.bladebook.core.domain.CoachName;
 import com.bladebook.core.domain.CoachPublicProfile;
 import com.bladebook.core.domain.DomainException;
+import com.bladebook.core.domain.FamilyEmails;
 import com.bladebook.core.domain.FamilyAccount;
 import com.bladebook.core.domain.FamilyProfile;
 import com.bladebook.core.domain.Skater;
@@ -118,6 +119,19 @@ class FamilyRepositoryTest {
         assertThat(profile.fullName()).isEqualTo("Sara Park-Lee");
         assertThat(profile.phone()).isEqualTo("(205) 555-0100");
         assertThat(profile.email()).isEqualTo("sarah@example.com");
+    }
+
+    @Test
+    void emailSwitchesStartOnAndASwitchedOffEmailStaysOffThroughAContactChange() {
+        ClientContext family = FamilyTestData.register(f, List.of(FamilyTestData.skater("Ava Park")), dana);
+        assertThat(families.account(family).orElseThrow().profile().emails()).isEqualTo(FamilyEmails.ALL_ON);
+
+        families.updateEmails(family, new FamilyEmails(false, true));
+        families.updateContact(family, "Sara", "Park-Lee", "(205) 555-0100");
+
+        assertThat(families.account(family).orElseThrow().profile().emails()).isEqualTo(new FamilyEmails(false, true));
+        assertThatThrownBy(() -> families.updateEmails(new ClientContext(UUID.randomUUID().toString()), FamilyEmails.ALL_ON))
+                .isInstanceOf(DomainException.class);
     }
 
     @Test

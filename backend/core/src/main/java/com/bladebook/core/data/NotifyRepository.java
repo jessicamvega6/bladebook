@@ -350,6 +350,24 @@ public final class NotifyRepository {
         }
     }
 
+    /**
+     * Stamps lines whose email the recipient has switched off: {@code SWITCHED_OFF}, with no channel, since nothing went
+     * out. A line that already has a state keeps it.
+     */
+    public void markLinesSwitchedOff(String coachId, List<String> lineSks, Instant at) {
+        for (String sk : lineSks) {
+            try {
+                db().updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key("COACH#" + coachId, sk))
+                        .conditionExpression("attribute_exists(SK) AND attribute_not_exists(notificationStatus)")
+                        .updateExpression("SET notificationStatus = :s, notifiedAt = :at")
+                        .expressionAttributeValues(Map.of(":s", FamilyItems.dynamoString("SWITCHED_OFF"),
+                                ":at", FamilyItems.dynamoString(at.toString()))).build());
+            } catch (ConditionalCheckFailedException error) {
+                // already sent, being sent, or gone
+            }
+        }
+    }
+
     // ---------------------------------------------------------------------- guards
 
     /**

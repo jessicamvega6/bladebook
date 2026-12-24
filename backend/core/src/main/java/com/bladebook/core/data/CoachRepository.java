@@ -2,6 +2,7 @@ package com.bladebook.core.data;
 
 import com.bladebook.core.domain.BusinessEmails;
 import com.bladebook.core.domain.CoachCode;
+import com.bladebook.core.domain.CoachEmails;
 import com.bladebook.core.domain.CoachProfile;
 import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.LatePaymentSettings;
@@ -142,6 +143,27 @@ public final class CoachRepository {
                 .expressionAttributeValues(Map.of(":p", AttributeValue.fromBool(showPhone), ":e", AttributeValue.fromBool(showEmail)))
                 .build()).build()), showPhone ? DomainException.invalid("showPhone", "Add your phone number under Details first.")
                 : DomainException.notFound(NOT_FOUND), -1);
+    }
+
+    /** The coach's own email switches (Profile → Emails you get). */
+    public void updateEmails(AccessContext ctx, CoachEmails emails) {
+        Map<String, AttributeValue> values = new HashMap<>();
+        emailSwitches(emails).forEach((name, value) -> values.put(":" + name, value));
+        transact(ctx, List.of(TransactWriteItem.builder().update(Update.builder().tableName(table).key(profileKey(ctx))
+                .conditionExpression("attribute_exists(PK)")
+                .updateExpression("SET morningEmailOff = :morningEmailOff, unpaidEmailOff = :unpaidEmailOff, "
+                        + "lateCancellationEmailOff = :lateCancellationEmailOff")
+                .expressionAttributeValues(values).build()).build()), DomainException.notFound(NOT_FOUND), -1);
+    }
+
+    /**
+     * Each switch is stored as what is off, so a profile saved before the switches existed, which has none of these, has
+     * every email on.
+     */
+    private static Map<String, AttributeValue> emailSwitches(CoachEmails emails) {
+        return Map.of("morningEmailOff", AttributeValue.fromBool(!emails.morning()),
+                "unpaidEmailOff", AttributeValue.fromBool(!emails.unpaid()),
+                "lateCancellationEmailOff", AttributeValue.fromBool(!emails.lateCancellation()));
     }
 
     /** Replaces the payment instructions, every payment type and the late-payment settings; one that's off is removed. */
@@ -353,6 +375,7 @@ public final class CoachRepository {
         item.put("displayPhoneToClients", AttributeValue.fromBool(coachProfile.displayPhoneToClients()));
         item.put("displayEmailToClients", AttributeValue.fromBool(coachProfile.displayEmailToClients()));
         item.put("smsCancellationAlerts", AttributeValue.fromBool(coachProfile.smsCancellationAlerts()));
+        item.putAll(emailSwitches(coachProfile.emails()));
         return item;
     }
 
@@ -388,6 +411,8 @@ public final class CoachRepository {
                 .displayPhoneToClients(readBoolean(item, "displayPhoneToClients"))
                 .displayEmailToClients(readBoolean(item, "displayEmailToClients"))
                 .smsCancellationAlerts(readBoolean(item, "smsCancellationAlerts"))
+                .emails(new CoachEmails(!readBoolean(item, "morningEmailOff"), !readBoolean(item, "unpaidEmailOff"),
+                        !readBoolean(item, "lateCancellationEmailOff")))
                 .build();
     }
 

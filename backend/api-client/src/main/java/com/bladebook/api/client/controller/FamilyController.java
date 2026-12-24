@@ -4,6 +4,7 @@ import com.bladebook.api.client.config.LocalEventDispatcher;
 import com.bladebook.api.client.dto.FamilyDtos.AddCoachBody;
 import com.bladebook.api.client.dto.FamilyDtos.AddSkaterBody;
 import com.bladebook.api.client.dto.FamilyDtos.ContactBody;
+import com.bladebook.api.client.dto.FamilyDtos.EmailSwitches;
 import com.bladebook.api.client.dto.FamilyDtos.FamilyResponse;
 import com.bladebook.api.client.dto.FamilyDtos.RegistrationBody;
 import com.bladebook.api.client.security.CurrentFamily;
@@ -70,6 +71,12 @@ public class FamilyController {
         FamilyResponse response = FamilyResponse.of(families.updateContact(ctx, body.firstName(), body.lastName(), body.phone()));
         localEvents.ifAvailable(dispatcher -> dispatcher.familyChanged(ctx));
         return response;
+    }
+
+    /** Which emails the family gets: the day-of reminder and the booking confirmation. One choice for every coach. */
+    @PutMapping("/api/client/me/emails-you-get")
+    public FamilyResponse emailSwitches(@AuthenticationPrincipal Jwt jwt, @RequestBody EmailSwitches body) {
+        return FamilyResponse.of(families.updateEmails(CurrentFamily.of(jwt), body.toEmails()));
     }
 
     /** Profile → Add a skater (A9; item k): waiting for each approved coach picked, or with none yet. */
