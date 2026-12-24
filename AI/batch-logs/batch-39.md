@@ -26,9 +26,10 @@
     would never be cleared.
   - `client-tenant` has a Deny on writing `bookingBlockedAt`. The design promised this, but nothing enforced it.
 - **Checked by:** the full core, API, consumer, website and infra test suites. Nothing has run on dev.
-- **Designed 2026-12-24** (approved by the owner; `design/harbor/README.md`), with two more rulings: a family that has
-  reported paying sees "Waiting for Dana to confirm your payment." (decision 50), and the coach's email has one line per
-  weekly series (decision 51). Neither is built yet.
+- **Designed 2026-12-24** (approved by the owner; `design/harbor/README.md`), then ruled the same day: every blocked
+  family sees one message, whether or not they've reported paying (decision 21); the coach's side names the skaters with
+  their number of lessons, not the family (decision 42); the coach's email has one line per weekly series (decision 51).
+  The message is built; the rest is the second part ([plan](../implementation-plan.md), row 39).
 - **Left for the second part:** the booking page's pause, the Payments banner and *Cancel*'s confirm,
   the lift and *Undo* messages, and the two emails (root `README.md`, G-52). **Don't let coaches use *Cancel* before the
   family's email is built**: until then the family isn't told.

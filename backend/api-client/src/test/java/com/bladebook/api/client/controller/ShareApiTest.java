@@ -191,7 +191,8 @@ class ShareApiTest {
                 + "\",\"idempotencyKey\":\"" + UUID.randomUUID() + "\",\"picks\":[{\"date\":\"" + day + "\",\"startTime\":\"10:00\"}]}");
         assertThat(refused.status()).isEqualTo(409);
         assertThat(refused.body().get("error").asString()).isEqualTo("BOOKING_PAUSED");
-        assertThat(refused.body().get("message").asString()).isEqualTo("Booking with Dana is paused until your balance is paid.");
+        assertThat(refused.body().get("message").asString()).isEqualTo("Booking with Dana is paused until your balance is paid. "
+            + "Already paid? You can book again once Dana confirms it.");
 
         Res check = call("POST", "/api/client/share-check", park,
                 "{\"shareCode\":\"" + miaCode + "\",\"coachId\":\"" + dana.coachId() + "\"}");

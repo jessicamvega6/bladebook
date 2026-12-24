@@ -15,8 +15,10 @@ public enum BookingOutcome {
     /** The family is blocked from booking with this coach: refused by the booking's own transaction (Prevent Booking.md, decision 36). */
     PAUSED;
 
+    /** One message whether or not the family has reported paying: only the coach confirming lifts the block (decision 21). */
     public static String pausedMessage(String coachFirstName) {
-        return "Booking with " + coachFirstName + " is paused until your balance is paid.";
+        return "Booking with " + coachFirstName + " is paused until your balance is paid. Already paid? You can book again once "
+                + coachFirstName + " confirms it.";
     }
 
     /** The one message for every date that couldn't be booked (B1, owner 2026-11-08; wording 2026-11-09). */

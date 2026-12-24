@@ -63,7 +63,8 @@ class BookingBlockServiceTest {
     private static final Instant NEXT_RUN = Instant.parse("2026-11-19T08:00:00Z");
     private static final String CODE = "7K2Q-M9XT";
     private static final String SAM_CODE = "8K2Q-M9XT";
-    private static final String PAUSED = "Booking with Dana is paused until your balance is paid.";
+    private static final String PAUSED = "Booking with Dana is paused until your balance is paid. "
+            + "Already paid? You can book again once Dana confirms it.";
 
     private final AtomicReference<Instant> now = new AtomicReference<>(BOOKED_AT);
     private FamilyTestSupport support;

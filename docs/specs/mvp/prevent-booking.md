@@ -163,18 +163,16 @@ confirming payment lifts the block.
 - **Given** the Rossi family is blocked with Dana
 - **When** they try to book an open lesson time with Dana for Ava
 - **Then** the booking isn't made
-- **And** they see: *"Booking with Dana is paused until your balance is paid."* with a *Go to Payments* button
+- **And** they see: *"Booking with Dana is paused until your balance is paid. Already paid? You can book again once Dana confirms it."* with a *Go to Payments* button
 - **And** no amount is shown in the message
 *(source: Prevent Booking.md d4, d10, d18, d21)*
 
-**3.1a Once they've reported it paid, the message says it's waiting for the coach**
+**3.1a Once they've reported it paid, they see the same message**
 - **Given** the Rossi family is blocked only by Mia's unpaid lesson, and has reported it paid with Venmo
 - **When** they open Dana's booking page, or try to book with Dana
-- **Then** they see: *"Waiting for Dana to confirm your payment."* with a *Go to Payments* button, in place of the
-  message in 3.1
+- **Then** they see the same message as in 3.1, which covers a payment Dana hasn't confirmed yet
 - **And** no booking is made: they're still blocked until Dana confirms
-- **And** if another overdue lesson hasn't been reported, they see the message in 3.1 instead
-*(source: Prevent Booking.md d6, d50)*
+*(source: Prevent Booking.md d6, d21)*
 
 **3.2 The button opens what they owe**
 - **Given** the Rossi family sees the paused-booking message
@@ -202,7 +200,7 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **And** the 02:00 CT run on Wednesday 2026-12-16 has blocked them
 - **When** they choose a time for Ava on that page at 02:30
 - **Then** the booking isn't made
-- **And** they see: *"Booking with Dana is paused until your balance is paid."* with a *Go to Payments* button
+- **And** they see: *"Booking with Dana is paused until your balance is paid. Already paid? You can book again once Dana confirms it."* with a *Go to Payments* button
 *(source: Prevent Booking.md d36)*
 
 **3.6 A weekly series is refused for every date**
@@ -217,9 +215,9 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 **4.1 The coach is emailed when a family is blocked**
 - **Given** Mia's lesson is still unpaid
 - **When** the Rossi family becomes blocked at the 02:00 CT run on Wednesday 2026-12-16
-- **Then** Dana is emailed at her business email (or her login email, if she has set none), naming the Rossi
-  family and their upcoming lessons with her, and asking whether to keep or cancel them
-- **And** its subject is *"Rossi family: booking paused for an unpaid balance"*, it lists *"Thu, Dec 17, 5:00 PM —
+- **Then** Dana is emailed at her business email (or her login email, if she has set none), naming Mia
+  and Ava and their upcoming lessons with her, and asking whether to keep or cancel them
+- **And** its subject is *"Mia R. and Ava R.: booking paused for an unpaid balance"*, it lists *"Thu, Dec 17, 5:00 PM —
   Mia R. (weekly until Dec 24)"* as one line for the series, whose last lesson is Thursday 2026-12-24, ends *"Do you want to keep these lessons or cancel them? If you don't choose, they stay
   booked."*, and its button *"Choose on Payments"* opens Payments
 - **And** it doesn't show the amount owed
@@ -234,8 +232,8 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 **4.2 The coach sees a banner on Payments**
 - **Given** the Rossi family is blocked and Dana hasn't answered the keep-or-cancel question
 - **When** Dana opens Payments
-- **Then** a banner reads *"Rossi family: booking paused for an unpaid balance. Keep or cancel their 2 upcoming
-  lessons?"*, with *Keep lessons* and *Cancel lessons* buttons
+- **Then** a banner reads *"Mia R. and Ava R.: booking paused for an unpaid balance. Keep or cancel their upcoming
+  lessons? Mia R. (2 lessons)"*, with *Keep lessons* and *Cancel lessons* buttons
 *(source: Prevent Booking.md d9, d42)*
 
 **4.3 Keep: lessons and series carry on**
@@ -249,7 +247,7 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 **4.4 Cancel asks first, and says it can't be undone**
 - **Given** the Rossi family is blocked and Dana is shown the keep-or-cancel question
 - **When** Dana chooses *Cancel*
-- **Then** she is asked: *"Cancel the Rossi family's lessons? This cancels all their upcoming lessons with you,
+- **Then** she is asked: *"Cancel lessons for Mia R. (2 lessons)? This cancels all their upcoming lessons with you,
   including any later today. Any recurring lessons will end and need to be booked again. They won't be charged,
   and they'll get an email saying why. This can't be undone."*, with *Cancel lessons* and *Go back*
 - **And** nothing is cancelled until she confirms
@@ -331,7 +329,7 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 **5.4b After *Cancel*, lifting the block says the lessons don't come back**
 - **Given** the Rossi family was blocked and Dana chose *Cancel*, cancelling Mia's weekly series
 - **When** Dana marks the family's last overdue lesson paid, lifting the block
-- **Then** Dana is told: *"The Rossi family can book again. The lessons you cancelled can't be brought back. Any
+- **Then** Dana is told: *"Mia R. and Ava R. can book again. The lessons you cancelled can't be brought back. Any
   recurring lessons will need to be booked again."*
 - **And** the cancelled lessons stay cancelled
 *(source: Prevent Booking.md d41, d42)*
@@ -340,7 +338,7 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **Given** the situation in 5.4b, after Dana marked the lesson paid
 - **When** Dana chooses *Undo* on it
 - **Then** the Rossi family is blocked again, with Dana's earlier *Cancel* answer kept, so she isn't asked again
-- **And** Dana is told: *"The Rossi family's booking is paused again. Undo doesn't bring back the lessons you
+- **And** Dana is told: *"Booking for Mia R. and Ava R. is paused again. Undo doesn't bring back the lessons you
   cancelled. Any recurring lessons will need to be booked again."*
 *(source: Prevent Booking.md d39, d41, d42)*
 
@@ -419,7 +417,7 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **Given** the Tran family invited Mia R. to a shared lesson with Dana, and the Rossi family was then blocked
 - **When** the Rossi family accepts the invitation
 - **Then** Mia's place isn't booked, and the invitation stays unanswered
-- **And** they see: *"Booking with Dana is paused until your balance is paid."* with a *Go to Payments* button
+- **And** they see: *"Booking with Dana is paused until your balance is paid. Already paid? You can book again once Dana confirms it."* with a *Go to Payments* button
 - **And** they can still decline it
 *(source: Prevent Booking.md d49)*
 

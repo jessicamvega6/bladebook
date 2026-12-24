@@ -905,7 +905,7 @@ sequenceDiagram
                 DB-->>API: booked
             else transaction cancelled
                 API->>DB: GetItem the family's own SEAT#35; key for this skater - strongly consistent
-                Note over API: this request's idempotencyKey → booked (a retry found its own write)<br/>another request's seat → already booked for this student<br/>no seat → unavailable. A failed ACTIVE check lands here too,<br/>and says nothing about the skater.<br/>A failed block check, named by the cancellation reasons: on the booking skater,<br/>"Booking with Dana is paused until your balance is paid." - on an invited skater,<br/>"Problem with booking for Mia R. ..." and nothing more
+                Note over API: this request's idempotencyKey → booked (a retry found its own write)<br/>another request's seat → already booked for this student<br/>no seat → unavailable. A failed ACTIVE check lands here too,<br/>and says nothing about the skater.<br/>A failed block check, named by the cancellation reasons: on the booking skater,<br/>"Booking with Dana is paused until your balance is paid.<br/>Already paid? You can book again once Dana confirms it." - on an invited skater,<br/>"Problem with booking for Mia R. ..." and nothing more
             end
         end
         opt recurring, and at least one date booked
@@ -954,7 +954,7 @@ holds a `ConditionCheckItem` on the booking skater's own `STUDENT#` item,
 `attribute_not_exists(bookingBlockedAt)`**, and the invited skater's or sibling's check gains the
 same condition: a family blocked for an overdue balance can't book, even from a page left open or
 a direct call. A failure on the booking skater's item returns *"Booking with Dana is paused until
-your balance is paid."*; one on an invited skater's item returns *"Problem with booking for Mia R.
+your balance is paid. Already paid? You can book again once Dana confirms it."*; one on an invited skater's item returns *"Problem with booking for Mia R.
 Please have them reach out to Coach Dana."* and nothing more. So the family learns at the share
 step rather than when the booking is sent, the booking page first calls the **share-check**
 endpoint, `POST /api/client/share-check` with `{ shareCode, coachId }`, which answers
@@ -2140,7 +2140,7 @@ sequenceDiagram
     opt the overdue balance is now $0
         API->>DB: remove bookingBlockedAt from the family's STUDENT#35; items,<br/>bookingBlockLiftedBy = this line's key, keep bookingBlockAnswer
         opt bookingBlockAnswer = CANCEL
-            API-->>C: "The Rossi family can book again. The lessons you cancelled can't be brought back.<br/>Any recurring lessons will need to be booked again."
+            API-->>C: "Mia R. and Ava R. can book again. The lessons you cancelled can't be brought back.<br/>Any recurring lessons will need to be booked again."
         end
     end
     C->>API: Undo on a paid or waived line
@@ -2148,7 +2148,7 @@ sequenceDiagram
     alt the line is the one in bookingBlockLiftedBy
         API->>DB: in the same transaction, bookingBlockedAt set again -<br/>bookingBlockAnswer kept, so the coach isn't asked again (d41, d43)
         opt bookingBlockAnswer = CANCEL
-            API-->>C: "The Rossi family's booking is paused again. Undo doesn't bring back<br/>the lessons you cancelled. Any recurring lessons will need to be booked again."
+            API-->>C: "Booking for Mia R. and Ava R. is paused again. Undo doesn't bring back<br/>the lessons you cancelled. Any recurring lessons will need to be booked again."
         end
     else any other line
         Note over API,DB: nothing now - the next 2am run sees it as a new block and asks again (d33)

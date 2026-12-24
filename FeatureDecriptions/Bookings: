@@ -8,7 +8,7 @@ instead. *With several coaches it names each one: "Booking opens once Coach Dana
   sees a clear message: *"Mia's lessons are no longer available to book. Contact Coach Dana."*
   A skater or booking that was never the family's shows a plain "not found", which doesn't confirm the item exists.
 A family blocked for an unpaid
-  balance sees "Booking with Dana is paused until your balance is paid." with a Go to Payments button. Every family sees
+  balance sees "Booking with Dana is paused until your balance is paid. Already paid? You can book again once Dana confirms it." with a Go to Payments button. Every family sees
   the coach's warning on the booking page: both on, "Lessons unpaid 7 days after they end have a $10 late-payment fee, and
   booking with Dana pauses until they're paid."; fee only, its first sentence; block only, "Unpaid balances will pause
   booking with Dana." (See Prevent Booking.md and Late-Payment Fee.md.)
