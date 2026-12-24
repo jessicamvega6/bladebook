@@ -90,7 +90,7 @@ public final class RegistrationService {
         return view.view(ctx);
     }
 
-    // ------------------------------------------------ Profile: Add a skater and Add a coach (A9; ADR-025 d2, item k)
+    // ------------------------------------------------ Profile: Add a skater and Add a coach (A9; item k)
 
     /** Add a skater. {@code coachIds}: from the family's own coaches; {@code noCoach}: "None of my coaches yet". */
     public record AddSkater(String name, String skatingOrg, String registrationNumber, List<String> coachIds, boolean noCoach) {

@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.fail;
 
 /**
  * api-client's OpenAPI document, generated from the code and committed as {@code docs/api/api-client.openapi.yaml}
- * (ADR-013, amended 2026-11-25 and 2026-12-01). springdoc is a test dependency only, so no deployed API serves it. The
+ * (2026-12-01). springdoc is a test dependency only, so no deployed API serves it. The
  * document is made deterministic: keys sorted, a fixed server, the local profile's routes left out, both sign-in parts
  * described (D1), the public routes marked as needing no sign-in (D2), and no generic error responses (D3).
  */
@@ -58,16 +58,16 @@ class OpenApiDocumentTest {
 
     static final String DESCRIPTION = """
             BladeBook's family API (api-client), used by the family website. Generated from the code by a test and \
-            committed (ADR-013); don't edit it by hand.
+            committed; don't edit it by hand.
 
             **Signing in.** Every route needs both parts of the Cognito sign-in unless it says otherwise: the ID token \
-            as a bearer token and the access token in `X-BladeBook-Access` (ADR-023). The ID token must carry the \
+            as a bearer token and the access token in `X-BladeBook-Access`. The ID token must carry the \
             `Client` group and the family website's app client.
 
             **Errors.** Each route lists only its success response. Every error has the same body: \
             `{"error": "<CODE>", "message": "<text for the person>"}`. A token that isn't a family's is **403**. A \
             **401** with `SIGN_IN_AGAIN` means the password was entered more than 60 minutes ago or the session has \
-            been signed out (ADR-023 d6). A rejected request is **400** and a clash with the stored state **409**, \
+            been signed out. A rejected request is **400** and a clash with the stored state **409**, \
             each with its code.
             """;
 
@@ -84,7 +84,7 @@ class OpenApiDocumentTest {
             return new OpenAPI()
                     .info(new Info().title("BladeBook api-client").version("mvp").description(DESCRIPTION))
                     .servers(List.of(new Server().url("https://family.bladebook.org")
-                            .description("The family website's host; CloudFront sends /api/* to the API (ADR-019)")))
+                            .description("The family website's host; CloudFront sends /api/* to the API")))
                     .components(new Components()
                             .addSecuritySchemes("idToken", new SecurityScheme().type(SecurityScheme.Type.HTTP)
                                     .scheme("bearer").bearerFormat("JWT").description("The Cognito ID token"))
@@ -154,7 +154,7 @@ class OpenApiDocumentTest {
                 && committedLines[line].equals(generatedLines[line])) {
             line++;
         }
-        return "docs/api/api-client.openapi.yaml doesn't match the code (ADR-013). First difference at line " + (line + 1)
+        return "docs/api/api-client.openapi.yaml doesn't match the code. First difference at line " + (line + 1)
                 + ":\n  committed: " + (line < committedLines.length ? committedLines[line] : "<end of file>")
                 + "\n  generated: " + (line < generatedLines.length ? generatedLines[line] : "<end of file>")
                 + "\nUpdate it from backend/ with: ./mvnw verify -Dopenapi.update=true"

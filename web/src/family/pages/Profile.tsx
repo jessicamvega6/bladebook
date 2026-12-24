@@ -3,7 +3,7 @@
  *
  * Built: the family's name and mobile (saved to the family's own profile; each coach's copy follows through
  * consumer-family-sync, called in-process locally), the skaters with their numbers and coaches, and the
- * coaches; Add a skater, with "None of my coaches yet", and Add a coach (A9; ADR-025 d2 and item k; Batch 15).
+ * coaches; Add a skater, with "None of my coaches yet", and Add a coach (A9; and item k; Batch 15).
  * The login email is shown read-only: families don’t change it (owner, 2026-11-20, I32). Not built here: share codes (gap G-17).
  * Signing in, at the foot: two-step sign-in turned on and off (Batch 35; components/TwoStep.tsx).
  *
@@ -196,7 +196,7 @@ function AddSkater({ family, api, onAdded, onError }: { family: Family; api: Fam
       <OrgFields org={org} number={num} onOrg={setOrg} onNumber={setNum} />
       <div className="fieldset">
         <div className="label">Which coaches?</div>
-        <div className="ac-coachkids">
+        <div className="ac-coachskaters">
           {approved.map((familyCoach) => (
             <Check key={familyCoach.coachId} label={`Coach ${familyCoach.firstName} ${familyCoach.lastName}`}
               checked={picked.includes(familyCoach.coachId)}
@@ -226,7 +226,7 @@ function AddCoach({ family, api, onAdded, onError }: { family: Family; api: Fami
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
   const [lookup, setLookup] = useState<{ code: string; coach: FoundCoach | null }>();
-  const [kids, setKids] = useState<string[]>([]);
+  const [skaterIds, setSkaterIds] = useState<string[]>([]);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const code = normalizeCode(typed);
@@ -243,7 +243,7 @@ function AddCoach({ family, api, onAdded, onError }: { family: Family; api: Fami
     return () => { live = false; };
   }, [code, lookup?.code, onError]);
 
-  const reset = () => { setOpen(false); setTyped(''); setKids([]); setProblem(''); };
+  const reset = () => { setOpen(false); setTyped(''); setSkaterIds([]); setProblem(''); };
   if (!open) {
     return <button type="button" className="addrow" onClick={() => setOpen(true)}><Icon name="plus" size={16} />Add a coach</button>;
   }
@@ -251,7 +251,7 @@ function AddCoach({ family, api, onAdded, onError }: { family: Family; api: Fami
   const wrong = code.length === 8 && lookup?.code === code && lookup.coach === null;
   /** This skater's link with the found coach, matched by name: the code lookup gives no ID. */
   const linkWith = (skater: Skater) => (found ? skater.coaches.find((skaterCoach) => skaterCoach.firstName === found.firstName && skaterCoach.lastName === found.lastName) : undefined);
-  const chosen = family.skaters.filter((skater) => kids.includes(skater.studentId) && !linkWith(skater));
+  const chosen = family.skaters.filter((skater) => skaterIds.includes(skater.studentId) && !linkWith(skater));
   const err = wrong ? (looksLikeShareCode(typed) ? SHARE_IN_COACH_BOX : WRONG_CODE) : code.length < 8 && looksLikeShareCode(typed) ? SHARE_IN_COACH_BOX : problem || undefined;
   const send = async () => {
     if (!found) return;
@@ -277,7 +277,7 @@ function AddCoach({ family, api, onAdded, onError }: { family: Family; api: Fami
           <CoachFound coach={found} extra={<Badge tone="success" icon="check">Code found</Badge>} />
           <div className="fieldset">
             <div className="label">Who will skate with Coach {found.firstName}?</div>
-            <div className="ac-coachkids">
+            <div className="ac-coachskaters">
               {family.skaters.map((skater) => {
                 const st = linkWith(skater);
                 if (st) {
@@ -289,10 +289,10 @@ function AddCoach({ family, api, onAdded, onError }: { family: Family; api: Fami
                     </div>
                   );
                 }
-                return <Check key={skater.studentId} label={skater.name} checked={kids.includes(skater.studentId)}
+                return <Check key={skater.studentId} label={skater.name} checked={skaterIds.includes(skater.studentId)}
                   sub={skater.coaches.length
                     ? `Also with ${skater.coaches.map((skaterCoach) => `Coach ${skaterCoach.firstName}`).join(', ')}` : undefined}
-                  onChange={() => setKids(kids.includes(skater.studentId) ? kids.filter((kidId) => kidId !== skater.studentId) : [...kids, skater.studentId])} />;
+                  onChange={() => setSkaterIds(skaterIds.includes(skater.studentId) ? skaterIds.filter((skaterId) => skaterId !== skater.studentId) : [...skaterIds, skater.studentId])} />;
               })}
             </div>
             <div className="hint">Skater not listed? Add them under Skaters and choose “None of my coaches yet”. They’ll then appear here.</div>

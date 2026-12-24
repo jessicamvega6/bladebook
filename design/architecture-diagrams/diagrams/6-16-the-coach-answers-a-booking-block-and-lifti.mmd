@@ -5,6 +5,7 @@ sequenceDiagram
     participant Bus as EventBridge
     participant N as Change notifier λ
     participant SES as SES
+    Note over C,SES: Not built yet
     Note over C,API: a blocked family with no bookingBlockAnswer shows the banner -<br/>Keep lessons or Cancel lessons (Prevent Booking.md d42)
     alt Keep lessons
         C->>API: keep
@@ -12,13 +13,13 @@ sequenceDiagram
     else Cancel lessons
         API-->>C: confirm - "This can't be undone." Cancel lessons or Go back
         C->>API: Cancel lessons
-        API->>DB: one CHANGEBATCH#35;, batchSource and cancelledBy = UNPAID_BALANCE -<br/>a CANCELLED#35; line per seat not yet started (later today included), never chargeable,<br/>a shared lesson an ordinary leave (ADR-031 d8), no RECURRENCE#35; write,<br/>bookingBlockAnswer = CANCEL, header EXECUTED last (ADR-035 d4a)
+        API->>DB: one CHANGEBATCH#35;, batchSource and cancelledBy = UNPAID_BALANCE -<br/>a CANCELLED#35; line per seat not yet started (later today included), never chargeable,<br/>a shared lesson an ordinary leave, no RECURRENCE#35; write,<br/>bookingBlockAnswer = CANCEL, header EXECUTED last
         DB->>Bus: (stream) LessonsChanged
         Bus->>N: route
         N->>SES: one "Lessons cancelled for an unpaid balance" email to the family -<br/>nothing to the coach
     end
     C->>API: mark a line paid or waived
-    API->>DB: update the line, then read GSI3 by clientId - the family's overdue balance<br/>with this coach, leaving out the line just written (ADR-035 d5)
+    API->>DB: update the line, then read GSI3 by clientId - the family's overdue balance<br/>with this coach, leaving out the line just written
     opt the overdue balance is now $0
         API->>DB: remove bookingBlockedAt from the family's STUDENT#35; items,<br/>bookingBlockLiftedBy = this line's key, keep bookingBlockAnswer
         opt bookingBlockAnswer = CANCEL
@@ -26,7 +27,7 @@ sequenceDiagram
         end
     end
     C->>API: Undo on a paid or waived line
-    API->>DB: the line back to UNPAID (ADR-003)
+    API->>DB: the line back to UNPAID
     alt the line is the one in bookingBlockLiftedBy
         API->>DB: in the same transaction, bookingBlockedAt set again -<br/>bookingBlockAnswer kept, so the coach isn't asked again (d41, d43)
         opt bookingBlockAnswer = CANCEL

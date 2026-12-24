@@ -14,8 +14,8 @@ import java.util.Map;
 import java.util.OptionalInt;
 
 /**
- * The coach's financial page and its summary download (ADR-MASTER section 12 "Financial page"; ADR-030 as amended
- * 2026-11-12). Gross is money received: seats marked paid, at their share, which in MVP includes a no-show marked paid
+ * The coach's financial page and its summary download (ADR-MASTER section 12 "Financial page").
+ * Gross is money received: seats marked paid, at their share, which in MVP includes a no-show marked paid
  * (the missed-lesson fee collected). Waived and unpaid are left out. A lesson counts in the year and month of its
  * lesson date. Rink fees are Phase 2.
  *
@@ -23,7 +23,7 @@ import java.util.OptionalInt;
  * after that changes it. A lesson from a closed year marked paid later counts in the year and month it was marked
  * paid, flagged as for an earlier year ({@code earlierLessons}, {@code earlierGross}; owner, 2026-11-13).
  *
- * <p>Since Batch 26 (ADR-030 decision 4, amended 2026-11-16) a closed year's figures are saved once ({@link #saved}),
+ * <p>Since Batch 26 a closed year's figures are saved once ({@link #saved}),
  * and a payment undone after the year it counted in has closed is a correction ({@link Correction}): it takes its
  * amount off the month it was undone, flagged as for an earlier year ({@code undoneLessons}, {@code undoneGross}).
  */

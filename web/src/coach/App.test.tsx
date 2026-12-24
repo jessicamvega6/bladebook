@@ -348,7 +348,7 @@ test('a coach with a profile lands on Today with the pending-code banner', async
 
 test('overview: a signed-in coach with a working code and a family waiting sees the whole Today screen', async () => {
   const profile: Profile = { ...PENDING, businessEmail: 'lessons@dana.com', pendingBusinessEmail: null, codeWorks: true };
-  const kid = (id: string, name: string) => ({
+  const skater = (id: string, name: string) => ({
     studentId: id, familyId: 'park', status: 'PENDING', studentName: name, isMinor: true, relationship: 'GUARDIAN',
     clientName: 'Sarah Park', clientEmail: 'sarah@example.com', clientPhone: '(205) 555-0196', skatingOrg: 'USFS',
     registrationNumber: '1234567', signedUpAt: '2026-11-09T15:00:00Z',
@@ -356,7 +356,7 @@ test('overview: a signed-in coach with a working code and a family waiting sees 
   fakes.coach.signedInAs('dana@gmail.com');
   window.location.hash = '#/today';
   vi.stubGlobal('fetch', vi.fn((url: string) => url === '/api/coach/students'
-    ? json(200, { active: [], pending: [kid('a', 'Ava Park'), kid('j', 'Jack Park')] })
+    ? json(200, { active: [], pending: [skater('a', 'Ava Park'), skater('j', 'Jack Park')] })
     : url === '/api/coach/today' ? json(200, TODAY) : json(200, profile)));
 
   render(<App />);
@@ -418,7 +418,7 @@ test('opening the plain address starts at sign-in, signed out, even after a coac
   expect(fakes.coach.token).toBeNull();
 });
 
-// ------------------------------------------------- the 60-minute sign-in (ADR-023 d6, amended 2026-12-01; Batch 20)
+// ------------------------------------------------- the 60-minute sign-in (Batch 20)
 
 const MINUTE = 60_000;
 const READY: Profile = { ...PENDING, businessEmail: 'lessons@dana.com', pendingBusinessEmail: null, codeWorks: true };

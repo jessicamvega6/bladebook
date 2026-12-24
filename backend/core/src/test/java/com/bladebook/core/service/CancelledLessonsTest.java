@@ -36,7 +36,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The Lessons page's Cancelled tab (Batch 36; ADR-015 amended 2026-12-06; design {@code screens-cancelled}): every
+ * The Lessons page's Cancelled tab (Batch 36; design {@code screens-cancelled}): every
  * cancellation in the range, whatever cancelled it, in lesson-date order, 50 to a page; never on the Attendance tab.
  */
 class CancelledLessonsTest {
@@ -84,7 +84,7 @@ class CancelledLessonsTest {
         change.apply(dana);
         park = FamilyTestSupport.newFamily();
         t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
-                FamilyTestSupport.kid("Ava Park", DANA_CODE), FamilyTestSupport.kid("Jack Park", DANA_CODE)));
+                FamilyTestSupport.skater("Ava Park", DANA_CODE), FamilyTestSupport.skater("Jack Park", DANA_CODE)));
         t.studentRepo.list(dana).forEach(r -> t.links.approved(t.studentRepo.approve(dana, r.studentId())));
         ava = t.familyService.view(park).skaters().stream().filter(s -> s.name().equals("Ava Park")).findFirst().orElseThrow().studentId();
         jack = t.familyService.view(park).skaters().stream().filter(s -> s.name().equals("Jack Park")).findFirst().orElseThrow().studentId();

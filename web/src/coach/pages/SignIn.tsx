@@ -1,10 +1,10 @@
 /**
- * The coach website's signed-out pages, BladeBook's own forms talking to Cognito from the browser (ADR-023 d11; designs
+ * The coach website's signed-out pages, BladeBook's own forms talking to Cognito from the browser (designs
  * login, forgot-password, forgot-password-code, signup-1-account and signup-2-verify; FeatureDecriptions/C_Coach Log In.md,
  * C_Coach Forgot Password.md, Coach Sign Up). Passwords and codes go to Cognito only, never to api-coach.
  *
  * Sign-up steps 1–2 are Cognito's: creating the account and verifying the login email with a 6-digit code. The names
- * from step 1 wait in this tab until step 3 sends them with the profile (ADR-016 d9).
+ * from step 1 wait in this tab until step 3 sends them with the profile.
  */
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { AuthFailure, coachAuth } from '../../shared/auth';
@@ -315,7 +315,7 @@ export function signupEmail(): string {
 
 /**
  * Sign-up step 2, verify the login email (design: signup-2-verify). Cognito confirms it; auth-post-confirmation adds the
- * Coach group (ADR-023 d10); then the website signs in. In the same page load as step 1 that happens by itself; after a
+ * Coach group; then the website signs in. In the same page load as step 1 that happens by itself; after a
  * reload the password is gone, so the coach logs in.
  */
 export function SignupVerify({ email, onVerified, onLogIn }: {

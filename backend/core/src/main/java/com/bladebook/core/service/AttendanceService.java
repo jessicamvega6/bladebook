@@ -200,7 +200,7 @@ public final class AttendanceService {
 
     /**
      * The Cancelled tab: every lesson cancelled in the range, whatever cancelled it, in lesson-date order, {@value
-     * #CANCELLED_PAGE} to a page (Batch 36; ADR-015 amended 2026-12-06). A line's key sorts by when it was cancelled, so
+     * #CANCELLED_PAGE} to a page (Batch 36). A line's key sorts by when it was cancelled, so
      * every line and header is read and the range applied here; a line still planned or skipped wasn't cancelled.
      */
     public CancelledPage cancelled(AccessContext ctx, LocalDate from, LocalDate to, int page) {

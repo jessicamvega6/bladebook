@@ -1,6 +1,6 @@
 /**
  * The schedule logic shared with Java (backend/core ScheduleRules, Slots, Weeks), driven from the same
- * cases: schedule-cases.json at the repo root (ADR-013 decision 3b). Every `expect` there is hand-written.
+ * cases: schedule-cases.json at the repo root. Every `expect` there is hand-written.
  */
 import { describe, expect, test } from 'vitest';
 import cases from '../../../../schedule-cases.json';

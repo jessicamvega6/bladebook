@@ -1,8 +1,8 @@
-// The parts of zap-scan.ts that need no AWS and no Docker (ADR-032, amended 2026-12-03; Batch 30c): each pass's ZAP
+// The parts of zap-scan.ts that need no AWS and no Docker (Batch 30c): each pass's ZAP
 // Automation Framework plan, the seed-data check, the firewall's mode, its blocks, and a report's summary. Kept apart so
 // they can be tested (test/zap-plan.test.ts).
 
-/** ZAP 2.17.1, pinned by digest (ADR-032 decision 2's rule, applied to images). Move it on purpose, never by tag. */
+/** ZAP 2.17.1, pinned by digest (rule, applied to images). Move it on purpose, never by tag. */
 export const ZAP_IMAGE =
   'zaproxy/zap-stable@sha256:d0fa70b1d435b883ed66ab97f8b50a5406dc75e9fbaeef80a8884293c8f9437c';
 
@@ -50,7 +50,7 @@ export function signInsFor(pass: Pass): readonly Site[] {
   return [];
 }
 
-/** One false positive, recorded with its reason (ADR-032: "false positives go in the committed rules file"). */
+/** One false positive, recorded with its reason ("false positives go in the committed rules file"). */
 export interface FalsePositive {
   /** ZAP's rule ID, as in https://www.zaproxy.org/docs/alerts/. */
   readonly ruleId: number;
@@ -95,7 +95,7 @@ function apiContext(site: Site, hosts: Hosts): Job {
   return { name: `${site}-api`, urls: [base], includePaths: [`${escape(base)}.*`] };
 }
 
-/** Both sign-in headers, sent to that account's own dev host only (ADR-023, amended 2026-11-25). */
+/** Both sign-in headers, sent to that account's own dev host only. */
 function signInRules(site: Site, hosts: Hosts, tokens: Tokens): Job[] {
   const url = `${escape(origin(hosts[site]))}/.*`;
   const rule = (description: string, header: string, value: string): Job => ({
@@ -224,7 +224,7 @@ export interface ImportRecord {
 }
 
 /**
- * D3: dev's table must come from the seed file, never a masked build (ADR-028). The import record says so for 90
+ * D3: dev's table must come from the seed file, never a masked build. The import record says so for 90
  * days; after that, only the owner's `--seed-confirmed` lets the scan run, and the run's record says which it was.
  */
 export function seedCheck(args: {

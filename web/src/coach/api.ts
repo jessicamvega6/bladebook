@@ -1,4 +1,5 @@
 /** Typed calls to api-coach for the profile and sign-up (Batch 1). */
+import type { PaidVia, PaymentReport } from '../shared/logic/payments';
 import { apiFetch, type TokenSource } from '../shared/api/client';
 
 export type PaymentTypeName = 'CASH' | 'CASHAPP' | 'VENMO' | 'PAYPAL';
@@ -35,7 +36,7 @@ export interface Profile {
   showEmail: boolean;
 }
 
-/** One address on Profile → Business email's list (ADR-016, amended 2026-11-12). */
+/** One address on Profile → Business email's list. */
 export interface EmailRow {
   address: string;
   /** Families' replies go here now. */
@@ -283,7 +284,7 @@ export type LessonsApi = ReturnType<typeof lessonsApi>;
 // ------------------------------------------------------------- Batch 8
 
 export type PayStatus = 'UNPAID' | 'PAID' | 'WAIVED';
-export type PaidVia = 'CASH' | 'CASHAPP' | 'VENMO' | 'PAYPAL' | 'OTHER';
+export type { PaidVia };
 
 /** One skater's lesson that happened, at their share of the price. */
 export interface PaymentRowDto {
@@ -301,6 +302,8 @@ export interface PaymentRowDto {
   paidAt: string | null;
   /** Only on a family's late cancellation (Batch 36): its key, sent back with a write; when, in the coach's time; the notice in hours. */
   lateCancel: { key: string; cancelledAt: string; noticeHours: number } | null;
+  /** On an unpaid lesson the family says it has paid for (Batch 34): only the coach's Confirm paid marks it paid. */
+  report?: PaymentReport | null;
 }
 
 /** Totals per currency, never across. */

@@ -6,6 +6,7 @@ import com.bladebook.core.accesslog.RequestIds;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.BookingRepository;
 import com.bladebook.core.data.CoachRepository;
+import com.bladebook.core.data.FamilyPaymentRepository;
 import com.bladebook.core.data.NotifyRepository;
 import com.bladebook.core.data.PaymentRepository;
 import com.bladebook.core.data.RequestIdStamp;
@@ -82,7 +83,7 @@ public final class EventConsumers {
 
     /**
      * The seat attributes that no copy or email of {@code consumer-invite}'s reads: the guards other consumers and the
-     * reminder jobs claim and confirm on the seat, the payment, and the correlation ID every write stamps. A seat changed in
+     * reminder jobs claim and confirm on the seat, the payment, the family's report of one, and the correlation ID every write stamps. A seat changed in
      * these alone is skipped before anything is read (2026-12-21): the day-of reminder's claim and confirm, say, used to run
      * the whole lesson's copies and emails for nothing, twice a seat. Not {@code consumer-invite}'s own guards
      * ({@code inviteEmailSent} and the joined ones): an invitation or "joined" claim given back runs it again.
@@ -90,7 +91,7 @@ public final class EventConsumers {
     static final Set<String> SEAT_BOOKKEEPING = Stream.of(
             Stream.of(NotifyRepository.CONFIRMATION_SENT, NotifyRepository.PAYMENT_REMINDER_SENT, NotifyRepository.REMINDED_ON,
                     NotifyRepository.SETTLE_REMINDER_SENT_ON, RequestIdStamp.ATTRIBUTE),
-            PaymentRepository.ATTRIBUTES.stream()).flatMap(Function.identity()).collect(Collectors.toUnmodifiableSet());
+            PaymentRepository.ATTRIBUTES.stream(), FamilyPaymentRepository.ATTRIBUTES.stream()).flatMap(Function.identity()).collect(Collectors.toUnmodifiableSet());
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final Logger LOG = Logger.getLogger(EventConsumers.class.getName());
@@ -185,7 +186,7 @@ public final class EventConsumers {
     }
 
     /**
-     * The run's correlation ID (ADR-010 d8, Batch 32b): the {@code requestId} on the record's new image, so this run's own
+     * The run's correlation ID (Batch 32b): the {@code requestId} on the record's new image, so this run's own
      * writes keep the ID of the request that caused them; for a reconcile, the ID its caller passed. Without one (a
      * removal has no new image, and items written before Batch 32b carry none) it's {@code <function>:<Lambda request ID>}.
      */

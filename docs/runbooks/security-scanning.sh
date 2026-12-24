@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Security scanning: the repository settings (ADR-032, amended 2026-11-25; Batch 30a).
+# Security scanning: the repository settings (Batch 30a).
 #
 #   bash docs/runbooks/security-scanning.sh check   # show each setting; exit 1 if any is off
 #   bash docs/runbooks/security-scanning.sh apply   # turn each one on, then check

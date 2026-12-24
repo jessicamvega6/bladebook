@@ -1,5 +1,5 @@
 /**
- * The business-email confirm page, opened from the confirmation email's link (#/confirm-email/<token>; ADR-016, amended
+ * The business-email confirm page, opened from the confirmation email's link (#/confirm-email/<token>
  * 2026-11-12; architecture.md section 6.13). The coach is signed in first, like every coach page. Opening the link
  * changes nothing: it only says which address the link is for, and the coach chooses Confirm, so a mail scanner that
  * follows links can't confirm an address.

@@ -7,17 +7,18 @@
  * a payment that counted in a closed year asks first (owner, 2026-11-16): the server says which ones (closedYear).
  * A lesson from before January 1 of last year is view only (G-39, Batch 27; the server says which, viewOnly): a paid
  * one shows *View only*, and an unpaid one offers Waive alone (owner, 2026-11-16).
+ * A lesson the family reported paid (Batch 34) shows Reported paid, with Confirm paid in place of Mark paid.
  * Financial summary opens the financial page (Batch 12). Not yet: Send reminders (Phase 2), shown disabled.
  */
 import { useEffect, useId, useState } from 'react';
 import { ApiError } from '../../shared/api/client';
 import { Avatar, Badge, Banner, Button, Card, Dialog, Field, Icon, Seg } from '../../shared/components/harbor';
 import { plural } from '../../shared/logic/booking';
+import { VIA, reportText } from '../../shared/logic/payments';
 import { DAYS, MONTHS, dayOfWeek, formatMoney, formatTime, shortDate } from '../../shared/logic/schedule';
 import type { PaidVia, PaymentRowDto, PaymentsApi, PaymentsDto } from '../api';
 import { cancelledAtText, noticeText } from './Lessons';
 
-const VIA: Record<PaidVia, string> = { CASH: 'Cash', CASHAPP: 'Cash App', VENMO: 'Venmo', PAYPAL: 'PayPal', OTHER: 'Other' };
 /** The most a coach can type for what Other was (the API refuses more). */
 const MAX_OTHER = 40;
 /** How they paid, with what Other was when the coach said: "Other: Zelle". */
@@ -115,10 +116,12 @@ export function Payments({ api, onError }: { api: PaymentsApi; onError: (error: 
   const rows = list.map((row) => {
     // A family's late cancellation (Batch 36): it never took place, so its status is Cancelled late.
     const [at, atone, aicon] = row.attendance ? ATTEND[row.attendance] : ['Cancelled late', 'danger', 'x'];
-    const [pt, ptone, picon] = PAY[row.status];
+    const [pt, ptone, picon] = row.report ? ['Reported paid', 'primary', 'check'] : PAY[row.status];
+    // Confirming starts on what the family said they used, if the coach still takes it.
+    const reportedVia = row.report && data.choices.includes(row.report.via) ? row.report.via : null;
     const acts = row.status === 'UNPAID'
       ? <><Button variant="ghost" sm onClick={() => setModal({ kind: 'waive', r: row })}>Waive</Button>
-          {!row.viewOnly && <Button variant="secondary" sm icon="check" onClick={() => setModal({ kind: 'paid', r: row, edit: false, via: null, other: '' })}>Mark paid</Button>}</>
+          {!row.viewOnly && <Button variant={row.report ? 'primary' : 'secondary'} sm icon="check" onClick={() => setModal({ kind: 'paid', r: row, edit: false, via: reportedVia, other: '' })}>{row.report ? 'Confirm paid' : 'Mark paid'}</Button>}</>
       // Waived is final (R7): no Undo. Paid can still be undone, unless it's from before last year.
       : row.status === 'WAIVED' ? <span className="muted">Final</span>
         : row.viewOnly ? <span className="muted" title={oldest}>View only</span>
@@ -133,6 +136,7 @@ export function Payments({ api, onError }: { api: PaymentsApi; onError: (error: 
         <td><Badge tone={atone} icon={aicon}>{at}</Badge></td>
         <td className="r money">{formatMoney(row.amountMinor)}</td>
         <td><Badge tone={ptone} icon={picon}>{pt}</Badge>
+          {row.report && <small className="mp-how">{reportText(row.report)} · by the family</small>}
           {row.status === 'PAID' && row.viewOnly && row.paidVia && <small className="mp-how">{viaText(row)}</small>}
           {row.status === 'PAID' && !row.viewOnly && <small className="mp-how">{row.paidVia ? `${viaText(row)} · ` : ''}
             <a className="link" href="#" onClick={(event) => { event.preventDefault(); setModal({ kind: 'paid', r: row, edit: true, via: row.paidVia, other: row.paidViaOther ?? '' }); }}>{row.paidVia ? 'Change' : 'Add how they paid'}</a></small>}</td>
@@ -212,8 +216,8 @@ function WaiveDialog({ r, onClose, onWaive }: { r: PaymentRowDto; onClose: () =>
 }
 
 /**
- * A payment that counted in a closed year: its year stays as it closed, and the undo comes off this year, in this month
- * (ADR-030 decision 4, amended 2026-11-16). Asks first (owner, 2026-11-16).
+ * A payment that counted in a closed year: its year stays as it closed, and the undo comes off this year, in this month.
+ * Asks first (owner, 2026-11-16).
  */
 function UndoClosedDialog({ r, thisYear, onClose, onUndo }: { r: PaymentRowDto; thisYear: number; onClose: () => void; onUndo: () => void }) {
   const id = useId();

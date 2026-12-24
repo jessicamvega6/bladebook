@@ -13,7 +13,7 @@ import java.util.stream.StreamSupport;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Slot expansion (ADR-008 decision 4, ADR-MASTER section 6), from the shared cases. */
+/** Slot expansion (ADR-MASTER section 6), from the shared cases. */
 class SlotsTest {
 
     @TestFactory

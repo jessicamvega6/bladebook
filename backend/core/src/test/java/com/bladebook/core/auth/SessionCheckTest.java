@@ -11,7 +11,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** ADR-023, amended 2026-11-25: the access token must be this API's, the same person's, and live at Cognito. */
+/** The access token must be this API's, the same person's, and live at Cognito. */
 class SessionCheckTest {
 
     private static final String CLIENT = "coach-client";

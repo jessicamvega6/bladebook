@@ -1,9 +1,9 @@
 Client Forgot Password
-(Written 2026-10-12 from the Harbor design: design/harbor/client/static/forgot-password.html
+(From the Harbor design: design/harbor/client/static/forgot-password.html
  and forgot-password-code.html)
 
 Two steps on one page. Cognito sends the code and sets the new password.
-*Decided by the owner 2026-11-09 (ADR-023 d11):* this is BladeBook's own page, not Cognito's hosted
+This is BladeBook's own page, not Cognito's hosted
 sign-in page. The browser sends what is typed straight to Cognito; BladeBook's servers never see a password or a
 code. "Email me a code" answers the same whether or not the email has an account.
 

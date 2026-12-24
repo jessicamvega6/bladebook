@@ -69,7 +69,7 @@ public class ProfileController {
         return ProfileResponse.of(profiles.rotateCode(CurrentCoach.of(jwt)));
     }
 
-    // ---- Profile → Business email and the confirmation link (ADR-016, amended 2026-11-12) ----
+    // ---- Profile → Business email and the confirmation link ----
 
     /** "Use a new address" (or, with {@code replaces}, sign-up step 4's "Change address"): saves it and emails its link. */
     @PostMapping("/profile/business-email")

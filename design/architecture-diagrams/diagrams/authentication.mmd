@@ -24,4 +24,4 @@ sequenceDiagram
         API-->>W: NO_ACCOUNT (family) or NO_PROFILE (coach)
         W->>P: today's family registration, at the skaters step,<br/>or the coach sign-up's profile step
     end
-    Note over W,API: Not built. The trigger runs on every sign-in: a failure or a run past 5 seconds<br/>blocks that sign-in, and its errors page the owner. Cold start measured on dev first.<br/>Asked on the coach website's own sign-in only, not the rinkside page (owner, 2026-11-30).
+    Note over W,API: The trigger runs on every sign-in: a failure or a run past 5 seconds<br/>blocks that sign-in, and its errors page the owner.<br/>Asked on the coach website's own sign-in only, not the rinkside page.

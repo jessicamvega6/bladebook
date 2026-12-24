@@ -1,6 +1,6 @@
 // Points local development at dev's real user pool (ruling I31): reads the identity stack's outputs and writes them where
 // the local APIs and the Vite dev server look. Outside the repo, since a new identity stack gives new IDs. Nothing in
-// these files is secret: a user pool's ID and its app client IDs are public, as any browser app's are (ADR-023 d11).
+// these files is secret: a user pool's ID and its app client IDs are public, as any browser app's are.
 //
 //   npm run dev-pool [-- --profile bladebook-dev] [-- --stack bladebook-dev-identity]
 //

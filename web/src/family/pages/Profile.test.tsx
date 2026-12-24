@@ -117,10 +117,10 @@ test('adding a coach finds them by code, marks who is already with them, and sen
   expect(await screen.findByText('Coach Marcus Lee')).toBeInTheDocument();
   const send = screen.getByRole('button', { name: 'Send to Coach Marcus' });
   expect(send).toBeDisabled();
-  const kids = screen.getByText('Who will skate with Coach Marcus?').closest('.fieldset') as HTMLElement;
-  expect(within(kids).getByRole('checkbox', { name: /Ava Park/ })).toBeInTheDocument();
-  expect(within(kids).getAllByText('Also with Coach Dana')).toHaveLength(2); // Ava and Jack; Lily has no coach yet
-  await userEvent.click(within(kids).getByRole('checkbox', { name: /Lily Park/ }));
+  const skaters = screen.getByText('Who will skate with Coach Marcus?').closest('.fieldset') as HTMLElement;
+  expect(within(skaters).getByRole('checkbox', { name: /Ava Park/ })).toBeInTheDocument();
+  expect(within(skaters).getAllByText('Also with Coach Dana')).toHaveLength(2); // Ava and Jack; Lily has no coach yet
+  await userEvent.click(within(skaters).getByRole('checkbox', { name: /Lily Park/ }));
   await userEvent.click(send);
 
   expect(sent.at(-1)).toEqual({ url: '/api/client/me/coaches', body: { coachCode: '6P2DNB4Y', studentIds: ['lily'] } });

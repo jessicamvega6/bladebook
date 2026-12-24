@@ -512,7 +512,7 @@ sequenceDiagram
 
 *Amended 2026-10-13: diagram updated — every share follows a re-price; adding and removing open lesson times is part of the save, not batch lines; held times the new schedule doesn't make are removed (ADR-031).*
 
-*Amended 2026-10-13: diagram updated to ADR-010 decision 5 (the plan is written first; one `LessonsChanged` per batch, driven by the header), ADR-020 re-pricing and the consumer rename. SMS to families is Phase 2 (ADR-007). [architecture.md §6.5](../architecture.md) has the full flow.*
+*Amended 2026-10-13: diagram updated to ADR-010 decision 5 (the plan is written first; one `LessonsChanged` per batch, driven by the header), ADR-020 re-pricing and the consumer rename. SMS to families is Phase 2 (ADR-007). [architecture.md §6.5](../../architecture.md) has the full flow.*
 
 *Amended 2026-10-13, later: participant names changed to match architecture.md §3.1 (`Schedule change λ`, `Change notifier λ`).*
 

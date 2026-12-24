@@ -1,4 +1,4 @@
-// What no deploy may read (ADR-032, amended 2026-11-17, I13): the table's items, the access-log group and the
+// What no deploy may read (I13): the table's items, the access-log group and the
 // objects in the data buckets. The same statements go two places:
 //   - CDK's bootstrap execution policy, beside AdministratorAccess (infra/bootstrap/bootstrap.ts);
 //   - GitHub's deploy role, as a second layer (deploy-access-stack.ts).

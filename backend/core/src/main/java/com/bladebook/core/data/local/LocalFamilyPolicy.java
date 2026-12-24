@@ -38,7 +38,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Local mode's stand-in for {@code client-tenant}'s and {@code code-lookup}'s IAM policies (ADR-022, ADR-MASTER section 16),
+ * Local mode's stand-in for {@code client-tenant}'s and {@code code-lookup}'s IAM policies (ADR-MASTER section 16),
  * so a family read that AWS would refuse fails locally and in tests too, with the same {@code AccessDeniedException}. It
  * plays what the policies say, as {@code infra/lib/tenant-roles.ts} builds them:
  * <ul>

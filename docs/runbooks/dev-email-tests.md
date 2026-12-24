@@ -57,7 +57,7 @@ Mark the last column ✅ once the email arrives and reads right.
 
 | Email | When it's sent | Tested |
 |---|---|---|
-| Verification code | Sign-up (families and coaches), forgot password, and a family changing their email. One generic message for all three. | ☐ |
+| Verification code | Sign-up (families and coaches) and forgot password. One generic message for both. | ☐ |
 
 ## Not sent yet
 

@@ -8,9 +8,9 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * One block as the coach edits it, a "tab" in ADR-008 decision 3: one start, end, length, price,
+ * One block as the coach edits it, a "tab": one start, end, length, price,
  * skaters per lesson and ice type, the days it runs, and the slots switched off on each day. Each
- * contiguous run of slots left on becomes one stored {@link ScheduleBlock} (decision 4).
+ * contiguous run of slots left on becomes one stored {@link ScheduleBlock}.
  *
  * <p>Any field may be blank ({@code null}) while the coach is editing; {@link ScheduleRules#problems}
  * says what's missing. A blank {@code endTime} means the slots run to 7:00 PM.
@@ -33,7 +33,7 @@ public record BlockTemplate(int seq, String name, LocalTime startTime, LocalTime
         off = Map.copyOf(offCopy);
     }
 
-    /** The name, or {@code Block N} from {@code seq} (ADR-008 decision 2a). */
+    /** The name, or {@code Block N} from {@code seq}. */
     public String label() {
         return name.isBlank() ? "Block " + seq : name.trim();
     }

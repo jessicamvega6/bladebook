@@ -36,7 +36,7 @@ public class SecurityConfig {
         return new CoachTokenRules(coachAppClientId, Duration.ofMinutes(signInMinutes));
     }
 
-    /** The rinkside page's routes: 4 hours from sign-in (ADR-023 d6; ADR-MASTER section 15). */
+    /** The rinkside page's routes: 4 hours from sign-in (ADR-MASTER section 15). */
     static final String RINKSIDE = "/api/coach/rinkside/";
 
     @Bean
@@ -46,8 +46,8 @@ public class SecurityConfig {
             throws Exception {
         CoachTokenRules rinkside = new CoachTokenRules(coachAppClientId, Duration.ofMinutes(rinksideMinutes));
         // CSRF protection is off on purpose (CodeQL java/spring-disabled-csrf-protection, dismissed in Batch 30b): the API is
-        // stateless and authenticates only with a bearer token the website's JavaScript puts in the Authorization header
-        // (ADR-023). No cookie or session authenticates a request, so a cross-site request carries no credentials. Revisit
+        // stateless and authenticates only with a bearer token the website's JavaScript puts in the Authorization header.
+        // No cookie or session authenticates a request, so a cross-site request carries no credentials. Revisit
         // if sign-in ever moves to a cookie. See docs/runbooks/security-scanning.md.
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -59,12 +59,12 @@ public class SecurityConfig {
                 })
                 .oauth2ResourceServer(oauth -> oauth.jwt(ignored -> { }))
                 .addFilterAfter(new CoachTokenFilter(rules, rinkside, RINKSIDE, clock), BearerTokenAuthenticationFilter.class)
-                // After the token rules: is the session still signed in at Cognito (ADR-023, amended 2026-11-25)?
+                // After the token rules: is the session still signed in at Cognito?
                 .addFilterAfter(new LiveSessionFilter(decoder, sessionCheck), CoachTokenFilter.class);
         return http.build();
     }
 
-    /** Every signed-in request's access token, checked against this API's app client and Cognito (ADR-023, 2026-11-25). */
+    /** Every signed-in request's access token, checked against this API's app client and Cognito (2026-11-25). */
     @Bean
     SessionCheck sessionCheck(@Value("${bladebook.auth.coach-app-client-id}") String appClientId, SessionCheck.Sessions sessions) {
         return new SessionCheck(appClientId, sessions);

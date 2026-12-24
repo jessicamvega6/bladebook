@@ -96,7 +96,7 @@ test('a lesson from last year paid this year counts in the month it was paid, la
 });
 
 test('a closed year’s payment undone this year is taken off the month it was undone, labelled with its year', async () => {
-  // Batch 26: 2025's own figures stay as saved; the undo counts in 2026 (ADR-030 decision 4, amended 2026-11-16).
+  // Batch 26: 2025's own figures stay as saved; the undo counts in 2026.
   const year: FinanceYearDto = {
     ...YEAR, paidLessons: 3, gross: { USD: 7500 }, undoneLessons: 1, undoneGross: { USD: 5000 },
     months: [month(1, { gross: { USD: -5000 }, undoneLessons: 1, undoneGross: { USD: 5000 } }), ...YEAR.months.slice(1)],

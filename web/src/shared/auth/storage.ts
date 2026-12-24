@@ -1,9 +1,9 @@
 /**
- * Where the sign-in keeps its tokens: this browser tab only (`sessionStorage`), never `localStorage` (ADR-023, amended
- * 2026-11-12). They survive a reload and are gone when the tab closes.
+ * Where the sign-in keeps its tokens: this browser tab only (`sessionStorage`), never `localStorage`.
+ * They survive a reload and are gone when the tab closes.
  *
  * It can also **stage**: while staged, reads and writes go to memory and the tab's tokens are left alone. Signing in
- * again before a schedule save (ADR-023 d4) signs in staged, then `commit`s on success or `discard`s on a wrong password,
+ * again before a schedule save signs in staged, then `commit`s on success or `discard`s on a wrong password,
  * so a mistyped password never signs the coach out of a page with unsaved edits.
  */
 export interface KeyValueStorage {

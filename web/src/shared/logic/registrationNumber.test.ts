@@ -1,6 +1,6 @@
 /**
  * The registration-number check shared with Java (backend/core RegistrationNumbers), driven from the same
- * cases: registration-number-cases.json at the repo root (ADR-013 decision 3b).
+ * cases: registration-number-cases.json at the repo root.
  */
 import { describe, expect, test } from 'vitest';
 import cases from '../../../../registration-number-cases.json';

@@ -276,6 +276,10 @@ class EventConsumersTest {
                 .count()).isEqualTo(-1);
         assertThat(consumers.run(EventConsumers.Event.SharedLessonChanged, record("MODIFY", pk, seatKey, paid, reminded), "c")
                 .count()).isEqualTo(-1);
+        String reported = seat(coachId, "BOOKED", unpaid + ",\"requestId\":{\"S\":\"job-1\"},\"remindedOn\":{\"S\":\"2026-11-23\"},"
+                + "\"reportedAsPaid\":{\"BOOL\":true},\"reportedVia\":{\"S\":\"VENMO\"},\"reportedPaidAt\":{\"S\":\"2026-11-23T16:00:00Z\"}");
+        assertThat(consumers.run(EventConsumers.Event.SharedLessonChanged, record("MODIFY", pk, seatKey, reported, reminded), "d")
+                .count()).as("a family's report of paying (Batch 34)").isEqualTo(-1);
         assertThat(log.lines).isEmpty();
 
         // What consumer-invite does read still runs it: a check-in (the other seat's copy of its status), its own invitation

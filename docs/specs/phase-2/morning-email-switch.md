@@ -1,10 +1,9 @@
 # Spec: Switch to turn off the coach's morning email (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-023 (amendments 2026-10-13 and 2026-10-15); ADR-010 decision 3; ADR-MASTER §13 ("Per
-message"), §14, §24; `docs/architecture.md` §6.2, §8, §10 Phase 2+; `FeatureDecriptions/Email templates
-Needed:` ("Morning email"); `FeatureDecriptions/C_Coach Email Templates.md`; `FeatureDecriptions/Coach
-Dashboard on website.md` ("Email template list page"); design
+**Sources:** ADR-MASTER §13 ("Per message"), §14; `docs/architecture.md` §6.2, §8, §10 Phase 2+;
+`FeatureDecriptions/Email templates Needed:` ("Morning email"); `FeatureDecriptions/C_Coach Email Templates.md`;
+`FeatureDecriptions/Coach Dashboard on website.md` ("Email template list page"); design
 `design/harbor/coach/static/email-templates-morning.html` and `design/harbor/coach/screens-money-profile.js`
 **Depends on:** the Minimum Viable Product (MVP) morning email, sent by `sched-day-reminder` at ~7:00 AM, guarded by
 `morningEmailSentOn`; the Phase 2 email templates page
@@ -31,7 +30,7 @@ not affected, and the coach can still reach the rinkside page from the Today pag
   an on/off switch, shown on
 - **And** selecting it previews the email: From "Dana Whitfield via BladeBook", To
   dana.whitfield@gmail.com, the "Open the rinkside app" link first, then the day's lessons
-*(source: `FeatureDecriptions/C_Coach Email Templates.md`; ADR-MASTER §24; design `email-templates-morning.html`)*
+*(source: `FeatureDecriptions/C_Coach Email Templates.md`; `FeatureDecriptions/Email templates Needed:`, "Morning email"; design `email-templates-morning.html`)*
 
 **1.2 Turning the switch off**
 - **Given** the morning email switch is on
@@ -45,8 +44,8 @@ design `screens-money-profile.js`)*
 - **When** the ~7:00 AM day-of reminder job runs for Wednesday 2027-01-13
 - **Then** no morning email is sent to Coach Dana
 - **And** each family with a lesson that day still gets its day-of reminder
-*(source: ADR-MASTER §24 — "A switch to turn off the coach's morning email"; architecture.md §10 Phase 2+;
-`FeatureDecriptions/Email templates Needed:`, "Morning email")*
+*(source: `FeatureDecriptions/Email templates Needed:`, "Morning email" — "the on/off switch is Phase 2";
+architecture.md §10 Phase 2+)*
 
 **1.4 With the switch on, the email is sent as in MVP**
 - **Given** the switch is on
@@ -54,13 +53,13 @@ design `screens-money-profile.js`)*
 - **Then** Coach Dana gets one morning email at dana.whitfield@gmail.com listing her five lessons, with
   the rinkside link first
 - **And** `morningEmailSentOn = 2027-01-13` is stamped on her profile, so a retry doesn't send it again
-*(source: ADR-023 amendments 2026-10-13, 2026-10-15; ADR-MASTER §13; architecture.md §6.2)*
+*(source: s 2026-10-13, 2026-10-15; ADR-MASTER §13; architecture.md §6.2)*
 
 **1.5 Turning it off doesn't remove the other way to the rinkside page**
 - **Given** the switch is off
 - **When** Coach Dana opens the coach website's Today page on 2027-01-13
 - **Then** the large rinkside link is still there
-*(source: ADR-023 amendment 2026-10-13 — "The coach reaches the rinkside page two ways")*
+*(source: — "The coach reaches the rinkside page two ways")*
 
 **1.6 One coach's switch affects only that coach**
 - **Given** Coach Dana's switch is off and Coach Ben Ross's is on, and both have lessons on 2027-01-13
@@ -71,9 +70,8 @@ design `screens-money-profile.js`)*
 ## 2. Rules that must always hold
 - A coach with no lessons that day gets no morning email, whatever the switch says. *(ADR-MASTER §13;
   `FeatureDecriptions/Email templates Needed:`, "Morning email")*
-- The morning email goes to the coach's `loginEmail`, never the business email. *(ADR-023 amendment
-  2026-10-15)*
-- The link in it is a plain address with no sign-in token. *(ADR-023 amendment 2026-10-13)*
+- The morning email goes to the coach's `loginEmail`, never the business email. **
+- The link in it is a plain address with no sign-in token. **
 - The switch never stops a family's email. *(ADR-MASTER §13: the day-of reminder and the morning email are
   separate messages)*
 
@@ -81,12 +79,12 @@ design `screens-money-profile.js`)*
 1. **Where the switch is stored**: a field on the coach profile, and its name. The data model has none yet.
 2. **Turning it back on after 7:00 AM.** If Coach Dana switches it on at 9:00 AM on a lesson day, is that
    day's email sent, or does it start the next day?
-3. **The page's other switches.** ADR-MASTER §24 names only the morning email's switch, but the page gives
+3. **The page's other switches.** `FeatureDecriptions/Email templates Needed:` ("Morning email") names only the morning email's switch, but the page gives
    every email that isn't "Always sent" a switch (booking confirmation, day-of reminder, payment reminder,
    unpaid lessons, daily report). Are they part of the same Phase 2 piece, and does each work the same way?
 4. **Should the page warn** that without the morning email the coach must reach rinkside from the Today
    page? Nothing says so.
 5. **The starting state.** Kim asked for a "configurable daily email about lessons scheduled"
-   (`docs/Talking with Kim:.md.md`); the owner made it the morning email (ADR-023, 2026-10-13). MVP sends it
+   (`docs/Talking with Kim:.md.md`); the owner made it the morning email (2026-10-13). MVP sends it
    to every coach, and the design shows the switch on, but no source says a new Phase 2 coach starts with
    it on.

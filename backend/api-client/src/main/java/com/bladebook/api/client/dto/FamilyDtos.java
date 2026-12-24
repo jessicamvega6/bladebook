@@ -22,7 +22,7 @@ public final class FamilyDtos {
     private FamilyDtos() {
     }
 
-    /** Step 1: the coach a code belongs to. Names only (ADR-022 d7; A6). Initials stand in for a photo (A1). */
+    /** Step 1: the coach a code belongs to. Names only (A6). Initials stand in for a photo (A1). */
     public record CoachLookupResponse(String firstName, String lastName, String initials) {
         public static CoachLookupResponse of(CoachName name) {
             return new CoachLookupResponse(name.firstName(), name.lastName(), name.initials());

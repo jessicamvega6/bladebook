@@ -36,7 +36,7 @@ import org.springframework.context.annotation.Profile;
 import java.net.URI;
 import java.time.Clock;
 
-/** Wires core/ into Spring. core/ itself has no Spring in it (ADR-001). */
+/** Wires core/ into Spring. core/ itself has no Spring in it. */
 @Configuration
 public class CoreConfig {
 
@@ -76,7 +76,7 @@ public class CoreConfig {
     @Bean
     CoachProfileService coachProfileService(CoachRepository repo, Mailer mailer, Clock clock,
                                             @Value("${bladebook.coach-site-url:http://localhost:5173/coach}") String site) {
-        // The business-email confirmation link is sent straight from api-coach (ADR-016, amended 2026-11-12).
+        // The business-email confirmation link is sent straight from api-coach.
         return new CoachProfileService(repo, CoachProfileService.randomCodes(),
                 new CoachProfileService.ConfirmationMail(mailer, site, clock, CoachProfileService.randomTokens()));
     }

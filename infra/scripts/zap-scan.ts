@@ -1,11 +1,11 @@
-// Runs ZAP against dev (ADR-032, amended 2026-11-25 and 2026-12-03; Batch 30c). From the owner's machine only: the
+// Runs ZAP against dev (2026-12-03; Batch 30c). From the owner's machine only: the
 // repository is public, and a scan report is a map of what's weak.
 //
 //   npm run zap-scan [-- --pass all|websites|signed-out|family|coach|firewall] [-- --profile bladebook-dev]
 //                    [-- --seed-confirmed]
 //
 //   all (the default)  websites (passive), then both APIs signed out, then as the test family, then as the test coach
-//                      (D4: the family first). The firewall must be off. Dev is left damaged: rebuild it from seed.
+//  (D4: the family first). The firewall must be off. Dev is left damaged: rebuild it from seed.
 //   firewall           D5: after `npx cdk deploy … -c waf=block`. Every route once, signed in, passive only; any
 //                      request the firewall blocked is a finding. Then deploy again without the firewall.
 //

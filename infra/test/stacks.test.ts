@@ -597,9 +597,11 @@ describe('the database gate (ADR-MASTER §16, ADR-022)', () => {
     const read = statements.find((s) => s.Sid === 'CoachPartitionPublicRead')!;
     assert.deepEqual(read.Condition!.StringEquals, { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES', 'aws:PrincipalTag/linkStatus': 'ACTIVE' });
     const allowed = read.Condition!['ForAllValues:StringEquals']!['dynamodb:Attributes'] as string[];
-    // Nothing that names or reaches a person (ADR-022, 2026-11-17).
+    // The coach's note on paying, for the family's Payments page (owner, 2026-12-23; Batch 34).
+    assert.ok(allowed.includes('paymentInstructions'));
+    // Nothing that names or reaches a person (2026-11-17).
     for (const personal of ['studentName', 'clientName', 'clientEmail', 'clientPhone', 'clientId', 'studentId', 'loginEmail',
-      'pendingLeave', 'paymentInstructions', 'registrationNumber']) {
+      'pendingLeave', 'paymentStatus', 'reportedAsPaid', 'registrationNumber']) {
       assert.ok(!allowed.includes(personal), `${personal} must not be readable`);
     }
     const write = statements.find((s) => s.Sid === 'CoachPartitionWrite')!;
@@ -1046,10 +1048,14 @@ describe('the scheduled jobs (ADR-MASTER §2, §14; owner, 2026-11-18, I23)', ()
     assert.equal(invoke.length, 1);
     assert.match(JSON.stringify(invoke[0]!.Resource), /ConsumersScheduleChange[0-9A-F]{8}/);
   });
-  test('the unpaid threshold is a Parameter Store setting only the unpaid reminder may read', () => {
-    dev.app.hasResourceProperties('AWS::SSM::Parameter', { Name: '/bladebook-dev/unpaid-reminder/threshold-days', Value: '7' });
-    const readers = JOBS.filter((j) => statementsOf(j.handler).some((st) => [st.Action].flat().includes('ssm:GetParameter')));
-    assert.deepEqual(readers.map((j) => j.name), ['sched-unpaid-reminder']);
+  test('the unpaid threshold comes from the config, as an environment variable, not Parameter Store', () => {
+    dev.app.hasResourceProperties('AWS::Lambda::Function', {
+      FunctionName: 'bladebook-dev-sched-unpaid-reminder',
+      Environment: { Variables: Match.objectLike({ BLADEBOOK_UNPAIDTHRESHOLDDAYS: '7' }) },
+    });
+    dev.app.resourceCountIs('AWS::SSM::Parameter', 0);
+    const readers = JOBS.filter((j) => statementsOf(j.handler).some((st) => [st.Action].flat().some((a: string) => a.startsWith('ssm:'))));
+    assert.deepEqual(readers.map((j) => j.name), []);
   });
 });
 

@@ -21,7 +21,7 @@ public final class PaymentDtos {
     public record RowDto(String date, String startTime, int durationMinutes, String studentId, String fullName, String familyName,
                          String relationship, String attendance, int amountMinor, String currency, String status, String paidVia,
                          String paidViaOther, List<String> sharedWith, Integer closedYear, boolean viewOnly, String paidAt,
-                         LateCancelDto lateCancel) {
+                         LateCancelDto lateCancel, ReportDto report) {
         public static RowDto of(PaymentService.Row row) {
             return new RowDto(row.date().toString(), row.startTime().toString(), row.durationMinutes(), row.studentId(),
                     row.fullName(), row.familyName(), row.relationship() == null ? null : row.relationship().name(),
@@ -29,8 +29,13 @@ public final class PaymentDtos {
                     row.paidVia() == null ? null : row.paidVia().name(), row.paidViaOther(), row.sharedWith(), row.closedYear(),
                     row.viewOnly(), row.paidAt() == null ? null : row.paidAt().toString(),
                     row.lateCancel() == null ? null : new LateCancelDto(row.lateCancel().key(), row.lateCancel().cancelledAt().toString(),
-                            row.lateCancel().noticeHours()));
+                            row.lateCancel().noticeHours()),
+                    row.report() == null ? null : new ReportDto(row.report().via().name(), row.report().at().toString()));
         }
+    }
+
+    /** On an unpaid lesson the family says it has paid for (Batch 34): with what, and when it said so. */
+    public record ReportDto(String via, String at) {
     }
 
     /**

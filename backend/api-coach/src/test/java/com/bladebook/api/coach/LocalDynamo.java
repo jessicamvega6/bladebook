@@ -3,7 +3,7 @@ package com.bladebook.api.coach;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.containers.GenericContainer;
 
-/** One DynamoDB Local container for api-coach's tests (ADR-013). */
+/** One DynamoDB Local container for api-coach's tests. */
 public final class LocalDynamo {
 
     private static final int PORT = 8000;

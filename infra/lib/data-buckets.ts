@@ -34,7 +34,7 @@ export class DataBuckets extends Construct {
       autoDeleteObjects: destroy,
     };
 
-    // ADR-017: TTL-expired items, kept 30 days in ordinary storage, then Deep Archive. Items are
+    // TTL-expired items, kept 30 days in ordinary storage, then Deep Archive. Items are
     // a kilobyte or two, so the rule must name a minimum size below S3's 128 KB default.
     // Versioning off. The expiry waits on the legal review (at least 210 days).
     this.archive = new s3.Bucket(this, 'Archive', {
@@ -52,9 +52,9 @@ export class DataBuckets extends Construct {
     // architecture.md §7: the cancellation reports. Versioned; its lifecycle isn't decided.
     this.reports = new s3.Bucket(this, 'Reports', { ...common, versioned: true });
 
-    // ADR-012 (2026-10-12): the access log's second tier. Large batched objects, Deep Archive,
+    // The access log's second tier. Large batched objects, Deep Archive,
     // deleted after 2 years, no Object Lock. The day it moves to Deep Archive isn't stated;
-    // 30 days matches ADR-017's archive.
+    // 30 days matches the TTL archive's.
     this.accessLogArchive = new s3.Bucket(this, 'AccessLogArchive', {
       ...common,
       versioned: false,
@@ -68,7 +68,7 @@ export class DataBuckets extends Construct {
       ],
     });
 
-    // ADR-012: the personal-data access log, in its own group, searchable for 90 days.
+    // The personal-data access log, in its own group, searchable for 90 days.
     this.accessLog = new logs.LogGroup(this, 'AccessLog', {
       logGroupName: `/${props.prefix}/access-log`,
       retention: logs.RetentionDays.THREE_MONTHS,

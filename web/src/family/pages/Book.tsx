@@ -4,12 +4,13 @@
  *
  *   #/book                pick a day: the three months of the booking window, one coach at a time
  *   #/book/day/<date>     pick your times on a day
- *   #/book/result         what happened to each pick, one section per coach
+ *   #/book/result         what happened to each pick, one section per coach; after a refresh, My bookings
  *
  * Every date and time is the coach's, from api-client, labelled with the coach's time zone. A family sees only
  * open or taken, never who holds a time; its own lessons show as its own. Switching coach keeps the picks made
  * with other coaches; switching skater clears them. Booking sends one request per coach, each with its own
- * idempotency key, so Try again never books anything twice.
+ * idempotency key, so Try again never books anything twice. A series a failed attempt booked and the next booking leaves
+ * out is asked about on the result page (Batch 24, `earlierAttempts.ts`).
  *
  * Rulings applied: B1 one message for every date that couldn't be booked; B5 the day view stays inside the booking
  * window; B6 every coach's notice is 24 hours (the page shows the coach's stamped value).
@@ -29,6 +30,8 @@ import {
 } from '../../shared/logic/schedule';
 import { timezoneLabel } from '../../shared/logic/timezones';
 import type { BookBody, BookResult, BookingPage, Family, FamilyApi, TimeDto } from '../api';
+import { droppedSeries, earlierThan, forget, rememberFailed, type Dropped } from '../earlierAttempts';
+import { insideNotice } from './Bookings';
 import { ShareBox, ShareResult, type ShareAnswer } from './Sharing';
 import { Loading } from '../../shared/components/Loading';
 
@@ -36,7 +39,9 @@ type Skater = Family['skaters'][number];
 type CoachLink = Skater['coaches'][number];
 
 /** What one coach's request came back with. A failed one keeps its body, key and all, for Try again. */
-interface Section { coachId: string; coachFirstName: string; body: BookBody; result?: BookResult; error?: string; retryable?: boolean }
+interface Section { coachId: string; coachFirstName: string; body: BookBody; result?: BookResult; error?: string; retryable?: boolean;
+  /** A server or connection error, on this try or an earlier one: some of it may have been booked (owner, 2026-12-23). */
+  unsure?: boolean }
 interface Result { studentId: string; studentName: string; sections: Section[] }
 
 /** Skaters who can be booked: approved with at least one coach. */
@@ -60,12 +65,12 @@ const dDow = (date: string) => `${DAYS[dayOfWeek(date)]}, ${shortDate(date)}`;
 export function Book({ family, api, route, onError }: {
   family: Family; api: FamilyApi; route: string; onError: (error: unknown) => void;
 }) {
-  const kids = bookableSkaters(family);
-  const [sid, setSid] = useState(kids[0]?.studentId ?? '');
-  const kid = kids.find((skater) => skater.studentId === sid) ?? kids[0];
+  const skaters = bookableSkaters(family);
+  const [sid, setSid] = useState(skaters[0]?.studentId ?? '');
+  const skater = skaters.find((skater) => skater.studentId === sid) ?? skaters[0];
   const [chosenCoach, setChosenCoach] = useState<string | null>(null);
-  const coachId = activeCoaches(kid).some((coach) => coach.coachId === chosenCoach)
-    ? chosenCoach! : activeCoaches(kid)[0]?.coachId ?? '';
+  const coachId = activeCoaches(skater).some((coach) => coach.coachId === chosenCoach)
+    ? chosenCoach! : activeCoaches(skater)[0]?.coachId ?? '';
   const [picks, setPicks] = useState<Pick[]>([]);
   const [pages, setPages] = useState<Record<string, BookingPage>>({});
   const [loadError, setLoadError] = useState('');
@@ -75,26 +80,31 @@ export function Book({ family, api, route, onError }: {
   const [repeat, setRepeat] = useState<Repeat>({ on: false, every: 1, until: '' });
   const [sending, setSending] = useState(false);
   const [result, setResult] = useState<Result | null>(null);
+  const [dropped, setDropped] = useState<Dropped[]>([]);
   // The share box (Batch 11): what's typed, and whether the booking may go ahead with it.
   const [share, setShare] = useState('');
   const [shareAnswer, setShareAnswer] = useState<ShareAnswer>({ ready: true, code: null });
   const bookRoute = parseBookRoute(route);
-  const pageKey = `${coachId}|${kid?.studentId ?? ''}`;
+  const pageKey = `${coachId}|${skater?.studentId ?? ''}`;
   const page = pages[pageKey];
 
   useEffect(() => {
-    if (!kid || !coachId) return;
+    if (!skater || !coachId) return;
     let live = true;
     setLoadError('');
-    api.bookingPage(coachId, kid.studentId)
-      .then((loaded) => { if (live) setPages((all) => ({ ...all, [`${coachId}|${kid.studentId}`]: loaded })); })
+    api.bookingPage(coachId, skater.studentId)
+      .then((loaded) => { if (live) setPages((all) => ({ ...all, [`${coachId}|${skater.studentId}`]: loaded })); })
       .catch((error: unknown) => {
         if (!live) return;
         if (error instanceof ApiError && error.status === 401) onError(error);
         else setLoadError(error instanceof Error ? error.message : 'Something went wrong. Try again.');
       });
     return () => { live = false; };
-  }, [api, coachId, kid, reload, onError]);
+  }, [api, coachId, skater, reload, onError]);
+
+  // A refresh forgets the result, so the lessons themselves are shown instead. Replaced, so Back doesn't return here.
+  const resultForgotten = bookRoute.view === 'result' && !result && !!skater && !family.waiting;
+  useEffect(() => { if (resultForgotten) window.location.replace('#/bookings'); }, [resultForgotten]);
 
   const toggle = useCallback((time: TimeDto) => {
     if (!page) return;
@@ -114,24 +124,44 @@ export function Book({ family, api, route, onError }: {
       if (error instanceof ApiError && error.status === 401) throw error;
       // A refusal (the skater can't be booked now, a date outside the window) won't change on a retry.
       const refused = error instanceof ApiError && error.status >= 400 && error.status < 500;
-      return { coachId: body.coachId, coachFirstName, body, error: error instanceof Error ? error.message : 'Something went wrong. Try again.', retryable: !refused };
+      if (!refused) rememberFailed(body);
+      return { coachId: body.coachId, coachFirstName, body, error: error instanceof Error ? error.message : 'Something went wrong. Try again.', retryable: !refused, unsure: !refused };
+    }
+  };
+
+  /** Series that failed attempts booked and these requests leave out. If they can't be read now, the next booking asks. */
+  const askDropped = async (sections: Section[]) => {
+    const through = sections.filter((section) => section.result);
+    forget(through.map((section) => section.body.idempotencyKey));
+    const earlier = through.map((section) => ({ body: section.body, attempts: earlierThan(section.body) }))
+      .filter((entry) => entry.attempts.length > 0);
+    if (!earlier.length) return;
+    try {
+      const bookings = await api.myBookings();
+      const found = earlier.flatMap((entry) => droppedSeries(entry.attempts, entry.body, bookings));
+      forget(earlier.flatMap((entry) => entry.attempts.map((attempt) => attempt.idempotencyKey)));
+      setDropped((current) => [...current.filter((old) => !found.some((entry) => entry.series.recurrenceId === old.series.recurrenceId)), ...found]);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) onError(error);
     }
   };
 
   const book = async () => {
-    if (!kid || !picks.length || !shareAnswer.ready) return;
+    if (!skater || !picks.length || !shareAnswer.ready) return;
     setSending(true);
     try {
       const sections: Section[] = [];
       // The code goes with the coach of the first pick that can be shared (design: bkShareCoach).
       const shareCoach = picks.find((pick) => pick.shareable)?.coachId;
       for (const group of byCoach(picks)) {
-        sections.push(await send({ coachId: group.coachId, studentId: kid.studentId, idempotencyKey: newKey(),
+        sections.push(await send({ coachId: group.coachId, studentId: skater.studentId, idempotencyKey: newKey(),
           picks: group.picks.map((pick) => ({ date: pick.date, startTime: pick.startTime })),
           ...(repeat.on ? { repeat: true, everyWeeks: repeat.every, until: repeat.until } : {}),
           ...(shareAnswer.code && group.coachId === shareCoach ? { shareCode: shareAnswer.code } : {}) }, group.coachFirstName));
       }
-      setResult({ studentId: kid.studentId, studentName: kid.name, sections });
+      setResult({ studentId: skater.studentId, studentName: skater.name, sections });
+      setDropped([]);
+      void askDropped(sections);
       setPicks([]);
       setShare('');
       setRepeat({ on: false, every: 1, until: '' });
@@ -150,7 +180,9 @@ export function Book({ family, api, route, onError }: {
   const retry = async (section: Section) => {
     setSending(true);
     try {
-      const again = await send(section.body, section.coachFirstName);
+      const sentAgain = await send(section.body, section.coachFirstName);
+      const again = sentAgain.error && section.unsure ? { ...sentAgain, unsure: true } : sentAgain;
+      void askDropped([again]);
       setResult((res) => res
         && { ...res, sections: res.sections.map((current) => (current.coachId === section.coachId ? again : current)) });
       setPages({});
@@ -162,18 +194,20 @@ export function Book({ family, api, route, onError }: {
     }
   };
 
-  if (family.waiting || !kid) return <PendingGate family={family} />;
+  if (family.waiting || !skater) return <PendingGate family={family} />;
 
   if (bookRoute.view === 'result') {
     return result
       ? <ResultPage result={result} sending={sending} onRetry={retry}
+          api={api} dropped={dropped} onError={onError}
+          onSettled={(recurrenceId) => setDropped((current) => current.filter((entry) => entry.series.recurrenceId !== recurrenceId))}
           onPickAnother={(cid, date) => { setChosenCoach(cid); setSid(result.studentId); go(`#/book/day/${date}`); }} />
-      : <Card><div className="pempty"><b>Nothing booked yet</b><a className="btn btn--primary" href="#/book"><span>Book a lesson</span></a></div></Card>;
+      : null;
   }
 
   const pickers = (
-    <Pickers kids={kids} kid={kid} coachId={coachId} picks={picks}
-      onKid={(id) => { if (id !== kid.studentId) { setSid(id); setChosenCoach(null); setPicks([]); } }}
+    <Pickers skaters={skaters} skater={skater} coachId={coachId} picks={picks}
+      onSkater={(id) => { if (id !== skater.studentId) { setSid(id); setChosenCoach(null); setPicks([]); } }}
       onCoach={setChosenCoach} />
   );
   const otherPicks = byCoach(picks).filter((group) => group.coachId !== coachId);
@@ -194,25 +228,25 @@ export function Book({ family, api, route, onError }: {
   }
   if (!page) return <><Head title="Book a lesson" actions={pickers} /><Loading /></>;
 
-  // The skater's lessons with every coach, for the clash warning (ADR-025 d5; Batch 19). Older answers have none.
+  // The skater's lessons with every coach, for the clash warning (Batch 19). Older answers have none.
   const held: Held[] = page.skaterLessons ?? [];
   const panel = (
     <PicksPanel picks={picks} held={held} onRemove={remove} onContinue={() => setConfirming(true)} />
   );
   const body = bookRoute.view === 'month'
-    ? <MonthPage page={page} kid={kid} month={month && windowMonths(page.windowFirst, page.windowLast).includes(month) ? month : null}
-        onMonth={setMonth} pickers={pickers} kept={kept} multiCoach={activeCoaches(kid).length > 1} />
-    : <DayPage page={page} kid={kid} coachId={coachId} picks={picks} held={held} date={bookRoute.date!}
+    ? <MonthPage page={page} skater={skater} month={month && windowMonths(page.windowFirst, page.windowLast).includes(month) ? month : null}
+        onMonth={setMonth} pickers={pickers} kept={kept} multiCoach={activeCoaches(skater).length > 1} />
+    : <DayPage page={page} skater={skater} coachId={coachId} picks={picks} held={held} date={bookRoute.date!}
         pickers={pickers} kept={kept} panel={panel} onToggle={toggle} />;
   return (
     <>
       {body}
-      {confirming && <ConfirmDialog kid={kid} picks={picks} held={held} repeat={repeat} onRepeat={setRepeat} sending={sending} windowLast={page.windowLast} onBack={() => setConfirming(false)} onBook={book}
+      {confirming && <ConfirmDialog skater={skater} picks={picks} held={held} repeat={repeat} onRepeat={setRepeat} sending={sending} windowLast={page.windowLast} onBack={() => setConfirming(false)} onBook={book}
         shareBox={picks.some((pick) => pick.shareable) ? (() => {
           const can = picks.filter((pick) => pick.shareable), first = can[0]!;
           const only = can.length < picks.length ? ` Only ${can.map((pick) => `${DAYS[dayOfWeek(pick.date)]} ${formatTime(pick.startTime)}`).join(' and ')} can be shared.` : '';
           return <ShareBox api={api} coachId={first.coachId} coachFirstName={first.coachFirstName} priceMinor={first.priceMinor} currency={page.times[0]?.currency ?? null}
-            kid={kid} family={family} repeat={repeat.on} onlyNote={only} value={share} onChange={setShare} onAnswer={setShareAnswer} />;
+            skater={skater} family={family} repeat={repeat.on} onlyNote={only} value={share} onChange={setShare} onAnswer={setShareAnswer} />;
         })() : null}
         shareReady={!picks.some((pick) => pick.shareable) || shareAnswer.ready} />}
     </>
@@ -230,7 +264,7 @@ function Head({ title, lede, actions, crumb }: { title: string; lede?: string; a
   );
 }
 
-/** A waiting family never sees the booking pages (ADR-022 d6). */
+/** A waiting family never sees the booking pages. */
 function PendingGate({ family }: { family: Family }) {
   const names = family.coaches.filter((coach) => coach.status === 'PENDING').map((coach) => `Coach ${coach.firstName}`);
   return (
@@ -245,22 +279,22 @@ function PendingGate({ family }: { family: Family }) {
   );
 }
 
-/** Booking for, and the Coach dropdown when the skater has more than one coach (ADR-025 d3). */
-function Pickers({ kids, kid, coachId, picks, onKid, onCoach }: {
-  kids: Skater[]; kid: Skater; coachId: string; picks: Pick[]; onKid: (id: string) => void; onCoach: (id: string) => void;
+/** Booking for, and the Coach dropdown when the skater has more than one coach. */
+function Pickers({ skaters, skater, coachId, picks, onSkater, onCoach }: {
+  skaters: Skater[]; skater: Skater; coachId: string; picks: Pick[]; onSkater: (id: string) => void; onCoach: (id: string) => void;
 }) {
   const id = useId();
   return (
     <div className="bk-pickers">
-      {kids.length < 2
-        ? <div className="picker"><span className="picker__label">Booking for</span><span className="picker__val"><Avatar name={kid.name} size="sm" />{kid.name}</span></div>
+      {skaters.length < 2
+        ? <div className="picker"><span className="picker__label">Booking for</span><span className="picker__val"><Avatar name={skater.name} size="sm" />{skater.name}</span></div>
         : <div className="picker"><span className="picker__label">Booking for</span>
-            <Seg label="Booking for" options={kids.map((skater) => firstName(skater.name))} selected={kids.indexOf(kid)} onSelect={(index) => onKid(kids[index]!.studentId)} /></div>}
-      {kid.coaches.length > 1 && (
+            <Seg label="Booking for" options={skaters.map((skater) => firstName(skater.name))} selected={skaters.indexOf(skater)} onSelect={(index) => onSkater(skaters[index]!.studentId)} /></div>}
+      {skater.coaches.length > 1 && (
         <div className="picker">
           <label className="picker__label" htmlFor={id}>Coach</label>
           <select id={id} className="ctl bk-coachsel" value={coachId} onChange={(event) => onCoach(event.target.value)}>
-            {kid.coaches.map((coach) => {
+            {skater.coaches.map((coach) => {
               const ok = coach.status === 'ACTIVE' && !!coach.coachId;
               const count = picks.filter((pick) => pick.coachId === coach.coachId).length;
               return (
@@ -287,8 +321,8 @@ function NoticeHelp({ page }: { page: BookingPage }) {
 
 // ------------------------------------------------------------ 1 · Pick a day
 
-function MonthPage({ page, kid, month, onMonth, pickers, kept, multiCoach }: {
-  page: BookingPage; kid: Skater; month: string | null; onMonth: (ym: string) => void; pickers: ReactNode;
+function MonthPage({ page, skater, month, onMonth, pickers, kept, multiCoach }: {
+  page: BookingPage; skater: Skater; month: string | null; onMonth: (ym: string) => void; pickers: ReactNode;
   kept: ReactNode; multiCoach: boolean;
 }) {
   const months = windowMonths(page.windowFirst, page.windowLast);
@@ -331,10 +365,10 @@ function MonthPage({ page, kid, month, onMonth, pickers, kept, multiCoach }: {
     );
   }
 
-  const kf = firstName(kid.name);
+  const kf = firstName(skater.name);
   const cell = (date: string) => {
     const openCount = inWindow(date, page.windowFirst, page.windowLast) ? openOn(page, date).length : 0;
-    const mine = page.familyLessons.some((lesson) => lesson.date === date && lesson.studentId === kid.studentId);
+    const mine = page.familyLessons.some((lesson) => lesson.date === date && lesson.studentId === skater.studentId);
     const today = date === page.today ? ' bk-today' : '';
     // Only a tick in the square: the legend says what it means (owner, 2026-11-11).
     const head = (
@@ -387,8 +421,8 @@ function MonthPage({ page, kid, month, onMonth, pickers, kept, multiCoach }: {
 
 // ------------------------------------------------------- 2 · Pick your times
 
-function DayPage({ page, kid, coachId, picks, held, date, pickers, kept, panel, onToggle }: {
-  page: BookingPage; kid: Skater; coachId: string; picks: Pick[]; held: Held[]; date: string; pickers: ReactNode;
+function DayPage({ page, skater, coachId, picks, held, date, pickers, kept, panel, onToggle }: {
+  page: BookingPage; skater: Skater; coachId: string; picks: Pick[]; held: Held[]; date: string; pickers: ReactNode;
   kept: ReactNode; panel: ReactNode; onToggle: (time: TimeDto) => void;
 }) {
   const { windowFirst: first, windowLast: last } = page;
@@ -442,7 +476,7 @@ function DayPage({ page, kid, coachId, picks, held, date, pickers, kept, panel, 
               <div className="tl__col">{run.map((time) => {
                 const mine = own(time), st = slotState(time, picked(time), !!mine);
                 const label = st === 'yours' ? `${firstName(mine!.studentName)}’s lesson` : st === 'taken' ? 'Taken' : st === 'past' ? 'Past' : formatMoney(time.priceMinor);
-                // Overlaps the skater's lesson or pick with another coach: warned about, never refused (ADR-025 d5).
+                // Overlaps the skater's lesson or pick with another coach: warned about, never refused.
                 const cl = (st === 'open' || st === 'picked') ? clashWith(coachId, time.date, time.startTime, time.durationMinutes, held, picks) : null;
                 const cls = `slot slot--${time.durationMinutes} ${st === 'picked' ? 'slot--mine' : st === 'taken' || st === 'past' ? 'slot--taken' : st === 'yours' ? 'slot--taken bk-yours' : 'slot--open'}${cl ? ' bk-clash' : ''}`;
                 const inner = <>
@@ -481,7 +515,7 @@ function DayPage({ page, kid, coachId, picks, held, date, pickers, kept, panel, 
         <Card title={`Coach ${page.coachFirstName}’s open times`}
           sub={`Tap an open time to add it. Tap it again to remove it. Times are in Coach ${page.coachFirstName}’s time zone, ${timezoneLabel(page.coachTimezone)}.`}>{body}</Card>
         <div className="stack sticky">
-          <Card title="Your picks" sub={`For ${kid.name}`}>{panel}</Card>
+          <Card title="Your picks" sub={`For ${skater.name}`}>{panel}</Card>
           <NoticeHelp page={page} />
         </div>
       </div>
@@ -525,18 +559,18 @@ function PicksPanel({ picks, held, onRemove, onContinue }: { picks: Pick[]; held
 
 // ------------------------------------------------------------ 3 · Confirm
 
-function ConfirmDialog({ kid, picks, held, repeat, onRepeat, sending, windowLast, onBack, onBook, shareBox = null, shareReady = true }: {
-  kid: Skater; picks: Pick[]; held: Held[]; repeat: Repeat; onRepeat: (updated: Repeat) => void; sending: boolean; windowLast: string; onBack: () => void; onBook: () => void;
+function ConfirmDialog({ skater, picks, held, repeat, onRepeat, sending, windowLast, onBack, onBook, shareBox = null, shareReady = true }: {
+  skater: Skater; picks: Pick[]; held: Held[]; repeat: Repeat; onRepeat: (updated: Repeat) => void; sending: boolean; windowLast: string; onBack: () => void; onBook: () => void;
   /** The share box, on picks that can be shared (Batch 11); Book stays off until {@code shareReady}. */
   shareBox?: ReactNode; shareReady?: boolean;
 }) {
   const titleId = useId();
-  const groups = byCoach(picks), multi = groups.length > 1, kf = firstName(kid.name);
-  const fullName = (cid: string) => { const coach = kid.coaches.find((link) => link.coachId === cid); return coach ? `${coach.firstName} ${coach.lastName}` : ''; };
+  const groups = byCoach(picks), multi = groups.length > 1, kf = firstName(skater.name);
+  const fullName = (cid: string) => { const coach = skater.coaches.find((link) => link.coachId === cid); return coach ? `${coach.firstName} ${coach.lastName}` : ''; };
   const total = (ps: Pick[]) => formatMoney(ps.reduce((sum, pick) => sum + pick.priceMinor, 0));
   const err = untilError(picks, repeat);
   const occ = err ? [] : occurrences(picks, repeat);
-  // Every clashing date, none left out (B7); booking anyway is allowed (ADR-025 d5).
+  // Every clashing date, none left out (B7); booking anyway is allowed.
   const clashes = clashList(occ, held);
   const count = plural(occ.length || picks.length, 'lesson');
   const first = picks.map((pick) => pick.date).sort()[0]!;
@@ -608,10 +642,49 @@ function ConfirmDialog({ kid, picks, held, repeat, onRepeat, sending, windowLast
 
 // -------------------------------------------------------------- 4 · Result
 
-function ResultPage({ result, sending, onRetry, onPickAnother }: {
+/** The series an earlier attempt booked that this booking left out: keep it, or cancel its lessons from tomorrow on. */
+function DroppedCard({ dropped: { series, future, today }, api, onSettled, onError }: {
+  dropped: Dropped; api: FamilyApi; onSettled: (message: string) => void; onError: (error: unknown) => void;
+}) {
+  const [sending, setSending] = useState(false);
+  const [failed, setFailed] = useState('');
+  const weekday = `${DAYS_LONG[dayOfWeek(future[0]!.date)]}s at ${formatTime(series.startTime)}`;
+  const late = future.filter((lesson) => insideNotice(lesson));
+  const one = late.length === 1;
+  const cancel = async () => {
+    setSending(true);
+    setFailed('');
+    try {
+      const done = await api.changeSeries({ coachId: series.coachId, recurrenceId: series.recurrenceId, change: 'STOP' });
+      onSettled(`${plural(done.cancelled, 'lesson')} on ${weekday} cancelled.${done.late ? ` Coach ${done.coachFirstName} has been told, because it’s a late cancellation.` : ''}`);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 401) onError(error);
+      else setFailed(error instanceof Error ? error.message : 'Something went wrong. Try again.');
+      setSending(false);
+    }
+  };
+  return (
+    <section className="card card--attn"><div className="card__body stack">
+      <div className="decide">
+        <div><div className="row__title">You also have {weekday} booked</div>
+          <div className="row__sub">From your earlier attempt ({plural(future.length, 'lesson')}{today ? ' after today' : ''}). Do you still want them?{today ? ' Today’s lesson stays booked either way.' : ''}</div></div>
+        <div className="decide__btns">
+          <Button variant="secondary" disabled={sending} onClick={() => void cancel()}>Cancel them</Button>
+          <Button disabled={sending} onClick={() => onSettled('Kept. Those lessons stay booked.')}>Keep them</Button>
+        </div>
+      </div>
+      {late.length > 0 && <Banner tone="warning" title={`Inside the ${late[0]!.requiredNoticeHours}-hour notice period`}>{joinNames(late.map((lesson) => `${dDow(lesson.date)} · ${formatTime(lesson.startTime)}`))} {one ? 'is' : 'are'} less than {late[0]!.requiredNoticeHours} hours away. Cancelling {one ? 'it' : 'them'} may incur a late cancellation fee from Coach {series.coachFirstName}.</Banner>}
+      {failed && <Banner tone="danger">{failed}</Banner>}
+    </div></section>
+  );
+}
+
+function ResultPage({ result, sending, onRetry, onPickAnother, api, dropped, onSettled, onError }: {
   result: Result; sending: boolean; onRetry: (coachSection: Section) => void;
+  api: FamilyApi; dropped: Dropped[]; onSettled: (recurrenceId: string) => void; onError: (error: unknown) => void;
   onPickAnother: (coachId: string, date: string) => void;
 }) {
+  const [flash, setFlash] = useState('');
   const kf = firstName(result.studentName);
   const items = result.sections.flatMap((coachSection) => (coachSection.result?.picks ?? []).map((pick) => ({ ...pick, coachId: coachSection.coachId, coachFirstName: coachSection.coachFirstName })));
   const booked = items.filter((item) => item.outcome === 'BOOKED');
@@ -620,8 +693,9 @@ function ResultPage({ result, sending, onRetry, onPickAnother }: {
   const failed = result.sections.filter((coachSection) => coachSection.error);
   const perCoach = result.sections.length > 1;
   const bookedCount = booked.length;
+  const unsure = failed.some((coachSection) => coachSection.unsure);
   const title = failed.length
-    ? (bookedCount ? `${plural(bookedCount, 'lesson')} booked for ${kf}, but not with ${joinNames(failed.map((coachSection) => `Coach ${coachSection.coachFirstName}`), 'or')}` : `Nothing was booked for ${kf}`)
+    ? (bookedCount ? `${plural(bookedCount, 'lesson')} booked for ${kf}, but not ${unsure ? 'confirmed ' : ''}with ${joinNames(failed.map((coachSection) => `Coach ${coachSection.coachFirstName}`), 'or')}` : unsure ? `We couldn’t confirm ${kf}’s booking` : `Nothing was booked for ${kf}`)
     : mine.length ? `${kf}’s lessons, as they stand now` : bookedCount ? `${plural(bookedCount, 'lesson')} booked for ${kf}` : `Nothing new was booked for ${kf}`;
   const sub = failed.length ? `Each coach’s booking goes through on its own. Try again below for the ${failed.length === 1 ? 'one' : 'ones'} that didn’t.`
     : mine.length ? `Some of these times were already booked for ${kf}, so nothing was booked twice.${bookedCount ? ' A confirmation email is on its way for the new ones.' : ''}`
@@ -686,13 +760,15 @@ function ResultPage({ result, sending, onRetry, onPickAnother }: {
       <div key={coachSection.coachId} className="stack">
         <div className="bk-rescoach"><Avatar name={coachSection.coachFirstName} size="sm" />
           <div><b>Coach {coachSection.coachFirstName}</b>
-            <span>{coachSection.error ? 'Not booked' : `${nb ? `${plural(nb, 'lesson')} booked · confirmation email sent` : 'Nothing new booked'}${sk.length ? ` · ${plural(sk.length, 'date')} unavailable` : ''}`}</span></div>
-          {coachSection.error ? <Badge tone="danger" icon="alert">Didn’t go through</Badge> : (nb || its.some((item) => item.outcome === 'ALREADY_BOOKED')) ? <Badge tone="success" icon="check">Booked</Badge> : null}
+            <span>{coachSection.error ? (coachSection.unsure ? 'Some lessons may have been booked' : 'Not booked') : `${nb ? `${plural(nb, 'lesson')} booked · confirmation email sent` : 'Nothing new booked'}${sk.length ? ` · ${plural(sk.length, 'date')} unavailable` : ''}`}</span></div>
+          {coachSection.error ? <Badge tone="danger" icon="alert">{coachSection.unsure ? 'Not confirmed' : 'Didn’t go through'}</Badge> : (nb || its.some((item) => item.outcome === 'ALREADY_BOOKED')) ? <Badge tone="success" icon="check">Booked</Badge> : null}
         </div>
         {coachSection.error
           ? <section className="card card--attn"><div className="card__body"><div className="decide">
-              <div><div className="row__title">Nothing was booked with Coach {coachSection.coachFirstName}</div>
-                <div className="row__sub">{coachSection.error} {others.length ? `Lessons with ${joinNames(others)} are booked and aren’t affected. ` : ''}{coachSection.retryable ? 'Trying again books only these, and nothing is booked twice.' : ''}</div></div>
+              <div><div className="row__title">{coachSection.unsure ? 'We couldn’t confirm your booking with' : 'Nothing was booked with'} Coach {coachSection.coachFirstName}</div>
+                <div className="row__sub">{coachSection.unsure
+                  ? `${coachSection.retryable ? '' : `${coachSection.error} `}Some lessons may have been booked. ${others.length ? `Lessons with ${joinNames(others)} are booked and aren’t affected. ` : ''}${coachSection.retryable ? 'Try again to finish; nothing is booked twice.' : 'Check My bookings.'}`
+                  : `${coachSection.error}${others.length ? ` Lessons with ${joinNames(others)} are booked and aren’t affected.` : ''}`}</div></div>
               {coachSection.retryable && <div className="decide__btns"><Button icon="refresh" disabled={sending} onClick={() => onRetry(coachSection)}>Try again</Button></div>}
             </div></div></section>
           : <>{pickCards(its)}{skippedCard(sk)}</>}
@@ -707,7 +783,7 @@ function ResultPage({ result, sending, onRetry, onPickAnother }: {
         <div><h1 className="h1">{title}</h1>{sub && <p className="lede">{sub}</p>}</div>
       </div>
       {result.sections.filter((coachSection) => coachSection.result?.shared).map((coachSection) => (
-        <ShareResult key={`share-${coachSection.coachId}`} shared={coachSection.result!.shared!} kidName={result.studentName} coachFirstName={coachSection.coachFirstName} />
+        <ShareResult key={`share-${coachSection.coachId}`} shared={coachSection.result!.shared!} skaterName={result.studentName} coachFirstName={coachSection.coachFirstName} />
       ))}
       {perCoach || failed.length ? result.sections.map(section) : <>{pickCards(items)}{skippedCard(skipped)}</>}
       {mine.length > 0 && (
@@ -719,6 +795,11 @@ function ResultPage({ result, sending, onRetry, onPickAnother }: {
           ))}
         </Card>
       )}
+      {flash && <Banner tone="success">{flash}</Banner>}
+      {dropped.map((entry) => (
+        <DroppedCard key={entry.series.recurrenceId} dropped={entry} api={api} onError={onError}
+          onSettled={(message) => { setFlash(message); onSettled(entry.series.recurrenceId); }} />
+      ))}
       <div className="actions">
         <div><a className="btn btn--secondary" href="#/book"><span>Book more</span></a></div>
         <div className="actions__r"><a className="btn btn--primary" href="#/bookings"><span>View my bookings</span></a></div>

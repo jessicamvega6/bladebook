@@ -12,7 +12,7 @@ public final class ProfileRules {
 
     /**
      * The time zones the website offers (design/harbor/coach, Profile → Details). Stored as IANA
-     * names (ADR-016 d6); the website shows labels such as "Central — Chicago".
+     * names; the website shows labels such as "Central — Chicago".
      */
     public static final Set<String> TIMEZONES = Set.of(
             "America/New_York", "America/Chicago", "America/Denver", "America/Los_Angeles",
@@ -58,7 +58,7 @@ public final class ProfileRules {
     }
 
     /**
-     * A coach's phone: required (owner, 2026-12-03; ADR-016). Families see it only if the coach switches it on, and
+     * A coach's phone: required (owner, 2026-12-03). Families see it only if the coach switches it on, and
      * support checks its last 4 digits. Same format as {@link #phone}.
      */
     public static String coachPhone(String value) {

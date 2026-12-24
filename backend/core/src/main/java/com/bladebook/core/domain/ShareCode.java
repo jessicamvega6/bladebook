@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.random.RandomGenerator;
 
 /**
- * A skater's share code (ADR-MASTER section 3, "Share code"; ADR-026 d4): the first 3 letters of the skater's first
+ * A skater's share code (ADR-MASTER section 3, "Share code"): the first 3 letters of the skater's first
  * name (uppercased, accents dropped, anything but A–Z skipped, filled from the last name when the first is shorter),
  * a dash, then 5 random characters from the coach code's set: {@code MIA-4K7QX}. Typed ignoring case and the dash.
  * Issued once, when the skater is created, and never changed.

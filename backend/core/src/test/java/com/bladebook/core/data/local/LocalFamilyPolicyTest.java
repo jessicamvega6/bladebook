@@ -30,7 +30,7 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Local mode plays {@code client-tenant}'s and {@code code-lookup}'s policies (ADR-022, I2, I30): each rule, allowed and
+ * Local mode plays {@code client-tenant}'s and {@code code-lookup}'s policies (I2, I30): each rule, allowed and
  * refused. The delegate answers everything with nothing, so only the policy is under test.
  */
 class LocalFamilyPolicyTest {

@@ -2,6 +2,7 @@ package com.bladebook.core.data;
 
 import com.bladebook.core.domain.CancellationLine;
 import com.bladebook.core.domain.Payment;
+import com.bladebook.core.domain.PaymentReport;
 import com.bladebook.core.domain.Seat;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -39,13 +40,15 @@ public final class PaymentRepository {
 
     /**
      * A seat with its payment as stored. {@code paidVia} and {@code paidAt} only when paid; {@code paidViaOther}, what
-     * "Other" was in the coach's words, only with {@code OTHER}.
+     * "Other" was in the coach's words, only with {@code OTHER}. {@code report}: the family's own report that it paid, or null.
      */
-    public record PaidSeat(Seat seat, Payment.Status status, Payment.Via paidVia, Instant paidAt, String paidViaOther) {
+    public record PaidSeat(Seat seat, Payment.Status status, Payment.Via paidVia, Instant paidAt, String paidViaOther,
+                           PaymentReport report) {
     }
 
     /** A family's late cancellation with its payment as stored (Batch 36): the line is owed until marked paid or waived. */
-    public record OwedLine(CancellationLine line, Payment.Status status, Payment.Via paidVia, Instant paidAt, String paidViaOther) {
+    public record OwedLine(CancellationLine line, Payment.Status status, Payment.Via paidVia, Instant paidAt, String paidViaOther,
+                           PaymentReport report) {
     }
 
     private final TenantClients clients;
@@ -70,7 +73,7 @@ public final class PaymentRepository {
                 out.add(new PaidSeat(SeatItems.seat(item), Payment.of(FamilyItems.readString(item, "paymentStatus")),
                         item.containsKey("paidVia") ? Payment.Via.valueOf(item.get("paidVia").s()) : null,
                         item.containsKey("paidAt") ? Instant.parse(item.get("paidAt").s()) : null,
-                        FamilyItems.readString(item, "paidViaOther")));
+                        FamilyItems.readString(item, "paidViaOther"), FamilyPaymentRepository.report(item)));
             }
             start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
@@ -114,7 +117,7 @@ public final class PaymentRepository {
         return new OwedLine(CancellationItems.lineFrom(item), Payment.of(FamilyItems.readString(item, "paymentStatus")),
                 item.containsKey("paidVia") ? Payment.Via.valueOf(item.get("paidVia").s()) : null,
                 item.containsKey("paidAt") ? Instant.parse(item.get("paidAt").s()) : null,
-                FamilyItems.readString(item, "paidViaOther"));
+                FamilyItems.readString(item, "paidViaOther"), FamilyPaymentRepository.report(item));
     }
 
     /**

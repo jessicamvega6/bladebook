@@ -21,8 +21,8 @@ import java.util.concurrent.Future;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Booking one time is one transaction: the lesson time from OPEN to BOOKED and the skater's seat put, or neither
- * (ADR-031 decision 4). A failed date is attributed by reading the family's own seat.
+ * Booking one time is one transaction: the lesson time from OPEN to BOOKED and the skater's seat put, or neither.
+ * A failed date is attributed by reading the family's own seat.
  */
 class BookingRepositoryTest {
 

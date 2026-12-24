@@ -4,8 +4,7 @@
 Minimum Viable Product (MVP) since 2026-12-03 (owner): the family Payments page, Batch 34,
 `FeatureDecriptions/Family Pay Buttons.md`. That file is now the source of truth; this spec is kept
 for reference only and is not to be built from.
-**Sources:** ADR-003 (amendments 2026-10-12, Open); ADR-025 decision 7 and amendment item m;
-ADR-022; ADR-031 decision 7; ADR-MASTER §12, §16, §18, §24; `FeatureDecriptions/C_Client Payments.md`;
+**Sources:** ADR-MASTER §12, §16, §18; `FeatureDecriptions/C_Client Payments.md`;
 `FeatureDecriptions/ClientHomeView`; `docs/architecture.md` access pattern 12 and §10 Phase 2+;
 `docs/glossary.md` (`paymentStatus`, `WAIVED`)
 **Depends on:** Minimum Viable Product (MVP) seats with `paymentStatus`, the coach's mark as paid and mark as waived, and
@@ -43,7 +42,7 @@ BladeBook takes no payments; the family pays the coach directly and the coach ma
 - **Then** the *Not marked paid* table, in Coach Dana's section, has a row for it: Mia, Tuesday
   5 January 4:00 PM, attended, $40.00
 *(source: `FeatureDecriptions/C_Client Payments.md`, "Not marked paid table": "Every past lesson the
-coach hasn't marked paid: skater, day and time, attendance, amount"; ADR-MASTER §24)*
+coach hasn't marked paid: skater, day and time, attendance, amount"; `FeatureDecriptions/Family Pay Buttons.md`)*
 
 **1.2 A no-show is listed at its share of the price**
 - **Given** Mia's no-show of Thursday 2027-01-07, still `UNPAID`
@@ -88,7 +87,7 @@ by coach: "each coach gets their own section (not marked paid, how to pay, notic
 - **When** Laura opens Payments
 - **Then** the row for that lesson shows $25.00
 *(source: ADR-MASTER §12, "Payment is per seat … The amount a seat owes is its share, worked out from
-the lesson time"; ADR-031 decision 7)*
+the lesson time")*
 
 **1.8 Nothing owed to a coach**
 - **Given** every past lesson Mia had with Coach Dana is `PAID` or `WAIVED`
@@ -103,8 +102,8 @@ the lesson time"; ADR-031 decision 7)*
 - **Then** the page has one section for Coach Dana showing $80.00 and one for Coach Sam showing
   CA$45.00, each in its own currency
 - **And** no figure adds the two together
-*(source: ADR-025 amendment item m and decision 7; `FeatureDecriptions/C_Client Payments.md`, to-do
-(owner, 2026-10-13); ADR-003 Open, "no sum may cross currencies")*
+*(source: item m and decision 7; `FeatureDecriptions/C_Client Payments.md`, to-do
+(owner, 2026-10-13); "no sum may cross currencies")*
 
 **1.10 How to pay each coach**
 - **Given** Coach Dana's payment instructions and switches above
@@ -112,7 +111,7 @@ the lesson time"; ADR-031 decision 7)*
 - **Then** Coach Dana's section shows *"Pay me at the rink or by Venmo."*, Cash, and Venmo
   `@dana-skates`
 - **And** it shows neither Cash App nor PayPal
-*(source: `FeatureDecriptions/C_Client Payments.md`, "How to pay the coach"; ADR-016 decision 7)*
+*(source: `FeatureDecriptions/C_Client Payments.md`, "How to pay the coach")*
 
 **1.11 Home gives the count and total**
 - **Given** Mia's two past `UNPAID` lessons with Coach Dana, $80.00 in all, and nothing owed to
@@ -130,7 +129,7 @@ buttons gives how many and the total" — Phase 2)*
 - **Then** Leo C.'s seat is not listed
 - **And** the read goes through GSI1 under `CLIENT#<the Rossi family's clientId>`, which the database
   holds the Rossi family's session to
-*(source: ADR-022 decision 4; ADR-MASTER §16, `client-tenant` GSI1 `LeadingKeys`; `docs/architecture.md`
+*(source: ADR-MASTER §16, `client-tenant` GSI1 `LeadingKeys`; `docs/architecture.md`
 access pattern 12, "Client: GSI1 (by client), filtered on `studentId` and `paymentStatus`")*
 
 **2.2 The read is logged**
@@ -138,13 +137,13 @@ access pattern 12, "Client: GSI1 (by client), filtered on `studentId` and `payme
 - **Then** the access log records the read, with the seat identifiers returned, the names of the
   personal-data fields returned and `clientRelationship = GUARDIAN`
 - **And** it records none of the values
-*(source: ADR-012; ADR-MASTER §18, "Family reads are logged with `clientRelationship`")*
+*(source: ADR-MASTER §18, "Family reads are logged with `clientRelationship`")*
 
 **2.3 A family can't mark its own lesson paid**
 - **Given** Mia's lesson of Tuesday 2027-01-05 is `UNPAID`
 - **When** Laura's browser sends a request to set that seat's `paymentStatus` to `PAID`
 - **Then** it is refused, and the seat stays `UNPAID`
-*(source: ADR-MASTER §12, "`paymentStatus` … Only the coach sets it"; ADR-003 decision 4)*
+*(source: ADR-MASTER §12, "`paymentStatus` … Only the coach sets it")*
 
 **2.4 The coach's mark as paid reaches the family's list**
 - **Given** Mia's lesson of Tuesday 2027-01-05 is listed on Laura's Payments page
@@ -158,30 +157,24 @@ access pattern 12, "Client: GSI1 (by client), filtered on `studentId` and `payme
 - **BladeBook never moves money.** The page shows what the coach hasn't marked paid; it takes no
   payment and holds no balance or credit. *(ADR-MASTER §12; `FeatureDecriptions/C_Client Payments.md`)*
 - **Never a total across coaches or currencies.** Every amount carries its own currency.
-  *(ADR-025 m and d7; ADR-003 Open)*
-- **How the client paid (`paidVia`) is never shown on a family screen.** *(ADR-003 amendment
-  2026-10-12, later: "No client screen shows `paidVia`")*
+- **How the client paid (`paidVia`) is never shown on a family screen.** *(later: "No client screen shows `paidVia`")*
 - **An unpaid seat is never deleted by expiry while it is unpaid**, so nothing owed drops off the
   list. *(ADR-MASTER §20, "Seat, `UNPAID` — Never while unpaid")*
-- **A family reads only its own seats.** *(ADR-022; ADR-MASTER §16)*
+- **A family reads only its own seats.** *(ADR-MASTER §16)*
 
 ## Open questions
 
 1. **Does the payment reminder email mention earlier unpaid lessons?** Named as the decision that
-   goes with this view. (`FeatureDecriptions/C_Client Payments.md`, "Unpaid history"; ADR-003)
+   goes with this view. (`FeatureDecriptions/C_Client Payments.md`, "Unpaid history")
 2. **Which top figures are per coach.** The design shows *Not marked paid*, *Skaters* (approved
    skaters by first name) and *Notice period* once for the whole page; the to-do groups the page by
    coach but doesn't say where *Skaters* goes. (`FeatureDecriptions/C_Client Payments.md`;
    `docs/Open-Pending.md` §2 to-do, "group the Payments page by coach")
 3. **Home's line with several coaches:** one line per coach, or a count only, since amounts can't
-   be totalled across coaches? (`FeatureDecriptions/ClientHomeView`; ADR-025 m)
+   be totalled across coaches? (`FeatureDecriptions/ClientHomeView`)
 4. **Phase 2 late-cancellation fees on this page.** A charged late cancellation is a `CANCELLED#`
    line in the coach's partition, not a seat on GSI1, so the family can't read it today; and the
    wording for a fee that differs from the price is open. (ADR-MASTER §25, "What the Phase 2 fee is
-   charged against"; `docs/Open-Pending.md`, missed-lesson fee wording "on the outstanding view")
+   charged against"; `docs/specs/phase-2/missed-lesson-fee.md`)
 5. **Attendance labels**, including a past lesson with nothing recorded (`seatStatus = BOOKED`).
 6. **When a lesson counts as past:** at its start or its end.
-7. **The open question is still listed as open.** `docs/Open-Pending.md` §3 (line 313) still asks "Is unpaid
-   history shown to the client, or only the coach?", while ADR-MASTER §24 and
-   `FeatureDecriptions/C_Client Payments.md` say the family sees it in Phase 2. This spec follows the
-   latter; the owner should confirm.

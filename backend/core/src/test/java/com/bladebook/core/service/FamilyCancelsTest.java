@@ -9,7 +9,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Which family cancels may be charged (ADR-015, amended 2026-12-06; Batch 36). */
+/** Which family cancels may be charged (Batch 36). */
 class FamilyCancelsTest {
 
     private static final Instant NOW = Instant.parse("2026-11-15T14:30:00Z");

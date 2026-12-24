@@ -145,10 +145,10 @@ class NotificationServiceTest {
 
         park = FamilyTestSupport.newFamily();
         t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA),
-                FamilyTestSupport.kid("Ava Park", DANA), FamilyTestSupport.kid("Jack Park", DANA)));
+                FamilyTestSupport.skater("Ava Park", DANA), FamilyTestSupport.skater("Jack Park", DANA)));
         chen = FamilyTestSupport.newFamily();
         t.registration.register(chen, "grace@example.com", new RegistrationRequest("Grace", "Chen", "(205) 555-0111", "GUARDIAN",
-                List.of(DANA), List.of(FamilyTestSupport.kid("Mia Chen", DANA))));
+                List.of(DANA), List.of(FamilyTestSupport.skater("Mia Chen", DANA))));
         ava = id(park, "Ava Park");
         jack = id(park, "Jack Park");
         mia = id(chen, "Mia Chen");
@@ -436,6 +436,8 @@ class NotificationServiceTest {
         Email e = only(drain(), "payment-reminder");
         assertThat(e.data()).containsEntry("amount", "$50").containsEntry("skater", "Ava").containsEntry("shared", false)
                 .containsEntry("date", "Mon, Nov 16");
+        assertThat((String) e.data().get("payUrl")).as("the Payments page, with this lesson ticked")
+                .endsWith("/#/payments?lesson=2026-11-16%2306%3A00%23" + ava);
         assertThat(list(e, "methods")).singleElement().satisfies(m -> assertThat(m).containsEntry("label", "Venmo").containsEntry("handle", "@dana-skates"));
         payments.markPaid(dana, MON, SIX, ava, "VENMO");
         assertThat(drain()).isEmpty();
@@ -839,7 +841,7 @@ class NotificationServiceTest {
     void aDeclinedSignUpIsTold() {
         ClientContext lee = FamilyTestSupport.newFamily();
         t.registration.register(lee, "lee@example.com", new RegistrationRequest("Kim", "Lee", "(205) 555-0122", "GUARDIAN", List.of(DANA),
-                List.of(FamilyTestSupport.kid("Sam Lee", DANA))));
+                List.of(FamilyTestSupport.skater("Sam Lee", DANA))));
         StudentRecord before = t.studentRepo.list(dana).stream().filter(r -> r.studentName().equals("Sam Lee")).findFirst().orElseThrow();
         assertThat(notifications.declined(before, () -> { })).isTrue();
         Email e = outbox.list().get(0).email();

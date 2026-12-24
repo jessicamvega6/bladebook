@@ -8,7 +8,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Field rules for the coach profile (ADR-MASTER section 4, ADR-016 d2 and d6). */
+/** Field rules for the coach profile (ADR-MASTER section 4). */
 class ProfileRulesTest {
 
     // ---- names ----

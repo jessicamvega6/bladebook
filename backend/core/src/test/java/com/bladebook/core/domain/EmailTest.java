@@ -7,7 +7,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Who an email is from and where replies go (ADR-016 d8; ADR-MASTER section 13). */
+/** Who an email is from and where replies go (ADR-MASTER section 13). */
 class EmailTest {
 
     private static CoachProfile.Builder dana() {

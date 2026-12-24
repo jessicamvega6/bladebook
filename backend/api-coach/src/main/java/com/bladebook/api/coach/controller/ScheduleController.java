@@ -28,7 +28,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 
-/** The weekly schedule editor and the coach's calendar (ADR-008, ADR-MASTER section 6). */
+/** The weekly schedule editor and the coach's calendar (ADR-MASTER section 6). */
 @RestController
 @RequestMapping("/api/coach")
 public class ScheduleController {

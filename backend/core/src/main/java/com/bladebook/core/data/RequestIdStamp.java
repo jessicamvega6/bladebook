@@ -25,7 +25,7 @@ import java.util.Map;
 
 /**
  * Writes the current {@link RequestIds correlation ID} as {@code requestId} on every item a DynamoDB client puts or updates,
- * so the stream's new image carries it to the consumers (ADR-010 d8, Batch 32b). Added to every client {@link TenantClients}
+ * so the stream's new image carries it to the consumers (Batch 32b). Added to every client {@link TenantClients}
  * builds, so no repository has to remember it. Deletes and condition checks write no item and are left alone; so is any
  * write made outside a request.
  */

@@ -93,6 +93,9 @@ final class CancellationItems {
         item.put("executionStatus", FamilyItems.dynamoString(line.executionStatus().name()));
         if (line.charge() != null) {
             item.put("paymentStatus", FamilyItems.dynamoString(line.charge().name()));
+            // The family's own index, so its Payments page can list what it owes: the coach's partition never shows it.
+            item.put("GSI1PK", FamilyItems.dynamoString("CLIENT#" + line.clientId()));
+            item.put("GSI1SK", FamilyItems.dynamoString(LINE + line.lessonDate() + "#" + line.startTime()));
             if (line.charge() == Payment.Status.UNPAID) {
                 // On the unpaid index like an unpaid seat (ADR-MASTER section 3, GSI3; Batch 36).
                 item.put("GSI3PK", FamilyItems.dynamoString("COACH#" + coachId));

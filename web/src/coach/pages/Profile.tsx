@@ -2,7 +2,7 @@
  * Profile → Details, Business email, Visibility & texts, and Payments (design: profile-details,
  * profile-details-code-pending, profile-email, profile-visibility, profile-payments, profile-payments-verify), and
  * Account (design: profile-account; Batch 18, G-4): the login email, Change password through Cognito, and Log out. The
- * texts switch waits on ADR-007 d8 (G-3).
+ * texts switch waits on G-3.
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import { AuthFailure, coachAuth } from '../../shared/auth';
@@ -159,7 +159,7 @@ export function ProfileDetails({ api, profile, onChange, onLogOut }: PageProps) 
 }
 
 /**
- * Profile → Business email (design: profile-email; ADR-016, amended 2026-11-12). The list: the login email, the other
+ * Profile → Business email (design: profile-email). The list: the login email, the other
  * confirmed addresses (pick one and Save), and the addresses waiting for their link, each with Resend link and Remove.
  * "Use a new address" emails a confirmation link at once. In the design a waiting row has "I’ve clicked the link", the
  * demo's stand-in for the email; here it's Resend link, and the link itself confirms (the confirm page, #/confirm-email/…).
@@ -390,7 +390,7 @@ export function ProfileVisibility({ api, profile, onChange, onLogOut }: PageProp
         </Card>
         <Card title="Texts to you" flush
           sub={`You get an email when a family cancels inside your ${profile.requiredNoticeHours}-hour notice period. Other cancellations just free the time. Texts are extra.`}>
-          {/* Not in the design: the switch is off until texts are set up (ADR-007 d8, gap G-3). */}
+          {/* Not in the design: the switch is off until texts are set up (gap G-3). */}
           <div className="toggle-row">
             <div className="toggle-row__text"><div className="toggle-row__label">Text me when a family cancels late <Badge>Not yet</Badge></div>
               <div className="toggle-row__sub">Texts aren’t set up yet. Until they are, you get the email.</div></div>
@@ -406,7 +406,7 @@ export function ProfileVisibility({ api, profile, onChange, onLogOut }: PageProp
 
 /**
  * Profile → Account (design: profile-account, and its Change password dialog). The login email can't be changed here.
- * The password changes at Cognito, from the browser (ADR-023 d11); the rinkside page stays signed in until its own
+ * The password changes at Cognito, from the browser; the rinkside page stays signed in until its own
  * session runs out. Two-step sign-in is turned on and off here (Batch 28a; components/TwoStep.tsx).
  */
 export function ProfileAccount({ profile, onLogOut, onError }: { profile: Profile; onLogOut: () => void; onError: (error: unknown) => void }) {

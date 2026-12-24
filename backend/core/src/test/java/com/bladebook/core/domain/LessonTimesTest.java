@@ -12,7 +12,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The lesson times a schedule makes for a range of dates, in the coach's time zone (ADR-031 decision 1). */
+/** The lesson times a schedule makes for a range of dates, in the coach's time zone. */
 class LessonTimesTest {
 
     private static final ZoneId CHICAGO = ZoneId.of("America/Chicago");

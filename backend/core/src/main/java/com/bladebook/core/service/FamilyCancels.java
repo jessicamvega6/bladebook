@@ -70,7 +70,7 @@ final class FamilyCancels {
     }
 
     /**
-     * A family's late cancellation may be charged at the skater's seat price (ADR-015, amended 2026-12-06), decided now;
+     * A family's late cancellation may be charged at the skater's seat price, decided now;
      * the staying family's "Cancel, no charge" never is.
      */
     static boolean chargeable(ChangeBatch batch, boolean late) {

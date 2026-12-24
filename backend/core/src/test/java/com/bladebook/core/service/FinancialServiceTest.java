@@ -28,7 +28,7 @@ import static com.bladebook.core.service.ScheduleTestSupport.mondayMornings;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The financial page and its download (ADR-MASTER section 12 "Financial page"; ADR-030). */
+/** The financial page and its download (ADR-MASTER section 12 "Financial page"). */
 class FinancialServiceTest {
 
     private static final Instant BOOKED_AT = Instant.parse("2026-11-10T15:00:00Z");
@@ -71,7 +71,7 @@ class FinancialServiceTest {
         new ScheduleChangeService(repo, support.coaches, clock).apply(dana);
         ClientContext park = FamilyTestSupport.newFamily();
         support.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
-                FamilyTestSupport.kid("Ava Park", DANA_CODE), FamilyTestSupport.kid("Jack Park", DANA_CODE)));
+                FamilyTestSupport.skater("Ava Park", DANA_CODE), FamilyTestSupport.skater("Jack Park", DANA_CODE)));
         support.studentRepo.list(dana)
                 .forEach(student -> support.links.approved(support.studentRepo.approve(dana, student.studentId())));
         ava = support.familyService.view(park).skaters().stream().filter(skater -> skater.name().equals("Ava Park")).findFirst().orElseThrow().studentId();

@@ -1,9 +1,9 @@
 # BladeBook infrastructure (`infra/`)
 
-BladeBook's AWS infrastructure, written with the AWS Cloud Development Kit (CDK) in TypeScript
-(ADR-001 A4). Node runs the TypeScript directly, so there is no build step. `cdk-nag` checks
+BladeBook's AWS infrastructure, written with the AWS Cloud Development Kit (CDK) in TypeScript.
+Node runs the TypeScript directly, so there is no build step. `cdk-nag` checks
 every synth against the AWS Solutions rules and fails it on any finding that has no written
-reason (ADR-032).
+reason.
 
 **Status (Batch 17b, under way, 2026-11-17):** in dev, `bladebook-dev-identity` and
 `bladebook-dev-app` are deployed: the account stack with the test accounts, and the app stack with
@@ -21,9 +21,9 @@ account doesn't exist yet, so only dev's are built.
 
 | Stack | Holds | Lifetime |
 |---|---|---|
-| `bladebook-dev-identity` | The account stack (ADR-028 d4): the Cognito user pool, the `Coach` and `Client` groups, the `coach-web` and `family-web` app clients, and in dev the test accounts (3 coaches, 10 families) and the seed file's bucket | Built first; kept between dev builds (I16, ADR-028) |
-| `bladebook-dev-app` | The table (in dev, created from the seed bucket's `seed/current/`), both websites (S3 + CloudFront + certificate + DNS records), the data buckets (archive, reports, access-log archive), the access log and its Firehose stream, SES for `dev.bladebook.org`, the tenant roles (`coach-tenant`, `client-tenant`, `code-lookup`) and the API functions' execution roles, the event bus, its Pipe and the seven consumers with their dead-letter queues, the scheduled jobs and their schedules, and the Web Application Firewall (WAF) when switched on | Destroyed when dev's work is done (ADR-027) |
-| `bladebook-dev-deploy-access` | GitHub's OpenID Connect (OIDC) provider and the deploy role (ADR-032 d2) | Kept between dev builds |
+| `bladebook-dev-identity` | The account stack: the Cognito user pool, the `Coach` and `Client` groups, the `coach-web` and `family-web` app clients, and in dev the test accounts (3 coaches, 10 families) and the seed file's bucket | Built first; kept between dev builds (I16) |
+| `bladebook-dev-app` | The table (in dev, created from the seed bucket's `seed/current/`), both websites (S3 + CloudFront + certificate + DNS records), the data buckets (archive, reports, access-log archive), the access log and its Firehose stream, SES for `dev.bladebook.org`, the tenant roles (`coach-tenant`, `client-tenant`, `code-lookup`) and the API functions' execution roles, the event bus, its Pipe and the seven consumers with their dead-letter queues, the scheduled jobs and their schedules, and the Web Application Firewall (WAF) when switched on | Destroyed when dev's work is done |
+| `bladebook-dev-deploy-access` | GitHub's OpenID Connect (OIDC) provider and the deploy role | Kept between dev builds |
 
 | Website | Dev | Production |
 |---|---|---|
@@ -39,7 +39,7 @@ npm test            # 31 tests, including a cdk-nag synth of dev and production
 npm run typecheck
 ```
 
-Deploying to dev by hand (ADR-032 allows it, with the owner's own sign-in; the deploy workflow below is the
+Deploying to dev by hand (allows it, with the owner's own sign-in; the deploy workflow below is the
 other way in):
 
 ```sh
@@ -50,20 +50,20 @@ aws sso login --sso-session bladebook
 
 # Once per account, and again whenever lib/data-deny.ts changes: the roles CDK deploys through, with
 # AdministratorAccess plus the managed policy that denies reading table items, the access log and the
-# data buckets (ADR-032, I13). --dry-run prints the policy and the command.
+# data buckets (I13). --dry-run prints the policy and the command.
 node bootstrap/bootstrap.ts dev --profile bladebook-dev
 
 npx cdk deploy bladebook-dev-identity --profile bladebook-dev
 node seed/seed.ts                      # the seed file (needs Docker and Java 17; see "The seed file")
 npx cdk deploy bladebook-dev-app --profile bladebook-dev
-node seed/check-import.ts              # ADR-028 d5: destroy the app stack if this fails
+node seed/check-import.ts              # destroy the app stack if this fails
 npx cdk deploy bladebook-dev-deploy-access --profile bladebook-dev   # GitHub's role: always by hand
 
-# Tear down (deletes dev's data: ADR-027 d4's rules apply first). The identity stack is kept.
+# Tear down (deletes dev's data; dev's teardown rules apply first). The identity stack is kept.
 npx cdk destroy bladebook-dev-app --profile bladebook-dev
 ```
 
-### The deploy workflow (ADR-032, I13, I29)
+### The deploy workflow (I13, I29)
 
 - **The websites (17c):** `npm run build` in `web/` assembles `web/dist-sites/coach/` and `web/dist-sites/family/`
   (`web/scripts/sites.mjs`), and `cdk.json` runs it before each synth, as it runs Maven. The app stack uploads them
@@ -88,7 +88,7 @@ npx cdk destroy bladebook-dev-app --profile bladebook-dev
 - **What CDK may do** is set by the bootstrap (above): AdministratorAccess plus `<prefix>-cdk-deny-data`
   (`lib/data-deny.ts`). GitHub's role carries the same denies, and can't assume the lookup role: lookups are
   committed in `cdk.context.json`, and a new one is run once by hand.
-- **GitHub settings** (ADR-032 d2, set with `gh` on 2026-11-19):
+- **GitHub settings** (set with `gh` on 2026-11-19):
   - environments `dev` and `production`, each deploying from `main` only; `production` waits for the
     owner's approval;
   - environment secrets: `dev` has `TEST_MAILBOX`, `SUPPORT_MAILBOX` (Batch 28b; since Batch 37 also the
@@ -101,7 +101,7 @@ npx cdk destroy bladebook-dev-app --profile bladebook-dev
 
 ### The owner's test mailbox (dev's test accounts)
 
-Dev's test accounts are tagged addresses on the owner's test mailbox (ADR-027, I15). The repo is
+Dev's test accounts are tagged addresses on the owner's test mailbox (I15). The repo is
 public, so the address is **never written into it**, including `cdk.json` and `cdk.context.json`.
 Give it to CDK as context instead: in your own `~/.cdk.json` (`{ "context": { "testMailbox": "…" } }`),
 or with `-c testMailbox=…` on each command. The deploy workflow passes it from the `dev` environment's
@@ -125,13 +125,13 @@ After the first deploy with it set:
   The tokens stay the same, so the records already added still hold. `aws sesv2 get-email-identity`
   shows the status reach `SUCCESS`, usually within a few minutes.
 
-**Build order (ADR-028 d4):** the identity stack, then the seed script writes `seed/current/` in the
+**Build order:** the identity stack, then the seed script writes `seed/current/` in the
 seed bucket, then the app stack, whose table is created from that file. Deploying the app stack
 before a seed file exists fails.
 
 ### The seed file
 
-`seed/seed.ts` writes the one file dev's table is created from (ADR-028). It doesn't write items
+`seed/seed.ts` writes the one file dev's table is created from. It doesn't write items
 itself: it starts both APIs from `backend/` against a fresh `bladebook-seed` table on DynamoDB
 Local (ports 18080 and 18081, so it doesn't clash with a local run), and the people in
 `seed/scenario.ts` sign up, post schedules, link, get approved and book through the real routes.
@@ -153,7 +153,7 @@ addresses.
 complete, with no errors, and must have read and imported exactly the manifest's item count. It
 exits 1 otherwise, and the app stack must be destroyed.
 
-### The ZAP scan (Batch 30c; ADR-032, amended 2026-11-25 and 2026-12-03)
+### The ZAP scan (Batch 30c; and 2026-12-03)
 
 `scripts/zap-scan.ts` runs ZAP's container (pinned by digest in `scripts/zap-plan.ts`) against dev, from your machine
 only: never in a workflow, since the repository is public and a report is a map of what's weak. It needs Docker and
@@ -188,7 +188,7 @@ npx cdk deploy bladebook-dev-app --profile bladebook-dev -c waf=off
 - **Reports** go to `.zap-reports/<time>/` at the repository's root (git-ignored, owner-only): an HTML and a JSON report
   per pass, the plan, and `run.json` (commit, image, seed check, firewall mode, each pass's times and alert counts,
   and the firewall's blocks). It exits 1 on any high alert, any firewall block, or a pass that failed.
-- **What a finding means** (ADR-032): high is fixed before launch or before that release ships; medium is fixed or
+- **What a finding means**: high is fixed before launch or before that release ships; medium is fixed or
   recorded with a reason in the root `README.md`'s gaps; a false positive goes in `zap/false-positives.json` with its
   rule, a URL regex (never every URL) and the reason. `test/zap-plan.test.ts` checks the file.
 
@@ -255,8 +255,7 @@ Change any of these in `lib/` and its test together.
   `coach-tenant` may `BatchGetItem` in its own partition, as `client-tenant` may in its own.
   ADR-MASTER §16 says the policy also refuses `ReturnValuesOnConditionCheckFailure` on the client
   path, but IAM has no condition key for it, so only the ArchUnit rule holds that.
-- **`cdk.json`'s app command runs `./mvnw -q -DskipTests package` in `backend/` first** (ADR-001
-  decision 2), so every synth, diff and deploy packages the current code: `api-coach` and
+- **`cdk.json`'s app command runs `./mvnw -q -DskipTests package` in `backend/` first**, so every synth, diff and deploy packages the current code: `api-coach` and
   `api-client` are deployed from `backend/<module>/target/<module>-lambda.zip`
   (`backend/lambda-zip.xml`). The tests use a stand-in package instead (`bladebook:placeholderCode`).
 - **Email (`lib/email.ts`):** every template in `design/harbor/email/ses/` is loaded into SES under its
@@ -335,7 +334,7 @@ Change any of these in `lib/` and its test together.
   Each API writes one line per request with its `requestId` (method, route, status, time taken; owner,
   2026-12-17), so a trace shows the API's line beside the consumers' and jobs'.
 - **`auth-post-confirmation` (identity stack):** adds `Coach` or `Client` by the app client a new account
-  confirmed through, never by anything the person typed (ADR-023 d10). The pool names it by the ARN its
+  confirmed through, never by anything the person typed. The pool names it by the ARN its
   fixed name gives, so the function can hold both clients' IDs without a dependency loop. One permission,
   `cognito-idp:AdminAddUserToGroup` on this pool; only Cognito, for this pool, may invoke it. 2,048 MB and
   5 seconds, Cognito's own wait, with its call held to 3.5 seconds. Cognito confirms first, so a failure
@@ -358,7 +357,7 @@ Change any of these in `lib/` and its test together.
 - **No CORS on the API**: the sites call it on their own host through CloudFront.
 - **Region `us-east-1`.** The cost model and the gate tests already assume it, and CloudFront's
   certificates must be there.
-- **Cognito's Lite plan.** Threat protection (the Plus plan) is replaced by ADR-019's WAF rate rules.
+- **Cognito's Lite plan.** Threat protection (the Plus plan) is replaced by the WAF's rate rules.
 - **Dev's verification codes are sent by Cognito's own sender**, not SES. Dev's SES stays in the
   sandbox, which can only send to verified addresses. Production's sender waits on its email domain.
 - **MFA is optional, by authenticator app only** (no text messages).
@@ -374,25 +373,25 @@ Change any of these in `lib/` and its test together.
   environment. Both enforce it. Dev sent it as `Content-Security-Policy-Report-Only` until every page had been
   clicked through with nothing reported (the sign-in screens on 2026-11-20, every signed-in page on 2026-12-03,
   G-49); `report-only` stays available for proving a policy change in dev first.
-- **The access-log archive moves to Deep Archive after 30 days**, to match ADR-017's archive.
-  ADR-012 doesn't give a day.
+- **The access-log archive moves to Deep Archive after 30 days**, to match the data archive
+  (ADR-MASTER §20). The personal-data access-logging decisions don't give a day.
 - **The WAF matches Cognito's sign-up and sign-in calls by their `X-Amz-Target` header**
   (`SignUp`, `InitiateAuth`, `RespondToAuthChallenge`). Prove it in the block-mode rehearsal.
 - **The dev deploy role trusts the GitHub environment `dev`** (`repo:jessicamvega6@167584982/bladebook@1315357281:environment:dev`:
   the repository uses GitHub's immutable subjects, which carry the owner's and repository's ID numbers).
-  Production's trusts `production` (ADR-032). The role can only assume CDK's deploy and file-publishing roles,
+  Production's trusts `production`. The role can only assume CDK's deploy and file-publishing roles,
   and carries the data denies too (I13).
 
 ## Still open
 
 - **The `/health` rate limit** (ADR-MASTER §21). The WAF has the other six rules.
-- **The API behind CloudFront** (I1, 2026-11-17; ADR-019): 17b adds the CloudFront Function that
+- **The API behind CloudFront** (I1, 2026-11-17): 17b adds the CloudFront Function that
   passes the visitor's address in a BladeBook header, the API's rate rules counting by it, the
   secret origin header that locks the API to CloudFront, and the US-only rule on both
   distributions: a CloudFront Function answering visitors outside the US with a plain-language
   page (JSON on `/api/*`), not the built-in geographic restriction, whose 403 page would replace
   the API's own 403s. No country rule on Cognito's firewall for now.
-- **CloudTrail data events.** Dev's trail writes to production's data-loading stack (ADR-027 d4),
+- **CloudTrail data events.** Dev's trail writes to production's data-loading stack,
   so it is built with production.
 - **The archive's expiry** (legal review; at least 210 days) and **the reports bucket's lifecycle**.
 - **Production's email domain** and its account ID. Once the account exists, ask for its CloudFront

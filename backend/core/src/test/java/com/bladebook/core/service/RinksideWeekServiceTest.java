@@ -37,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The rinkside Week tab (Batch 23, G-28; ADR-MASTER section 10 "From the rinkside page"; ADR-009 d5a): the lessons
+ * The rinkside Week tab (Batch 23, G-28; ADR-MASTER section 10 "From the rinkside page"): the lessons
  * left this week that can still be cancelled, the open times *Cancel rest of week* would hold, and the tab's three
  * cancels: one lesson, a whole day, or the rest of the week (owner, 2026-11-16).
  */
@@ -88,10 +88,10 @@ class RinksideWeekServiceTest {
 
         park = FamilyTestSupport.newFamily();
         t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
-                FamilyTestSupport.kid("Ava Park", DANA_CODE), FamilyTestSupport.kid("Jack Park", DANA_CODE)));
+                FamilyTestSupport.skater("Ava Park", DANA_CODE), FamilyTestSupport.skater("Jack Park", DANA_CODE)));
         rossi = FamilyTestSupport.newFamily();
         t.registration.register(rossi, "gina@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
-                FamilyTestSupport.kid("Mia Rossi", DANA_CODE)));
+                FamilyTestSupport.skater("Mia Rossi", DANA_CODE)));
         t.studentRepo.list(dana).forEach(student -> t.links.approved(t.studentRepo.approve(dana, student.studentId())));
         ava = id(park, "Ava Park");
         jack = id(park, "Jack Park");

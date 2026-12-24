@@ -60,7 +60,7 @@ public class NotificationConfig {
         return new NotificationService(repo, mailer, new NotificationService.Links(coachSite, familySite), clock);
     }
 
-    /** The unpaid threshold is a setting (ADR-MASTER section 12: Parameter Store on AWS). Blank: the Monday email sends nothing. */
+    /** The unpaid threshold is a setting (ADR-MASTER section 12: from the deploy's config on AWS). Blank: the Monday email sends nothing. */
     @Bean
     ScheduledJobs scheduledJobs(NotifyRepository repo, NotificationService notifications, ScheduleChangeService schedules, Mailer mailer,
                                 @Value("${bladebook.unpaid-reminder.threshold-days:}") String threshold) {

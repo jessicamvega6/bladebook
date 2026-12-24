@@ -11,7 +11,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** ADR-016 d7 (amended 2026-10-12): one switch per payment type. */
+/** One switch per payment type. */
 class PaymentTypesTest {
 
     @Test

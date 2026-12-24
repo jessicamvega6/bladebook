@@ -1,5 +1,5 @@
 /**
- * "Saved for use without signal" (G-32, Batch 25; ADR-014 amendment of 2026-10-13; C_Rinkside Offline.md, "The offline
+ * "Saved for use without signal" (G-32, Batch 25; C_Rinkside Offline.md, "The offline
  * copy was cleared"). Safari may clear the page's stored data after a week without a visit, the sign-in with it. Opened
  * again with signal, the service worker saves the copy anew; Today then says so, once. A first visit looks the same to
  * the page, and the words are true for both (design, 2026-11-23), so the page never tells the two apart.

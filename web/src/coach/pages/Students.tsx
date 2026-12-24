@@ -84,7 +84,7 @@ function Roster({ data }: { data: StudentsDto }) {
 }
 
 function Pending({ data, profile, busy, onApprove, onDecline }: {
-  data: StudentsDto; profile: Profile; busy: boolean; onApprove: (kids: StudentDto[]) => void;
+  data: StudentsDto; profile: Profile; busy: boolean; onApprove: (skaters: StudentDto[]) => void;
   onDecline: (student: StudentDto) => void;
 }) {
   return (
@@ -93,19 +93,19 @@ function Pending({ data, profile, busy, onApprove, onDecline }: {
         A family waiting here sees only their own account: no schedule, no open times, no contact details. Your coach code can be passed around, so approving is how you check you know them.
       </Banner>
       {data.pending.length ? (
-        <div className="stack">{families(data.pending).map((kids) => {
-          const first = kids[0]!;
+        <div className="stack">{families(data.pending).map((skaters) => {
+          const first = skaters[0]!;
           return (
             <Card key={first.familyId} flush title={first.clientName}
-              sub={first.relationship === 'SELF' ? 'Signing up for themselves' : `Guardian · ${plural(kids.length, 'skater')}`}
-              action={kids.length > 1 ? <Button variant="secondary" sm icon="check" disabled={busy} onClick={() => onApprove(kids)}>Approve all</Button> : undefined}>
+              sub={first.relationship === 'SELF' ? 'Signing up for themselves' : `Guardian · ${plural(skaters.length, 'skater')}`}
+              action={skaters.length > 1 ? <Button variant="secondary" sm icon="check" disabled={busy} onClick={() => onApprove(skaters)}>Approve all</Button> : undefined}>
               <div className="stu-family"><Contact s={first} /><span className="muted-sm">Signed up {shortDate(first.signedUpAt)}</span></div>
-              {kids.map((kid) => (
-                <Row key={kid.studentId} lead={<Avatar name={kid.studentName} size="sm" />} title={kid.studentName}
-                  sub={<>{kid.isMinor ? 'Minor' : 'Adult · booking for themselves'} · {orgName(kid.skatingOrg)} <span className="mono">{kid.registrationNumber}</span></>}
+              {skaters.map((skater) => (
+                <Row key={skater.studentId} lead={<Avatar name={skater.studentName} size="sm" />} title={skater.studentName}
+                  sub={<>{skater.isMinor ? 'Minor' : 'Adult · booking for themselves'} · {orgName(skater.skatingOrg)} <span className="mono">{skater.registrationNumber}</span></>}
                   side={<>
-                    <Button variant="ghost" sm disabled={busy} onClick={() => onDecline(kid)}>Decline</Button>
-                    <Button sm icon="check" disabled={busy} onClick={() => onApprove([kid])}>Approve</Button>
+                    <Button variant="ghost" sm disabled={busy} onClick={() => onDecline(skater)}>Decline</Button>
+                    <Button sm icon="check" disabled={busy} onClick={() => onApprove([skater])}>Approve</Button>
                   </>} />
               ))}
             </Card>
@@ -142,8 +142,8 @@ export function Students({ api, profile, data, tab, onChange, onError }: {
       setBusy(false);
     }
   };
-  const approve = (kids: StudentDto[]) => run(() => api.approve(kids.map((kid) => kid.studentId)),
-    `${joinNames(kids.map((kid) => kid.studentName))} approved. ${kids[0]!.clientName} can now book.`);
+  const approve = (skaters: StudentDto[]) => run(() => api.approve(skaters.map((skater) => skater.studentId)),
+    `${joinNames(skaters.map((skater) => skater.studentName))} approved. ${skaters[0]!.clientName} can now book.`);
   const decline = (student: StudentDto) => {
     setDeclining(null);
     void run(() => api.decline(student.studentId),

@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
 /**
- * The rules of a shared lesson that need no database (ADR-MASTER section 8; ADR-031; ADR-033).
+ * The rules of a shared lesson that need no database (ADR-MASTER section 8).
  *
  * <p>On a lesson time, {@code seatsTaken} counts every place held, an invited one included, and {@code shareCount}
  * counts the skaters splitting the price: an {@code INVITED} seat doesn't count, a late leaver still does, and an in-time

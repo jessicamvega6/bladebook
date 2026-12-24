@@ -13,7 +13,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The financial page (ADR-MASTER section 12 "Financial page"; ADR-030; FeatureDecriptions/Coach Financial Page.md). */
+/** The financial page (ADR-MASTER section 12 "Financial page"; FeatureDecriptions/Coach Financial Page.md). */
 class FinancialSummaryTest {
 
     private static final ZoneId CHICAGO = ZoneId.of("America/Chicago");
@@ -181,7 +181,7 @@ class FinancialSummaryTest {
 
     @Test
     void anUndoOfAClosedYearsPaymentLowersTheMonthItWasUndoneFlaggedAsForAnEarlierYear() {
-        // ADR-030 amendment of 2026-11-16: a correction to a closed year's lesson counts in the year it's made.
+        // A correction to a closed year's lesson counts in the year it's made.
         FinancialSummary.Summary summary = FinancialSummary.of(2026, List.of(
                 paid("2026-03-02", 5000, "2026-03-02T15:00:00Z"),
                 paid("2025-12-15", 3000, "2026-03-05T15:00:00Z")),          // a late payment in March

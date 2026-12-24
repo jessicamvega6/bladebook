@@ -3,7 +3,7 @@ package com.bladebook.core.domain;
 import java.util.List;
 
 /**
- * A skater's share of a lesson's price (ADR-031 decision 7). The total is on the lesson time and only there;
+ * A skater's share of a lesson's price. The total is on the lesson time and only there;
  * each share is worked out wherever it's shown, never copied onto a seat.
  */
 public final class PriceShare {

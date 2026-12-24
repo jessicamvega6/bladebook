@@ -1,5 +1,5 @@
 /**
- * A skater's registration number, checked for shape only (ADR-029 decision 4, amended 2026-11-06). The same
+ * A skater's registration number, checked for shape only. The same
  * rules as backend/core RegistrationNumbers; both pass registration-number-cases.json. The server also
  * applies USA Hockey's season check digit, a setting the browser doesn't know.
  */

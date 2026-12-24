@@ -32,7 +32,7 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
         </dependency>
-        <!-- On AWS: the secret header that proves a request came through CloudFront (ADR-019, I1). -->
+        <!-- On AWS: the secret header that proves a request came through CloudFront (I1). -->
         <dependency>
             <groupId>software.amazon.awssdk</groupId>
             <artifactId>secretsmanager</artifactId>
@@ -52,7 +52,7 @@
             <artifactId>spring-boot-starter-webmvc-test</artifactId>
             <scope>test</scope>
         </dependency>
-        <!-- Test scope only: writes docs/api/api-client.openapi.yaml; never in the Lambda package (ADR-013, CI checks). -->
+        <!-- Test scope only: writes docs/api/api-client.openapi.yaml; never in the Lambda package (CI checks). -->
         <dependency>
             <groupId>org.springdoc</groupId>
             <artifactId>springdoc-openapi-starter-webmvc-api</artifactId>

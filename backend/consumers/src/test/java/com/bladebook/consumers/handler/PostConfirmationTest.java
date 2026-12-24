@@ -17,7 +17,7 @@ import java.util.logging.Logger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** {@code auth-post-confirmation} (ADR-023 d10): the group comes only from the app client in Cognito's event. */
+/** {@code auth-post-confirmation}: the group comes only from the app client in Cognito's event. */
 class PostConfirmationTest {
 
     private final List<String> added = new ArrayList<>();
