@@ -8,9 +8,11 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { AuthFailure, coachAuth } from '../../shared/auth';
 import { passwordOk, PasswordRules } from '../../shared/components/auth';
 import { Badge, Banner, Button, Card, Dialog, Field, Help, Icon, PhoneField, Select, TextArea, Toggle } from '../../shared/components/harbor';
+import { todayIn } from '../../shared/logic/schedule';
 import { TIMEZONES } from '../../shared/logic/timezones';
 import type { CoachApi, EmailRow, PaymentType, PaymentTypeName, Profile } from '../api';
 import { CodeCard, CodePendingBanner } from '../components/CodeCard';
+import { LATE_NIGHTLY, LatePaymentFields, lateBody, lateErrors, lateForm, type LateForm } from '../components/LatePaymentFields';
 import { TwoStepRow } from '../components/TwoStep';
 import { linkExpired, linkTime } from '../components/linkTime';
 import { allTypes, PaymentTypeRows, PAY_TYPES } from '../components/PaymentTypeRows';
@@ -278,6 +280,7 @@ export function ProfileBusinessEmail({ api, profile, onChange, onLogOut }: PageP
 export function ProfilePayments({ api, profile, onChange, onLogOut }: PageProps) {
   const [instructions, setInstructions] = useState(profile.paymentInstructions ?? '');
   const [types, setTypes] = useState<PaymentType[]>(allTypes(profile.paymentTypes));
+  const [late, setLate] = useState<LateForm>(lateForm(profile.latePayments));
   // A handle saved while its type is off is "kept": switching it back on asks the coach to check it.
   const kept = new Set<PaymentTypeName>(allTypes(profile.paymentTypes)
     .filter((stored) => !stored.on && stored.handle).map((stored) => stored.type));
@@ -288,14 +291,21 @@ export function ProfilePayments({ api, profile, onChange, onLogOut }: PageProps)
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
-    setBusy(true);
     setErrors({});
     setError('');
     setSaved(false);
+    const lateProblems = lateErrors(late);
+    if (Object.keys(lateProblems).length) {
+      setErrors(lateProblems);
+      setError('Nothing saved. Check the late-payment settings.');
+      return;
+    }
+    setBusy(true);
     try {
-      const updated = await api.savePayments({ paymentInstructions: instructions, paymentTypes: types });
+      const updated = await api.savePayments({ paymentInstructions: instructions, paymentTypes: types, latePayments: lateBody(late) });
       onChange(updated);
       setTypes(allTypes(updated.paymentTypes));
+      setLate(lateForm(updated.latePayments));
       setSaved(true);
     } catch (err) {
       const problems = fieldErrors(err);
@@ -325,6 +335,10 @@ export function ProfilePayments({ api, profile, onChange, onLogOut }: PageProps)
             <PaymentTypeRows value={types} onChange={setTypes} kept={kept} errors={payErrors(errors)} />
             <div className="hint">Each type you switch on is shown to approved families and in payment reminders. Switch one off any time; lessons you’ve already marked keep how they were paid.</div>
           </div>
+        </Card>
+        <Card title="Late payments" sub="A fee for lessons left unpaid, and pausing new bookings until they’re paid. Families are told before either applies.">
+          <LatePaymentFields value={late} onChange={setLate} errors={errors} coach={profile.firstName} currency={profile.currency} today={todayIn(profile.coachTimezone)} />
+          <div className="card__note"><Icon name="clock" size={14} /> {LATE_NIGHTLY}</div>
         </Card>
         <Card title="How families paid" sub="Only you see this.">
           <div className="mp-chips">{chips.map((chip) => <span key={chip} className="badge badge--neutral">{chip}</span>)}</div>

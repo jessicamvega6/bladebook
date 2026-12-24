@@ -257,6 +257,24 @@ paths:
           description: OK
       tags:
       - payment-controller
+  /api/coach/payments/waive-fee:
+    post:
+      operationId: payment_waiveFee
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SeatBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RowDto"
+          description: OK
+      tags:
+      - payment-controller
   /api/coach/profile:
     get:
       operationId: profile_profile
@@ -1051,6 +1069,32 @@ components:
         noticeHours:
           type: integer
           format: int64
+    LateFeeDto:
+      type: object
+      properties:
+        minor:
+          type: integer
+          format: int32
+        waived:
+          type: boolean
+    LatePaymentsDto:
+      type: object
+      properties:
+        blockAcknowledged:
+          type: boolean
+        blockDays:
+          type: integer
+          format: int32
+        blockOn:
+          type: boolean
+        feeDays:
+          type: integer
+          format: int32
+        feeMinor:
+          type: integer
+          format: int32
+        feeOn:
+          type: boolean
     LessonDto:
       type: object
       properties:
@@ -1085,6 +1129,11 @@ components:
         earlierLessons:
           type: integer
           format: int32
+        feeGross:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
         gross:
           type: object
           additionalProperties:
@@ -1166,6 +1215,8 @@ components:
     PaymentsRequest:
       type: object
       properties:
+        latePayments:
+          $ref: "#/components/schemas/LatePaymentsDto"
         paymentInstructions:
           type: string
         paymentTypes:
@@ -1221,6 +1272,8 @@ components:
           type: string
         lastName:
           type: string
+        latePayments:
+          $ref: "#/components/schemas/LatePaymentsDto"
         loginEmail:
           type: string
         paymentInstructions:
@@ -1271,6 +1324,8 @@ components:
           type: string
         lateCancel:
           $ref: "#/components/schemas/LateCancelDto"
+        lateFee:
+          $ref: "#/components/schemas/LateFeeDto"
         paidAt:
           type: string
         paidVia:
@@ -1335,6 +1390,9 @@ components:
     Seen:
       type: object
       properties:
+        lateFeeMinor:
+          type: integer
+          format: int32
         paidAt:
           type: string
         paidVia:
@@ -1354,6 +1412,8 @@ components:
           type: string
         lastName:
           type: string
+        latePayments:
+          $ref: "#/components/schemas/LatePaymentsDto"
         paymentInstructions:
           type: string
         paymentTypes:
@@ -1687,6 +1747,11 @@ components:
         earlierLessons:
           type: integer
           format: int32
+        feeGross:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
         gross:
           type: object
           additionalProperties:

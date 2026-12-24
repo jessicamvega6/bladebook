@@ -25,9 +25,7 @@ Edit `templates.mjs`, then rebuild. Don't edit `ses/` or `static/` by hand.
 
 An email marked `designOnly: true` is drawn in the gallery (labelled *Design only, not deployed*) but never
 written to `ses/`, so `infra/lib/email.ts` doesn't deploy it. Use it for the next version of an email whose data the
-backend doesn't send yet. Batch 38 has three: `payment-reminder-batch38` and `payment-reminder-batch38-no-block`, that reminder
-with the late-payment fee warned in advance (`lateWarning`, `feeOn`, `blockOn`, `lateFee`, `lateDate`), and
-`coach-unpaid-weekly-batch38`, the weekly list with each fee split out (`feeSplit`). Since Batch 36, `coach-unpaid-weekly` itself has no total (owner,
+backend doesn't send yet. None is waiting now. Since Batch 36, `coach-unpaid-weekly` has no total (owner,
 2026-12-21): late cancellations count in the *Unpaid* figure on Payments and Today but aren't listed here.
 
 ## The emails

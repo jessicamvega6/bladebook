@@ -1,5 +1,6 @@
 package com.bladebook.api.coach.controller;
 
+import com.bladebook.core.service.LatePaymentJob;
 import com.bladebook.api.coach.config.LocalJobs;
 import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.service.ClosedYearJob;
@@ -19,7 +20,7 @@ import java.util.List;
 /**
  * <b>Local profile only.</b> Listed shortcuts:
  * <ul>
- *   <li>{@code POST /api/coach/local/jobs/{day-reminder,unpaid-reminder,lesson-roller}?date=} runs a scheduled job for a
+ *   <li>{@code POST /api/coach/local/jobs/{day-reminder,unpaid-reminder,lesson-roller,late-payment}?date=} runs a scheduled job for a
  *       date, as the Scheduler would (SC-22); {@code /jobs/year-close?date=} saves closed years' figures (SC-27);</li>
  *   <li>{@code GET /api/coach/local/outbox} lists the emails this API would have sent (SC-21).</li>
  * </ul>
@@ -47,6 +48,12 @@ public class LocalController {
     @PostMapping("/jobs/unpaid-reminder")
     public ScheduledJobs.Unpaid unpaidReminder(@RequestParam(required = false) String date) {
         return jobs.unpaid(date(date));
+    }
+
+    /** {@code sched-late-payment} (Batch 38): the 2 AM run on {@code date}. */
+    @PostMapping("/jobs/late-payment")
+    public LatePaymentJob.Result latePayment(@RequestParam(required = false) String date) {
+        return jobs.latePayment(date(date));
     }
 
     @PostMapping("/jobs/lesson-roller")

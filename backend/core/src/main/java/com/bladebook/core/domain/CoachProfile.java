@@ -40,6 +40,7 @@ public final class CoachProfile {
     private final CoachCode coachCode;
     private final String paymentInstructions;
     private final PaymentTypes payments;
+    private final LatePaymentSettings latePayments;
     private final boolean displayPhoneToClients;
     private final boolean displayEmailToClients;
     private final boolean smsCancellationAlerts;
@@ -63,6 +64,7 @@ public final class CoachProfile {
         this.coachCode = Objects.requireNonNull(builder.coachCode, "coachCode");
         this.paymentInstructions = builder.paymentInstructions;
         this.payments = Objects.requireNonNull(builder.payments, "payments");
+        this.latePayments = Objects.requireNonNull(builder.latePayments, "latePayments");
         this.displayPhoneToClients = builder.displayPhoneToClients;
         this.displayEmailToClients = builder.displayEmailToClients;
         this.smsCancellationAlerts = builder.smsCancellationAlerts;
@@ -89,6 +91,7 @@ public final class CoachProfile {
         builder.coachCode = coachCode;
         builder.paymentInstructions = paymentInstructions;
         builder.payments = payments;
+        builder.latePayments = latePayments;
         builder.displayPhoneToClients = displayPhoneToClients;
         builder.displayEmailToClients = displayEmailToClients;
         builder.smsCancellationAlerts = smsCancellationAlerts;
@@ -131,6 +134,7 @@ public final class CoachProfile {
     public CoachCode coachCode() { return coachCode; }
     public String paymentInstructions() { return paymentInstructions; }
     public PaymentTypes payments() { return payments; }
+    public LatePaymentSettings latePayments() { return latePayments; }
     public boolean displayPhoneToClients() { return displayPhoneToClients; }
     public boolean displayEmailToClients() { return displayEmailToClients; }
     public boolean smsCancellationAlerts() { return smsCancellationAlerts; }
@@ -155,7 +159,7 @@ public final class CoachProfile {
                 && coachTimezone.equals(that.coachTimezone) && currency == that.currency
                 && coachCode.equals(that.coachCode)
                 && Objects.equals(paymentInstructions, that.paymentInstructions)
-                && payments.equals(that.payments);
+                && payments.equals(that.payments) && latePayments.equals(that.latePayments);
     }
 
     @Override
@@ -185,6 +189,7 @@ public final class CoachProfile {
         private CoachCode coachCode;
         private String paymentInstructions;
         private PaymentTypes payments = PaymentTypes.none();
+        private LatePaymentSettings latePayments = LatePaymentSettings.OFF;
         private boolean displayPhoneToClients;
         private boolean displayEmailToClients;
         private boolean smsCancellationAlerts;
@@ -218,6 +223,7 @@ public final class CoachProfile {
         public Builder coachCode(CoachCode value) { coachCode = value; return this; }
         public Builder paymentInstructions(String value) { paymentInstructions = value; return this; }
         public Builder payments(PaymentTypes value) { payments = value; return this; }
+        public Builder latePayments(LatePaymentSettings value) { latePayments = value; return this; }
         public Builder displayPhoneToClients(boolean value) { displayPhoneToClients = value; return this; }
         public Builder displayEmailToClients(boolean value) { displayEmailToClients = value; return this; }
         public Builder smsCancellationAlerts(boolean value) { smsCancellationAlerts = value; return this; }

@@ -143,11 +143,11 @@ class FinancialSummaryTest {
         String[] lines = csv.split("\r\n");
         assertThat(lines).hasSize(14);
         assertThat(lines[0]).isEqualTo("Month,Paid lessons,Gross received (USD),Paid in 2025 for 2024 lessons (USD),"
-                + "Taken off in 2025 for 2024 lessons marked unpaid (USD),Late cancellations paid (USD)");
-        assertThat(lines[1]).isEqualTo("January 2025,0,0.00,0.00,0.00,0.00");
-        assertThat(lines[2]).isEqualTo("February 2025,2,75.01,0.00,0.00,0.00");
-        assertThat(lines[12]).isEqualTo("December 2025,0,0.00,0.00,0.00,0.00");
-        assertThat(lines[13]).isEqualTo("2025 total,2,75.01,0.00,0.00,0.00");
+                + "Taken off in 2025 for 2024 lessons marked unpaid (USD),Late cancellations paid (USD),Late Payment fee (USD)");
+        assertThat(lines[1]).isEqualTo("January 2025,0,0.00,0.00,0.00,0.00,0.00");
+        assertThat(lines[2]).isEqualTo("February 2025,2,75.01,0.00,0.00,0.00,0.00");
+        assertThat(lines[12]).isEqualTo("December 2025,0,0.00,0.00,0.00,0.00,0.00");
+        assertThat(lines[13]).isEqualTo("2025 total,2,75.01,0.00,0.00,0.00,0.00");
         assertThat(csv).endsWith("\r\n");
     }
 
@@ -157,8 +157,8 @@ class FinancialSummaryTest {
                 paid("2025-12-15", 3000, "2026-01-05T15:00:00Z"),
                 paid("2026-01-12", 5000, "2026-01-12T15:00:00Z")), CHICAGO, TODAY);
         String[] lines = FinancialSummary.csv(summary, "USD").split("\r\n");
-        assertThat(lines[1]).isEqualTo("January 2026,2,80.00,30.00,0.00,0.00");
-        assertThat(lines[12]).isEqualTo("2026 to date,2,80.00,30.00,0.00,0.00");
+        assertThat(lines[1]).isEqualTo("January 2026,2,80.00,30.00,0.00,0.00,0.00");
+        assertThat(lines[12]).isEqualTo("2026 to date,2,80.00,30.00,0.00,0.00,0.00");
     }
 
     @Test
@@ -167,9 +167,9 @@ class FinancialSummaryTest {
         String[] lines = FinancialSummary.csv(summary, "CAD").split("\r\n");
         assertThat(lines).hasSize(13);
         assertThat(lines[0]).isEqualTo("Month,Paid lessons,Gross received (CAD),Paid in 2026 for 2025 lessons (CAD),"
-                + "Taken off in 2026 for 2025 lessons marked unpaid (CAD),Late cancellations paid (CAD)");
-        assertThat(lines[11]).isEqualTo("November 2026 (to Nov 13),0,0.00,0.00,0.00,0.00");
-        assertThat(lines[12]).isEqualTo("2026 to date,0,0.00,0.00,0.00,0.00");
+                + "Taken off in 2026 for 2025 lessons marked unpaid (CAD),Late cancellations paid (CAD),Late Payment fee (CAD)");
+        assertThat(lines[11]).isEqualTo("November 2026 (to Nov 13),0,0.00,0.00,0.00,0.00,0.00");
+        assertThat(lines[12]).isEqualTo("2026 to date,0,0.00,0.00,0.00,0.00,0.00");
         assertThat(FinancialSummary.fileName(2026)).isEqualTo("bladebook-summary-2026.csv");
     }
 
@@ -202,8 +202,8 @@ class FinancialSummaryTest {
         assertThat(summary.undoneGross()).containsExactly(Map.entry("USD", 4000L));
         String[] lines = FinancialSummary.csv(summary, "USD").split("\r\n");
         // Owner, 2026-11-16: late payments and undone amounts in columns of their own, both positive.
-        assertThat(lines[3]).isEqualTo("March 2026,1,40.00,30.00,40.00,0.00");
-        assertThat(lines[12]).isEqualTo("2026 to date,1,40.00,30.00,40.00,0.00");
+        assertThat(lines[3]).isEqualTo("March 2026,1,40.00,30.00,40.00,0.00,0.00");
+        assertThat(lines[12]).isEqualTo("2026 to date,1,40.00,30.00,40.00,0.00,0.00");
     }
 
     @Test
@@ -226,8 +226,8 @@ class FinancialSummaryTest {
         assertThat(summary.months().get(3).paidLessons()).isZero();
         assertThat(summary.paidLessons()).isEqualTo(2);                            // 0 + 2 + 0, not 3 - 3
         String[] lines = FinancialSummary.csv(summary, "USD").split("\r\n");
-        assertThat(lines[2]).isEqualTo("February 2026,0,-100.00,0.00,100.00,0.00");
-        assertThat(lines[12]).isEqualTo("2026 to date,2,0.00,0.00,150.00,0.00");
+        assertThat(lines[2]).isEqualTo("February 2026,0,-100.00,0.00,100.00,0.00,0.00");
+        assertThat(lines[12]).isEqualTo("2026 to date,2,0.00,0.00,150.00,0.00,0.00");
     }
 
     @Test
@@ -242,8 +242,8 @@ class FinancialSummaryTest {
         FinancialSummary.Summary saved = FinancialSummary.saved(2025, months, TODAY);
         assertThat(saved.months().get(1).paidLessons()).isZero();
         assertThat(saved.paidLessons()).isEqualTo(1);
-        assertThat(FinancialSummary.csv(saved, "USD")).contains("February 2025,0,-50.00,0.00,50.00,0.00\r\n")
-                .endsWith("2025 total,1,0.00,0.00,50.00,0.00\r\n");
+        assertThat(FinancialSummary.csv(saved, "USD")).contains("February 2025,0,-50.00,0.00,50.00,0.00,0.00\r\n")
+                .endsWith("2025 total,1,0.00,0.00,50.00,0.00,0.00\r\n");
     }
 
     @Test
@@ -345,7 +345,7 @@ class FinancialSummaryTest {
                 paid("2026-10-05", 5000, "2026-10-05T15:00:00Z"),
                 latePaid("2026-10-09", 2500, "2026-10-20T15:00:00Z")), CHICAGO, TODAY);
         String[] lines = FinancialSummary.csv(summary, "USD").split("\r\n");
-        assertThat(lines[10]).isEqualTo("October 2026,1,75.00,0.00,0.00,25.00");
-        assertThat(lines[12]).isEqualTo("2026 to date,1,75.00,0.00,0.00,25.00");
+        assertThat(lines[10]).isEqualTo("October 2026,1,75.00,0.00,0.00,25.00,0.00");
+        assertThat(lines[12]).isEqualTo("2026 to date,1,75.00,0.00,0.00,25.00,0.00");
     }
 }

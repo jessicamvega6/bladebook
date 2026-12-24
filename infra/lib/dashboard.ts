@@ -62,6 +62,7 @@ export class MorningDashboard extends Construct {
         fnMetric(roller, 'LessonRollerCompleted', Duration.days(1)),
         fnMetric(roller, 'YearCloseCompleted', Duration.days(1)),
         fnMetric(drift, 'DriftCheckCompleted', Duration.days(1)),
+        fnMetric(job('sched-late-payment'), 'LatePaymentCompleted', Duration.days(1)),
       ] }),
       new cloudwatch.GraphWidget({ title: 'Drift check: re-prices outstanding', width: 12,
         left: [fnMetric(drift, 'DriftOutstandingReprices', Duration.days(1))] }),

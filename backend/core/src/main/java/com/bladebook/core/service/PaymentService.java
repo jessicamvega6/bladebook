@@ -1,5 +1,6 @@
 package com.bladebook.core.service;
 
+import com.bladebook.core.domain.LateFee;
 import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.CoachRepository;
@@ -43,7 +44,8 @@ import java.util.OptionalInt;
 public final class PaymentService {
 
     /**
-     * One skater's lesson. {@code amountMinor}: the skater's share of the lesson time's price. {@code paidAt} only when
+     * One skater's lesson. {@code amountMinor}: what the lesson owes, or was settled at: the skater's share of the lesson time's
+     * price, plus {@code fee}, its late-payment fee (null if none), unless that was waived alone. {@code paidAt} only when
      * paid. {@code closedYear}: on a paid lesson whose payment counted in a year that has closed, that year, so the page
      * can warn before an undo (owner, 2026-11-16); otherwise null. {@code viewOnly}: dated before January 1 of last year in
      * the coach's time zone, so it can't be marked paid, have how they paid changed or be undone; an unpaid one can still
@@ -54,7 +56,7 @@ public final class PaymentService {
     public record Row(LocalDate date, LocalTime startTime, int durationMinutes, String studentId, String fullName, String familyName,
                       ClientRelationship relationship, Attendance.Shown attendance, int amountMinor, String currency,
                       Payment.Status status, Payment.Via paidVia, String paidViaOther, List<String> sharedWith, Instant paidAt, Integer closedYear,
-                      boolean viewOnly, LateCancel lateCancel, PaymentReport report) {
+                      boolean viewOnly, LateCancel lateCancel, PaymentReport report, LateFee fee) {
     }
 
     /**
@@ -79,17 +81,29 @@ public final class PaymentService {
     }
 
     /**
-     * What the coach's page showed for the lesson: its status, and on a paid one when it was marked paid and how. A
+     * What the coach's page showed for the lesson: its status, and on a paid one when it was marked paid and how. {@code lateFeeMinor}:
+     * the late-payment fee shown in its amount, 0 if none, so a coach never settles an amount they weren't shown. A
      * write is made only while the lesson is still as shown, so a stale window can't overwrite, or undo, a newer payment.
      */
-    public record Seen(Payment.Status status, Instant paidAt, Payment.Via paidVia) {
+    public record Seen(Payment.Status status, Instant paidAt, Payment.Via paidVia, int lateFeeMinor) {
+
+        /** For tests: a lesson with no late-payment fee. */
+        Seen(Payment.Status status, Instant paidAt, Payment.Via paidVia) {
+            this(status, paidAt, paidVia, 0);
+        }
 
         boolean matches(PaidSeat s) {
-            return status == s.status() && java.util.Objects.equals(paidAt, s.paidAt()) && paidVia == s.paidVia();
+            return matches(s.status(), s.paidAt(), s.paidVia(), s.fee());
+        }
+
+        boolean matches(Payment.Status nowStatus, Instant nowPaidAt, Payment.Via nowVia, LateFee fee) {
+            return status == nowStatus && java.util.Objects.equals(paidAt, nowPaidAt) && paidVia == nowVia
+                    && lateFeeMinor == LateFee.counted(fee);
         }
     }
 
     static final String CHANGED = "This lesson changed in another window. Reload the page and try again.";
+    static final String NO_FEE = "There’s no late-payment fee to waive on this lesson.";
     static final String NOT_YET = "That lesson hasn’t happened yet.";
     static final int MAX_DAYS = 366;
 
@@ -187,7 +201,7 @@ public final class PaymentService {
         Payment.checkChangeable(date, LocalDate.ofInstant(clock.instant(), ZoneId.of(coach.coachTimezone())));
         Payment.Via via = Payment.via(paidVia, coach.payments(), s.paidVia());
         String other = Payment.other(paidViaOther, via);
-        if (!payments.markPaid(ctx, s.seat().key(), s.status(), s.paidAt(), s.paidVia(), via, other, clock.instant())) {
+        if (!payments.markPaid(ctx, s.seat().key(), s.status(), s.paidAt(), s.paidVia(), via, other, clock.instant(), s.fee())) {
             throw DomainException.conflict(CHANGED);
         }
         return reread(ctx, date, start, studentId);
@@ -211,7 +225,7 @@ public final class PaymentService {
     private Row waiveRow(AccessContext ctx, LocalDate date, LocalTime start, String studentId, Seen seen) {
         PaidSeat s = happened(ctx, date, start, studentId, seen);
         Payment.checkWaive(s.status());
-        if (!payments.waive(ctx, s.seat().key(), clock.instant())) {
+        if (!payments.waive(ctx, s.seat().key(), clock.instant(), s.fee())) {
             throw DomainException.conflict(CHANGED);
         }
         return reread(ctx, date, start, studentId);
@@ -258,6 +272,34 @@ public final class PaymentService {
         return reread(ctx, date, start, studentId);
     }
 
+    /**
+     * Waives the late-payment fee alone (Late-Payment Fee.md, decision 28): the lesson stays unpaid at its own price. It can't
+     * be undone, and the fee is never added again; the website always asks first.
+     */
+    public Row waiveFee(AccessContext ctx, LocalDate date, LocalTime start, String studentId, Seen seen) {
+        PaidSeat s = happened(ctx, date, start, studentId, seen);
+        waiveFee(ctx, s.seat().key(), date, s.status(), s.fee());
+        return logged(ctx, "payments-waivefee", reread(ctx, date, start, studentId));
+    }
+
+    /** Waives the late-payment fee alone on a family's late cancellation, as {@link #waiveFee} does a lesson's. */
+    public Row waiveLateFee(AccessContext ctx, String key, Seen seen) {
+        OwedLine owed = owedAsSeen(ctx, key, seen);
+        waiveFee(ctx, key, owed.line().lessonDate(), owed.status(), owed.fee());
+        return logged(ctx, "payments-waivefee", rereadLine(ctx, key));
+    }
+
+    private void waiveFee(AccessContext ctx, String key, LocalDate date, Payment.Status status, LateFee fee) {
+        Payment.checkWaive(status);
+        Payment.checkChangeable(date, LocalDate.ofInstant(clock.instant(), ZoneId.of(coach(ctx).coachTimezone())));
+        if (fee == null || fee.waived()) {
+            throw DomainException.conflict(NO_FEE);
+        }
+        if (!payments.waiveFee(ctx, key, fee, clock.instant())) {
+            throw DomainException.conflict(CHANGED);
+        }
+    }
+
     // ---------------------------------------------------------------------- late cancellations (Batch 36)
 
     /**
@@ -271,7 +313,7 @@ public final class PaymentService {
         Payment.checkChangeable(owed.line().lessonDate(), LocalDate.ofInstant(clock.instant(), ZoneId.of(coach.coachTimezone())));
         Payment.Via via = Payment.via(paidVia, coach.payments(), owed.paidVia());
         String other = Payment.other(paidViaOther, via);
-        if (!payments.markPaid(ctx, key, owed.status(), owed.paidAt(), owed.paidVia(), via, other, clock.instant())) {
+        if (!payments.markPaid(ctx, key, owed.status(), owed.paidAt(), owed.paidVia(), via, other, clock.instant(), owed.fee())) {
             throw DomainException.conflict(CHANGED);
         }
         return logged(ctx, "payments-markpaid", rereadLine(ctx, key));
@@ -281,7 +323,7 @@ public final class PaymentService {
     public Row waiveLate(AccessContext ctx, String key, Seen seen) {
         OwedLine owed = owedAsSeen(ctx, key, seen);
         Payment.checkWaive(owed.status());
-        if (!payments.waive(ctx, key, clock.instant())) {
+        if (!payments.waive(ctx, key, clock.instant(), owed.fee())) {
             throw DomainException.conflict(CHANGED);
         }
         return logged(ctx, "payments-waive", rereadLine(ctx, key));
@@ -303,7 +345,7 @@ public final class PaymentService {
             }
             closedYears.saveBeforeUndo(ctx, counted.getAsInt());
             done = payments.undo(ctx, key, owed.paidAt(), owed.paidVia(), new FinancialRepository.Undone(now, key, line.lessonDate(),
-                    line.startTime(), line.studentId(), line.priceMinor(), line.currency(), counted.getAsInt()));
+                    line.startTime(), line.studentId(), LateFee.owed(line.priceMinor(), owed.fee()), line.currency(), counted.getAsInt()));
         } else {
             done = payments.undo(ctx, key, owed.paidAt(), owed.paidVia());
         }
@@ -315,7 +357,7 @@ public final class PaymentService {
 
     private OwedLine owedAsSeen(AccessContext ctx, String key, Seen seen) {
         OwedLine owed = payments.line(ctx, key).orElseThrow(() -> DomainException.notFound("That lesson couldn’t be found."));
-        if (seen.status() != owed.status() || !java.util.Objects.equals(seen.paidAt(), owed.paidAt()) || seen.paidVia() != owed.paidVia()) {
+        if (!seen.matches(owed.status(), owed.paidAt(), owed.paidVia(), owed.fee())) {
             throw DomainException.conflict(CHANGED);
         }
         return owed;
@@ -345,10 +387,10 @@ public final class PaymentService {
         }
         return new Row(line.lessonDate(), line.startTime(), line.durationMinutes(), line.studentId(),
                 r == null ? line.studentName() : r.studentName(), r == null ? null : r.clientName(), r == null ? null : r.relationship(),
-                null, line.priceMinor(), line.currency(), owed.status(), owed.paidVia(), owed.paidViaOther(), List.of(), owed.paidAt(),
+                null, LateFee.owed(line.priceMinor(), owed.fee()), line.currency(), owed.status(), owed.paidVia(), owed.paidViaOther(), List.of(), owed.paidAt(),
                 closedYear, Payment.viewOnly(line.lessonDate(), today),
                 new LateCancel(line.key(), java.time.LocalDateTime.ofInstant(line.cancelledAt(), zone), line.noticeHours()),
-                reported(owed.status(), owed.report()));
+                reported(owed.status(), owed.report()), owed.fee());
     }
 
     /** A family's report shows only while the lesson is unpaid; under a payment it waits, in case the coach undoes it. */
@@ -400,7 +442,7 @@ public final class PaymentService {
 
     private Seen shown(AccessContext ctx, LocalDate date, LocalTime start, String studentId) {
         PaidSeat s = seat(ctx, date, start, studentId);
-        return new Seen(s.status(), s.paidAt(), s.paidVia());
+        return new Seen(s.status(), s.paidAt(), s.paidVia(), LateFee.counted(s.fee()));
     }
 
     private Row reread(AccessContext ctx, LocalDate date, LocalTime start, String studentId) {
@@ -417,8 +459,8 @@ public final class PaymentService {
                 r == null ? s.seat().studentName() : r.studentName(), r == null ? null : r.clientName(),
                 r == null ? null : r.relationship(),
                 Attendance.statusOf(s.seat().seatStatus(), s.seat().startsAtUtc(), s.seat().durationMinutes(), now),
-                amount, t == null ? coach.currency().name() : t.currency(), s.status(), s.paidVia(), s.paidViaOther(), others, s.paidAt(), closedYear, viewOnly, null,
-                reported(s.status(), s.report()));
+                LateFee.owed(amount, s.fee()), t == null ? coach.currency().name() : t.currency(), s.status(), s.paidVia(), s.paidViaOther(), others, s.paidAt(), closedYear, viewOnly, null,
+                reported(s.status(), s.report()), s.fee());
     }
 
     private static Totals totals(List<Row> rows) {

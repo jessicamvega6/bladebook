@@ -21,7 +21,7 @@ public final class PaymentDtos {
     public record RowDto(String date, String startTime, int durationMinutes, String studentId, String fullName, String familyName,
                          String relationship, String attendance, int amountMinor, String currency, String status, String paidVia,
                          String paidViaOther, List<String> sharedWith, Integer closedYear, boolean viewOnly, String paidAt,
-                         LateCancelDto lateCancel, ReportDto report) {
+                         LateCancelDto lateCancel, ReportDto report, LateFeeDto lateFee) {
         public static RowDto of(PaymentService.Row row) {
             return new RowDto(row.date().toString(), row.startTime().toString(), row.durationMinutes(), row.studentId(),
                     row.fullName(), row.familyName(), row.relationship() == null ? null : row.relationship().name(),
@@ -30,8 +30,13 @@ public final class PaymentDtos {
                     row.viewOnly(), row.paidAt() == null ? null : row.paidAt().toString(),
                     row.lateCancel() == null ? null : new LateCancelDto(row.lateCancel().key(), row.lateCancel().cancelledAt().toString(),
                             row.lateCancel().noticeHours()),
-                    row.report() == null ? null : new ReportDto(row.report().via().name(), row.report().at().toString()));
+                    row.report() == null ? null : new ReportDto(row.report().via().name(), row.report().at().toString()),
+                    row.fee() == null ? null : new LateFeeDto(row.fee().minor(), row.fee().waived()));
         }
+    }
+
+    /** The lesson's late-payment fee (Batch 38): in {@code amountMinor} already, unless the coach waived it alone. */
+    public record LateFeeDto(int minor, boolean waived) {
     }
 
     /** On an unpaid lesson the family says it has paid for (Batch 34): with what, and when it said so. */
@@ -68,7 +73,10 @@ public final class PaymentDtos {
                            String lateCancelKey) {
     }
 
-    /** {@code status} as shown; {@code paidAt} and {@code paidVia} as shown on a paid lesson, otherwise null. */
-    public record Seen(String status, String paidAt, String paidVia) {
+    /**
+     * {@code status} as shown; {@code paidAt} and {@code paidVia} as shown on a paid lesson, otherwise null.
+     * {@code lateFeeMinor}: the late-payment fee in the amount shown; null or 0 if none.
+     */
+    public record Seen(String status, String paidAt, String paidVia, Integer lateFeeMinor) {
     }
 }

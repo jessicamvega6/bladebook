@@ -179,6 +179,15 @@ class LocalRolePolicyTest {
     }
 
     @Test
+    void theLatePaymentRunAddsTheFeeAndCanNeverMarkALessonPaidByAnotherName() {
+        LocalRolePolicy.asLatePayment(() -> policy.updateItem(UpdateItemRequest.builder().tableName("t").key(SEAT_KEY)
+                .updateExpression("SET latePaymentFeeMinor = :fee, latePaymentFeeAddedAt = :feeAt").build()));
+        assertThat(db.calls).hasSize(1);
+        assertDenied(() -> LocalRolePolicy.asLatePayment(() -> policy.updateItem(UpdateItemRequest.builder().tableName("t")
+                .key(SEAT_KEY).updateExpression("SET paidAt = :at").build())), "sched-late-payment", "[paidAt]");
+    }
+
+    @Test
     void consumerInviteNeverPutsDeletesOrWritesOutsideACoach() {
         assertDenied(() -> LocalRolePolicy.asConsumerInvite(() -> policy.putItem(PutItemRequest.builder().tableName("t")
                 .item(SEAT_KEY).build())), "consumer-invite", "PutItem");

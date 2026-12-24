@@ -42,7 +42,7 @@ public class PaymentController {
     @PostMapping("/api/client/payments/report")
     public ReportedDto report(@AuthenticationPrincipal Jwt jwt, @RequestBody PaymentReportBody body) {
         return ReportedDto.of(payments.report(CurrentFamily.of(jwt), body.coachId(),
-                body.lessons() == null ? null : body.lessons().stream().map(PaymentLessonBody::ref).toList(), body.via()));
+                body.lessons() == null ? null : body.lessons().stream().map(PaymentLessonBody::ref).toList(), body.via(), body.totalMinor()));
     }
 
     /** Takes one report back, until the coach marks the lesson paid or waives it. */

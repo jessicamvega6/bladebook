@@ -9,6 +9,7 @@ export const DANA: Profile = {
   businessEmail: 'dana@gmail.com', pendingBusinessEmail: null, emails: [], phone: null, coachTimezone: 'America/Chicago',
   currency: 'USD', requiredNoticeHours: 24, coachCode: '7K2Q-M9XT', codeWorks: true, paymentInstructions: null,
   paymentTypes: [], showPhone: false, showEmail: false,
+  latePayments: { feeOn: false, feeMinor: null, feeDays: null, blockOn: false, blockDays: null, blockAcknowledged: null },
 };
 const PENDING: Profile = { ...DANA, businessEmail: null, pendingBusinessEmail: 'lessons@dana.com', codeWorks: false };
 

@@ -276,7 +276,7 @@ class PaymentLateCancelTest {
         assertThat(november.paidLessons()).isEqualTo(1);
         assertThat(november.gross()).containsExactly(Map.entry("USD", 10000L));
         assertThat(november.lateGross()).containsExactly(Map.entry("USD", 5000L));
-        assertThat(finances.download(dana, 2026).csv()).contains("November 2026 (to Nov 16),1,100.00,0.00,0.00,50.00\r\n");
+        assertThat(finances.download(dana, 2026).csv()).contains("November 2026 (to Nov 16),1,100.00,0.00,0.00,50.00,0.00\r\n");
     }
 
     @Test

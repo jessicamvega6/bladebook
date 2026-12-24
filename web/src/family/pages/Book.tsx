@@ -28,6 +28,7 @@ import {
   DAYS, DAYS_LONG, MONTHS, MONTHS_LONG, addDays, dayOfWeek, formatMoney, formatTime, longDate, monthEnd,
   shortDate, weekStart,
 } from '../../shared/logic/schedule';
+import { bookingWarning } from '../../shared/logic/latePayments';
 import { timezoneLabel } from '../../shared/logic/timezones';
 import type { BookBody, BookResult, BookingPage, Family, FamilyApi, TimeDto } from '../api';
 import { droppedSeries, earlierThan, forget, rememberFailed, type Dropped } from '../earlierAttempts';
@@ -319,6 +320,12 @@ function NoticeHelp({ page }: { page: BookingPage }) {
   );
 }
 
+/** What paying this coach late costs, told in advance (Batch 38); nothing for a coach with neither setting on. */
+function LatePayHelp({ page }: { page: BookingPage }) {
+  const warning = page.late ? bookingWarning(page.coachFirstName, page.late) : '';
+  return warning ? <Help title={`Paying Coach ${page.coachFirstName}`}>{warning}</Help> : null;
+}
+
 // ------------------------------------------------------------ 1 · Pick a day
 
 function MonthPage({ page, skater, month, onMonth, pickers, kept, multiCoach }: {
@@ -411,6 +418,7 @@ function MonthPage({ page, skater, month, onMonth, pickers, kept, multiCoach }: 
             ))}</div>
           </Card>
           <NoticeHelp page={page} />
+          <LatePayHelp page={page} />
           <Help title="Booking window">You can see three months ahead. Times are in Coach {page.coachFirstName}’s time zone, {timezoneLabel(page.coachTimezone)}.</Help>
           {multiCoach && <Help title="More than one coach">Pick a coach above to see their times. Times you’ve picked with one coach stay picked when you switch.</Help>}
         </div>
@@ -517,6 +525,7 @@ function DayPage({ page, skater, coachId, picks, held, date, pickers, kept, pane
         <div className="stack sticky">
           <Card title="Your picks" sub={`For ${skater.name}`}>{panel}</Card>
           <NoticeHelp page={page} />
+          <LatePayHelp page={page} />
         </div>
       </div>
     </>

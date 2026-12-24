@@ -2,10 +2,10 @@
 // launch time zone (America/Chicago, I7), with the time it was scheduled for; nothing goes through the bus. Each schedule
 // is named after its rule. The roller's function also runs the year close, on a second schedule (Batch 26).
 //
-// - The reminders and the drift check have a dead-letter queue (discarded once their date has passed). The roller, the year close and the
-//   sweep have none: each is safe to run twice, and its completion metric drives its missed-run alarm (piece 7).
+// - The reminders and the drift check have a dead-letter queue (discarded once their date has passed). The roller, the year close, the
+//   late-payment run and the sweep have none: each is safe to run twice, and its completion metric drives its missed-run alarm (piece 7).
 // - Each role grants what its code calls, held by leading key to the partitions it touches (owner, 2026-11-18, I23).
-//   The cross-coach indexes stay with the jobs that need them: GSI2 the reminder, GSI3 the unpaid list, GSI4 the sweep.
+//   The cross-coach indexes stay with the jobs that need them: GSI2 the reminder, GSI3 the unpaid list and the late-payment run, GSI4 the sweep.
 
 import { Duration } from 'aws-cdk-lib';
 import type { RemovalPolicy } from 'aws-cdk-lib';
@@ -19,6 +19,7 @@ import { Construct } from 'constructs';
 import { backendCode } from './api.ts';
 import { backendFunction, deadLetterQueue } from './backend-function.ts';
 import type { Email } from './email.ts';
+import { LATE_PAYMENT_ATTRIBUTES } from './write-lists.ts';
 
 /** The launch time zone every schedule uses (owner, 2026-11-17, I7). */
 export const LAUNCH_TZ = 'America/Chicago';
@@ -65,6 +66,22 @@ export const JOBS: readonly JobSpec[] = [
     ],
     schedules: [{ rule: 'sched-unpaid-reminder', cron: 'cron(0 8 ? * MON *)' }],
     deadLetters: true, timeout: Duration.minutes(5),
+  },
+  {
+    name: 'sched-late-payment', handler: 'LatePayment', templates: [],
+    description: '2:00 AM: the late-payment fee, on lessons left unpaid too long',
+    // It sends nothing. Its one write names only the fee's attributes, so it can never mark a lesson paid.
+    dynamo: (table) => [
+      new iam.PolicyStatement({ actions: ['dynamodb:Scan'], resources: [`${table}/index/GSI3`] }),
+      keys(['GetItem'], table, [COACH]),
+      new iam.PolicyStatement({
+        actions: ['dynamodb:UpdateItem'],
+        resources: [table],
+        conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [COACH], 'dynamodb:Attributes': [...LATE_PAYMENT_ATTRIBUTES] } },
+      }),
+    ],
+    schedules: [{ rule: 'sched-late-payment', cron: 'cron(0 2 * * ? *)' }],
+    deadLetters: false, timeout: Duration.minutes(5),
   },
   {
     name: 'sched-lesson-roller', handler: 'LessonRoller', templates: [],

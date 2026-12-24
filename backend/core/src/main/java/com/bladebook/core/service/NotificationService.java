@@ -1,5 +1,8 @@
 package com.bladebook.core.service;
 
+import java.time.ZoneId;
+import com.bladebook.core.domain.LatePaymentSettings;
+import com.bladebook.core.domain.LateFee;
 import com.bladebook.core.data.NotifyRepository;
 import com.bladebook.core.data.NotifyRepository.BatchRow;
 import com.bladebook.core.data.NotifyRepository.EndRow;
@@ -262,7 +265,8 @@ public final class NotificationService {
         data.put("skater", EmailFormat.first(seat.studentName()));
         data.put("date", EmailFormat.date(seat.lessonDate()));
         data.put("time", EmailFormat.time(seat.startTime()));
-        data.put("amount", EmailFormat.money(share(lesson.get(), seat.studentId(), in), lesson.get().currency()));
+        amount(data, share(lesson.get(), seat.studentId(), in), row.get().fee(), lesson.get().currency());
+        lateWarning(data, LateFee.counted(row.get().fee()) == 0 ? coach.latePayments() : LatePaymentSettings.OFF, seat, lesson.get().currency());
         data.put("shared", sharedWith(seat, in).isPresent());
         data.put("instructionLines", EmailFormat.lines(coach.paymentInstructions()).stream().map(line -> Map.of("line", line)).toList());
         List<Map<String, Object>> methods = new ArrayList<>();
@@ -274,6 +278,31 @@ public final class NotificationService {
         data.put("methods", methods);
         data.put("payUrl", links.pay(seatKey));
         return claims.send(mailer, Email.toFamily("payment-reminder", family.email(), coach, data));
+    }
+
+    /** {@code amount}: all that's owed; {@code feeSplit}: that amount split out, only when it has a late-payment fee in it. */
+    static void amount(Map<String, Object> data, int share, LateFee fee, String currency) {
+        int counted = LateFee.counted(fee);
+        data.put("amount", counted == 0 ? EmailFormat.money(share, currency) : EmailFormat.exact((long) share + counted, currency));
+        data.put("feeSplit", counted == 0 ? "" : EmailFormat.withLateFee(share, counted, currency));
+    }
+
+    /**
+     * What happens if the lesson stays unpaid, and from when (Late-Payment Fee.md, decisions 22 and 24; Prevent Booking.md,
+     * decision 24): the fee, the booking pause, or both. Nothing once that date has passed, or for a lesson that ended before
+     * the fee was switched on. Every value is always there: SES refuses an email whose template names a missing one.
+     */
+    private void lateWarning(Map<String, Object> data, LatePaymentSettings late, Seat seat, String currency) {
+        ZoneId zone = ZoneId.of(seat.coachTz());
+        boolean fee = late.feeCovers(seat.endsAt());
+        Integer days = fee ? late.feeDays() : late.blockDays();
+        Instant from = days == null ? null : LatePaymentSettings.lateAt(seat.endsAt(), zone, days);
+        boolean warn = from != null && from.isAfter(now());
+        data.put("lateWarning", warn);
+        data.put("feeOn", warn && fee);
+        data.put("blockOn", warn && late.blockOn());
+        data.put("lateFee", warn && fee ? EmailFormat.money(late.feeMinor(), currency) : "");
+        data.put("lateDate", warn ? EmailFormat.date(LocalDate.ofInstant(from, zone)) : "");
     }
 
     // --------------------------------------------------------------- change notifier

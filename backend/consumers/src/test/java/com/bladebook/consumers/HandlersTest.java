@@ -44,6 +44,6 @@ class HandlersTest {
                 .flatMap(handler -> handler.getFieldAccessesFromSelf().stream().map(JavaFieldAccess::getTarget)
                         .filter(field -> field.getOwner().isEquivalentTo(ScheduledRuns.Job.class)).map(field -> field.getName()))
                 .sorted().toList();
-        assertThat(jobs).containsExactly("DAY_REMINDER", "DEADLINE_SWEEP", "DRIFT_CHECK", "LESSON_ROLLER", "UNPAID_REMINDER");
+        assertThat(jobs).containsExactly("DAY_REMINDER", "DEADLINE_SWEEP", "DRIFT_CHECK", "LATE_PAYMENT", "LESSON_ROLLER", "UNPAID_REMINDER");
     }
 }

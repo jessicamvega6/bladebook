@@ -238,7 +238,7 @@ public final class ScheduledJobs {
                 lesson.put("date", EmailFormat.date(seat.lessonDate()));
                 lesson.put("time", EmailFormat.time(seat.startTime()));
                 lesson.put("skater", seat.studentName());
-                lesson.put("amount", EmailFormat.money(amount, currency));
+                NotificationService.amount(lesson, amount, row.fee(), currency);
                 lesson.put("note", String.join(" · ", notes));
                 rows.add(lesson);
             }

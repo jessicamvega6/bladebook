@@ -99,6 +99,12 @@ const plain = s => raw(stripTags(s
   .replace(/<a [^>]*href="([^"]+)"[^>]*>(.*?)<\/a>/g, '$2 ($1)')
   .replace(/<br\s*\/?>/g, '\n')).replace(/&nbsp;/g, ' '));
 
+/* " · second line", its separator inside the {{#if}} when the whole line is one, so a line without it has no stray dot. */
+const secondaryText = s => {
+  const whole = s && /^(\{\{#if \w+\}\})((?:(?!\{\{[#/]if).)*)(\{\{\/if\}\})$/.exec(s);
+  return !s ? '' : whole ? `${whole[1]} · ${plain(whole[2])}${whole[3]}` : ` · ${plain(s)}`;
+};
+
 function blockText(b) {
   if (typeof b === 'string') return plain(b) + '\n\n';
   if (b.h) return plain(b.h) + '\n';
@@ -108,7 +114,7 @@ function blockText(b) {
   if (b.details) return b.details.rows.map(([k, v]) => `${plain(k)}: ${plain(v)}`).join('\n') + '\n\n';
   if (b.lessons) {
     const l = b.lessons;
-    return `{{#each ${l.each}}}- ${plain(l.primary)}${l.secondary ? ` · ${plain(l.secondary)}` : ''}${l.aside ? ` · ${plain(l.aside)}` : ''}\n{{/each}}\n\n`;
+    return `{{#each ${l.each}}}- ${plain(l.primary)}${secondaryText(l.secondary)}${l.aside ? ` · ${plain(l.aside)}` : ''}\n{{/each}}\n\n`;
   }
   if (b.button) return `${plain(b.button.label)}:\n${plain(b.button.href)}\n\n`;
   if (b.notice) return `${b.notice.title ? plain(b.notice.title) + '. ' : ''}${plain(b.notice.text)}\n\n`;

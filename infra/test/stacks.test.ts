@@ -278,17 +278,17 @@ describe('access log (ADR-012)', () => {
     dev.app.resourceCountIs('AWS::Logs::SubscriptionFilter', 1);
     dev.app.resourceCountIs('AWS::KinesisFirehose::DeliveryStream', 1);
   });
-  test('both API functions, the seven consumers and the five jobs are told the group, and may write to it only (no reading; I12)', () => {
+  test('both API functions, the seven consumers and the six jobs are told the group, and may write to it only (no reading; I12)', () => {
     const fns = Object.values(dev.app.findResources('AWS::Lambda::Function'))
       .filter((f) => String(f.Properties.FunctionName ?? '').match(/-(api-(coach|client)|consumer-[a-z-]+|sched-[a-z-]+)$/))
       // The archiver reads no one's data for anyone: it isn't told the group and may not write to it.
       .filter((f) => !String(f.Properties.FunctionName).endsWith('-consumer-ttl-archiver'));
-    assert.equal(fns.length, 14);
+    assert.equal(fns.length, 15);
     for (const f of fns) assert.match(JSON.stringify(f.Properties.Environment.Variables.BLADEBOOK_ACCESSLOGGROUP), /DataAccessLog/);
     const grants = Object.values(dev.app.findResources('AWS::IAM::Policy'))
       .flatMap((p) => p.Properties.PolicyDocument.Statement as Record<string, any>[])
       .filter((st) => /"DataAccessLog[0-9A-F]{8}","Arn"/.test(JSON.stringify(st.Resource ?? '')));
-    assert.equal(grants.length, 14);
+    assert.equal(grants.length, 15);
     for (const g of grants) assert.deepEqual([g.Action].flat().sort(), ['logs:CreateLogStream', 'logs:PutLogEvents']);
   });
   test('the archive goes to Deep Archive and is deleted after 2 years', () => {
@@ -581,8 +581,8 @@ describe('the database gate (ADR-MASTER §16, ADR-022)', () => {
     ];
     const limited = statements.filter((statement) => actions(statement).some((action) => writes.includes(action))
       && Object.values(statement.Condition ?? {}).some((operator) => operator['dynamodb:Attributes'] !== undefined));
-    // coach-tenant's CODE# write, support-ticket-writer and consumer-invite: a new one must be added here on purpose.
-    assert.equal(limited.length, 3, JSON.stringify(limited.map((statement) => statement.Sid ?? statement.Action)));
+    // coach-tenant's CODE# write, support-ticket-writer, consumer-invite and sched-late-payment: a new one must be added here on purpose.
+    assert.equal(limited.length, 4, JSON.stringify(limited.map((statement) => statement.Sid ?? statement.Action)));
     for (const statement of limited) {
       const allowed = Object.values(statement.Condition!).flatMap((operator) => (operator['dynamodb:Attributes'] ?? []) as string[]);
       assert.ok(allowed.includes(REQUEST_ID_ATTRIBUTE), `${JSON.stringify(statement.Sid ?? statement.Action)} must allow requestId`);
@@ -1006,7 +1006,7 @@ describe('the scheduled jobs (ADR-MASTER §2, §14; owner, 2026-11-18, I23)', ()
   };
   test('one schedule per rule, named after it, in the launch time zone, carrying the time it is for', () => {
     const names = schedules().map((s) => s.Properties.Name).sort();
-    assert.deepEqual(names, ['sched-day-reminder', 'sched-deadline-sweep', 'sched-drift-check', 'sched-lesson-roller',
+    assert.deepEqual(names, ['sched-day-reminder', 'sched-deadline-sweep', 'sched-drift-check', 'sched-late-payment', 'sched-lesson-roller',
       'sched-unpaid-reminder', 'sched-year-close'].map((n) => `bladebook-dev-${n}`));
     for (const s of schedules()) {
       assert.equal(s.Properties.ScheduleExpressionTimezone, 'America/Chicago');
@@ -1029,6 +1029,7 @@ describe('the scheduled jobs (ADR-MASTER §2, §14; owner, 2026-11-18, I23)', ()
       .map((r) => JSON.stringify(r)).filter((r) => r.includes('/index/')).map((r) => r.match(/index\/(GSI\d)/)![1]);
     assert.deepEqual(indexes('DayReminder'), ['GSI2']);
     assert.deepEqual(indexes('UnpaidReminder'), ['GSI3']);
+    assert.deepEqual(indexes('LatePayment'), ['GSI3']);
     assert.deepEqual(indexes('DeadlineSweep'), ['GSI4']);
     assert.deepEqual(indexes('LessonRoller'), []);
     assert.deepEqual(indexes('DriftCheck'), ['GSI2']);
@@ -1039,6 +1040,19 @@ describe('the scheduled jobs (ADR-MASTER §2, §14; owner, 2026-11-18, I23)', ()
     const rollerWrites = statementsOf('LessonRoller').flatMap((st) => [st.Action].flat())
       .filter((a: string) => /UpdateItem|DeleteItem/.test(a));
     assert.deepEqual(rollerWrites, []); // it only adds
+  });
+  test('the late-payment run adds a fee and can write nothing else, and sends no email (Batch 38)', () => {
+    const statements = statementsOf('LatePayment');
+    const writes = statements.filter((st) => [st.Action].flat().some((a: string) => /^dynamodb:(Put|Update|Delete|BatchWrite)/.test(a)));
+    assert.equal(writes.length, 1);
+    assert.deepEqual([writes[0]!.Action].flat(), ['dynamodb:UpdateItem']);
+    assert.deepEqual(writes[0]!.Condition['ForAllValues:StringLike'], {
+      'dynamodb:LeadingKeys': ['COACH#*'],
+      'dynamodb:Attributes': ['PK', 'SK', 'paymentStatus', 'latePaymentFeeMinor', 'latePaymentFeeAddedAt', 'requestId'],
+    });
+    assert.ok(!statements.some((st) => [st.Action].flat().some((a: string) => a.startsWith('ses:'))));
+    const schedule = schedules().find((s) => s.Properties.Name === 'bladebook-dev-sched-late-payment')!;
+    assert.equal(schedule.Properties.ScheduleExpression, 'cron(0 2 * * ? *)');
   });
   test('the drift check reads only, and may invoke consumer-schedule-change and nothing else', () => {
     const sts = statementsOf('DriftCheck');
@@ -1150,7 +1164,7 @@ describe('the alarms (ADR-MASTER §16, §19; I25, I26)', () => {
   test('production pages on what §19 lists, each through the one paging topic', () => {
     assert.deepEqual(alarmNames(prod.app), [
       'api-5xx', 'archiver-behind', 'change-notifier-queue', 'day-reminder-missed', 'drift-check-missed', 'drift-finish-failed',
-      'drift-missed-cancellation', 'email-refused', 'never-linked-a-day', 'never-linked-one-family', 'pipe-failing', 'pipe-queue',
+      'drift-missed-cancellation', 'email-refused', 'late-payment-missed', 'never-linked-a-day', 'never-linked-one-family', 'pipe-failing', 'pipe-queue',
       'post-authentication-errors', 'post-confirmation-errors',
       'roller-missed', 'schedule-change-queue', 'ses-bounces', 'ses-complaints', 'session-check-unavailable', 'sweep-missed',
       'unpaid-reminder-missed',
@@ -1233,7 +1247,7 @@ describe('the alarms (ADR-MASTER §16, §19; I25, I26)', () => {
   });
   test('a job that stops running pages: missing data counts as not run', () => {
     const missed = Object.values(prod.app.findResources('AWS::CloudWatch::Alarm')).filter((a) => /-missed$/.test(a.Properties.AlarmName));
-    assert.equal(missed.length, 5);
+    assert.equal(missed.length, 6);
     for (const a of missed) assert.equal(a.Properties.TreatMissingData, 'breaching', a.Properties.AlarmName);
   });
   test('pages go only where the deploy-time settings say; nothing is in the repo', () => {

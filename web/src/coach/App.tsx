@@ -334,7 +334,7 @@ export function App() {
         </CoachShell>
       );
     } else if (route === '#/payments') {
-      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Payments" wide><Payments api={payments} onError={handleError} /></CoachShell>;
+      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Payments" wide><Payments api={payments} feeDays={profile.latePayments.feeDays} onError={handleError} /></CoachShell>;
     } else if (route === '#/finances') {
       page = <CoachShell profile={profile} waiting={students?.pending.length} section="Payments" wide><Finances api={finances} year={Number(todayIn(profile.coachTimezone).slice(0, 4))} onError={handleError} /></CoachShell>;
     } else if (route === '#/lessons') {

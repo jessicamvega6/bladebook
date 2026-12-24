@@ -24,8 +24,12 @@ import java.util.TreeMap;
  */
 public final class TodayBoard {
 
-    /** A seat with its payment as stored. */
-    public record BoardSeat(Seat seat, Payment.Status payment) {
+    /** A seat with its payment as stored, and its late-payment fee, or null. */
+    public record BoardSeat(Seat seat, Payment.Status payment, LateFee fee) {
+
+        public BoardSeat(Seat seat, Payment.Status payment) {
+            this(seat, payment, null);
+        }
     }
 
     /** One skater in a lesson: the coach's full name for them, their share, and what their attendance shows. */
@@ -57,6 +61,7 @@ public final class TodayBoard {
     private final Map<String, List<Skater>> skaters = new TreeMap<>();
     private final Map<String, Seat> seatOf = new HashMap<>();
     private final Map<String, Payment.Status> paymentOf = new HashMap<>();
+    private final Map<String, LateFee> feeOf = new HashMap<>();
     private final String currency;
     private final Instant now;
 
@@ -89,6 +94,7 @@ public final class TodayBoard {
                         Attendance.statusOf(seat.seatStatus(), seat.startsAtUtc(), seat.durationMinutes(), now)));
                 seatOf.put(seat.key(), seat);
                 paymentOf.put(seat.key(), boardSeat.payment());
+                feeOf.put(seat.key(), boardSeat.fee());
             }
             skaters.put(key, out);
         });
@@ -129,14 +135,14 @@ public final class TodayBoard {
                 .map(Seat::key).toList();
         long lessonTimes = seatKeys.stream().map(seatOf::get)
                 .map(seat -> LessonTime.key(seat.lessonDate(), seat.startTime())).distinct().count();
-        return new Figures((int) lessonTimes, figures(seatKeys).amounts());
+        return new Figures((int) lessonTimes, figures(seatKeys, false).amounts());
     }
 
-    /** Every skater's lesson that has started and is still unpaid, no-shows included. */
+    /** Every skater's lesson that has started and is still unpaid, no-shows included, each with any late-payment fee, as on Payments. */
     public Figures unpaid() {
         return figures(seatOf.values().stream()
                 .filter(seat -> seat.hasStarted(now) && paymentOf.get(seat.key()) == Payment.Status.UNPAID)
-                .map(Seat::key).toList());
+                .map(Seat::key).toList(), true);
     }
 
     /** The first date after {@code date} with a booked skater, if any of the seats given has one. */
@@ -145,13 +151,14 @@ public final class TodayBoard {
                 .min(Comparator.naturalOrder());
     }
 
-    private Figures figures(List<String> seatKeys) {
+    private Figures figures(List<String> seatKeys, boolean withFees) {
         List<Payment.Amount> amounts = new ArrayList<>();
         for (String key : seatKeys) {
             Seat seat = seatOf.get(key);
             skaters.get(LessonTime.key(seat.lessonDate(), seat.startTime())).stream()
                     .filter(skater -> skater.studentId().equals(seat.studentId()))
-                    .forEach(skater -> amounts.add(new Payment.Amount(skater.amountMinor(), skater.currency())));
+                    .forEach(skater -> amounts.add(new Payment.Amount(
+                            withFees ? LateFee.owed(skater.amountMinor(), feeOf.get(key)) : skater.amountMinor(), skater.currency())));
         }
         return new Figures(seatKeys.size(), Payment.totals(amounts));
     }

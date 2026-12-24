@@ -9,6 +9,7 @@ import com.bladebook.core.domain.CoachProfile;
 import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.Email;
 import com.bladebook.core.domain.EmailFormat;
+import com.bladebook.core.domain.LatePaymentSettings;
 import com.bladebook.core.domain.LinkToken;
 import com.bladebook.core.domain.PaymentTypes;
 import com.bladebook.core.domain.PaymentTypes.Type;
@@ -80,7 +81,11 @@ public final class CoachProfileService {
         final Set<Type> switchedOn;
         final Map<Type, String> handles;
 
-        public Payments(String instructions, Set<Type> switchedOn, Map<Type, String> handles) {
+        /** Null on a save from a page open since before the late-payment settings: they're left as they are. */
+        final LatePaymentSettings.Request late;
+
+        public Payments(String instructions, Set<Type> switchedOn, Map<Type, String> handles, LatePaymentSettings.Request late) {
+            this.late = late;
             this.instructions = instructions;
             this.switchedOn = Set.copyOf(switchedOn);
             this.handles = Map.copyOf(handles);
@@ -167,7 +172,8 @@ public final class CoachProfileService {
                 .coachTimezone(ProfileRules.timezone(details.coachTimezone))
                 .currency(ProfileRules.currency(details.currency))
                 .paymentInstructions(ProfileRules.instructions(details.payments.instructions))
-                .payments(PaymentTypes.of(details.payments.switchedOn, details.payments.handles));
+                .payments(PaymentTypes.of(details.payments.switchedOn, details.payments.handles))
+                .latePayments(LatePaymentSettings.of(details.payments.late, LatePaymentSettings.OFF, mail.clock().instant()));
 
         CoachProfile created = withFreshCode(code -> {
             CoachProfile profile = builder.coachCode(code).build();
@@ -198,8 +204,10 @@ public final class CoachProfileService {
         String instructions = ProfileRules.instructions(request.instructions);
         PaymentTypes payments = PaymentTypes.of(request.switchedOn, request.handles);
         CoachProfile current = profile(ctx);
-        repo.updatePayments(ctx, instructions, payments);
-        return current.toBuilder().paymentInstructions(instructions).payments(payments).build();
+        LatePaymentSettings late = request.late == null ? current.latePayments()
+                : LatePaymentSettings.of(request.late, current.latePayments(), mail.clock().instant());
+        repo.updatePayments(ctx, instructions, payments, late);
+        return current.toBuilder().paymentInstructions(instructions).payments(payments).latePayments(late).build();
     }
 
     /**

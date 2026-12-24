@@ -28,6 +28,8 @@ test('the phone is required at sign-up: not marked optional, and the server’s 
   expect(screen.getByText('Families see it only if you switch it on in your profile.')).toBeInTheDocument();
 
   await fillRequired('123');
+  await userEvent.click(screen.getByRole('button', { name: 'No late-payment fee' }));
+  await userEvent.click(screen.getByRole('switch', { name: 'Pause booking until balance is paid' }));
   await userEvent.click(screen.getByRole('button', SAVE));
 
   expect(await screen.findByText(PHONE_MESSAGE)).toBeInTheDocument();
@@ -77,4 +79,27 @@ test('a payment type switched on needs its handle before the button comes on', a
 
   await userEvent.click(screen.getByRole('switch', { name: 'Cash' }));
   expect(save).toBeEnabled();
+});
+
+test('late payments: nothing is picked for the fee, the pause starts on at 1 day, and both must be answered', async () => {
+  const { signup } = renderStep();
+  await fillRequired();
+  expect(screen.getByRole('button', { name: 'Charge a late-payment fee' })).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByRole('button', { name: 'No late-payment fee' })).toHaveAttribute('aria-pressed', 'false');
+  expect(screen.getByRole('switch', { name: 'Pause booking until balance is paid' })).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByLabelText('Days after a lesson ends, before booking pauses')).toHaveValue('1');
+
+  await userEvent.click(screen.getByRole('button', SAVE));
+  expect(screen.getByText('Choose whether to charge a late-payment fee.')).toBeInTheDocument();
+  expect(screen.getByText('Tick the box to turn on booking pauses, or turn them off.')).toBeInTheDocument();
+  expect(signup).not.toHaveBeenCalled();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Charge a late-payment fee' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: /cancel a blocked family/ }));
+  expect(screen.getByLabelText('Days after a lesson ends')).toHaveValue('1'); // one field for both, at the pause's days
+  await userEvent.type(screen.getByLabelText('Fee amount (USD)'), '10');
+  expect(screen.getByText('“Lessons unpaid 1 day after they end have a $10 late-payment fee, and booking with Dana pauses until they’re paid.”')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('button', SAVE));
+  expect(signup).toHaveBeenCalledWith(expect.objectContaining({
+    latePayments: { feeOn: true, feeMinor: 1000, feeDays: 1, blockOn: true, blockDays: 1, blockAcknowledged: true } }));
 });

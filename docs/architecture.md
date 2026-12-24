@@ -168,7 +168,7 @@ published alongside them.
 
 The fourteen consumers in the box above, one by one: what starts each one, and what each one reads or writes. Events reach them through the EventBridge bus, schedules through EventBridge Scheduler, and expired items through DynamoDB Streams (§6 has the step-by-step flows).
 
-They are `consumer-booking-confirmation`, `consumer-payment-reminder`, `consumer-schedule-change`, `consumer-change-notifier`, `consumer-student-link`, `consumer-family-sync`, `consumer-invite` and `consumer-ttl-archiver` on events or the stream; and `sched-day-reminder`, `sched-unpaid-reminder`, `sched-drift-check`, `sched-lesson-roller` (also `sched-year-close`, its January rule), `sched-deadline-sweep` and `sched-late-payment` (not built yet) on schedules. With `api-coach`, `api-client` and `auth-post-confirmation` that makes seventeen functions (ADR-MASTER §2).
+They are `consumer-booking-confirmation`, `consumer-payment-reminder`, `consumer-schedule-change`, `consumer-change-notifier`, `consumer-student-link`, `consumer-family-sync`, `consumer-invite` and `consumer-ttl-archiver` on events or the stream; and `sched-day-reminder`, `sched-unpaid-reminder`, `sched-drift-check`, `sched-lesson-roller` (also `sched-year-close`, its January rule), `sched-deadline-sweep` and `sched-late-payment` on schedules. With `api-coach`, `api-client` and `auth-post-confirmation` that makes seventeen functions (ADR-MASTER §2).
 
 **Shared lessons and the scheduled jobs:**
 
@@ -201,7 +201,7 @@ flowchart LR
         L_Drift["λ Nightly drift check<br/>reads table · hands a stuck batch to Schedule change<br/>(metrics as log lines, alarms page)"]
         L_Roller["λ Lesson-time roller (nightly)<br/>and its year close (January 1–7)<br/>table read/write · completion metric"]
         L_Sweep["λ Deadline sweep (hourly)<br/>table read/write · DeadlineSweepCompleted<br/>(its expired email goes through consumer-invite)"]
-        L_Late["λ Late-payment run (daily 2am) - not built yet<br/>table read/write · adds the fee, starts and lifts blocks<br/>· the booking-paused email to coaches"]
+        L_Late["λ Late-payment run (daily 2am)<br/>table read/write · adds the fee<br/>(not built yet: starts and lifts blocks,<br/>the booking-paused email to coaches)"]
     end
 
     subgraph OnStream["Run on an expired item"]
@@ -296,9 +296,10 @@ erDiagram
         bool   latePaymentFeeOn
         int    latePaymentFeeMinor "not stored while off"
         int    latePaymentFeeDays "days after the lesson end; not stored while off"
+        datetime latePaymentFeeSince "server time it was switched on; only later lessons get the fee; not stored while off"
         bool   bookingBlockOn
         int    bookingBlockDays "equals latePaymentFeeDays when both are on"
-        datetime bookingBlockAcknowledgedAt "server time the coach ticked the shared-lesson cost; removed when blocking is off; not built yet"
+        datetime bookingBlockAcknowledgedAt "server time the coach ticked the shared-lesson cost; removed when blocking is off"
         string coachCode "system-generated"
         string profilePhotoKey "optional, S3, Phase 2"
         string paymentInstructions "always in the reminder email"
@@ -2070,7 +2071,8 @@ sequenceDiagram
 
 Every night at 2am Central Time one job adds the coach's late-payment fee to
 each line past its days, blocks booking for each family with a line past the block days, emails the coach the
-keep-or-cancel question once per block, and lifts any block whose overdue balance has reached $0. Each step is
+keep-or-cancel question once per block, and lifts any block whose overdue balance has reached $0. Only the fee is built;
+everything about blocks is not built yet. Each step is
 safe to run twice, so a failed line waits for the next night and the job has no dead-letter queue.
 
 ```mermaid
@@ -2081,11 +2083,11 @@ sequenceDiagram
     participant SES as SES
     participant Bus as EventBridge
     participant Lk as Student link sync λ
-    Note over Sch,Lk: Not built yet
+    Note over Sch,Lk: The fee is built - everything about blocks is not built yet
     Sch->>L: daily trigger
     L->>DB: Scan GSI3 - every coach's UNPAID lines (seats, and owed CANCELLED#35; lines)
-    L->>DB: GetItem each coach's PROFILE once - latePaymentFeeOn, Minor, Days,<br/>bookingBlockOn, Days
-    loop each line past its lesson end + latePaymentFeeDays (fee on)
+    L->>DB: GetItem each coach's PROFILE once - latePaymentFeeOn, Minor, Days,<br/>Since, bookingBlockOn, Days
+    loop each line past its lesson end + latePaymentFeeDays (fee on, lesson ended after latePaymentFeeSince)
         L->>DB: UpdateItem - latePaymentFeeMinor, latePaymentFeeAddedAt<br/>if paymentStatus = UNPAID and attribute_not_exists(latePaymentFeeMinor)
         Note over L,DB: condition fails - already added, or marked paid meanwhile -<br/>skipped, so the fee is added once only
     end
@@ -2102,7 +2104,7 @@ sequenceDiagram
     DB->>Bus: (stream) StudentChanged - bookingBlockedAt set or removed
     Bus->>Lk: route
     Lk->>DB: mirror bookingBlockedAt onto the family's CLIENT#35; link item -<br/>their booking page shows the pause
-    Note over L,DB: a failed line is logged and retried the next night - no dead-letter queue.<br/>A missed run shows on the dashboard after one night and pages after two
+    Note over L,DB: a failed line is logged and the rest go on, then the run is retried - no dead-letter queue.<br/>A missed run shows on the dashboard after one night and pages after two
 ```
 
 ### 6.16 The coach answers a booking block, and lifting it

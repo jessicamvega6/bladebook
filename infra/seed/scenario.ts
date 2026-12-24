@@ -56,6 +56,8 @@ const coach = (first: string, last: string, phone: string): Record<string, unkno
   currency: 'USD',
   paymentInstructions: 'Cash at the rink, or pay before the lesson.',
   paymentTypes: [{ type: 'CASH', on: true, handle: null }],
+  // On for the first coach, so dev has a late-payment fee to look at (Batch 38).
+  latePayments: first === 'Ava' ? { feeOn: true, feeMinor: 1000, feeDays: 7, blockOn: false } : { feeOn: false, blockOn: false },
 });
 
 const block = (seq: number, name: string, startTime: string, endTime: string, days: number[], priceMinor: number,

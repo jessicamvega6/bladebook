@@ -83,13 +83,21 @@ public final class BookingDtos {
         }
     }
 
+    /**
+     * What families are told in advance about paying this coach late (Batch 38). {@code feeMinor} and {@code feeDays} are null
+     * with the fee off, {@code blockDays} with the booking pause off.
+     */
+    public record LateTermsDto(Integer feeMinor, String currency, Integer feeDays, Integer blockDays) {
+    }
+
     /** {@code skaterLessons}: the skater's lessons with every coach, for the clash warning (Batch 19). */
     public record PageResponse(String coachFirstName, String coachLastName, String coachTimezone, int requiredNoticeHours,
-                               String today, String now, String windowFirst, String windowLast, boolean hasSchedule,
+                               LateTermsDto late, String today, String now, String windowFirst, String windowLast, boolean hasSchedule,
                                List<TimeDto> times, List<LessonDto> familyLessons, List<SpecialDto> specials,
                                List<LessonDto> skaterLessons) {
         public static PageResponse of(BookingService.BookingPage page) {
             return new PageResponse(page.coachFirstName(), page.coachLastName(), page.coachTimezone(), page.requiredNoticeHours(),
+                    new LateTermsDto(page.late().feeMinor(), page.late().currency(), page.late().feeDays(), page.late().blockDays()),
                     page.today().toString(), page.now().toString(), page.windowFirst().toString(), page.windowLast().toString(),
                     page.hasSchedule(),
                     page.times().stream().map(time -> new TimeDto(time.date().toString(), time.startTime().toString(),

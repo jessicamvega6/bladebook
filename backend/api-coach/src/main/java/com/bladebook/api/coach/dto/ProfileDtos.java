@@ -2,6 +2,7 @@ package com.bladebook.api.coach.dto;
 
 import com.bladebook.core.domain.BusinessEmails;
 import com.bladebook.core.domain.CoachProfile;
+import com.bladebook.core.domain.LatePaymentSettings;
 import com.bladebook.core.domain.PaymentTypes.Type;
 import com.bladebook.core.service.CoachProfileService;
 
@@ -31,12 +32,28 @@ public final class ProfileDtos {
     public record EmailRow(String address, boolean current, boolean login, boolean waiting, String linkExpiresAt) {
     }
 
+    /**
+     * The two late-payment settings (Batch 38). {@code feeOn} is null only on a request whose coach hasn't chosen. Amounts
+     * in minor units. {@code blockAcknowledged}: on a request, the box was ticked; never set on a response.
+     */
+    public record LatePaymentsDto(Boolean feeOn, Integer feeMinor, Integer feeDays, boolean blockOn, Integer blockDays,
+                                  Boolean blockAcknowledged) {
+
+        static LatePaymentsDto of(LatePaymentSettings late) {
+            return new LatePaymentsDto(late.feeOn(), late.feeMinor(), late.feeDays(), late.blockOn(), late.blockDays(), null);
+        }
+
+        LatePaymentSettings.Request toRequest() {
+            return new LatePaymentSettings.Request(feeOn, feeMinor, feeDays, blockOn, blockDays, Boolean.TRUE.equals(blockAcknowledged));
+        }
+    }
+
     public record ProfileResponse(
             String firstName, String lastName, String initials,
             String loginEmail, String businessEmail, String pendingBusinessEmail, List<EmailRow> emails,
             String phone, String coachTimezone, String currency, int requiredNoticeHours,
             String coachCode, boolean codeWorks,
-            String paymentInstructions, List<PaymentTypeDto> paymentTypes,
+            String paymentInstructions, List<PaymentTypeDto> paymentTypes, LatePaymentsDto latePayments,
             /* Profile → Visibility & texts: shown to approved families only. */
             boolean showPhone, boolean showEmail) {
 
@@ -50,7 +67,7 @@ public final class ProfileDtos {
                     profile.loginEmail(), profile.businessEmail(), profile.pendingBusinessEmail(), emailRows(profile),
                     profile.phone(), profile.coachTimezone(), profile.currency().name(), profile.requiredNoticeHours(),
                     profile.coachCode().display(), profile.codeWorks(),
-                    profile.paymentInstructions(), types, profile.displayPhoneToClients(), profile.displayEmailToClients());
+                    profile.paymentInstructions(), types, LatePaymentsDto.of(profile.latePayments()), profile.displayPhoneToClients(), profile.displayEmailToClients());
         }
     }
 
@@ -87,11 +104,11 @@ public final class ProfileDtos {
     public record SignupRequest(
             String firstName, String lastName, boolean useLoginEmail, String businessEmail,
             String phone, String coachTimezone, String currency,
-            String paymentInstructions, List<PaymentTypeDto> paymentTypes) {
+            String paymentInstructions, List<PaymentTypeDto> paymentTypes, LatePaymentsDto latePayments) {
 
         public CoachProfileService.BusinessDetails toDetails() {
             return new CoachProfileService.BusinessDetails(firstName, lastName, useLoginEmail, businessEmail,
-                    phone, coachTimezone, currency, payments(paymentInstructions, paymentTypes));
+                    phone, coachTimezone, currency, payments(paymentInstructions, paymentTypes, latePayments));
         }
     }
 
@@ -102,14 +119,15 @@ public final class ProfileDtos {
         }
     }
 
-    public record PaymentsRequest(String paymentInstructions, List<PaymentTypeDto> paymentTypes) {
+    /** {@code latePayments} null: left as they are. */
+    public record PaymentsRequest(String paymentInstructions, List<PaymentTypeDto> paymentTypes, LatePaymentsDto latePayments) {
 
         public CoachProfileService.Payments toPayments() {
-            return payments(paymentInstructions, paymentTypes);
+            return payments(paymentInstructions, paymentTypes, latePayments);
         }
     }
 
-    static CoachProfileService.Payments payments(String instructions, List<PaymentTypeDto> types) {
+    static CoachProfileService.Payments payments(String instructions, List<PaymentTypeDto> types, LatePaymentsDto late) {
         Set<Type> on = EnumSet.noneOf(Type.class);
         Map<Type, String> handles = new EnumMap<>(Type.class);
         if (types != null) {
@@ -125,6 +143,6 @@ public final class ProfileDtos {
                 }
             }
         }
-        return new CoachProfileService.Payments(instructions, on, handles);
+        return new CoachProfileService.Payments(instructions, on, handles, late == null ? null : late.toRequest());
     }
 }
