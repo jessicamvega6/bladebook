@@ -10,7 +10,8 @@
     "cdk": "cdk",
     "dev-pool": "node scripts/dev-pool.ts",
     "zap-sign-in": "node scripts/zap-sign-in.ts",
-    "zap-scan": "node scripts/zap-scan.ts"
+    "zap-scan": "node scripts/zap-scan.ts",
+    "e2e-clean": "node scripts/e2e-clean.ts"
   },
   "engines": {
     "node": "^24.15.0"

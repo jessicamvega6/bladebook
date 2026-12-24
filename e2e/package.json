@@ -1,0 +1,19 @@
+{
+  "name": "bladebook-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test test/*.test.ts",
+    "flows": "playwright test"
+  },
+  "engines": {
+    "node": "^24.15.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "24.19.2",
+    "typescript": "7.0.2"
+  }
+}

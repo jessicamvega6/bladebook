@@ -9,8 +9,10 @@ import { CONFIRMATION_FAILED_LINE, EMAIL_REFUSED_LINE, SESSION_CHECK_UNAVAILABLE
 import { templateFiles } from '../lib/email.ts';
 import { JOBS } from '../lib/jobs.ts';
 import { testAccounts } from '../lib/test-accounts.ts';
+import { MAIL_PREFIX, TABLE_SOURCE_TAG, testMailBucketName, testMailReaderRoleName } from '../lib/test-mail.ts';
 import { apiRequestCode, ASSET_CACHE, contentSecurityPolicy, PAGE_CACHE, REFUSAL_MESSAGE, siteConfig, siteRequestCode, spaRoutingCode, VIEWER_IP_HEADER } from '../lib/website.ts';
 import { build, synthWithSecurityChecks, TEST_MAILBOX, testDev, testProd } from './helpers.ts';
+import { DEV as FLOWS_TARGET, TABLE_SOURCE_TAG as FLOWS_TABLE_SOURCE_TAG } from '../../e2e/lib/target.ts';
 
 const dev = build(testDev);
 const prod = build(testProd);
@@ -51,8 +53,8 @@ describe('data survives in production, not in dev (ADR-027 d4)', () => {
         assert.equal(res.DeletionPolicy, 'Delete', `${id} must be deleted with dev`);
       }
     }
-    // Six: the data buckets, the website buckets, and support-admin's log bucket (Batch 28c).
-    dev.app.resourceCountIs('Custom::S3AutoDeleteObjects', 6);
+    // Seven: the data buckets, the website buckets, support-admin's log bucket (Batch 28c) and the test mail bucket.
+    dev.app.resourceCountIs('Custom::S3AutoDeleteObjects', 7);
   });
 });
 
@@ -472,6 +474,130 @@ describe('dev test accounts and seed bucket (ADR-027 d3, ADR-028, I15, I18)', ()
   });
 });
 
+
+describe('the test email receiver (docs/specs/mvp/end-to-end-flows.md)', () => {
+  const bucketName = testMailBucketName('bladebook-dev', testDev.account);
+  const bucket = () => {
+    const found = Object.entries(dev.app.findResources('AWS::S3::Bucket', { Properties: { BucketName: bucketName } }));
+    assert.equal(found.length, 1);
+    return { id: found[0]![0], properties: found[0]![1].Properties };
+  };
+  const reader = () => {
+    const found = Object.entries(dev.app.findResources('AWS::IAM::Role', { Properties: { RoleName: testMailReaderRoleName('bladebook-dev') } }));
+    assert.equal(found.length, 1);
+    return { id: found[0]![0], properties: found[0]![1].Properties };
+  };
+  test('dev only: production has no receiver, rule set or reader role yet', () => {
+    prod.app.resourceCountIs('AWS::SES::ReceiptRuleSet', 0);
+    prod.app.resourceCountIs('AWS::SES::ReceiptRule', 0);
+    prod.app.resourceCountIs('AWS::Route53::RecordSet', Object.keys(prod.app.findResources('AWS::Route53::RecordSet', { Properties: { Type: Match.not('MX') } })).length);
+    assert.doesNotMatch(JSON.stringify(prod.app.toJSON()), /e2e-mail-reader|test-mail/);
+  });
+  test('the MX record for the test domain points at SES\'s receiving endpoint in the stack\'s region', () => {
+    dev.app.hasResourceProperties('AWS::Route53::RecordSet', {
+      Type: 'MX',
+      Name: 'e2e.dev.bladebook.org.',
+      ResourceRecords: ['10 inbound-smtp.us-east-1.amazonaws.com'],
+    });
+    dev.app.resourceCountIs('AWS::Route53::RecordSet', 1 + Object.keys(dev.app.findResources('AWS::Route53::RecordSet', { Properties: { Type: Match.not('MX') } })).length);
+  });
+  test('one rule: mail to the test domain only, over TLS, scanned, stored under mail/', () => {
+    dev.app.resourceCountIs('AWS::SES::ReceiptRuleSet', 1);
+    dev.app.resourceCountIs('AWS::SES::ReceiptRule', 1);
+    dev.app.hasResourceProperties('AWS::SES::ReceiptRule', {
+      Rule: {
+        Enabled: true,
+        Recipients: ['e2e.dev.bladebook.org'],
+        TlsPolicy: 'Require',
+        ScanEnabled: true,
+        Actions: [{ S3Action: { BucketName: { Ref: bucket().id }, ObjectKeyPrefix: MAIL_PREFIX } }],
+      },
+    });
+  });
+  test('the deploy makes the rule set the account\'s active one, and deleting the stack switches it off first', () => {
+    const calls = Object.values(dev.app.findResources('Custom::AWS'));
+    assert.equal(calls.length, 1);
+    const ruleSets = Object.keys(dev.app.findResources('AWS::SES::ReceiptRuleSet'));
+    for (const when of ['Create', 'Update']) {
+      const call = JSON.parse(calls[0]!.Properties[when] as string) as { service: string; action: string; parameters: unknown };
+      assert.deepEqual([call.service, call.action, call.parameters], ['SES', 'setActiveReceiptRuleSet', { RuleSetName: 'bladebook-dev-test-mail' }]);
+    }
+    const onDelete = JSON.parse(calls[0]!.Properties.Delete as string) as { action: string; parameters: unknown };
+    assert.deepEqual([onDelete.action, onDelete.parameters], ['setActiveReceiptRuleSet', {}]);
+    // Deleted before the rule set it depends on, so the set is no longer active when SES is asked to delete it.
+    assert.ok((calls[0]!.DependsOn as string[]).includes(ruleSets[0]!));
+    dev.app.hasResourceProperties('AWS::IAM::Policy', {
+      PolicyDocument: { Statement: [{ Action: 'ses:SetActiveReceiptRuleSet', Effect: 'Allow', Resource: '*' }] },
+    });
+  });
+  test('the bucket: a fixed name, private, mail deleted after 2 days, tagged with where the table came from', () => {
+    const { properties } = bucket();
+    assert.equal(bucketName, 'bladebook-dev-test-mail-793581837527');
+    assert.deepEqual(properties.LifecycleConfiguration.Rules.map((rule: { ExpirationInDays: number; Status: string }) => [rule.ExpirationInDays, rule.Status]), [[2, 'Enabled']]);
+    assert.equal(properties.VersioningConfiguration, undefined);
+    assert.deepEqual(properties.Tags.find((tag: { Key: string }) => tag.Key === TABLE_SOURCE_TAG), { Key: TABLE_SOURCE_TAG, Value: 'seed' });
+    const notSeeded = build({ ...testDev, seedImport: false });
+    const tags = Object.values(notSeeded.app.findResources('AWS::S3::Bucket', { Properties: { BucketName: bucketName } }))[0]!.Properties.Tags;
+    assert.equal(tags.find((tag: { Key: string }) => tag.Key === TABLE_SOURCE_TAG).Value, 'live');
+  });
+  test('only SES may write to it, only under mail/, and only for this account', () => {
+    const policies = Object.values(dev.app.findResources('AWS::S3::BucketPolicy', { Properties: { Bucket: { Ref: bucket().id } } }));
+    assert.equal(policies.length, 1);
+    const writes = policies[0]!.Properties.PolicyDocument.Statement
+      .filter((statement: { Effect: string; Action: string | string[] }) => statement.Effect === 'Allow' && JSON.stringify(statement.Action).includes('Put'))
+      .filter((statement: { Action: string | string[] }) => JSON.stringify(statement.Action).includes('PutObject'));
+    assert.equal(writes.length, 1);
+    assert.deepEqual(writes[0].Principal, { Service: 'ses.amazonaws.com' });
+    assert.deepEqual(writes[0].Condition, { StringEquals: { 'aws:SourceAccount': { Ref: 'AWS::AccountId' } } });
+    assert.match(JSON.stringify(writes[0].Resource), /\/mail\/\*/);
+  });
+  test('the reader role trusts one GitHub environment of this repository, which isn\'t the deploy\'s', () => {
+    const trust = reader().properties.AssumeRolePolicyDocument.Statement;
+    assert.equal(trust.length, 1);
+    assert.equal(trust[0].Action, 'sts:AssumeRoleWithWebIdentity');
+    assert.deepEqual(trust[0].Principal, { Federated: 'arn:aws:iam::793581837527:oidc-provider/token.actions.githubusercontent.com' });
+    assert.deepEqual(trust[0].Condition, {
+      StringEquals: {
+        'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
+        'token.actions.githubusercontent.com:sub': 'repo:jessicamvega6@167584982/bladebook@1315357281:environment:dev-e2e',
+      },
+    });
+    assert.notEqual(testDev.testMail!.githubEnvironment, testDev.github.environment);
+    assert.doesNotMatch(JSON.stringify(trust), /\*/);
+  });
+  test('the reader role can list the bucket, read its tags and read its mail: nothing else', () => {
+    const policies = Object.values(dev.app.findResources('AWS::IAM::Policy', { Properties: { Roles: [{ Ref: reader().id }] } }));
+    assert.equal(policies.length, 1);
+    const statements = policies[0]!.Properties.PolicyDocument.Statement;
+    assert.deepEqual(statements.map((statement: { Effect: string; Action: unknown }) => [statement.Effect, statement.Action]), [
+      ['Allow', ['s3:ListBucket', 's3:GetBucketTagging']],
+      ['Allow', 's3:GetObject'],
+    ]);
+    assert.deepEqual(statements[0].Resource, { 'Fn::GetAtt': [bucket().id, 'Arn'] });
+    assert.deepEqual(statements[1].Resource, { 'Fn::Join': ['', [{ 'Fn::GetAtt': [bucket().id, 'Arn'] }, `/${MAIL_PREFIX}*`]] });
+    assert.equal(reader().properties.ManagedPolicyArns, undefined);
+  });
+  test('the flows look for dev where the stack puts it (e2e/lib/target.ts repeats these values)', () => {
+    assert.deepEqual(FLOWS_TARGET, {
+      account: testDev.account,
+      coachSite: `https://${testDev.sites.coach.host}`,
+      familySite: `https://${testDev.sites.family.host}`,
+      mailDomain: testDev.testMail!.domain,
+      mailBucket: bucketName,
+      mailPrefix: MAIL_PREFIX,
+    });
+    assert.equal(FLOWS_TABLE_SOURCE_TAG, TABLE_SOURCE_TAG);
+    // The workflow builds the reader role's name the same way.
+    assert.match(readFileSync(new URL('../../.github/workflows/e2e.yml', import.meta.url), 'utf8'),
+      new RegExp(`:role/${testMailReaderRoleName('bladebook-dev')}"`));
+    assert.match(readFileSync(new URL('../../.github/workflows/e2e.yml', import.meta.url), 'utf8'),
+      new RegExp(`environment: ${testDev.testMail!.githubEnvironment}\n`));
+  });
+  test('the test domain must be the sending domain or under it', () => {
+    assert.throws(() => build({ ...testDev, testMail: { domain: 'e2e.elsewhere.test', githubEnvironment: 'dev-e2e' } }), /testMail\.domain/);
+    assert.throws(() => build({ ...testDev, testMail: { domain: 'note2e.dev.bladebook.org.elsewhere.test', githubEnvironment: 'dev-e2e' } }), /testMail\.domain/);
+  });
+});
 
 describe('the gate tests\' role (ADR-021 d7, ADR-022 d9, I11)', () => {
   const role = (t: typeof dev.app) => Object.entries(t.findResources('AWS::IAM::Role'))

@@ -1,0 +1,95 @@
+# The end-to-end flows against dev (docs/specs/mvp/end-to-end-flows.md): flows 1 to 6 in a real browser, signed in
+# through real Cognito, reading their emails from dev's test mail bucket. Started by hand only (owner, 2026-12-24):
+# nothing starts it on a push, a merge or a deploy.
+#
+# Each run signs up four new accounts on dev and deletes nothing; `npm run e2e-clean` in infra/ removes them. Dev's
+# sign-up codes go out through Cognito's own sender, which allows about 50 emails a day, and a run uses four.
+#
+# Its GitHub environment, `dev-e2e`, runs from main only and holds no secrets, so a run never sees the deploy's settings. AWS is reached only
+# through OpenID Connect, as a role that can read the test mail bucket and nothing else (infra/lib/test-mail.ts). The
+# run makes up its own password and keeps it in memory. No trace or video is kept; a failed run keeps screenshots for
+# 3 days. Actions are pinned to full commit hashes.
+
+name: End-to-end flows
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # One run at a time: runs share dev's daily allowance of sign-up emails.
+  group: e2e-dev
+  cancel-in-progress: false
+
+jobs:
+  flows:
+    name: Flows 1 to 6 against dev
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: dev-e2e
+    permissions:
+      contents: read
+      id-token: write   # this job only: OpenID Connect to AWS
+    defaults:
+      run:
+        working-directory: e2e
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Install Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: e2e/package.json   # reads "engines.node"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The flows' own code is checked here, not on pull requests (owner, 2026-12-24): its types, and the tests of how
+      # it reads email and refuses anything but dev.
+      - name: Type-check and test the flows' own code
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Install the browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Sign in to AWS through OpenID Connect, as the test mail reader
+        run: |
+          set -euo pipefail
+          target=$(node --input-type=module -e "
+            const { DEV } = await import('./lib/target.ts');
+            console.log(DEV.account);
+          ")
+          role="arn:aws:iam::${target}:role/bladebook-dev-e2e-mail-reader"
+          token=$(curl -sSf -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+          creds=$(aws sts assume-role-with-web-identity --role-arn "$role" \
+            --role-session-name "e2e-${GITHUB_RUN_ID}" --web-identity-token "$token" \
+            --duration-seconds 3600 --query Credentials --output json)
+          for k in AccessKeyId SecretAccessKey SessionToken; do echo "::add-mask::$(jq -r ".$k" <<<"$creds")"; done
+          {
+            echo "AWS_ACCESS_KEY_ID=$(jq -r .AccessKeyId <<<"$creds")"
+            echo "AWS_SECRET_ACCESS_KEY=$(jq -r .SecretAccessKey <<<"$creds")"
+            echo "AWS_SESSION_TOKEN=$(jq -r .SessionToken <<<"$creds")"
+            echo "AWS_REGION=us-east-1"
+          } >> "$GITHUB_ENV"
+
+      - name: Run the flows
+        run: npm run flows
+
+      - name: Keep the screenshots of a failed run
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2e-screenshots
+          path: e2e/results/
+          retention-days: 3
+          if-no-files-found: ignore
