@@ -219,7 +219,7 @@ test('a lesson from before last year is view only: a paid one says so, an unpaid
   expect(within(leo).getByRole('link', { name: 'Change' })).toBeInTheDocument();
 });
 
-test('a family’s late cancellation is listed as Cancelled late, and Waive names its line (Batch 36)', async () => {
+test('a family’s late cancellation is listed as Cancelled late, and Waive marks the money as not owed ie:waved', async () => {
   const key = 'CANCELLED#2026-11-15T14:30:00Z#b1#SEAT#2026-11-16#06:00#ava';
   const late = row('06:00', 'Ava Park', { attendance: null, lateCancel: { key, cancelledAt: '2026-11-15T08:30', noticeHours: 21 } });
   const posts: Array<{ url: string; body: Record<string, unknown> }> = [];
@@ -246,7 +246,7 @@ test('a family’s late cancellation is listed as Cancelled late, and Waive name
   expect(posts[0].body).toMatchObject({ lateCancelKey: key, seen: { status: 'UNPAID', paidAt: null, paidVia: null } });
 });
 
-test('a lesson the family reported paid shows it, and Confirm paid starts on what they used (Batch 34)', async () => {
+test('a lesson the family reported paid shows as "Rported Paid" and confirming it sets it as paid by that type ', async () => {
   const view = { ...VIEW, rows: [row('06:00', 'Ava Park', { report: { via: 'VENMO', at: '2026-11-16T18:00:00Z' } })] };
   vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(view), { status: 200 }))));
   render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
