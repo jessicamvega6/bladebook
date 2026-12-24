@@ -73,7 +73,7 @@ class FinancialApiTest {
     private String coach() throws Exception {
         String token = stub.coachToken("coach-" + UUID.randomUUID() + "@example.com");
         String signup = "{\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"useLoginEmail\":true,\"businessEmail\":null"
-                + ",\"phone\":\"(205) 555-0142\",\"coachTimezone\":\"America/Chicago\",\"currency\":\"USD\""
+                + ",\"phone\":\"(205) 555-0142\",\"coachTimezone\":\"America/Chicago\",\"currency\":\"USD\",\"latePayments\":{\"feeOn\":false,\"blockOn\":false}"
                 + ",\"paymentInstructions\":\"Venmo or cash.\",\"paymentTypes\":[{\"type\":\"CASH\",\"on\":true}]}";
         assertThat(call("POST", "/api/coach/signup", token, signup).status()).isEqualTo(201);
         return token;
@@ -95,8 +95,8 @@ class FinancialApiTest {
         assertThat(last.s("fileName")).isEqualTo("bladebook-summary-" + (thisYear - 1) + ".csv");
         assertThat(last.s("csv")).startsWith("Month,Paid lessons,Gross received (USD),Paid in " + (thisYear - 1) + " for " + (thisYear - 2)
                         + " lessons (USD),Taken off in " + (thisYear - 1) + " for " + (thisYear - 2)
-                        + " lessons marked unpaid (USD),Late cancellations paid (USD)\r\nJanuary " + (thisYear - 1) + ",0,0.00,0.00,0.00,0.00\r\n")
-                .endsWith((thisYear - 1) + " total,0,0.00,0.00,0.00,0.00\r\n");
+                        + " lessons marked unpaid (USD),Late cancellations paid (USD),Late Payment fee (USD)\r\nJanuary " + (thisYear - 1) + ",0,0.00,0.00,0.00,0.00,0.00\r\n")
+                .endsWith((thisYear - 1) + " total,0,0.00,0.00,0.00,0.00,0.00\r\n");
     }
 
     @Test

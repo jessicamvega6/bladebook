@@ -9,6 +9,7 @@ const WAITING: Profile = {
   businessEmail: null, pendingBusinessEmail: 'lesons@dana.com', emails: [], phone: null, coachTimezone: 'America/Chicago',
   currency: 'USD', requiredNoticeHours: 24, coachCode: '7K2Q-M9XT', codeWorks: false, paymentInstructions: null,
   paymentTypes: [], showPhone: false, showEmail: false,
+  latePayments: { feeOn: false, feeMinor: null, feeDays: null, blockOn: false, blockDays: null, blockAcknowledged: null },
 };
 
 test('step 4 has the design’s three ways on and no stand-in button', () => {

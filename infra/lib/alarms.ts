@@ -154,6 +154,9 @@ export class Alarms extends Construct {
       { threshold: 1, op: BELOW, periods: 2, missing: BREACHING, description: 'No completed deadline sweep for 2 hours (§19).' });
     alarm('roller-missed', fnMetric(job('sched-lesson-roller'), 'LessonRollerCompleted', Duration.days(1)),
       { threshold: 1, op: BELOW, periods: 3, missing: BREACHING, description: 'No completed lesson roller for 3 nights (§19).' });
+    // Two nights, not one: a missed night's fees are added by the next run (Batch 38).
+    alarm('late-payment-missed', fnMetric(job('sched-late-payment'), 'LatePaymentCompleted', Duration.days(1)),
+      { threshold: 1, op: BELOW, periods: 2, missing: BREACHING, description: 'No completed late-payment run for 2 nights (§19).' });
 
     // ------------------------------------------------------------------------ the drift check's findings (I25)
     const drift = job('sched-drift-check');

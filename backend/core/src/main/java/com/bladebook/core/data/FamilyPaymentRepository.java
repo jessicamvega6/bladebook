@@ -1,5 +1,6 @@
 package com.bladebook.core.data;
 
+import com.bladebook.core.domain.LateFee;
 import com.bladebook.core.domain.CancellationLine;
 import com.bladebook.core.domain.Payment;
 import com.bladebook.core.domain.PaymentReport;
@@ -31,9 +32,10 @@ public final class FamilyPaymentRepository {
 
     /**
      * One lesson the family owes, or owed: exactly one of {@code seat} and {@code line} is set, {@code line} on a late
-     * cancellation. {@code report} is null unless the family has said it paid.
+     * cancellation. {@code report} is null unless the family has said it paid. {@code fee}: its late-payment fee, or null.
      */
-    public record OwnLesson(String coachId, String key, Seat seat, CancellationLine line, Payment.Status status, PaymentReport report) {
+    public record OwnLesson(String coachId, String key, Seat seat, CancellationLine line, Payment.Status status, PaymentReport report,
+                            LateFee fee) {
 
         public LocalDate date() {
             return seat != null ? seat.lessonDate() : line.lessonDate();
@@ -65,13 +67,13 @@ public final class FamilyPaymentRepository {
         for (Map<String, AttributeValue> item : index(ctx, SeatItems.SEAT, to)) {
             Seat seat = SeatItems.seat(item);
             if (seat.seatStatus() != Seat.Status.INVITED) {
-                out.add(new OwnLesson(seat.coachId(), seat.key(), seat, null, status(item), report(item)));
+                out.add(new OwnLesson(seat.coachId(), seat.key(), seat, null, status(item), report(item), LateFeeItems.read(item)));
             }
         }
         for (Map<String, AttributeValue> item : index(ctx, CancellationItems.LINE, to)) {
             CancellationLine line = CancellationItems.lineFrom(item);
             out.add(new OwnLesson(FamilyItems.readString(item, "PK").substring("COACH#".length()), line.key(), null, line, status(item),
-                    report(item)));
+                    report(item), LateFeeItems.read(item)));
         }
         return out;
     }

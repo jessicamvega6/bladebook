@@ -19,6 +19,7 @@ import com.bladebook.core.service.ClosedYearJob;
 import com.bladebook.core.service.FinancialService;
 import com.bladebook.core.service.RinksideWeekService;
 import com.bladebook.core.service.Mailer;
+import com.bladebook.core.service.LatePaymentJob;
 import com.bladebook.core.service.PaymentService;
 import com.bladebook.core.service.CoachCancelService;
 import com.bladebook.core.service.CoachProfileService;
@@ -124,6 +125,12 @@ public class CoreConfig {
     FinancialService financialService(PaymentService payments, CoachRepository coaches, TenantClients clients,
                                       @Value("${bladebook.table}") String table, Clock clock) {
         return new FinancialService(payments, coaches, new FinancialRepository(clients, table), clock);
+    }
+
+    /** {@code sched-late-payment} (Batch 38): the nightly run that adds the late-payment fee. */
+    @Bean
+    LatePaymentJob latePaymentJob(com.bladebook.core.data.NotifyRepository repo) {
+        return new LatePaymentJob(repo);
     }
 
     /** {@code sched-year-close} (Batch 26): saves last year's figures for every coach in the first days of January. */

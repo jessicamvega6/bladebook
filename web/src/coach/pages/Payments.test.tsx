@@ -72,7 +72,7 @@ test('Mark paid asks how they paid, from the coach’s types and Other, and says
   await userEvent.click(within(dialog).getByRole('button', { name: 'Mark paid' }));
   expect(await screen.findByText('Ava Park, Nov 16: marked paid by Venmo.')).toBeInTheDocument();
   expect(posts).toEqual([{ path: '/api/coach/payments/paid', body: { date: '2026-11-16', startTime: '06:00', studentId: 'Ava Park', paidVia: 'VENMO',
-    paidViaOther: null, seen: { status: 'UNPAID', paidAt: null, paidVia: null } } }]);
+    paidViaOther: null, seen: { status: 'UNPAID', paidAt: null, paidVia: null, lateFeeMinor: 0 } } }]);
 });
 
 test('Other opens a box for what they used, sent and shown with it; no tick above the title', async () => {
@@ -135,7 +135,7 @@ test('a write carries the lesson as the page showed it, so a change made in anot
   await userEvent.click(within(dialog).getAllByRole('button').at(-1)!);
   await waitFor(() => expect(posts).toHaveLength(1));
   expect(posts[0].body).toEqual({ date: '2026-11-16', startTime: '07:00', studentId: 'Mia Rossi', paidVia: 'OTHER',
-    paidViaOther: null, seen: { status: 'PAID', paidAt: '2026-11-16T14:00:00Z', paidVia: 'VENMO' } });
+    paidViaOther: null, seen: { status: 'PAID', paidAt: '2026-11-16T14:00:00Z', paidVia: 'VENMO', lateFeeMinor: 0 } });
 });
 
 test('Waive always asks first, and a lesson changed elsewhere says so', async () => {
@@ -243,7 +243,7 @@ test('a family’s late cancellation is listed as Cancelled late, and Waive mark
   await userEvent.click(within(screen.getByRole('dialog', { name: 'Waive this lesson?' })).getByRole('button', { name: /^Waive/ }));
   await waitFor(() => expect(posts).toHaveLength(1));
   expect(posts[0].url).toMatch(/\/payments\/waive$/);
-  expect(posts[0].body).toMatchObject({ lateCancelKey: key, seen: { status: 'UNPAID', paidAt: null, paidVia: null } });
+  expect(posts[0].body).toMatchObject({ lateCancelKey: key, seen: { status: 'UNPAID', paidAt: null, paidVia: null, lateFeeMinor: 0 } });
 });
 
 test('a lesson the family reported paid shows as "Rported Paid" and confirming it sets it as paid by that type ', async () => {
@@ -257,4 +257,40 @@ test('a lesson the family reported paid shows as "Rported Paid" and confirming i
   expect(within(ava).queryByRole('button', { name: 'Mark paid' })).not.toBeInTheDocument();
   await userEvent.click(within(ava).getByRole('button', { name: 'Confirm paid' }));
   expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Venmo' })).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('a late lesson is owed as one amount, split out; its fee can be waived alone, after asking', async () => {
+  const late = row('06:00', 'Ava Park', { amountMinor: 6000, lateFee: { minor: 1000, waived: false } });
+  const posts: Array<{ url: string; body: Record<string, unknown> }> = [];
+  let rows = [late, row('06:30', 'Jack Park', { lateFee: { minor: 1000, waived: true } })];
+  vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => {
+    if (init?.method === 'POST') {
+      posts.push({ url, body: JSON.parse(init.body as string) as Record<string, unknown> });
+      const after = { ...late, amountMinor: 5000, lateFee: { minor: 1000, waived: true } };
+      rows = [after];
+      return Promise.resolve(new Response(JSON.stringify(after), { status: 200 }));
+    }
+    return Promise.resolve(new Response(JSON.stringify({ ...VIEW, rows }), { status: 200 }));
+  }));
+  render(<Payments api={paymentsApi('t')} feeDays={7} onError={vi.fn()} />);
+  pick();
+
+  const ava = (await screen.findByText('Ava Park')).closest('tr')!;
+  expect(ava).toHaveTextContent('$60.00($50.00 + $10.00 late-payment fee)');
+  const jack = screen.getByText('Jack Park').closest('tr')!;
+  expect(jack).toHaveTextContent('$50.00$10.00 late-payment fee waived');
+  expect(within(jack).queryByRole('button', { name: /fee/ })).not.toBeInTheDocument();
+  expect(screen.getByText(/still unpaid 7 days after it ends, at 2 AM Central time/)).toBeInTheDocument();
+
+  await userEvent.click(within(ava).getByRole('button', { name: 'Waive $10 fee' }));
+  const dialog = screen.getByRole('dialog', { name: 'Waive the $10.00 late-payment fee?' });
+  expect(dialog).toHaveTextContent('$60.00 ($50.00 + $10.00 late-payment fee)');
+  expect(dialog).toHaveTextContent('Ava’s lesson will still be owed at $50.00.This can’t be undone.');
+  await userEvent.click(within(dialog).getByRole('button', { name: 'Go back' }));
+  expect(posts).toHaveLength(0);
+  await userEvent.click(within(ava).getByRole('button', { name: 'Waive $10 fee' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Waive fee' }));
+  expect(await screen.findByText('Ava Park, Nov 16: late-payment fee waived. Still owed at $50.00.')).toBeInTheDocument();
+  expect(posts[0]!.url).toBe('/api/coach/payments/waive-fee');
+  expect(posts[0]!.body).toMatchObject({ seen: { status: 'UNPAID', lateFeeMinor: 1000 } });
 });

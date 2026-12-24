@@ -32,6 +32,11 @@ public record CancellationLine(String batchId, String batchStamp, String seatKey
                 clientId, cancelledBy, cancelledAt, noticeHours, executionStatus, null, null);
     }
 
+    /** When the lesson would have ended, by the coach's clock: what a late cancellation's late-payment days count from. */
+    public Instant endsAt(java.time.ZoneId coachZone) {
+        return lessonDate.atTime(startTime).atZone(coachZone).toInstant().plusSeconds(durationMinutes * 60L);
+    }
+
     public String key() {
         return "CANCELLED#" + batchStamp + "#" + batchId + "#" + seatKey;
     }

@@ -1,5 +1,6 @@
 package com.bladebook.core.data;
 
+import com.bladebook.core.domain.LateFee;
 import com.bladebook.core.domain.CancellationLine;
 import com.bladebook.core.domain.Payment;
 import com.bladebook.core.domain.PaymentReport;
@@ -34,21 +35,23 @@ import java.util.Optional;
  */
 public final class PaymentRepository {
 
-    /** Every seat attribute a payment writes or removes: the status, how and when, and the unpaid index's keys (GSI3). */
+    /** Every seat attribute a payment writes or removes: the status, how and when, the unpaid index's keys (GSI3) and the late-payment fee. */
     public static final List<String> ATTRIBUTES = List.of("paymentStatus", "paidAt", "markedPaidBy", "paidVia", "paidViaOther",
-            "waivedAt", "waivedBy", "GSI3PK", "GSI3SK");
+            "waivedAt", "waivedBy", "GSI3PK", "GSI3SK", LateFeeItems.MINOR, LateFeeItems.ADDED_AT, LateFeeItems.WAIVED_AT,
+            LateFeeItems.WAIVED_BY);
 
     /**
      * A seat with its payment as stored. {@code paidVia} and {@code paidAt} only when paid; {@code paidViaOther}, what
      * "Other" was in the coach's words, only with {@code OTHER}. {@code report}: the family's own report that it paid, or null.
+     * {@code fee}: its late-payment fee, waived or not, or null.
      */
     public record PaidSeat(Seat seat, Payment.Status status, Payment.Via paidVia, Instant paidAt, String paidViaOther,
-                           PaymentReport report) {
+                           PaymentReport report, LateFee fee) {
     }
 
     /** A family's late cancellation with its payment as stored (Batch 36): the line is owed until marked paid or waived. */
     public record OwedLine(CancellationLine line, Payment.Status status, Payment.Via paidVia, Instant paidAt, String paidViaOther,
-                           PaymentReport report) {
+                           PaymentReport report, LateFee fee) {
     }
 
     private final TenantClients clients;
@@ -73,7 +76,7 @@ public final class PaymentRepository {
                 out.add(new PaidSeat(SeatItems.seat(item), Payment.of(FamilyItems.readString(item, "paymentStatus")),
                         item.containsKey("paidVia") ? Payment.Via.valueOf(item.get("paidVia").s()) : null,
                         item.containsKey("paidAt") ? Instant.parse(item.get("paidAt").s()) : null,
-                        FamilyItems.readString(item, "paidViaOther"), FamilyPaymentRepository.report(item)));
+                        FamilyItems.readString(item, "paidViaOther"), FamilyPaymentRepository.report(item), LateFeeItems.read(item)));
             }
             start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
@@ -117,7 +120,7 @@ public final class PaymentRepository {
         return new OwedLine(CancellationItems.lineFrom(item), Payment.of(FamilyItems.readString(item, "paymentStatus")),
                 item.containsKey("paidVia") ? Payment.Via.valueOf(item.get("paidVia").s()) : null,
                 item.containsKey("paidAt") ? Instant.parse(item.get("paidAt").s()) : null,
-                FamilyItems.readString(item, "paidViaOther"), FamilyPaymentRepository.report(item));
+                FamilyItems.readString(item, "paidViaOther"), FamilyPaymentRepository.report(item), LateFeeItems.read(item));
     }
 
     /**
@@ -136,10 +139,11 @@ public final class PaymentRepository {
     /**
      * Marks paid (from unpaid, or paid again to change how): {@code paidAt}, {@code markedPaidBy}, {@code paidVia} and,
      * with {@code OTHER}, {@code paidViaOther}; whichever of the last two isn't given is removed. {@code wasPaidAt} and
-     * {@code wasVia}: when the payment the coach saw was made and how; null when unpaid or not given.
+     * {@code wasVia}: when the payment the coach saw was made and how; null when unpaid or not given. {@code fee}: the late-payment
+     * fee they saw, or null: one added or waived since stops the write, so nobody settles an amount they weren't shown.
      */
     public boolean markPaid(AccessContext ctx, String seatKey, Payment.Status was, Instant wasPaidAt, Payment.Via wasVia,
-                            Payment.Via via, String other, Instant now) {
+                            Payment.Via via, String other, Instant now, LateFee fee) {
         Map<String, AttributeValue> values = new HashMap<>(Map.of(":paid", FamilyItems.dynamoString("PAID"), ":by", FamilyItems.dynamoString(ctx.coachId())));
         String set = "SET paymentStatus = :paid, markedPaidBy = :by";
         if (was != Payment.Status.PAID) {
@@ -163,11 +167,29 @@ public final class PaymentRepository {
             set += ", paidViaOther = :other";
             values.put(":other", FamilyItems.dynamoString(other));
         }
-        return update(ctx, seatKey, was, wasPaidAt, wasVia, set + " REMOVE " + String.join(", ", remove), values);
+        return update(ctx, seatKey, was, wasPaidAt, wasVia, fee, set + " REMOVE " + String.join(", ", remove), values);
     }
 
-    /** Waives an unpaid lesson: final, with no amount. */
-    public boolean waive(AccessContext ctx, String seatKey, Instant now) {
+    /** For tests: on a lesson with no late-payment fee. */
+    boolean markPaid(AccessContext ctx, String seatKey, Payment.Status was, Instant wasPaidAt, Payment.Via wasVia,
+                     Payment.Via via, String other, Instant now) {
+        return markPaid(ctx, seatKey, was, wasPaidAt, wasVia, via, other, now, null);
+    }
+
+    /** For tests: on a lesson with no late-payment fee. */
+    boolean waive(AccessContext ctx, String seatKey, Instant now) {
+        return waive(ctx, seatKey, now, null);
+    }
+
+    /** Waives the late-payment fee alone: final. The lesson stays unpaid, at its own price. */
+    public boolean waiveFee(AccessContext ctx, String seatKey, LateFee fee, Instant now) {
+        return update(ctx, seatKey, Payment.Status.UNPAID, null, null, fee, "SET " + LateFeeItems.WAIVED_AT + " = :at, "
+                + LateFeeItems.WAIVED_BY + " = :by", new HashMap<>(Map.of(":at", FamilyItems.dynamoString(now.toString()),
+                ":by", FamilyItems.dynamoString(ctx.coachId()))));
+    }
+
+    /** Waives an unpaid lesson: final, with no amount. {@code fee}: as {@link #markPaid}'s; waived with it. */
+    public boolean waive(AccessContext ctx, String seatKey, Instant now, LateFee fee) {
         Map<String, AttributeValue> values = new HashMap<>(Map.of(":w", FamilyItems.dynamoString("WAIVED"), ":at", FamilyItems.dynamoString(now.toString()),
                 ":by", FamilyItems.dynamoString(ctx.coachId())));
         String set = "SET paymentStatus = :w, waivedAt = :at, waivedBy = :by";
@@ -175,12 +197,14 @@ public final class PaymentRepository {
             set += ", expiresAt = :exp";
             values.put(":exp", AttributeValue.fromN(Long.toString(Payment.expiresAt(now))));
         }
-        return update(ctx, seatKey, Payment.Status.UNPAID, null, null, set + " REMOVE paidVia, paidViaOther, GSI3PK, GSI3SK", values);
+        return update(ctx, seatKey, Payment.Status.UNPAID, null, null, fee, set + " REMOVE paidVia, paidViaOther, GSI3PK, GSI3SK", values);
     }
 
     /** A paid lesson back to unpaid. {@code paidAt} and {@code paidVia}: the payment the coach saw. */
     public boolean undo(AccessContext ctx, String seatKey, Instant paidAt, Payment.Via paidVia) {
-        return update(ctx, seatKey, Payment.Status.PAID, paidAt, paidVia, undo(seatKey), undoValues(ctx, seatKey));
+        Map<String, AttributeValue> values = undoValues(ctx, seatKey);
+        // The late-payment fee isn't checked: it never changes on a paid line, and stays in place for the undo.
+        return write(ctx, seatKey, condition(Payment.Status.PAID, paidAt, paidVia, values), undo(seatKey), values);
     }
 
     /**
@@ -225,10 +249,14 @@ public final class PaymentRepository {
         return values;
     }
 
-    /** One conditional update: the seat must exist and still have the status (and payment) the coach saw. */
-    private boolean update(AccessContext ctx, String seatKey, Payment.Status was, Instant wasPaidAt, Payment.Via wasVia,
+    /** One conditional update: the seat must exist and still have the status, payment and late-payment fee the coach saw. */
+    private boolean update(AccessContext ctx, String seatKey, Payment.Status was, Instant wasPaidAt, Payment.Via wasVia, LateFee fee,
                            String update, Map<String, AttributeValue> values) {
-        String cond = condition(was, wasPaidAt, wasVia, values);
+        String cond = condition(was, wasPaidAt, wasVia, values) + " AND " + LateFeeItems.condition(fee, values);
+        return write(ctx, seatKey, cond, update, values);
+    }
+
+    private boolean write(AccessContext ctx, String seatKey, String cond, String update, Map<String, AttributeValue> values) {
         try {
             db(ctx).updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key(ctx.partitionKey(), seatKey))
                     .conditionExpression(cond).updateExpression(update).expressionAttributeValues(values).build());

@@ -76,8 +76,7 @@ Export:
   MVP: a summary export. A Download button saves a comma-separated values (CSV) file for a chosen calendar
     year, this year or last: one row per month, plus year totals. The columns (2026 download): Month, Paid lessons,
     Gross received, Paid in 2026 for 2025 lessons, Taken off in 2026 for 2025 lessons marked unpaid, Late
-    cancellations paid, Late Payment fee (amounts in the coach's currency). The last is added with the late-payment
-    fee (not built yet).
+    cancellations paid, Late Payment fee (amounts in the coach's currency).
     The two year columns name the years. One year is always right: only last year's lessons can be paid late or
       undone. "Paid in 2026 for 2025 lessons" is late payments only, never net of undos, so never negative. "Taken off
       in 2026 for 2025 lessons marked unpaid" is a positive amount. "Gross received" is net of undos.

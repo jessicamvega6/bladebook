@@ -1,5 +1,6 @@
 package com.bladebook.core.service;
 
+import com.bladebook.core.domain.LateFee;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.FinancialRepository;
@@ -114,7 +115,7 @@ public final class FinancialService {
     private List<FinancialSummary.Entry> entries(AccessContext ctx, int year) {
         return payments.buildList(ctx, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31)).rows().stream()
                 .map(row -> new FinancialSummary.Entry(row.date(), row.amountMinor(), row.currency(), row.status(), row.paidAt(),
-                        row.lateCancel() != null))
+                        row.lateCancel() != null, LateFee.counted(row.fee())))
                 .toList();
     }
 

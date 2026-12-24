@@ -327,8 +327,8 @@ away")*
    unpaid, and never deletes (7.4). None left open.
 4. **Cleaning up after a dev run.** Each run creates four Cognito accounts, and the account stack is kept between dev
    builds. Should they be deleted at the end of the run, or left for the next teardown?
-5. **The late-payment fee and the booking block at sign-up.** Step 3 is to ask about both (Late-Payment Fee.md d2;
-   Prevent Booking.md d5). The built page doesn't yet. Once Batches 38 and 39 add them, 1.3–1.5 and 2.2 must answer
-   them. (Implementation plan, Batches 38–39)
+5. **The late-payment fee and the booking block at sign-up.** Step 3 asks about both (Late-Payment Fee.md d2;
+   Prevent Booking.md d5 and d47), so 1.3–1.5 and 2.2 must choose the fee, and either tick the booking pause's box or
+   switch the pause off.
 6. **"You're all set"'s "Start" button** is still disabled and labelled "Next batch". Until it opens the weekly
    editor, 1.6 goes to Schedule from the dashboard. (`web/src/coach/pages/SignupDone.tsx`)

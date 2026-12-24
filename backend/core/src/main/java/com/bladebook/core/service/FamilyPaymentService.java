@@ -1,5 +1,6 @@
 package com.bladebook.core.service;
 
+import com.bladebook.core.domain.LateFee;
 import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.data.BookingRepository;
 import com.bladebook.core.data.ClientContext;
@@ -50,11 +51,12 @@ public final class FamilyPaymentService {
     public enum Why { PRESENT, NO_SHOW, CANCELLED_LATE, NOT_STARTED, NOT_RECORDED }
 
     /**
-     * One lesson at the skater's share of its price; {@code amountMinor} is null if the price can't be read. {@code key} names
+     * One lesson at what it owes: the skater's share of its price and {@code lateFeeMinor}, its late-payment fee, 0 if none or
+     * waived alone. {@code amountMinor} is null if the price can't be read. {@code key} names
      * it when reporting. {@code canPay}: it has started and is still unpaid. {@code report}: only while unpaid.
      */
     public record Row(String key, String studentId, String studentName, LocalDate date, LocalTime startTime, int durationMinutes,
-                      Integer amountMinor, String currency, Shown status, Why why, boolean canPay, PaymentReport report) {
+                      Integer amountMinor, String currency, Shown status, Why why, boolean canPay, PaymentReport report, int lateFeeMinor) {
     }
 
     /**
@@ -149,8 +151,11 @@ public final class FamilyPaymentService {
     /**
      * Reports the lessons paid, all or none, and returns the total to pay. Each skater passes the write link check, and each
      * lesson must be the family's own, unpaid, started, and recent enough for the coach to confirm.
+     *
+     * @param shownMinor the total the page showed: a different one now (a late-payment fee added since) reports nothing, so a
+     *                   payment app never opens with an amount the family didn't see. Null from a page that doesn't send it
      */
-    public Reported report(ClientContext ctx, String coachId, List<LessonRef> lessons, String viaText) {
+    public Reported report(ClientContext ctx, String coachId, List<LessonRef> lessons, String viaText, Long shownMinor) {
         List<LessonRef> wanted = lessons == null ? List.of() : List.copyOf(new LinkedHashSet<>(lessons));
         if (wanted.isEmpty()) {
             throw DomainException.invalid("lessons", "Tick the lessons you’re paying for.");
@@ -188,10 +193,18 @@ public final class FamilyPaymentService {
             }
             total += amount;
         }
+        if (shownMinor != null && shownMinor != total) {
+            throw DomainException.conflict(CHANGED);
+        }
         if (!payments.report(ctx, own.stream().map(lesson -> new Target(skaters.get(lesson.studentId()), lesson.key())).toList(), via, now)) {
             throw DomainException.conflict(CHANGED);
         }
         return new Reported(total, profile.currency(), new PaymentReport(via, now));
+    }
+
+    /** For tests: with no total shown. */
+    Reported report(ClientContext ctx, String coachId, List<LessonRef> lessons, String viaText) {
+        return report(ctx, coachId, lessons, viaText, null);
     }
 
     /** Takes a report back, at any time until the coach marks the lesson paid or waives it. */
@@ -234,13 +247,13 @@ public final class FamilyPaymentService {
                 .map(lesson -> LessonTime.key(lesson.seat().lessonDate(), lesson.seat().startTime())).toList());
     }
 
-    /** What the lesson owes: the skater's share, or on a late cancellation the share its line saved. */
+    /** What the lesson owes: the skater's share, or on a late cancellation the share its line saved; and its late-payment fee. */
     private static Integer amount(OwnLesson lesson, Map<String, AvailableTime> times) {
         if (lesson.line() != null) {
-            return lesson.line().priceMinor();
+            return LateFee.owed(lesson.line().priceMinor(), lesson.fee());
         }
         AvailableTime time = times.get(LessonTime.key(lesson.seat().lessonDate(), lesson.seat().startTime()));
-        return time == null ? null : time.shareFor(lesson.studentId());
+        return time == null ? null : LateFee.owed(time.shareFor(lesson.studentId()), lesson.fee());
     }
 
     private static boolean started(OwnLesson lesson, CoachPayProfile coach, Instant now) {
@@ -266,7 +279,7 @@ public final class FamilyPaymentService {
         return new Row(lesson.key(), lesson.studentId(), name, lesson.date(), seat != null ? seat.startTime() : lesson.line().startTime(),
                 seat != null ? seat.durationMinutes() : lesson.line().durationMinutes(), amount,
                 seat != null ? coach.currency() : lesson.line().currency(), status, unpaid ? why : null,
-                unpaid && started && amount != null, unpaid ? lesson.report() : null);
+                unpaid && started && amount != null, unpaid ? lesson.report() : null, LateFee.counted(lesson.fee()));
     }
 
     private static Why why(OwnLesson lesson, boolean started) {

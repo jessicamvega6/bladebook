@@ -103,6 +103,10 @@ public record Seat(String coachId, LocalDate lessonDate, LocalTime startTime, St
                 new Share(inviteId, host.clientId(), invitedByName, null, null, null, null, null, false));
     }
 
+    public Instant endsAt() {
+        return startsAtUtc.plusSeconds(durationMinutes * 60L);
+    }
+
     public boolean hasStarted(Instant now) {
         return !startsAtUtc.isAfter(now);
     }

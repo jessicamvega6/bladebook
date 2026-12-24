@@ -47,6 +47,7 @@ import java.util.regex.Pattern;
  *       list's attributes, and returns nothing;</li>
  *   <li>{@code consumer-invite}, while {@link #asConsumerInvite} runs: every write is an {@code UpdateItem} in a
  *       {@code COACH#} partition naming only the {@code consumerInvite} list's attributes;</li>
+ *   <li>{@code sched-late-payment}, while {@link #asLatePayment} runs: the same, with the {@code latePayment} list;</li>
  *   <li>the jobs' one base-table {@code Scan} (the lesson roller's list of coaches): the keys only.</li>
  * </ul>
  * Each write is checked as AWS sees it, with the {@code requestId} core stamps on every put and update (Batch 32b) added
@@ -56,7 +57,7 @@ import java.util.regex.Pattern;
 public final class LocalRolePolicy implements DynamoDbClient {
 
     /** The attribute lists, from the same file the policies are built from. */
-    public record Lists(Set<String> coachCode, Set<String> consumerInvite) {
+    public record Lists(Set<String> coachCode, Set<String> consumerInvite, Set<String> latePayment) {
 
         public static final Lists LOADED = load();
 
@@ -66,7 +67,7 @@ public final class LocalRolePolicy implements DynamoDbClient {
                     throw new IllegalStateException("bladebook/write-attribute-lists.json is missing");
                 }
                 JsonNode lists = JsonMapper.builder().build().readTree(in);
-                return new Lists(set(lists, "coachCode"), set(lists, "consumerInvite"));
+                return new Lists(set(lists, "coachCode"), set(lists, "consumerInvite"), set(lists, "latePayment"));
             } catch (IOException error) {
                 throw new UncheckedIOException(error);
             }
@@ -87,7 +88,11 @@ public final class LocalRolePolicy implements DynamoDbClient {
     /** A top-level name or {@code #alias} in an update expression: not a value, a path's later part or a function. */
     private static final Pattern NAME = Pattern.compile("(?<![\\w:#.\\]])(#?[A-Za-z_]\\w*+)(?!\\s*\\()");
 
-    private static final ThreadLocal<Boolean> CONSUMER_INVITE = ThreadLocal.withInitial(() -> false);
+    /** A function whose own role may only update a coach's items, naming only {@code allowed}. */
+    private record Limited(String role, String list, Set<String> allowed) {
+    }
+
+    private static final ThreadLocal<Limited> LIMITED = new ThreadLocal<>();
 
     private final DynamoDbClient db;
 
@@ -100,12 +105,21 @@ public final class LocalRolePolicy implements DynamoDbClient {
      * only runs {@code work}: the role itself holds the function on AWS.
      */
     public static <T> T asConsumerInvite(Supplier<T> work) {
-        boolean outer = CONSUMER_INVITE.get();
-        CONSUMER_INVITE.set(true);
+        return as(new Limited("consumer-invite", "consumerInvite", Lists.LOADED.consumerInvite()), work);
+    }
+
+    /** Runs {@code work} as {@code sched-late-payment}, the same way (Batch 38). */
+    public static <T> T asLatePayment(Supplier<T> work) {
+        return as(new Limited("sched-late-payment", "latePayment", Lists.LOADED.latePayment()), work);
+    }
+
+    private static <T> T as(Limited role, Supplier<T> work) {
+        Limited outer = LIMITED.get();
+        LIMITED.set(role);
         try {
             return work.get();
         } finally {
-            CONSUMER_INVITE.set(outer);
+            LIMITED.set(outer);
         }
     }
 
@@ -153,13 +167,14 @@ public final class LocalRolePolicy implements DynamoDbClient {
 
     private void check(String action, Map<String, AttributeValue> key, Set<String> names, ReturnValue returns) {
         String partition = partition(key);
-        if (CONSUMER_INVITE.get()) {
+        Limited limited = LIMITED.get();
+        if (limited != null) {
             if (!"UpdateItem".equals(action) || !partition.startsWith("COACH#")) {
-                throw denied("consumer-invite", action + " in " + partition + ": it may only update a coach's items");
+                throw denied(limited.role(), action + " in " + partition + ": it may only update a coach's items");
             }
-            if (!Lists.LOADED.consumerInvite().containsAll(names)) {
-                throw denied("consumer-invite", action + " of " + outside(names, Lists.LOADED.consumerInvite())
-                        + ", not in write-attribute-lists.json's consumerInvite");
+            if (!limited.allowed().containsAll(names)) {
+                throw denied(limited.role(), action + " of " + outside(names, limited.allowed())
+                        + ", not in write-attribute-lists.json's " + limited.list());
             }
         }
         if (partition.startsWith("CODE#")) {

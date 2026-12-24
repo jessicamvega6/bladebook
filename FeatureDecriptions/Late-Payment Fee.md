@@ -88,6 +88,13 @@ Decisions:
   43. The financial page's summary CSV download gets a seventh column, "Late Payment fee", after "Late
       cancellations paid": each month's paid late-payment fees, already included in "Gross received", matching
       the page (decision 31).
+  44. Only lessons that end after the coach switched the fee on can get it, so every family could see the warning
+      first. Lessons already unpaid when it's switched on never do. Switching it off and on again starts this over.
+      (Owner, 2026-12-23.)
+  45. A lesson priced at $0 gets the fee like any other lesson; the coach can waive it. The fee's own amount still
+      can't be $0 (decision 33). (Owner, 2026-12-23.)
+  46. When attendance recorded late adds the fee at once (decision 35), the payment-reminder email drops the dated
+      warning and shows the amount split out, as decision 29. (Owner, 2026-12-23.)
 
 What it's charged for:
   An attended lesson, no-show or charged late cancellation left unpaid more than the coach's chosen number of days

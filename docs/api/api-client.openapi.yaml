@@ -748,6 +748,20 @@ components:
       properties:
         inviteId:
           type: string
+    LateTermsDto:
+      type: object
+      properties:
+        blockDays:
+          type: integer
+          format: int32
+        currency:
+          type: string
+        feeDays:
+          type: integer
+          format: int32
+        feeMinor:
+          type: integer
+          format: int32
     LessonDto:
       type: object
       properties:
@@ -868,6 +882,8 @@ components:
             $ref: "#/components/schemas/LessonDto"
         hasSchedule:
           type: boolean
+        late:
+          $ref: "#/components/schemas/LateTermsDto"
         now:
           type: string
         requiredNoticeHours:
@@ -957,6 +973,9 @@ components:
           format: int32
         key:
           type: string
+        lateFeeMinor:
+          type: integer
+          format: int32
         report:
           $ref: "#/components/schemas/ReportDto"
         startTime:
@@ -978,6 +997,9 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PaymentLessonBody"
+        totalMinor:
+          type: integer
+          format: int64
         via:
           type: string
     PaymentUndoBody:

@@ -67,7 +67,7 @@ public final class BookingService {
      * skater's lessons with every coach, from today to the end of stored seats, for the clash warning:
      * a seat they're only invited to isn't one.
      */
-    public record BookingPage(String coachFirstName, String coachLastName, String coachTimezone, int requiredNoticeHours,
+    public record BookingPage(String coachFirstName, String coachLastName, String coachTimezone, int requiredNoticeHours, BookingRepository.LateTerms late,
                               LocalDate today, LocalTime now, LocalDate windowFirst, LocalDate windowLast,
                               boolean hasSchedule, List<Time> times, List<FamilyLesson> familyLessons,
                               List<BookingRepository.Special> specials, List<FamilyLesson> skaterLessons) {
@@ -211,7 +211,7 @@ public final class BookingService {
         List<FamilyLesson> skaters = seats.stream().filter(seat -> seat.studentId().equals(studentId))
                 .map(seat -> lesson(seat, account)).toList();
 
-        return new BookingPage(coach.firstName(), coach.lastName(), coach.coachTimezone(), coach.requiredNoticeHours(),
+        return new BookingPage(coach.firstName(), coach.lastName(), coach.coachTimezone(), coach.requiredNoticeHours(), coach.late(),
                 local.toLocalDate(), local.toLocalTime().truncatedTo(ChronoUnit.MINUTES), window.first(), window.last(),
                 hasSchedule, times, mine, bookings.specials(ctx, skater.coach(), window.first(), window.last()), skaters);
     }

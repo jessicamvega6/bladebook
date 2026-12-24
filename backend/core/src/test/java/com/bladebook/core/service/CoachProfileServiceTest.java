@@ -7,6 +7,7 @@ import com.bladebook.core.domain.BusinessEmails;
 import com.bladebook.core.domain.CoachCode;
 import com.bladebook.core.domain.CoachProfile;
 import com.bladebook.core.domain.DomainException;
+import com.bladebook.core.domain.LatePaymentSettings;
 import com.bladebook.core.domain.Email;
 import com.bladebook.core.domain.LinkToken;
 import com.bladebook.core.domain.PaymentTypes.Type;
@@ -78,15 +79,17 @@ class CoachProfileServiceTest {
         return url.substring(url.lastIndexOf('/') + 1);
     }
 
+    private static final LatePaymentSettings.Request NO_LATE_FEE = new LatePaymentSettings.Request(false, null, null, false, null, false);
+
     private static BusinessDetails sameEmail() {
         return new BusinessDetails("Dana", "Whitfield", true, null, "(205) 555-0142", "America/Chicago", "USD",
                 new Payments("Venmo or cash at the rink.", EnumSet.of(Type.CASH, Type.VENMO),
-                Map.of(Type.VENMO, "@dana-skates")));
+                Map.of(Type.VENMO, "@dana-skates"), NO_LATE_FEE));
     }
 
     private static BusinessDetails differentEmail(String address) {
         return new BusinessDetails("Dana", "Whitfield", false, address, "416-555-0188", "America/Chicago", "CAD",
-                new Payments(null, EnumSet.noneOf(Type.class), Map.of()));
+                new Payments(null, EnumSet.noneOf(Type.class), Map.of(), NO_LATE_FEE));
     }
 
     // ---- business details: login email ----
@@ -144,19 +147,19 @@ class CoachProfileServiceTest {
     @Test
     void everyFieldIsCheckedBeforeAnythingIsWritten() {
         BusinessDetails noTimezone = new BusinessDetails("Dana", "Whitfield", true, null, "(205) 555-0142", "Mars/Base", "USD",
-                new Payments(null, EnumSet.noneOf(Type.class), Map.of()));
+                new Payments(null, EnumSet.noneOf(Type.class), Map.of(), NO_LATE_FEE));
         assertThatThrownBy(() -> service.completeSignup(ctx, LOGIN, noTimezone))
                 .isInstanceOf(DomainException.class)
                 .extracting("field").isEqualTo("coachTimezone");
 
         BusinessDetails noPhone = new BusinessDetails("Dana", "Whitfield", true, null, " ", "America/Chicago", "USD",
-                new Payments(null, EnumSet.noneOf(Type.class), Map.of()));
+                new Payments(null, EnumSet.noneOf(Type.class), Map.of(), NO_LATE_FEE));
         assertThatThrownBy(() -> service.completeSignup(ctx, LOGIN, noPhone))
                 .isInstanceOf(DomainException.class)
                 .extracting("field").isEqualTo("phone");                       // required (owner, 2026-12-03)
 
         BusinessDetails venmoNoHandle = new BusinessDetails("Dana", "Whitfield", true, null, "(205) 555-0142", "America/Chicago",
-                "USD", new Payments(null, EnumSet.of(Type.VENMO), Map.of()));
+                "USD", new Payments(null, EnumSet.of(Type.VENMO), Map.of(), NO_LATE_FEE));
         assertThatThrownBy(() -> service.completeSignup(ctx, LOGIN, venmoNoHandle))
                 .isInstanceOf(DomainException.class)
                 .extracting("field").isEqualTo("venmoHandle");
@@ -248,7 +251,7 @@ class CoachProfileServiceTest {
         service.completeSignup(ctx, LOGIN, sameEmail());
 
         CoachProfile after = service.updatePayments(ctx, new Payments("Interac e-transfer", EnumSet.of(Type.PAYPAL),
-                Map.of(Type.PAYPAL, "paypal.me/dana", Type.VENMO, "@dana-skates")));
+                Map.of(Type.PAYPAL, "paypal.me/dana", Type.VENMO, "@dana-skates"), null));
 
         assertThat(after.paymentInstructions()).isEqualTo("Interac e-transfer");
         assertThat(after.payments().isOn(Type.PAYPAL)).isTrue();
@@ -257,10 +260,57 @@ class CoachProfileServiceTest {
         assertThat(after.payments().isOn(Type.CASH)).isFalse();
     }
 
+    private static Payments late(LatePaymentSettings.Request request) {
+        return new Payments(null, EnumSet.noneOf(Type.class), Map.of(), request);
+    }
+
+    private static BusinessDetails signupWith(LatePaymentSettings.Request request) {
+        return new BusinessDetails("Dana", "Whitfield", true, null, "(205) 555-0142", "America/Chicago", "USD", late(request));
+    }
+
+    @Test
+    void signUpMakesTheCoachChooseTheLateFeeAndWritesNothingUntilThen() {
+        assertThatThrownBy(() -> service.completeSignup(ctx, LOGIN, signupWith(null)))
+                .isInstanceOf(DomainException.class).extracting("field").isEqualTo("latePaymentFeeOn");
+        assertThatThrownBy(() -> service.profile(ctx)).isInstanceOf(DomainException.class);
+    }
+
+    @Test
+    void theLateSettingsChosenAtSignUpAreSaved() {
+        service.completeSignup(ctx, LOGIN, signupWith(new LatePaymentSettings.Request(true, 1000, 7, true, 7, true)));
+
+        LatePaymentSettings saved = service.profile(ctx).latePayments();
+        assertThat(saved.feeMinor()).isEqualTo(1000);
+        assertThat(saved.feeDays()).isEqualTo(7);
+        assertThat(saved.blockDays()).isEqualTo(7);
+        assertThat(saved.feeSince()).isNotNull().isEqualTo(saved.acknowledgedAt());
+    }
+
+    @Test
+    void switchingALateSettingOffRemovesWhatItHeld() {
+        service.completeSignup(ctx, LOGIN, signupWith(new LatePaymentSettings.Request(true, 1000, 7, true, 7, true)));
+
+        CoachProfile after = service.updatePayments(ctx, late(new LatePaymentSettings.Request(false, null, null, true, 7, false)));
+
+        assertThat(after.latePayments().feeOn()).isFalse();
+        assertThat(after.latePayments().blockDays()).isEqualTo(7);
+        assertThat(service.profile(ctx)).isEqualTo(after);
+    }
+
+    @Test
+    void aSaveWithNoLateSettingsLeavesThemAlone() {
+        service.completeSignup(ctx, LOGIN, signupWith(new LatePaymentSettings.Request(true, 1000, 7, false, null, false)));
+        LatePaymentSettings before = service.profile(ctx).latePayments();
+
+        service.updatePayments(ctx, late(null));
+
+        assertThat(service.profile(ctx).latePayments()).isEqualTo(before);
+    }
+
     @Test
     void switchingOnWithoutAHandleIsRefused() {
         service.completeSignup(ctx, LOGIN, sameEmail());
-        assertThatThrownBy(() -> service.updatePayments(ctx, new Payments(null, EnumSet.of(Type.CASHAPP), Map.of())))
+        assertThatThrownBy(() -> service.updatePayments(ctx, new Payments(null, EnumSet.of(Type.CASHAPP), Map.of(), null)))
                 .isInstanceOf(DomainException.class)
                 .extracting("field").isEqualTo("cashappHandle");
     }

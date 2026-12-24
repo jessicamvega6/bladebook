@@ -12,6 +12,7 @@ const WAITING: Profile = {
     { address: 'lessons@dana.com', current: false, login: false, waiting: true, linkExpiresAt: '2026-11-19T20:15:00Z' }],
   currency: 'USD', requiredNoticeHours: 24, coachCode: '7K2Q-M9XT', codeWorks: false, paymentInstructions: null,
   paymentTypes: [], showPhone: false, showEmail: false,
+  latePayments: { feeOn: false, feeMinor: null, feeDays: null, blockOn: false, blockDays: null, blockAcknowledged: null },
 };
 const CONFIRMED: Profile = { ...WAITING, businessEmail: 'lessons@dana.com', pendingBusinessEmail: null, codeWorks: true };
 const DOESNT_WORK = 'This link doesn’t work any more. It may have been used already, replaced by a newer link, or be more than 3 days old.';

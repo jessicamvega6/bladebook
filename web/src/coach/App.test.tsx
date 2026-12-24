@@ -12,6 +12,7 @@ const PENDING: Profile = {
   businessEmail: null, pendingBusinessEmail: 'lessons@dana.com', emails: [], phone: null, coachTimezone: 'America/New_York',
   currency: 'USD', requiredNoticeHours: 24, coachCode: '7K2Q-M9XT', codeWorks: false, paymentInstructions: null,
   paymentTypes: [], showPhone: false, showEmail: false,
+  latePayments: { feeOn: false, feeMinor: null, feeDays: null, blockOn: false, blockDays: null, blockAcknowledged: null },
 };
 
 /** GET /api/coach/today (Batch 22): one lesson, booked and still to come. */
@@ -245,6 +246,8 @@ test('a signed-in coach with no profile gets step 3, and a different email leads
 
   await userEvent.type(screen.getByLabelText('Business email address'), 'lessons@dana.com');
   await userEvent.type(screen.getByLabelText('Phone'), '(205) 555-0142');
+  await userEvent.click(screen.getByRole('button', { name: 'No late-payment fee' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: /cancel a blocked family/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
 
   expect(await screen.findByRole('heading', { name: 'Confirm your business email' })).toBeInTheDocument();
@@ -252,7 +255,8 @@ test('a signed-in coach with no profile gets step 3, and a different email leads
 
   const sent = JSON.parse(fetchMock.mock.calls.find(([u]) => u === '/api/coach/signup')![1]!.body as string);
   expect(sent).toMatchObject({ firstName: 'Dana', useLoginEmail: false, businessEmail: 'lessons@dana.com', currency: 'USD',
-    coachTimezone: 'America/Chicago' }); // Central by default
+    coachTimezone: 'America/Chicago', // Central by default
+    latePayments: { feeOn: false, feeMinor: null, feeDays: null, blockOn: true, blockDays: 1, blockAcknowledged: true } });
 });
 
 test('step 3 saved but its email wasn’t sent: on into Today, which says so and offers Resend', async () => {
@@ -275,6 +279,8 @@ test('step 3 saved but its email wasn’t sent: on into Today, which says so and
   await screen.findByRole('heading', { name: 'How families reach you' });
   await userEvent.type(screen.getByLabelText('Business email address'), 'lessons@dana.com');
   await userEvent.type(screen.getByLabelText('Phone'), '(205) 555-0142');
+  await userEvent.click(screen.getByRole('button', { name: 'No late-payment fee' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: /cancel a blocked family/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
 
   expect(await screen.findByRole('heading', { name: /, Dana$/ })).toBeInTheDocument();
@@ -299,6 +305,8 @@ test('step 3 sent again after its answer was lost (“already set up”) carries
   await screen.findByRole('heading', { name: 'How families reach you' });
   await userEvent.type(screen.getByLabelText('Business email address'), 'lessons@dana.com');
   await userEvent.type(screen.getByLabelText('Phone'), '(205) 555-0142');
+  await userEvent.click(screen.getByRole('button', { name: 'No late-payment fee' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: /cancel a blocked family/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
   expect(await screen.findByRole('heading', { name: 'Confirm your business email' })).toBeInTheDocument();
   expect(screen.queryByText('Your account is already set up.')).not.toBeInTheDocument();
@@ -316,6 +324,8 @@ test('a field error from the API is shown on that field', async () => {
   await screen.findByRole('heading', { name: 'How families reach you' });
   await userEvent.type(screen.getByLabelText('Business email address'), 'lessons@dana');
   await userEvent.type(screen.getByLabelText('Phone'), '(205) 555-0142');
+  await userEvent.click(screen.getByRole('button', { name: 'No late-payment fee' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: /cancel a blocked family/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
 
   expect(await screen.findByText('Enter an email address like name@example.com.')).toBeInTheDocument();

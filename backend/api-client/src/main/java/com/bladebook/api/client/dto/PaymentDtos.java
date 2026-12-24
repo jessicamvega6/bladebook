@@ -22,14 +22,14 @@ public final class PaymentDtos {
 
     /**
      * {@code status}: OWED, PENDING, PAID or WAIVED. {@code why}, only while unpaid: PRESENT, NO_SHOW, CANCELLED_LATE,
-     * NOT_STARTED or NOT_RECORDED. {@code key}: sent back to report it or undo that. {@code report}: only while unpaid.
+     * NOT_STARTED or NOT_RECORDED. {@code key}: sent back to report it or undo that. {@code report}: only while unpaid. {@code lateFeeMinor}: the late-payment fee already in {@code amountMinor}, or 0.
      */
     public record PaymentLessonDto(String key, String studentId, String studentName, String date, String startTime, int durationMinutes,
-                            Integer amountMinor, String currency, String status, String why, boolean canPay, ReportDto report) {
+                            Integer amountMinor, String currency, String status, String why, boolean canPay, ReportDto report, int lateFeeMinor) {
         static PaymentLessonDto of(FamilyPaymentService.Row row) {
             return new PaymentLessonDto(row.key(), row.studentId(), row.studentName(), row.date().toString(), row.startTime().toString(),
                     row.durationMinutes(), row.amountMinor(), row.currency(), row.status().name(), row.why() == null ? null : row.why().name(),
-                    row.canPay(), ReportDto.of(row.report()));
+                    row.canPay(), ReportDto.of(row.report()), row.lateFeeMinor());
         }
     }
 
@@ -57,7 +57,8 @@ public final class PaymentDtos {
         }
     }
 
-    public record PaymentReportBody(String coachId, List<PaymentLessonBody> lessons, String via) {
+    /** {@code totalMinor}: the total the page showed; if it's different now, nothing is reported (409). */
+    public record PaymentReportBody(String coachId, List<PaymentLessonBody> lessons, String via, Long totalMinor) {
     }
 
     public record PaymentUndoBody(String coachId, String studentId, String key) {

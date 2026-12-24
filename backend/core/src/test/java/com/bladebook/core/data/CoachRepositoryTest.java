@@ -3,6 +3,7 @@ package com.bladebook.core.data;
 import com.bladebook.core.domain.CoachCode;
 import com.bladebook.core.domain.CoachProfile;
 import com.bladebook.core.domain.DomainException;
+import com.bladebook.core.domain.LatePaymentSettings;
 import com.bladebook.core.domain.PaymentTypes;
 import com.bladebook.core.domain.PaymentTypes.Type;
 import org.junit.jupiter.api.BeforeEach;
@@ -184,20 +185,20 @@ class CoachRepositoryTest {
         repo.create(ctx, coachProfile);
 
         PaymentTypes next = coachProfile.payments().switchOff(Type.VENMO).switchOn(Type.CASH);
-        repo.updatePayments(ctx, "Cash please", next);
+        repo.updatePayments(ctx, "Cash please", next, LatePaymentSettings.OFF);
 
         CoachProfile saved = repo.find(ctx).orElseThrow();
         assertThat(saved.payments()).isEqualTo(next);
         assertThat(saved.payments().handle(Type.VENMO)).contains("@dana");
         assertThat(saved.paymentInstructions()).isEqualTo("Cash please");
 
-        repo.updatePayments(ctx, null, PaymentTypes.none());
+        repo.updatePayments(ctx, null, PaymentTypes.none(), LatePaymentSettings.OFF);
         assertThat(raw(ctx.partitionKey(), "PROFILE")).doesNotContainKeys("paymentInstructions", "venmoHandle");
     }
 
     @Test
     void updatingPaymentsWithNoProfileIsNotFound() {
-        assertThatThrownBy(() -> repo.updatePayments(ctx, null, PaymentTypes.none()))
+        assertThatThrownBy(() -> repo.updatePayments(ctx, null, PaymentTypes.none(), LatePaymentSettings.OFF))
                 .isInstanceOf(DomainException.class);
     }
 

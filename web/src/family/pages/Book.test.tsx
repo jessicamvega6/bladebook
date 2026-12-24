@@ -506,3 +506,14 @@ describe('the result page after a refresh', () => {
     expect(window.history.length).toBe(pagesBefore + 1);
   });
 });
+
+test('a coach with a late-payment fee says so on the booking page; one without says nothing', async () => {
+  server(APPROVED, { dana: { ...DANA_PAGE, late: { feeMinor: 1000, currency: 'USD', feeDays: 7, blockDays: 7 } } });
+  open('#/book');
+  expect(await screen.findByText('Lessons unpaid 7 days after they end have a $10 late-payment fee, and booking with Dana pauses until they’re paid.')).toBeInTheDocument();
+  cleanup();
+  server(APPROVED, { dana: { ...DANA_PAGE, late: { feeMinor: null, currency: 'USD', feeDays: null, blockDays: null } } });
+  open('#/book');
+  await screen.findByText('Cancelling with Coach Dana');
+  expect(screen.queryByText('Paying Coach Dana')).not.toBeInTheDocument();
+});

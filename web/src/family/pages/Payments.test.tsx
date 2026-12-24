@@ -77,7 +77,7 @@ test('choosing Venmo saves the report, then opens it with the total; Undo takes 
   expect(opened.opener).toBeNull();
   finish({ totalMinor: 10000, currency: 'USD', report: REPORT });
   await waitFor(() => expect(opened.location.href).toBe('https://venmo.com/dana-skates?txn=pay&amount=100.00'));
-  expect(api.reportPaid).toHaveBeenCalledWith('dana', [DANA.toPay[1], DANA.toPay[2]], 'VENMO');
+  expect(api.reportPaid).toHaveBeenCalledWith('dana', [DANA.toPay[1], DANA.toPay[2]], 'VENMO', 10000);
   expect(screen.getByText('Reported to Coach Dana: 2 lessons paid by Venmo.')).toBeInTheDocument();
   expect(within(dana).getAllByText('Reported paid')).toHaveLength(2);
 
@@ -97,7 +97,7 @@ test('Cash is a checkbox that only saves', async () => {
   await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Cash' }));
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
   expect(await screen.findByText('Reported to Coach Ben: 1 lesson paid by Cash.')).toBeInTheDocument();
-  expect(api.reportPaid).toHaveBeenCalledWith('ben', BEN.toPay, 'CASH');
+  expect(api.reportPaid).toHaveBeenCalledWith('ben', BEN.toPay, 'CASH', 6000);
   expect(open).not.toHaveBeenCalled();
 });
 
@@ -134,4 +134,15 @@ test('Canadian dollars are marked, and Show older reads the rest', async () => {
   expect(await screen.findByText('CA$50')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Show older' }));
   await waitFor(() => expect(api.payments).toHaveBeenLastCalledWith(true));
+});
+
+test('a late lesson shows its fee split out, and ticking it adds the whole amount', async () => {
+  const late = lesson('2026-11-09', { amountMinor: 6000, lateFeeMinor: 1000 });
+  show([{ ...DANA, toPay: [late, lesson('2026-11-12')] }]);
+  const dana = await section('Coach Dana Whitfield');
+  expect(dana).toHaveTextContent('Owed $110');
+  expect(within(dana).getAllByText(/late-payment fee/)).toHaveLength(1);
+  expect(within(dana).getByText(/late-payment fee/)).toHaveTextContent('$60.00 ($50.00 + $10.00 late-payment fee)');
+  await userEvent.click(within(dana).getAllByRole('checkbox')[0]!);
+  expect(within(dana).getByRole('button', { name: 'Pay Coach Dana · $60' })).toBeEnabled();
 });

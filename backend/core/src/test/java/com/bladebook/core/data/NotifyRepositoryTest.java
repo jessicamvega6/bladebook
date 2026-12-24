@@ -76,9 +76,9 @@ class NotifyRepositoryTest {
     @Test
     void aPendingClaimDoesntCountAsSent() {
         String pending = NotifyRepository.once("COACH#c1", "SEAT#x", NotifyRepository.CONFIRMATION_SENT, T0).pending();
-        assertThat(new NotifyRepository.SeatRow(null, null, Map.of(NotifyRepository.CONFIRMATION_SENT, pending))
+        assertThat(new NotifyRepository.SeatRow(null, null, Map.of(NotifyRepository.CONFIRMATION_SENT, pending), null)
                 .has(NotifyRepository.CONFIRMATION_SENT)).isFalse();
-        assertThat(new NotifyRepository.SeatRow(null, null, Map.of(NotifyRepository.CONFIRMATION_SENT, T0.toString()))
+        assertThat(new NotifyRepository.SeatRow(null, null, Map.of(NotifyRepository.CONFIRMATION_SENT, T0.toString()), null)
                 .has(NotifyRepository.CONFIRMATION_SENT)).isTrue();
     }
 

@@ -8,6 +8,7 @@ import { ApiError } from '../../shared/api/client';
 import { Avatar, Badge, Banner, Button, Card, Check, Dialog, Icon } from '../../shared/components/harbor';
 import { Loading } from '../../shared/components/Loading';
 import { plural } from '../../shared/logic/booking';
+import { exactMoney, feeSplit } from '../../shared/logic/latePayments';
 import { VIA, reportText, type PaidVia } from '../../shared/logic/payments';
 import { DAYS, dayOfWeek, formatMoney, formatTime, shortDate } from '../../shared/logic/schedule';
 import type { FamilyApi, PayCoach, PayLesson } from '../api';
@@ -86,7 +87,7 @@ export function Payments({ api, route, onError }: { api: FamilyApi; route: strin
     setFailed('');
     setFlash('');
     try {
-      const reported = await api.reportPaid(coach.coachId, lessons, via);
+      const reported = await api.reportPaid(coach.coachId, lessons, via, total(lessons));
       const keys = lessons.map((lesson) => lesson.key);
       replace(coach.coachId, (before) => ({
         ...before,
@@ -129,6 +130,7 @@ export function Payments({ api, route, onError }: { api: FamilyApi; route: strin
   };
 
   const lessonRow = (coach: PayCoach, lesson: PayLesson) => {
+    const lateFee = lesson.amountMinor === null ? 0 : lesson.lateFeeMinor ?? 0;
     const isTicked = lesson.canPay && !lesson.report && ticked.includes(lesson.key);
     const open = (lesson.status === 'OWED' || lesson.status === 'PENDING') && !lesson.report;
     const [label, tone, icon] = lesson.report ? ['Reported paid', 'primary', 'check'] : STATUS[lesson.status];
@@ -143,9 +145,10 @@ export function Payments({ api, route, onError }: { api: FamilyApi; route: strin
         <span className="pay-row__tick">{open && lesson.canPay && (
           <input type="checkbox" className="check__input" checked={isTicked} aria-label={`Pay for ${first(lesson.studentName)}’s lesson on ${dayText(lesson.date)}, ${formatTime(lesson.startTime)}`}
             onChange={() => setTicked((keys) => (keys.includes(lesson.key) ? keys.filter((key) => key !== lesson.key) : [...keys, lesson.key]))} />)}</span>
-        <span className="pay-row__main"><b>{first(lesson.studentName)} · {dayText(lesson.date)} · {formatTime(lesson.startTime)}</b><small>{sub}</small></span>
+        <span className="pay-row__main"><b>{first(lesson.studentName)} · {dayText(lesson.date)} · {formatTime(lesson.startTime)}</b><small>{sub}</small>
+          {lateFee > 0 && <small className="pay-fee"><Icon name="clock" size={12} /> {feeSplit(lesson.amountMinor! - lateFee, lateFee, lesson.currency)}</small>}</span>
         <span className="pay-row__status"><Badge tone={tone} icon={icon}>{label}</Badge></span>
-        <span className="pay-row__amt money">{lesson.amountMinor === null ? '—' : money(lesson.amountMinor, lesson.currency)}</span>
+        <span className="pay-row__amt money">{lesson.amountMinor === null ? '—' : (lateFee ? exactMoney : money)(lesson.amountMinor, lesson.currency)}</span>
       </div>
     );
   };
@@ -157,7 +160,7 @@ export function Payments({ api, route, onError }: { api: FamilyApi; route: strin
   return (
     <>
       <div className="phead"><div className="phead__text"><h1 className="h1">Payments</h1>
-        <p className="lede">What you owe each coach. You pay them directly; BladeBook only keeps track.</p></div></div>
+        <p className="lede">What you owe each coach. You pay them directly.</p></div></div>
       {flash && <Banner tone="success">{flash}</Banner>}
       {failed && <Banner tone="danger">{failed}</Banner>}
       {emailed && (

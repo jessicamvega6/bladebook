@@ -49,8 +49,16 @@ import java.util.Optional;
  */
 public final class BookingRepository {
 
-    /** The coach's name, clock and notice period: public profile fields (read allowlist). */
-    public record CoachClock(String firstName, String lastName, String coachTimezone, int requiredNoticeHours) {
+    /**
+     * What a family is told in advance about paying the coach late (Late-Payment Fee.md, decisions 13, 21 and 24; Prevent
+     * Booking.md, decision 28). {@code feeMinor} and {@code feeDays} are null with the late-payment fee off;
+     * {@code blockDays} with the booking pause off.
+     */
+    public record LateTerms(Integer feeMinor, String currency, Integer feeDays, Integer blockDays) {
+    }
+
+    /** The coach's name, clock, notice period and late-payment settings: public profile fields (read allowlist). */
+    public record CoachClock(String firstName, String lastName, String coachTimezone, int requiredNoticeHours, LateTerms late) {
     }
 
     private static final String LESSON = "LESSON#";
@@ -82,12 +90,19 @@ public final class BookingRepository {
             return Optional.empty();
         }
         Map<String, AttributeValue> item = db(ctx, coach).getItem(get(coach, "PROFILE",
-                List.of("firstName", "lastName", "coachTimezone", "requiredNoticeHours"))).item();
+                List.of("firstName", "lastName", "coachTimezone", "requiredNoticeHours", "currency",
+                        "latePaymentFeeMinor", "latePaymentFeeDays", "bookingBlockDays"))).item();
         if (item == null || item.isEmpty()) {
             return Optional.empty();
         }
         return Optional.of(new CoachClock(FamilyItems.readString(item, "firstName"), FamilyItems.readString(item, "lastName"),
-                FamilyItems.readString(item, "coachTimezone"), Integer.parseInt(item.get("requiredNoticeHours").n())));
+                FamilyItems.readString(item, "coachTimezone"), Integer.parseInt(item.get("requiredNoticeHours").n()),
+                new LateTerms(number(item, "latePaymentFeeMinor"), FamilyItems.readString(item, "currency"), number(item, "latePaymentFeeDays"),
+                        number(item, "bookingBlockDays"))));
+    }
+
+    private static Integer number(Map<String, AttributeValue> item, String name) {
+        return item.containsKey(name) ? Integer.valueOf(item.get(name).n()) : null;
     }
 
     /** Lesson times from {@code from} to {@code to} inclusive, in key order: free or taken, and the price. */

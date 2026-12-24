@@ -3,13 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { ApiError } from '../../shared/api/client';
 import type { CoachApi, Profile } from '../api';
-import { ProfileBusinessEmail, ProfileVisibility, SAVED_SHOWN_MS } from './Profile';
+import { ProfileBusinessEmail, ProfilePayments, ProfileVisibility, SAVED_SHOWN_MS } from './Profile';
 
 const DANA: Profile = {
   firstName: 'Dana', lastName: 'Whitfield', initials: 'DW', loginEmail: 'dana@gmail.com',
   businessEmail: 'dana@gmail.com', pendingBusinessEmail: null, emails: [], phone: null, coachTimezone: 'America/Chicago',
   currency: 'USD', requiredNoticeHours: 24, coachCode: '7K2Q-M9XT', codeWorks: true, paymentInstructions: null,
   paymentTypes: [], showPhone: false, showEmail: false,
+  latePayments: { feeOn: false, feeMinor: null, feeDays: null, blockOn: false, blockDays: null, blockAcknowledged: null },
 };
 const WITH: Profile = { ...DANA, phone: '(205) 555-0142', businessEmail: 'lessons@dana.com',
   paymentTypes: [{ type: 'CASH', on: true, handle: null }, { type: 'VENMO', on: true, handle: '@dana-skates' }, { type: 'PAYPAL', on: false, handle: 'paypal.me/dana' }] };
@@ -138,4 +139,50 @@ test('Saved. sits beside Save and goes after 30 seconds; saving again brings it 
   } finally {
     vi.useRealTimers();
   }
+});
+
+// ---- Late payments (Batch 38; design: profile-payments-late-*) ----
+
+const LATE: Profile = { ...WITH, latePayments: { feeOn: true, feeMinor: 1000, feeDays: 7, blockOn: true, blockDays: 7, blockAcknowledged: null } };
+
+test('late payments: a $0 fee or no days is refused and nothing is saved', async () => {
+  const savePayments = vi.fn(() => Promise.resolve(LATE));
+  render(<ProfilePayments api={{ savePayments } as unknown as CoachApi} profile={LATE} onChange={vi.fn()} />);
+  expect(screen.getByLabelText('Fee amount (USD)')).toHaveValue('10.00');
+  expect(screen.queryByRole('checkbox', { name: /cancel a blocked family/ })).not.toBeInTheDocument(); // already agreed
+  await userEvent.clear(screen.getByLabelText('Fee amount (USD)'));
+  await userEvent.type(screen.getByLabelText('Fee amount (USD)'), '0');
+  await userEvent.clear(screen.getByLabelText('Days after a lesson ends'));
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(screen.getByText('Nothing saved. Check the late-payment settings.')).toBeInTheDocument();
+  expect(screen.getByText('Enter an amount above $0.00.')).toBeInTheDocument();
+  expect(screen.getByText('Enter at least 1 day.')).toBeInTheDocument();
+  expect(savePayments).not.toHaveBeenCalled();
+});
+
+test('late payments: one switched off leaves the other its days; the pause asks again when it comes back on', async () => {
+  const savePayments = vi.fn(() => Promise.resolve(LATE));
+  render(<ProfilePayments api={{ savePayments } as unknown as CoachApi} profile={LATE} onChange={vi.fn()} />);
+  const fee = screen.getByRole('switch', { name: 'Late-payment fee' });
+  const pause = screen.getByRole('switch', { name: 'Pause booking until balance is paid' });
+  await userEvent.click(fee);
+  expect(screen.getByLabelText('Days after a lesson ends, before booking pauses')).toHaveValue('7');
+  await userEvent.click(fee);
+  expect(screen.getByLabelText('Fee amount (USD)')).toHaveValue(''); // blank again, its days the pause's
+  expect(screen.getByLabelText('Days after a lesson ends')).toHaveValue('7');
+  await userEvent.type(screen.getByLabelText('Fee amount (USD)'), '12.50');
+  await userEvent.click(pause);
+  await userEvent.click(pause);
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(screen.getByText('Tick the box to turn on booking pauses, or turn them off.')).toBeInTheDocument();
+  await userEvent.click(screen.getByRole('checkbox', { name: /cancel a blocked family/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(savePayments).toHaveBeenCalledWith(expect.objectContaining({
+    latePayments: { feeOn: true, feeMinor: 1250, feeDays: 7, blockOn: true, blockDays: 7, blockAcknowledged: true } }));
+});
+
+test('late payments: with both off, families are told nothing', async () => {
+  render(<ProfilePayments api={{} as CoachApi} profile={WITH} onChange={vi.fn()} />);
+  expect(screen.getByText('Both are off, so families see nothing about late payments or blocked booking.')).toBeInTheDocument();
+  expect(screen.queryByLabelText(/Days after/)).not.toBeInTheDocument();
 });
