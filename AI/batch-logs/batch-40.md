@@ -38,8 +38,7 @@
   - **The lesson is three days out** where the coach is, so it is always outside the 24-hour notice period.
   - **Flow 6 moves the block to the next day** instead of removing its only day: the editor refuses a block with no
     days. The spec's 6.1 now says so.
-  - **"Start" on the all-set page is still switched off,** so 1.6 goes to Schedule from the dashboard (the spec's open
-    question 6).
+  - **1.6 starts from "Start" on the all-set page,** which opens the weekly schedule editor (the spec's question 6).
 - **The flows and the firewall, 2026-12-24** (branch `feature/batch-40-flows-with-firewall`): the firewall allows each
   address 10 Cognito sign-up and sign-in calls every 5 minutes, and a run's four sign-ups make about twelve from one
   address. The run now counts those calls and waits before a sign-up that would pass 8 in five and a half minutes

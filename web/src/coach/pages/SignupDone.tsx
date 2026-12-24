@@ -1,5 +1,5 @@
 /** Sign-up "You’re all set" (design: signup-5-all-set). */
-import { Badge, Button, Card, Help, Icon } from '../../shared/components/harbor';
+import { Card, Help, Icon } from '../../shared/components/harbor';
 import type { Profile } from '../api';
 import { CodeCard } from '../components/CodeCard';
 import { WizardShell } from '../components/Shells';
@@ -22,10 +22,10 @@ export function SignupDone({ profile }: { profile: Profile }) {
         <div className="nextup">
           <div>
             <div className="eyebrow">Next up</div>
-            <div className="nextup__title">Build your repeating weekly schedule <Badge>Next batch</Badge></div>
+            <div className="nextup__title">Build your repeating weekly schedule</div>
             <div className="nextup__sub">Set your blocks, lesson lengths and prices.</div>
           </div>
-          <Button lg iconRight="arrowR" disabled>Start</Button>
+          <a className="btn btn--primary btn--lg" href="#/schedule/weekly"><span>Start</span><Icon name="arrowR" /></a>
         </div>
         <p className="fine center"><a className="link" href="#/today">Or go to your dashboard</a></p>
       </Card>

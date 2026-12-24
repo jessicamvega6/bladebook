@@ -100,7 +100,7 @@ away")*
 
 **1.6 Lena builds her weekly schedule**
 - **Given** 1.5
-- **When** Lena opens Schedule, adds a block "Morning freestyle" on Wednesdays 06:00–07:00 with 30-minute lessons at
+- **When** Lena chooses "Start" on "You're all set", which opens the weekly schedule editor, adds a block "Morning freestyle" on Wednesdays 06:00–07:00 with 30-minute lessons at
   $40.00 for one skater, on public ice, and saves
 - **Then** the review page shows "No booked lessons are affected", with the button "Accept & save"
 - **And** after she accepts, the save status reads "Saved" and "No families needed telling."
@@ -336,7 +336,8 @@ away")*
    account on the test receiving domain.
 5. ~~**The late-payment fee and the booking block at sign-up.**~~ **Settled 2026-12-24 by the owner:** both off for
    both coaches. On step 3, Lena and Theo each choose no late-payment fee and switch the booking pause off (1.5, 2.2).
-6. **"You're all set"'s "Start" button** is still disabled and labelled "Next batch". Until it opens the weekly
-   editor, 1.6 goes to Schedule from the dashboard. (`web/src/coach/pages/SignupDone.tsx`)
+6. ~~**"You're all set"'s "Start" button** was disabled and labelled "Next batch".~~ **Settled 2026-12-24 by the
+   owner:** "Start" opens the weekly schedule editor (`#/schedule/weekly`) and the "Next batch" badge is gone, so 1.6
+   starts from it. (`web/src/coach/pages/SignupDone.tsx`)
 7. ~~**Where do the dev flows run?**~~ **Settled 2026-12-24 by the owner:** on GitHub Actions, and only when the owner
    starts the run. Nothing starts them on a push, a merge or a deploy.

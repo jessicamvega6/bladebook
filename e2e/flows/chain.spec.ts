@@ -125,10 +125,7 @@ test.describe('1. Coach sign-up, business email = login email', () => {
   });
 
   test('1.6 Lena builds her weekly schedule', async () => {
-    // "Start" on the all-set page isn't wired up yet, so she goes by the dashboard.
-    await lena.getByRole('link', { name: 'Or go to your dashboard' }).click();
-    await mainNav(lena).getByRole('link', { name: 'Schedule' }).click();
-    await lena.locator('a[href="#/schedule/weekly"]').click();
+    await lena.getByRole('link', { name: 'Start' }).click();
     await expect(lena.getByRole('heading', { name: 'Your teaching week' })).toBeVisible();
 
     await lena.getByLabel(/^Name/).fill(BLOCK);
