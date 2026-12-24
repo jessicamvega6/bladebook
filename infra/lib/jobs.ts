@@ -1,11 +1,5 @@
 // The scheduled jobs (ADR-MASTER §2, §14, §19): EventBridge Scheduler invokes each `sched-*` function directly, in the
-// launch time zone (America/Chicago, I7), with the time it was scheduled for; nothing goes through the bus. Each schedule
-// is named after its rule. The roller's function also runs the year close, on a second schedule (Batch 26).
-//
-// - The reminders and the drift check have a dead-letter queue (discarded once their date has passed). The roller, the year close, the
-//   late-payment run and the sweep have none: each is safe to run twice, and its completion metric drives its missed-run alarm (piece 7).
-// - Each role grants what its code calls, held by leading key to the partitions it touches (owner, 2026-11-18, I23).
-//   The cross-coach indexes stay with the jobs that need them: GSI2 the reminder, GSI3 the unpaid list and the late-payment run, GSI4 the sweep.
+// launch time zone (America/Chicago, I7), with the time it was scheduled for; nothing goes through the bus. 
 
 import { Duration } from 'aws-cdk-lib';
 import type { RemovalPolicy } from 'aws-cdk-lib';
@@ -97,12 +91,11 @@ export const JOBS: readonly JobSpec[] = [
         },
       }),
       // Only adds: lesson times and CLOSEDYEAR# items, each under attribute_not_exists (held by the code). A lesson time
-      // is added only while the schedule it was planned from is unchanged, checked in the same transaction (2026-11-21).
+      // is added only while the schedule it was planned from is unchanged, checked in the same transaction.
       keys(['GetItem', 'Query', 'PutItem', 'ConditionCheckItem'], table, [COACH]),
     ],
     schedules: [
       { rule: 'sched-lesson-roller', cron: 'cron(30 2 * * ? *)' },
-      // 8:00 AM Central is after midnight everywhere a coach can be (Batch 26).
       { rule: 'sched-year-close', cron: 'cron(0 8 1-7 1 ? *)' },
     ],
     deadLetters: false, timeout: Duration.minutes(10),
@@ -115,7 +108,6 @@ export const JOBS: readonly JobSpec[] = [
       keys(['Query'], `${table}/index/GSI2`, ['DATE#*']),
       keys(['GetItem', 'Query'], table, [COACH]),
     ],
-    // After the roller (2:30 AM), so it checks a full store.
     schedules: [{ rule: 'sched-drift-check', cron: 'cron(0 3 * * ? *)' }],
     deadLetters: true, timeout: Duration.minutes(10),
   },
@@ -172,10 +164,8 @@ export class Jobs extends Construct {
             : {}),
       });
       if (spec.name === 'sched-drift-check') {
-        // consumer-schedule-change only (ADR-MASTER §2; owner, 2026-11-17).
         fn.addToRolePolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [props.scheduleChange.functionArn] }));
       }
-      // The function itself, not its versions: Scheduler invokes the plain ARN.
       schedulerRole.addToPolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [fn.functionArn] }));
       deadLetters?.grantSendMessages(schedulerRole);
 
