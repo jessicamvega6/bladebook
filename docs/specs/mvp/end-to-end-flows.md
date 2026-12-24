@@ -21,7 +21,7 @@ against production after every approved deploy, as the post-deploy check.
 - **Where they run:** all six run against dev, built from seed data. Only flow 6 runs against production, and it uses the post-deploy check's standing test accounts (section 7), never accounts made by sign-up.
 - **Email:** every address is on the test receiving domain, `e2e.dev.bladebook.org` in dev. SES (Simple Email
   Service) receives the mail and stores it in an S3 bucket, and the test reads it from there. Each address carries the run's id, so every run signs up fresh accounts.
-- **One chain in dev (proposed, owner to confirm; see Open questions):** flows run in order and each builds on the
+- **One chain in dev (owner, 2026-12-24):** flows run in order and each builds on the
   last. Flow 1's coach builds the schedule that flows 3–6 use, so the bookings are known exactly and the seed's
   coaches are left alone.
 - **Now** is Monday 2026-12-21, 10:00 Central Time (CT). The first lesson date is **Wednesday 2026-12-23**, more than
@@ -90,7 +90,7 @@ against production after every approved deploy, as the post-deploy check.
 **1.5 Step 3 saved with "Use my login email"**
 - **Given** 1.4
 - **When** Lena enters phone `(205) 555-0191`, "How families pay you" text and switches Cash on, leaves time zone
-  Central and currency USD, and chooses "Finish setup"
+  Central and currency USD, chooses no late-payment fee, switches the booking pause off, and chooses "Finish setup"
 - **Then** "You're all set" shows "Families will reach you at `<run>-coach-login@e2e.dev.bladebook.org`"
 - **And** her coach code card reads "Families enter this to sign up with you.", with no "Not working yet" badge
 - **And** no confirmation link is emailed
@@ -301,6 +301,8 @@ away")*
 *(source)*
 
 ## 8. Rules that must always hold
+- The dev flows run on GitHub Actions, and only when the owner starts them. *(owner, 2026-12-24)*
+- The tests delete nothing. A separate script, run by the owner, removes the accounts the runs signed up. *(owner, 2026-12-24)*
 - Only flow 6 and section 7 run against production. Everything else refuses to start unless the target is dev and
   dev was built from seed data (as the ZAP scan does). **
 - No real person's data, phone number or address is used. Phone numbers are in 555-01xx. **
@@ -317,18 +319,20 @@ away")*
    password is needed anywhere. Rejected: reading the owner's mailbox over IMAP (Internet Message Access Protocol),
    because its password would open the whole inbox; admin shortcuts, which can't show that the schedule-change email
    went out; a paid test-inbox service, which would send test mail to an outside company.
-2. **Dev runs as one chain (flows 1–6 building on each other), or flows 5–6 on the seed's accounts?** The chain keeps
-   the counts exact (two lessons, two families). The seed's coaches already hold bookings, so a change to their
-   schedules would cancel an unknown number of lessons. (New; proposed in this spec)
+2. ~~**Dev runs as one chain (flows 1–6 building on each other), or flows 5–6 on the seed's accounts?**~~ **Settled
+   2026-12-24 by the owner:** one chain. Flow 1's coach builds the schedule that flows 3–6 use, so the counts are exact
+   (two lessons, two families) and the seed's coaches are left alone.
 3. ~~**What does the post-deploy check cancel?**~~ **Settled 2026-12-20 by the owner:** a
    production seed script makes the test data and resets it on every deploy, and the post-deploy check books a lesson as a test
    family and then cancels it. Later the same day: three test coaches and three families (one adult skater; two guardians of
    minors, one with five skaters); the reset runs after the new code goes out, cancels test lessons left booked and
    unpaid, and never deletes (7.4). None left open.
-4. **Cleaning up after a dev run.** Each run creates four Cognito accounts, and the account stack is kept between dev
-   builds. Should they be deleted at the end of the run, or left for the next teardown?
-5. **The late-payment fee and the booking block at sign-up.** Step 3 asks about both (Late-Payment Fee.md d2;
-   Prevent Booking.md d5 and d47), so 1.3–1.5 and 2.2 must choose the fee, and either tick the booking pause's box or
-   switch the pause off.
+4. ~~**Cleaning up after a dev run.**~~ **Settled 2026-12-24 by the owner:** the tests delete nothing, so their AWS
+   access stays the mail bucket alone. A separate script the owner runs with their own sign-in deletes every user pool
+   account on the test receiving domain.
+5. ~~**The late-payment fee and the booking block at sign-up.**~~ **Settled 2026-12-24 by the owner:** both off for
+   both coaches. On step 3, Lena and Theo each choose no late-payment fee and switch the booking pause off (1.5, 2.2).
 6. **"You're all set"'s "Start" button** is still disabled and labelled "Next batch". Until it opens the weekly
    editor, 1.6 goes to Schedule from the dashboard. (`web/src/coach/pages/SignupDone.tsx`)
+7. ~~**Where do the dev flows run?**~~ **Settled 2026-12-24 by the owner:** on GitHub Actions, and only when the owner
+   starts the run. Nothing starts them on a push, a merge or a deploy.
