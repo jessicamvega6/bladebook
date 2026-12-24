@@ -47,8 +47,9 @@ import java.util.regex.Pattern;
  *       list's attributes, and returns nothing;</li>
  *   <li>{@code consumer-invite}, while {@link #asConsumerInvite} runs: every write is an {@code UpdateItem} in a
  *       {@code COACH#} partition naming only the {@code consumerInvite} list's attributes;</li>
- *   <li>{@code sched-late-payment}, while {@link #asLatePayment} runs: the same, with the {@code latePayment} list;</li>
- *   <li>the jobs' one base-table {@code Scan} (the lesson roller's list of coaches): the keys only.</li>
+ *   <li>{@code sched-late-payment}, while {@link #asLatePayment} runs: the same, with the {@code latePayment} list, and a
+ *       {@code ConditionCheckItem} there too, which writes nothing;</li>
+ *   <li>the jobs' one base-table {@code Scan} (the list of coaches, for the lesson roller and the late-payment run): the keys only.</li>
  * </ul>
  * Each write is checked as AWS sees it, with the {@code requestId} core stamps on every put and update (Batch 32b) added
  * even when no request is running, so a list without it fails here (found in dev, 2026-12-17). Everything else passes
@@ -89,7 +90,7 @@ public final class LocalRolePolicy implements DynamoDbClient {
     private static final Pattern NAME = Pattern.compile("(?<![\\w:#.\\]])(#?[A-Za-z_]\\w*+)(?!\\s*\\()");
 
     /** A function whose own role may only update a coach's items, naming only {@code allowed}. */
-    private record Limited(String role, String list, Set<String> allowed) {
+    private record Limited(String role, String list, Set<String> allowed, Set<String> actions) {
     }
 
     private static final ThreadLocal<Limited> LIMITED = new ThreadLocal<>();
@@ -105,12 +106,13 @@ public final class LocalRolePolicy implements DynamoDbClient {
      * only runs {@code work}: the role itself holds the function on AWS.
      */
     public static <T> T asConsumerInvite(Supplier<T> work) {
-        return as(new Limited("consumer-invite", "consumerInvite", Lists.LOADED.consumerInvite()), work);
+        return as(new Limited("consumer-invite", "consumerInvite", Lists.LOADED.consumerInvite(), Set.of("UpdateItem")), work);
     }
 
     /** Runs {@code work} as {@code sched-late-payment}, the same way (Batch 38). */
     public static <T> T asLatePayment(Supplier<T> work) {
-        return as(new Limited("sched-late-payment", "latePayment", Lists.LOADED.latePayment()), work);
+        return as(new Limited("sched-late-payment", "latePayment", Lists.LOADED.latePayment(),
+                Set.of("UpdateItem", "ConditionCheckItem")), work);
     }
 
     private static <T> T as(Limited role, Supplier<T> work) {
@@ -169,7 +171,7 @@ public final class LocalRolePolicy implements DynamoDbClient {
         String partition = partition(key);
         Limited limited = LIMITED.get();
         if (limited != null) {
-            if (!"UpdateItem".equals(action) || !partition.startsWith("COACH#")) {
+            if (!limited.actions().contains(action) || !partition.startsWith("COACH#")) {
                 throw denied(limited.role(), action + " in " + partition + ": it may only update a coach's items");
             }
             if (!limited.allowed().containsAll(names)) {
@@ -215,7 +217,7 @@ public final class LocalRolePolicy implements DynamoDbClient {
 
     @Override
     public ScanResponse scan(ScanRequest request) {
-        // The only base-table Scan any role holds is the lesson roller's list of coaches: keys only (infra/lib/jobs.ts).
+        // The only base-table Scan any role holds is the list of coaches: keys only (infra/lib/jobs.ts).
         if (request.indexName() == null) {
             Set<String> names = LocalFamilyPolicy.named(request.projectionExpression(), request.expressionAttributeNames(),
                     request.attributesToGet());

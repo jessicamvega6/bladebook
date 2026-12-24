@@ -16,12 +16,13 @@ public final class PaymentDtos {
      * {@code paidViaOther}: what Other was, in the coach's words, or null.
      * {@code closedYear}: on a paid lesson whose payment counted in a closed year, that year; otherwise null.
      * {@code viewOnly}: dated before January 1 of last year; only Waive is offered, on an unpaid one (G-39, Batch 27).
+     * {@code bookingPause}: only on a write's answer, when it changed the family's booking pause.
      * {@code paidAt}: when it was marked paid, only when paid; the page sends it back with a write, with the status.
      */
     public record RowDto(String date, String startTime, int durationMinutes, String studentId, String fullName, String familyName,
                          String relationship, String attendance, int amountMinor, String currency, String status, String paidVia,
                          String paidViaOther, List<String> sharedWith, Integer closedYear, boolean viewOnly, String paidAt,
-                         LateCancelDto lateCancel, ReportDto report, LateFeeDto lateFee) {
+                         LateCancelDto lateCancel, ReportDto report, LateFeeDto lateFee, BookingPauseDto bookingPause) {
         public static RowDto of(PaymentService.Row row) {
             return new RowDto(row.date().toString(), row.startTime().toString(), row.durationMinutes(), row.studentId(),
                     row.fullName(), row.familyName(), row.relationship() == null ? null : row.relationship().name(),
@@ -31,12 +32,20 @@ public final class PaymentDtos {
                     row.lateCancel() == null ? null : new LateCancelDto(row.lateCancel().key(), row.lateCancel().cancelledAt().toString(),
                             row.lateCancel().noticeHours()),
                     row.report() == null ? null : new ReportDto(row.report().via().name(), row.report().at().toString()),
-                    row.fee() == null ? null : new LateFeeDto(row.fee().minor(), row.fee().waived()));
+                    row.fee() == null ? null : new LateFeeDto(row.fee().minor(), row.fee().waived()),
+                    row.block() == null ? null : new BookingPauseDto(row.block().paused(), row.block().familyName(), row.block().lessonsCancelled()));
         }
     }
 
     /** The lesson's late-payment fee (Batch 38): in {@code amountMinor} already, unless the coach waived it alone. */
     public record LateFeeDto(int minor, boolean waived) {
+    }
+
+    /**
+     * What marking paid, waiving or undoing did to the family's booking pause (Batch 39): {@code paused} true when Undo brought it
+     * back, false when it was lifted. {@code lessonsCancelled}: the coach had cancelled their lessons, which don't come back.
+     */
+    public record BookingPauseDto(boolean paused, String familyName, boolean lessonsCancelled) {
     }
 
     /** On an unpaid lesson the family says it has paid for (Batch 34): with what, and when it said so. */

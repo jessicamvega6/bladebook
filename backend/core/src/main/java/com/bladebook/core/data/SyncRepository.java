@@ -55,6 +55,32 @@ public final class SyncRepository {
         }
     }
 
+    /**
+     * Copies whether the skater's family is blocked from booking onto the family's link item, from the coach's record as it
+     * is now, so a late or repeated event never puts back an older answer. The booking page shows the pause from it; the
+     * booking itself checks the coach's record.
+     */
+    public void mirrorBlock(String coachId, String studentId) {
+        Map<String, AttributeValue> student = clients.forConsumer().getItem(GetItemRequest.builder().tableName(table)
+                .key(FamilyItems.studentKey(coachId, studentId)).consistentRead(true).build()).item();
+        if (student == null || student.isEmpty()) {
+            return;
+        }
+        AttributeValue blockedAt = student.get(BookingBlockRepository.BLOCKED_AT);
+        UpdateItemRequest.Builder update = UpdateItemRequest.builder().tableName(table)
+                .key(FamilyItems.linkKey(student.get("clientId").s(), coachId, studentId)).conditionExpression("attribute_exists(PK)");
+        if (blockedAt == null) {
+            update.updateExpression("REMOVE " + BookingBlockRepository.BLOCKED_AT);
+        } else {
+            update.updateExpression("SET " + BookingBlockRepository.BLOCKED_AT + " = :at").expressionAttributeValues(Map.of(":at", blockedAt));
+        }
+        try {
+            clients.forConsumer().updateItem(update.build());
+        } catch (ConditionalCheckFailedException gone) {
+            // the link went with a decline: nothing to update
+        }
+    }
+
     /** The link is the declined record's: still there, with its {@code signedUpAt} (a link written before links carried it is taken as the same). */
     private static final String DECLINED_GENERATION = "attribute_exists(PK) AND (attribute_not_exists(signedUpAt) OR signedUpAt = :t)";
 

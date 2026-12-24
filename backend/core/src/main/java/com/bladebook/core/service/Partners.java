@@ -61,18 +61,29 @@ final class Partners {
                 throw DomainException.conflict(first(own.get().name()) + " is not available to add until Coach " + coach + " accepts them.");
             }
             LinkedSkater sibling = links.requireActive(ctx, host.coachId(), match.studentId(), "share");
+            if (shares.roster(ctx, host.coach(), match.studentId()).filter(ShareRepository.Roster::blocked).isPresent()) {
+                throw DomainException.bookingPaused(coach);
+            }
             return new Resolved(BookingRepository.Partner.sibling(sibling), match.displayName(), true);
         }
-        Optional<StudentStatus> roster = shares.rosterStatus(ctx, host.coach(), match.studentId());
-        if (roster.isEmpty() || roster.get() != StudentStatus.ACTIVE) {
+        Optional<ShareRepository.Roster> roster = shares.roster(ctx, host.coach(), match.studentId());
+        if (roster.isEmpty() || !roster.get().active()) {
             String firstName = first(match.displayName());
             throw DomainException.conflict(match.displayName() + " isn’t one of Coach " + coach + "’s students yet. "
                     + firstName + "’s family can sign up with Coach " + coach + "’s code, and once Coach " + coach + " accepts "
                     + firstName + " you can share a lesson.");
         }
+        if (roster.get().blocked()) {
+            throw DomainException.conflict(problemWith(match.displayName(), coach));
+        }
         String byName = account.profile().fullName();
         return new Resolved(BookingRepository.Partner.invited(match.studentId(), match.displayName(), inviteId, byName),
                 match.displayName(), false);
+    }
+
+    /** All another family is told about a skater whose family is blocked (Prevent Booking.md, decision 34). */
+    static String problemWith(String displayName, String coachFirstName) {
+        return "Problem with booking for " + displayName + (displayName.endsWith(".") ? "" : ".") + " Please have them reach out to Coach " + coachFirstName + ".";
     }
 
     /** A series' invitation keeps one ID across a retry: it's derived from the request's key. */

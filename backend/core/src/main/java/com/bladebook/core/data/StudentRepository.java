@@ -10,7 +10,6 @@ import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 import software.amazon.awssdk.services.dynamodb.model.ReturnValue;
-import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,10 +25,12 @@ public final class StudentRepository {
 
     private final TenantClients clients;
     private final String table;
+    private final BookingBlockRepository blocks;
 
     public StudentRepository(TenantClients clients, String table) {
         this.clients = clients;
         this.table = table;
+        this.blocks = new BookingBlockRepository(clients, table);
     }
 
     /** Every skater with this coach, waiting or approved. */
@@ -48,23 +49,28 @@ public final class StudentRepository {
     }
 
     /**
-     * {@code PENDING} to {@code ACTIVE}. Approving an approved skater again changes nothing.
+     * {@code PENDING} to {@code ACTIVE}. Approving an approved skater again changes nothing. While the skater's family is
+     * blocked from booking, the skater gets the family's block and the coach's answer with the approval (Prevent
+     * Booking.md, decision 4), checked against the block in the same transaction in case it's lifted meanwhile.
      *
      * @throws DomainException CONFLICT when the coach has no such skater (declined, or never theirs)
      */
     public StudentRecord approve(AccessContext ctx, String studentId) {
         Map<String, AttributeValue> key = FamilyItems.studentKey(ctx.coachId(), FamilyItems.safeStudentId(studentId));
-        try {
-            Map<String, AttributeValue> after = clients.clientFor(ctx).updateItem(UpdateItemRequest.builder().tableName(table)
-                    .key(key)
-                    .conditionExpression("attribute_exists(PK)")
-                    .updateExpression("SET studentStatus = :a")
-                    .expressionAttributeValues(Map.of(":a", FamilyItems.dynamoString(StudentStatus.ACTIVE.name())))
-                    .returnValues(ReturnValue.ALL_NEW).build()).attributes();
-            return FamilyItems.student(after);
-        } catch (ConditionalCheckFailedException error) {
-            throw DomainException.conflict(GONE);
+        for (int attempt = 0; attempt < 3; attempt++) {
+            BookingBlockRepository.Family family = blocks.of(ctx).families().values().stream()
+                    .filter(candidate -> candidate.members().stream().anyMatch(member -> member.studentId().equals(studentId)))
+                    .findFirst().orElseThrow(() -> DomainException.conflict(GONE));
+            if (blocks.of(ctx).approve(family, studentId)) {
+                Map<String, AttributeValue> after = clients.clientFor(ctx).getItem(GetItemRequest.builder().tableName(table)
+                        .consistentRead(true).key(key).build()).item();
+                if (after == null || after.isEmpty()) {
+                    break;
+                }
+                return FamilyItems.student(after);
+            }
         }
+        throw DomainException.conflict(GONE);
     }
 
     /**

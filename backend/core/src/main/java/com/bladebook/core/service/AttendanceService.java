@@ -3,6 +3,8 @@ package com.bladebook.core.service;
 import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.AttendanceRepository;
+import com.bladebook.core.data.BookingBlockRepository;
+import com.bladebook.core.domain.LatePaymentSettings;
 import com.bladebook.core.data.AttendanceRepository.SeatOutcome;
 import com.bladebook.core.data.CancellationRepository;
 import com.bladebook.core.data.CoachRepository;
@@ -240,6 +242,7 @@ public final class AttendanceService {
             case NO_ANSWER:
                 return Cause.FAMILY;
             case COACH:
+            case UNPAID_BALANCE: // the coach chose to cancel a blocked family's lessons (Batch 39)
                 return Cause.COACH;
             default:
                 if (source == ChangeBatch.Source.DAY || source == ChangeBatch.Source.WEEK) {
@@ -300,8 +303,9 @@ public final class AttendanceService {
     // ---------------------------------------------------------------------- helpers
 
     /**
-     * Attendance recorded only after the coach's late-payment days have passed adds the fee with it, at once
-     * (Late-Payment Fee.md, decision 35). False: nothing written, because no fee is due or the seat has changed since.
+     * Attendance recorded only after the coach's late-payment days have passed adds the fee and blocks the family from booking
+     * with it, at once (Late-Payment Fee.md, decision 35; Prevent Booking.md, decision 27). False: nothing written, because
+     * neither is due or the seat has changed since.
      */
     private boolean recordedLate(AccessContext ctx, Seat seat, Seat.Status outcome, Instant outcomeAt, Instant now) {
         Instant endsAt = seat.endsAt();
@@ -309,8 +313,18 @@ public final class AttendanceService {
         if (seat.seatStatus() != Seat.Status.BOOKED || endsAt.plus(23, ChronoUnit.HOURS).isAfter(now)) {
             return false;
         }
-        java.util.OptionalInt fee = coach(ctx).latePayments().feeDue(endsAt, ZoneId.of(seat.coachTz()), now);
-        return fee.isPresent() && attendance.recordLate(ctx, seat.key(), outcome, outcomeAt, now, fee.getAsInt());
+        LatePaymentSettings settings = coach(ctx).latePayments();
+        ZoneId zone = ZoneId.of(seat.coachTz());
+        java.util.OptionalInt fee = settings.feeDue(endsAt, zone, now);
+        if (settings.blockDue(endsAt, zone, now)) {
+            Optional<BookingBlockRepository.Family> family = attendance.blocks().of(ctx).family(seat.clientId());
+            if (family.isPresent() && !family.get().blocked()
+                    && attendance.recordLate(ctx, seat.key(), outcome, outcomeAt, now, fee, family.get(), settings.blockDays())) {
+                return true;
+            }
+            // Already blocked, or blocked or changed since: the fee alone, if one is due. The nightly run starts a block still due.
+        }
+        return fee.isPresent() && attendance.recordLate(ctx, seat.key(), outcome, outcomeAt, now, fee, null, 0);
     }
 
     /**

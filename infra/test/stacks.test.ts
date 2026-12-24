@@ -507,7 +507,7 @@ describe('the gate tests\' role (ADR-021 d7, ADR-022 d9, I11)', () => {
 });
 
 describe('the database gate (ADR-MASTER §16, ADR-022)', () => {
-  type Statement = { Sid?: string; Action: string | string[]; Resource?: unknown; Condition?: Record<string, Record<string, unknown>> };
+  type Statement = { Sid?: string; Effect?: string; Action: string | string[]; Resource?: unknown; Condition?: Record<string, Record<string, unknown>> };
   const roles = dev.app.findResources('AWS::IAM::Role');
   const policies = dev.app.findResources('AWS::IAM::Policy');
   const byDescription = (start: string) => {
@@ -579,7 +579,7 @@ describe('the database gate (ADR-MASTER §16, ADR-022)', () => {
         .flatMap((policy) => policy.PolicyDocument.Statement)),
       ...Object.values(policies).flatMap((policy) => policy.Properties.PolicyDocument.Statement as Statement[]),
     ];
-    const limited = statements.filter((statement) => actions(statement).some((action) => writes.includes(action))
+    const limited = statements.filter((statement) => statement.Effect !== 'Deny' && actions(statement).some((action) => writes.includes(action))
       && Object.values(statement.Condition ?? {}).some((operator) => operator['dynamodb:Attributes'] !== undefined));
     // coach-tenant's CODE# write, support-ticket-writer, consumer-invite and sched-late-payment: a new one must be added here on purpose.
     assert.equal(limited.length, 4, JSON.stringify(limited.map((statement) => statement.Sid ?? statement.Action)));
@@ -606,6 +606,11 @@ describe('the database gate (ADR-MASTER §16, ADR-022)', () => {
     }
     const write = statements.find((s) => s.Sid === 'CoachPartitionWrite')!;
     assert.equal(write.Condition!.StringEqualsIfExists!['dynamodb:ReturnValues'], 'NONE');
+    // Batch 39: a family can check for a booking block in a booking, and never write one.
+    const block = statements.find((s) => s.Sid === 'NeverWriteBookingBlock')!;
+    assert.equal(block.Effect, 'Deny');
+    assert.deepEqual(actions(block), ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem']);
+    assert.deepEqual([block.Condition!['ForAnyValue:StringEquals']!['dynamodb:Attributes']].flat(), ['bookingBlockedAt']);
     assert.ok(!statements.some((s) => actions(s).includes('dynamodb:Scan')));
     const indexes = statements.flatMap((s) => [JSON.stringify(s.Resource)]).join(' ');
     assert.ok(indexes.includes('/index/GSI1') && !indexes.match(/GSI[234]/));
@@ -858,8 +863,13 @@ const SAMPLES: Record<string, { match: object[]; miss: object[] }> = {
   },
   StudentChanged: {
     match: [rec('MODIFY', 'COACH#c', 'STUDENT#s1', { studentStatus: 'ACTIVE' }, { studentStatus: 'PENDING' }),
-      rec('REMOVE', 'COACH#c', 'STUDENT#s1', undefined, { studentStatus: 'PENDING' })],
-    miss: [rec('MODIFY', 'COACH#c', 'STUDENT#s1', { studentStatus: 'ACTIVE' }, { studentStatus: 'ACTIVE' }),
+      rec('REMOVE', 'COACH#c', 'STUDENT#s1', undefined, { studentStatus: 'PENDING' }),
+      rec('MODIFY', 'COACH#c', 'STUDENT#s1', { studentStatus: 'ACTIVE', bookingBlockedAt: 't' }, { studentStatus: 'ACTIVE' }),
+      rec('MODIFY', 'COACH#c', 'STUDENT#s1', { studentStatus: 'ACTIVE' }, { studentStatus: 'ACTIVE', bookingBlockedAt: 't' })],
+    miss: [rec('MODIFY', 'COACH#c', 'STUDENT#s1', { studentStatus: 'ACTIVE', bookingBlockedAt: 't', bookingBlockAnswer: 'KEEP' },
+      { studentStatus: 'ACTIVE', bookingBlockedAt: 't' }),
+      rec('REMOVE', 'COACH#c', 'STUDENT#s1', undefined, { studentStatus: 'ACTIVE' }),
+      rec('MODIFY', 'COACH#c', 'STUDENT#s1', { studentStatus: 'ACTIVE' }, { studentStatus: 'ACTIVE' }),
       rec('INSERT', 'COACH#c', 'STUDENT#s1', { studentStatus: 'PENDING' }),
       rec('MODIFY', 'CLIENT#f', 'STUDENT#c#s1', { studentStatus: 'ACTIVE' }, { studentStatus: 'PENDING' })],
   },
@@ -1033,22 +1043,25 @@ describe('the scheduled jobs (ADR-MASTER §2, §14; owner, 2026-11-18, I23)', ()
     assert.deepEqual(indexes('DeadlineSweep'), ['GSI4']);
     assert.deepEqual(indexes('LessonRoller'), []);
     assert.deepEqual(indexes('DriftCheck'), ['GSI2']);
-    const scans = statementsOf('LessonRoller').filter((st) => [st.Action].flat().includes('dynamodb:Scan'));
-    assert.equal(scans.length, 1);
-    assert.deepEqual(scans[0]!.Condition['ForAllValues:StringEquals']['dynamodb:Attributes'], ['PK', 'SK']);
-    assert.equal(scans[0]!.Condition.StringEquals['dynamodb:Select'], 'SPECIFIC_ATTRIBUTES');
+    for (const job of ['LessonRoller', 'LatePayment']) {
+      const scans = statementsOf(job).filter((st) => [st.Action].flat().includes('dynamodb:Scan') && !JSON.stringify(st.Resource).includes('/index/'));
+      assert.equal(scans.length, 1, job);
+      assert.deepEqual(scans[0]!.Condition['ForAllValues:StringEquals']['dynamodb:Attributes'], ['PK', 'SK']);
+      assert.equal(scans[0]!.Condition.StringEquals['dynamodb:Select'], 'SPECIFIC_ATTRIBUTES');
+    }
     const rollerWrites = statementsOf('LessonRoller').flatMap((st) => [st.Action].flat())
       .filter((a: string) => /UpdateItem|DeleteItem/.test(a));
     assert.deepEqual(rollerWrites, []); // it only adds
   });
-  test('the late-payment run adds a fee and can write nothing else, and sends no email (Batch 38)', () => {
+  test('the late-payment run adds a fee or a booking block and can write nothing else, and sends no email (Batches 38 and 39)', () => {
     const statements = statementsOf('LatePayment');
     const writes = statements.filter((st) => [st.Action].flat().some((a: string) => /^dynamodb:(Put|Update|Delete|BatchWrite)/.test(a)));
     assert.equal(writes.length, 1);
     assert.deepEqual([writes[0]!.Action].flat(), ['dynamodb:UpdateItem']);
     assert.deepEqual(writes[0]!.Condition['ForAllValues:StringLike'], {
       'dynamodb:LeadingKeys': ['COACH#*'],
-      'dynamodb:Attributes': ['PK', 'SK', 'paymentStatus', 'latePaymentFeeMinor', 'latePaymentFeeAddedAt', 'requestId'],
+      'dynamodb:Attributes': ['PK', 'SK', 'paymentStatus', 'latePaymentFeeMinor', 'latePaymentFeeAddedAt',
+        'bookingBlockedAt', 'bookingBlockedDays', 'bookingBlockAnswer', 'bookingBlockEmailedAt', 'bookingBlockLiftedBy', 'requestId'],
     });
     assert.ok(!statements.some((st) => [st.Action].flat().some((a: string) => a.startsWith('ses:'))));
     const schedule = schedules().find((s) => s.Properties.Name === 'bladebook-dev-sched-late-payment')!;

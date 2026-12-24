@@ -13,8 +13,6 @@ import software.amazon.awssdk.services.dynamodb.model.Put;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
 import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
-import software.amazon.awssdk.services.dynamodb.model.TransactWriteItemsRequest;
-import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledException;
 import software.amazon.awssdk.services.dynamodb.model.Update;
 import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 
@@ -200,31 +198,46 @@ public final class PaymentRepository {
         return update(ctx, seatKey, Payment.Status.UNPAID, null, null, fee, set + " REMOVE paidVia, paidViaOther, GSI3PK, GSI3SK", values);
     }
 
+    public BookingBlockRepository blocks() {
+        return new BookingBlockRepository(clients, table);
+    }
+
     /** A paid lesson back to unpaid. {@code paidAt} and {@code paidVia}: the payment the coach saw. */
     public boolean undo(AccessContext ctx, String seatKey, Instant paidAt, Payment.Via paidVia) {
-        Map<String, AttributeValue> values = undoValues(ctx, seatKey);
-        // The late-payment fee isn't checked: it never changes on a paid line, and stays in place for the undo.
-        return write(ctx, seatKey, condition(Payment.Status.PAID, paidAt, paidVia, values), undo(seatKey), values);
+        return undo(ctx, seatKey, paidAt, paidVia, null);
+    }
+
+    /** As below, with no booking block to bring back. */
+    public boolean undo(AccessContext ctx, String seatKey, Instant paidAt, Payment.Via paidVia, FinancialRepository.Undone correction) {
+        return undo(ctx, seatKey, paidAt, paidVia, correction, null, null);
     }
 
     /**
-     * A paid lesson back to unpaid when the year its payment counted in has closed (Batch 26): the seat and its
-     * correction ({@code PAYCORRECTION#}) are written in one transaction, or neither is. Conditional on the payment the
-     * coach saw, whose {@code paidAt} the correction's year was worked out from.
+     * A paid lesson back to unpaid, conditional on the payment the coach saw, with what goes with it in one transaction, or
+     * nothing at all:
+     * <ul>
+     *   <li>{@code correction}, when the year its payment counted in has closed (Batch 26): the {@code PAYCORRECTION#}, whose
+     *       year was worked out from that payment's {@code paidAt}; otherwise null;</li>
+     *   <li>{@code blockedAgain}, when marking this line lifted that family's booking block (Batch 39): the block set again
+     *       at {@code now}; otherwise null.</li>
+     * </ul>
      */
-    public boolean undo(AccessContext ctx, String seatKey, Instant paidAt, Payment.Via paidVia, FinancialRepository.Undone correction) {
+    public boolean undo(AccessContext ctx, String seatKey, Instant paidAt, Payment.Via paidVia, FinancialRepository.Undone correction,
+                        BookingBlockRepository.Family blockedAgain, Instant now) {
         Map<String, AttributeValue> values = undoValues(ctx, seatKey);
-        try {
-            db(ctx).transactWriteItems(TransactWriteItemsRequest.builder().transactItems(
-                    TransactWriteItem.builder().update(Update.builder().tableName(table).key(FamilyItems.key(ctx.partitionKey(), seatKey))
-                            .conditionExpression(condition(Payment.Status.PAID, paidAt, paidVia, values)).updateExpression(undo(seatKey))
-                            .expressionAttributeValues(values).build()).build(),
-                    TransactWriteItem.builder().put(Put.builder().tableName(table).item(FinancialRepository.correctionItem(ctx, correction))
-                            .conditionExpression("attribute_not_exists(SK)").build()).build()).build());
-            return true;
-        } catch (TransactionCanceledException error) {
-            return false;
+        // The late-payment fee isn't checked: it never changes on a paid line, and stays in place for the undo.
+        String condition = condition(Payment.Status.PAID, paidAt, paidVia, values);
+        List<TransactWriteItem> items = new ArrayList<>();
+        items.add(TransactWriteItem.builder().update(Update.builder().tableName(table).key(FamilyItems.key(ctx.partitionKey(), seatKey))
+                .conditionExpression(condition).updateExpression(undo(seatKey)).expressionAttributeValues(values).build()).build());
+        if (correction != null) {
+            items.add(TransactWriteItem.builder().put(Put.builder().tableName(table).item(FinancialRepository.correctionItem(ctx, correction))
+                    .conditionExpression("attribute_not_exists(SK)").build()).build());
         }
+        if (blockedAgain != null) {
+            items.addAll(blocks().of(ctx).restoreItems(blockedAgain, seatKey, now));
+        }
+        return BookingBlockRepository.write(db(ctx), items);
     }
 
     private static final String UNDO = "SET paymentStatus = :u, GSI3PK = :GSI3PK, GSI3SK = :GSI3SK REMOVE paidAt, markedPaidBy, paidVia, paidViaOther";

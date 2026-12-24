@@ -110,10 +110,11 @@ into coach B refused; 8 `ReturnValues ALL_OLD` refused; 9 a failing write onto f
 it fails its condition (the write is allowed), with `ReturnValuesOnConditionCheckFailure ALL_OLD` it's refused, so
 nothing leaks; 10 the first session (no coach tag) reads nothing of the coach; 11 `code-lookup` reads a code's name
 fields only, and the first session resolves a code's `coachId`; 12 a transaction naming a `PENDING` skater refused
-whole, 12v nothing written; 13 the share-check reads `studentStatus` only, while `ACTIVE`; 14 `BatchGetItem` of lesson
+whole, 12v nothing written; 13 the share-check reads `studentStatus` and `bookingBlockedAt` only, while `ACTIVE`; 14 `BatchGetItem` of lesson
 times with the allowlist only, in coach A only, while `ACTIVE`; 15 the seats' keys can be listed (accepted risk: skater
 IDs, no names); 16 family B's seat details refused, the family's own seat's `idempotencyKey` allowed; 17 GSI1 returns the
-family's own seats in full and nothing of family B's.
+family's own seats in full and nothing of family B's; 18 the booking block: a booking's transaction is refused whole
+while `bookingBlockedAt` is on the skater's record and allowed when it isn't, and a family can neither write nor remove it.
 
 **ADR-MASTER §16 and I30:** sc-1a–1d a share code gives its `studentId` and `studentName` only, and not to
 `code-lookup`; gsi4 a family can't query GSI4; i30-a own items plus one coach's in a transaction through that coach's

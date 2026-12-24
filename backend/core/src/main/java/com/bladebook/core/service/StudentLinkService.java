@@ -42,6 +42,12 @@ public final class StudentLinkService {
 
     public void approved(StudentRecord after) {
         sync.setLinkStatus(after.clientId(), after.coachId(), after.studentId(), StudentStatus.ACTIVE);
+        sync.mirrorBlock(after.coachId(), after.studentId()); // a skater approved while the family is blocked
+    }
+
+    /** The family's booking block with this coach started or was lifted (Batch 39). */
+    public void blockChanged(String coachId, String studentId) {
+        sync.mirrorBlock(coachId, studentId);
     }
 
     /**

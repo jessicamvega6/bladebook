@@ -246,12 +246,10 @@ is about email (SES), not SMS, so it stays open.
 ## 9. Monitoring, logging and tenant isolation
 
 - **To-do: Cross-tenant isolation test in continuous integration (CI).**
-- **To-do: Write the booking-block gate-test rows** (the late-payment fee and booking block's
-  isolation checks), with Batch 39: a blocked family's booking refused at the database through a
-  direct API call; a shared booking inviting a blocked skater refused, returning nothing about
-  the item; the share-check answering `bookable: false`; `client-tenant` unable to write
-  `bookingBlockedAt`; the late-payment run adding a fee once when run twice; its role unable to
-  write any other seat attribute. (ADR-MASTER §25, `runbooks/database-gate-tests.md`)
+- **To-do: Run the booking-block gate-test rows on dev** (13e–13f and 18a–18e), and try by hand: a
+  blocked family's booking refused through a direct API call; a shared booking inviting a blocked
+  skater refused, returning nothing about the item; the share-check answering `bookable: false`; the
+  late-payment run adding a fee once when run twice; its role unable to write any other seat attribute. (ADR-MASTER §25, `runbooks/database-gate-tests.md`)
 - **To-do: Write the `SEATEND#` gate-test row**: prove the tenant roles hold on `SEATEND#` items.
   (ADR-MASTER §25, `runbooks/database-gate-tests.md`)
 - **To-do: Check the approval screen shows enough to recognise the family:** guardian name and

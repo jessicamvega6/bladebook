@@ -302,6 +302,18 @@ run_tests() {
   check 022-13b DENY  "Share-check with studentName"           gp "$ACTIVE" "$COACH_A" "$ACTIVE_STUDENT" "studentStatus,studentName"
   check 022-13c DENY  "Share-check, no projection"             ddb "$ACTIVE" get-item --key "$(key "$COACH_A" "$ACTIVE_STUDENT")"
   check 022-13d DENY  "Share-check as a PENDING session"       gp "$PENDING" "$COACH_A" "$ACTIVE_STUDENT" "studentStatus"
+  check 022-13e ALLOW "Share-check: studentStatus and bookingBlockedAt" gp "$ACTIVE" "$COACH_A" "$ACTIVE_STUDENT" "studentStatus,bookingBlockedAt"
+  check 022-13f DENY  "Share-check: the coach's answer to a block" gp "$ACTIVE" "$COACH_A" "$ACTIVE_STUDENT" "studentStatus,bookingBlockAnswer"
+  # The booking block (Batch 39), on a TEST# item standing for a blocked skater's record.
+  wrote "$COACH_A" "TEST#022-18-$RUN"; wrote "$COACH_A" "TEST#022-18b-$RUN"; wrote "$COACH_A" "TEST#022-18c-$RUN"; wrote "$COACH_A" "TEST#022-18d-$RUN"
+  check 022-18a ALLOW "Coach blocks a skater"                  ddb "$COACH" put-item --item "$(key "$COACH_A" "TEST#022-18-$RUN" | jq -c '. + {bookingBlockedAt:{S:"2026-12-24T08:00:00Z"}}')"
+  block_tx() { jq -nc --arg t "$TABLE" --arg a "$COACH_A" --arg s "$1" --arg p "$2" '[
+    {Put:{TableName:$t, Item:{PK:{S:$a}, SK:{S:$p}}}},
+    {ConditionCheck:{TableName:$t, Key:{PK:{S:$a}, SK:{S:$s}}, ConditionExpression:"attribute_not_exists(bookingBlockedAt)"}}]'; }
+  check 022-18b CONDFAIL "Booking for a blocked skater: refused whole" transact "$ACTIVE" "$(block_tx "TEST#022-18-$RUN" "TEST#022-18b-$RUN")"
+  check 022-18c ALLOW "Booking for a skater who isn't blocked"  transact "$ACTIVE" "$(block_tx "TEST#022-18x-$RUN" "TEST#022-18c-$RUN")"
+  check 022-18d DENY  "Family puts an item with bookingBlockedAt" ddb "$ACTIVE" put-item --item "$(key "$COACH_A" "TEST#022-18d-$RUN" | jq -c '. + {bookingBlockedAt:{S:"x"}}')"
+  check 022-18e DENY  "Family lifts a block"                    ddb "$ACTIVE" update-item --key "$(key "$COACH_A" "TEST#022-18-$RUN")" --update-expression "REMOVE bookingBlockedAt"
   check 022-14a ALLOW "BatchGetItem lesson times, allowlisted" bget "$ACTIVE" "$LESSON_FIELDS" "$COACH_A|$LESSON_1" "$COACH_A|$LESSON_2"
   check 022-14b DENY  "BatchGetItem with pendingLeave"         bget "$ACTIVE" "$LESSON_FIELDS,pendingLeave" "$COACH_A|$LESSON_1"
   check 022-14c DENY  "BatchGetItem, no projection"            bget "$ACTIVE" "" "$COACH_A|$LESSON_1"

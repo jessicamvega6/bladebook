@@ -275,12 +275,18 @@ public final class BookingRepository {
                 .expressionAttributeValues(values).build()).build());
         items.add(1, TransactWriteItem.builder().put(Put.builder().tableName(table).item(SeatItems.item(seat))
                 .conditionExpression("attribute_not_exists(SK)").build()).build());
+        items.add(notBlocked(skater.coachId(), skater.studentId()));
         try {
             db(ctx, skater.coach()).transactWriteItems(TransactWriteItemsRequest.builder().transactItems(items).build());
             return BookingOutcome.BOOKED;
         } catch (TransactionCanceledException error) {
             if (!error.hasCancellationReasons() || error.cancellationReasons().stream().noneMatch(reason -> "ConditionalCheckFailed".equals(reason.code()))) {
                 throw error;
+            }
+            // The last item is the check on this skater's own record: anything it says is the family's own business. An invited
+            // skater's failed check says nothing here.
+            if ("ConditionalCheckFailed".equals(error.cancellationReasons().get(items.size() - 1).code())) {
+                return BookingOutcome.PAUSED;
             }
             return attribute(ctx, skater, time.lessonDate(), time.startTime(), idempotencyKey);
         }
@@ -406,11 +412,18 @@ public final class BookingRepository {
 
     // --------------------------------------------------------------------- helpers
 
-    /** The skater added to a lesson is {@code ACTIVE} with the coach, checked in the same transaction. */
+    /** The booking skater's family isn't blocked from booking with the coach (Prevent Booking.md, decision 36). */
+    private TransactWriteItem notBlocked(String coachId, String studentId) {
+        return TransactWriteItem.builder().conditionCheck(ConditionCheck.builder().tableName(table)
+                .key(FamilyItems.studentKey(coachId, studentId))
+                .conditionExpression("attribute_not_exists(" + BookingBlockRepository.BLOCKED_AT + ")").build()).build();
+    }
+
+    /** The skater added to a lesson is {@code ACTIVE} with the coach and not blocked, checked in the same transaction. */
     static TransactWriteItem rosterCheck(String table, String coachId, String studentId) {
         return TransactWriteItem.builder().conditionCheck(ConditionCheck.builder().tableName(table)
                 .key(FamilyItems.studentKey(coachId, studentId))
-                .conditionExpression("studentStatus = :active")
+                .conditionExpression("studentStatus = :active AND attribute_not_exists(" + BookingBlockRepository.BLOCKED_AT + ")")
                 .expressionAttributeValues(Map.of(":active", FamilyItems.dynamoString(StudentStatus.ACTIVE.name()))).build()).build();
     }
 

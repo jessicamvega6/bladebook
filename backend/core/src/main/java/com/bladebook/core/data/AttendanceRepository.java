@@ -8,6 +8,8 @@ import software.amazon.awssdk.services.dynamodb.model.ConditionalCheckFailedExce
 import software.amazon.awssdk.services.dynamodb.model.GetItemRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryRequest;
 import software.amazon.awssdk.services.dynamodb.model.QueryResponse;
+import software.amazon.awssdk.services.dynamodb.model.TransactWriteItem;
+import software.amazon.awssdk.services.dynamodb.model.Update;
 import software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest;
 
 import java.time.Instant;
@@ -15,6 +17,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
 
 /**
  * Attendance on seats, in the coach's partition (ADR-MASTER section 11). Capture is a conditional write: the seat must
@@ -38,24 +41,33 @@ public final class AttendanceRepository {
         this.table = table;
     }
 
+    public BookingBlockRepository blocks() {
+        return new BookingBlockRepository(clients, table);
+    }
+
     /**
      * As {@link #capture} and {@link #correct}, on a seat with nothing recorded yet whose late-payment days have already
-     * passed: the outcome and the fee in one write, or neither. False if the seat isn't as it was read (recorded, paid or
-     * gone since); the caller then records without a fee.
+     * passed: the outcome, the fee and the family's booking block in one write, or none of them. False if the seat isn't as it
+     * was read (recorded, paid or gone since) or the family has been blocked since.
+     *
+     * @param fee    the late-payment fee, or empty: none is due
+     * @param family the family to block, or null
      */
-    public boolean recordLate(AccessContext ctx, String seatKey, Seat.Status outcome, Instant outcomeAt, Instant now, int feeMinor) {
-        Map<String, AttributeValue> values = new HashMap<>(LateFeeItems.values(feeMinor, now));
+    public boolean recordLate(AccessContext ctx, String seatKey, Seat.Status outcome, Instant outcomeAt, Instant now, OptionalInt fee,
+                              BookingBlockRepository.Family family, int blockDays) {
+        Map<String, AttributeValue> values = new HashMap<>(fee.isPresent() ? LateFeeItems.values(fee.getAsInt(), now)
+                : Map.of(":unpaid", FamilyItems.dynamoString("UNPAID")));
         values.putAll(Map.of(":booked", FamilyItems.dynamoString(Seat.Status.BOOKED.name()), ":st", FamilyItems.dynamoString(outcome.name()),
                 ":at", FamilyItems.dynamoString(outcomeAt.toString()), ":now", FamilyItems.dynamoString(now.toString())));
-        try {
-            db(ctx).updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key(ctx.partitionKey(), seatKey))
-                    .conditionExpression("seatStatus = :booked AND " + LateFeeItems.CAN_ADD)
-                    .updateExpression("SET seatStatus = :st, outcomeAt = :at, recordedAt = :now, " + LateFeeItems.ADD)
-                    .expressionAttributeValues(values).build());
-            return true;
-        } catch (ConditionalCheckFailedException error) {
-            return false;
+        List<TransactWriteItem> items = new ArrayList<>();
+        items.add(TransactWriteItem.builder().update(Update.builder().tableName(table).key(FamilyItems.key(ctx.partitionKey(), seatKey))
+                .conditionExpression("seatStatus = :booked AND " + (fee.isPresent() ? LateFeeItems.CAN_ADD : LateFeeItems.UNPAID))
+                .updateExpression("SET seatStatus = :st, outcomeAt = :at, recordedAt = :now" + (fee.isPresent() ? ", " + LateFeeItems.ADD : ""))
+                .expressionAttributeValues(values).build()).build());
+        if (family != null) {
+            items.addAll(blocks().of(ctx).startItems(family, now, blockDays));
         }
+        return BookingBlockRepository.write(db(ctx), items);
     }
 
     /** Records present or absent on a seat still {@code BOOKED}: {@code outcomeAt} the tap time, {@code recordedAt} now. */

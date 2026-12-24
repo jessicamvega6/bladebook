@@ -70,8 +70,8 @@ class ShareRepositoryTest {
     @Test
     void theRosterReadSaysOnlyTheStatus() {
         LinkedCoach coach = avaLinked.coach();
-        assertThat(shares.rosterStatus(park, coach, mia.studentId())).contains(StudentStatus.ACTIVE);
-        assertThat(shares.rosterStatus(park, coach, "never-a-student")).isEmpty();
+        assertThat(shares.roster(park, coach, mia.studentId())).contains(new ShareRepository.Roster(StudentStatus.ACTIVE, false));
+        assertThat(shares.roster(park, coach, "never-a-student")).isEmpty();
     }
 
     @Test

@@ -31,6 +31,8 @@ public class ApiExceptionHandler {
                 return body(HttpStatus.CONFLICT, "CONFLICT", e.getMessage(), null);
             case NO_SUCH_ITEM:
                 return body(HttpStatus.NOT_FOUND, "NOT_FOUND", e.getMessage(), null);
+            case BOOKING_PAUSED:
+                return body(HttpStatus.CONFLICT, "BOOKING_PAUSED", e.getMessage(), null);
             default:
                 return body(HttpStatus.BAD_REQUEST, "INVALID", e.getMessage(), e.field());
         }

@@ -89,7 +89,7 @@ class LatePaymentJobTest {
         outbox = new LocalOutbox(clock);
         notify = new NotifyRepository(support.f.clients, table);
         notifications = new NotificationService(notify, outbox, new NotificationService.Links("https://app.b.test", "https://family.b.test"), clock);
-        job = new LatePaymentJob(notify);
+        job = new LatePaymentJob(notify, new com.bladebook.core.data.BookingBlockRepository(support.f.clients, support.f.table));
         jobs = new ScheduledJobs(notify, notifications, change, outbox, 7);
         payments = new PaymentService(new PaymentRepository(support.f.clients, table), schedules, support.studentRepo, support.coaches, clock);
         finances = new FinancialService(payments, support.coaches, new FinancialRepository(support.f.clients, table), clock);
@@ -139,10 +139,10 @@ class LatePaymentJobTest {
         return new Seen(row.status(), row.paidAt(), row.paidVia(), LateFee.counted(row.fee()));
     }
 
-    /** Checked in, and the fee added by the run. */
+    /** Checked in, and the fee added by the run, which blocks the family from booking too: the block is on. */
     private void late() {
         checkIn("CHECKED_IN");
-        assertThat(runAt(RUN)).isEqualTo(new LatePaymentJob.Result(1, 1));
+        assertThat(runAt(RUN)).isEqualTo(new LatePaymentJob.Result(1, 1, 1, 0));
     }
 
     // ------------------------------------------------------------------ when it's added

@@ -20,7 +20,8 @@ export const CODE_WRITE_ATTRIBUTES: readonly string[] = lists.coachCode;
 export const INVITE_ATTRIBUTES: readonly string[] = lists.consumerInvite;
 
 /**
- * What `sched-late-payment` may name on a lesson: the fee it adds, the payment status its condition checks (which it never
- * changes) and the stamped `requestId`. No PutItem or DeleteItem (Batch 38).
+ * What `sched-late-payment` may name: on a lesson, the fee it adds and the payment status its condition checks (which it
+ * never changes) (Batch 38); on a skater's record, the booking block (Batch 39); and the stamped `requestId`. No PutItem or
+ * DeleteItem.
  */
 export const LATE_PAYMENT_ATTRIBUTES: readonly string[] = lists.latePayment;

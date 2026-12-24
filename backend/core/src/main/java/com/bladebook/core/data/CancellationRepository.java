@@ -188,6 +188,40 @@ public final class CancellationRepository {
         return write(clients.clientFor(ctx), items);
     }
 
+    /**
+     * One lesson a blocked family leaves because the coach chose Cancel (Prevent Booking.md, decisions 2, 40 and 45): its
+     * seats deleted as read, a line for each, and the lesson time changed as {@code leave} says, as {@link #cancelOwn} does
+     * for the family's own cancel. Another family's booked seat is never touched.
+     *
+     * @param mine    the family's booked seats in it: two when siblings share it, with {@code leave} then {@code RELEASE}
+     * @param invited with {@code WITHDRAW}, the unanswered invitation that ends with it; otherwise null
+     * @param pending with {@code IN_TIME}, the staying family's question; otherwise null
+     */
+    public boolean cancelForBalance(AccessContext ctx, List<Seat> mine, List<CancellationLine> lines, Sharing.Leave leave, Seat invited,
+                                    ShareRepository.PendingLeave pending, Instant now) {
+        Seat any = mine.get(0);
+        List<TransactWriteItem> items = new ArrayList<>();
+        mine.forEach(seat -> items.add(deleteSeat(seat, now, ":c", seat.clientId())));
+        if (leave == Sharing.Leave.IN_TIME || leave == Sharing.Leave.LATE) {
+            items.add(leaveShared(ctx.coachId(), any, pending, now));
+        } else {
+            if (invited != null) {
+                items.add(deleteSeat(invited, now, null, null));
+                items.add(put(ShareRepository.ended(invited, ShareRepository.Ended.WITHDRAWN, null, ctx.coachId(), now)));
+            }
+            items.add(lessonAfter(ctx.coachId(), any.lessonDate(), any.startTime(), mine.size() + (invited == null ? 0 : 1),
+                    AfterCancel.RELEASE, now));
+        }
+        lines.forEach(line -> items.add(put(CancellationItems.line(ctx.coachId(), line))));
+        return write(clients.clientFor(ctx), items);
+    }
+
+    /** As {@link #markWithdrawn(ClientContext, LinkedSkater, String, Instant)}, for the family {@link #cancelForBalance} cancelled. */
+    public void markWithdrawn(AccessContext ctx, String clientId, String inviteId, Instant now) {
+        BookingRepository.putMarker(clients.clientFor(ctx), table, ctx.coachId(),
+                BookingRepository.endedMarkerKey(clientId, inviteId, ShareRepository.Ended.WITHDRAWN), clientId, List.of(), now);
+    }
+
     /** Cancel rest of week: an open time that hasn't started becomes {@code HELD}, if it's still open and empty. */
     public boolean holdOpen(AccessContext ctx, LessonTime time, Instant now) {
         Map<String, AttributeValue> values = new HashMap<>();

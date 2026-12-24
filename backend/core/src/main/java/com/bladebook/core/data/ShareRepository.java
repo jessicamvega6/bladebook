@@ -96,18 +96,27 @@ public final class ShareRepository {
         return Optional.of(new CodeMatch(FamilyItems.readString(item, "studentId"), FamilyItems.readString(item, "studentName")));
     }
 
+    /** A skater with a coach: whether accepted, and whether their family is blocked from booking. */
+    public record Roster(StudentStatus status, boolean blocked) {
+
+        public boolean active() {
+            return status == StudentStatus.ACTIVE;
+        }
+    }
+
     /**
-     * The share-check's roster read: that coach's {@code STUDENT#<studentId>}, projecting only
-     * {@code studentStatus}. Empty when the coach has never had the skater.
+     * The share-check's roster read: that coach's {@code STUDENT#<studentId>}, projecting only {@code studentStatus} and
+     * {@code bookingBlockedAt}. Empty when the coach has never had the skater.
      */
-    public Optional<StudentStatus> rosterStatus(ClientContext ctx, LinkedCoach coach, String studentId) {
+    public Optional<Roster> roster(ClientContext ctx, LinkedCoach coach, String studentId) {
         if (!coach.active()) {
             return Optional.empty();
         }
         Map<String, AttributeValue> item = clients.clientFor(ctx, coach).getItem(GetItemRequest.builder().tableName(table)
                 .consistentRead(true).key(FamilyItems.studentKey(coach.coachId(), studentId))
-                .projectionExpression("studentStatus").build()).item();
-        return item == null || item.isEmpty() ? Optional.empty() : Optional.of(StudentStatus.parse(FamilyItems.readString(item, "studentStatus")));
+                .projectionExpression("studentStatus, " + BookingBlockRepository.BLOCKED_AT).build()).item();
+        return item == null || item.isEmpty() ? Optional.empty() : Optional.of(new Roster(
+                StudentStatus.parse(FamilyItems.readString(item, "studentStatus")), item.containsKey(BookingBlockRepository.BLOCKED_AT)));
     }
 
     // -------------------------------------------------------------- the invited family

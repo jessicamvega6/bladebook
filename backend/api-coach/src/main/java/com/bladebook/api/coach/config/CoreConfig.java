@@ -22,9 +22,14 @@ import com.bladebook.core.service.Mailer;
 import com.bladebook.core.service.LatePaymentJob;
 import com.bladebook.core.service.PaymentService;
 import com.bladebook.core.service.CoachCancelService;
+import com.bladebook.core.data.BookingBlockRepository;
+import com.bladebook.core.data.ShareRepository;
+import com.bladebook.core.service.BookingBlockService;
 import com.bladebook.core.service.CoachProfileService;
+import com.bladebook.core.service.InviteSyncService;
 import com.bladebook.core.service.ScheduleChangeService;
 import com.bladebook.core.service.ScheduleService;
+import com.bladebook.core.service.SeatEvents;
 import com.bladebook.core.service.StudentLinkService;
 import com.bladebook.core.service.StudentService;
 import com.bladebook.core.service.TempScheduleService;
@@ -127,19 +132,44 @@ public class CoreConfig {
         return new FinancialService(payments, coaches, new FinancialRepository(clients, table), clock);
     }
 
-    /** {@code sched-late-payment} (Batch 38): the nightly run that adds the late-payment fee. */
+    /** {@code sched-late-payment}: the nightly run that adds the late-payment fee and starts booking blocks. */
     @Bean
-    LatePaymentJob latePaymentJob(com.bladebook.core.data.NotifyRepository repo) {
-        return new LatePaymentJob(repo);
+    LatePaymentJob latePaymentJob(com.bladebook.core.data.NotifyRepository repo, BookingBlockRepository blocks) {
+        return new LatePaymentJob(repo, blocks);
     }
 
-    /** {@code sched-year-close} (Batch 26): saves last year's figures for every coach in the first days of January. */
+    @Bean
+    BookingBlockRepository bookingBlockRepository(TenantClients clients, @Value("${bladebook.table}") String table) {
+        return new BookingBlockRepository(clients, table);
+    }
+
+    /** The coach's keep-or-cancel answer about a blocked family's lessons. */
+    @Bean
+    BookingBlockService bookingBlockService(BookingBlockRepository blocks, ScheduleRepository schedules, TenantClients clients,
+                                            @Value("${bladebook.table}") String table, CoachRepository coaches, Clock clock, SeatEvents events) {
+        return new BookingBlockService(blocks, schedules, new CancellationRepository(clients, table), coaches, clock, events);
+    }
+
+    /** <b>Local profile: a listed shortcut</b>, as in api-client: on AWS the table's stream tells {@code consumer-invite}. */
+    @Bean
+    @Profile("local")
+    SeatEvents localSeatEvents(TenantClients clients, @Value("${bladebook.table}") String table) {
+        return new InviteSyncService(new ShareRepository(clients, table));
+    }
+
+    @Bean
+    @Profile("!local")
+    SeatEvents seatEvents() {
+        return SeatEvents.NONE;
+    }
+
+    /** {@code sched-year-close} saves last year's figures for every coach in the first days of January. */
     @Bean
     ClosedYearJob closedYearJob(com.bladebook.core.data.NotifyRepository repo, FinancialService finances) {
         return new ClosedYearJob(repo, finances);
     }
 
-    /** Attendance: the rinkside page and the Lessons page (Batch 7). */
+    /** Attendance: the rinkside page and the Lessons page. */
     @Bean
     AttendanceService attendanceService(TenantClients clients, @Value("${bladebook.table}") String table, ScheduleRepository schedules,
                                         StudentRepository students, CoachRepository coaches, Clock clock) {
@@ -147,19 +177,19 @@ public class CoreConfig {
                 new CancellationRepository(clients, table), clock);
     }
 
-    /** The rinkside Week tab (Batch 23). */
+    /** The rinkside Week tab. */
     @Bean
     RinksideWeekService rinksideWeekService(ScheduleRepository schedules, CoachRepository coaches, StudentRepository students, Clock clock) {
         return new RinksideWeekService(schedules, coaches, students, clock);
     }
 
-    /** Time off and special schedules (Batch 6). */
+    /** Time off and special schedules. */
     @Bean
     TempScheduleService tempScheduleService(ScheduleRepository schedules, CoachRepository coaches, ScheduleChangeService change, Clock clock) {
         return new TempScheduleService(schedules, coaches, change, clock);
     }
 
-    /** Cancelling from the calendar (Batch 5). */
+    /** Cancelling from the calendar. */
     @Bean
     CoachCancelService coachCancelService(ScheduleRepository schedules, TenantClients clients, @Value("${bladebook.table}") String table,
                                           ScheduleChangeService change, CoachRepository coaches, Clock clock) {

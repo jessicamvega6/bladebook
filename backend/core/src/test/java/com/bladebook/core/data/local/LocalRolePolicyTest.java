@@ -188,6 +188,16 @@ class LocalRolePolicyTest {
     }
 
     @Test
+    void theLatePaymentRunBlocksAFamilyButNeverApprovesASkater() {
+        Map<String, AttributeValue> student = Map.of("PK", text("COACH#c1"), "SK", text("STUDENT#s1"));
+        LocalRolePolicy.asLatePayment(() -> policy.updateItem(UpdateItemRequest.builder().tableName("t").key(student)
+                .updateExpression("SET bookingBlockedAt = :at, bookingBlockedDays = :d REMOVE bookingBlockAnswer").build()));
+        assertThat(db.calls).hasSize(1);
+        assertDenied(() -> LocalRolePolicy.asLatePayment(() -> policy.updateItem(UpdateItemRequest.builder().tableName("t")
+                .key(student).updateExpression("SET studentStatus = :a").build())), "sched-late-payment", "[studentStatus]");
+    }
+
+    @Test
     void consumerInviteNeverPutsDeletesOrWritesOutsideACoach() {
         assertDenied(() -> LocalRolePolicy.asConsumerInvite(() -> policy.putItem(PutItemRequest.builder().tableName("t")
                 .item(SEAT_KEY).build())), "consumer-invite", "PutItem");

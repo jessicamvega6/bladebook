@@ -23,12 +23,15 @@ public record ChangeBatch(String batchId, Instant createdAt, Source batchSource,
     /** {@code notes.kind} on the staying family's "Cancel, no charge" batch. */
     public static final String STAYING_CANCEL = "STAYING_CANCEL";
 
-    /** {@code batchSource}: what made the batch. Batch 5 writes {@code LESSON}, {@code DAY} and {@code WEEK}. */
-    public enum Source { DEFAULT, DATE_OVERRIDE, LESSON, DAY, WEEK, RECURRENCE, RECONCILE }
+    /**
+     * {@code batchSource}: what made the batch. Batch 5 writes {@code LESSON}, {@code DAY} and {@code WEEK}; {@code
+     * UNPAID_BALANCE} is the coach's Cancel for a family blocked from booking (Batch 39).
+     */
+    public enum Source { DEFAULT, DATE_OVERRIDE, LESSON, DAY, WEEK, RECURRENCE, RECONCILE, UNPAID_BALANCE }
 
     /** {@code cancelledBy}. */
     /** {@code NO_ANSWER}: the sweep's cancel of an unanswered shared lesson; no longer written (owner, 2026-11-23), kept so older records read. */
-    public enum By { CLIENT, COACH, SCHEDULE_CHANGE, NO_ANSWER }
+    public enum By { CLIENT, COACH, SCHEDULE_CHANGE, NO_ANSWER, UNPAID_BALANCE }
 
     /** {@code executionStatus}, on the header and each line. */
     public enum Execution { PLANNED, EXECUTED, SKIPPED }

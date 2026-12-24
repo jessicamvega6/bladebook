@@ -4,6 +4,7 @@ import com.bladebook.api.client.LocalDynamo;
 import com.bladebook.api.client.security.TestTokenStub;
 import com.bladebook.core.auth.SessionCheck;
 import com.bladebook.core.data.AccessContext;
+import com.bladebook.core.data.BookingBlockRepository;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.ScheduleRepository;
 import com.bladebook.core.data.StudentRepository;
@@ -173,6 +174,31 @@ class ShareApiTest {
         assertThat(mine.get("share").get("joined").asBoolean()).isTrue();
         JsonNode theirs = call("GET", "/api/client/bookings", park, null).body().get("upcoming").get(0);
         assertThat(theirs.get("share").get("partnerStatus").asString()).isEqualTo("BOOKED");
+    }
+
+    /** Batch 39: a family blocked for an unpaid balance is refused with a code of its own; the other family learns nothing. */
+    @Test
+    void aBlockedFamilyCantBookAndTheOtherFamilyIsntToldWhy() throws Exception {
+        String mia = skater(chen).get("studentId").asString();
+        String miaCode = skater(chen).get("shareCode").asString();
+        BookingBlockRepository.Coach blocks = new BookingBlockRepository(clients, table).of(dana);
+        BookingBlockRepository.Family family = blocks.families().values().stream()
+                .filter(candidate -> candidate.members().get(0).studentId().equals(mia)).findFirst().orElseThrow();
+        assertThat(blocks.start(family, java.time.Instant.now(), 1, null)).isTrue();
+        new StudentLinkService(new SyncRepository(clients, table)).blockChanged(dana.coachId(), mia);
+
+        Res refused = call("POST", "/api/client/bookings", chen, "{\"coachId\":\"" + dana.coachId() + "\",\"studentId\":\"" + mia
+                + "\",\"idempotencyKey\":\"" + UUID.randomUUID() + "\",\"picks\":[{\"date\":\"" + day + "\",\"startTime\":\"10:00\"}]}");
+        assertThat(refused.status()).isEqualTo(409);
+        assertThat(refused.body().get("error").asString()).isEqualTo("BOOKING_PAUSED");
+        assertThat(refused.body().get("message").asString()).isEqualTo("Booking with Dana is paused until your balance is paid. "
+            + "Already paid? You can book again once Dana confirms it.");
+
+        Res check = call("POST", "/api/client/share-check", park,
+                "{\"shareCode\":\"" + miaCode + "\",\"coachId\":\"" + dana.coachId() + "\"}");
+        assertThat(check.body().get("onCoachRoster").asBoolean()).isTrue();
+        assertThat(check.body().get("bookable").asBoolean()).isFalse();
+        assertThat(check.raw()).doesNotContainIgnoringCase("block").doesNotContainIgnoringCase("balance").doesNotContain(mia);
     }
 
     @Test

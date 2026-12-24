@@ -8,7 +8,7 @@ import java.util.OptionalInt;
 /**
  * The coach's two late-payment settings (ADR-MASTER section 4; FeatureDecriptions/Late-Payment Fee.md and Prevent
  * Booking.md): the late-payment fee and the booking block. A setting that's off holds nothing. With both on, their days
- * are the same. The block's are saved here; Batch 39 acts on them.
+ * are the same.
  *
  * @param feeSince       when the fee was last switched on: only a lesson that ends after it can get the fee (decision 44)
  * @param acknowledgedAt when the coach acknowledged what cancelling a shared lesson costs them (Prevent Booking.md, decision 47)
@@ -76,6 +76,14 @@ public record LatePaymentSettings(Integer feeMinor, Integer feeDays, Instant fee
 
     public boolean blockOn() {
         return blockDays != null;
+    }
+
+    /**
+     * Whether a line still owed at {@code now} blocks its family from booking: the block is on and its days have passed.
+     * Unlike the fee, it doesn't matter whether the block was on when the lesson ended.
+     */
+    public boolean blockDue(Instant endsAt, ZoneId coachZone, Instant now) {
+        return blockOn() && !lateAt(endsAt, coachZone, blockDays).isAfter(now);
     }
 
     /** When a lesson that ended at {@code endsAt} is late: {@code days} calendar days on, at the same time by the coach's clock. */

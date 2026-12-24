@@ -210,25 +210,27 @@ public final class NotifyRepository {
     }
 
     /** One line on the unpaid index, for the 2am run: exactly one of {@code seat} and {@code line} (a late cancellation) is set. */
-    public record UnpaidLine(String coachId, String key, Seat seat, CancellationLine line) {
+    public record UnpaidLine(String coachId, String key, Seat seat, CancellationLine line, boolean hasFee) {
+
+        public String clientId() {
+            return seat != null ? seat.clientId() : line.clientId();
+        }
     }
 
-    /** GSI3, scanned: every owed line with no late-payment fee yet, across coaches: attended lessons, no-shows, late cancellations. */
-    public List<UnpaidLine> withoutLateFee() {
+    /** GSI3, scanned: every owed line, across coaches: attended lessons, no-shows, late cancellations. */
+    public List<UnpaidLine> owedLines() {
         List<UnpaidLine> out = new ArrayList<>();
         scan(null, Map.of(), LocalTable.GSI3, false, item -> {
-            if (item.containsKey(LateFeeItems.MINOR)) {
-                return;
-            }
+            boolean hasFee = item.containsKey(LateFeeItems.MINOR);
             String coachId = item.get("PK").s().substring("COACH#".length());
             String sk = item.get("SK").s();
             if (sk.startsWith(CancellationItems.LINE)) {
-                out.add(new UnpaidLine(coachId, sk, null, CancellationItems.lineFrom(item)));
+                out.add(new UnpaidLine(coachId, sk, null, CancellationItems.lineFrom(item), hasFee));
                 return;
             }
             Seat seat = SeatItems.seat(item);
             if (seat.seatStatus() == Seat.Status.CHECKED_IN || seat.seatStatus() == Seat.Status.NO_SHOW) {
-                out.add(new UnpaidLine(coachId, sk, seat, null));
+                out.add(new UnpaidLine(coachId, sk, seat, null, hasFee));
             }
         });
         return out;
