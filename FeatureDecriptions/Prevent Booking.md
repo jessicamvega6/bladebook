@@ -1,5 +1,5 @@
 Prevent Booking
-(Decided by the owner, 2026-12-14. Each decision below is in its final form; replaced ones are removed, so some numbers are skipped.)
+(Decided by the owner, 2026-12-14; decisions 47–49, 2026-12-24. Each decision below is in its final form; replaced ones are removed, so some numbers are skipped.)
 
 What the owner asked for, 2026-12-14:
   A way to prevent booking.
@@ -117,8 +117,7 @@ Decided by the owner, 2026-12-14:
         "The Rossi family has a balance more than 1 day overdue, so they can't book new lessons with you until
         it's paid.
         They still have these lessons booked:
-        - Thu, Dec 17, 5:00 PM — Mia R. (weekly)
-        - Thu, Dec 24, 5:00 PM — Mia R. (weekly)
+        - Thu, Dec 17, 5:00 PM — Mia R. (weekly until Dec 24)
         Do you want to keep these lessons or cancel them? If you don't choose, they stay booked."
         Button: "Choose on Payments". No amount shown.
       Payments banner (decision 9):
@@ -155,6 +154,15 @@ Decided by the owner, 2026-12-14:
       decision 8); the other family keeps their place.
   46. When attendance recorded late blocks a family at once (decision 27), the Payments banner shows at once and
       the coach's keep-or-cancel email goes at the next 2am run.
+  47. A blocked family with no upcoming lessons with the coach: the coach is shown and sent nothing, no banner and no
+      email, since there is nothing to keep or cancel (owner, 2026-12-24).
+  48. Once a blocked family has reported their overdue lessons paid (Family Pay Buttons.md), their message reads
+      "Waiting for Dana to confirm your payment." in place of decision 21's, still with Go to Payments. The block
+      itself stays until the coach confirms (decision 6). While any overdue lesson isn't reported, decision 21's
+      message stays (owner, 2026-12-24).
+  49. The coach's keep-or-cancel email has one line per weekly series, not one per date: its next date, and the date
+      it runs until. Lessons that don't repeat have a line each (owner, 2026-12-24). The family's cancellation email
+      still lists every cancelled lesson (decision 29).
 
 Who or what is stopped from booking:
   Every skater in the family, with the coach they owe (decision 4).
@@ -167,8 +175,8 @@ What it stops, and what it leaves alone (new bookings, existing bookings, recurr
   (decision 2).
 
 What the family sees:
-  "Booking with Dana is paused until your balance is paid." with a Go to Payments button (decisions 10, 21). A
-  shared booking inviting a blocked skater gets a general message (decision 34).
+  "Booking with Dana is paused until your balance is paid." with a Go to Payments button (decisions 10, 21), or
+  "Waiting for Dana to confirm your payment." once they've reported it paid (decision 48). A shared booking inviting a blocked skater gets a general message (decision 34).
 
 What the coach sees, and how it's lifted:
   An email and a Payments banner asking keep or cancel (decisions 9, 42); Cancel is decision 40. Lifted when the

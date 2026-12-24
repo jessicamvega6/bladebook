@@ -79,11 +79,11 @@ Lessons cancelled for an unpaid balance — to the family, when their coach choo
   "Go to Payments". No amount owed.
 Booking paused: keep or cancel — to the coach, when a family becomes blocked from booking with them (Prevent
   Booking.md decisions 9, 38; MVP). To their business email, else their login email. Its button opens Payments,
-  where the choice is made.
+  where the choice is made. Not sent when the family has no upcoming lessons (decision 47).
   *Wording (owner, 2026-12-14; Prevent Booking.md decision 42):* subject "<family> family: booking paused for an
   unpaid balance"; body "The <family> family has a balance more than <days> overdue, so they can't book new
-  lessons with you until it's paid.", "They still have these lessons booked:", the list (date, time, skater,
-  "(weekly)" etc. for a series), then "Do you want to keep these lessons or cancel them? If you don't choose,
+  lessons with you until it's paid.", "They still have these lessons booked:", the list (one line per
+  lesson, or per weekly series: its next date, time, skater, "(weekly until Dec 24)"), then "Do you want to keep these lessons or cancel them? If you don't choose,
   they stay booked."; button "Choose on Payments". No amount owed.
 Daily report — to the coach, every evening at 9 PM. *Phase 2 (owner, 2026-11-11)*: not sent in MVP. The wording below
   stands for when it ships. Until then, an unrecorded lesson shows as *Not recorded* on Payments and the lesson
