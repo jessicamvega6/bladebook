@@ -4,7 +4,7 @@
 
 ## Log
 
-- **Ruled by the owner before building, 2026-12-24** (`FeatureDecriptions/Prevent Booking.md`, decisions 48, 51 and 52):
+- **Ruled by the owner before building, 2026-12-24** (`FeatureDecriptions/Prevent Booking.md`, decisions 4, 48 and 49):
   1. **A blocked family with no upcoming lessons** is blocked, but the coach is sent nothing and asked nothing.
   2. **A blocked family can't accept an invitation** made before the block; they can still decline.
   3. **A skater approved while the family is blocked** gets the block and the coach's earlier answer.
@@ -27,8 +27,8 @@
   - `client-tenant` has a Deny on writing `bookingBlockedAt`. The design promised this, but nothing enforced it.
 - **Checked by:** the full core, API, consumer, website and infra test suites. Nothing has run on dev.
 - **Designed 2026-12-24** (approved by the owner; `design/harbor/README.md`), with two more rulings: a family that has
-  reported paying sees "Waiting for Dana to confirm your payment." (decision 49), and the coach's email has one line per
-  weekly series (decision 50). Neither is built yet.
+  reported paying sees "Waiting for Dana to confirm your payment." (decision 50), and the coach's email has one line per
+  weekly series (decision 51). Neither is built yet.
 - **Left for the second part:** the booking page's pause, the Payments banner and *Cancel*'s confirm,
   the lift and *Undo* messages, and the two emails (root `README.md`, G-52). **Don't let coaches use *Cancel* before the
   family's email is built**: until then the family isn't told.

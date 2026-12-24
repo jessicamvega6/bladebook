@@ -1,7 +1,7 @@
 # Spec: Prevent booking — pausing booking for an overdue balance (MVP)
 
 **Status:** Draft — 2026-12-14
-**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–52, all owner),
+**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–51, all owner),
 `FeatureDecriptions/Late-Payment Fee.md` (decisions 19, 21, 22, 24, 25), `FeatureDecriptions/Family Pay
 Buttons.md` (reported as paid; the Payments page)
 **Depends on:** Minimum Viable Product (MVP) coach sign-up and profile; booking and recurring series; attendance
@@ -155,7 +155,7 @@ confirming payment lifts the block.
 - **When** Dana approves Leah
 - **Then** Leah is blocked from booking with Dana straight away
 - **And** Dana isn't asked keep-or-cancel again
-*(source: Prevent Booking.md d4, d52)*
+*(source: Prevent Booking.md d4)*
 
 ## 3. What the blocked family sees
 
@@ -174,7 +174,7 @@ confirming payment lifts the block.
   message in 3.1
 - **And** no booking is made: they're still blocked until Dana confirms
 - **And** if another overdue lesson hasn't been reported, they see the message in 3.1 instead
-*(source: Prevent Booking.md d6, d49)*
+*(source: Prevent Booking.md d6, d50)*
 
 **3.2 The button opens what they owe**
 - **Given** the Rossi family sees the paused-booking message
@@ -223,7 +223,7 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
   Mia R. (weekly until Dec 24)"* as one line for the series, whose last lesson is Thursday 2026-12-24, ends *"Do you want to keep these lessons or cancel them? If you don't choose, they stay
   booked."*, and its button *"Choose on Payments"* opens Payments
 - **And** it doesn't show the amount owed
-*(source: Prevent Booking.md d2, d9, d38, d42, d50)*
+*(source: Prevent Booking.md d2, d9, d38, d42, d51)*
 
 **4.1a A family with no upcoming lessons: nothing to ask**
 - **Given** the Rossi family has no upcoming lessons with Dana
@@ -421,7 +421,7 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **Then** Mia's place isn't booked, and the invitation stays unanswered
 - **And** they see: *"Booking with Dana is paused until your balance is paid."* with a *Go to Payments* button
 - **And** they can still decline it
-*(source: Prevent Booking.md d51)*
+*(source: Prevent Booking.md d49)*
 
 ## 7. Rules that must always hold
 - **A block is per family and per coach.** It covers every skater in the family, with the coach owed, and no

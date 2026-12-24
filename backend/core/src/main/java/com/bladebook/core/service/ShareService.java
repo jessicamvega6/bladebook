@@ -278,7 +278,7 @@ public final class ShareService {
         return new Answered(skater.studentName(), skater.coachFirstName(), done, skipped);
     }
 
-    /** Accepting takes on a new lesson, so a blocked family can't (Prevent Booking.md, decision 51); it can still decline. */
+    /** Accepting takes on a new lesson, so a blocked family can't (Prevent Booking.md, decision 49); it can still decline. */
     private void requireNotPaused(ClientContext ctx, LinkedSkater skater) {
         if (shares.roster(ctx, skater.coach(), skater.studentId()).filter(ShareRepository.Roster::blocked).isPresent()) {
             throw DomainException.bookingPaused(skater.coachFirstName());

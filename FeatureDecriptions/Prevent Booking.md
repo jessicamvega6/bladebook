@@ -18,7 +18,8 @@ Decisions:
      series) are kept or cancelled.
   3. The limit: any line owed to the coach still unpaid the coach's blocking days after the lesson ends blocks
      booking (decisions 15, 22).
-  4. The whole family is blocked, with that coach only. Their booking with other coaches is unaffected.
+  4. The whole family is blocked, with that coach only. Their booking with other coaches is unaffected. A skater the coach approves while their family is blocked with that coach is blocked from the approval, with the
+      coach's earlier keep-or-cancel answer, so there's no gap until the next run and the coach isn't asked again.
   5. The coach has an on/off switch for it, on by default, asked at sign-up whether or not the late-payment fee
      is on, and changeable on the profile (decision 22). Turning it on needs the coach's acknowledgement
      (decision 47).
@@ -78,6 +79,7 @@ Decisions:
       - Its button goes to the family website's Payments page, not to booking, since the family can't book
         while blocked.
       - The coach is sent nothing; they made the choice on screen.
+      
   Answers to the spec's open questions (docs/specs/mvp/prevent-booking.md):
   30. The block lifts when the family's overdue balance with the coach is $0: every overdue line decision 7 counts
       is paid or waived (decision 37). A waived line isn't owed, so waiving counts toward it. Only the coach's
@@ -174,30 +176,22 @@ Decisions:
         pays that skater's share of it."
       Until it's ticked: "Tick the box to turn on booking pauses, or turn them off."
       The server refuses to turn blocking on without it and records when it was given (ADR-MASTER §4).
-  48. A blocked family with no upcoming lessons with the coach: the coach is shown and sent nothing, no banner and no
-      email, since there is nothing to keep or cancel. The family is still blocked.
-  49. Once a blocked family has reported their overdue lessons paid (Family Pay Buttons.md), their message reads
+  48. A blocked family with no upcoming lessons with the coach: there's nothing to keep or cancel, so the coach is sent
+      no booking-paused email and Payments shows no banner. The family is still blocked.
+      
+  49. A blocked family can't accept an invitation to a shared lesson with that coach, even one sent before the block:
+      accepting takes on a new lesson. They see decision 21's message with its Go to Payments button, and can still
+      decline.
+      
+  50. Once a blocked family has reported their overdue lessons paid (Family Pay Buttons.md), their message reads
       "Waiting for Dana to confirm your payment." in place of decision 21's, still with Go to Payments. The block
       itself stays until the coach confirms (decision 6). While any overdue lesson isn't reported, decision 21's
       message stays.
-  50. The coach's booking-paused email has one line per weekly series, not one per date: its next date, and the date
+      
+  51. The coach's booking-paused email has one line per weekly series, not one per date: its next date, and the date
       it runs until. Lessons that don't repeat have a line each. The family's cancellation email still lists every
       cancelled lesson (decision 29).
-  51. A blocked family can't accept an invitation to a shared lesson with that coach, even one sent before the block:
-      accepting takes on a new lesson. They see decision 21's message with its Go to Payments button, and can still
-      decline.
-  52. A skater the coach approves while their family is blocked with that coach is blocked from the approval, with the
-      coach's earlier keep-or-cancel answer, so there's no gap until the next run and the coach isn't asked again.
 
-Who or what is stopped from booking:
-  Every skater in the family, with the coach they owe (decision 4).
-
-What turns it on:
-  A line owed to that coach still unpaid the coach's blocking days after the lesson ends (decisions 3, 22).
-
-What it stops, and what it leaves alone (new bookings, existing bookings, recurring series):
-  New bookings with that coach are stopped. Upcoming lessons and series are kept or cancelled as the coach chooses
-  (decision 2).
 
 What the family sees:
   "Booking with Dana is paused until your balance is paid." with a Go to Payments button (decisions 10, 21), or
@@ -205,12 +199,7 @@ What the family sees:
   shared booking inviting a blocked skater gets a general message (decision 34).
 
 What the coach sees, and how it's lifted:
-  An email and a Payments banner asking keep or cancel (decisions 9, 42); Cancel is decision 40. Lifted when the
+  An email and a Payments banner asking keep or cancel; Cancel is decision 40. Lifted when the
   coach's marking, paid or waived, brings the overdue balance to $0 (decisions 6, 30, 37); Undo brings it back
   with the earlier answer (decisions 39, 41).
 
-Phase:
-  MVP (decision 8).
-
-Open:
-  (none)
