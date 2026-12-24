@@ -11,7 +11,7 @@ numbered as the spec's examples are.
 | 3 | A guardian signs up with the first coach's code and adds a child |
 | 4 | An adult skater signs up with the same code |
 | 5 | The coach approves both; each books a lesson and gets the confirmation email |
-| 6 | The coach moves the block to another day; both lessons are cancelled and each family is emailed once |
+| 6 | The coach moves the lesson block to another day; both lessons are cancelled and each family is emailed once |
 
 The flows are **one chain** (owner, 2026-12-24): each builds on the last, so a step that fails stops the run. Every
 run signs up four new accounts, with the run's id in their addresses, and leaves dev's seeded coaches alone.
