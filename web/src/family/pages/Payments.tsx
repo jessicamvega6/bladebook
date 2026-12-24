@@ -160,7 +160,7 @@ export function Payments({ api, route, onError }: { api: FamilyApi; route: strin
   return (
     <>
       <div className="phead"><div className="phead__text"><h1 className="h1">Payments</h1>
-        <p className="lede">What you owe each coach. You pay them directly; BladeBook only keeps track.</p></div></div>
+        <p className="lede">What you owe each coach. You pay them directly.</p></div></div>
       {flash && <Banner tone="success">{flash}</Banner>}
       {failed && <Banner tone="danger">{failed}</Banner>}
       {emailed && (
