@@ -108,7 +108,7 @@ export function Payments({ api, feeDays, onError }: {
 
   const head = (
     <div className="phead">
-      <div className="phead__text"><h1 className="h1">Payments</h1><p className="lede">Track who has paid. BladeBook doesn’t take payments; you mark them here.</p></div>
+      <div className="phead__text"><h1 className="h1">Payments</h1></div>
       <div className="phead__actions">
         <a className="btn btn--secondary" href="#/finances"><Icon name="trend" /><span>Financial summary</span></a>
         <span className="mp-phase"><button type="button" className="btn btn--secondary" disabled><Icon name="mail" /><span>Send reminders</span></button><Badge tone="neutral">Phase 2</Badge></span>
