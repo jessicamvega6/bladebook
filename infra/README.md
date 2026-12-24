@@ -95,7 +95,7 @@ npx cdk destroy bladebook-dev-app --profile bladebook-dev
     app stack's `SupportMailbox` output, the Reply-To of the support emails `support-ticket.sh` sends) and `SUPPORT_ADMIN_PERMISSION_SET`
     (Batch 28c: the owner's IAM Identity Center permission set, which may take on `support-admin`; without it no
     role is made); `production` will have `PAGE_PHONE` and `PAGE_EMAIL`;
-  - `main`'s ruleset `protect-main`: pull requests only, the `backend`, `web`, `infra` and `e2e` checks, no force
+  - `main`'s ruleset `protect-main`: pull requests only, the `backend`, `web` and `infra` checks, no force
     pushes, and no bypass, the owner included;
   - workflow tokens read-only by default; every action pinned to a full commit hash.
 

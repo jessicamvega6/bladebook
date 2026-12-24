@@ -69,8 +69,8 @@ npm run typecheck
 npm test            # how it reads an email, the dev-only check, the run's dates and addresses
 ```
 
-These run on every pull request (the `e2e` job in `.github/workflows/ci.yml`), and `main`'s ruleset requires them. They don't open a browser or reach
-AWS.
+The workflow runs these first, before it opens a browser. Nothing of the flows runs on a pull request (owner,
+2026-12-24); run them yourself when you change `e2e/`. They don't open a browser or reach AWS.
 
 ## Not built yet
 
