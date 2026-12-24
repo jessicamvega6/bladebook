@@ -51,7 +51,7 @@ public final class StudentRepository {
     /**
      * {@code PENDING} to {@code ACTIVE}. Approving an approved skater again changes nothing. While the skater's family is
      * blocked from booking, the skater gets the family's block and the coach's answer with the approval (Prevent
-     * Booking.md, decision 50), checked against the block in the same transaction in case it's lifted meanwhile.
+     * Booking.md, decision 52), checked against the block in the same transaction in case it's lifted meanwhile.
      *
      * @throws DomainException CONFLICT when the coach has no such skater (declined, or never theirs)
      */

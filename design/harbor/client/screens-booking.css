@@ -7,17 +7,17 @@
 .bb .bk-calnote { font-size: 11px; color: var(--text-3); }
 .bb .bk-split { grid-template-columns: minmax(0, 1fr) minmax(0, 280px); }
 .bb .bk-scroll { overflow-x: auto; position: relative; }
-.bb .bk-calgrid { display: grid; grid-template-columns: 112px minmax(560px, 1fr); gap: 10px; align-items: start; }
-.bb .bk-weeks { display: flex; flex-direction: column; gap: 8px; }
-.bb .bk-weeks__h { font-size: 12px; font-weight: var(--w-bold); color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; padding: 4px 0 8px 2px; }
-.bb .bk-week { height: 78px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 8px 10px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface-2); font: inherit; color: var(--text); text-align: left; cursor: pointer; }
-.bb .bk-week b { font-size: 13px; }
-.bb .bk-week span { font-size: 11.5px; color: var(--text-3); }
-.bb button.bk-week:hover { border-color: var(--primary); }
-.bb .bk-week--off { cursor: default; background: transparent; border-style: dashed; color: var(--text-3); }
+.bb .bk-scroll > * { min-width: 560px; }
+.bb .cal__cell .cal__meta { white-space: nowrap; }
 .bb .bk-months { display: flex; flex-direction: column; gap: 8px; }
 .bb .bk-month { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); font: inherit; color: var(--text); cursor: pointer; text-align: left; }
 .bb .bk-month span { font-size: 12.5px; color: var(--text-3); }
+.bb .bk-months__note { margin: 12px 0 0; }
+.bb .bk-rule { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.bb .bk-rule:first-child { border-top: 0; padding-top: 0; }
+.bb .bk-rule:last-child { padding-bottom: 0; }
+.bb .bk-rule__icon { flex: none; color: var(--primary); margin-top: 1px; }
+.bb .bk-rule p { margin: 2px 0 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
 .bb .bk-month.is-on { border-color: var(--primary); background: var(--primary-tint); box-shadow: 0 0 0 1px var(--primary); }
 .bb .bk-strip { overflow-x: auto; padding-top: 8px; }
 .bb .bk-strip .dchip { font: inherit; color: inherit; cursor: pointer; min-width: 64px; }

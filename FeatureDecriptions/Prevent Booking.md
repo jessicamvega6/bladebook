@@ -118,8 +118,7 @@ Decisions:
         "The Rossi family has a balance more than 1 day overdue, so they can't book new lessons with you until
         it's paid.
         They still have these lessons booked:
-        - Thu, Dec 17, 5:00 PM — Mia R. (weekly)
-        - Thu, Dec 24, 5:00 PM — Mia R. (weekly)
+        - Thu, Dec 17, 5:00 PM — Mia R. (weekly until Dec 24)
         Do you want to keep these lessons or cancel them? If you don't choose, they stay booked."
         Only when a lesson is shared, before the question:
         "1 of these lessons is shared with another skater. Cancelling changes that lesson for the other family,
@@ -175,12 +174,19 @@ Decisions:
         pays that skater's share of it."
       Until it's ticked: "Tick the box to turn on booking pauses, or turn them off."
       The server refuses to turn blocking on without it and records when it was given (ADR-MASTER §4).
-  48. A blocked family with no upcoming lessons with the coach: there's nothing to keep or cancel, so the coach is sent
-      no booking-paused email and Payments shows no banner. The family is still blocked.
-  49. A blocked family can't accept an invitation to a shared lesson with that coach, even one sent before the block:
+  48. A blocked family with no upcoming lessons with the coach: the coach is shown and sent nothing, no banner and no
+      email, since there is nothing to keep or cancel. The family is still blocked.
+  49. Once a blocked family has reported their overdue lessons paid (Family Pay Buttons.md), their message reads
+      "Waiting for Dana to confirm your payment." in place of decision 21's, still with Go to Payments. The block
+      itself stays until the coach confirms (decision 6). While any overdue lesson isn't reported, decision 21's
+      message stays.
+  50. The coach's booking-paused email has one line per weekly series, not one per date: its next date, and the date
+      it runs until. Lessons that don't repeat have a line each. The family's cancellation email still lists every
+      cancelled lesson (decision 29).
+  51. A blocked family can't accept an invitation to a shared lesson with that coach, even one sent before the block:
       accepting takes on a new lesson. They see decision 21's message with its Go to Payments button, and can still
       decline.
-  50. A skater the coach approves while their family is blocked with that coach is blocked from the approval, with the
+  52. A skater the coach approves while their family is blocked with that coach is blocked from the approval, with the
       coach's earlier keep-or-cancel answer, so there's no gap until the next run and the coach isn't asked again.
 
 Who or what is stopped from booking:
@@ -194,7 +200,8 @@ What it stops, and what it leaves alone (new bookings, existing bookings, recurr
   (decision 2).
 
 What the family sees:
-  "Booking with Dana is paused until your balance is paid." with a Go to Payments button (decisions 10, 21). A
+  "Booking with Dana is paused until your balance is paid." with a Go to Payments button (decisions 10, 21), or
+  "Waiting for Dana to confirm your payment." once they've reported it paid (decision 49). A
   shared booking inviting a blocked skater gets a general message (decision 34).
 
 What the coach sees, and how it's lifted:

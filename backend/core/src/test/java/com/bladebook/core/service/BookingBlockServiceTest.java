@@ -386,7 +386,7 @@ class BookingBlockServiceTest {
     }
 
     @Test
-    void withNoUpcomingLessonsTheCoachIsntAsked() { // 4.8
+    void withNoUpcomingLessonsTheCoachIsntAsked() { // 4.1a
         blocked();
         assertThat(isBlocked(rossi)).isTrue();
         assertThat(blocks.waiting(dana)).isEmpty();

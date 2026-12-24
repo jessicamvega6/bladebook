@@ -1,0 +1,5 @@
+/* Batch 39: booking paused for an unpaid balance (screens-payments-paused.js). */
+.bb .bp-banners { display: flex; flex-direction: column; gap: 10px; }
+.bb .bp-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* Every coach pop-up on a phone: the family website's rule (screens-booking.css). Without it a pop-up runs edge to edge. */
+@media (max-width: 760px) { .bb .dialog { width: calc(100% - 24px); max-width: 440px; top: 80px; padding: 20px; } }
