@@ -96,5 +96,5 @@ On decline an email goes out to the client, saying something like the coach does
 
 
 
-Email template list page is a page where the coach can see a preview of what the emails look like and elect to send or not send each one. Phase 2
+Email template list page is a page where the coach can see a preview of what the emails look like and whether each is switched on. Phase 2. The switches themselves are on the coach's Profile, "Emails you get" (C_Coach Profile.md).
 *Design:* cancellation, schedule-change and sign-up-declined emails can't be switched off. See C_Coach Email Templates.md.

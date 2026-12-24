@@ -232,8 +232,7 @@ Messages.md`, "Texts to families"; ADR-MASTER §13, "Routing by actor")*
     `smsOptIn` stays false. Explain it in the UI? Open-Pending §7.
 11. **A family with texts on whose email bounces** gets only pointers to an email they can't read.
     Open-Pending §7.
-12. **Email switches and texts.** On the Phase 2 email templates page the coach can switch off the
-    day-of and payment reminder emails (`FeatureDecriptions/C_Coach Email Templates.md`). Does that
-    also stop the matching text?
+12. **Email switches and texts.** A family can switch off its day-of reminder email on its profile
+    (`FeatureDecriptions/ClientProfileView`, "Emails you get"). Does that also stop the matching text?
 13. **Separate topic for alert texts**: client texts and the owner's alert texts on their own topics
     and configuration sets. Open-Pending §10 (deferred to Phase 2).

@@ -11,7 +11,8 @@ Cancellation from client to coach — only inside the notice period. One email p
   Text form (Phase 2 for texts to families): one 160-character message, pointing at the email.
   Coach's text when a family cancels late (MVP, opt-in): one message, no free text, a
     pointer to the email. Because it goes to the coach rather than from them, it opens "BladeBook:" rather than the
-    coach's own name — "BladeBook: Mia R. cancelled Tue 14 Oct 4:00pm. See email." The student's name is shortened to
+    coach's own name — "BladeBook: Mia R. cancelled Tue 14 Oct 4:00pm. See email." (ending "See Payments." when
+    the coach has switched the late-cancellation email off). The student's name is shortened to
     fit like any other variable field. (Opt-in rules: cancelation.md, "Coach told about a client cancellation".)
 Phase 2: "Just booked" — a family booked just as the coach's schedule change cancelled that time
   (docs/specs/phase-2/just-booked-email.md).
@@ -34,8 +35,10 @@ Once the invited family accepts, their seat is booked, so the inviting family's 
   cancelled first" email.
 
 *In the Harbor design's email list (C_Coach Email Templates.md) and not above:*
-Booking confirmation — to the family, when they book.
-Day-of reminder — to the family, the morning of each lesson day.
+Booking confirmation — to the family, when they book. The family can switch it off on their profile
+  (ClientProfileView, "Emails you get").
+Day-of reminder — to the family, the morning of each lesson day. The family can switch it off on their profile
+  (ClientProfileView, "Emails you get"); one switch covers every coach.
   One email per family per day, listing each of that day's lessons (skater, time, length, rink, and who it's shared
   with). A family with two children skating that day gets one email naming both. A family with lessons from two
   coaches that day gets one from each coach, since each comes from its coach and replies go to that coach.
@@ -78,7 +81,8 @@ Daily report — to the coach, every evening at 9 PM. *Phase 2* (docs/specs/phas
   the email lists each pending student and lesson, with "No attendance recorded. If you
   recorded these on the rinkside app, open it with signal to send them; otherwise record them on the lesson list."
   It is the coach's nightly prompt for both a phone that never reconnected and a lesson nobody recorded.
-Unpaid lessons — to the coach, weekly on Monday morning.
+Unpaid lessons — to the coach, weekly on Monday morning. The coach can switch it off under Profile, "Emails you
+  get" (C_Coach Profile.md); fees and the booking block aren't affected.
   One email per coach, not one per lesson, listing every past lesson still
   unpaid that is older than the threshold: 7 days. Wording:
   "You have unpaid lessons from more than [threshold] ago. Please mark each one as paid or waived." — followed
@@ -92,7 +96,11 @@ Unpaid lessons — to the coach, weekly on Monday morning.
   A lesson with a late-payment fee is listed with it split out,
   as on Payments: "$60.00 ($50.00 + $10.00 late-payment fee)".
   A lesson is listed every Monday until it is marked paid or waived.
-The coach's "A family cancelled" email is sent only inside the notice period. The design matches.
+The coach's "A family cancelled" email is sent only inside the notice period. The design matches. The coach can
+  switch it off under Profile, "Emails you get" (C_Coach Profile.md).
+Emails with a switch — five: to the coach, Morning email, Unpaid lessons and A family cancelled late; to the family,
+  Day-of reminder and Booking confirmation. All on by default. Each ends with "Don't want this email? Turn it off in
+  your profile.", linking to the page with its switch. Every other email is always sent.
 
 *Every other email the docs and Harbor design mention:*
 
@@ -120,13 +128,12 @@ Shared lesson no longer available — to Family B, when the invitation reaches t
 
 To the coach:
 Morning email — to the coach, around 7 AM on days with lessons: the rinkside link first, then today's lessons. Sent by the
-  day-of reminder job; the on/off switch is Phase 2 (docs/specs/phase-2/morning-email-switch.md). Sent to the coach's
+  day-of reminder job. The coach can switch it off under Profile, "Emails you get" (C_Coach Profile.md). Sent to the coach's
   login email, like the weekly unpaid reminder, not the business email on the profile.
   A link at the top of this email is one of the two ways the coach reaches the rinkside page (the
   other is the large link on the coach website's Today page), so neither a home-screen icon nor a bookmark is needed.
   It goes to each coach with lessons that day and lists them, with the rinkside link first. A coach with no lessons
-  that day gets no email. The link is a plain address; the page asks the coach to sign in as usual. MVP has no off
-  switch; turning it off arrives with the email templates page in Phase 2. This adopts Kim's "daily email about
+  that day gets no email. The link is a plain address; the page asks the coach to sign in as usual. This adopts Kim's "daily email about
   lessons scheduled" (docs/Talking with Kim:.md.md).
 Lessons that passed before they could be cancelled — to the coach, when a stuck schedule change finishes after some of
   its lessons' times: "These lessons were due to be cancelled, but their time passed before the cancellation could be

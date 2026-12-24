@@ -35,6 +35,9 @@ Text to the coach — a family cancelled late (MVP):
     BladeBook: <student> cancelled <day> <date> <time>. See email.
   When one cancellation covers several lessons:
     <student> cancelled <n> lessons from <date>. See email.
+  When the coach has switched the "A family cancelled late" email off (C_Coach Profile.md, "Emails you get"), the
+  text is still sent and both versions end "See Payments." in place of "See email.", since the late cancellation
+  is listed on the Payments page.
 
 Opt-in confirmation:
   The opt-in confirmation goes once to the coach's phone when SMS cancellation alerts are first turned on. It

@@ -8,7 +8,7 @@ Needed:` ("Daily report"); `FeatureDecriptions/C_Coach Email Templates.md`; desi
 **Depends on:** Minimum Viable Product (MVP) attendance (check-in and no-show, including the rinkside page's offline queue and
 replay); GSI2 (by date); the reports bucket (already built in MVP for the cancellation archive)
 **Out of scope:** the coach analytics dashboard that reads the archived reports (Phase 2+, separate);
-the morning email (MVP) and its switch (see `morning-email-switch.md`); the weekly unpaid reminder (MVP)
+the morning email and its switch (both MVP; `FeatureDecriptions/C_Coach Profile.md`, "Emails you get"); the weekly unpaid reminder (MVP)
 
 ## Summary
 Every evening at about 9:00 PM a scheduled job, `sched-daily-report`, sends each coach an email splitting

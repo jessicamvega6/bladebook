@@ -58,7 +58,6 @@ applied, was deleted.
 | [just-booked-email](just-booked-email.md) | 6 | 7 | Blocked: how the notifier recognises a "just booked" seat |
 | [cancellation-reasons](cancellation-reasons.md) | 2 | 10 | Mostly open |
 | [end-of-day-report](end-of-day-report.md) | 9 | 9 | Ready, apart from the guard against a second email |
-| [morning-email-switch](morning-email-switch.md) | 6 | 5 | Ready |
 | [coach-cancel-ends-invitation](coach-cancel-ends-invitation.md) | 6 | 8 | Blocked: the `seatOutcome` value, and which function sends the email |
 | [delivery-confirmation](delivery-confirmation.md) | 3 | 9 | Mostly open |
 
@@ -73,8 +72,6 @@ applied, was deleted.
   checked-in, no-show and not-recorded lessons, archived to S3, with its own function
   (`sched-daily-report`), IAM role and re-run rule. The coach analytics dashboard
   ([Not designed](#not-designed)) depends on its archive.
-- **Turning off the coach's morning email** ([morning-email-switch](morning-email-switch.md)) — a
-  switch on the email templates page. MVP sends it on every lesson day with no way to turn it off.
 - **Real delivery confirmation** ([delivery-confirmation](delivery-confirmation.md)) — SES event
   destinations, bounce/complaint handling.
 
@@ -168,8 +165,7 @@ No specs yet.
 - **Travel time between rinks in the clash check.** MVP warns only about lessons that overlap in
   time.
 
-**Total:** 209 scenarios and 194 open questions across 23 specs (252, 210 and 25 before the
-2026-12-16 update).
+**Total:** 203 scenarios and 189 open questions across 22 specs.
 
 ## Superseded
 
