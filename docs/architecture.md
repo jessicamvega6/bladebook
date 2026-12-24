@@ -775,7 +775,7 @@ reserved, which is why each carries a prefix.
 
 | Entity | PK | SK | Notable attributes |
 |---|---|---|---|
-| Coach profile | `COACH#<coachId>` | `PROFILE` | firstName, lastName, loginEmail, **businessEmail** (Reply-To; defaults to loginEmail), pendingBusinessEmails, confirmedBusinessEmails, businessEmailsVersion, phone, displayPhoneToClients, **displayEmailToClients**, **coachTimezone** (an Internet Assigned Numbers Authority (IANA) time zone name, required), currency (USD\|CAD, default USD), **requiredNoticeHours** (default 24 and never below it, raisable from Phase 2), **smsCancellationAlerts** (default false), **latePaymentFeeOn / latePaymentFeeMinor / latePaymentFeeDays**, **bookingBlockOn / bookingBlockDays / bookingBlockAcknowledgedAt** (a switched-off setting stores no amount or days; both on means equal days; the block can't be switched on without the coach's acknowledgement, stamped by `api-coach`), coachCode, profilePhotoKey, paymentInstructions, cashapp/venmo/paypal handles, **acceptsCash / acceptsCashapp / acceptsVenmo / acceptsPaypal** (one switch per payment type), **morningEmailSentOn** (the date the coach's morning email went out; retry guard), themeId *(Phase 2)* |
+| Coach profile | `COACH#<coachId>` | `PROFILE` | firstName, lastName, loginEmail, **businessEmail** (Reply-To; defaults to loginEmail), pendingBusinessEmails, confirmedBusinessEmails, businessEmailsVersion, phone, displayPhoneToClients, **displayEmailToClients**, **coachTimezone** (an Internet Assigned Numbers Authority (IANA) time zone name, required), currency (USD\|CAD, default USD), **requiredNoticeHours** (default 24 and never below it, raisable from Phase 2), **smsCancellationAlerts** (default false), **morningEmailOff / unpaidEmailOff / lateCancellationEmailOff** (the coach's email switches; absent means on), **latePaymentFeeOn / latePaymentFeeMinor / latePaymentFeeDays**, **bookingBlockOn / bookingBlockDays / bookingBlockAcknowledgedAt** (a switched-off setting stores no amount or days; both on means equal days; the block can't be switched on without the coach's acknowledgement, stamped by `api-coach`), coachCode, profilePhotoKey, paymentInstructions, cashapp/venmo/paypal handles, **acceptsCash / acceptsCashapp / acceptsVenmo / acceptsPaypal** (one switch per payment type), **morningEmailSentOn** (the date the coach's morning email went out; retry guard), themeId *(Phase 2)* |
 | Default schedule | `COACH#<coachId>` | `SCHEDULE#DEFAULT` | `scheduleName` (optional), `days` — weekday → ordered blocks, **scheduleVersion** (goes up on every save, default or temporary; each lesson time records the version that made it) |
 | Temp schedule header | `COACH#<coachId>` | `SCHEDULE#TEMP#<tempId>` | `scheduleName` (optional), `startDate`, `endDate` |
 | Date override | `COACH#<coachId>` | `SCHEDULE#DATE#<yyyy-mm-dd>` | `tempId`, `blocks` — empty list means no lessons that day |
@@ -1015,6 +1015,10 @@ The same run also sends each coach with lessons that day **one
 morning email** listing them, with the rinkside link first. It goes to the coach's **login email**, not the business email. It is marked as sent on the coach's
 profile (`morningEmailSentOn`), the way `remindedOn` marks a seat, so a retry never sends it
 twice.
+
+A family that has switched its day-of reminder off (`dayOfEmailOff` on its profile) gets none, from any
+coach, and a coach who has switched the morning email off (`morningEmailOff`) gets none. Each switch
+stops only its own email: the coach's list still includes a family whose reminder is off.
 
 Only `BOOKED`, `CHECKED_IN` and `NO_SHOW` seats are on GSI2: a seat gets its GSI2 keys only
 when it becomes `BOOKED`. A pending leave may still be on the lesson time on the
@@ -2841,7 +2845,7 @@ Because a coach's roster can mix both, the safe default is to treat a student as
 
 | Job | Trigger | What it does |
 |---|---|---|
-| Day-of reminders | EventBridge Scheduler, ~7:00am (coach timezone) | Query `DATE#today` on GSI2, email each family once per coach, listing their lessons that day (SMS is Phase 2). Also emails each coach with lessons that day one list of them, at their login email, with the rinkside link first; no lessons, no email. |
+| Day-of reminders | EventBridge Scheduler, ~7:00am (coach timezone) | Query `DATE#today` on GSI2, email each family once per coach, listing their lessons that day (SMS is Phase 2). Also emails each coach with lessons that day one list of them, at their login email, with the rinkside link first; no lessons, no email. A family or coach who switched their email off gets none. |
 | End-of-day report — *Phase 2* | EventBridge Scheduler, ~9:00pm | Query `DATE#today` on GSI2, split the seats into checked-in, no-show and pending (§6.4), archive to S3 (writes nothing to the table), email the coach. |
 | Unpaid-lesson reminder | EventBridge Scheduler, weekly (Monday morning) | Scan GSI3 for seats unpaid for more than 7 days, email each coach one list asking them to mark each paid or waived, and stamp `settleReminderSentOn` with that Monday so a re-run doesn't list it twice. A lesson is listed every Monday until it is settled. |
 | Drift check | EventBridge Scheduler, nightly | For every coach with lessons in the next 30 days (found through GSI2), check for unfinished change batches and for lesson times that don't match the current schedule. Writes nothing itself: a batch stuck over an hour goes to `consumer-schedule-change` to finish, paging only if that fails; pages for a lesson that should have been cancelled; dashboard for outstanding re-prices. |
@@ -2890,6 +2894,11 @@ means the day-of and payment reminders read the coach profile as well as the stu
 **Email to the coach goes to the login email.** The morning email and the weekly unpaid-lesson reminder (and, from Phase 2, the end-of-day report) go to `loginEmail`, the address Cognito verified, never to `businessEmail`. *Exception: the
 booking-paused email, sent when a family is blocked for an overdue balance, goes to `businessEmail` if set,
 else `loginEmail`.*
+
+**Five emails have an on/off switch**, set by the person who gets them: the coach's morning email, weekly
+unpaid reminder and late-cancellation email (coach Profile, "Emails you get"), and the family's day-of
+reminder and booking confirmation (family Profile, "Emails you get"). All are on by default; every other
+email is always sent.
 
 **Day-of reminders are one per family per coach per day**, listing each of that family's
 lessons with that coach.

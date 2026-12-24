@@ -36,6 +36,24 @@ test('saving sends the name and mobile number', async () => {
   expect(onChange).toHaveBeenCalledWith(WAITING);
 });
 
+test('Emails you get starts with both on and saves a change with its own button', async () => {
+  const sent: Array<{ url: string; body: unknown }> = [];
+  const after: Family = { ...WAITING, emailSwitches: { dayOf: false, bookingConfirmation: true } };
+  vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => { sent.push({ url, body: JSON.parse(init!.body as string) }); return json(200, after); }));
+  const onChange = show();
+  const dayOf = screen.getByRole('switch', { name: 'Morning lesson email' });
+  expect(dayOf).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByRole('switch', { name: 'Booking confirmation' })).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByRole('button', { name: 'Save email choices' })).toBeDisabled(); // nothing changed yet
+
+  await userEvent.click(dayOf);
+  await userEvent.click(screen.getByRole('button', { name: 'Save email choices' }));
+
+  expect(await screen.findByText('Saved. Your email choices are updated.')).toBeInTheDocument();
+  expect(sent).toEqual([{ url: expect.stringContaining('/api/client/me/emails-you-get'), body: { dayOf: false, bookingConfirmation: true } }]);
+  expect(onChange).toHaveBeenCalledWith(after);
+});
+
 test('a refused field is marked', async () => {
   vi.stubGlobal('fetch', vi.fn(() => json(400, { error: 'INVALID', message: 'Enter a mobile phone number.', field: 'phone' })));
   show();

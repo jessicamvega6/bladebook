@@ -12,7 +12,8 @@ Your details:
   Profile picture: shown, with the Phase 2 tag; choosing one is disabled.
 
 Emails you get (not drawn in the Harbor design):
-  A section under Your details. Two switches, each on or off, both on by default, saved with the page's Save button.
+  A section under Your details. Two switches, each on or off, both on by default. Its own button, "Save email
+    choices", sits with the switches (as the details' Save sits with its fields) and is disabled until one changes.
     Morning lesson email: the day-of reminder, the morning of each lesson day.
     Booking confirmation: when you book. Covers every booking: one lesson, a weekly series, or joining a shared lesson.
   One switch each for the whole family, whatever the number of coaches: off stops that email from every coach.
