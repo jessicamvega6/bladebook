@@ -1240,6 +1240,13 @@ components:
           type: boolean
         showPhone:
           type: boolean
+    ReportDto:
+      type: object
+      properties:
+        at:
+          type: string
+        via:
+          type: string
     RowDto:
       type: object
       properties:
@@ -1272,6 +1279,8 @@ components:
           type: string
         relationship:
           type: string
+        report:
+          $ref: "#/components/schemas/ReportDto"
         sharedWith:
           type: array
           items:

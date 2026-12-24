@@ -357,3 +357,14 @@ test('a wrong code when turning it off isn’t a wrong password: three leave the
   expect(fakes.family.token).not.toBeNull();
   expect(fakes.family.mfa.has('sarah@example.com')).toBe(true);
 });
+
+test('the payment reminder’s link survives Log in and opens Payments (Batch 34)', async () => {
+  window.location.hash = '#/payments?lesson=2026-11-16%2306%3A00%23ava';
+  vi.stubGlobal('fetch', vi.fn((url: string) => json(200, url.includes('/payments') ? [] : APPROVED)));
+  render(<App />);
+  await userEvent.type(await screen.findByLabelText('Email'), 'sarah@example.com');
+  await userEvent.type(screen.getByLabelText('Password'), 'Right-pw1');
+  await userEvent.click(screen.getByRole('button', { name: 'Log in' }));
+  expect(await screen.findByRole('heading', { name: 'Payments' })).toBeInTheDocument();
+  expect(window.location.hash).toBe('#/payments?lesson=2026-11-16%2306%3A00%23ava');
+});

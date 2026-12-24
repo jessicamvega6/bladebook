@@ -253,7 +253,8 @@ run_tests() {
   check 022-4d DENY  "Lesson times with no projection"         qnp "$ACTIVE" "$COACH_A" LESSON#
   check 022-5a DENY  "PENDING: coach's lesson times"           qp "$PENDING" "$COACH_A" LESSON# "$LESSON_FIELDS"
   check 022-5b DENY  "PENDING: coach's profile"                gp "$PENDING" "$COACH_A" PROFILE "firstName,lastName"
-  check 022-5c ALLOW "ACTIVE: coach's profile"                 gp "$ACTIVE" "$COACH_A" PROFILE "firstName,lastName,coachTimezone,acceptsVenmo,venmoHandle"
+  check 022-5c ALLOW "ACTIVE: coach's profile"                 gp "$ACTIVE" "$COACH_A" PROFILE "firstName,lastName,coachTimezone,acceptsVenmo,venmoHandle,paymentInstructions"
+  check 022-5e DENY  "PENDING: coach's payment note"           gp "$PENDING" "$COACH_A" PROFILE "paymentInstructions"
   check 022-5d DENY  "ACTIVE: coach's profile with loginEmail" gp "$ACTIVE" "$COACH_A" PROFILE "firstName,loginEmail"
   check 022-6a DENY  "Coach B's profile"                       gp "$ACTIVE" "$COACH_B" PROFILE "firstName,lastName"
   check 022-6b DENY  "Coach B's lesson times"                  qp "$ACTIVE" "$COACH_B" LESSON# "$LESSON_FIELDS"

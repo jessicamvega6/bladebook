@@ -476,6 +476,9 @@ erDiagram
         string paidViaOther "with OTHER only, max 40"
         datetime waivedAt
         string waivedBy
+        bool   reportedAsPaid "the family says it paid"
+        enum   reportedVia
+        datetime reportedPaidAt
         int    latePaymentFeeMinor "added once by sched-late-payment"
         datetime latePaymentFeeAddedAt
         datetime latePaymentFeeWaivedAt
@@ -591,6 +594,9 @@ erDiagram
         enum   paidVia
         datetime waivedAt
         string waivedBy
+        bool   reportedAsPaid "the family says it paid"
+        enum   reportedVia
+        datetime reportedPaidAt
         int    latePaymentFeeMinor "owed lines only"
         datetime latePaymentFeeAddedAt
         datetime latePaymentFeeWaivedAt
@@ -778,7 +784,7 @@ reserved, which is why each carries a prefix.
 | Seat end | `COACH#<coachId>` | `SEATEND#<yyyy-mm-dd>#<startTime>#<studentId>#<isoTs>` | A declined, withdrawn or expired invitation, moved here in one transaction with the seat's delete, **seatOutcome** (`DECLINED\|WITHDRAWN\|EXPIRED`), **endedAt**, **endedBy** (the family or `SWEEP`; the coach from Phase 2), studentId, studentName, clientId, inviteId, **emailSent** (`consumer-invite`'s guard). Kept for the same window as cancellation lines. |
 | Recurrence header | `CLIENT#<clientId>` | `RECURRENCE#<coachId>#<recurrenceId>` | studentId, clientId, weekday, startTime, **intervalWeeks** (1–4), endDate, startedOn, **recurrenceStatus** (`ACTIVE\|ENDED` — never deleted), **changingId + changingSince** (a change in progress, claimed before any lesson is cancelled; stale after 5 minutes) — read only by recurrence management, never on the booking path |
 | Cancellation batch | `COACH#<coachId>` | `CHANGEBATCH#<isoTs>#<batchId>` | **cancelledBy** (`CLIENT\|COACH\|SCHEDULE_CHANGE\|UNPAID_BALANCE\|NO_ANSWER` — `UNPAID_BALANCE` is the coach's *Cancel* for a family blocked from booking, never chargeable, `NO_ANSWER` appears on older records only and is never chargeable, I36), cancelledById, batchSource, affectedFrom, affectedTo, lessonCount, clientCount, **executionStatus** (`PLANNED\|EXECUTED`), **planStatus** (`WRITING\|COMPLETE`; nothing carried out until `COMPLETE`) |
-| Cancelled lesson | `COACH#<coachId>` | `CANCELLED#<isoTs>#<batchId>#<seatKey>` — one line per cancelled **seat** | **cancelledBy**, lessonDate, startTime, durationMinutes, priceMinor, studentId, studentName, clientId, recurrenceId, **cancelledAt, noticeHours**, **executionStatus** (`PLANNED\|EXECUTED\|SKIPPED`), **skippedReason** (`BOOKING_GONE\|NO_LONGER_NEEDED\|LESSON_PASSED\|CHECKED_IN`), notificationStatus, notifiedAt, channels, failureReason, **claimedAt** (a recipient's email claimed), **timeOffName** (when a time off cancelled it), for a family's late cancellation (at the coach's discretion) the charge at the skater's seat price — for a late leave of a shared lesson, the leaver's share — and its paymentStatus, paidAt, markedPaidBy, paidVia, paidViaOther, waivedAt, waivedBy; owed lines gain the same four late-payment fee attributes as a seat |
+| Cancelled lesson | `COACH#<coachId>` | `CANCELLED#<isoTs>#<batchId>#<seatKey>` — one line per cancelled **seat** | **cancelledBy**, lessonDate, startTime, durationMinutes, priceMinor, studentId, studentName, clientId, recurrenceId, **cancelledAt, noticeHours**, **executionStatus** (`PLANNED\|EXECUTED\|SKIPPED`), **skippedReason** (`BOOKING_GONE\|NO_LONGER_NEEDED\|LESSON_PASSED\|CHECKED_IN`), notificationStatus, notifiedAt, channels, failureReason, **claimedAt** (a recipient's email claimed), **timeOffName** (when a time off cancelled it), for a family's late cancellation (at the coach's discretion) the charge at the skater's seat price — for a late leave of a shared lesson, the leaver's share — and its paymentStatus, paidAt, markedPaidBy, paidVia, paidViaOther, waivedAt, waivedBy, and the family's report (reportedAsPaid, reportedVia, reportedPaidAt); owed lines gain the same four late-payment fee attributes as a seat |
 | Re-priced lesson | `COACH#<coachId>` | `REPRICED#<isoTs>#<batchId>#<seatKey>` — one line per **seat** | lessonDate, startTime, studentId, clientId, **oldPriceMinor + newPriceMinor**, old and new missedLessonFeeMinor, direction (`INCREASE\|DECREASE`), **executionStatus** (`PLANNED\|EXECUTED\|SKIPPED`), **skippedReason** (`BOOKING_GONE\|NO_LONGER_NEEDED\|LESSON_PASSED\|CHECKED_IN`), notificationStatus, notifiedAt, channels, failureReason |
 | Closed year's figures | `COACH#<coachId>` | `CLOSEDYEAR#<year>` | year, **months** (per month: lessons, paid lessons, gross, earlier and undone counts and gross; amounts per currency), savedAt, **savedBy** (`JOB\|READ\|UNDO`) — written once (ADR-MASTER §12) |
 | Payment correction | `COACH#<coachId>` | `PAYCORRECTION#<isoTs>#<seatKey>` | undoneAt, lessonDate, startTime, studentId, **amountMinor**, currency, **forYear**, undoneBy, expiresAt (lesson-record window) — a payment undone in a closed year (ADR-MASTER §12) |
@@ -832,11 +838,11 @@ arrangements with an upcoming lesson. For MVP, lesson and payment records
 are kept 16 months after they settle (the lesson-record window); every other window for records
 about people has no value until the legal review, so those records are kept.
 
-**GSI1–GSI3 are written by seats**.
+**GSI1–GSI3 are written by seats**; a family's late-cancellation line writes GSI1 and GSI3.
 **GSI4 is written by invited seats** (I36). Lesson times write no GSI keys.
 
-**GSI1 — "by client"** (client-facing views — My bookings and Home):
-`GSI1PK = CLIENT#<clientId>`, `GSI1SK = SEAT#<date>#<startTime>`. An invited seat has **no
+**GSI1 — "by client"** (client-facing views — My bookings, Home and Payments):
+`GSI1PK = CLIENT#<clientId>`, `GSI1SK = SEAT#<date>#<startTime>`, or `CANCELLED#<date>#<startTime>` for a late-cancellation line. An invited seat has **no
 `clientId`** until the invited family accepts it, but `consumer-invite` copies the
 invited family onto it as `invitedClientId` and adds their GSI1 keys, so the invitation shows
 on their Home and My bookings before they accept. Accepting sets the seat's `clientId`.

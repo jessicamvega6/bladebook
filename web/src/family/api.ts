@@ -4,6 +4,7 @@
  */
 import { apiFetch, type TokenSource } from '../shared/api/client';
 import type { FoundCoach } from '../shared/logic/coachCodes';
+import type { PaidVia, PaymentReport } from '../shared/logic/payments';
 import type { SkatingOrg } from '../shared/logic/registrationNumber';
 
 export type Status = 'PENDING' | 'ACTIVE';
@@ -139,6 +140,22 @@ export interface MySeries {
 
 export interface SeriesChanged { cancelled: number; late: boolean; coachFirstName: string; studentName: string; endDate: string; intervalWeeks: number; status: 'ACTIVE' | 'ENDED' }
 
+/**
+ * One lesson on the Payments page (Batch 34). {@code why}, only while unpaid, says what makes it owed or pending.
+ * {@code canPay}: it has started. {@code report}: the family said it paid and the coach hasn't answered.
+ */
+export interface PayLesson {
+  key: string; studentId: string; studentName: string; date: string; startTime: string; durationMinutes: number;
+  amountMinor: number | null; currency: string; status: 'OWED' | 'PENDING' | 'PAID' | 'WAIVED';
+  why: 'PRESENT' | 'NO_SHOW' | 'CANCELLED_LATE' | 'NOT_STARTED' | 'NOT_RECORDED' | null; canPay: boolean; report: PaymentReport | null;
+}
+
+/** One coach's section: {@code choices} are the ways to pay, a handle only on the ones with an app. */
+export interface PayCoach {
+  coachId: string; firstName: string; lastName: string; currency: string; requiredNoticeHours: number; paymentInstructions: string | null;
+  choices: Array<{ via: PaidVia; handle: string | null }>; toPay: PayLesson[]; done: PayLesson[]; hasOlder: boolean;
+}
+
 /** Step 1, before any account exists: no token. */
 export const lookupCoach = (code: string) =>
   apiFetch<FoundCoach>(`/api/client/coach-codes/${encodeURIComponent(code)}`);
@@ -171,6 +188,14 @@ export function familyApi(token: TokenSource) {
     /** A share code's display name, and whether the coach has accepted that skater. 404: no such code. */
     shareCheck: (shareCode: string, coachId: string) =>
       apiFetch<{ displayName: string; onCoachRoster: boolean }>('/api/client/share-check', { method: 'POST', body: { shareCode, coachId }, token }),
+    payments: (older: boolean) => apiFetch<PayCoach[]>(`/api/client/payments${older ? '?older=true' : ''}`, { token }),
+    /** All or none. {@code totalMinor}: what the payment app opens with. */
+    reportPaid: (coachId: string, lessons: PayLesson[], via: PaidVia) =>
+      apiFetch<{ totalMinor: number; currency: string; report: PaymentReport }>('/api/client/payments/report', {
+        method: 'POST', body: { coachId, lessons: lessons.map((lesson) => ({ studentId: lesson.studentId, key: lesson.key })), via }, token,
+      }),
+    undoReport: (coachId: string, lesson: PayLesson) =>
+      apiFetch<void>('/api/client/payments/report/undo', { method: 'POST', body: { coachId, studentId: lesson.studentId, key: lesson.key }, token, idempotent: true }),
     invitations: () => apiFetch<Invitation[]>('/api/client/invitations', { token }),
     acceptInvite: (inviteId: string) => apiFetch<Answered>('/api/client/invitations/accept', { method: 'POST', body: { inviteId }, token }),
     declineInvite: (inviteId: string) => apiFetch<Answered>('/api/client/invitations/decline', { method: 'POST', body: { inviteId }, token }),

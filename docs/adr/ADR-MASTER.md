@@ -228,7 +228,7 @@ ADR-016, ADR-017, ADR-020, ADR-022, ADR-025, ADR-026, ADR-029, ADR-031, ADR-033,
 | Seat | `COACH#<coachId>` | `SEAT#<date>#<startTime>#<studentId>` | See §7 |
 | Ended invitation | `COACH#<coachId>` | `SEATEND#<date>#<startTime>#<studentId>#<isoTs>` | `seatOutcome`, `endedAt`, `endedBy` (the family or `SWEEP`; the coach from Phase 2), `studentId`, `studentName`, `clientId`, `inviteId` |
 | Change batch | `COACH#<coachId>` | `CHANGEBATCH#<isoTs>#<batchId>` | `batchSource`, `cancelledBy`, acting identity, `affectedFrom`, `affectedTo`, `lessonCount`, `clientCount`, `planStatus`, `executionStatus` |
-| Cancellation line | `COACH#<coachId>` | `CANCELLED#<isoTs>#<batchId>#<seatKey>` | `lessonDate`, `startTime`, `durationMinutes`, `priceMinor`, `studentId`, `studentName`, `clientId`, `recurrenceId`, `cancelledAt`, `noticeHours`, `executionStatus`, `skippedReason`, `notificationStatus`, `notifiedAt`, `channels`, `failureReason`, `claimedAt` (while `PENDING`); `timeOffName` when a time off cancelled it; on a family's late cancellation, `paymentStatus` (`UNPAID` when written, so on GSI3 with `GSI3PK`/`GSI3SK` until settled), `paidAt`, `markedPaidBy`, `paidVia`, `paidViaOther`, `waivedAt`, `waivedBy`, and `expiresAt` once settled; on owed lines (not built yet), `latePaymentFeeMinor`, `latePaymentFeeAddedAt`, `latePaymentFeeWaivedAt`, `latePaymentFeeWaivedBy` |
+| Cancellation line | `COACH#<coachId>` | `CANCELLED#<isoTs>#<batchId>#<seatKey>` | `lessonDate`, `startTime`, `durationMinutes`, `priceMinor`, `studentId`, `studentName`, `clientId`, `recurrenceId`, `cancelledAt`, `noticeHours`, `executionStatus`, `skippedReason`, `notificationStatus`, `notifiedAt`, `channels`, `failureReason`, `claimedAt` (while `PENDING`); `timeOffName` when a time off cancelled it; on a family's late cancellation, `paymentStatus` (`UNPAID` when written, so on GSI3 with `GSI3PK`/`GSI3SK` until settled), `paidAt`, `markedPaidBy`, `paidVia`, `paidViaOther`, `waivedAt`, `waivedBy`, `reportedAsPaid`, `reportedVia`, `reportedPaidAt` (§12), `GSI1PK`/`GSI1SK`, and `expiresAt` once settled; on owed lines (not built yet), `latePaymentFeeMinor`, `latePaymentFeeAddedAt`, `latePaymentFeeWaivedAt`, `latePaymentFeeWaivedBy` |
 | Re-price line | `COACH#<coachId>` | `REPRICED#<isoTs>#<batchId>#<seatKey>` | seat, skater, family, date and time, old and new price and fee, `direction`, `executionStatus`, `notificationStatus` |
 | Closed year's figures | `COACH#<coachId>` | `CLOSEDYEAR#<year>` | `year`, `months` (each `month`, `hasLessons`, `paidLessons`, `gross`, `earlierLessons`, `earlierGross`, `undoneLessons`, `undoneGross`; amounts per currency), `savedAt`, `savedBy` (`JOB` \| `READ` \| `UNDO`). Written once (§12) |
 | Payment correction | `COACH#<coachId>` | `PAYCORRECTION#<isoTs>#<seatKey>` | `undoneAt`, `lessonDate`, `startTime`, `studentId`, `amountMinor`, `currency`, `forYear`, `undoneBy`, `expiresAt` (lesson-record window, §20) (§12) |
@@ -249,7 +249,7 @@ the skater is. The coach's `STUDENT#` record holds copies.
 
 | Index | Keys | Holds | Read by |
 |---|---|---|---|
-| **GSI1** | `GSI1PK = CLIENT#<clientId>`, `GSI1SK = SEAT#<date>#<startTime>` | A family's seats, across every coach | `api-client` |
+| **GSI1** | `GSI1PK = CLIENT#<clientId>`, `GSI1SK = SEAT#<date>#<startTime>`, or `CANCELLED#<date>#<startTime>` for a chargeable cancellation line | A family's seats and late cancellations, across every coach | `api-client` |
 | **GSI2** | `GSI2PK = DATE#<date>`, `GSI2SK = COACH#<coachId>#<startTime>` | Every `BOOKED`, `CHECKED_IN` or `NO_SHOW` seat by local date | `sched-day-reminder`, `sched-drift-check` (and `sched-daily-report` from Phase 2) |
 | **GSI3** (sparse) | `GSI3PK = COACH#<coachId>`, `GSI3SK = UNPAID#<date>#<studentId>` | Seats and chargeable cancellation lines while `UNPAID` | `api-coach` (including, not built yet, its read of a family's overdue balance to lift a booking block), `sched-unpaid-reminder`, `sched-late-payment` (nightly scan; not built yet) |
 | **GSI4** (sparse) | `GSI4PK = DUE`, `GSI4SK = <dueAtUtc>#<coachId>#<itemKey>` | Records with a pending deadline | `sched-deadline-sweep` only |
@@ -369,7 +369,7 @@ archiver reads them.
 
 The phone, the business email and the payment types the coach has switched on are readable
 **only by families the coach has confirmed** (never by a `PENDING` family, §16) and **never go in
-an SMS** (§13). `paymentInstructions` always goes in the payment-reminder email. Where they appear
+an SMS** (§13). `paymentInstructions` always goes in the payment-reminder email. Approved families also see it on the family's Payments page (§12). Where they appear
 is product: `FeatureDecriptions/C_Coach Profile.md`, "Visibility & texts".
 
 ### Coach code
@@ -609,7 +609,7 @@ messages are product: see `FeatureDecriptions/Schedule Creater.md`,
   `bookedIntervalWeeks`, `inviteId`, `invitedByClientId`, `partnerName`, `partnerStatus`,
   `invitedClientId`, `choiceAnswerBy`, `confirmationSent`, `remindedOn`, `settleReminderSentOn`,
   `outcomeAt`, `recordedAt`, `paymentStatus`, `paidAt`, `markedPaidBy`, `paidVia`, `paidViaOther`, `waivedAt`,
-  `waivedBy`, `paymentReminderSent`, and the deadline keys; and, once a late-payment fee is added (not built
+  `waivedBy`, `reportedAsPaid`, `reportedVia`, `reportedPaidAt`, `paymentReminderSent`, and the deadline keys; and, once a late-payment fee is added (not built
   yet), `latePaymentFeeMinor`, `latePaymentFeeAddedAt`, and if the fee alone is waived `latePaymentFeeWaivedAt` and
   `latePaymentFeeWaivedBy`.
 - **No share of the price is ever stored on a seat**; a skater's share is worked out from the lesson time
@@ -1160,6 +1160,16 @@ happens (§18).
 - **`paidViaOther`**: with `paidVia` = `OTHER` only, the coach's
   optional note of what it was ("Zelle"). Free text, trimmed, at most 40 characters, no control
   characters. Removed whenever `paidVia` isn't `OTHER`, and on undo or waive. Coach-only on screen.
+- **A family's report that it paid** is `reportedAsPaid`, `reportedVia` and `reportedPaidAt` on the line, written by
+  `api-client`. It never sets `paymentStatus`, and no figure reads it. One request reports up to 100 of one coach's
+  lines in one transaction, all or none, each on condition that it is the family's own, still `UNPAID`, not already
+  reported, and a chargeable line or a booked seat; the server also refuses a lesson that hasn't started or is from before
+  last year. Undoing a report needs the line still `UNPAID`. The coach marking the line paid or waived leaves the
+  three attributes in place, so the coach's own *Undo* brings the report back. What each side sees:
+  `FeatureDecriptions/Family Pay Buttons.md`.
+- **Pay links** (`venmo.com`, `cash.app`, `paypal.me`) are built on the family website from the coach's handle, always
+  encoded into a fixed address, with the total the server returned for the report. The report is saved before the app
+  opens.
 - **Old lessons are view only.** Which lessons, and what the coach is told:
   `FeatureDecriptions/Coach Financial Page.md`. The financial page reads only this year's and last year's
   lessons, so for an older one the server refuses marking it paid, changing `paidVia` or undoing it, working
@@ -1259,7 +1269,7 @@ ADR-018, ADR-021, ADR-023, ADR-026, ADR-031 d14, ADR-033, ADR-035 d3, d4a.*
 | Booking confirmation | Family | A booking request's marker (one email for the request's seats; a series is one line: start, how often, end date) | Guard `confirmationSent` on each seat |
 | Day-of reminder | Family | ~7:00am | Grouping: `Email templates Needed:` (*Day-of reminder*); it is per coach because each family email carries its coach's `Reply-To`. Guard `remindedOn` on every seat in it, keyed on (seat, date): all are claimed before sending and given back if it isn't accepted |
 | Coach's morning email | Coach | ~7:00am, only if the coach has lessons that day | Lists the day's lessons and links to the rinkside page (a plain link, no sign-in token). Same job as the day-of reminder. Guard `morningEmailSentOn` keyed on (coach, date) |
-| Payment reminder | Family | `CheckInRecorded` | The seat's amount and the coach's `paymentInstructions`. One per lesson |
+| Payment reminder | Family | `CheckInRecorded` | The seat's amount, the coach's `paymentInstructions`, and a link to the family's Payments page naming the lesson (no sign-in token). One per lesson |
 | Cancellation or re-price | Family | Batch header `EXECUTED` | **One per family per batch**, listing every cancelled and re-priced lesson |
 | Family cancelled | Coach | A family's cancellation **inside `requiredNoticeHours`** | One email per batch, listing every late lesson in it; and one SMS if `smsCancellationAlerts` is on (SMS not built yet) |
 | Decline | Family | Coach declines a `PENDING` skater | From `consumer-student-link` |
@@ -1472,14 +1482,14 @@ minutes for the consumers, 6 for the reminder jobs, which time out after 5) is t
   - **coach's partition, reads**: `GetItem`/`BatchGetItem`/`Query` only with `Select = SPECIFIC_ATTRIBUTES`, only
     allowlisted attributes, **only when `linkStatus = ACTIVE`**. The allowlist
     (`backend/core/src/main/resources/bladebook/client-read-allowlist.json`) covers schedule items, the coach
-    profile's public fields (the payment-type switches are `acceptsCash`, `acceptsCashapp`, `acceptsVenmo` and
+    profile's public fields (with `paymentInstructions`; the payment-type switches are `acceptsCash`, `acceptsCashapp`, `acceptsVenmo` and
     `acceptsPaypal`), the lesson-time fields availability needs (`priceMinor`, `shareCount`, `joinOrder`,
     never `pendingLeave`), **a seat's `idempotencyKey` only** (the retry check), and `studentStatus`
     alone on `STUDENT#` items, by key, for the share-check (§8); with the booking block (not built yet),
     `bookingBlockedAt` joins it, by key only, and the family's own link item carries it too; `client-tenant`
     gains no write for it. **A family can list
     every key in the partition** (IAM can't hide `PK`/`SK`), so no listed attribute identifies a
-    person on any item type, and **the family's own seat details are read from GSI1**.
+    person on any item type, and **the family's own seat and late-cancellation details are read from GSI1**.
     The booking, joined and ended markers' keys hold a family's `clientId` (their Cognito
     user ID), so the family role could list other families' IDs if `api-client`'s own checks failed. A family that
     invited another could then match that family's ID through the `inviteId` and count its booking requests at the

@@ -8,6 +8,7 @@ import com.bladebook.core.data.BookingRepository;
 import com.bladebook.core.data.CancellationRepository;
 import com.bladebook.core.data.ClientLinks;
 import com.bladebook.core.data.CodeRepository;
+import com.bladebook.core.data.FamilyPaymentRepository;
 import com.bladebook.core.data.FamilyRepository;
 import com.bladebook.core.data.LocalTable;
 import com.bladebook.core.data.ShareRepository;
@@ -24,6 +25,7 @@ import com.bladebook.core.service.ShareService;
 import com.bladebook.core.service.RecurrenceService;
 import com.bladebook.core.service.CodeLookupService;
 import com.bladebook.core.service.FamilySyncService;
+import com.bladebook.core.service.FamilyPaymentService;
 import com.bladebook.core.service.FamilyService;
 import com.bladebook.core.service.RegistrationService;
 import org.springframework.beans.factory.annotation.Value;
@@ -144,6 +146,14 @@ public class CoreConfig {
                                             SeatEvents events) {
         return new CancellationService(new ClientLinks(clients, table), new BookingRepository(clients, table),
                 new CancellationRepository(clients, table), clock, events);
+    }
+
+    /** The family's Payments page (Batch 34). */
+    @Bean
+    FamilyPaymentService familyPaymentService(TenantClients clients, @Value("${bladebook.table}") String table, FamilyRepository families,
+                                              Clock clock) {
+        return new FamilyPaymentService(new ClientLinks(clients, table), new FamilyPaymentRepository(clients, table),
+                new BookingRepository(clients, table), families, clock);
     }
 
     /** Shared lessons on the family side (Batch 11). */

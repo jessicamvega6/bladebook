@@ -321,6 +321,59 @@ paths:
           description: OK
       tags:
       - family-controller
+  /api/client/payments:
+    get:
+      operationId: payment_payments
+      parameters:
+      - in: query
+        name: older
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PaymentCoachDto"
+          description: OK
+      tags:
+      - payment-controller
+  /api/client/payments/report:
+    post:
+      operationId: payment_report
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentReportBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportedDto"
+          description: OK
+      tags:
+      - payment-controller
+  /api/client/payments/report/undo:
+    post:
+      operationId: payment_undo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentUndoBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+      tags:
+      - payment-controller
   /api/client/registration:
     post:
       operationId: family_register
@@ -503,6 +556,13 @@ components:
         startTime:
           type: string
         studentName:
+          type: string
+    ChoiceDto:
+      type: object
+      properties:
+        handle:
+          type: string
+        via:
           type: string
     CoachDetailsDto:
       type: object
@@ -831,6 +891,36 @@ components:
           type: string
         windowLast:
           type: string
+    PaymentCoachDto:
+      type: object
+      properties:
+        choices:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChoiceDto"
+        coachId:
+          type: string
+        currency:
+          type: string
+        done:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentLessonDto"
+        firstName:
+          type: string
+        hasOlder:
+          type: boolean
+        lastName:
+          type: string
+        paymentInstructions:
+          type: string
+        requiredNoticeHours:
+          type: integer
+          format: int32
+        toPay:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentLessonDto"
     PaymentDto:
       type: object
       properties:
@@ -843,6 +933,62 @@ components:
           - CASHAPP
           - VENMO
           - PAYPAL
+    PaymentLessonBody:
+      type: object
+      properties:
+        key:
+          type: string
+        studentId:
+          type: string
+    PaymentLessonDto:
+      type: object
+      properties:
+        amountMinor:
+          type: integer
+          format: int32
+        canPay:
+          type: boolean
+        currency:
+          type: string
+        date:
+          type: string
+        durationMinutes:
+          type: integer
+          format: int32
+        key:
+          type: string
+        report:
+          $ref: "#/components/schemas/ReportDto"
+        startTime:
+          type: string
+        status:
+          type: string
+        studentId:
+          type: string
+        studentName:
+          type: string
+        why:
+          type: string
+    PaymentReportBody:
+      type: object
+      properties:
+        coachId:
+          type: string
+        lessons:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentLessonBody"
+        via:
+          type: string
+    PaymentUndoBody:
+      type: object
+      properties:
+        coachId:
+          type: string
+        key:
+          type: string
+        studentId:
+          type: string
     PickBody:
       type: object
       properties:
@@ -890,6 +1036,23 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SkaterBody"
+    ReportDto:
+      type: object
+      properties:
+        at:
+          type: string
+        via:
+          type: string
+    ReportedDto:
+      type: object
+      properties:
+        currency:
+          type: string
+        report:
+          $ref: "#/components/schemas/ReportDto"
+        totalMinor:
+          type: integer
+          format: int64
     SeriesChangeBody:
       type: object
       properties:

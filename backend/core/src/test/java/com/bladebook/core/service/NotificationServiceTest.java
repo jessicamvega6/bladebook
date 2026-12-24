@@ -436,6 +436,8 @@ class NotificationServiceTest {
         Email e = only(drain(), "payment-reminder");
         assertThat(e.data()).containsEntry("amount", "$50").containsEntry("skater", "Ava").containsEntry("shared", false)
                 .containsEntry("date", "Mon, Nov 16");
+        assertThat((String) e.data().get("payUrl")).as("the Payments page, with this lesson ticked")
+                .endsWith("/#/payments?lesson=2026-11-16%2306%3A00%23" + ava);
         assertThat(list(e, "methods")).singleElement().satisfies(m -> assertThat(m).containsEntry("label", "Venmo").containsEntry("handle", "@dana-skates"));
         payments.markPaid(dana, MON, SIX, ava, "VENMO");
         assertThat(drain()).isEmpty();
