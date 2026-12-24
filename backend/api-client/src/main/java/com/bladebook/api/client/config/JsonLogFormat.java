@@ -8,7 +8,7 @@ import com.bladebook.core.logging.LogLine;
 import org.springframework.boot.logging.structured.StructuredLogFormatter;
 
 /**
- * api-client's lines, Spring's and core's alike, in the one JSON format (ADR-010 d8, Batch 32b), with the request's correlation
+ * api-client's lines, Spring's and core's alike, in the one JSON format (Batch 32b), with the request's correlation
  * ID: {@code logging.structured.format.console} in {@code application.properties} names this class. core's
  * {@code java.util.logging} lines reach it through Spring Boot's bridge. An error gives its type, never its message.
  */

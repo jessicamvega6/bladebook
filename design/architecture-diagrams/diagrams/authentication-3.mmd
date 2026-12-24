@@ -1,0 +1,21 @@
+sequenceDiagram
+    participant P as Signed-out person
+    participant W as WAF (Support form rule, 10 per 10 min)
+    participant API as api-coach or api-client λ
+    participant STS as STS
+    participant T as DynamoDB support table
+    participant SES as SES
+    participant O as Owner (support-admin, MFA)
+    participant A as S3 archive bucket
+    P->>W: POST /api/coach/support-tickets or /api/client/support-tickets<br/>(no sign-in, through CloudFront)
+    W->>API: origin header checked
+    API->>STS: AssumeRole support-ticket-writer (untagged)
+    API->>T: PutItem PK SUPPORT, SK TICKET#35;<createdAt>#35;<ticketId><br/>attribute_not_exists, nothing returned
+    API->>SES: support-ticket email to the support mailbox
+    API-->>P: ticket received
+    Note over T: neither tenant role reaches this table, which has its own PITR
+    O->>T: read the ticket as support-admin
+    Note over O: check the account's records to confirm who is asking
+    O->>SES: support-mfa-confirm to the account's login email
+    Note over O: reply within 48 hours - MFA off and a global sign-out,<br/>then support-mfa-turned-off, the ticket closes with its outcome
+    O->>A: the closed ticket moves to support-tickets/

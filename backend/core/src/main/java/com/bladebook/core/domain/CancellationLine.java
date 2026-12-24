@@ -12,7 +12,7 @@ import java.time.LocalTime;
  * <p>A cancel by the family or the coach writes its lines {@code EXECUTED}; a schedule change plans them first. {@code recurrenceId} waits for repeating bookings (Batch 9) and the
  * notification fields for the notification batch.
  *
- * <p>{@code charge} is the line's payment status, set only on a family's late cancellation (Batch 36; ADR-015 amended
+ * <p>{@code charge} is the line's payment status, set only on a family's late cancellation (Batch 36
  * 2026-12-06): {@code UNPAID} when written, decided once with the notice period then, so a later change to the coach's
  * notice period never changes it. Null on every other line, and on every line written before Batch 36 (owner,
  * 2026-12-21: no retroactive charges). {@code timeOffName} is the time off that cancelled it, saved with the line because
@@ -30,6 +30,11 @@ public record CancellationLine(String batchId, String batchStamp, String seatKey
                             ChangeBatch.Execution executionStatus) {
         this(batchId, batchStamp, seatKey, lessonDate, startTime, durationMinutes, priceMinor, currency, studentId, studentName,
                 clientId, cancelledBy, cancelledAt, noticeHours, executionStatus, null, null);
+    }
+
+    /** When the lesson would have ended, by the coach's clock: what a late cancellation's late-payment days count from. */
+    public Instant endsAt(java.time.ZoneId coachZone) {
+        return lessonDate.atTime(startTime).atZone(coachZone).toInstant().plusSeconds(durationMinutes * 60L);
     }
 
     public String key() {

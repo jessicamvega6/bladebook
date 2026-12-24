@@ -58,7 +58,7 @@ class BookingServiceTest {
 
         park = FamilyTestSupport.newFamily();
         t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
-                FamilyTestSupport.kid("Ava Park", DANA_CODE), FamilyTestSupport.kid("Jack Park", DANA_CODE)));
+                FamilyTestSupport.skater("Ava Park", DANA_CODE), FamilyTestSupport.skater("Jack Park", DANA_CODE)));
         ava = idOf(park, "Ava Park");
         jack = idOf(park, "Jack Park");
         approve("Ava Park");
@@ -148,7 +148,7 @@ class BookingServiceTest {
     @Test
     void aTimeThatDoesntExistOrIsTakenIsUnavailableAndTheRestStillBook() {
         ClientContext rossi = FamilyTestSupport.newFamily();
-        t.registration.register(rossi, "rossi@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE), FamilyTestSupport.kid("Mia Rossi", DANA_CODE)));
+        t.registration.register(rossi, "rossi@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE), FamilyTestSupport.skater("Mia Rossi", DANA_CODE)));
         approve("Mia Rossi");
         book(rossi, idOf(rossi, "Mia Rossi"), UUID.randomUUID().toString(), pick(MONDAY, "06:30"));
 
@@ -179,7 +179,7 @@ class BookingServiceTest {
     @Test
     void anotherFamilysSkaterIsNotFound() {
         ClientContext rossi = FamilyTestSupport.newFamily();
-        t.registration.register(rossi, "rossi@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE), FamilyTestSupport.kid("Mia Rossi", DANA_CODE)));
+        t.registration.register(rossi, "rossi@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE), FamilyTestSupport.skater("Mia Rossi", DANA_CODE)));
         approve("Mia Rossi");
 
         assertThatThrownBy(() -> book(park, idOf(rossi, "Mia Rossi"), UUID.randomUUID().toString(), pick(MONDAY, "06:00")))
@@ -204,7 +204,7 @@ class BookingServiceTest {
 
     @Test
     void thePageListsTheSkatersLessonsWithEveryCoachPastTheWindowForTheClashWarning() {
-        // ADR-025 d5, amended 2026-11-30 (Batch 19): the website checks for clashes from this list before booking.
+        // The website checks for clashes from this list before booking.
         AccessContext ben = t.coach("Ben", "4R8T-WH6C");
         new ScheduleService(scheduleRepo, t.coaches).save(ben, 0, List.of(mondayMornings(6000)));
         new ScheduleChangeService(scheduleRepo, t.coaches, Clock.fixed(NOW, ZoneOffset.UTC)).apply(ben);
@@ -244,7 +244,7 @@ class BookingServiceTest {
     void aCoachWithNoScheduleSaysSo() {
         AccessContext ben = t.coach("Ben", "4R8T-WH6C");
         ClientContext lee = FamilyTestSupport.newFamily();
-        t.registration.register(lee, "lee@example.com", FamilyTestSupport.guardian(List.of("4R8T-WH6C"), FamilyTestSupport.kid("Sam Lee", "4R8T-WH6C")));
+        t.registration.register(lee, "lee@example.com", FamilyTestSupport.guardian(List.of("4R8T-WH6C"), FamilyTestSupport.skater("Sam Lee", "4R8T-WH6C")));
         t.studentRepo.list(ben).forEach(student -> t.links.approved(t.studentRepo.approve(ben, student.studentId())));
 
         BookingPage page = booking.page(lee, ben.coachId(), idOf(lee, "Sam Lee"));
@@ -364,5 +364,46 @@ class BookingServiceTest {
             assertThat(series.recurrence().endDate()).isEqualTo(LocalDate.of(2026, 12, 14));
             assertThat(series.recurrence().startedOn()).isEqualTo(MONDAY);
         });
+    }
+
+    @Test
+    void aKeySeenAgainWithADifferentRequestIsRefusedAndBooksNothing() {
+        book(park, ava, "reused-key-0001", pick(MONDAY, "06:00"));
+
+        assertThatThrownBy(() -> book(park, ava, "reused-key-0001", pick(MONDAY, "06:00"), pick(MONDAY, "06:30")))
+                .isInstanceOf(DomainException.class).hasMessage(BookingService.KEY_REUSED)
+                .satisfies(error -> assertThat(((DomainException) error).reason()).isEqualTo(DomainException.Reason.CONFLICT));
+
+        assertThat(booking.myBookings(park).upcoming()).singleElement()
+                .satisfies(lesson -> assertThat(lesson.lesson().startTime()).isEqualTo(LocalTime.of(6, 0)));
+    }
+
+    @Test
+    void aRefusedRequestLeavesItsKeyFree() {
+        assertThatThrownBy(() -> book(park, ava, "refused-key-001", pick(LocalDate.of(2027, 2, 15), "06:00")))
+                .hasMessage("That date is further ahead than you can book.");
+        assertThat(book(park, ava, "refused-key-001", pick(MONDAY, "06:00")).picks()).extracting(PickResult::outcome)
+                .containsExactly(BookingOutcome.BOOKED);
+    }
+
+    @Test
+    void theKeyIsRememberedInTheFamilysPartitionForThirtyDaysWithoutTheRequestItself() {
+        book(park, ava, "kept-key-000001", pick(MONDAY, "06:00"));
+        var item = t.f.clients.forSetup().getItem(request -> request.tableName(t.f.table).key(java.util.Map.of(
+                "PK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS("CLIENT#" + park.clientId()),
+                "SK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS("BOOKREQUEST#kept-key-000001")))).item();
+        assertThat(item.get("requestHash").s()).hasSize(64);
+        assertThat(item.get("expiresAt").n()).isEqualTo(Long.toString(NOW.plus(java.time.Duration.ofDays(30)).getEpochSecond()));
+    }
+
+    @Test
+    void aSeriesNamesTheRequestThatBookedItEvenWhenItsHeaderWasNeverWritten() {
+        BookingResult result = bookSeries(ava, "series-key-0006", 1, "2026-11-30", pick(MONDAY, "06:00"));
+        t.f.clients.forSetup().deleteItem(request -> request.tableName(t.f.table).key(java.util.Map.of(
+                "PK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS("CLIENT#" + park.clientId()),
+                "SK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS(
+                        "RECURRENCE#" + dana.coachId() + "#" + result.series().get(0).recurrenceId()))));
+        assertThat(booking.myBookings(park).series()).singleElement()
+                .satisfies(series -> assertThat(series.requestKey()).isEqualTo("series-key-0006"));
     }
 }

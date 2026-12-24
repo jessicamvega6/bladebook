@@ -2,8 +2,8 @@
 // The coach and family websites are separate hosts (owner, 2026-11-16) so the browser keeps
 // each site's sign-in apart from the other's.
 //
-// The /api/* behaviour sends API calls to API Gateway on the same host, with the origin secret (ADR-019, I1). Both
-// behaviours refuse visitors outside the United States with a CloudFront Function (ADR-019, amended 2026-11-17).
+// The /api/* behaviour sends API calls to API Gateway on the same host, with the origin secret (I1). Both
+// behaviours refuse visitors outside the United States with a CloudFront Function.
 // The built website is uploaded by the stack itself (Batch 17c): see `Website`'s upload below.
 
 import { existsSync } from 'node:fs';
@@ -33,7 +33,7 @@ export interface WebsiteProps {
   /** The built website to upload: a folder from `siteFiles`. */
   readonly files: string;
   /**
-   * What the website's sign-in forms need (ADR-023 d11), uploaded as its `config.json` (I32's batch, 18): CI builds one
+   * What the website's sign-in forms need, uploaded as its `config.json` (I32's batch, 18): CI builds one
    * copy of the websites for every environment, so the user pool can't be built in. Public, as any browser app's are.
    */
   readonly signIn: { readonly userPoolId: string; readonly appClientId: string };
@@ -46,7 +46,7 @@ export function siteConfig(region: string, signIn: WebsiteProps['signIn']): Reco
 
 /**
  * The Content Security Policy (I17; ADR-MASTER section 1): BladeBook's own files only, plus Cognito, which the sign-in
- * forms call directly (ADR-023 d11). No inline scripts or styles (the built pages have none), no framing, plugins, base
+ * forms call directly. No inline scripts or styles (the built pages have none), no framing, plugins, base
  * changes or forms posting elsewhere. Fonts are BladeBook's own (Figtree, web/src/shared/styles/fonts.css).
  */
 export function contentSecurityPolicy(region: string): string {
@@ -90,8 +90,8 @@ export function siteFiles(scope: Construct, site: 'coach' | 'family'): string {
 export const VIEWER_IP_HEADER = 'x-bladebook-viewer-ip';
 
 /**
- * Where BladeBook is open, by CloudFront's country code: the 50 states and DC, which CloudFront reports as `US` (ADR-019,
- * amended 2026-11-17). The territories have their own codes and are refused (owner, 2026-11-17).
+ * Where BladeBook is open, by CloudFront's country code: the 50 states and DC, which CloudFront reports as `US`.
+ * The territories have their own codes and are refused (owner, 2026-11-17).
  */
 export const ALLOWED_COUNTRIES = ['US'] as const;
 

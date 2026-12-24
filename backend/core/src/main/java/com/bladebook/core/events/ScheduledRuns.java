@@ -1,5 +1,6 @@
 package com.bladebook.core.events;
 
+import com.bladebook.core.service.LatePaymentJob;
 import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.accesslog.CloudWatchAccessLog;
 import com.bladebook.core.accesslog.RequestIds;
@@ -28,8 +29,6 @@ import software.amazon.awssdk.regions.providers.DefaultAwsRegionProviderChain;
 import software.amazon.awssdk.services.lambda.LambdaClient;
 import software.amazon.awssdk.services.lambda.model.InvocationType;
 import software.amazon.awssdk.services.lambda.model.InvokeResponse;
-import software.amazon.awssdk.services.ssm.SsmClient;
-import software.amazon.awssdk.services.ssm.model.ParameterNotFoundException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -52,8 +51,8 @@ import java.util.logging.Logger;
  * directly, with the time it was scheduled for. Each job takes the date that time falls on in the launch time zone (or, for
  * the sweep, the time itself), never the clock, so a re-run or a late run works on its own date.
  *
- * <p>Each run that reads personal data writes one access-log line (ADR-MASTER section 18; I21). The roller, the year close
- * and the sweep also report a completion metric, which drives their missed-run alarms (section 19).
+ * <p>Each run that reads personal data writes one access-log line (ADR-MASTER section 18; I21). The roller, the year close,
+ * the sweep and the late-payment run also report a completion metric, which drives their missed-run alarms (section 19).
  */
 public final class ScheduledRuns {
 
@@ -67,6 +66,7 @@ public final class ScheduledRuns {
         LESSON_ROLLER("sched-lesson-roller", "LessonRollerCompleted"),
         YEAR_CLOSE("sched-year-close", "YearCloseCompleted"),
         DEADLINE_SWEEP("sched-deadline-sweep", "DeadlineSweepCompleted"),
+        LATE_PAYMENT("sched-late-payment", "LatePaymentCompleted"),
         DRIFT_CHECK("sched-drift-check", "DriftCheckCompleted");
 
         public final String rule;
@@ -107,6 +107,8 @@ public final class ScheduledRuns {
             Job.LESSON_ROLLER, List.of(),
             Job.YEAR_CLOSE, List.of(),
             Job.DEADLINE_SWEEP, List.of("invitedByName", "leftStudentName", "partnerName", "studentName"),
+            // It adds an amount to each late line and outputs counts only.
+            Job.LATE_PAYMENT, List.of(),
             // It reads seats to find coaches, and outputs counts only.
             Job.DRIFT_CHECK, List.of());
 
@@ -138,6 +140,7 @@ public final class ScheduledRuns {
     private final Supplier<Integer> unpaidThresholdDays;
     private final ClosedYearJob yearClose;
     private final DeadlineSweepService sweep;
+    private final LatePaymentJob latePayment;
     private final Reconciler reconciler;
 
     public ScheduledRuns(String function, TenantClients clients, String table, Mailer mailer, NotificationService.Links links,
@@ -162,6 +165,7 @@ public final class ScheduledRuns {
         PaymentService payments = new PaymentService(new PaymentRepository(clients, table), schedules,
                 new StudentRepository(clients, table), coaches, clock);
         this.yearClose = new ClosedYearJob(notify, new FinancialService(payments, coaches, new FinancialRepository(clients, table), clock));
+        this.latePayment = new LatePaymentJob(notify);
         // No in-process seat events on AWS: consumer-invite follows the sweep's writes through the stream.
         this.sweep = new DeadlineSweepService(new ShareRepository(clients, table), SeatEvents.NONE);
     }
@@ -177,8 +181,8 @@ public final class ScheduledRuns {
         String from = env.apply("BLADEBOOK_MAIL_FROM");
         Mailer mailer = from == null || from.isBlank() ? Mailer.none(function)
                 : SesMailer.aws(new SesMailer.Senders(from, required(env, "BLADEBOOK_MAIL_NOREPLY")));
-        String parameter = env.apply("BLADEBOOK_UNPAIDTHRESHOLDPARAMETER");
-        Supplier<Integer> threshold = parameter == null || parameter.isBlank() ? () -> null : parameterStore(parameter);
+        Integer thresholdDays = threshold(env.apply("BLADEBOOK_UNPAIDTHRESHOLDDAYS"));
+        Supplier<Integer> threshold = () -> thresholdDays;
         return new ScheduledRuns(function, TenantClients.consumer(), required(env, "BLADEBOOK_TABLE"), mailer,
                 new NotificationService.Links(required(env, "BLADEBOOK_COACHSITEURL"), required(env, "BLADEBOOK_FAMILYSITEURL")),
                 threshold, Clock.systemUTC(), lambdaReconciler(env.apply("BLADEBOOK_RECONCILEFUNCTION")));
@@ -215,20 +219,7 @@ public final class ScheduledRuns {
         };
     }
 
-    /** The threshold from Parameter Store; a missing or blank parameter means no threshold, so nothing is sent. */
-    private static Supplier<Integer> parameterStore(String name) {
-        SsmClient ssm = SsmClient.builder().httpClient(UrlConnectionHttpClient.create())
-                .region(new DefaultAwsRegionProviderChain().getRegion()).build();
-        return () -> {
-            try {
-                return threshold(ssm.getParameter(r -> r.name(name)).parameter().value());
-            } catch (ParameterNotFoundException e) {
-                return null;
-            }
-        };
-    }
-
-    /** A threshold setting's value: whole days, or blank for none. */
+    /** The unpaid reminder's threshold, from the deploy's config: whole days, or blank or unset for none, so nothing is sent. */
     static Integer threshold(String value) {
         return value == null || value.isBlank() ? null : Integer.valueOf(value.trim());
     }
@@ -246,7 +237,7 @@ public final class ScheduledRuns {
      * job fails, an email it didn't get accepted included, so Lambda retries it (or, for a job with a queue, puts it there).
      */
     public Outcome run(String json, String lambdaRequestId) {
-        RequestIds.begin(RequestIds.forJob(function, lambdaRequestId)); // ADR-010 d8, Batch 32b
+        RequestIds.begin(RequestIds.forJob(function, lambdaRequestId)); // Batch 32b
         try {
             Outcome outcome = run(json);
             // Counts only (ADR-MASTER section 18). The completion metric is its own line, written by the handler.
@@ -318,6 +309,11 @@ public final class ScheduledRuns {
                 metrics.put("DriftMissedCancellations", counts.get("missedCancellations"));
                 metrics.put("DriftOutstandingReprices", counts.get("outstandingReprices"));
                 return new Outcome(job, date, Map.copyOf(counts), metricLine(metrics, function, Instant.now()));
+            }
+            case LATE_PAYMENT -> {
+                LatePaymentJob.Result r = latePayment.run(scheduledTime);
+                counts.put("owed", r.owed());
+                counts.put("feesAdded", r.feesAdded());
             }
             case DEADLINE_SWEEP -> {
                 DeadlineSweepService.Swept r = sweep.sweep(scheduledTime.truncatedTo(ChronoUnit.SECONDS));

@@ -18,7 +18,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
- * The personal-data access log (ADR-MASTER section 18; ADR-012). Every core method that returns someone else's personal
+ * The personal-data access log (ADR-MASTER section 18). Every core method that returns someone else's personal
  * data records a line here before it returns: who asked (the coach or family, and its role), the operation, the IDs of the
  * records returned, and the <b>names</b> of the personal-data fields returned, never their values. The API adds the time,
  * the request ID and the visitor's address.

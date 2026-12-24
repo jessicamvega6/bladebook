@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { fakes } from '../../test/fakeAuth';
 import { App } from '../App';
-import type { BookResult, BookingPage, Family } from '../api';
+import type { BookResult, BookingPage, Family, MyLesson } from '../api';
 import { APPROVED, BEN_PAGE, DANA_PAGE, LESSONS, TWO_COACHES, WAITING, json } from '../testData';
 
 type Sent = { coachId: string; studentId: string; idempotencyKey: string; picks: Array<{ date: string; startTime: string }>; repeat?: boolean; everyWeeks?: number; until?: string };
@@ -285,9 +285,12 @@ describe('3 · confirm and 4 · result', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await userEvent.click(screen.getByRole('button', { name: 'Book 1 lesson' }));
 
-    // The website already retried once by itself (ADR-006 d4b); both attempts failed.
-    expect(await screen.findByRole('heading', { name: 'Nothing was booked for Ava' })).toBeInTheDocument();
-    expect(screen.getByText('Didn’t go through')).toBeInTheDocument();
+    // The website already retried once by itself; both attempts failed.
+    expect(await screen.findByRole('heading', { name: 'We couldn’t confirm Ava’s booking' })).toBeInTheDocument();
+    expect(screen.getByText('Not confirmed')).toBeInTheDocument();
+    expect(screen.getByText('We couldn’t confirm your booking with Coach Dana')).toBeInTheDocument();
+    expect(screen.getByText('Some lessons may have been booked. Try again to finish; nothing is booked twice.')).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing was booked/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('heading', { name: '1 lesson booked for Ava' })).toBeInTheDocument();
@@ -382,4 +385,135 @@ describe('more than one coach', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled());
     expect(screen.getByText('No times picked yet.')).toBeInTheDocument();
   });
+});
+
+describe('resubmitting without a series the failed attempt booked (Batch 24)', () => {
+  const at = (iso: string) => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date(iso)); };
+  afterEach(() => vi.useRealTimers());
+
+  const wednesday = (date: string): MyLesson => ({ ...LESSONS[0]!, coachId: 'dana', studentId: 'ava', studentName: 'Ava Park', coachFirstName: 'Dana',
+    date, startTime: '16:00', startsAtUtc: `${date}T22:00:00Z`,
+    coachTz: 'America/Chicago', requiredNoticeHours: 24, recurrenceId: 'wed', intervalWeeks: 1 });
+
+  /** The first attempt (a repeating Wednesday 4:00 PM) fails twice after booking; the second books Monday 6:00 AM, repeating. */
+  async function resubmit(options: { seriesKey?: (failedKey: string) => string; again?: string; change?: () => Promise<Response> } = {}) {
+    let failedKey = '';
+    const changes: unknown[] = [];
+    const { sent, fetchMock } = server(APPROVED, { dana: DANA_PAGE }, (request) => {
+      if (!failedKey) failedKey = request.idempotencyKey;
+      return request.idempotencyKey === failedKey ? json(500, { error: 'SERVER', message: 'x' }) : json(200, booked(request));
+    });
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => {
+      if (url === '/api/client/bookings' && init?.method === 'GET') {
+        return json(200, { recent: [], upcoming: ['2026-11-18', '2026-11-25', '2026-12-02'].map(wednesday),
+          series: [{ coachId: 'dana', recurrenceId: 'wed', studentId: 'ava', studentName: 'Ava Park', coachFirstName: 'Dana', weekday: 'WEDNESDAY',
+            startTime: '16:00', intervalWeeks: 1, endDate: '2026-12-02', lessonsLeft: 3, lastLesson: '2026-12-02',
+            requestKey: (options.seriesKey ?? ((key: string) => key))(failedKey) }] });
+      }
+      if (url === '/api/client/series/change') {
+        changes.push(JSON.parse(init!.body as string));
+        return options.change ? options.change() : json(200, { cancelled: 3, late: true, coachFirstName: 'Dana', studentName: 'Ava Park', endDate: '2026-12-02', intervalWeeks: 1, status: 'ENDED' });
+      }
+      return base(url, init);
+    });
+    const bookOne = async (day: string, name: RegExp) => {
+      window.location.hash = `#/book/day/${day}`;
+      await userEvent.click(await screen.findByRole('button', { name }));
+      await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+      await userEvent.click(screen.getByRole('checkbox', { name: /Repeat/ }));
+      fireEvent.change(screen.getByLabelText('Until'), { target: { value: '2026-12-02' } });
+      await userEvent.click(screen.getByRole('button', { name: /^Book \d+ lessons?$/ }));
+    };
+    open('#/book/day/2026-11-18');
+    await bookOne('2026-11-18', /^4:00 PM/);
+    await screen.findByRole('heading', { name: 'We couldn’t confirm Ava’s booking' });
+    await bookOne(options.again === 'same' ? '2026-11-18' : '2026-11-16', options.again === 'same' ? /^4:00 PM/ : /^6:00 AM/);
+    await screen.findByRole('heading', { name: '1 lesson booked for Ava' });
+    return { sent, changes };
+  }
+
+  test('asks about it, and Keep them leaves it booked', async () => {
+    at('2026-11-10T15:00:00Z');
+    const { changes } = await resubmit();
+    expect(await screen.findByText('You also have Wednesdays at 4:00 PM booked')).toBeInTheDocument();
+    expect(screen.getByText('From your earlier attempt (3 lessons). Do you still want them?')).toBeInTheDocument();
+    expect(screen.queryByText(/late cancellation fee/)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Keep them' }));
+    expect(screen.getByText('Kept. Those lessons stay booked.')).toBeInTheDocument();
+    expect(screen.queryByText('You also have Wednesdays at 4:00 PM booked')).not.toBeInTheDocument();
+    expect(changes).toEqual([]);
+  });
+
+  test('names a lesson inside the notice period on the card, and Cancel them stops the series in one tap', async () => {
+    at('2026-11-17T15:00:00Z'); // Wednesday's 4:00 PM is 31 hours away…
+    const { changes } = await resubmit();
+    await screen.findByText('You also have Wednesdays at 4:00 PM booked');
+    expect(screen.queryByText(/late cancellation fee/)).not.toBeInTheDocument();
+    cleanup(); sessionStorage.clear();
+
+    at('2026-11-17T23:00:00Z'); // …and now 23, with Coach Dana's day still Tuesday
+    const second = await resubmit();
+    expect(await screen.findByText('Wed, Nov 18 · 4:00 PM is less than 24 hours away. Cancelling it may incur a late cancellation fee from Coach Dana.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel them' }));
+    expect(await screen.findByText('3 lessons on Wednesdays at 4:00 PM cancelled. Coach Dana has been told, because it’s a late cancellation.')).toBeInTheDocument();
+    expect(second.changes).toEqual([{ coachId: 'dana', recurrenceId: 'wed', change: 'STOP' }]);
+    expect(changes).toEqual([]);
+  });
+
+  test('today’s lesson is said to stay booked', async () => {
+    at('2026-11-18T15:00:00Z');
+    await resubmit();
+    expect(await screen.findByText('From your earlier attempt (2 lessons after today). Do you still want them? Today’s lesson stays booked either way.')).toBeInTheDocument();
+  });
+
+  test('a cancel that fails says so and keeps asking', async () => {
+    at('2026-11-10T15:00:00Z');
+    await resubmit({ change: () => json(409, { error: 'CONFLICT', message: 'This changed while you were looking at it.' }) });
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel them' }));
+    expect(await screen.findByText('This changed while you were looking at it.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Keep them' })).toBeEnabled();
+  });
+
+  test('never asks about a series another booking made, or one that’s in the new request', async () => {
+    at('2026-11-10T15:00:00Z');
+    await resubmit({ seriesKey: () => 'some-other-request' });
+    await waitFor(() => expect(sessionStorage.getItem('bb.family.failedBookings')).toBe('[]'));
+    expect(screen.queryByText(/You also have/)).not.toBeInTheDocument();
+    cleanup(); sessionStorage.clear();
+
+    await resubmit({ again: 'same' });
+    await waitFor(() => expect(sessionStorage.getItem('bb.family.failedBookings')).toBe('[]'));
+    expect(screen.queryByText(/You also have/)).not.toBeInTheDocument();
+  });
+});
+
+describe('the result page after a refresh', () => {
+  test('goes to My bookings, and Back doesn’t return to it', async () => {
+    const { fetchMock } = server(APPROVED, { dana: DANA_PAGE });
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation((url: string, init?: RequestInit) => url === '/api/client/bookings'
+      ? json(200, { recent: [], upcoming: [], series: [] }) : base(url, init));
+    window.location.hash = '#/book';
+    const pagesBefore = window.history.length;
+    open('#/book/result');
+
+    expect(await screen.findByRole('heading', { name: 'My bookings' })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#/bookings');
+    expect(screen.queryByText('Nothing booked yet')).not.toBeInTheDocument();
+    // Opening the result page added one entry; the move to My bookings replaced it.
+    expect(window.history.length).toBe(pagesBefore + 1);
+  });
+});
+
+test('a coach with a late-payment fee says so on the booking page; one without says nothing', async () => {
+  server(APPROVED, { dana: { ...DANA_PAGE, late: { feeMinor: 1000, currency: 'USD', feeDays: 7, blockDays: 7 } } });
+  open('#/book');
+  expect(await screen.findByText('Lessons unpaid 7 days after they end have a $10 late-payment fee, and booking with Dana pauses until they’re paid.')).toBeInTheDocument();
+  cleanup();
+  server(APPROVED, { dana: { ...DANA_PAGE, late: { feeMinor: null, currency: 'USD', feeDays: null, blockDays: null } } });
+  open('#/book');
+  await screen.findByText('Cancelling with Coach Dana');
+  expect(screen.queryByText('Paying Coach Dana')).not.toBeInTheDocument();
 });

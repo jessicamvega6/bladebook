@@ -32,7 +32,7 @@ import java.util.Map;
 /**
  * Makes BladeBook's one table on DynamoDB Local. On AWS the table comes from infrastructure code,
  * which isn't chosen yet. The indexes (GSI1 to GSI4) are added by the batches that first need them:
- * Batch 4 adds GSI1, by client, for a family's own seats (ADR-031 decision 2); Batch 11 adds GSI4, the shared-lesson
+ * Batch 4 adds GSI1, by client, for a family's own seats; Batch 11 adds GSI4, the shared-lesson
  * deadlines the hourly sweep reads; Batch 13 adds GSI2 (seats by date, for the 7am job) and GSI3 (unpaid seats, for the
  * weekly reminder), and {@link #backfillSeatIndexes} gives seats written before then their keys.
  */

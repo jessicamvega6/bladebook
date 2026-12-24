@@ -1,7 +1,7 @@
 /**
  * Sign-up step 4, "Confirm your business email" (design: signup-4-confirm-email). The code shows as Not working yet
- * until the address is confirmed (ADR-016, amended 2026-11-06). The email's link opens the confirm page
- * (#/confirm-email/<token>; ADR-016, amended 2026-11-12), often in another tab or on the phone, so this page looks again
+ * until the address is confirmed. The email's link opens the confirm page
+ * (#/confirm-email/<token>), often in another tab or on the phone, so this page looks again
  * whenever the coach comes back to it.
  *
  * "Change address" opens a box here for the corrected address, which replaces the one waiting; in the design it goes

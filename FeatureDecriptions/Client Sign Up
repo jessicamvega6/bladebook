@@ -1,5 +1,5 @@
 Client Sign Up:
-*Updated 2026-10-12 to match the Harbor design (design/harbor/client/static/signup-*.html). The design is the source of truth.*
+*Matches the Harbor design (design/harbor/client/static/signup-*.html). The design is the source of truth.*
 
 Five steps, with a step counter across the top. "Already have an account? Log in" on the first step.
 
@@ -7,7 +7,7 @@ Registration flow:
   There is no invite email and no coach-created credential. A client is given the site URL and the coach's
   coach code, and registers themselves:
     1. Create a Cognito account (email + password), verify the email.
-       *Decided by the owner 2026-11-09 (ADR-023 d11):* on BladeBook's own sign-up steps (2 and 3 of the five), not
+       This happens on BladeBook's own sign-up steps (2 and 3 of the five), not
        Cognito's hosted sign-up page, so the family never leaves the sign-up flow. The browser sends the email,
        password and code straight to Cognito; BladeBook's servers never see them.
     2. Enter the coach code. It resolves to exactly one coach, or registration stops.
@@ -17,34 +17,24 @@ Registration flow:
     4. The students wait for the coach's approval (see "Coach approval" below).
   Multiple children in one sign-up is a first-class path, not an afterthought — the sibling case is common
   enough that requiring a second account per child would be the wrong default.
-  *(from ADR-002 decision 1, moved 2026-11-08)*
 
 Step 1, Coach code:
 CoachCode/Coach Name   : Code given to client by coach outside of website.
-            : ~~On focusOut of input field and while value.length = 8 check to see if this is a valid coach code.~~
-              *Design:* the code is checked as the family types, once it has 8 letters and numbers (a dash, e.g. 7K2Q-M9XT, is ignored; case doesn't matter). *Coach codes are 8 random characters (ADR-002, 2026-10-13).*.
-              If yes, display coach name and photo (if uploaded) *(Profile photo is Phase 2 (ADR-016 d5); MVP shows initials.)*
-              The lookup returns only the coach's name (ADR-022 d7).
-              ~~The screen says *"Code found — you're signing up with Dana"* with the coach's photo.~~ The screen shows a
-              "Code found" badge with the coach's card, and the button reads "Continue with <coach first name>".
-              *Amended 2026-10-05:* photos are Phase 2 (ADR-016 d5), so in MVP the code screen shows the coach's
-              **initials**, built from the coach's first and last names.
-              *Ruled by the owner 2026-11-09.* The design's wording replaces ADR-022's quoted sentence.
-              *(from ADR-022 decision 7, moved 2026-11-08)*
-            : ~~Code has to match coach name or nothing is displayed/error is displayed saying please check code/coach name~~
-              *Design:* the family enters only the code, not the coach's name. Before a match, a placeholder says the coach
+            : *Design:* the code is checked as the family types, once it has 8 letters and numbers (a dash, e.g. 7K2Q-M9XT, is ignored; case doesn't matter). *Coach codes are 8 random characters.*
+              If yes, display the coach's name. The lookup returns only the coach's name.
+              The screen shows a "Code found" badge with the coach's card, and the button reads "Continue with <coach
+              first name>". Photos are Phase 2, so in MVP the code screen shows the coach's **initials**, built from
+              the coach's first and last names.
+            : *Design:* the family enters only the code, not the coach's name. Before a match, a placeholder says the coach
               will appear there so they can check it's the right one. A full-length code that matches no coach shows:
               "That code doesn't match a coach. Check it with your coach. Codes are 8 letters and numbers."
-              *Design (2026-10-13):* a skater's share code typed here (three letters, a dash, five characters, e.g.
+              *Design:* a skater's share code typed here (three letters, a dash, five characters, e.g.
               MIA-4K7QX) shows "That looks like a skater's share code. Ask your coach for their coach code."
             : Continue stays disabled until a code is found. Once found it reads "Continue with <coach first name>",
               with "Wrong coach? Check the code with them." under it.
             : look up what Rate limiting would look like for the pic display
 
 Step 2, About you (the person who books and pays for lessons):
-~~Is Minor: checkbox~~
-~~Guardian First name:~~
-~~Guardian Last Name:~~
 *Design:* "Who are the lessons for?": "Me (18 or older)" or "A child I'm guardian of".
     Either way the person signing up enters their own first and last name here. A guardian adds the child on step 4.
     Under 18 and skating? The guardian signs up and adds them.
@@ -52,17 +42,16 @@ Step 2, About you (the person who books and pays for lessons):
 Contact Section:
 mobile phone number:
 email: used for logging in, confirmations and reminders.
-      *To-do (2026-10-23):* an email that already has a coach account isn't refused; the person proves they own it,
+      *To-do:* an email that already has a coach account isn't refused; the person proves they own it,
       and the family side is added to that account. See Coach Who Is Also a Parent.md.
 
-~~Terms and Agreements for SMS~~
-*Design:* "Text me reminders too" checkbox (SMS opt-in, ADR-007) with the terms under it: texts arrive the morning of a
+*Design:* "Text me reminders too" checkbox (SMS opt-in) with the terms under it: texts arrive the morning of a
     lesson and when a lesson is cancelled, message and data rates may apply, reply STOP to stop and HELP for help,
-    email reminders always go out. *Phase 2 (2026-10-12): all client SMS deferred.*
+    email reminders always go out. *Phase 2: all client SMS is deferred.*
 
 password field, with the password rules listed under it (at least 8 characters)
 confirm password field: confirm password can =not allow pasting. The hint says pasting is turned off.
-  *2026-11-09 (ADR-023 d11):* both password boxes are on this BladeBook page. The browser checks they match and
+  Both password boxes are on this BladeBook page. The browser checks they match and
   shows the rules as they're met; Cognito enforces the rules and stores the password. "Create account" calls
   Cognito's sign-up from the browser, which emails the step 3 code.
 
@@ -73,78 +62,67 @@ A 6-digit code is emailed to the address from step 2. It expires in 24 hours.
 "Verify email" button, "Resend code" and "Use a different email" links.
 
 Step 4, Skaters:
-~~Student Section:~~
-~~Student First Name:~~
-~~Student Last Name:~~
-~~Button to add another Student // is only enabled when is minor is checked~~
 *Design:*
   Guardian ("Who's skating?"): add one or more skaters, each with their full name, "Under 18?" yes or no, skating
     organization and number. "Add another skater" adds more. Each added skater can be removed.
     "Send to Coach <name>" is disabled until at least one skater is added.
   Adult skating themselves ("You're the skater"): their own name from step 2, an "I'm 18 or older" box, and their
     organization and number. A link lets them change who the lessons are for.
-    *Decided by the owner 2026-11-09:* "I'm 18 or older" is a real confirmation. It starts unticked, and the send
+    "I'm 18 or older" is a real confirmation. It starts unticked, and the send
     button stays off until it's ticked. The note under it says a skater under 18 needs a guardian to sign up and add
     them. "Change who the lessons are for" goes back to step 2 with "A child I'm guardian of" chosen.
 
-Clients must have a USFSA/USA Hockey registration number to sign up. This number is given to them from the USFSA/USA Hockey organization. USA Hockey numbers change each season; US Figure Skating members seem to keep theirs. *Since 2026-10-16: US Figure Skating, USA Hockey or Learn to Skate USA (ADR-029); other organizations, Kim §12.*
+Clients must have a USFSA/USA Hockey registration number to sign up. This number is given to them from the USFSA/USA Hockey organization. USA Hockey numbers change each season; US Figure Skating members seem to keep theirs. *Accepted: US Figure Skating, USA Hockey or Learn to Skate USA; other organizations, Kim §12.*
     Check to see if there is an API to check if the number is valid for the year/season.  *No way to verify it is valid as of now. Coach can verify themselves if they care*
     *Design:* the number is per skater, not per account. Each skater picks U.S. Figure Skating (member number),
-    USA Hockey (registration number) or Learn to Skate USA (member number; added to the design 2026-10-20) and enters the number. The hint says USA Hockey numbers change every season.
-    *Decided 2026-10-12:* required for every skater. Phase 1 takes USFSA or USA Hockey only; Skate Canada and Hockey Canada are Phase 2.
-    *Decided 2026-10-16:* Learn to Skate USA numbers are accepted too, for beginners. Everyone must have a number (Kim). (ADR-029)
+    USA Hockey (registration number) or Learn to Skate USA (member number) and enters the number. The hint says USA Hockey numbers change every season.
+    Required for every skater. Phase 1 takes US Figure Skating, USA Hockey or Learn to Skate USA (for beginners);
+    Skate Canada and Hockey Canada are Phase 2. Everyone must have a number.
     *Validation:* the number is a free-text box, so it must be checked and cleaned up before it's saved:
         trim spaces, uppercase, check it against a pattern for its organization (allowed characters only), cap the length,
         and store the cleaned-up form. This checks the shape only, not that the number is real.
         USA Hockey: 14 characters, 9 digits and 5 letters, with a check digit that changes each season (a setting, not code).
-        US Figure Skating: format not yet known; get it from a real card or Kim. See ADR-029 and Open-Pending §2b.
-        Learn to Skate USA: format not yet known either; ~~digits only within a loose length range until known~~ letters
-          and digits, 1 to 20 characters, like U.S. Figure Skating (owner, 2026-11-06; Kim §9 Q7 still open).
-    *Decided by the owner 2026-11-06, settling a conflict with the Harbor design (screens-account.js, acNumError):*
+        US Figure Skating: format not yet known; get it from a real card or Kim. See Open-Pending §2b.
+        Learn to Skate USA: format not yet known either (Kim §9 Q1); letters and digits, 1 to 20 characters, like
+          U.S. Figure Skating.
+    *Rule (as in the Harbor design, screens-account.js, acNumError):*
         US Figure Skating and Learn to Skate USA numbers are letters and digits, 1 to 20 characters. Anything else is
         refused with "Use letters and numbers only." or "That's too long for a member number."
         A rejected number gets a message naming the expected shape (for USA Hockey, "14 characters, 9 digits and
         5 letters"), never a hint that the number was looked up.
-        *(from ADR-029, amendment 2026-11-06 and decision 4, moved 2026-11-08)*
-        *Ruled by the owner 2026-11-09.* The designs already use this rule.
 
 Registration number:
   Nothing happens when a number lapses in MVP: BladeBook doesn't check it. A reminder to renew or update the number
-    is Phase 3. *(Kim's answer and owner, 2026-10-16; from ADR-029, amendment 2026-10-16, moved 2026-11-08)*
-  Learn to Skate USA numbers are accepted so beginners can sign up (owner, 2026-10-16).
+    is Phase 3.
+  Learn to Skate USA numbers are accepted so beginners can sign up.
   The sign-up and profile screens have the organization picker and the number box (Harbor design,
-    design/harbor/client/screens-account.js). The pickers offer all three Phase 1 organizations (Learn to Skate USA
-    added to the design 2026-10-20). The coach's Students list and Waiting for approval show each skater's number
-    and organization (added 2026-10-20, design/harbor/coach/screens-students.js).
-    *(from ADR-029 Consequences, moved 2026-11-08)*
+    design/harbor/client/screens-account.js). The pickers offer all three Phase 1 organizations. The coach's
+    Students list and Waiting for approval show each skater's number and organization
+    (design/harbor/coach/screens-students.js).
 
 Step 5, Waiting for approval:
 "You're in", signed in, with each skater listed as waiting for the coach's approval.
 Booking opens for each skater once the coach approves them. No email is sent (Phase 2; see "Coach approval" below).
-"Go to my account" button. While waiting, the family sees only Home and Profile (ADR-022 d6, see ClientHomeView).
+"Go to my account" button. While waiting, the family sees only Home and Profile (see ClientHomeView).
 
 Coach approval:
-  *Decided by the owner 2026-10-09, answering Items to ask Kim About.md §6 questions 2 and 4.* The coach approves
+  *Decided by the owner, answering Kim's questions on approval:* the coach approves
     everyone, siblings included: a skater a family adds later waits for approval like any new student, however
     well the coach knows the family.
   No reminder email for waiting approvals. Instead the coach website's Students tab shows the number of pending
-    students in its title. *(from ADR-002, amendment 2026-10-09, moved 2026-11-08)*
-  *Decided by the owner 2026-11-06, settling a conflict with the Harbor design (design/harbor/client/screens-account.js,
-    which promised "We'll email you as soon as Coach Dana approves" in six places):* the email telling a family their
-    skater was approved is Phase 2. MVP sends no approval email: the family sees the change the next time they open
-    the website (the waiting banner goes, and the coach becomes bookable). Until then, the six MVP messages must not
-    promise an email; they say the family can book once the coach approves. The rewording is drawn in
-    design/harbor/client/ (2026-11-08). *(from ADR-002, amendment 2026-11-06, moved 2026-11-08)*
-    *Ruled by the owner 2026-11-09.* Step 5 and the designs no longer mention an approval email.
+    students in its title.
+  The email telling a family their skater was approved is Phase 2. MVP sends no approval email: the family sees the
+    change the next time they open the website (the waiting banner goes, and the coach becomes bookable). The MVP
+    messages don't promise an email; they say the family can book once the coach approves (drawn in
+    design/harbor/client/).
 
 
 Profile Icon selection: A list of images uploaded by system phase 2
 
 
 Clients can have more than one coach. And at signup they put in all of their coaches codes.
-~~*Design:* sign-up takes one coach code. Entering several coaches at sign-up is Phase 2 (ADR-025, amended 2026-10-06).~~
-*Decided 2026-10-13: several coaches at sign-up is MVP (ADR-025 h). Design: signup-1-two-coaches.html,
-signup-4-skaters-two-coaches.html, signup-5-waiting-two-coaches.html.*
+*Several coaches at sign-up is MVP. Design: signup-1-two-coaches.html, signup-4-skaters-two-coaches.html,
+signup-5-waiting-two-coaches.html.*
   Step 1: each coach found is listed with a Remove button. Under the code box, "Add another coach" keeps the coach
     just found and clears the box for the next code. A code already on the list says so. Continue reads
     "Continue with <name>" for one coach, "Continue with N coaches" for more.
@@ -152,12 +130,7 @@ signup-4-skaters-two-coaches.html, signup-5-waiting-two-coaches.html.*
     is needed. The skater list shows each skater's coaches. The button reads "Send to your coaches".
   Step 5: each skater lists each coach they're waiting for. Booking with a coach opens once that coach approves.
   The adult skating themselves also picks which coaches.
-  *Decided by the owner 2026-10-07:* no limit on coaches per skater. A skater signs up with 1 to 10 coaches and adds
-    more later as needed; the multi-coach screens are designed for about 10. *(from ADR-025, amendment 2026-10-07,
-    moved 2026-11-08)*
-  *Decided by the owner 2026-10-13 (ADR-025 item h):* several coach codes at sign-up are MVP, not Phase 2. The first
-    step takes one code and offers "Add another coach"; each skater then ticks which of those coaches they join and
-    waits for each one separately. (Only the disclosure line about other coaches stays Phase 2.)
-    *(from ADR-025, amendment 2026-10-13, item h, moved 2026-11-08)*
-  Sign-up is unchanged by the 2026-11-06 "None of my coaches yet" choice on the profile: each skater still ticks at
-    least one coach. *(from ADR-025, amendment 2026-11-06, moved 2026-11-08)*
+  No limit on coaches per skater. A skater signs up with 1 to 10 coaches and adds more later as needed; the
+    multi-coach screens are designed for about 10.
+  Each skater waits for each of their coaches separately. Only the disclosure line about other coaches is Phase 2.
+  The profile's "None of my coaches yet" choice doesn't apply here: at sign-up each skater ticks at least one coach.

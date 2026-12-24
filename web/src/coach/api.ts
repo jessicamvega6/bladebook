@@ -1,4 +1,5 @@
 /** Typed calls to api-coach for the profile and sign-up (Batch 1). */
+import type { PaidVia, PaymentReport } from '../shared/logic/payments';
 import { apiFetch, type TokenSource } from '../shared/api/client';
 
 export type PaymentTypeName = 'CASH' | 'CASHAPP' | 'VENMO' | 'PAYPAL';
@@ -7,6 +8,14 @@ export interface PaymentType {
   type: PaymentTypeName;
   on: boolean;
   handle: string | null;
+}
+
+/**
+ * The late-payment settings (Batch 38). {@code feeOn} is null only while a new coach hasn't chosen. Amounts in cents.
+ * {@code blockAcknowledged}: sent when the booking pause is switched on; null in an answer.
+ */
+export interface LatePayments {
+  feeOn: boolean | null; feeMinor: number | null; feeDays: number | null; blockOn: boolean; blockDays: number | null; blockAcknowledged: boolean | null;
 }
 
 export interface Profile {
@@ -30,12 +39,13 @@ export interface Profile {
   codeWorks: boolean;
   paymentInstructions: string | null;
   paymentTypes: PaymentType[];
+  latePayments: LatePayments;
   /** Profile → Visibility & texts: shown to approved families only. Both start off. */
   showPhone: boolean;
   showEmail: boolean;
 }
 
-/** One address on Profile → Business email's list (ADR-016, amended 2026-11-12). */
+/** One address on Profile → Business email's list. */
 export interface EmailRow {
   address: string;
   /** Families' replies go here now. */
@@ -57,6 +67,7 @@ export interface SignupBody {
   currency: 'USD' | 'CAD';
   paymentInstructions: string;
   paymentTypes: PaymentType[];
+  latePayments: LatePayments;
 }
 
 export interface DetailsBody {
@@ -69,6 +80,7 @@ export interface DetailsBody {
 export interface PaymentsBody {
   paymentInstructions: string;
   paymentTypes: PaymentType[];
+  latePayments: LatePayments;
 }
 
 export function coachApi(token: TokenSource) {
@@ -283,7 +295,7 @@ export type LessonsApi = ReturnType<typeof lessonsApi>;
 // ------------------------------------------------------------- Batch 8
 
 export type PayStatus = 'UNPAID' | 'PAID' | 'WAIVED';
-export type PaidVia = 'CASH' | 'CASHAPP' | 'VENMO' | 'PAYPAL' | 'OTHER';
+export type { PaidVia };
 
 /** One skater's lesson that happened, at their share of the price. */
 export interface PaymentRowDto {
@@ -301,7 +313,14 @@ export interface PaymentRowDto {
   paidAt: string | null;
   /** Only on a family's late cancellation (Batch 36): its key, sent back with a write; when, in the coach's time; the notice in hours. */
   lateCancel: { key: string; cancelledAt: string; noticeHours: number } | null;
+  /** On an unpaid lesson the family says it has paid for (Batch 34): only the coach's Confirm paid marks it paid. */
+  report?: PaymentReport | null;
+  /** The late-payment fee once added (Batch 38): in {@code amountMinor} unless it was waived alone. */
+  lateFee?: { minor: number; waived: boolean } | null;
 }
+
+/** The part of a lesson's amount that is its late-payment fee. */
+export const lateFeeIn = (row: PaymentRowDto) => (row.lateFee && !row.lateFee.waived ? row.lateFee.minor : 0);
 
 /** Totals per currency, never across. */
 export interface PaymentsDto {
@@ -318,7 +337,7 @@ export interface PaymentsDto {
 export function paymentsApi(token: TokenSource) {
   // `seen`: the lesson as the page showed it. If it has changed since (another window), the server refuses (409).
   const seat = (r: PaymentRowDto, paidVia?: PaidVia | null, paidViaOther?: string | null) => ({ date: r.date, startTime: r.startTime,
-    studentId: r.studentId, paidVia: paidVia ?? null, paidViaOther: paidViaOther ?? null, seen: { status: r.status, paidAt: r.paidAt, paidVia: r.paidVia },
+    studentId: r.studentId, paidVia: paidVia ?? null, paidViaOther: paidViaOther ?? null, seen: { status: r.status, paidAt: r.paidAt, paidVia: r.paidVia, lateFeeMinor: lateFeeIn(r) },
     ...(r.lateCancel ? { lateCancelKey: r.lateCancel.key } : {}) });
   const post = (path: string, body: unknown) => apiFetch<PaymentRowDto>(`/api/coach/payments/${path}`, { method: 'POST', body, token, idempotent: true });
   return {
@@ -328,6 +347,8 @@ export function paymentsApi(token: TokenSource) {
       post('paid', seat(r, paidVia, paidVia === 'OTHER' && other?.trim() ? other.trim() : null)),
     /** Final (R7). */
     waive: (r: PaymentRowDto) => post('waive', seat(r)),
+    /** Waives the late-payment fee alone: the lesson stays owed at its own price. Final. */
+    waiveFee: (r: PaymentRowDto) => post('waive-fee', seat(r)),
     undo: (r: PaymentRowDto) => post('undo', seat(r)),
   };
 }
@@ -343,13 +364,15 @@ export interface FinanceMonthDto {
   earlierLessons: number; earlierGross: Record<string, number>;
   /** Earlier years' payments undone this month, already taken off {@code gross} (Batch 26). */
   undoneLessons: number; undoneGross: Record<string, number>;
+  /** The late-payment fees already in {@code gross} (Batch 38). */
+  feeGross?: Record<string, number>;
 }
 
 /** A year's figures (Batch 12): gross only; rink fees are Phase 2. {@code today}: the coach's date. */
 export interface FinanceYearDto {
   year: number; closed: boolean; today: string; months: FinanceMonthDto[]; paidLessons: number;
   gross: Record<string, number>; unpaid: Record<string, number>; earlierLessons: number; earlierGross: Record<string, number>;
-  undoneLessons: number; undoneGross: Record<string, number>; currency: string;
+  undoneLessons: number; undoneGross: Record<string, number>; feeGross?: Record<string, number>; currency: string;
 }
 
 export function financesApi(token: TokenSource) {

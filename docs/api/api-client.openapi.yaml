@@ -1,15 +1,15 @@
 openapi: 3.1.0
 info:
   description: |
-    BladeBook's family API (api-client), used by the family website. Generated from the code by a test and committed (ADR-013); don't edit it by hand.
+    BladeBook's family API (api-client), used by the family website. Generated from the code by a test and committed; don't edit it by hand.
 
-    **Signing in.** Every route needs both parts of the Cognito sign-in unless it says otherwise: the ID token as a bearer token and the access token in `X-BladeBook-Access` (ADR-023). The ID token must carry the `Client` group and the family website's app client.
+    **Signing in.** Every route needs both parts of the Cognito sign-in unless it says otherwise: the ID token as a bearer token and the access token in `X-BladeBook-Access`. The ID token must carry the `Client` group and the family website's app client.
 
-    **Errors.** Each route lists only its success response. Every error has the same body: `{"error": "<CODE>", "message": "<text for the person>"}`. A token that isn't a family's is **403**. A **401** with `SIGN_IN_AGAIN` means the password was entered more than 60 minutes ago or the session has been signed out (ADR-023 d6). A rejected request is **400** and a clash with the stored state **409**, each with its code.
+    **Errors.** Each route lists only its success response. Every error has the same body: `{"error": "<CODE>", "message": "<text for the person>"}`. A token that isn't a family's is **403**. A **401** with `SIGN_IN_AGAIN` means the password was entered more than 60 minutes ago or the session has been signed out. A rejected request is **400** and a clash with the stored state **409**, each with its code.
   title: BladeBook api-client
   version: mvp
 servers:
-- description: The family website's host; CloudFront sends /api/* to the API (ADR-019)
+- description: The family website's host; CloudFront sends /api/* to the API
   url: https://family.bladebook.org
 security:
 - accessToken: []
@@ -321,6 +321,59 @@ paths:
           description: OK
       tags:
       - family-controller
+  /api/client/payments:
+    get:
+      operationId: payment_payments
+      parameters:
+      - in: query
+        name: older
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PaymentCoachDto"
+          description: OK
+      tags:
+      - payment-controller
+  /api/client/payments/report:
+    post:
+      operationId: payment_report
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentReportBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ReportedDto"
+          description: OK
+      tags:
+      - payment-controller
+  /api/client/payments/report/undo:
+    post:
+      operationId: payment_undo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentUndoBody"
+        required: true
+      responses:
+        "204":
+          description: No Content
+      tags:
+      - payment-controller
   /api/client/registration:
     post:
       operationId: family_register
@@ -503,6 +556,13 @@ components:
         startTime:
           type: string
         studentName:
+          type: string
+    ChoiceDto:
+      type: object
+      properties:
+        handle:
+          type: string
+        via:
           type: string
     CoachDetailsDto:
       type: object
@@ -688,6 +748,20 @@ components:
       properties:
         inviteId:
           type: string
+    LateTermsDto:
+      type: object
+      properties:
+        blockDays:
+          type: integer
+          format: int32
+        currency:
+          type: string
+        feeDays:
+          type: integer
+          format: int32
+        feeMinor:
+          type: integer
+          format: int32
     LessonDto:
       type: object
       properties:
@@ -783,6 +857,8 @@ components:
           format: int32
         recurrenceId:
           type: string
+        requestKey:
+          type: string
         startTime:
           type: string
         studentId:
@@ -806,6 +882,8 @@ components:
             $ref: "#/components/schemas/LessonDto"
         hasSchedule:
           type: boolean
+        late:
+          $ref: "#/components/schemas/LateTermsDto"
         now:
           type: string
         requiredNoticeHours:
@@ -829,6 +907,36 @@ components:
           type: string
         windowLast:
           type: string
+    PaymentCoachDto:
+      type: object
+      properties:
+        choices:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChoiceDto"
+        coachId:
+          type: string
+        currency:
+          type: string
+        done:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentLessonDto"
+        firstName:
+          type: string
+        hasOlder:
+          type: boolean
+        lastName:
+          type: string
+        paymentInstructions:
+          type: string
+        requiredNoticeHours:
+          type: integer
+          format: int32
+        toPay:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentLessonDto"
     PaymentDto:
       type: object
       properties:
@@ -841,6 +949,68 @@ components:
           - CASHAPP
           - VENMO
           - PAYPAL
+    PaymentLessonBody:
+      type: object
+      properties:
+        key:
+          type: string
+        studentId:
+          type: string
+    PaymentLessonDto:
+      type: object
+      properties:
+        amountMinor:
+          type: integer
+          format: int32
+        canPay:
+          type: boolean
+        currency:
+          type: string
+        date:
+          type: string
+        durationMinutes:
+          type: integer
+          format: int32
+        key:
+          type: string
+        lateFeeMinor:
+          type: integer
+          format: int32
+        report:
+          $ref: "#/components/schemas/ReportDto"
+        startTime:
+          type: string
+        status:
+          type: string
+        studentId:
+          type: string
+        studentName:
+          type: string
+        why:
+          type: string
+    PaymentReportBody:
+      type: object
+      properties:
+        coachId:
+          type: string
+        lessons:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentLessonBody"
+        totalMinor:
+          type: integer
+          format: int64
+        via:
+          type: string
+    PaymentUndoBody:
+      type: object
+      properties:
+        coachId:
+          type: string
+        key:
+          type: string
+        studentId:
+          type: string
     PickBody:
       type: object
       properties:
@@ -888,6 +1058,23 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SkaterBody"
+    ReportDto:
+      type: object
+      properties:
+        at:
+          type: string
+        via:
+          type: string
+    ReportedDto:
+      type: object
+      properties:
+        currency:
+          type: string
+        report:
+          $ref: "#/components/schemas/ReportDto"
+        totalMinor:
+          type: integer
+          format: int64
     SeriesChangeBody:
       type: object
       properties:

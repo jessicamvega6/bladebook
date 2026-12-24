@@ -1,5 +1,5 @@
 /**
- * Cognito's answers, in BladeBook's words (ADR-023 d11; the log-in, sign-up and forgot-password feature files). A wrong
+ * Cognito's answers, in BladeBook's words (the log-in, sign-up and forgot-password feature files). A wrong
  * password and an email with no account get the same message ("Prevent user existence errors" is on), and nothing here
  * says which one it was.
  */

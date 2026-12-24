@@ -1,15 +1,15 @@
 openapi: 3.1.0
 info:
   description: |
-    BladeBook's coach API (api-coach), used by the coach website and its rinkside page. Generated from the code by a test and committed (ADR-013); don't edit it by hand.
+    BladeBook's coach API (api-coach), used by the coach website and its rinkside page. Generated from the code by a test and committed; don't edit it by hand.
 
-    **Signing in.** Every route needs both parts of the Cognito sign-in unless it says otherwise: the ID token as a bearer token and the access token in `X-BladeBook-Access` (ADR-023). The ID token must carry the `Coach` group and the coach website's app client.
+    **Signing in.** Every route needs both parts of the Cognito sign-in unless it says otherwise: the ID token as a bearer token and the access token in `X-BladeBook-Access`. The ID token must carry the `Coach` group and the coach website's app client.
 
-    **Errors.** Each route lists only its success response. Every error has the same body: `{"error": "<CODE>", "message": "<text for the person>"}`. A token that isn't a coach's is **403**. A **401** with `SIGN_IN_AGAIN` means the password was entered more than 60 minutes ago (4 hours on `/api/coach/rinkside/…`) or the session has been signed out; `SIGN_IN_TO_SAVE` means a schedule save needs the password entered in the last 15 minutes (ADR-023 d4, d6). A rejected request is **400** and a clash with the stored state **409**, each with its code.
+    **Errors.** Each route lists only its success response. Every error has the same body: `{"error": "<CODE>", "message": "<text for the person>"}`. A token that isn't a coach's is **403**. A **401** with `SIGN_IN_AGAIN` means the password was entered more than 60 minutes ago (4 hours on `/api/coach/rinkside/…`) or the session has been signed out; `SIGN_IN_TO_SAVE` means a schedule save needs the password entered in the last 15 minutes. A rejected request is **400** and a clash with the stored state **409**, each with its code.
   title: BladeBook api-coach
   version: mvp
 servers:
-- description: The coach website's host; CloudFront sends /api/* to the API (ADR-019)
+- description: The coach website's host; CloudFront sends /api/* to the API
   url: https://app.bladebook.org
 security:
 - accessToken: []
@@ -242,6 +242,24 @@ paths:
   /api/coach/payments/waive:
     post:
       operationId: payment_waive
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SeatBody"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RowDto"
+          description: OK
+      tags:
+      - payment-controller
+  /api/coach/payments/waive-fee:
+    post:
+      operationId: payment_waiveFee
       requestBody:
         content:
           application/json:
@@ -1051,6 +1069,32 @@ components:
         noticeHours:
           type: integer
           format: int64
+    LateFeeDto:
+      type: object
+      properties:
+        minor:
+          type: integer
+          format: int32
+        waived:
+          type: boolean
+    LatePaymentsDto:
+      type: object
+      properties:
+        blockAcknowledged:
+          type: boolean
+        blockDays:
+          type: integer
+          format: int32
+        blockOn:
+          type: boolean
+        feeDays:
+          type: integer
+          format: int32
+        feeMinor:
+          type: integer
+          format: int32
+        feeOn:
+          type: boolean
     LessonDto:
       type: object
       properties:
@@ -1085,6 +1129,11 @@ components:
         earlierLessons:
           type: integer
           format: int32
+        feeGross:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
         gross:
           type: object
           additionalProperties:
@@ -1166,6 +1215,8 @@ components:
     PaymentsRequest:
       type: object
       properties:
+        latePayments:
+          $ref: "#/components/schemas/LatePaymentsDto"
         paymentInstructions:
           type: string
         paymentTypes:
@@ -1221,6 +1272,8 @@ components:
           type: string
         lastName:
           type: string
+        latePayments:
+          $ref: "#/components/schemas/LatePaymentsDto"
         loginEmail:
           type: string
         paymentInstructions:
@@ -1240,6 +1293,13 @@ components:
           type: boolean
         showPhone:
           type: boolean
+    ReportDto:
+      type: object
+      properties:
+        at:
+          type: string
+        via:
+          type: string
     RowDto:
       type: object
       properties:
@@ -1264,6 +1324,8 @@ components:
           type: string
         lateCancel:
           $ref: "#/components/schemas/LateCancelDto"
+        lateFee:
+          $ref: "#/components/schemas/LateFeeDto"
         paidAt:
           type: string
         paidVia:
@@ -1272,6 +1334,8 @@ components:
           type: string
         relationship:
           type: string
+        report:
+          $ref: "#/components/schemas/ReportDto"
         sharedWith:
           type: array
           items:
@@ -1326,6 +1390,9 @@ components:
     Seen:
       type: object
       properties:
+        lateFeeMinor:
+          type: integer
+          format: int32
         paidAt:
           type: string
         paidVia:
@@ -1345,6 +1412,8 @@ components:
           type: string
         lastName:
           type: string
+        latePayments:
+          $ref: "#/components/schemas/LatePaymentsDto"
         paymentInstructions:
           type: string
         paymentTypes:
@@ -1678,6 +1747,11 @@ components:
         earlierLessons:
           type: integer
           format: int32
+        feeGross:
+          type: object
+          additionalProperties:
+            type: integer
+            format: int64
         gross:
           type: object
           additionalProperties:

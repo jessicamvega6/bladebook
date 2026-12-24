@@ -15,7 +15,7 @@ public record ScheduleBlock(int seq, String blockName, LocalTime startTime, Loca
         return Slots.expand(startTime, endTime, lessonMinutes);
     }
 
-    /** The name, or {@code Block N} from {@code seq} (ADR-008 decision 2a). */
+    /** The name, or {@code Block N} from {@code seq}. */
     public String label() {
         return blockName == null || blockName.isBlank() ? "Block " + seq : blockName.trim();
     }

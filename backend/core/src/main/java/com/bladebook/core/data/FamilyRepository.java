@@ -2,6 +2,7 @@ package com.bladebook.core.data;
 
 import com.bladebook.core.domain.ClientRelationship;
 import com.bladebook.core.domain.CoachName;
+import com.bladebook.core.domain.CoachPayProfile;
 import com.bladebook.core.domain.CoachPublicProfile;
 import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.FamilyAccount;
@@ -78,7 +79,7 @@ public final class FamilyRepository {
     }
 
     /**
-     * Profile → Add a skater (A9; ADR-025 item k): the {@code SKATER#} item, and a link and a {@code PENDING} record per coach
+     * Profile → Add a skater (A9; item k): the {@code SKATER#} item, and a link and a {@code PENDING} record per coach
      * picked, one transaction per coach (I30). With no coach, only the skater: no coach is asked about someone they won't
      * teach.
      *
@@ -90,14 +91,14 @@ public final class FamilyRepository {
                 "That skater was just added. Reload the page.", skater.name() + " is added");
     }
 
-    /** Add a coach: a link and a {@code PENDING} record per chosen skater, for one coach (ADR-025 item k). */
+    /** Add a coach: a link and a {@code PENDING} record per chosen skater, for one coach (item k). */
     public void addCoach(ClientContext ctx, List<StudentRecord> students, CodeRepository.Found coach) {
         perCoach(ctx, List.of(), students, List.of(coach), "One of those skaters was just sent to that coach. Reload the page.", "");
     }
 
     /**
      * {@code own} (the family's own items) with the first coach's records, then each further coach's, each through that
-     * coach's session (ADR-022 d8, I30). A conflict on the first is {@code conflict}; a failure on a later one leaves the
+     * coach's session (I30). A conflict on the first is {@code conflict}; a failure on a later one leaves the
      * earlier writes standing and names the coaches it missed.
      */
     private void perCoach(ClientContext ctx, List<TransactWriteItem> own, List<StudentRecord> students,
@@ -197,20 +198,49 @@ public final class FamilyRepository {
         if (!coach.active()) {
             return Optional.empty();
         }
-        List<String> fields = new ArrayList<>(List.of("firstName", "lastName", "phone", "businessEmail",
+        Map<String, AttributeValue> item = profileWithPayments(ctx, coach, List.of("firstName", "lastName", "phone", "businessEmail",
                 "displayPhoneToClients", "displayEmailToClients"));
-        for (Type type : Type.values()) {
-            fields.add(type.switchField());
-            if (type.hasHandle()) {
-                fields.add(type.handleField());
-            }
-        }
-        Map<String, AttributeValue> item = clients.clientFor(ctx, coach).getItem(GetItemRequest.builder().tableName(table)
-                .key(FamilyItems.key("COACH#" + coach.coachId(), "PROFILE"))
-                .projectionExpression(String.join(", ", fields)).build()).item();
         if (item == null || item.isEmpty()) {
             return Optional.empty();
         }
+        return Optional.of(new CoachPublicProfile(FamilyItems.readString(item, "firstName"), FamilyItems.readString(item, "lastName"),
+                FamilyItems.readString(item, "phone"), FamilyItems.readString(item, "businessEmail"),
+                FamilyItems.readBoolean(item, "displayPhoneToClients"), FamilyItems.readBoolean(item, "displayEmailToClients"),
+                paymentTypes(item)));
+    }
+
+    /** How to pay the coach, for the family's Payments page: as {@link #coachProfile}, only while {@code ACTIVE}. */
+    public Optional<CoachPayProfile> payProfile(ClientContext ctx, LinkedCoach coach) {
+        if (!coach.active()) {
+            return Optional.empty();
+        }
+        Map<String, AttributeValue> item = profileWithPayments(ctx, coach, List.of("firstName", "lastName", "coachTimezone", "currency",
+                "requiredNoticeHours", "paymentInstructions"));
+        if (item == null || item.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new CoachPayProfile(FamilyItems.readString(item, "firstName"), FamilyItems.readString(item, "lastName"),
+                FamilyItems.readString(item, "coachTimezone"), FamilyItems.readString(item, "currency"),
+                Integer.parseInt(item.get("requiredNoticeHours").n()), FamilyItems.readString(item, "paymentInstructions"),
+                paymentTypes(item)));
+    }
+
+    /** The coach's profile: {@code fields}, the payment types' switches and their handles. */
+    private Map<String, AttributeValue> profileWithPayments(ClientContext ctx, LinkedCoach coach, List<String> fields) {
+        List<String> names = new ArrayList<>(fields);
+        for (Type type : Type.values()) {
+            names.add(type.switchField());
+            if (type.hasHandle()) {
+                names.add(type.handleField());
+            }
+        }
+        return clients.clientFor(ctx, coach).getItem(GetItemRequest.builder().tableName(table)
+                .key(FamilyItems.key("COACH#" + coach.coachId(), "PROFILE"))
+                .projectionExpression(String.join(", ", names)).build()).item();
+    }
+
+    /** The types switched on, each with its handle; a type that's off gives nothing away. */
+    private static PaymentTypes paymentTypes(Map<String, AttributeValue> item) {
         Set<Type> on = EnumSet.noneOf(Type.class);
         Map<Type, String> handles = new EnumMap<>(Type.class);
         for (Type type : Type.values()) {
@@ -221,10 +251,7 @@ public final class FamilyRepository {
                 }
             }
         }
-        return Optional.of(new CoachPublicProfile(FamilyItems.readString(item, "firstName"), FamilyItems.readString(item, "lastName"),
-                FamilyItems.readString(item, "phone"), FamilyItems.readString(item, "businessEmail"),
-                FamilyItems.readBoolean(item, "displayPhoneToClients"), FamilyItems.readBoolean(item, "displayEmailToClients"),
-                PaymentTypes.of(on, handles)));
+        return PaymentTypes.of(on, handles);
     }
 
     // ----------------------------------------------------------------- helpers

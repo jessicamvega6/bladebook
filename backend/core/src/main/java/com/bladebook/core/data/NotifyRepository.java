@@ -1,5 +1,6 @@
 package com.bladebook.core.data;
 
+import com.bladebook.core.domain.LateFee;
 import com.bladebook.core.domain.CancellationLine;
 import com.bladebook.core.domain.ChangeBatch;
 import com.bladebook.core.domain.CoachProfile;
@@ -34,12 +35,12 @@ import java.util.Optional;
  * roles: {@code consumer-change-notifier}, {@code consumer-booking-confirmation}, {@code consumer-payment-reminder},
  * {@code consumer-invite}'s emails, {@code consumer-student-link}'s decline, {@code sched-day-reminder} and
  * {@code sched-unpaid-reminder}. Every email has a guard on the record it's about, set here with a conditional write, so a
- * replay or a second run sends nothing twice (section 19, "Every event consumer").
+ * replay or a second run sends nothing twice.
  */
 public final class NotifyRepository {
 
     /** A seat with its payment status and the guard attributes the emails set on it. */
-    public record SeatRow(Seat seat, String paymentStatus, Map<String, String> guards) {
+    public record SeatRow(Seat seat, String paymentStatus, Map<String, String> guards, LateFee fee) {
 
         /** Whether that guard's email has gone: set, and not a claim still {@code PENDING}. */
         public boolean has(String guard) {
@@ -206,6 +207,46 @@ public final class NotifyRepository {
             start = response.hasLastEvaluatedKey() && !response.lastEvaluatedKey().isEmpty() ? response.lastEvaluatedKey() : null;
         } while (start != null);
         return out;
+    }
+
+    /** One line on the unpaid index, for the 2am run: exactly one of {@code seat} and {@code line} (a late cancellation) is set. */
+    public record UnpaidLine(String coachId, String key, Seat seat, CancellationLine line) {
+    }
+
+    /** GSI3, scanned: every owed line with no late-payment fee yet, across coaches: attended lessons, no-shows, late cancellations. */
+    public List<UnpaidLine> withoutLateFee() {
+        List<UnpaidLine> out = new ArrayList<>();
+        scan(null, Map.of(), LocalTable.GSI3, false, item -> {
+            if (item.containsKey(LateFeeItems.MINOR)) {
+                return;
+            }
+            String coachId = item.get("PK").s().substring("COACH#".length());
+            String sk = item.get("SK").s();
+            if (sk.startsWith(CancellationItems.LINE)) {
+                out.add(new UnpaidLine(coachId, sk, null, CancellationItems.lineFrom(item)));
+                return;
+            }
+            Seat seat = SeatItems.seat(item);
+            if (seat.seatStatus() == Seat.Status.CHECKED_IN || seat.seatStatus() == Seat.Status.NO_SHOW) {
+                out.add(new UnpaidLine(coachId, sk, seat, null));
+            }
+        });
+        return out;
+    }
+
+    /**
+     * Adds the late-payment fee to one line, once ever: only while it's unpaid and has never had one, so a repeated run, or
+     * the coach marking it paid first, adds nothing (ADR-MASTER section 14). False: nothing written.
+     */
+    public boolean addLateFee(String coachId, String key, int feeMinor, Instant now) {
+        try {
+            db().updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key("COACH#" + coachId, key))
+                    .conditionExpression("attribute_exists(SK) AND " + LateFeeItems.CAN_ADD).updateExpression("SET " + LateFeeItems.ADD)
+                    .expressionAttributeValues(LateFeeItems.values(feeMinor, now)).build());
+            return true;
+        } catch (ConditionalCheckFailedException error) {
+            return false;
+        }
     }
 
     /** GSI3, scanned (ADR-MASTER section 2): every seat still unpaid, across coaches; never a late cancellation. */
@@ -455,7 +496,7 @@ public final class NotifyRepository {
             }
         }
         String pay = item.containsKey("paymentStatus") ? item.get("paymentStatus").s() : "UNPAID";
-        return new SeatRow(SeatItems.seat(item), pay, guards);
+        return new SeatRow(SeatItems.seat(item), pay, guards, LateFeeItems.read(item));
     }
 
     private Optional<Map<String, AttributeValue>> get(String pk, String sk) {

@@ -43,7 +43,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Shared lessons end to end on DynamoDB Local (ADR-MASTER section 8; ADR-026, ADR-031, ADR-033): booking with a share code,
+ * Shared lessons end to end on DynamoDB Local (ADR-MASTER section 8): booking with a share code,
  * the invited family's answer, withdrawing, leaving in time and late, the staying family's answer, the hourly sweep,
  * freed places, a shared series (B4), and the coach's cancel of an unanswered invitation (S11). Prices are shares of the
  * lesson's $50 (B10).
@@ -116,10 +116,10 @@ class ShareServiceTest {
 
         park = FamilyTestSupport.newFamily();
         t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA),
-                FamilyTestSupport.kid("Ava Park", DANA), FamilyTestSupport.kid("Jack Park", DANA), FamilyTestSupport.kid("Lily Park", DANA)));
+                FamilyTestSupport.skater("Ava Park", DANA), FamilyTestSupport.skater("Jack Park", DANA), FamilyTestSupport.skater("Lily Park", DANA)));
         chen = FamilyTestSupport.newFamily();
         t.registration.register(chen, "grace@example.com", new com.bladebook.core.domain.RegistrationRequest("Grace", "Chen",
-                "(205) 555-0111", "GUARDIAN", List.of(DANA), List.of(FamilyTestSupport.kid("Mia Chen", DANA))));
+                "(205) 555-0111", "GUARDIAN", List.of(DANA), List.of(FamilyTestSupport.skater("Mia Chen", DANA))));
         ava = id(park, "Ava Park");
         jack = id(park, "Jack Park");
         lily = id(park, "Lily Park");
@@ -171,7 +171,7 @@ class ShareServiceTest {
         shares.accept(chen, shares.invitations(chen).get(0).inviteId());
     }
 
-    // ------------------------------------------------------------------ share-check (ADR-033 d2a)
+    // ------------------------------------------------------------------ share-check
 
     @Test
     void theShareCheckGivesTheDisplayNameAndWhetherTheCoachAcceptedThem() {
@@ -252,7 +252,7 @@ class ShareServiceTest {
     @Test
     void anotherFamilysSkaterTheCoachHasntAcceptedCantBeInvited() {
         ClientContext ng = FamilyTestSupport.newFamily();
-        t.registration.register(ng, "ng@example.com", FamilyTestSupport.guardian(List.of(DANA), FamilyTestSupport.kid("Zoe Ng", DANA)));
+        t.registration.register(ng, "ng@example.com", FamilyTestSupport.guardian(List.of(DANA), FamilyTestSupport.skater("Zoe Ng", DANA)));
         t.familySync.issueShareCodes(ng.clientId());
         String zoe = code(ng, id(ng, "Zoe Ng"));
 

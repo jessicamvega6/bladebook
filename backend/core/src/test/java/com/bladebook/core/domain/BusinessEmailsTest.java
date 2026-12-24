@@ -12,7 +12,7 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** The coach's business-email list: what can be added, resent, removed, chosen and confirmed (ADR-016, 2026-11-12). */
+/** The coach's business-email list: what can be added, resent, removed, chosen and confirmed (2026-11-12). */
 class BusinessEmailsTest {
 
     private static final String LOGIN = "dana@gmail.com";

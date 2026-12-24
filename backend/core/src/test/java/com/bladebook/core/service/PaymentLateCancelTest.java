@@ -34,7 +34,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * A family's late cancellation on the coach's Payments page (Batch 36; ADR-015 amended 2026-12-06): unpaid at the skater's
+ * A family's late cancellation on the coach's Payments page (Batch 36): unpaid at the skater's
  * seat price, with Mark paid and Waive like any lesson; an in-time cancellation never appears.
  */
 class PaymentLateCancelTest {
@@ -82,7 +82,7 @@ class PaymentLateCancelTest {
         new ScheduleChangeService(repo, support.coaches, clock).apply(dana);
         park = FamilyTestSupport.newFamily();
         support.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
-                FamilyTestSupport.kid("Ava Park", DANA_CODE), FamilyTestSupport.kid("Jack Park", DANA_CODE)));
+                FamilyTestSupport.skater("Ava Park", DANA_CODE), FamilyTestSupport.skater("Jack Park", DANA_CODE)));
         support.studentRepo.list(dana)
                 .forEach(student -> support.links.approved(support.studentRepo.approve(dana, student.studentId())));
         ava = support.familyService.view(park).skaters().stream().filter(skater -> skater.name().equals("Ava Park"))
@@ -169,7 +169,7 @@ class PaymentLateCancelTest {
         assertThat(paid.paidAt()).isEqualTo(Instant.parse("2026-11-16T13:15:00Z"));
         Map<String, AttributeValue> item = stored(late.lateCancel().key());
         assertThat(item).doesNotContainKeys("GSI3PK", "GSI3SK");
-        // 16 months after it was settled, like a settled seat (owner, 2026-12-21; ADR-017).
+        // 16 months after it was settled, like a settled seat (owner, 2026-12-21).
         assertThat(item.get("expiresAt").n()).isEqualTo(Long.toString(Instant.parse("2028-03-16T13:15:00Z").getEpochSecond()));
         assertThat(service.list(dana, MONDAY, MONDAY).totals().paid()).containsExactly(Map.entry("USD", 5000L));
 
@@ -276,7 +276,7 @@ class PaymentLateCancelTest {
         assertThat(november.paidLessons()).isEqualTo(1);
         assertThat(november.gross()).containsExactly(Map.entry("USD", 10000L));
         assertThat(november.lateGross()).containsExactly(Map.entry("USD", 5000L));
-        assertThat(finances.download(dana, 2026).csv()).contains("November 2026 (to Nov 16),1,100.00,0.00,0.00,50.00\r\n");
+        assertThat(finances.download(dana, 2026).csv()).contains("November 2026 (to Nov 16),1,100.00,0.00,0.00,50.00,0.00\r\n");
     }
 
     @Test

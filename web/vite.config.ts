@@ -36,7 +36,7 @@ function devSignInConfig(): Plugin {
 }
 
 // One source tree, three entry points (ADR-MASTER section 1): the coach website, its rinkside
-// page at /rinkside/ (ADR-023, 2026-11-16; I14), and the family website. Locally they share one server at /coach/,
+// page at /rinkside/ (I14), and the family website. Locally they share one server at /coach/,
 // /rinkside/ and /family/; `npm run build` then assembles each website at its own host's root (scripts/sites.mjs).
 export default defineConfig({
   plugins: [react(), devSignInConfig()],

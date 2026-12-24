@@ -62,6 +62,7 @@ export class MorningDashboard extends Construct {
         fnMetric(roller, 'LessonRollerCompleted', Duration.days(1)),
         fnMetric(roller, 'YearCloseCompleted', Duration.days(1)),
         fnMetric(drift, 'DriftCheckCompleted', Duration.days(1)),
+        fnMetric(job('sched-late-payment'), 'LatePaymentCompleted', Duration.days(1)),
       ] }),
       new cloudwatch.GraphWidget({ title: 'Drift check: re-prices outstanding', width: 12,
         left: [fnMetric(drift, 'DriftOutstandingReprices', Duration.days(1))] }),
@@ -69,7 +70,7 @@ export class MorningDashboard extends Construct {
         left: [...props.consumers].map(([name, fn]) => fn.metricErrors({ label: name, period: Duration.hours(1) })) }),
     );
 
-    // The API (Batch 32a; ADR-010 d4, ADR-MASTER §19): metrics AWS already records, no custom ones. One REST API serves
+    // The API (Batch 32a; ADR-MASTER §19): metrics AWS already records, no custom ones. One REST API serves
     // both websites, so its own 4xx and 5xx can't say which; each function's errors and throttles do.
     const api = props.restApi;
     const fiveMinutes = Duration.minutes(5);
@@ -91,7 +92,7 @@ export class MorningDashboard extends Construct {
         ]) }),
     );
 
-    // Trace a request (ADR-010 d8, Batch 32b; owner, 2026-12-17): every line carrying one correlation ID, from the APIs,
+    // Trace a request (Batch 32b; owner, 2026-12-17): every line carrying one correlation ID, from the APIs,
     // the consumers and the jobs. `like` takes the whole ID or the 8-character (ref …) a coach's error message shows.
     // The TTL archiver is left out: a TTL removal carries no request ID. The panel's query runs each time the dashboard
     // loads (Logs Insights charges by the data it reads); until an ID is typed it looks for "none" and finds nothing.

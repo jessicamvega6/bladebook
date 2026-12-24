@@ -73,12 +73,12 @@
   .bb .ac-code { padding-left: 20px; }
   .bb .ac-code__btns { margin-left: 0; }
 }
-/* Many coaches (ADR-025): each skater's coaches, and adding a coach. */
+/* Many coaches: each skater's coaches, and adding a coach. */
 .bb .ac-kc { border-bottom: 0; padding-bottom: 8px; }
 .bb .ac-kc__list { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .bb .card__body > .ac-kc:not(:has(+ .ac-code)) { border-bottom: 1px solid var(--border); padding-bottom: 12px; }
 .bb .card__body > .row:has(+ .ac-kc) { border-bottom: 0; }
-.bb .ac-coachkids { display: flex; flex-direction: column; gap: 8px; }
+.bb .ac-coachskaters { display: flex; flex-direction: column; gap: 8px; }
 .bb .ac-check--done { cursor: default; background: var(--surface-2); align-items: center; }
 .bb .ac-check--done .check__text { flex: 1; }
 /* One card per coach on Home; waiting coaches listed on the waiting home (owner, 2026-10-13). */
@@ -123,3 +123,39 @@
 
 /* Not in the design: room under My bookings' empty Upcoming, so its button doesn't sit on the card's edge (owner, 2026-11-12). */
 .bb .bk-pempty { padding-bottom: 32px; }
+
+/* Payments, the family's Pay page (Batch 34). */
+.bb .pay-sec { margin-bottom: 18px; }
+.bb .pay-sec__head > div { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.bb .pay-sec__head .h2 { margin: 0; }
+.bb .pay-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 72px; gap: 12px; align-items: center; padding: 12px 4px; border-top: 1px solid var(--border); }
+.bb .pay-row.is-on { background: var(--primary-tint, var(--primary-soft)); border-radius: 10px; }
+.bb .pay-row__main { display: grid; }
+.bb .pay-row__main small { color: var(--text-3); }
+.bb .pay-row__amt { text-align: right; font-weight: 700; white-space: nowrap; }
+.bb .pay-row--done .pay-row__amt { color: var(--text-3); font-weight: 500; }
+.bb .pay-row__tick input { width: 20px; height: 20px; accent-color: var(--primary); }
+.bb .pay-sec__foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--border); }
+.bb .pay-done { margin-top: 14px; }
+.bb .pay-done summary { cursor: pointer; font-weight: 600; color: var(--text-2); padding: 6px 0; }
+.bb .pay-none { padding: 8px 0; }
+.bb .pay-apps { display: grid; gap: 8px; margin: 14px 0; }
+.bb .pay-app { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; text-align: left; padding: 12px 14px; border: 1px solid var(--border-strong, var(--border)); border-radius: 12px; background: var(--surface, #fff); cursor: pointer; font: inherit; color: var(--text); }
+.bb .pay-app:hover { border-color: var(--primary); }
+.bb .pay-app__name { font-weight: 700; }
+.bb .pay-app__handle { color: var(--text-3); font-size: 13px; grid-row: 2; }
+.bb .pay-app__go { grid-row: 1 / span 2; align-self: center; color: var(--primary); font-weight: 700; display: inline-flex; gap: 6px; align-items: center; white-space: nowrap; }
+.bb .pay-other { display: grid; gap: 8px; padding: 12px 0; border-top: 1px solid var(--border); }
+.bb .pay-other .btn { justify-self: start; }
+.bb .pay-instr { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--text-2); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; margin: 6px 0 10px; }
+@media (max-width: 560px) {
+  .bb .pay-row { grid-template-columns: 24px minmax(0, 1fr) 60px; }
+  .bb .pay-row__status { grid-column: 2; grid-row: 2; }
+}
+.bb .pay-older { background: none; border: 0; padding: 10px 0 0; font: inherit; font-weight: 600; color: var(--primary); cursor: pointer; }
+.bb .pay-undo { background: none; border: 0; padding: 0; font: inherit; color: var(--primary); cursor: pointer; }
+.bb .pay-instr__text { white-space: pre-line; overflow-wrap: anywhere; }
+.bb .pay-app:disabled { opacity: .6; cursor: default; }
+
+/* Batch 38: a late-payment fee, split out under the lesson. */
+.bb .pay-row__main .pay-fee { display: inline-flex; align-items: center; gap: 4px; color: var(--warning-text, var(--text-2)); font-weight: 600; }

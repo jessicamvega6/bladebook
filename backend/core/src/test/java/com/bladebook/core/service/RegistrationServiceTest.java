@@ -36,7 +36,7 @@ class RegistrationServiceTest {
         ClientContext family = FamilyTestSupport.newFamily();
 
         FamilyView view = t.registration.register(family, "sarah@example.com", FamilyTestSupport.guardian(List.of("7K2Q-M9XT", "4r8twh6c"),
-                FamilyTestSupport.kid("Ava Park", "7K2Q-M9XT", "4R8T-WH6C"), FamilyTestSupport.kid("Jack Park", "4R8T-WH6C")));
+                FamilyTestSupport.skater("Ava Park", "7K2Q-M9XT", "4R8T-WH6C"), FamilyTestSupport.skater("Jack Park", "4R8T-WH6C")));
 
         assertThat(view.waiting()).isTrue();
         assertThat(view.contact().email()).isEqualTo("sarah@example.com");
@@ -68,7 +68,7 @@ class RegistrationServiceTest {
     void aCodeNoCoachHoldsStopsRegistrationAndWritesNothing() {
         ClientContext family = FamilyTestSupport.newFamily();
         assertThatThrownBy(() -> t.registration.register(family, "sarah@example.com",
-                FamilyTestSupport.guardian(List.of("7K2Q-M9XT", "AAAA-AAAA"), FamilyTestSupport.kid("Ava Park", "AAAA-AAAA"))))
+                FamilyTestSupport.guardian(List.of("7K2Q-M9XT", "AAAA-AAAA"), FamilyTestSupport.skater("Ava Park", "AAAA-AAAA"))))
                 .isInstanceOfSatisfying(DomainException.class, error -> {
                     assertThat(error.field()).isEqualTo("coachCodes");
                     assertThat(error.getMessage()).isEqualTo("That code doesn’t match a coach. Check it with your coach. Codes are 8 letters and numbers.");
@@ -80,26 +80,26 @@ class RegistrationServiceTest {
     @Test
     void registeringASecondTimeIsAConflict() {
         ClientContext family = FamilyTestSupport.newFamily();
-        t.registration.register(family, "sarah@example.com", FamilyTestSupport.guardian(List.of("7K2Q-M9XT"), FamilyTestSupport.kid("Ava Park", "7K2Q-M9XT")));
+        t.registration.register(family, "sarah@example.com", FamilyTestSupport.guardian(List.of("7K2Q-M9XT"), FamilyTestSupport.skater("Ava Park", "7K2Q-M9XT")));
 
         assertThatThrownBy(() -> t.registration.register(family, "sarah@example.com",
-                FamilyTestSupport.guardian(List.of("7K2Q-M9XT"), FamilyTestSupport.kid("Lily Park", "7K2Q-M9XT"))))
+                FamilyTestSupport.guardian(List.of("7K2Q-M9XT"), FamilyTestSupport.skater("Lily Park", "7K2Q-M9XT"))))
                 .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.reason()).isEqualTo(DomainException.Reason.CONFLICT));
     }
 
     @Test
     void theSignUpTimeIsStampedOnEachRecord() {
         t.registration.register(FamilyTestSupport.newFamily(), "sarah@example.com",
-                FamilyTestSupport.guardian(List.of("7K2Q-M9XT"), FamilyTestSupport.kid("Ava Park", "7K2Q-M9XT")));
+                FamilyTestSupport.guardian(List.of("7K2Q-M9XT"), FamilyTestSupport.skater("Ava Park", "7K2Q-M9XT")));
         assertThat(t.studentRepo.list(dana).get(0).signedUpAt()).isEqualTo(FamilyTestSupport.NOW);
     }
 
-    // ------------------------------------------------ Profile: Add a skater and Add a coach (A9; ADR-025 d2, item k)
+    // ------------------------------------------------ Profile: Add a skater and Add a coach (A9; item k)
 
     private ClientContext parkWithAvaAtDana() {
         ClientContext park = FamilyTestSupport.newFamily();
         t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of("7K2Q-M9XT"),
-                FamilyTestSupport.kid("Ava Park", "7K2Q-M9XT")));
+                FamilyTestSupport.skater("Ava Park", "7K2Q-M9XT")));
         return park;
     }
 

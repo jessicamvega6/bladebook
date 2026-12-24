@@ -83,13 +83,21 @@ public final class BookingDtos {
         }
     }
 
-    /** {@code skaterLessons}: the skater's lessons with every coach, for the clash warning (ADR-025 d5, Batch 19). */
+    /**
+     * What families are told in advance about paying this coach late (Batch 38). {@code feeMinor} and {@code feeDays} are null
+     * with the fee off, {@code blockDays} with the booking pause off.
+     */
+    public record LateTermsDto(Integer feeMinor, String currency, Integer feeDays, Integer blockDays) {
+    }
+
+    /** {@code skaterLessons}: the skater's lessons with every coach, for the clash warning (Batch 19). */
     public record PageResponse(String coachFirstName, String coachLastName, String coachTimezone, int requiredNoticeHours,
-                               String today, String now, String windowFirst, String windowLast, boolean hasSchedule,
+                               LateTermsDto late, String today, String now, String windowFirst, String windowLast, boolean hasSchedule,
                                List<TimeDto> times, List<LessonDto> familyLessons, List<SpecialDto> specials,
                                List<LessonDto> skaterLessons) {
         public static PageResponse of(BookingService.BookingPage page) {
             return new PageResponse(page.coachFirstName(), page.coachLastName(), page.coachTimezone(), page.requiredNoticeHours(),
+                    new LateTermsDto(page.late().feeMinor(), page.late().currency(), page.late().feeDays(), page.late().blockDays()),
                     page.today().toString(), page.now().toString(), page.windowFirst().toString(), page.windowLast().toString(),
                     page.hasSchedule(),
                     page.times().stream().map(time -> new TimeDto(time.date().toString(), time.startTime().toString(),
@@ -109,7 +117,7 @@ public final class BookingDtos {
     public record PickBody(String date, String startTime) {
     }
 
-    /** One request per coach (ADR-025 d3). The website makes {@code idempotencyKey} and resends it on a retry. */
+    /** One request per coach. The website makes {@code idempotencyKey} and resends it on a retry. */
     /** {@code repeat}: each pick repeats every {@code everyWeeks} weeks up to {@code until} (Batch 9). */
     /** {@code shareCode}: share every pick that can be shared with that skater (Batch 11); blank books them private. */
     public record BookBody(String coachId, String studentId, String idempotencyKey, List<PickBody> picks, Boolean repeat,
@@ -130,15 +138,17 @@ public final class BookingDtos {
         }
     }
 
-    /** A series still running on My bookings. */
+    /** A series still running on My bookings. {@code requestKey}: the key of the booking request that made it. */
     public record MySeriesDto(String coachId, String recurrenceId, String studentId, String studentName, String coachFirstName,
-                              String weekday, String startTime, int intervalWeeks, String endDate, int lessonsLeft, String lastLesson) {
+                              String weekday, String startTime, int intervalWeeks, String endDate, int lessonsLeft, String lastLesson,
+                              String requestKey) {
         public static MySeriesDto of(BookingService.SeriesView seriesView) {
             return new MySeriesDto(seriesView.recurrence().coachId(), seriesView.recurrence().recurrenceId(),
                     seriesView.recurrence().studentId(), seriesView.studentName(), seriesView.coachFirstName(),
                     seriesView.recurrence().weekday().name(), seriesView.recurrence().startTime().toString(),
                     seriesView.recurrence().intervalWeeks(),
-                    seriesView.recurrence().endDate().toString(), seriesView.lessonsLeft(), seriesView.lastLesson().toString());
+                    seriesView.recurrence().endDate().toString(), seriesView.lessonsLeft(), seriesView.lastLesson().toString(),
+                    seriesView.requestKey());
         }
     }
 

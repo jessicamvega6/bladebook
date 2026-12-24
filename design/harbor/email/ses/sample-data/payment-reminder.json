@@ -13,6 +13,13 @@
   "time": "6:30 AM",
   "amount": "$50",
   "shared": false,
+  "feeSplit": "",
+  "lateWarning": true,
+  "feeOn": true,
+  "blockOn": true,
+  "lateFee": "$10",
+  "lateDate": "Wed, Oct 21",
+  "payUrl": "https://family.bladebook.org/#payments?lesson=SAMPLE",
   "instructionLines": [
     {
       "line": "Please pay within a week of the lesson."

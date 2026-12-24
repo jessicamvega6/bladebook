@@ -1,0 +1,17 @@
+sequenceDiagram
+    participant U as Browser
+    participant APIGW as API Gateway (Cognito authorizer)
+    participant F as api-coach or api-client λ
+    participant Cog as Cognito
+    U->>APIGW: request with the ID token,<br/>and the access token in X-BladeBook-Access
+    APIGW->>F: ID token verified
+    F->>F: app-client and group check (403 on the wrong one)
+    F->>F: access token - signature, token_use = access, client_id,<br/>sub matches the ID token
+    F->>Cog: GetUser with the access token
+    alt revoked, missing or mismatched
+        F-->>U: 401 - sign in again
+    else Cognito unreachable or throttled
+        F-->>U: 503 - never a pass
+    else signed in
+        F->>F: continue to the request
+    end

@@ -36,7 +36,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Shared lessons on the family side (ADR-MASTER section 8; ADR-026, ADR-031, ADR-033; FeatureDecriptions/Schedule lesson
+ * Shared lessons on the family side (ADR-MASTER section 8; FeatureDecriptions/Schedule lesson
  * split): the share-check, the invited family's invitations and their answer, withdrawing an invitation, the staying
  * family's "Keep it", and inviting a skater to a freed place. Booking with a share code is {@link BookingService}; a
  * family's cancel of a shared lesson is {@link CancellationService}.
@@ -46,7 +46,7 @@ import java.util.UUID;
  */
 public final class ShareService {
 
-    /** The share-check's answer (ADR-033 d2a): the display name, and whether the coach has accepted the skater. */
+    /** The share-check's answer: the display name, and whether the coach has accepted the skater. */
     public record ShareCheck(String displayName, boolean onCoachRoster) {
     }
 
@@ -107,7 +107,7 @@ public final class ShareService {
     // ------------------------------------------------------------------- the share-check
 
     /**
-     * {@code POST /api/client/share-check} (ADR-033 d2a): a code's display name, and {@code onCoachRoster} true only when
+     * {@code POST /api/client/share-check}: a code's display name, and {@code onCoachRoster} true only when
      * that coach has accepted the skater ({@code PENDING} and never-a-student both answer false). The caller must have a
      * skater {@code ACTIVE} with the coach, else the ordinary 404; so must the code exist. Advice for the screen: the booking
      * checks again.
@@ -118,7 +118,7 @@ public final class ShareService {
                 .orElseThrow(() -> DomainException.noSuchItem("That coach couldn’t be found. Reload the page."));
         ShareRepository.CodeMatch match = shares.shareCode(ctx, code).orElseThrow(() -> DomainException.noSuchItem(NO_SUCH_CODE));
         boolean on = shares.rosterStatus(ctx, coach, match.studentId()).filter(status -> status == StudentStatus.ACTIVE).isPresent();
-        // The other family's skater's display name (ADR-MASTER section 18, ADR-033).
+        // The other family's skater's display name (ADR-MASTER section 18).
         AccessLog.familyRead(ctx, null, "share-check", new AccessLog.Ids().add("coachId", coachId).add("sharedStudentId", match.studentId()),
                 List.of("displayName"));
         return new ShareCheck(match.displayName(), on);
@@ -186,7 +186,7 @@ public final class ShareService {
         List<InvitationDate> dates = seats.stream()
                 .map(seat -> new InvitationDate(seat.lessonDate(), seat.startTime(), seat.durationMinutes(),
                         seat.startsAtUtc(), !Sharing.expired(seat.startsAtUtc(), now))).toList();
-        // Clashes: the invited dates against the skater's other lessons, with any coach (ADR-025 d5).
+        // Clashes: the invited dates against the skater's other lessons, with any coach.
         List<Clashes.Slot> mine = seats.stream()
                 .map(seat -> new Clashes.Slot(seat.lessonDate(), seat.startTime(), seat.durationMinutes(), seat.coachId())).toList();
         List<Seat> others = lessons.stream().filter(seat -> seat.studentId().equals(first.studentId())).toList();

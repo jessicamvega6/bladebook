@@ -17,7 +17,7 @@ class ShareCodeIssueTest {
         support.coach("Dana", "7K2Q-M9XT");
         ClientContext family = FamilyTestSupport.newFamily();
         support.registration.register(family, "sarah@example.com", FamilyTestSupport.guardian(List.of("7K2Q-M9XT"),
-                FamilyTestSupport.kid("Ava Park", "7K2Q-M9XT"), FamilyTestSupport.kid("Jack Park", "7K2Q-M9XT")));
+                FamilyTestSupport.skater("Ava Park", "7K2Q-M9XT"), FamilyTestSupport.skater("Jack Park", "7K2Q-M9XT")));
 
         assertThat(support.familySync.issueShareCodes(family.clientId())).isEqualTo(2);
 
@@ -32,7 +32,7 @@ class ShareCodeIssueTest {
         support.coach("Dana", "7K2Q-M9XT");
         ClientContext family = FamilyTestSupport.newFamily();
         support.registration.register(family, "sarah@example.com", FamilyTestSupport.guardian(List.of("7K2Q-M9XT"),
-                FamilyTestSupport.kid("Ava Park", "7K2Q-M9XT")));
+                FamilyTestSupport.skater("Ava Park", "7K2Q-M9XT")));
         support.familySync.issueShareCodes(family.clientId());
         String first = support.familyService.view(family).skaters().get(0).shareCode();
 
@@ -46,7 +46,7 @@ class ShareCodeIssueTest {
         support.coach("Dana", "7K2Q-M9XT");
         ClientContext family = FamilyTestSupport.newFamily();
         support.registration.register(family, "sarah@example.com", FamilyTestSupport.guardian(List.of("7K2Q-M9XT"),
-                FamilyTestSupport.kid("Ava Park", "7K2Q-M9XT")));
+                FamilyTestSupport.skater("Ava Park", "7K2Q-M9XT")));
         support.familySync.issueShareCodes(family.clientId());
         var ava = support.familyService.view(family).skaters().get(0);
 

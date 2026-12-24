@@ -1,5 +1,5 @@
 // The API (ADR-MASTER §1, §2, §17): `api-coach` and `api-client` on Lambda behind one API Gateway REST API, reached only
-// through CloudFront under `/api/*` on each site's host (ADR-027, 2026-11-16; ADR-019, I1).
+// through CloudFront under `/api/*` on each site's host (I1).
 //
 // - Every route that needs a signed-in person has API Gateway's built-in Cognito authorizer; Spring checks the token
 //   again (audience, group, sign-in age), so the authorizer is the first of two gates.
@@ -30,7 +30,7 @@ export const STAGE = 'live';
 
 /**
  * A Lambda package Maven builds (backend/lambda-zip.xml): each API's, and one for every consumer. `cdk.json`'s app command runs Maven first, so a deploy can't
- * ship a stale one (ADR-001 decision 2). The tests set the `bladebook:placeholderCode` context and use a stand-in.
+ * ship a stale one. The tests set the `bladebook:placeholderCode` context and use a stand-in.
  */
 export function backendCode(scope: Construct, module: 'api-coach' | 'api-client' | 'consumers'): lambda.Code {
   if (scope.node.tryGetContext('bladebook:placeholderCode')) {
@@ -160,7 +160,7 @@ export class Api extends Construct {
       restApiName: `${props.prefix}-api`,
       description: 'BladeBook API; reached only through CloudFront under /api/* (ADR-019, I1).',
       endpointTypes: [apigw.EndpointType.REGIONAL],
-      // Same host as the sites through CloudFront: no CORS (ADR-027, 2026-11-16).
+      // Same host as the sites through CloudFront: no CORS (2026-11-16).
       deployOptions: {
         stageName: STAGE,
         accessLogDestination: new apigw.LogGroupLogDestination(accessLogs),
@@ -182,7 +182,7 @@ export class Api extends Construct {
       cloudWatchRoleRemovalPolicy: RemovalPolicy.RETAIN,
     });
     // API Gateway's own errors (a throttle, the authorizer's 401, a function that failed or timed out) carry the
-    // request's ID like the functions' do (ADR-010 d8, Batch 32b). No error code: the websites read them as
+    // request's ID like the functions' do (Batch 32b). No error code: the websites read them as
     // unexpected, so the coach website and the rinkside page show the reference.
     for (const [id, type] of [['Default4xx', apigw.ResponseType.DEFAULT_4XX], ['Default5xx', apigw.ResponseType.DEFAULT_5XX]] as const) {
       this.restApi.addGatewayResponse(id, {
@@ -213,7 +213,7 @@ export class Api extends Construct {
     };
     // BladeBook Support's form is each API's one public write (Batch 28b; support-ticket-writer; rate-limited).
     route(this.apiCoach, 'coach', ['health'], ['support-tickets']);
-    // The coach-code lookup is the one public read of data (before sign-in; code-lookup role; rate-limited, ADR-019).
+    // The coach-code lookup is the one public read of data (before sign-in; code-lookup role; rate-limited).
     route(this.apiClient, 'client', ['health', 'coach-codes/{code}'], ['support-tickets']);
 
     Validations.of(this.restApi).acknowledge(

@@ -1,7 +1,7 @@
 /*
- * The rinkside page's service worker (ADR-014; Batch 10). It keeps a copy of the page itself (its HTML, scripts and
+ * The rinkside page's service worker (Batch 10). It keeps a copy of the page itself (its HTML, scripts and
  * styles) so the page opens at the rink with no signal. It never touches /api/: today's lessons and saved check-ins
- * live in the page's own storage, and contact details are never kept on the phone (ADR-014 d9b).
+ * live in the page's own storage, and contact details are never kept on the phone.
  *
  * Network first, so a coach with signal always gets the newest page; the copy is only for when there's none.
  */

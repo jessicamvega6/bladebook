@@ -15,7 +15,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** A closed year's saved figures and the corrections to closed years (Batch 26; ADR-030 decision 4, amended 2026-11-16). */
+/** A closed year's saved figures and the corrections to closed years (Batch 26). */
 class FinancialRepositoryTest {
 
     private static final ZoneId CHICAGO = ZoneId.of("America/Chicago");

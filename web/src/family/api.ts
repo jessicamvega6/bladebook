@@ -4,6 +4,8 @@
  */
 import { apiFetch, type TokenSource } from '../shared/api/client';
 import type { FoundCoach } from '../shared/logic/coachCodes';
+import type { LateTerms } from '../shared/logic/latePayments';
+import type { PaidVia, PaymentReport } from '../shared/logic/payments';
 import type { SkatingOrg } from '../shared/logic/registrationNumber';
 
 export type Status = 'PENDING' | 'ACTIVE';
@@ -103,6 +105,8 @@ export interface BookingPage {
   specials?: Array<{ kind: 'TIME_OFF' | 'SPECIAL'; name: string; startDate: string; endDate: string }>;
   /** The skater's lessons with every coach, from today to the end of stored seats, for the clash warning (Batch 19). */
   skaterLessons?: FamilyLesson[];
+  /** What the coach charges and pauses for a lesson paid late (Batch 38). */
+  late?: LateTerms;
 }
 
 export type Outcome = 'BOOKED' | 'ALREADY_BOOKED' | 'UNAVAILABLE';
@@ -133,9 +137,29 @@ export interface BookResult {
 export interface MySeries {
   coachId: string; recurrenceId: string; studentId: string; studentName: string; coachFirstName: string; weekday: Weekday;
   startTime: string; intervalWeeks: number; endDate: string; lessonsLeft: number; lastLesson: string;
+  /** The idempotency key of the booking request that made it (Batch 24). */
+  requestKey?: string | null;
 }
 
 export interface SeriesChanged { cancelled: number; late: boolean; coachFirstName: string; studentName: string; endDate: string; intervalWeeks: number; status: 'ACTIVE' | 'ENDED' }
+
+/**
+ * One lesson on the Payments page (Batch 34). {@code why}, only while unpaid, says what makes it owed or pending.
+ * {@code canPay}: it has started. {@code report}: the family said it paid and the coach hasn't answered.
+ */
+export interface PayLesson {
+  key: string; studentId: string; studentName: string; date: string; startTime: string; durationMinutes: number;
+  amountMinor: number | null; currency: string; status: 'OWED' | 'PENDING' | 'PAID' | 'WAIVED';
+  why: 'PRESENT' | 'NO_SHOW' | 'CANCELLED_LATE' | 'NOT_STARTED' | 'NOT_RECORDED' | null; canPay: boolean; report: PaymentReport | null;
+  /** The late-payment fee already in {@code amountMinor} (Batch 38). */
+  lateFeeMinor?: number;
+}
+
+/** One coach's section: {@code choices} are the ways to pay, a handle only on the ones with an app. */
+export interface PayCoach {
+  coachId: string; firstName: string; lastName: string; currency: string; requiredNoticeHours: number; paymentInstructions: string | null;
+  choices: Array<{ via: PaidVia; handle: string | null }>; toPay: PayLesson[]; done: PayLesson[]; hasOlder: boolean;
+}
 
 /** Step 1, before any account exists: no token. */
 export const lookupCoach = (code: string) =>
@@ -166,9 +190,17 @@ export function familyApi(token: TokenSource) {
       apiFetch<CancelResult>('/api/client/bookings/cancel', {
         method: 'POST', body: { coachId: l.coachId, studentId: l.studentId, date: l.date, startTime: l.startTime }, token, idempotent: true,
       }),
-    /** ADR-033 d2a: a share code's display name, and whether the coach has accepted that skater. 404: no such code. */
+    /** A share code's display name, and whether the coach has accepted that skater. 404: no such code. */
     shareCheck: (shareCode: string, coachId: string) =>
       apiFetch<{ displayName: string; onCoachRoster: boolean }>('/api/client/share-check', { method: 'POST', body: { shareCode, coachId }, token }),
+    payments: (older: boolean) => apiFetch<PayCoach[]>(`/api/client/payments${older ? '?older=true' : ''}`, { token }),
+    /** All or none; refused if the total isn't what the page showed. The answer's {@code totalMinor}: what the payment app opens with. */
+    reportPaid: (coachId: string, lessons: PayLesson[], via: PaidVia, totalMinor: number) =>
+      apiFetch<{ totalMinor: number; currency: string; report: PaymentReport }>('/api/client/payments/report', {
+        method: 'POST', body: { coachId, lessons: lessons.map((lesson) => ({ studentId: lesson.studentId, key: lesson.key })), via, totalMinor }, token,
+      }),
+    undoReport: (coachId: string, lesson: PayLesson) =>
+      apiFetch<void>('/api/client/payments/report/undo', { method: 'POST', body: { coachId, studentId: lesson.studentId, key: lesson.key }, token, idempotent: true }),
     invitations: () => apiFetch<Invitation[]>('/api/client/invitations', { token }),
     acceptInvite: (inviteId: string) => apiFetch<Answered>('/api/client/invitations/accept', { method: 'POST', body: { inviteId }, token }),
     declineInvite: (inviteId: string) => apiFetch<Answered>('/api/client/invitations/decline', { method: 'POST', body: { inviteId }, token }),

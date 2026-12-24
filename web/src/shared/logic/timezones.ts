@@ -1,6 +1,6 @@
 /**
  * The time zones the coach can choose (design/harbor/coach, Profile → Details), with the label the
- * coach sees and the IANA name that is stored (ADR-016 d6). Must match ProfileRules.TIMEZONES in Java.
+ * coach sees and the IANA name that is stored. Must match ProfileRules.TIMEZONES in Java.
  */
 export const TIMEZONES: ReadonlyArray<{ id: string; label: string }> = [
   { id: 'America/New_York', label: 'Eastern — New York' },

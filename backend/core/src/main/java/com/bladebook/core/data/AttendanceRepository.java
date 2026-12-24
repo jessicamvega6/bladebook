@@ -1,5 +1,6 @@
 package com.bladebook.core.data;
 
+import java.util.HashMap;
 import com.bladebook.core.domain.Seat;
 import software.amazon.awssdk.services.dynamodb.DynamoDbClient;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -35,6 +36,26 @@ public final class AttendanceRepository {
     public AttendanceRepository(TenantClients clients, String table) {
         this.clients = clients;
         this.table = table;
+    }
+
+    /**
+     * As {@link #capture} and {@link #correct}, on a seat with nothing recorded yet whose late-payment days have already
+     * passed: the outcome and the fee in one write, or neither. False if the seat isn't as it was read (recorded, paid or
+     * gone since); the caller then records without a fee.
+     */
+    public boolean recordLate(AccessContext ctx, String seatKey, Seat.Status outcome, Instant outcomeAt, Instant now, int feeMinor) {
+        Map<String, AttributeValue> values = new HashMap<>(LateFeeItems.values(feeMinor, now));
+        values.putAll(Map.of(":booked", FamilyItems.dynamoString(Seat.Status.BOOKED.name()), ":st", FamilyItems.dynamoString(outcome.name()),
+                ":at", FamilyItems.dynamoString(outcomeAt.toString()), ":now", FamilyItems.dynamoString(now.toString())));
+        try {
+            db(ctx).updateItem(UpdateItemRequest.builder().tableName(table).key(FamilyItems.key(ctx.partitionKey(), seatKey))
+                    .conditionExpression("seatStatus = :booked AND " + LateFeeItems.CAN_ADD)
+                    .updateExpression("SET seatStatus = :st, outcomeAt = :at, recordedAt = :now, " + LateFeeItems.ADD)
+                    .expressionAttributeValues(values).build());
+            return true;
+        } catch (ConditionalCheckFailedException error) {
+            return false;
+        }
     }
 
     /** Records present or absent on a seat still {@code BOOKED}: {@code outcomeAt} the tap time, {@code recordedAt} now. */

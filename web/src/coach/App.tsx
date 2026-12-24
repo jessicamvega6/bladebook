@@ -1,5 +1,5 @@
 /**
- * The coach website. Batch 18: real sign-in, BladeBook's own forms calling Cognito (ADR-023 d11): Log in, Forgot
+ * The coach website. Batch 18: real sign-in, BladeBook's own forms calling Cognito: Log in, Forgot
  * password, sign-up steps 1–2, Profile → Account, signing in again before a schedule save. Batch 1: sign-up step 3 (and step 4 when a different
  * business email waits for its link) → Today and Profile. Batch 2: Schedule (hub and weekly editor) and
  * Calendar (month, week and day). Batch 3: Students and Waiting for approval, with the waiting count on the
@@ -131,7 +131,7 @@ export function App() {
   const keepNote = useRef(false);
   useEffect(() => { if (route !== '#/schedule') setFlash(''); if (keepNote.current) keepNote.current = false; else setNote(''); }, [route]);
 
-  // The 60-minute sign-in (ADR-023 d6, amended 2026-12-01; Batch 20). The clock is read from the token's auth_time
+  // The 60-minute sign-in (Batch 20). The clock is read from the token's auth_time
   // every 30 seconds and when the tab comes back into view. In the last 5 minutes *Stay signed in?* asks for the
   // password; past 60, or when a request is refused with SIGN_IN_AGAIN while a page is open, *Sign in again* asks,
   // and the page stays, unsaved edits and all. A box closed with Not now stays closed for that stage of that sign-in.
@@ -179,7 +179,7 @@ export function App() {
         if (error instanceof ApiError && error.code === 'NO_PROFILE') {
           setLoad({ state: 'no-profile', loginEmail: emailFromToken(token) });
         } else if (error instanceof ApiError && error.status === 403 && groupsFromToken(token).includes('Client')) {
-          // A family's account (one user pool, ADR-023 d7, d9): asked whether they're also signing up as a coach
+          // A family's account (one user pool): asked whether they're also signing up as a coach
           // (Batch 33). Only here: the rinkside page keeps the refusal below.
           setLoad({ state: 'other-side', reason: error.message });
         } else if (error instanceof ApiError && error.status === 403) {
@@ -215,8 +215,8 @@ export function App() {
     // BladeBook Support (Batch 28b): signed out, since the person asking can't log in; the same pages if they can.
     page = <CoachSupport route={route} onSent={() => go(SUPPORT_SENT)} />;
   } else if (!token || !api || !schedules || !studentsApi || !lessons || !payments || !finances || !todays) {
-    // Signed out: BladeBook's own forms, talking to Cognito (ADR-023 d11). A business-email link opened while signed
-    // out comes back to its confirm page after sign-in (ADR-016, 2026-11-12).
+    // Signed out: BladeBook's own forms, talking to Cognito. A business-email link opened while signed
+    // out comes back to its confirm page after sign-in (2026-11-12).
     const inside = () => { if (!route.startsWith(CONFIRM)) go('#/today'); };
     const toLogin = (message: string) => { setNotice(message); setNoticeOk(true); go('#/login'); };
     if (route === '#/signup') {
@@ -334,7 +334,7 @@ export function App() {
         </CoachShell>
       );
     } else if (route === '#/payments') {
-      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Payments" wide><Payments api={payments} onError={handleError} /></CoachShell>;
+      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Payments" wide><Payments api={payments} feeDays={profile.latePayments.feeDays} onError={handleError} /></CoachShell>;
     } else if (route === '#/finances') {
       page = <CoachShell profile={profile} waiting={students?.pending.length} section="Payments" wide><Finances api={finances} year={Number(todayIn(profile.coachTimezone).slice(0, 4))} onError={handleError} /></CoachShell>;
     } else if (route === '#/lessons') {

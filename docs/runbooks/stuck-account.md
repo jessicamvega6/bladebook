@@ -1,6 +1,6 @@
 # A new account with no group
 
-*Ruling I27 (owner, 2026-11-18); ADR-023 d10, as amended; ADR-MASTER §2, §19.*
+*Ruling I27 (owner, 2026-11-18); ADR-MASTER §2, §19.*
 
 ## When
 

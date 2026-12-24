@@ -1,32 +1,31 @@
 Late-Payment Fee
-(Decided by the owner, 2026-12-14. Each decision below is in its final form; replaced ones are removed, so some numbers are skipped.)
+(Each decision below is in its final form; replaced ones are removed, so some numbers are skipped.)
 
-What the owner asked for, 2026-12-14:
+What the owner asked for:
   A late fee the coach can turn on or off, and set the amount of.
 
 Related, already decided (read before changing anything here):
-  Missed-lesson fee (MF): one amount per block in the schedule editor, charged for a no-show or a cancellation
-    inside the notice period; 0 means no charge, and there is no separate on/off setting (ADR-015 decision 2;
-    Schedule Creater.md, "(MF)"; cancelation.md, "Late-cancellation and missed-lesson fee";
-    docs/specs/phase-2/missed-lesson-fee.md).
-  BladeBook never moves money; only the coach sets paymentStatus (ADR-003).
+  Late cancellations and no-shows (Batch 36): a family's late cancellation or no-show is owed at the skater's seat
+    price (their share in a shared lesson), at the coach's discretion; missedLessonFeeMinor isn't used for it.
+  Missed-lesson fee (MF): one amount per block in the schedule editor, Phase 2 (Schedule Creater.md, "(MF)";
+    cancelation.md, "Late-cancellation and missed-lesson fee"; docs/specs/phase-2/missed-lesson-fee.md).
+  BladeBook never moves money; only the coach sets paymentStatus.
 
-Decided by the owner, 2026-12-14:
+Decisions:
   1. It's a late-payment fee: charged when a lesson stays unpaid too long. It is not the missed-lesson fee, which
      stays as it is.
   2. One on/off switch and one amount per coach, applying to all of the coach's lessons. Set at coach sign-up and
      changeable on the coach's profile.
   3. The coach also sets how many days after the lesson an unpaid lesson becomes late.
   4. The fee is charged once per late lesson. It doesn't repeat however long the lesson stays unpaid.
-  5. MVP, not Phase 2. (Pulls work into the Minimum Viable Product: it needs a plan entry, and an ADR for its code and data-model
-     parts only.)
+  5. MVP, not Phase 2. (Pulls work into the Minimum Viable Product: it needs a plan entry, and an ADR-MASTER entry for its code and
+     data-model parts only.)
   6. Families are warned in advance: the fee and the number of days before it applies are shown to them before
      it's charged. No email is sent when a fee is added.
   7. The coach can waive a late fee on Payments, as for any lesson.
   8. A paid late fee counts in gross on the financial page, with its own column in the breakdown.
   9. Shared lessons: each late family pays the full fee, not a share. It's a charge for that family's lateness.
-  10. Its name is the late-payment fee, everywhere. "Late fee" stays the weekly unpaid reminder's label for a
-      charged late cancellation (ADR-018). This file was renamed from "Late Fees.md" for it.
+  10. Its name is the late-payment fee, everywhere.
   13. Families are warned on the booking page and in the payment-reminder email.
   14. Sign-up has no default: the coach must choose on or off.
   15. BladeBook sets no maximum on the amount or the days: each coach chooses their own (the minimum is in
@@ -61,9 +60,8 @@ Decided by the owner, 2026-12-14:
       "$60.00 ($50.00 + $10.00 late-payment fee)".
   30. Decision 8 stands: gross includes the whole $60 once paid, and the financial breakdown shows the $10 in its
       own late-payment fee column.
-  31. That column is titled "Late Payment fee", so it isn't confused with the weekly reminder's "late fee"
-      (decision 10).
-  Answers to the spec's open questions (owner, 2026-12-14; docs/specs/mvp/late-payment-fee.md):
+  31. That column is titled "Late Payment fee", so it isn't confused with "Late cancellations paid".
+  Answers to the spec's open questions (docs/specs/mvp/late-payment-fee.md):
   32. Fees are added by a run at a set time, 2am Central Time (CT) each day, not to the minute. A line whose end
       plus the coach's days has passed by the run gets its fee then.
   33. An amount of $0.00, 0 days, or either left blank is refused. The amount is in the coach's sign-up
@@ -78,9 +76,8 @@ Decided by the owner, 2026-12-14:
       a check-in). That's fine: the booking page warns every family.
   38. The weekly unpaid reminder shows a lesson with its fee split out, as Payments does (decision 29).
   39. Undo on a lesson paid with its fee sets everything back to how it was: owed again, fee included.
-  40. The fee is stored on the seat (and on a chargeable cancellation line), amending ADR-031 decision 7 for
-      this one value, as the spec's question 9 suggested. This is a data-model change, so it needs an ADR:
-      written as docs/adr/ADR-035-late-payment-fee-and-booking-block.md, decisions 1 to 3.
+  40. The fee is stored on the seat (and on a chargeable cancellation line), as the spec's question 9 suggested.
+      This is a data-model change, recorded in docs/adr/ADR-MASTER.md §12.
   41. The 2am run is in Central Time for every coach, whatever their own time zone (3am Eastern, midnight
       Pacific).
   42. Wording, waiving the fee alone (decision 34). A link beside the split-out amount on Payments: "Waive $10 fee". Its confirmation:
@@ -88,8 +85,16 @@ Decided by the owner, 2026-12-14:
         Mia's lesson will still be owed at $50.00.
         This can't be undone."
         Buttons: "Waive fee" and "Go back".
-  43. The financial page's summary CSV download gets a sixth column, "Late Payment fee": each month's paid
-      late-payment fees, already included in "Gross received", matching the page (decision 31).
+  43. The financial page's summary CSV download gets a seventh column, "Late Payment fee", after "Late
+      cancellations paid": each month's paid late-payment fees, already included in "Gross received", matching
+      the page (decision 31).
+  44. Only lessons that end after the coach switched the fee on can get it, so every family could see the warning
+      first. Lessons already unpaid when it's switched on never do. Switching it off and on again starts this over.
+      (Owner, 2026-12-23.)
+  45. A lesson priced at $0 gets the fee like any other lesson; the coach can waive it. The fee's own amount still
+      can't be $0 (decision 33). (Owner, 2026-12-23.)
+  46. When attendance recorded late adds the fee at once (decision 35), the payment-reminder email drops the dated
+      warning and shows the amount split out, as decision 29. (Owner, 2026-12-23.)
 
 What it's charged for:
   An attended lesson, no-show or charged late cancellation left unpaid more than the coach's chosen number of days

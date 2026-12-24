@@ -1,10 +1,14 @@
 package com.bladebook.core.domain;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.TreeSet;
 import java.util.regex.Pattern;
@@ -131,6 +135,23 @@ public record BookingRequest(String coachId, String studentId, String idempotenc
 
     public static String recurrenceId(String idempotencyKey, java.time.DayOfWeek weekday, LocalTime start) {
         return java.util.UUID.nameUUIDFromBytes((idempotencyKey + "|" + weekday + "|" + start).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+    }
+
+    /**
+     * What the family asked for, as a hash: everything the request books, and with whom it's shared, but not its key. The
+     * same request sent again has the same one, so a key seen with another is a different request (ADR-MASTER section 7).
+     */
+    public String fingerprint(String shareCode) {
+        StringBuilder text = new StringBuilder(coachId).append('|').append(studentId);
+        picks.stream().sorted(Comparator.comparing(Pick::date).thenComparing(Pick::startTime))
+                .forEach(pick -> text.append('|').append(pick.date()).append(' ').append(pick.startTime()));
+        text.append("|repeat=").append(repeat == null ? "" : repeat.everyWeeks() + " " + repeat.until());
+        text.append("|share=").append(shareCode == null ? "" : shareCode.strip());
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.toString().getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException impossible) {
+            throw new IllegalStateException(impossible); // every Java has SHA-256
+        }
     }
 
     /** Every picked date, in order, for the window check: a series' later dates may run past the window. */

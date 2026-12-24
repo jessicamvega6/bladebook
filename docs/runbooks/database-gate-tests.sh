@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# BladeBook database-gate tests: ADR-021 decision 7 and ADR-022 decision 9, against dev's REAL table and tenant roles
+# BladeBook database-gate tests, against dev's REAL table and tenant roles
 # (owner, 2026-11-17, I11). Runbook: docs/runbooks/database-gate-tests.md
 #
 #   ./database-gate-tests.sh run      run every check and write a results file
 #   ./database-gate-tests.sh clean    delete what an interrupted run wrote (TEST# items and its CODE#GATE… code)
 #
 # Nothing is copied: the policies are the deployed roles (infra/lib/tenant-roles.ts), read from the stack's outputs. The
-# records are the seed's (dev's table is created from the seed file, ADR-028): coach A is a coach with booked seats from
+# records are the seed's (dev's table is created from the seed file): coach A is a coach with booked seats from
 # two families, A and B. Every test runs as a tenant session started from <prefix>-gate-test, a dev-only role you sign
 # into, which has no DynamoDB access of its own. You (your own sign-in) only read the stack's outputs, pick the seed
 # records by their keys, and delete the TEST# items the run wrote. The only writes are TEST# items, which no event
@@ -138,7 +138,7 @@ bget() { # creds attrs-or-empty pk:sk…  (BatchGetItem; an empty attrs means no
 }
 exists_as_owner() { aws dynamodb get-item --table-name "$TABLE" --key "$(key "$1" "$2")" --output json | jq -e '.Item' >/dev/null 2>&1; }
 
-# What the lesson-time reads may name: a few of the allowlist's lesson fields (ADR-022 d3, written 2026-11-17).
+# What the lesson-time reads may name: a few of the allowlist's lesson fields (written 2026-11-17).
 LESSON_FIELDS="PK,SK,lessonDate,startTime,startsAtUtc,durationMinutes,priceMinor,currency,lessonStatus,seatsTaken,maxSkaters"
 
 # ---------------------------------------------------------------- clean up
@@ -253,7 +253,8 @@ run_tests() {
   check 022-4d DENY  "Lesson times with no projection"         qnp "$ACTIVE" "$COACH_A" LESSON#
   check 022-5a DENY  "PENDING: coach's lesson times"           qp "$PENDING" "$COACH_A" LESSON# "$LESSON_FIELDS"
   check 022-5b DENY  "PENDING: coach's profile"                gp "$PENDING" "$COACH_A" PROFILE "firstName,lastName"
-  check 022-5c ALLOW "ACTIVE: coach's profile"                 gp "$ACTIVE" "$COACH_A" PROFILE "firstName,lastName,coachTimezone,acceptsVenmo,venmoHandle"
+  check 022-5c ALLOW "ACTIVE: coach's profile"                 gp "$ACTIVE" "$COACH_A" PROFILE "firstName,lastName,coachTimezone,acceptsVenmo,venmoHandle,paymentInstructions,latePaymentFeeMinor,latePaymentFeeDays,bookingBlockDays"
+  check 022-5e DENY  "PENDING: coach's payment note"           gp "$PENDING" "$COACH_A" PROFILE "paymentInstructions"
   check 022-5d DENY  "ACTIVE: coach's profile with loginEmail" gp "$ACTIVE" "$COACH_A" PROFILE "firstName,loginEmail"
   check 022-6a DENY  "Coach B's profile"                       gp "$ACTIVE" "$COACH_B" PROFILE "firstName,lastName"
   check 022-6b DENY  "Coach B's lesson times"                  qp "$ACTIVE" "$COACH_B" LESSON# "$LESSON_FIELDS"

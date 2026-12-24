@@ -32,7 +32,7 @@ const PAUSED_LESSONS = [
   { date: 'Fri, Oct 23', time: '7:00 AM', skater: 'Noah C.' },
   { date: 'Mon, Oct 26', time: '6:00 AM', skater: 'Mia C.' },
 ];
-/* The same lessons in the coach's email: one line per weekly series (Prevent Booking.md d49). */
+/* The same lessons in the coach's email: one line per weekly series (Prevent Booking.md d50). */
 const PAUSED_SERIES = [
   { date: 'Fri, Oct 16', time: '7:00 AM', skater: 'Noah C.', frequency: 'weekly until Oct 23' },
   { date: 'Mon, Oct 19', time: '6:00 AM', skater: 'Mia C.', frequency: 'weekly until Oct 26' },
@@ -96,6 +96,10 @@ export const TEMPLATES = [
       ],
     },
   },
+  /* The Pay button opens the family website's Payments page with this lesson ticked (Batch 34; Family Pay Buttons.md).
+     The warning is one sentence built from flags: lateDate is the lesson's end plus the coach's days; with neither the
+     late-payment fee nor the booking pause on, no warning (Batch 38; Late-Payment Fee.md d22, d24; Prevent Booking.md d24).
+     feeSplit is set only when attendance was recorded so late that the fee is already added; no warning then (d46). */
   {
     name: 'payment-reminder', group: 'families', title: 'Payment reminder',
     when: 'After a lesson is checked in.', sender: 'λ Payment reminder', switchable: true,
@@ -108,64 +112,7 @@ export const TEMPLATES = [
       'Hi {{familyFirst}},',
       '{{skater}} had a lesson with Coach {{coachFirst}} on <b>{{date}} at {{time}}</b>. Here’s what’s owed:',
       { amount: { label: '{{#if shared}}{{skater}}’s share of the shared lesson{{else}}Amount for this lesson{{/if}}', value: '{{amount}}' } },
-      { h: 'How to pay Coach {{coachFirst}}' },
-      { lines: 'instructionLines' },
-      { if: 'methods', then: [{ lessons: { each: 'methods', primary: '{{label}}', aside: '{{handle}}' } }] },
-      // "Questions? Reply…" is in every family email's footer, so the body doesn't repeat it.
-      { fine: 'Already paid? You don’t need to do anything.' },
-      { fine: 'You pay Coach {{coachFirst}} directly. BladeBook doesn’t handle payments.' },
-    ],
-    sample: {
-      ...FAMILY, skater: 'Mia', date: 'Wed, Oct 14', time: '6:30 AM', amount: '$50', shared: false,
-      instructionLines: [{ line: 'Please pay within a week of the lesson.' }, { line: 'Cash is fine at the rink, or use one of these:' }],
-      methods: [{ label: 'Venmo', handle: '@dana-skates' }, { label: 'Cash App', handle: '$DanaWhitfield' }, { label: 'Cash', handle: 'At the rink' }],
-    },
-  },
-  /* Batch 34 (FeatureDecriptions/Family Pay Buttons.md, owner 2026-12-03): the same email with a Pay button that opens
-     the family website's Payments page with this lesson ticked. Design only until Batch 34 sends payUrl. */
-  {
-    name: 'payment-reminder-batch34', group: 'families', title: 'Payment reminder, with Pay (Batch 34)', designOnly: true,
-    when: 'After a lesson is checked in. Replaces the payment reminder in Batch 34.', sender: 'λ Payment reminder', switchable: true,
-    ...FROM_FAMILY, to: 'grace.chen@example.com',
-    subject: '{{skater}}’s lesson on {{date}}: {{amount}}',
-    preheader: '{{amount}} for {{skater}}’s lesson with Coach {{coachFirst}}.',
-    eyebrow: 'Payment',
-    headline: '{{skater}}’s lesson on {{date}}',
-    blocks: [
-      'Hi {{familyFirst}},',
-      '{{skater}} had a lesson with Coach {{coachFirst}} on <b>{{date}} at {{time}}</b>. Here’s what’s owed:',
-      { amount: { label: '{{#if shared}}{{skater}}’s share of the shared lesson{{else}}Amount for this lesson{{/if}}', value: '{{amount}}' } },
-      { button: { label: 'Pay Coach {{coachFirst}}', href: '{{payUrl}}' } },
-      { fine: 'Opens your Payments page on BladeBook with this lesson ticked. You can tick other lessons too, then choose how you pay.' },
-      { h: 'How to pay Coach {{coachFirst}}' },
-      { lines: 'instructionLines' },
-      { if: 'methods', then: [{ lessons: { each: 'methods', primary: '{{label}}', aside: '{{handle}}' } }] },
-      { fine: 'Already paid? You don’t need to do anything.' },
-      { fine: 'You pay Coach {{coachFirst}} directly. BladeBook doesn’t handle payments.' },
-    ],
-    sample: {
-      ...FAMILY, skater: 'Mia', date: 'Wed, Oct 14', time: '6:30 AM', amount: '$50', shared: false,
-      payUrl: 'https://family.bladebook.org/#payments?lesson=SAMPLE',
-      instructionLines: [{ line: 'Please pay within a week of the lesson.' }, { line: 'Cash is fine at the rink, or use one of these:' }],
-      methods: [{ label: 'Venmo', handle: '@dana-skates' }, { label: 'Cash App', handle: '$DanaWhitfield' }, { label: 'Cash', handle: 'At the rink' }],
-    },
-  },
-  /* Batch 38 (FeatureDecriptions/Late-Payment Fee.md d13, d22, d24; Prevent Booking.md d24): Batch 34's reminder with
-     the advance warning, one sentence built from flags. lateDate is the lesson's end plus the coach's days. With
-     neither the fee nor the block on, no warning (spec 5.5). Design only until Batch 38 sends the fields. */
-  ...[['payment-reminder-batch38', 'Payment reminder, late-payment fee warned (Batch 38)', true],
-      ['payment-reminder-batch38-no-block', 'Payment reminder, late-payment fee warned, booking not paused (Batch 38)', false]].map(([name, title, blockOn]) => ({
-    name, group: 'families', title, designOnly: true,
-    when: `After a lesson is checked in, when the coach has the late-payment fee on${blockOn ? ' and booking paused until paid' : ' and the booking pause off'}. No email is sent when the fee is added (d6).`, sender: 'λ Payment reminder', switchable: true,
-    ...FROM_FAMILY, to: 'grace.chen@example.com',
-    subject: '{{skater}}’s lesson on {{date}}: {{amount}}',
-    preheader: '{{amount}} for {{skater}}’s lesson with Coach {{coachFirst}}.',
-    eyebrow: 'Payment',
-    headline: '{{skater}}’s lesson on {{date}}',
-    blocks: [
-      'Hi {{familyFirst}},',
-      '{{skater}} had a lesson with Coach {{coachFirst}} on <b>{{date}} at {{time}}</b>. Here’s what’s owed:',
-      { amount: { label: '{{#if shared}}{{skater}}’s share of the shared lesson{{else}}Amount for this lesson{{/if}}', value: '{{amount}}' } },
+      { if: 'feeSplit', then: [{ fine: '{{feeSplit}}' }] },
       { if: 'lateWarning', then: [{ notice: { tone: 'warning', text: 'If this is still unpaid on <b>{{lateDate}}</b>, {{#if feeOn}}a {{lateFee}} late-payment fee will be added{{#if blockOn}} and booking with {{coachFirst}} will pause until it’s paid{{/if}}{{else}}booking with {{coachFirst}} will pause until it’s paid{{/if}}.' } }] },
       { button: { label: 'Pay Coach {{coachFirst}}', href: '{{payUrl}}' } },
       { fine: 'Opens your Payments page on BladeBook with this lesson ticked. You can tick other lessons too, then choose how you pay.' },
@@ -177,12 +124,12 @@ export const TEMPLATES = [
     ],
     sample: {
       ...FAMILY, skater: 'Mia', date: 'Wed, Oct 14', time: '6:30 AM', amount: '$50', shared: false,
-      lateWarning: true, feeOn: true, blockOn, lateFee: '$10', lateDate: 'Wed, Oct 21',
+      feeSplit: '', lateWarning: true, feeOn: true, blockOn: true, lateFee: '$10', lateDate: 'Wed, Oct 21',
       payUrl: 'https://family.bladebook.org/#payments?lesson=SAMPLE',
       instructionLines: [{ line: 'Please pay within a week of the lesson.' }, { line: 'Cash is fine at the rink, or use one of these:' }],
       methods: [{ label: 'Venmo', handle: '@dana-skates' }, { label: 'Cash App', handle: '$DanaWhitfield' }, { label: 'Cash', handle: 'At the rink' }],
     },
-  })),
+  },
   {
     name: 'lesson-cancelled-by-coach', group: 'families', title: 'Lesson cancelled by the coach',
     when: 'When the coach cancels one lesson. (A day or a week is time off, so it sends the schedule-change email, worded as a cancel: owner, 2026-11-21.)', sender: 'λ Change notifier', always: true,
@@ -567,7 +514,7 @@ export const TEMPLATES = [
      never from the email. No amount. Design only until Batch 39 sends it. */
   {
     name: 'coach-booking-paused', group: 'coach', title: 'Booking paused: keep or cancel (Batch 39)', designOnly: true,
-    when: 'When a family’s booking is paused for an unpaid balance: at the 2 AM Central run, once per new pause. One line per weekly series (d49). Not sent when the family has no upcoming lessons (d47). If the coach never answers, the lessons stay booked.', sender: 'λ Late-payment run', always: true,
+    when: 'When a family’s booking is paused for an unpaid balance: at the 2 AM Central run, once per new pause. One line per weekly series (d50). Not sent when the family has no upcoming lessons (d48). If the coach never answers, the lessons stay booked.', sender: 'λ Late-payment run', always: true,
     ...FROM_COACH, to: 'dana@whitfieldskating.com (business email, else login email)',
     subject: '{{familyName}} family: booking paused for an unpaid balance',
     preheader: 'Keep or cancel their upcoming lessons.',
@@ -577,38 +524,20 @@ export const TEMPLATES = [
       'The {{familyName}} family has a balance more than {{days}} overdue, so they can’t book new lessons with you until it’s paid.',
       'They still have these lessons booked:',
       { lessons: { each: 'lessons', primary: '{{date}}, {{time}} — {{skater}}{{#if frequency}} ({{frequency}}){{/if}}' } },
+      { if: 'sharedCount', then: ['{{sharedCount}} of these lessons {{#if sharedPlural}}are{{else}}is{{/if}} shared with another skater. Cancelling changes {{#if sharedPlural}}those lessons{{else}}that lesson{{/if}} for the other family, and we’ll tell them about any change in its price.'] },
       'Do you want to keep these lessons or cancel them? If you don’t choose, they stay booked.',
       { button: { label: 'Choose on Payments', href: '{{paymentsUrl}}' } },
     ],
-    sample: { ...COACH_SELF, familyName: 'Chen', days: '7 days', lessons: PAUSED_SERIES },
+    sample: { ...COACH_SELF, familyName: 'Chen', days: '7 days', sharedCount: '', sharedPlural: false, lessons: PAUSED_SERIES },
+    variants: [{ label: 'one lesson shared', slug: 'shared', when: 'As above, when one of the lessons is shared with another family’s skater (d42, d45).',
+      sample: { ...COACH_SELF, familyName: 'Chen', days: '7 days', sharedCount: '1', sharedPlural: false, lessons: PAUSED_SERIES } }],
   },
   /* No total since Batch 36 (owner, 2026-12-21): unpaid late cancellations count in the Unpaid figure on Payments and
-     Today, and a total here leaving them out would disagree with it. Late cancellations aren't listed. */
+     Today, and a total here leaving them out would disagree with it. Late cancellations aren't listed. feeSplit is set only on a lesson
+     with an unwaived late-payment fee (Batch 38; Late-Payment Fee.md d38). */
   {
     name: 'coach-unpaid-weekly', group: 'coach', title: 'Unpaid lessons',
     when: 'Weekly, Monday morning: every past lesson unpaid for more than 7 days, listed every week until it is marked paid or waived (ADR-018, amended 2026-11-12). No total, and late cancellations aren’t listed; they’re on Payments (Batch 36; owner, 2026-12-21).', sender: 'λ Unpaid-lesson reminder', switchable: true,
-    ...FROM_COACH, to: 'dana.whitfield@gmail.com (login email)',
-    subject: '{{lessonCount}} lessons are still unpaid',
-    preheader: 'Mark each one paid or waived on Payments.',
-    eyebrow: 'Weekly · unpaid lessons',
-    headline: '{{lessonCount}} lessons are still unpaid',
-    blocks: [
-      'You have unpaid lessons from more than {{threshold}} ago. Please mark each one as paid or waived.',
-      { lessons: { each: 'lessons', primary: '{{date}} · {{time}} · {{skater}}{{#if note}} · {{note}}{{/if}}', aside: '{{amount}}' } },
-      { button: { label: 'Open Payments', href: '{{paymentsUrl}}' } },
-      'A lesson stays on this list every Monday until you mark it paid or waived.',
-    ],
-    sample: {
-      ...COACH_SELF, lessonCount: '4', threshold: '7 days',
-      lessons: [{ date: 'Fri, Sep 4', time: '6:30 AM', skater: 'Leo M.', amount: '$50', note: 'No-show' }, { date: 'Fri, Oct 2', time: '6:00 AM', skater: 'Ella A.', amount: '$25', note: 'Shared lesson · their share' }, { date: 'Mon, Oct 5', time: '8:30 AM', skater: 'Owen B.', amount: '$50', note: 'Attendance not recorded' }, { date: 'Fri, Oct 9', time: '6:30 AM', skater: 'Ella A.', amount: '$50', note: '' }],
-    },
-  },
-  /* Batch 38 (Late-Payment Fee.md d38, scenario 3.8): the weekly list shows a lesson with its fee split out, as
-     Payments does. feeSplit is set only on a line with an unwaived fee. No total, as the sent email since Batch 36
-     (owner, 2026-12-21). Design only until Batch 38 sends it. */
-  {
-    name: 'coach-unpaid-weekly-batch38', group: 'coach', title: 'Unpaid lessons, with late-payment fees (Batch 38)', designOnly: true,
-    when: 'Weekly, Monday morning, as the unpaid-lessons email: a lesson whose late-payment fee was added is listed at the whole amount, split out.', sender: 'λ Unpaid-lesson reminder', switchable: true,
     ...FROM_COACH, to: 'dana.whitfield@gmail.com (login email)',
     subject: '{{lessonCount}} lessons are still unpaid',
     preheader: 'Mark each one paid or waived on Payments.',

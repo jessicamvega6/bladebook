@@ -22,13 +22,13 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * A closed year's saved figures and the corrections to closed years, in the coach's partition (Batch 26; ADR-030
+ * A closed year's saved figures and the corrections to closed years, in the coach's partition (Batch 26
  * decision 4 and ADR-MASTER section 12, amended 2026-11-16).
  *
  * <ul>
  *   <li>{@code CLOSEDYEAR#<year>}: the year's twelve months as they stood when it was first saved: {@code months}
  *       (each {@code month}, {@code hasLessons}, {@code paidLessons}, {@code gross}, {@code earlierLessons},
- *       {@code earlierGross}, {@code undoneLessons}, {@code undoneGross}; amounts per currency in minor units),
+ *       {@code earlierGross}, {@code undoneLessons}, {@code undoneGross}, {@code lateGross}, {@code feeGross}; amounts per currency in minor units),
  *       {@code savedAt}, {@code savedBy}. Written only if not already there, so it never changes once saved.</li>
  *   <li>{@code PAYCORRECTION#<undoneAt>#<seatKey>}: a payment undone after the year it counted in had closed:
  *       {@code undoneAt}, {@code lessonDate}, {@code startTime}, {@code studentId}, {@code amountMinor},
@@ -78,7 +78,8 @@ public final class FinancialRepository {
                     Integer.parseInt(monthItem.get("paidLessons").n()), amounts(monthItem.get("gross")), Map.of(),
                     Integer.parseInt(monthItem.get("earlierLessons").n()), amounts(monthItem.get("earlierGross")),
                     Integer.parseInt(monthItem.get("undoneLessons").n()), amounts(monthItem.get("undoneGross")),
-                    monthItem.containsKey("lateGross") ? amounts(monthItem.get("lateGross")) : Map.of())); // none before Batch 36
+                    monthItem.containsKey("lateGross") ? amounts(monthItem.get("lateGross")) : Map.of(), // none before Batch 36
+                    monthItem.containsKey("feeGross") ? amounts(monthItem.get("feeGross")) : Map.of())); // none before Batch 38
         }
         return Optional.of(new SavedYear(Integer.parseInt(item.get("year").n()), months, Instant.parse(item.get("savedAt").s()),
                 SavedBy.valueOf(item.get("savedBy").s())));
@@ -102,6 +103,7 @@ public final class FinancialRepository {
             monthItem.put("undoneLessons", dynamoNumber(month.undoneLessons()));
             monthItem.put("undoneGross", amounts(month.undoneGross()));
             monthItem.put("lateGross", amounts(month.lateGross()));
+            monthItem.put("feeGross", amounts(month.feeGross()));
             months.add(AttributeValue.fromM(monthItem));
         }
         item.put("months", AttributeValue.fromL(months));

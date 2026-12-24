@@ -9,6 +9,7 @@ import com.bladebook.core.domain.CoachProfile;
 import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.Email;
 import com.bladebook.core.domain.EmailFormat;
+import com.bladebook.core.domain.LatePaymentSettings;
 import com.bladebook.core.domain.LinkToken;
 import com.bladebook.core.domain.PaymentTypes;
 import com.bladebook.core.domain.PaymentTypes.Type;
@@ -27,7 +28,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Coach sign-up's business-details step and the coach's own profile (ADR-016, ADR-MASTER section 4).
+ * Coach sign-up's business-details step and the coach's own profile (ADR-MASTER section 4).
  * Every method acts only for the coach in the {@link AccessContext}.
  */
 public final class CoachProfileService {
@@ -80,7 +81,11 @@ public final class CoachProfileService {
         final Set<Type> switchedOn;
         final Map<Type, String> handles;
 
-        public Payments(String instructions, Set<Type> switchedOn, Map<Type, String> handles) {
+        /** Null on a save from a page open since before the late-payment settings: they're left as they are. */
+        final LatePaymentSettings.Request late;
+
+        public Payments(String instructions, Set<Type> switchedOn, Map<Type, String> handles, LatePaymentSettings.Request late) {
+            this.late = late;
             this.instructions = instructions;
             this.switchedOn = Set.copyOf(switchedOn);
             this.handles = Map.copyOf(handles);
@@ -88,7 +93,7 @@ public final class CoachProfileService {
     }
 
     /**
-     * How the business-email confirmation link is sent (ADR-016, amended 2026-11-12): straight from {@code api-coach}
+     * How the business-email confirmation link is sent: straight from {@code api-coach}
      * through the {@link Mailer}, as the SES template {@code business-email-confirmation}.
      *
      * @param site   the coach website's address (production {@code https://app.bladebook.org}; I14); the link is
@@ -145,7 +150,7 @@ public final class CoachProfileService {
     /**
      * Writes the profile. With the login email (chosen, or typed as the "different" one) the code
      * works at once. With a different address the code waits for that address's link; the login
-     * email is not a fallback (ADR-016, amended 2026-11-06).
+     * email is not a fallback.
      *
      * @param loginEmail from the verified token, never the request body
      */
@@ -167,7 +172,8 @@ public final class CoachProfileService {
                 .coachTimezone(ProfileRules.timezone(details.coachTimezone))
                 .currency(ProfileRules.currency(details.currency))
                 .paymentInstructions(ProfileRules.instructions(details.payments.instructions))
-                .payments(PaymentTypes.of(details.payments.switchedOn, details.payments.handles));
+                .payments(PaymentTypes.of(details.payments.switchedOn, details.payments.handles))
+                .latePayments(LatePaymentSettings.of(details.payments.late, LatePaymentSettings.OFF, mail.clock().instant()));
 
         CoachProfile created = withFreshCode(code -> {
             CoachProfile profile = builder.coachCode(code).build();
@@ -198,8 +204,10 @@ public final class CoachProfileService {
         String instructions = ProfileRules.instructions(request.instructions);
         PaymentTypes payments = PaymentTypes.of(request.switchedOn, request.handles);
         CoachProfile current = profile(ctx);
-        repo.updatePayments(ctx, instructions, payments);
-        return current.toBuilder().paymentInstructions(instructions).payments(payments).build();
+        LatePaymentSettings late = request.late == null ? current.latePayments()
+                : LatePaymentSettings.of(request.late, current.latePayments(), mail.clock().instant());
+        repo.updatePayments(ctx, instructions, payments, late);
+        return current.toBuilder().paymentInstructions(instructions).payments(payments).latePayments(late).build();
     }
 
     /**
@@ -232,7 +240,7 @@ public final class CoachProfileService {
     /**
      * "Use a new address" on Profile → Business email, or "Change address" at sign-up step 4 ({@code replaces}: the
      * waiting address it takes the place of, whose link stops working). The address waits for its link; families keep
-     * the current one until it's confirmed (ADR-016, amended 2026-10-13).
+     * the current one until it's confirmed.
      */
     public CoachProfile addBusinessEmail(AccessContext ctx, String address, String replaces) {
         String checkedAddress = ProfileRules.email("address", address);
@@ -286,7 +294,7 @@ public final class CoachProfileService {
 
     /**
      * The confirm page, before the coach chooses Confirm: which address the link is for. Changes nothing, so a mail
-     * scanner that opens the link confirms nothing (ADR-016, amended 2026-10-13).
+     * scanner that opens the link confirms nothing.
      *
      * @throws DomainException CONFLICT ({@link BusinessEmails#LINK_DOESNT_WORK}) if the link is used, replaced, expired or
      *                         not this coach's
@@ -300,7 +308,7 @@ public final class CoachProfileService {
     /**
      * The coach, signed in, chose Confirm: the link's address becomes the business email and the link is used up. A new
      * coach's code starts working ({@code CODE#} is written in the same transaction). Checked against the signed-in coach's
-     * own profile only, so another coach's link matches nothing (ADR-016, amended 2026-11-12).
+     * own profile only, so another coach's link matches nothing.
      */
     public Confirmed confirmBusinessEmail(AccessContext ctx, String token) {
         String hash = LinkToken.hashOrNull(token);

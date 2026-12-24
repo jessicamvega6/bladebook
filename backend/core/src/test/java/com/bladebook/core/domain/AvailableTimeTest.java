@@ -9,7 +9,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** A lesson time as a family may see it: free or taken, and nothing about who (ADR-031 decision 1). */
+/** A lesson time as a family may see it: free or taken, and nothing about who. */
 class AvailableTimeTest {
 
     private static AvailableTime at(boolean free, int price, int shareCount, List<String> order) {

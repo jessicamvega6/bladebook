@@ -1,4 +1,4 @@
-// The alarms (ADR-MASTER §16, §19; ADR-010 d4, ADR-024): what pages the owner. The rest is on the morning dashboard
+// The alarms (ADR-MASTER §16, §19): what pages the owner. The rest is on the morning dashboard
 // (`dashboard.ts`), which is built even when the alarms aren't (owner, 2026-12-08; Batch 32).
 //
 // - One paging topic. Pages go to the owner's phone by text; until the account can send US texts, it also emails the
@@ -34,7 +34,7 @@ export const THRESHOLDS = {
   sesComplaintRate: 0.0008,
   /** Signed-in requests refused in 5 minutes because Cognito couldn't say whether the session is live (503). */
   sessionCheckUnavailable: 5,
-  /** The API's 5xx in each of 2 running 5-minute periods (owner, 2026-11-30; ADR-010 d4, amended; Batch 32a). */
+  /** The API's 5xx in each of 2 running 5-minute periods (owner, 2026-11-30; Batch 32a). */
   api5xx: 5,
   /** Stream records waiting this long mean the Pipe or the archiver has stalled. */
   iteratorAgeMs: 15 * 60 * 1000,
@@ -75,7 +75,7 @@ export interface AlarmsProps {
   readonly accessLog: logs.ILogGroup;
   /** The one REST API both websites call (Batch 32a: its 5xx pages). */
   readonly restApi: apigw.RestApi;
-  /** `api-coach` and `api-client`: each asks Cognito on every signed-in request (ADR-023, amended 2026-11-25). */
+  /** `api-coach` and `api-client`: each asks Cognito on every signed-in request. */
   readonly apis: readonly lambda.IFunction[];
   /** `auth-post-confirmation`, in the identity stack: by name, so no cross-stack reference. */
   readonly postConfirmationName: string;
@@ -154,6 +154,9 @@ export class Alarms extends Construct {
       { threshold: 1, op: BELOW, periods: 2, missing: BREACHING, description: 'No completed deadline sweep for 2 hours (§19).' });
     alarm('roller-missed', fnMetric(job('sched-lesson-roller'), 'LessonRollerCompleted', Duration.days(1)),
       { threshold: 1, op: BELOW, periods: 3, missing: BREACHING, description: 'No completed lesson roller for 3 nights (§19).' });
+    // Two nights, not one: a missed night's fees are added by the next run (Batch 38).
+    alarm('late-payment-missed', fnMetric(job('sched-late-payment'), 'LatePaymentCompleted', Duration.days(1)),
+      { threshold: 1, op: BELOW, periods: 2, missing: BREACHING, description: 'No completed late-payment run for 2 nights (§19).' });
 
     // ------------------------------------------------------------------------ the drift check's findings (I25)
     const drift = job('sched-drift-check');
@@ -225,7 +228,7 @@ export class Alarms extends Construct {
     alarm('email-refused', refusals[0]!.metric({ statistic: 'Sum', period: Duration.minutes(5) }),
       { threshold: 1, op: AT_LEAST, description: 'SES refused an email, or there is no sending address. Usually every email is refused: check the sending domain\'s verification, the sandbox, and the functions\' BLADEBOOK_MAIL_FROM.' });
 
-    // ------------------------------------------------------------- the session check (ADR-023, 2026-11-25; ADR-010)
+    // ------------------------------------------------------------- the session check
     // Every signed-in request asks Cognito whether its session is live, and fails (503) when Cognito can't answer: an
     // outage, a timeout, or its request quota. A few in a row means families and coaches are being turned away.
     const sessionChecks = props.apis.map((fn, i) => {
@@ -244,7 +247,7 @@ export class Alarms extends Construct {
 
     // ---------------------------------------------------------------- the API's server errors (Batch 32a)
     // One REST API serves both websites, so its 5xx counts both. One bad request, or a cold start's timeout, doesn't
-    // page; 5 or more in each of 2 running 5-minute periods does (owner, 2026-11-30; ADR-010 d4, amended).
+    // page; 5 or more in each of 2 running 5-minute periods does (owner, 2026-11-30).
     alarm('api-5xx', props.restApi.metricServerError({ statistic: 'Sum', period: Duration.minutes(5) }),
       { threshold: THRESHOLDS.api5xx, op: AT_LEAST, periods: 2, description: 'The API answered 5 or more requests with a 5xx in each of 2 running 5-minute periods (ADR-010 d4). Look at the morning dashboard\'s API panels and the API functions\' logs.' });
 
@@ -282,7 +285,7 @@ export class Alarms extends Construct {
           healthCheckConfig: {
             type: 'HTTPS', fullyQualifiedDomainName: host, resourcePath: path, port: 443,
             requestInterval: 30, failureThreshold: 3,
-            // The US-only rule refuses anywhere else (ADR-019).
+            // The US-only rule refuses anywhere else.
             regions: ['us-east-1', 'us-west-1', 'us-west-2'],
           },
         });

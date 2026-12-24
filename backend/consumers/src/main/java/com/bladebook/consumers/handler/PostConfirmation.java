@@ -19,7 +19,7 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * {@code auth-post-confirmation} (ADR-023 d10): once a new account's email is verified, adds {@code Coach} to an account
+ * {@code auth-post-confirmation}: once a new account's email is verified, adds {@code Coach} to an account
  * confirmed through the coach app client and {@code Client} to one confirmed through the family app client. The group
  * comes only from the app client ID in Cognito's event, never from anything the person typed. Cognito calls it
  * synchronously and waits 5 seconds. It confirms the account first, so a failure here leaves it confirmed with no group:

@@ -157,7 +157,8 @@ public final class AttendanceService {
         if (!Attendance.fits(seat.seat().startsAtUtc(), seat.seat().coachTz(), at, now)) {
             throw DomainException.invalid("outcomeAt", WRONG_TIME);
         }
-        if (attendance.capture(ctx, seat.seat().key(), status, at, now) == AttendanceRepository.Capture.GONE) {
+        if (!recordedLate(ctx, seat.seat(), status, at, now)
+                && attendance.capture(ctx, seat.seat().key(), status, at, now) == AttendanceRepository.Capture.GONE) {
             throw DomainException.conflict(CANCELLED);
         }
         Skater done = skater(seat(ctx, date, start, studentId).orElseThrow(() -> DomainException.conflict(CANCELLED)), records(ctx), now);
@@ -200,7 +201,7 @@ public final class AttendanceService {
 
     /**
      * The Cancelled tab: every lesson cancelled in the range, whatever cancelled it, in lesson-date order, {@value
-     * #CANCELLED_PAGE} to a page (Batch 36; ADR-015 amended 2026-12-06). A line's key sorts by when it was cancelled, so
+     * #CANCELLED_PAGE} to a page (Batch 36). A line's key sorts by when it was cancelled, so
      * every line and header is read and the range applied here; a line still planned or skipped wasn't cancelled.
      */
     public CancelledPage cancelled(AccessContext ctx, LocalDate from, LocalDate to, int page) {
@@ -274,7 +275,7 @@ public final class AttendanceService {
         if (!seat.seat().hasStarted(now)) {
             throw DomainException.conflict(NOT_YET);
         }
-        if (!attendance.correct(ctx, seat.seat().key(), status, now)) {
+        if (!recordedLate(ctx, seat.seat(), status, now, now) && !attendance.correct(ctx, seat.seat().key(), status, now)) {
             throw DomainException.notFound("That lesson couldn’t be found.");
         }
         Skater done = skater(seat(ctx, date, start, studentId).orElseThrow(), records(ctx), now);
@@ -297,6 +298,20 @@ public final class AttendanceService {
     }
 
     // ---------------------------------------------------------------------- helpers
+
+    /**
+     * Attendance recorded only after the coach's late-payment days have passed adds the fee with it, at once
+     * (Late-Payment Fee.md, decision 35). False: nothing written, because no fee is due or the seat has changed since.
+     */
+    private boolean recordedLate(AccessContext ctx, Seat seat, Seat.Status outcome, Instant outcomeAt, Instant now) {
+        Instant endsAt = seat.endsAt();
+        // The days are at least 1, so a lesson from the last day needs no look at the settings.
+        if (seat.seatStatus() != Seat.Status.BOOKED || endsAt.plus(23, ChronoUnit.HOURS).isAfter(now)) {
+            return false;
+        }
+        java.util.OptionalInt fee = coach(ctx).latePayments().feeDue(endsAt, ZoneId.of(seat.coachTz()), now);
+        return fee.isPresent() && attendance.recordLate(ctx, seat.key(), outcome, outcomeAt, now, fee.getAsInt());
+    }
 
     /**
      * Why there's no seat to record on: a family's cancel names when, in the coach's time (C_Rinkside Offline.md, "The family

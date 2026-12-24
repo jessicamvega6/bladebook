@@ -4,6 +4,7 @@ import com.bladebook.core.domain.BusinessEmails;
 import com.bladebook.core.domain.CoachCode;
 import com.bladebook.core.domain.CoachProfile;
 import com.bladebook.core.domain.DomainException;
+import com.bladebook.core.domain.LatePaymentSettings;
 import com.bladebook.core.domain.PaymentTypes;
 import com.bladebook.core.domain.PaymentTypes.Type;
 import software.amazon.awssdk.services.dynamodb.model.AttributeValue;
@@ -73,7 +74,7 @@ public final class CoachRepository {
 
     /**
      * Writes a new profile. If its business email is confirmed, the {@code CODE#} item is written in
-     * the same transaction; otherwise the code waits (ADR-016, amended 2026-11-06).
+     * the same transaction; otherwise the code waits.
      *
      * @throws DomainException CONFLICT if the coach already has a profile
      * @throws CodeTakenException if another coach has the code
@@ -130,7 +131,6 @@ public final class CoachRepository {
         transact(ctx, writes, DomainException.notFound(NOT_FOUND), -1);
     }
 
-    /** Replaces the payment instructions and every payment type. */
     /**
      * The two contact switches families see the effect of (ADR-MASTER section 4). The phone is shown only while there is
      * one, so a switch from a page that still had a phone cleared since is refused.
@@ -144,7 +144,8 @@ public final class CoachRepository {
                 : DomainException.notFound(NOT_FOUND), -1);
     }
 
-    public void updatePayments(AccessContext ctx, String instructions, PaymentTypes payments) {
+    /** Replaces the payment instructions, every payment type and the late-payment settings; one that's off is removed. */
+    public void updatePayments(AccessContext ctx, String instructions, PaymentTypes payments, LatePaymentSettings late) {
         Map<String, AttributeValue> values = new HashMap<>();
         List<String> set = new ArrayList<>();
         List<String> remove = new ArrayList<>();
@@ -168,6 +169,15 @@ public final class CoachRepository {
                 }
             }
             typeIndex++;
+        }
+        Map<String, AttributeValue> lateItem = lateItem(late);
+        for (String name : LATE_FIELDS) {
+            if (lateItem.containsKey(name)) {
+                values.put(":" + name, lateItem.get(name));
+                set.add(name + " = :" + name);
+            } else {
+                remove.add(name);
+            }
         }
         String expr = "SET " + String.join(", ", set) + (remove.isEmpty() ? "" : " REMOVE " + String.join(", ", remove));
         transact(ctx, List.of(TransactWriteItem.builder().update(Update.builder().tableName(table).key(profileKey(ctx))
@@ -206,7 +216,7 @@ public final class CoachRepository {
      * confirmed ones, and the ones waiting for their link, with {@code next}'s version. Written only if the stored version
      * is still {@code current}'s, so a link can't be used twice and two tabs can't both change the list. If the change
      * gives a new coach its first confirmed address, the {@code CODE#} item is written in the same transaction, so the
-     * code starts working (ADR-016, amended 2026-11-06).
+     * code starts working.
      *
      * @throws DomainException CONFLICT if the list changed since {@code current} was read
      * @throws CodeTakenException if another coach has {@code next}'s code; the caller picks a new one
@@ -339,6 +349,7 @@ public final class CoachRepository {
                 coachProfile.payments().handle(type).ifPresent(handle -> item.put(type.handleField(), dynamoString(handle)));
             }
         }
+        item.putAll(lateItem(coachProfile.latePayments()));
         item.put("displayPhoneToClients", AttributeValue.fromBool(coachProfile.displayPhoneToClients()));
         item.put("displayEmailToClients", AttributeValue.fromBool(coachProfile.displayEmailToClients()));
         item.put("smsCancellationAlerts", AttributeValue.fromBool(coachProfile.smsCancellationAlerts()));
@@ -373,10 +384,42 @@ public final class CoachRepository {
                 .coachCode(CoachCode.parse(readString(item, "coachCode")))
                 .paymentInstructions(readString(item, "paymentInstructions"))
                 .payments(PaymentTypes.of(on, handles))
+                .latePayments(late(item))
                 .displayPhoneToClients(readBoolean(item, "displayPhoneToClients"))
                 .displayEmailToClients(readBoolean(item, "displayEmailToClients"))
                 .smsCancellationAlerts(readBoolean(item, "smsCancellationAlerts"))
                 .build();
+    }
+
+    private static final List<String> LATE_FIELDS = List.of("latePaymentFeeOn", "latePaymentFeeMinor", "latePaymentFeeDays",
+            "latePaymentFeeSince", "bookingBlockOn", "bookingBlockDays", "bookingBlockAcknowledgedAt");
+
+    /** The two late-payment settings (ADR-MASTER section 4). One that's off stores its switch and nothing else. */
+    private static Map<String, AttributeValue> lateItem(LatePaymentSettings late) {
+        Map<String, AttributeValue> item = new HashMap<>();
+        item.put("latePaymentFeeOn", AttributeValue.fromBool(late.feeOn()));
+        if (late.feeOn()) {
+            item.put("latePaymentFeeMinor", AttributeValue.fromN(Integer.toString(late.feeMinor())));
+            item.put("latePaymentFeeDays", AttributeValue.fromN(Integer.toString(late.feeDays())));
+            item.put("latePaymentFeeSince", dynamoString(late.feeSince().toString()));
+        }
+        item.put("bookingBlockOn", AttributeValue.fromBool(late.blockOn()));
+        if (late.blockOn()) {
+            item.put("bookingBlockDays", AttributeValue.fromN(Integer.toString(late.blockDays())));
+            item.put("bookingBlockAcknowledgedAt", dynamoString(late.acknowledgedAt().toString()));
+        }
+        return item;
+    }
+
+    /** Both off on a profile from before the settings existed. */
+    private static LatePaymentSettings late(Map<String, AttributeValue> item) {
+        boolean fee = readBoolean(item, "latePaymentFeeOn");
+        boolean block = readBoolean(item, "bookingBlockOn");
+        return new LatePaymentSettings(fee ? Integer.valueOf(item.get("latePaymentFeeMinor").n()) : null,
+                fee ? Integer.valueOf(item.get("latePaymentFeeDays").n()) : null,
+                fee ? Instant.parse(item.get("latePaymentFeeSince").s()) : null,
+                block ? Integer.valueOf(item.get("bookingBlockDays").n()) : null,
+                block ? Instant.parse(item.get("bookingBlockAcknowledgedAt").s()) : null);
     }
 
     private static AttributeValue confirmedValue(CoachProfile coachProfile) {

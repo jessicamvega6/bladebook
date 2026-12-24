@@ -1,41 +1,38 @@
 Bookings:
-*Updated 2026-10-12 to match the Harbor design (design/harbor/client/static/book-*.html). The design is the source of truth.*
+*Matches the Harbor design (design/harbor/client/static/book-*.html). The design is the source of truth.*
 
 Only families with an approved skater can book. A family still waiting sees "Booking opens once Coach <name> approves"
-instead (ADR-022 d6). *With several coaches it names each one: "Booking opens once Coach Dana or Coach Ben approves"
-(2026-10-13, ADR-025 i).*
+instead. *With several coaches it names each one: "Booking opens once Coach Dana or Coach Ben approves".*
   If a skater stops being bookable while the family has the page open (declined or still pending; removed too once
-  removing a student arrives in Phase 2 *(owner, 2026-10-13)*), most often because the coach changed it, the family
+  removing a student arrives in Phase 2), most often because the coach changed it, the family
   sees a clear message: *"Mia's lessons are no longer available to book. Contact Coach Dana."*
   A skater or booking that was never the family's shows a plain "not found", which doesn't confirm the item exists.
-  *(from ADR-024 decision 2, moved 2026-11-08)*
-*Added 2026-12-14 (owner; Prevent Booking.md d21, d28; Late-Payment Fee.md d21, d24):* a family blocked for an unpaid
+A family blocked for an unpaid
   balance sees "Booking with Dana is paused until your balance is paid." with a Go to Payments button. Every family sees
   the coach's warning on the booking page: both on, "Lessons unpaid 7 days after they end have a $10 late-payment fee, and
   booking with Dana pauses until they're paid."; fee only, its first sentence; block only, "Unpaid balances will pause
-  booking with Dana."
+  booking with Dana." (See Prevent Booking.md and Late-Payment Fee.md.)
 
 Booking for: at the top of every booking page. With one approved skater it names them; with more, a switch picks which
 skater is being booked. Changing skater clears the picked times.
 
-The booking PAGE view will only show the next 3 months. ~~This is a UI restriction only. nothing validates against it api/server level~~ Example: its April 24th, so the months shown would be April, May, June.
-*Changed 2026-10-13 (ADR-031 decision 3): the system now checks the 3-month window too, not just the page.*
+The booking PAGE view will only show the next 3 months. Example: its April 24th, so the months shown would be April, May, June.
+The system checks the 3-month window too, not just the page.
   Each picked time must be inside the months the page shows, in the coach's time zone.
   A repeating booking is checked on its first date only. Its later dates can run past the window, up to the end date.
   A pick outside the window refuses the whole request: "That date is further ahead than you can book." Nothing is
     booked. (The page never offers such a date, so this only happens from outside the booking page.)
   Resubmitting the same request just after a new month starts isn't refused: it gets the same result as the first time.
-  *Open (Phase 2):* whether a coach booking for a family is held to the same window.
-    *(from ADR-031 §3 and Open, moved 2026-11-08)*
-The Booking Page will show a calendar view with the months available on the right hand side. Clicking each month will show the availability for that month. Availability is shown by having each square (whichrepresenting a day within that month) with the number of open lesson slots. A day that has no open lessons slots is ~~dark grey/~~disabled and cannot be clicked. ~~On the left hand side next to the calendar view is week 1-4 *one week link per row of the calendar ("Week 1", "Week 2", ...), with its dates; a week with nothing open says "Nothing open" and can't be clicked*. Clicking on a week link takes the client to that weekds Schedule view.~~ *Removed 2026-11-11 by the owner: the booking calendar has no week links beside it.* Clicking on a day within the calendar takes you to that day's Schedule view.
+  *Open (Phase 2):* whether a coach booking for a family is held to the same window
+    (`docs/specs/phase-2/coach-books-for-family.md`).
+The Booking Page will show a calendar view with the months available on the right hand side. Clicking each month will show the availability for that month. Availability is shown by having each square (whichrepresenting a day within that month) with the number of open lesson slots. A day that has no open lessons slots is disabled and cannot be clicked. The booking calendar has no week links beside it. Clicking on a day within the calendar takes you to that day's Schedule view.
 *Design additions:*
   Each month on the right shows how many open times it has. Previous and next arrows move between the three months.
   A day where the skater already has a lesson is marked with a tick and their first name.
   A time-off day says "No lessons".
   A "Booking window" note: you can see three months ahead; a repeating booking can run past that.
-  Coach hasn't posted any times: the calendar is greyed out with "No lesson times yet" ~~and an
-    "Email me when times appear" button~~. *Removed 2026-10-13: no email when times appear.*
-  *Settled by the owner, 2026-08-30 (a coach with no schedule at all):* the family sees the ordinary monthly
+  Coach hasn't posted any times: the calendar is greyed out with "No lesson times yet". There is no email when times appear.
+  *A coach with no schedule at all:* the family sees the ordinary monthly
     calendar with every day in Harbor's no-lessons day style, and clicking through to a day gives the ordinary day view with
     no times to pick. No separate empty-state screen is built: an all-grey month is the normal rendering repeated,
     since that style already means "no lessons" for a single day.
@@ -45,47 +42,42 @@ The Booking Page will show a calendar view with the months available on the righ
     being fully booked. The calendar needs a line telling apart "this coach hasn't posted any times yet" from "this
     coach doesn't teach these days". (The coach's own view prompts them to build a schedule instead; see
     C_Coach Schedule Hub.md.)
-    *Ruled by the owner 2026-11-09.* The ADR named the Forest theme's `--stage` grey; the rule stands, in Harbor's no-lessons style.
-    *(from ADR-008 Open, moved 2026-11-08)*
-*Calendar (decided 2026-08-15; changed 2026-11-11 by the owner):*
+*Calendar:*
   The family gets a monthly calendar. The month marks every date where the schedule does something unusual (a
     date that differs from the coach's weekly schedule). Clicking any date in the month opens that day, and the
-    day view's strip shows its week, Sunday to Saturday, with previous and next. *Ruled by the owner 2026-11-09
-    and 2026-11-11.* (The coach's own calendar is in Coach Dashboard on website.md.)
+    day view's strip shows its week, Sunday to Saturday, with previous and next. (The coach's own calendar is in Coach Dashboard on website.md.)
   Each day in a week stands on its own. In the owner's worked example, a family clicking Mon 17 Aug 2026 sees
     a strip of Sun 16 – Sat 22, with 16–18 from the weekly schedule and 19–22 from date changes, and "next" moves to
     Sun 23 – Sat 29, where 23–25 are changed and 26–29 are not.
   The family's calendar is for booking and shows only whether a time is free, never who holds a taken one.
-  *(from ADR-006 §3, moved 2026-11-08)*
 
-A schedule view will ~~have time blocks starting at the coaches first lesson of the day, and going until the last lesson of the day, The Interval btwn the start of day and end of day will be the length of lessons. Example, Coaches first lesson of the day is 6am and the lesson is 30 mins, then the schedule will display the times 6:00 -6:30 6:30-7:00 etc up to the end of the day.~~ The schedule view will display the results from the coachs schedule query.
+A schedule view will display the results from the coachs schedule query. The schedule view will display the results from the coachs schedule query.
 *Design:* the day's times as a timeline, grouped by the coach's blocks. Each block is labelled with its name, lesson
   length and price, and its times run from its start to its end at that length. A gap between blocks shows
   "Not on the ice <from> – <to>". Longer lessons are drawn taller.
   Each time shows its start and end, length, and price. A taken time says only "Taken" (who holds it is never shown).
-  The family's own lessons are shown by the skater's name. Times already passed say "Past". *2026-10-13 (owner): every time that has already started says "Past",
-  booked or not, including the family's own lesson and other families' bookings.*
+  The family's own lessons are shown by the skater's name. Times already passed say "Past": every time that has already started says "Past",
+  booked or not, including the family's own lesson and other families' bookings.
   A day strip across the top shows the week, with each day's open count ("No ice" or "Full" when there's nothing),
   and arrows to the previous and next week. Picks are kept while moving between days.
-  *2026-11-08 (owner):* only days inside the booking window can be shown. The arrows stop at the window's edges, so
+  Only days inside the booking window can be shown. The arrows stop at the window's edges, so
     a day before today or after the window's end can't be opened.
   A special schedule day shows a banner with its name and dates. A time-off day says the coach is away.
-*Time zone (settled 2026-10-12 by the owner):* every booking time is shown in the coach's time zone and always
+*Time zone:* every booking time is shown in the coach's time zone and always
   labelled with it, for every family. A family in a different time zone sees the coach's week. *Phase 2:* revisit
-  for competitions, which can be in another time zone. *(from ADR-006 Open, moved 2026-11-08)*
+  for competitions, which can be in another time zone.
 
 
-A client will book by clicking on one or more open time block slot and hitting ~~submit~~ *Continue*. Clicking the block will select/deselect the lesson.
-~~Each selected slot will be highlighted light green while the unselected are white with grey border and the already taken time slots are a medium grey.~~
+A client will book by clicking on one or more open time block slot and hitting Continue. Clicking the block will select/deselect the lesson.
 *Design:* open, "Your pick", taken and "Your family's lesson" each have their own look, explained in a legend under the
   timeline. Colors follow the Harbor theme.
 *Design:* a "Your picks" panel beside the timeline lists every picked time (any day) with its price and an X to remove
   it, the total time and total price, and the Continue button.
-After selecting the slot(s) they want want they will hit ~~submit~~ *Continue*. A pop up will display the selected slot(s) and have a reoccuring checkbox ("Repeat these lessons") next to it, a disabled frequency dropdown, and a disabled endDate date field. If the checkbox is selected then the dropdown is enabled and shows ~~1 week, 2 week, 3 week, or 4 week~~ *Every week, Every 2 weeks, Every 3 weeks, Every 4 weeks*. defaulted to 1 week.  The endDate ("Until") date field is enabled and defaults to 3 months from ~~that date~~ *the first picked date*.
+After selecting the slot(s) they want want they will hit Continue. A pop up will display the selected slot(s) and have a reoccuring checkbox ("Repeat these lessons") next to it, a disabled frequency dropdown, and a disabled endDate date field. If the checkbox is selected then the dropdown is enabled and shows Every week, Every 2 weeks, Every 3 weeks, Every 4 weeks, defaulted to 1 week.  The endDate ("Until") date field is enabled and defaults to 3 months from the first picked date.
 *Design additions to the pop-up:*
   A repeating booking can run up to 12 months. An end date before the first lesson, or more than 12 months out, shows an error.
-    ~~Hint under Until: "Starts three months out. Up to 12 months."~~ *Removed by the owner 2026-11-12. Only the errors show there.*
-  *Decided by the owner 2026-11-12:* when the end date is past the three months the family can see, a warning shows
+    There is no hint under Until; only the errors show there.
+  When the end date is past the three months the family can see, a warning shows
     under Repeats and Until: **This goes past the next three months.** "Changes to Coach Dana’s schedule may affect some
     or all of these lessons." ("your coaches’ schedules" when more than one coach). It's a warning only; Book stays on.
   Every picked time repeats on the same day of the week.
@@ -93,111 +85,83 @@ After selecting the slot(s) they want want they will hit ~~submit~~ *Continue*. 
   Note: you pay the coach directly; BladeBook only sends reminders.
   Buttons: Back, and "Book N lessons" (the total count).
 
-A confirmation page will display afterwards showing the successful and unsuccessful bookings. If any bookings are unsuccessful list the unsuccessful dates ~~and ask the client to retry~~.
+A confirmation page will display afterwards showing the successful and unsuccessful bookings. If any bookings are unsuccessful list the unsuccessful dates.
 *Design:*
   A headline: how many lessons were booked for the skater, and that a confirmation email is on its way.
   One card per picked time (or repeating series) with a bar showing how many dates were booked, already theirs, or unavailable.
-    *Decided by the owner 2026-11-12:* the unavailable count shows on the right under the bar only when some dates
-      couldn't be booked ("2 unavailable"). When every date went through, nothing shows there: the old "All dates"
-      label looked like a link and added nothing the full bar and the booked count don't already say.
-  Each date that couldn't be booked is listed ~~with the reason (e.g. another family took it, time off, no times of that
-  length that week)~~ *with one message whatever the cause: "That time was taken or no longer exists." (wording, owner 2026-11-09), so
-  no family learns about another's booking (owner, 2026-11-08)* and a "Pick another time" button. The family can also leave them; the rest are confirmed.
-  Resubmitting: a time already booked for this skater is recognised and never booked twice (ADR-006 d4b). Those dates
+    The unavailable count shows on the right under the bar only when some dates
+      couldn't be booked ("2 unavailable"). When every date went through, nothing shows there: an "All dates"
+      label would look like a link and add nothing the full bar and the booked count don't already say.
+  Each date that couldn't be booked is listed with one message whatever the cause: "That time was taken or no longer
+  exists.", so no family learns about another's booking, and a "Pick another time" button. The family can also leave them; the rest are confirmed.
+  Resubmitting: a time already booked for this skater is recognised and never booked twice. Those dates
   are listed as "Already booked". If an earlier attempt booked a series that isn't in the new request, the page asks
   whether to keep or cancel it.
-    *Decided by the owner 2026-09-29:* the family decides, because the system can't tell whether they still want those
+    The family decides, because the system can't tell whether they still want those
       lessons or assumed that time failed. Cancelling on a guess is the one thing it must not do: a released time can
       be taken by another family within minutes, while an unwanted lesson is visible and easy to cancel. The prompt:
       > *You also have Wednesdays at 4:00pm booked from your earlier attempt.* **[Keep them] [Cancel them]**
-      Cancel them cancels all the series' future lessons.
-    *(from ADR-006 §4b, moved 2026-11-08)*
-  *Result wording for a repeating booking (decided 2026-08-15):*
+      Cancel them cancels all the series' future lessons, from tomorrow on. If one of them is today, the prompt says
+        today's lesson stays booked.
+      If any of them is inside the coach's notice period, the prompt names it and warns before the family chooses, as the
+        Change page does: "Wed, Oct 21 · 7:00 AM is less than 24 hours away. Cancelling it may incur a late cancellation
+        fee from Coach Dana." Cancel them is still one tap (owner, 2026-12-23).
+      Only a series the failed attempt itself booked is asked about, never one booked another way.
+  *Result wording for a repeating booking:*
     > Booked 22 of 26 lessons. These dates could not be booked:
-    > 14 Sep, 21 Sep, 12 Oct, 23 Nov — ~~*lesson slot either does not exist or is already taken.*~~ *That time was taken or no longer exists.* *(reworded by the owner 2026-11-09)*
+    > 14 Sep, 21 Sep, 12 Oct, 23 Nov — *That time was taken or no longer exists.*
     The two reasons a date can't be booked (no lesson at that time, or someone already holds it) are given as one
       reason on purpose. Telling them apart would tell a family that another family holds that time, which they
-      have no reason to know. *Ruled by the owner 2026-11-09.* The screens use this combined reason.
-    *(from ADR-006 §4, moved 2026-11-08)*
+      have no reason to know. The screens use this combined reason.
   Buttons: "Book more" and "View my bookings".
 
-At least one lesson slot must be selected for the ~~Submit~~ *Continue* button to enabled. If the reocurring checkbox is unselected then the reoccuring frequency dropdown value in the object being submitted is set to null/empty.
+At least one lesson slot must be selected for the Continue button to enabled. If the reocurring checkbox is unselected then the reoccuring frequency dropdown value in the object being submitted is set to null/empty.
 
 
 
-*More than one coach (decided by the owner 2026-10-13; ADR-025; book-times-coach-switch.html,
+*More than one coach (book-times-coach-switch.html,
 book-confirm-two-coaches.html, book-result-two-coaches.html, book-result-coach-failed.html):*
   A "Coach" dropdown sits next to "Booking for". It lists the coaches the selected skater is with; a coach
     still to approve that skater is listed but can't be picked. The pages show one coach's times at a time.
   Switching coach keeps the times picked with other coaches (a note says so). Switching skater clears all picks.
   "Your picks" groups picks by coach, with a total per coach and no total across coaches.
-  Both booking pages show the selected coach's cancellation notice period. *In MVP it's 24 hours for every coach
-    (owner, 2026-11-08); notice periods that differ by coach are Phase 2.*
+  Both booking pages show the selected coach's cancellation notice period. *In MVP it's 24 hours for every coach;
+    notice periods that differ by coach are Phase 2.*
   A time that overlaps the skater's lesson or pick with another coach is marked, not blocked. Only overlapping
     times clash; lessons that only touch don't. Travel time between rinks is Phase 3.
   Confirm pop-up: picks listed per coach, a lesson count and total per coach, every clashing date listed and the
-    button reads "Book anyway". One Repeat and Until apply to every pick. ~~With more than one coach it says
-    "Coaches can have different cancellation notice periods."~~ *That line is Phase 2 (owner, 2026-11-08).*
+    button reads "Book anyway". One Repeat and Until apply to every pick. A line saying
+    "Coaches can have different cancellation notice periods." is Phase 2.
   Result: one section per coach. Each coach's booking goes through on its own; if one fails, its section says
-    nothing was booked with that coach and offers "Try again", which resends only that coach's picks and never
-    books anything twice.
+    nothing was booked with that coach.
+    After a server or connection error some lessons may have been booked, so it doesn't say that (owner, 2026-12-23):
+    "We couldn't confirm your booking with Coach Dana. Some lessons may have been booked. Try again to finish; nothing
+    is booked twice." "Try again" resends only that coach's picks and never books anything twice.
   Clashes are only warned about to the family; the coach isn't told.
-  *Decided by the owner 2026-10-06:* when a family books, the family website checks the skater's other lessons, with
+  When a family books, the family website checks the skater's other lessons, with
     any coach, and warns about an overlap:
       "Mia already has a lesson with Coach Sam at 4:00 on Tue 14 Oct. Book anyway?"
     The family can book anyway, for example back-to-back lessons at the same rink. For a recurring booking, the
-    warning lists every clashing date before the family confirms. *(from ADR-025 decision 5, moved 2026-11-08)*
-  The rest of the 2026-10-13 rules above (Designed in design/harbor/client/, book-*-coach-*, book-*-two-coaches) also
-    came from ADR-025. Two parts weren't here yet:
+    warning lists every clashing date before the family confirms.
+  The multi-coach screens are designed in design/harbor/client/ (book-*-coach-*, book-*-two-coaches). Also:
     The clash warning can miss a clash made a second or two earlier; that's accepted for now. Revisit when coaches
       can book on a family's behalf (Phase 2).
     One coach removing a skater, or cancelling their lessons, doesn't affect the skater's lessons with other coaches.
-  *(from ADR-025, amendment 2026-10-13, items a–g, moved 2026-11-08)*
 
 Lessons can be split: reference 'Schedule lesson split' for details
 *Design (book-share-confirm.html, book-share-no-match.html, book-share-result.html): the box is in the confirm pop-up, only when a picked time can be shared.*
-*Added 2026-10-13 (ADR-031 decisions 5 and 10):* the invited skater's place is held as soon as the family books, so no
+The invited skater's place is held as soon as the family books, so no
   one else can take it. The booking family pays the full price until the invited skater joins. One invitation covers
   every date of a repeating booking. Sharing is offered only here, while booking, and on a freed place in My bookings
   (see 'Schedule lesson split').
-*Changed 2026-10-20 (ADR-033 d2, d2a):* only a skater the coach has accepted can be invited. As soon as the share code
+Only a skater the coach has accepted can be invited. As soon as the share code
   is entered, the booking page checks it with the share-check endpoint. If the skater isn't the coach's student, the
   share step stops with: "Mia R. isn't one of Coach Dana's students yet. Mia's family can sign up with Coach Dana's
   code, and once Coach Dana accepts Mia you can share a lesson." Nothing is booked.
-  Book stays off while the share-code box has anything in it, until the check passes. If the check fails or is rate-limited: "Couldn't check that code. Try again." Changing the code checks again; clearing it books a private lesson. (ADR-033 2a, 2026-10-20)
+  Book stays off while the share-code box has anything in it, until the check passes. If the check fails or is rate-limited: "Couldn't check that code. Try again." Changing the code checks again; clearing it books a private lesson.
   A sibling the coach hasn't accepted yet shows as "not available to add until Coach Dana accepts them" and can't be
   picked.
-*Added 2026-12-14 (owner; Prevent Booking.md d34, d36):* if the invited skater's family is blocked with the coach, the
+If the invited skater's family is blocked with the coach, the
   share check (as soon as the code is entered) and the booking itself refuse it with "Problem with booking for Mia R.
-  Please have them reach out to Coach Dana." Nothing is booked.
+  Please have them reach out to Coach Dana." Nothing is booked (see Prevent Booking.md).
 
-
-History: the 7-day booking window and deferred recurring lessons (superseded)
-*All of this is superseded by ADR-006 (2026-08-15): there is no 7-day window, and recurring lessons are MVP.
-ADR-031 decision 3 (2026-10-13) brings back a window of about 3 months on picks (see the top of this file).
-Kept as the record of what was decided on 2026-07-31.*
-
-  ~~Families can book at most 7 days ahead: a rolling window from today through today + 7 days, in the coach's time
-  zone. Times outside that window aren't shown, whatever the schedule would offer there.~~
-  ~~For MVP, families book each week for the week ahead. There is no way to reserve a standing time.~~
-  ~~Recurring lessons are Phase 2. MVP: families sign up each week. There is no standing booking, no automatic
-  booking, and no start-of-week email.~~
-  ~~This is a product cost, not a technical one. A coach can't publish a season of times, and families can't book a
-  month out. For a coach whose families plan ahead, a 7-day window is a likely first complaint, and recurring
-  lessons are what would make it bearable. Deferring them to Phase 2 means MVP asks every family to re-book weekly,
-  including the ones who have had the same Wednesday time for two years.~~
-  *(from ADR-005 §1, §4 and Consequences, moved 2026-11-08; superseded by ADR-006)*
-
-  Open questions at the time (all superseded by ADR-006):
-  ~~Can a coach book outside the window for a family? Assumed yes eventually. Not specified.~~
-    *(A related question is open again under ADR-031 decision 3: whether a coach booking for a family is held to
-    the 3-month window.)*
-  ~~Phase 2, carried forward unanswered:~~
-    ~~What happens when a recurring lesson can't be placed (coach on vacation, or a special schedule moved that
-      weekday's hours)? Skip it silently, email the family, or tell the coach? This happens every time a coach takes
-      a week off, so it isn't an edge case.~~
-    ~~Who creates the recurrence: a family ticking "repeat weekly" when booking, or the coach marking a standing
-      student? This decides who can end it, and touches ADR-002.~~
-    ~~Can a family skip one week without ending the arrangement? Needs a way to cancel one booked lesson while
-      keeping the arrangement, and overlaps cancellation.~~
-  *(from ADR-005 Open, moved 2026-11-08; superseded by ADR-006)*

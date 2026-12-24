@@ -1,8 +1,8 @@
-# The checks every pull request needs (ADR-013 d2, ADR-032), and, on every merge into main, a tagged version
-# (ADR-032, amended 2026-11-19, I29): the Lambda archives and the two websites these checks built, with their SHA-256
+# The checks every pull request needs, and, on every merge into main, a tagged version
+# (I29): the Lambda archives and the two websites these checks built, with their SHA-256
 # sums, attached to the tag's GitHub Release. The deploy workflow (deploy.yml) ships exactly those files, never a rebuild.
 #
-# ADR-032 d2: every action is pinned to a full commit hash, its version in a comment; the token is read-only except
+# Every action is pinned to a full commit hash, its version in a comment; the token is read-only except
 # where a job says otherwise; no pull_request_target, so a fork's pull request never gets more than read access.
 
 name: CI
@@ -58,7 +58,7 @@ jobs:
             fi
           done
 
-      # ADR-013 (amended 2026-11-25): springdoc writes the OpenAPI documents in the tests only; no deployed API serves one.
+      # Springdoc writes the OpenAPI documents in the tests only; no deployed API serves one.
       - name: No springdoc in the Lambda packages
         run: |
           for z in api-coach/target/api-coach-lambda.zip api-client/target/api-client-lambda.zip consumers/target/consumers-lambda.zip; do
@@ -114,7 +114,7 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  # The infrastructure's tests, cdk-nag included: a finding fails the synth (ADR-001 A4, ADR-032).
+  # The infrastructure's tests, cdk-nag included: a finding fails the synth.
   infra:
     runs-on: ubuntu-latest
     timeout-minutes: 15

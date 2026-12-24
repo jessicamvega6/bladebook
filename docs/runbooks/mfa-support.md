@@ -41,8 +41,7 @@ the script runs, for reference.
 
 Run every command here as the **support admin role** (`bladebook-<env>-support-admin`), which only the owner's IAM
 Identity Center sign-in can take on (Identity Center asks for MFA). `support-ticket.sh` takes it on for you; for the
-manual steps, the block below does. CloudTrail logs every change it makes, with who made it (ADR-012, amended
-2026-12-03): dev's trail is `bladebook-dev-support-changes` (Batch 28c); production's goes to the central log bucket.
+manual steps, the block below does. CloudTrail logs every change it makes, with who made it: dev's trail is `bladebook-dev-support-changes` (Batch 28c); production's goes to the central log bucket.
 
 ## Before the manual steps: set these once
 

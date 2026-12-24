@@ -21,7 +21,7 @@ import static java.time.DayOfWeek.WEDNESDAY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Block templates → the stored per-day blocks, validation, and back (ADR-008 decisions 2a, 3, 4 and 8). */
+/** Block templates → the stored per-day blocks, validation, and back. */
 class ScheduleRulesTest {
 
     // ------------------------------------------------------------ shared cases

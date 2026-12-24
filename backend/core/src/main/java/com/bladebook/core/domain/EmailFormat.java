@@ -56,6 +56,17 @@ public final class EmailFormat {
         return currencyUnit.getSymbol(Locale.US) + amountFormat.format(BigDecimal.valueOf(minor, 2));
     }
 
+    /** Always with cents: {@code $60.00}. */
+    public static String exact(long minor, String currency) {
+        String symbol = Currency.getInstance(currency).getSymbol(Locale.US);
+        return symbol + String.format(Locale.US, "%,.2f", BigDecimal.valueOf(minor, 2));
+    }
+
+    /** A lesson owed with its late-payment fee: {@code $60.00 ($50.00 + $10.00 late-payment fee)} (Late-Payment Fee.md, decision 29). */
+    public static String withLateFee(long shareMinor, int feeMinor, String currency) {
+        return exact(shareMinor + feeMinor, currency) + " (" + exact(shareMinor, currency) + " + " + exact(feeMinor, currency) + " late-payment fee)";
+    }
+
     /** {@code Mia}, {@code Mia and Noah}, {@code Mia, Noah and Ava}. */
     public static String and(List<String> names) {
         if (names.size() <= 1) {

@@ -96,7 +96,7 @@ test('a lesson from last year paid this year counts in the month it was paid, la
 });
 
 test('a closed year’s payment undone this year is taken off the month it was undone, labelled with its year', async () => {
-  // Batch 26: 2025's own figures stay as saved; the undo counts in 2026 (ADR-030 decision 4, amended 2026-11-16).
+  // Batch 26: 2025's own figures stay as saved; the undo counts in 2026.
   const year: FinanceYearDto = {
     ...YEAR, paidLessons: 3, gross: { USD: 7500 }, undoneLessons: 1, undoneGross: { USD: 5000 },
     months: [month(1, { gross: { USD: -5000 }, undoneLessons: 1, undoneGross: { USD: 5000 } }), ...YEAR.months.slice(1)],
@@ -114,4 +114,15 @@ test('a closed year’s payment undone this year is taken off the month it was u
   expect(screen.getByText('3 lessons marked paid · less $50 for 2025 lessons marked unpaid')).toBeInTheDocument();
   expect(rows[rows.length - 1]).toHaveTextContent('$75');
   expect(rows[rows.length - 1]).toHaveTextContent('Less $50 for 2025 lessons marked unpaid');
+});
+
+test('late-payment fees paid have their own column, already in gross', async () => {
+  const withFee = { ...YEAR, feeGross: { USD: 1000 }, months: YEAR.months.map((item) => (item.month === '2026-10' ? { ...item, feeGross: { USD: 1000 } } : item)) };
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify(withFee), { status: 200 }))));
+  render(<Finances api={financesApi('t')} year={2026} onError={vi.fn()} />);
+  await screen.findByRole('columnheader', { name: 'Late Payment fee' });
+  const cells = (name: RegExp) => within(screen.getByText(name, { selector: 'td b' }).closest('tr')!).getAllByRole('cell').map((cell) => cell.textContent);
+  expect(cells(/^September$/)[2]).toBe('—');
+  expect(cells(/^October$/)[2]).toBe('$10');
+  expect(cells(/^2026 to date$/)[2]).toBe('$10');
 });

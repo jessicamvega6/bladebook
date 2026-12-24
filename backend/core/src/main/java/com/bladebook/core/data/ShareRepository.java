@@ -32,7 +32,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * Shared lessons (ADR-MASTER section 8; ADR-026, ADR-031, ADR-033), apart from booking with a second skater
+ * Shared lessons (ADR-MASTER section 8), apart from booking with a second skater
  * ({@link BookingRepository#book}) and a family's cancel of its own seat ({@link CancellationRepository}).
  *
  * <p>The family path takes a {@link LinkedSkater} for every write into a coach's partition and touches only its own seats,
@@ -79,7 +79,7 @@ public final class ShareRepository {
     /**
      * The skater a share code belongs to, as typed (any case, dash or not), or empty when there's none. Read as the
      * signed-in family: on AWS the first {@code client-tenant} session, which may read a {@code SKATERCODE#} item's
-     * {@code studentId} and name only (ADR-022; ADR-MASTER section 16). Never {@code code-lookup}, which reads
+     * {@code studentId} and name only (ADR-MASTER section 16). Never {@code code-lookup}, which reads
      * {@code CODE#} items and nothing else (owner, 2026-11-17, I10).
      */
     public Optional<CodeMatch> shareCode(ClientContext ctx, String typed) {
@@ -97,7 +97,7 @@ public final class ShareRepository {
     }
 
     /**
-     * The share-check's roster read (ADR-033 d2a): that coach's {@code STUDENT#<studentId>}, projecting only
+     * The share-check's roster read: that coach's {@code STUDENT#<studentId>}, projecting only
      * {@code studentStatus}. Empty when the coach has never had the skater.
      */
     public Optional<StudentStatus> rosterStatus(ClientContext ctx, LinkedCoach coach, String studentId) {

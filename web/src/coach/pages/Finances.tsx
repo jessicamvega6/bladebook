@@ -1,6 +1,6 @@
 /**
  * The coach's Financial summary (design: coach/screens-money-profile.js SCREENS.finances and MODALS.finExport;
- * FeatureDecriptions/Coach Financial Page.md; ADR-MASTER section 12 "Financial page"; ADR-030). Batch 12.
+ * FeatureDecriptions/Coach Financial Page.md; ADR-MASTER section 12 "Financial page"). Batch 12.
  *
  * This year's gross so far, month by month: money received, meaning lessons marked paid (a no-show marked paid
  * included), counted in the month the lesson was taught. A lesson from last year marked paid this year counts in the
@@ -68,11 +68,12 @@ export function Finances({ api, year, onError }: { api: FinancesApi; year: numbe
   const cur = data.currency;
   /** Gross can be below zero in a month where only a closed year's payment was undone (Batch 26). */
   const money = (amounts: Record<string, number>) => signedMoney(amounts[cur] ?? 0);
+  const fees = (amounts?: Record<string, number>) => (amounts?.[cur] ? money(amounts) : <span className="muted">—</span>);
   const thisMonth = data.today.slice(0, 7);
   const first = data.months.findIndex((month) => month.hasLessons || month.earlierLessons > 0 || month.undoneLessons > 0);
   /** Only last year's lessons are read, so "earlier" is always the year before (FinancialService). */
   const earlier = (amounts: Record<string, number>) => `${formatMoney(amounts[cur] ?? 0)} for ${data.year - 1} lessons`;
-  /** A closed year's payment undone this year counts in the month it's undone (ADR-030 d4, amended 2026-11-16). */
+  /** A closed year's payment undone this year counts in the month it's undone. */
   const undone = (amounts: Record<string, number>) =>
     `${formatMoney(amounts[cur] ?? 0)} for ${data.year - 1} lessons marked unpaid`;
   const monthName = (ym: string) => MONTHS_LONG[Number(ym.slice(5, 7)) - 1];
@@ -83,6 +84,7 @@ export function Finances({ api, year, onError }: { api: FinancesApi; year: numbe
       <tr key={month.month}>
         <td><b>{monthName(month.month)}</b>{month.month === thisMonth && <small className="mp-sub">To {MONTHS[Number(data.today.slice(5, 7)) - 1]} {Number(data.today.slice(8))}</small>}</td>
         <td className="num">{plural(month.paidLessons, 'lesson')}{unpaid > 0 && <small className="mp-sub">{formatMoney(unpaid)} still unpaid</small>}</td>
+        <td className="r money">{fees(month.feeGross)}</td>
         <td className="r money">{money(month.gross)}{month.earlierLessons > 0 && <small className="mp-sub">Includes {earlier(month.earlierGross)}</small>}{month.undoneLessons > 0 && <small className="mp-sub">Less {undone(month.undoneGross)}</small>}</td>
       </tr>
     );
@@ -100,15 +102,15 @@ export function Finances({ api, year, onError }: { api: FinancesApi; year: numbe
       <div className="split fin-split">
         <Card title="Month by month" sub={`January – ${upTo} ${data.year}`} flush>
           <div className="mp-tablewrap"><table className="table fin-table">
-            <thead><tr><th>Month</th><th>Paid lessons</th><th className="r">Gross received</th></tr></thead>
+            <thead><tr><th>Month</th><th>Paid lessons</th><th className="r">Late Payment fee</th><th className="r">Gross received</th></tr></thead>
             <tbody>
-              {first > 0 && <tr className="fin-none"><td>{MONTHS_LONG[0]} – {MONTHS_LONG[first - 1]}</td><td colSpan={2} className="muted">No lessons in BladeBook</td></tr>}
-              {first < 0 && <tr className="fin-none"><td>{data.months.length > 1 ? `${MONTHS_LONG[0]} – ${upTo}` : upTo}</td><td colSpan={2} className="muted">No lessons in BladeBook</td></tr>}
+              {first > 0 && <tr className="fin-none"><td>{MONTHS_LONG[0]} – {MONTHS_LONG[first - 1]}</td><td colSpan={3} className="muted">No lessons in BladeBook</td></tr>}
+              {first < 0 && <tr className="fin-none"><td>{data.months.length > 1 ? `${MONTHS_LONG[0]} – ${upTo}` : upTo}</td><td colSpan={3} className="muted">No lessons in BladeBook</td></tr>}
               {first >= 0 && rows}
             </tbody>
-            <tfoot><tr><td><b>{data.year} to date</b></td><td className="num">{plural(data.paidLessons, 'lesson')}</td><td className="r money">{money(data.gross)}{data.earlierLessons > 0 && <small className="mp-sub">Includes {earlier(data.earlierGross)}</small>}{data.undoneLessons > 0 && <small className="mp-sub">Less {undone(data.undoneGross)}</small>}</td></tr></tfoot>
+            <tfoot><tr><td><b>{data.year} to date</b></td><td className="num">{plural(data.paidLessons, 'lesson')}</td><td className="r money">{fees(data.feeGross)}</td><td className="r money">{money(data.gross)}{data.earlierLessons > 0 && <small className="mp-sub">Includes {earlier(data.earlierGross)}</small>}{data.undoneLessons > 0 && <small className="mp-sub">Less {undone(data.undoneGross)}</small>}</td></tr></tfoot>
           </table></div>
-          <div className="card__note"><Icon name="info" size={14} /> Gross counts lessons marked paid, including a missed-lesson fee once you’ve collected it (mark the no-show paid). Unpaid and waived lessons aren’t counted. A lesson counts in the month it was taught; one from last year marked paid this year counts in the month you marked it. Amounts are in {cur}.</div>
+          <div className="card__note"><Icon name="info" size={14} /> Gross counts lessons marked paid, including a missed-lesson fee once you’ve collected it (mark the no-show paid). A paid lesson’s late-payment fee is in gross too, and shown on its own in the Late Payment fee column. Unpaid and waived lessons, and waived fees, aren’t counted. A lesson counts in the month it was taught; one from last year marked paid this year counts in the month you marked it. Amounts are in {cur}.</div>
         </Card>
         <div className="stack">
           <Card title="Rink fees">

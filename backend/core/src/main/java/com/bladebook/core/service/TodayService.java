@@ -1,5 +1,6 @@
 package com.bladebook.core.service;
 
+import com.bladebook.core.domain.LateFee;
 import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.CoachRepository;
@@ -108,7 +109,7 @@ public final class TodayService {
         int count = lessons.count();
         for (PaymentRepository.OwedLine owed : payments.lines(ctx, from, LocalDate.MAX)) {
             if (owed.status() == Payment.Status.UNPAID) {
-                amounts.merge(owed.line().currency(), (long) owed.line().priceMinor(), Long::sum);
+                amounts.merge(owed.line().currency(), (long) LateFee.owed(owed.line().priceMinor(), owed.fee()), Long::sum);
                 count++;
             }
         }
@@ -116,6 +117,6 @@ public final class TodayService {
     }
 
     private List<TodayBoard.BoardSeat> boardSeats(AccessContext ctx, LocalDate from, LocalDate to) {
-        return payments.seats(ctx, from, to).stream().map(s -> new TodayBoard.BoardSeat(s.seat(), s.status())).toList();
+        return payments.seats(ctx, from, to).stream().map(s -> new TodayBoard.BoardSeat(s.seat(), s.status(), s.fee())).toList();
     }
 }

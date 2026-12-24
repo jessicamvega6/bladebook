@@ -1,5 +1,6 @@
 package com.bladebook.core.service;
 
+import com.bladebook.core.domain.LateFee;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.FinancialRepository;
@@ -18,12 +19,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The coach's financial page and its summary download (ADR-MASTER section 12 "Financial page"; ADR-030 as amended
- * 2026-11-12). Built on the Payments page's rows, so a lesson's amount is the same share Payments shows, and only
+ * The coach's financial page and its summary download (ADR-MASTER section 12 "Financial page").
+ * Built on the Payments page's rows, so a lesson's amount is the same share Payments shows, and only
  * lessons that have happened count. Gross only: rink fees are Phase 2.
  *
- * <p>This year is added up from the seats on every read. A closed year is read from its saved figures (Batch 26;
- * ADR-030 decision 4, amended 2026-11-16): saved once, by the January job ({@link ClosedYearJob}), by the first read
+ * <p>This year is added up from the seats on every read. A closed year is read from its saved figures (Batch 26):
+ * saved once, by the January job ({@link ClosedYearJob}), by the first read
  * of the year, or by the first undo of one of its payments, whichever comes first, and never changed after.
  */
 public final class FinancialService {
@@ -114,7 +115,7 @@ public final class FinancialService {
     private List<FinancialSummary.Entry> entries(AccessContext ctx, int year) {
         return payments.buildList(ctx, LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31)).rows().stream()
                 .map(row -> new FinancialSummary.Entry(row.date(), row.amountMinor(), row.currency(), row.status(), row.paidAt(),
-                        row.lateCancel() != null))
+                        row.lateCancel() != null, LateFee.counted(row.fee())))
                 .toList();
     }
 

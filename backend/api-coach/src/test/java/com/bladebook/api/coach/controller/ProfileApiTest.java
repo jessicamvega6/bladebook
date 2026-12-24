@@ -78,7 +78,7 @@ class ProfileApiTest {
     private static String signup(boolean useLogin, String businessEmail) {
         return "{\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"useLoginEmail\":" + useLogin
                 + ",\"businessEmail\":" + (businessEmail == null ? "null" : "\"" + businessEmail + "\"")
-                + ",\"phone\":\"(205) 555-0142\",\"coachTimezone\":\"America/Chicago\",\"currency\":\"USD\""
+                + ",\"phone\":\"(205) 555-0142\",\"coachTimezone\":\"America/Chicago\",\"currency\":\"USD\",\"latePayments\":{\"feeOn\":false,\"blockOn\":false}"
                 + ",\"paymentInstructions\":\"Venmo or cash.\""
                 + ",\"paymentTypes\":[{\"type\":\"CASH\",\"on\":true},{\"type\":\"VENMO\",\"on\":true,\"handle\":\"@dana\"}]}";
     }

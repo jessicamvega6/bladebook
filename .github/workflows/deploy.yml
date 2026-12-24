@@ -1,14 +1,14 @@
-# Deploys one tagged version to one environment (ADR-032, amended 2026-11-19, I29). Started by hand from main, with
+# Deploys one tagged version to one environment (I29). Started by hand from main, with
 # a tag that CI made on a merge into main. It ships the Lambda archives attached to that tag's release, after checking
 # their SHA-256 sums: exactly what CI tested, never a rebuild.
 #
 # - dev: the GitHub environment `dev`, main only. Deploys the account stack and the app stack.
 # - production: the GitHub environment `production`, main only, waits for the owner's approval. Refuses to run until
-#   production's account ID is in infra/lib/config.ts. ADR-032's post-deploy check is added with production.
+#   production's account ID is in infra/lib/config.ts. The post-deploy check is added with production.
 # The app stack uploads the tag's websites itself (17c). Not here: the deploy-access stack, which holds this workflow's
 # own role and is deployed by hand.
 #
-# ADR-032 d2: actions pinned to full commit hashes; AWS reached only through OpenID Connect, with no stored keys; the
+# Actions pinned to full commit hashes; AWS reached only through OpenID Connect, with no stored keys; the
 # role trusts only this repository's environment. Deploy-time settings are environment secrets, so the public run
 # log masks them.
 
@@ -119,7 +119,7 @@ jobs:
           TEST_MAILBOX: ${{ secrets.TEST_MAILBOX }}
         run: |
           # Without it, the account stack treats dev as having no test mailbox and deletes the test accounts and the
-          # mailbox's SES identity (ADR-027, I15). Stops before anything in AWS changes. Prints neither the value nor
+          # mailbox's SES identity (I15). Stops before anything in AWS changes. Prints neither the value nor
           # what's wrong with it, only that it isn't usable.
           if [[ ! "$TEST_MAILBOX" =~ ^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$ ]]; then
             echo "::error::The dev environment's TEST_MAILBOX secret is missing or isn't an email address. Set it (Settings → Environments → dev) and run again."
@@ -132,7 +132,7 @@ jobs:
           TEST_MAILBOX: ${{ secrets.TEST_MAILBOX }}
         run: |
           # The mailbox itself is masked as a secret. Its domain shows on its own in the SES identity and the DKIM
-          # outputs, so it is masked too (the repo is public, and so are its run logs: ADR-027, I15).
+          # outputs, so it is masked too (the repo is public, and so are its run logs: , I15).
           if [ -n "$TEST_MAILBOX" ]; then echo "::add-mask::${TEST_MAILBOX#*@}"; fi
 
       - name: Sign in to AWS through OpenID Connect

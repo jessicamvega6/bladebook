@@ -8,7 +8,7 @@ import java.util.Base64;
 import java.util.HexFormat;
 
 /**
- * The token in a business-email confirmation link (ADR-016, amended 2026-11-12). The link carries 32 random bytes; the
+ * The token in a business-email confirmation link. The link carries 32 random bytes; the
  * profile keeps only their Secure Hash Algorithm (SHA-256) hash, so reading the table can't produce a working link.
  */
 public final class LinkToken {

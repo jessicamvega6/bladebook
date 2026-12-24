@@ -64,7 +64,7 @@ class TodayServiceTest {
         new ScheduleChangeService(repo, t.coaches, clock).apply(dana);
         ClientContext park = FamilyTestSupport.newFamily();
         t.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA_CODE),
-                FamilyTestSupport.kid("Ava Park", DANA_CODE), FamilyTestSupport.kid("Jack Park", DANA_CODE)));
+                FamilyTestSupport.skater("Ava Park", DANA_CODE), FamilyTestSupport.skater("Jack Park", DANA_CODE)));
         t.studentRepo.list(dana).forEach(student -> t.links.approved(t.studentRepo.approve(dana, student.studentId())));
         ava = t.familyService.view(park).skaters().stream().filter(skater -> skater.name().equals("Ava Park")).findFirst()
                 .orElseThrow().studentId();

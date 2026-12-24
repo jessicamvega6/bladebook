@@ -1,13 +1,13 @@
 // The one table (ADR-MASTER §3): single-table design, four indexes, the stream the Pipe and the
 // TTL archiver read, and `expiresAt` as the TTL attribute (§20). In dev it is created by one import
-// from the seed bucket (ADR-028 d1); nothing is loaded into it afterwards.
+// from the seed bucket; nothing is loaded into it afterwards.
 
 import { RemovalPolicy } from 'aws-cdk-lib';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import type * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 
-/** Where the seed script writes the import file: one fixed prefix, overwritten by each seed (ADR-028). */
+/** Where the seed script writes the import file: one fixed prefix, overwritten by each seed. */
 export const SEED_PREFIX = 'seed/current/';
 
 export const INDEXES = ['GSI1', 'GSI2', 'GSI3', 'GSI4'] as const;
@@ -74,7 +74,7 @@ export interface SupportTableProps {
  * BladeBook Support's tickets, in a table of their own (owner, 2026-12-07; Batch 28c), so the main table's backups
  * leave them out entirely. Same keys as the main table (`SUPPORT / TICKET#<createdAt>#<ticketId>`). Its own 35 days of
  * point-in-time recovery. No stream, so no ticket reaches the event bus; no indexes and no TTL (a ticket has no expiry,
- * ADR-017: closed ones are moved to the archive by hand).
+ * Closed ones are moved to the archive by hand).
  */
 export class SupportTable extends Construct {
   readonly table: dynamodb.Table;

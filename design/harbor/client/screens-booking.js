@@ -254,7 +254,7 @@ function bkShareState(u, k) {
   const s = state.students.find(x => x.shareCode && x.shareCode.replace(/[^A-Z0-9]/g, '') === raw);
   if (!s) return { st: 'wrong' };   // share-check 404
   const sibling = s.client === state.me.name, onCoachRoster = linkOf(s, bkShareCoach(u)) === 'ACTIVE';
-  if (onCoachRoster && (state.pausedSkaters || []).includes(s.id)) return { st: 'problem', s, name: shortName(s.name), sibling };   // bookable: false (ADR-035 d5)
+  if (onCoachRoster && (state.pausedSkaters || []).includes(s.id)) return { st: 'problem', s, name: shortName(s.name), sibling };   // bookable: false (ADR-MASTER §12)
   return { st: onCoachRoster ? 'found' : sibling ? 'siblingWaiting' : 'notStudent', s, name: shortName(s.name), sibling };
 }
 function bkShareBox(u, k, picks) {
@@ -572,7 +572,7 @@ Object.assign(ACTIONS, {
       const it = { coach: o.coach, iso: o.iso, t: o.t, len: o.len, series: o.series };
       const own = myLessonAt(o.coach, o.iso, o.t);
       const slot = slotsFor(o.coach, o.iso).find(s => s.t === o.t && s.len === o.len);
-      if (bkPaused(o.coach)) it.res = 'paused';   // refused by the booking transaction (ADR-035 d5)
+      if (bkPaused(o.coach)) it.res = 'paused';   // refused by the booking transaction (ADR-MASTER §12)
       else if (o.coach === u.failCoach) it.res = 'failed';
       else if (own && own.sid === k.id) it.res = 'mine';
       else if (!slot || lessonsFor(o.coach, o.iso).some(l => l.t === o.t)) { it.res = 'skipped'; it.why = BK_UNAVAILABLE; }

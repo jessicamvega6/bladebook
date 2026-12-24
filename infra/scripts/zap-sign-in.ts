@@ -1,4 +1,4 @@
-// Signs dev's test accounts in for a ZAP scan (ADR-032, amended 2026-11-25; Batch 30c) and writes, for each, the
+// Signs dev's test accounts in for a ZAP scan (Batch 30c) and writes, for each, the
 // env file ZAP's container reads to send that account's ID token to its own host only.
 //
 //   npm run zap-sign-in (in infra/) [-- --profile bladebook-dev] [-- --account dev-coach-a --account dev-client-1] [-- --out DIR]

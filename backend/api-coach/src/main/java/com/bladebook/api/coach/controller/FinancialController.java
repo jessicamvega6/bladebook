@@ -13,8 +13,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The financial page and its summary download (ADR-MASTER section 12 "Financial page"; ADR-030). Gross only; rink
- * fees are Phase 2. The download carries no names, so it isn't a logged personal-data read (ADR-012).
+ * The financial page and its summary download (ADR-MASTER section 12 "Financial page"). Gross only; rink
+ * fees are Phase 2. The download carries no names, so it isn't a logged personal-data read.
  */
 @RestController
 @RequestMapping("/api/coach/finances")

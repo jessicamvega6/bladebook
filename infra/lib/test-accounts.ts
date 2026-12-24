@@ -1,4 +1,4 @@
-// Dev's test accounts (ADR-011 8c, ADR-027 d3 and its 2026-11-17 amendment): tagged addresses on
+// Dev's test accounts (8c, and its 2026-11-17 amendment): tagged addresses on
 // the owner's test mailbox, created by the account stack, each put in its group by the stack (an
 // account the stack creates never runs auth-post-confirmation), one shared password kept in Secrets
 // Manager. The mailbox is a deploy-time setting and never appears in the repo (the repo is public).

@@ -9,7 +9,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * A skater's share of a lesson's price, worked out and never stored: the total over {@code shareCount}, with
- * odd cents one each to the earliest skaters in {@code joinOrder} (ADR-031 decision 7).
+ * odd cents one each to the earliest skaters in {@code joinOrder}.
  */
 class PriceShareTest {
 

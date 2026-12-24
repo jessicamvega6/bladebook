@@ -43,7 +43,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Saving the same thing twice changes nothing the second time (ADR-010 d8, Batch 32b ruling 3). With a {@code requestId}
+ * Saving the same thing twice changes nothing the second time (Batch 32b ruling 3). With a {@code requestId}
  * on every write, an identical save now changes the item, so DynamoDB writes a stream record for it and the
  * {@code FamilyChanged}, {@code ScheduleChanged}, {@code LessonBooked} and {@code SharedLessonChanged} rules fire again.
  * Each test makes a save through the services as an API request would, then makes it again with a new request ID, and
@@ -106,9 +106,9 @@ class RepeatedSaveTest {
         ClientContext chen = FamilyTestSupport.newFamily();
         park = FamilyTestSupport.newFamily();
         asRequest(() -> support.registration.register(park, "sarah@example.com", FamilyTestSupport.guardian(List.of(DANA),
-                FamilyTestSupport.kid("Ava Park", DANA))));
+                FamilyTestSupport.skater("Ava Park", DANA))));
         asRequest(() -> support.registration.register(chen, "grace@example.com", FamilyTestSupport.guardian(List.of(DANA),
-                FamilyTestSupport.kid("Mia Chen", DANA))));
+                FamilyTestSupport.skater("Mia Chen", DANA))));
         deliver();
         asRequest(() -> support.studentRepo.list(dana).forEach(student -> support.studentRepo.approve(dana, student.studentId())));
         deliver();

@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const lists = JSON.parse(readFileSync(
   join(dirname(fileURLToPath(import.meta.url)), '../../backend/core/src/main/resources/bladebook/write-attribute-lists.json'), 'utf8',
-)) as { coachCode: string[]; consumerInvite: string[] };
+)) as { coachCode: string[]; consumerInvite: string[]; latePayment: string[] };
 
 /** What `coach-tenant` may write on a `CODE#` item: its fields and the stamped `requestId`. */
 export const CODE_WRITE_ATTRIBUTES: readonly string[] = lists.coachCode;
@@ -18,3 +18,9 @@ export const CODE_WRITE_ATTRIBUTES: readonly string[] = lists.coachCode;
  * guards (owner, 2026-11-18) and the stamped `requestId` (Batch 32b). No PutItem or DeleteItem.
  */
 export const INVITE_ATTRIBUTES: readonly string[] = lists.consumerInvite;
+
+/**
+ * What `sched-late-payment` may name on a lesson: the fee it adds, the payment status its condition checks (which it never
+ * changes) and the stamped `requestId`. No PutItem or DeleteItem (Batch 38).
+ */
+export const LATE_PAYMENT_ATTRIBUTES: readonly string[] = lists.latePayment;

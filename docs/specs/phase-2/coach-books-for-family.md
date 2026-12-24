@@ -1,15 +1,13 @@
 # Spec: A coach books a lesson for a family (Phase 2)
 
 **Status:** Draft — 2026-11-16
-**Sources:** ADR-MASTER §7 and §24, ADR-031 (decisions 1, 3, 4 and Open), ADR-033 (decision 1,
-Alternatives, Revisit if), ADR-025 (decision 5, amendment 2026-10-13 f), `FeatureDecriptions/Bookings:`
-(the booking window; "More than one coach"), `FeatureDecriptions/cancelation.md` ("Mark this as a
-phase 2 feature"), `FeatureDecriptions/Schedule lesson split` ("Coach acceptance"),
-`docs/Open-Pending.md` §4, `docs/architecture.md` §10
+**Sources:** ADR-MASTER §7, `FeatureDecriptions/Bookings:` (the booking window; "More than one coach"),
+`FeatureDecriptions/cancelation.md` ("Mark this as a phase 2 feature"), `FeatureDecriptions/Schedule lesson
+split` ("Coach acceptance"), `docs/Open-Pending.md` §4, `docs/architecture.md` §10
 **Depends on:** Minimum Viable Product (MVP) booking (lesson times, seats, the booking confirmation email); MVP coach approval
 of skaters
 **Out of scope:** coach-arranged sharing (a coach adding a second skater to a lesson), which was
-considered and not chosen (ADR-033 Alternatives); a coach booking their own skater, which is an open
+considered and not chosen; a coach booking their own skater, which is an open
 question in `FeatureDecriptions/Coach Who Is Also a Parent.md`; the family's own booking flow (MVP)
 
 ## Summary
@@ -35,7 +33,7 @@ listed under Open questions.
 - **When** Coach Dana books Mia into the 16:00 lesson time on Tuesday 24 November 2026
 - **Then** nothing is booked: no seat is written and the lesson time stays `OPEN`
 *(source: `FeatureDecriptions/Schedule lesson split`, "Coach acceptance": "A student must always be
-accepted by the coach before any lessons are booked for that student"; ADR-033 decision 1)*
+accepted by the coach before any lessons are booked for that student")*
 
 **1.2 A skater the coach has accepted is booked into an open time**
 - **Given** Mia is `ACTIVE` with Coach Dana
@@ -44,7 +42,7 @@ accepted by the coach before any lessons are booked for that student"; ADR-033 d
 - **Then** the lesson time becomes `BOOKED`, with `seatsTaken = 1` and `shareCount = 1`
 - **And** a seat `SEAT#2026-11-24#16:00#<Mia's studentId>` is stored with `seatStatus = BOOKED` and
   the Reyes family's `clientId`
-*(source: ADR-031 decisions 1, 2 and 4; ADR-MASTER §7, "Booking a time")*
+*(source: ADR-MASTER §7, "Booking a time")*
 
 ## 2. Times that can't be booked
 
@@ -52,14 +50,14 @@ accepted by the coach before any lessons are booked for that student"; ADR-033 d
 - **Given** the lesson time `LESSON#2026-11-24#16:00` is `BOOKED` for another skater
 - **When** Coach Dana books Mia into it
 - **Then** nothing is booked for Mia, and the other skater's seat is unchanged
-*(source: ADR-031 decision 1, the lesson time is the lock; ADR-MASTER §7, "Lesson times")*
+*(source: the lesson time is the lock; ADR-MASTER §7, "Lesson times")*
 
 **2.2 A held time is refused**
 - **Given** Coach Dana cancelled the 16:00 lesson on Tuesday 24 November 2026 earlier and held it,
   so the lesson time is `HELD`
 - **When** Coach Dana books Mia into it
 - **Then** nothing is booked: a booking needs the lesson time to be `OPEN`
-*(source: ADR-031 decision 1; ADR-009 decision 5 as amended by ADR-031)*
+*(source: ADR-MASTER §7)*
 
 **2.3 A lesson that has started is refused**
 - **Given** the lesson time `LESSON#2026-11-16#09:30` is `OPEN` and started at 09:30 today
@@ -75,44 +73,39 @@ accepted by the coach before any lessons are booked for that student"; ADR-033 d
 - **Then** the Reyes family is emailed a booking confirmation, sent once, guarded by
   `confirmationSent` on the seat
 - **And** the email's `Reply-To` is Coach Dana's `businessEmail`
-*(source: ADR-MASTER §13, "Per message", booking confirmation and "Rules for every email"; ADR-031
-decision 14, `LessonBooked` fires per seat)*
+*(source: ADR-MASTER §13, "Per message", booking confirmation and "Rules for every email"; `LessonBooked` fires per seat)*
 
 ## 4. Rules that must always hold
 
-- A lesson is booked only for a skater `ACTIVE` with that coach. *(Schedule lesson split, "Coach
-  acceptance"; ADR-033 decision 1)*
+- A lesson is booked only for a skater `ACTIVE` with that coach. *(Schedule lesson split, "Coach acceptance")*
 - A booking changes the lesson time from `OPEN` to `BOOKED`; one seat per skater per lesson; no
-  amount is stored on a seat. *(ADR-031 decisions 1, 2 and 7)*
+  amount is stored on a seat. **
 - Every lesson time is shown in the coach's time zone. *(ADR-MASTER §6, "Calendars")*
 - Every family-facing email sets `Reply-To` to the coach's `businessEmail`. *(ADR-MASTER §13)*
 
 ## Open questions
 
-1. **Is a coach booking for a family held to the 3-month booking window?** (ADR-031 decision 3 and
-   Open; ADR-MASTER §25 "Settings and details"; `docs/Open-Pending.md` §4;
-   `FeatureDecriptions/Bookings:`, the booking window)
+1. **Is a coach booking for a family held to the 3-month booking window?** (Open; ADR-MASTER §25 "Settings and details"; `docs/Open-Pending.md` §4; `FeatureDecriptions/Bookings:`, the booking window)
 2. **Is the coach told about a clash** with the skater's lessons with another coach? Today only the
    family is warned, and the warning can miss a clash made a second or two earlier; both are to be
-   revisited with this feature. (ADR-025 amendment 2026-10-13 f; `docs/Open-Pending.md` §4;
-   `FeatureDecriptions/Bookings:`, "More than one coach")
+   revisited with this feature. (`docs/Open-Pending.md` §4; `FeatureDecriptions/Bookings:`, "More than one coach")
 3. **Can a coach book a repeating series** for a family, and if so with which frequency, end-date cap
    and `RECURRENCE#` header (normally written in the family's own partition)? Not stated.
 4. **Does the family agree first?** A family's booking is their own write. Whether a coach's booking
-   needs the family's consent, or just informs them, is not stated. ADR-033 turned down
-   coach-arranged sharing partly because it "drops the second family's in-app consent".
+   needs the family's consent, or just informs them, is not stated. Coach-arranged sharing was turned down
+   partly because it "drops the second family's in-app consent".
 5. **What the confirmation email says** when the coach made the booking, and whether it differs from
    the family's own confirmation. Not stated.
 6. **Which surface the coach books from** (week view, day view, student list) and what it shows. Not
    designed.
-7. **Can the coach book a shared lesson** (an invitation or a sibling) for a family? ADR-033 says a
-   coach booking for a family "would make coach-arranged sharing cheap" and lists that as a reason to
-   revisit (ADR-033 Revisit if); nothing is decided.
+7. **Can the coach book a shared lesson** (an invitation or a sibling) for a family? A
+   coach booking for a family "would make coach-arranged sharing cheap", which is listed as a reason to
+   revisit that choice; nothing is decided.
 8. **Who can cancel a lesson the coach booked**, and is a family's cancellation of it charged and
    notified under the ordinary per-lesson rules? Not stated.
 9. **How the write is authorised.** A family's booking runs in the family's session with
    `requireActive`; a coach's would run in `api-coach` in the coach's partition. Which checks and
-   gate-test rows it needs is not stated (ADR-021, ADR-022, ADR-024).
+   gate-test rows it needs is not stated.
 10. **A coach who is also a parent booking their own skater** with themselves: allowed, with the
     usual approval (owner, 2026-11-30; `FeatureDecriptions/Coach Who Is Also a Parent.md`,
     question 4). The lesson is priced and reminded like any other; the coach can waive it.

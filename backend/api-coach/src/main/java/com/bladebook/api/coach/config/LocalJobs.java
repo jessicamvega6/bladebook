@@ -1,5 +1,6 @@
 package com.bladebook.api.coach.config;
 
+import com.bladebook.core.service.LatePaymentJob;
 import com.bladebook.core.data.TenantClients;
 import com.bladebook.core.service.ClosedYearJob;
 import com.bladebook.core.service.LocalStreamRouter;
@@ -17,7 +18,8 @@ import java.time.ZoneId;
 
 /**
  * <b>Local profile only; a listed shortcut (SC-22).</b> The local stand-in for EventBridge Scheduler (ADR-MASTER section
- * 14): {@code sched-day-reminder} at 7:00 AM, {@code sched-unpaid-reminder} on Monday at 8:00 AM, and
+ * 14): {@code sched-day-reminder} at 7:00 AM, {@code sched-unpaid-reminder} on Monday at 8:00 AM,
+ * {@code sched-late-payment} at 2:00 AM, and
  * {@code sched-lesson-roller} at 2:30 AM, each in the launch time zone and given that day's date, as the Scheduler's
  * trigger carries it. Since Batch 26, {@code sched-year-close} at 8:00 AM on January 1 to 7 (a listed shortcut, SC-27).
  * {@code POST /api/coach/local/jobs/*} runs one by hand for any date.
@@ -36,13 +38,16 @@ public class LocalJobs {
     private final TenantClients clients;
     private final Clock clock;
     private final ClosedYearJob yearClose;
+    private final LatePaymentJob latePayment;
 
-    public LocalJobs(ScheduledJobs jobs, LocalStreamRouter router, TenantClients clients, Clock clock, ClosedYearJob yearClose) {
+    public LocalJobs(ScheduledJobs jobs, LocalStreamRouter router, TenantClients clients, Clock clock, ClosedYearJob yearClose,
+                     LatePaymentJob latePayment) {
         this.jobs = jobs;
         this.router = router;
         this.clients = clients;
         this.clock = clock;
         this.yearClose = yearClose;
+        this.latePayment = latePayment;
     }
 
     /** 8:00 AM Central is after midnight everywhere a coach can be, so on January 1 every coach's year has closed. */
@@ -69,6 +74,19 @@ public class LocalJobs {
     @Scheduled(cron = "0 0 8 * * MON", zone = "America/Chicago")
     public void monday() {
         unpaid(today());
+    }
+
+    @Scheduled(cron = "0 0 2 * * *", zone = "America/Chicago")
+    public void lateFees() {
+        latePayment(today());
+    }
+
+    /** The 2:00 AM run on {@code date}. */
+    public LatePaymentJob.Result latePayment(LocalDate date) {
+        LatePaymentJob.Result result = latePayment.run(date.atTime(2, 0).atZone(LAUNCH).toInstant());
+        router.drain(clients.localStream());
+        LOG.info("sched-late-payment (local) for {}: {}", date, result);
+        return result;
     }
 
     @Scheduled(cron = "0 30 2 * * *", zone = "America/Chicago")

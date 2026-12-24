@@ -2,8 +2,10 @@
 import { useState, type FormEvent } from 'react';
 import { ApiError } from '../../shared/api/client';
 import { Badge, Banner, Button, Card, Field, Help, PhoneField, Seg, Select, TextArea } from '../../shared/components/harbor';
+import { todayIn } from '../../shared/logic/schedule';
 import { TIMEZONES } from '../../shared/logic/timezones';
 import type { CoachApi, PaymentType, PaymentTypeName, Profile } from '../api';
+import { LATE_NIGHTLY, LatePaymentFields, NEW_COACH, lateBody, lateErrors, type LateForm } from '../components/LatePaymentFields';
 import { allTypes, PaymentTypeRows } from '../components/PaymentTypeRows';
 import { WizardShell } from '../components/Shells';
 import { savedNames } from './SignIn';
@@ -37,19 +39,22 @@ export function SignupBusiness({ api, loginEmail, addedSide, onDone }: {
   const [currency, setCurrency] = useState<'USD' | 'CAD'>('USD');
   const [instructions, setInstructions] = useState('');
   const [types, setTypes] = useState<PaymentType[]>(allTypes());
+  const [late, setLate] = useState<LateForm>(NEW_COACH);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
+    const lateProblems = lateErrors(late);
+    if (Object.keys(lateProblems).length) { setErrors(lateProblems); return; }
     setBusy(true);
     setErrors({});
     setError('');
     try {
       onDone(await api.signup({
         firstName, lastName, useLoginEmail: useLogin, businessEmail: useLogin ? null : businessEmail,
-        phone, coachTimezone: timezone, currency, paymentInstructions: instructions, paymentTypes: types,
+        phone, coachTimezone: timezone, currency, paymentInstructions: instructions, paymentTypes: types, latePayments: lateBody(late),
       }));
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -136,6 +141,10 @@ export function SignupBusiness({ api, loginEmail, addedSide, onDone }: {
           <Banner tone="warning" title="Check your handles before you save">
             BladeBook doesn’t verify payment handles and isn’t responsible for payments sent to an incorrect one.
           </Banner>
+          <div className="fieldset lp-signup"><hr className="hr" /><h2 className="lp-head">Late payments</h2>
+            <LatePaymentFields signup value={late} onChange={setLate} errors={errors} coach={firstName} currency={currency} today={todayIn(timezone)} />
+            <div className="hint">{LATE_NIGHTLY}</div></div>
+          {Object.keys(lateErrors(late)).some((field) => errors[field]) && <Banner tone="danger">Check the late-payment settings.</Banner>}
           <Button type="submit" block lg disabled={busy || !requiredFilled}>{useLogin ? 'Finish setup' : 'Save and continue'}</Button>
         </form>
       </Card>

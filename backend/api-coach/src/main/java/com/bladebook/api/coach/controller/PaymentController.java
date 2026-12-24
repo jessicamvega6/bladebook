@@ -61,6 +61,16 @@ public class PaymentController {
                 seen(body)));
     }
 
+    /** Waives the late-payment fee alone, for good; the lesson is still owed at its own price (Batch 38). */
+    @PostMapping("/waive-fee")
+    public RowDto waiveFee(@AuthenticationPrincipal Jwt jwt, @RequestBody SeatBody body) {
+        if (body.lateCancelKey() != null) {
+            return RowDto.of(payments.waiveLateFee(CurrentCoach.of(jwt), body.lateCancelKey(), seen(body)));
+        }
+        return RowDto.of(payments.waiveFee(CurrentCoach.of(jwt), date(body.date()), time(body.startTime()), body.studentId(),
+                seen(body)));
+    }
+
     @PostMapping("/undo")
     public RowDto undo(@AuthenticationPrincipal Jwt jwt, @RequestBody SeatBody body) {
         if (body.lateCancelKey() != null) {
@@ -76,7 +86,8 @@ public class PaymentController {
             Seen shown = body.seen();
             return new PaymentService.Seen(Payment.Status.valueOf(shown.status()),
                     shown.paidAt() == null ? null : Instant.parse(shown.paidAt()),
-                    shown.paidVia() == null ? null : Payment.Via.valueOf(shown.paidVia()));
+                    shown.paidVia() == null ? null : Payment.Via.valueOf(shown.paidVia()),
+                    shown.lateFeeMinor() == null ? 0 : shown.lateFeeMinor());
         } catch (IllegalArgumentException | DateTimeParseException | NullPointerException error) {
             throw DomainException.invalid("status", "Reload the page and try again.");
         }

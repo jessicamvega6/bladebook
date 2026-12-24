@@ -1,5 +1,8 @@
 package com.bladebook.core.service;
 
+import java.time.ZoneId;
+import com.bladebook.core.domain.LatePaymentSettings;
+import com.bladebook.core.domain.LateFee;
 import com.bladebook.core.data.NotifyRepository;
 import com.bladebook.core.data.NotifyRepository.BatchRow;
 import com.bladebook.core.data.NotifyRepository.EndRow;
@@ -56,7 +59,7 @@ public final class NotificationService {
     static final String RINK = "Pelham Civic Center";
 
     /**
-     * Where the buttons go. The coach and family websites are separate hosts (ADR-023, 2026-11-16; I14), so each has its
+     * Where the buttons go. The coach and family websites are separate hosts (I14), so each has its
      * own setting: {@code coachSite} (production {@code https://app.bladebook.org}) and {@code familySite} ({@code
      * https://family.bladebook.org}). The rinkside page is always at {@code /rinkside/} on the coach site's host. Plain
      * links; each page asks to sign in.
@@ -74,6 +77,11 @@ public final class NotificationService {
 
         String bookings() { return familySite + "/#/bookings"; }
         String book() { return familySite + "/#/book"; }
+        /** The family's Payments page with one lesson ticked: its key's date, start and skater, so no coach's ID is in the link. */
+        String pay(String seatKey) {
+            return familySite + "/#/payments?lesson=" + java.net.URLEncoder.encode(seatKey.substring("SEAT#".length()),
+                    java.nio.charset.StandardCharsets.UTF_8);
+        }
         String home() { return familySite + "/#/home"; }
         String invite(String inviteId) { return familySite + "/#/invite/" + inviteId; }
         String calendar() { return coachSite + "/#/calendar"; }
@@ -257,7 +265,8 @@ public final class NotificationService {
         data.put("skater", EmailFormat.first(seat.studentName()));
         data.put("date", EmailFormat.date(seat.lessonDate()));
         data.put("time", EmailFormat.time(seat.startTime()));
-        data.put("amount", EmailFormat.money(share(lesson.get(), seat.studentId(), in), lesson.get().currency()));
+        amount(data, share(lesson.get(), seat.studentId(), in), row.get().fee(), lesson.get().currency());
+        lateWarning(data, LateFee.counted(row.get().fee()) == 0 ? coach.latePayments() : LatePaymentSettings.OFF, seat, lesson.get().currency());
         data.put("shared", sharedWith(seat, in).isPresent());
         data.put("instructionLines", EmailFormat.lines(coach.paymentInstructions()).stream().map(line -> Map.of("line", line)).toList());
         List<Map<String, Object>> methods = new ArrayList<>();
@@ -267,7 +276,33 @@ public final class NotificationService {
             }
         }
         data.put("methods", methods);
+        data.put("payUrl", links.pay(seatKey));
         return claims.send(mailer, Email.toFamily("payment-reminder", family.email(), coach, data));
+    }
+
+    /** {@code amount}: all that's owed; {@code feeSplit}: that amount split out, only when it has a late-payment fee in it. */
+    static void amount(Map<String, Object> data, int share, LateFee fee, String currency) {
+        int counted = LateFee.counted(fee);
+        data.put("amount", counted == 0 ? EmailFormat.money(share, currency) : EmailFormat.exact((long) share + counted, currency));
+        data.put("feeSplit", counted == 0 ? "" : EmailFormat.withLateFee(share, counted, currency));
+    }
+
+    /**
+     * What happens if the lesson stays unpaid, and from when (Late-Payment Fee.md, decisions 22 and 24; Prevent Booking.md,
+     * decision 24): the fee, the booking pause, or both. Nothing once that date has passed, or for a lesson that ended before
+     * the fee was switched on. Every value is always there: SES refuses an email whose template names a missing one.
+     */
+    private void lateWarning(Map<String, Object> data, LatePaymentSettings late, Seat seat, String currency) {
+        ZoneId zone = ZoneId.of(seat.coachTz());
+        boolean fee = late.feeCovers(seat.endsAt());
+        Integer days = fee ? late.feeDays() : late.blockDays();
+        Instant from = days == null ? null : LatePaymentSettings.lateAt(seat.endsAt(), zone, days);
+        boolean warn = from != null && from.isAfter(now());
+        data.put("lateWarning", warn);
+        data.put("feeOn", warn && fee);
+        data.put("blockOn", warn && late.blockOn());
+        data.put("lateFee", warn && fee ? EmailFormat.money(late.feeMinor(), currency) : "");
+        data.put("lateDate", warn ? EmailFormat.date(LocalDate.ofInstant(from, zone)) : "");
     }
 
     // --------------------------------------------------------------- change notifier
@@ -868,7 +903,7 @@ public final class NotificationService {
     }
 
     /**
-     * "The other skater can't make it — keep or cancel", to each staying family, once per leaving family's change batch,
+     * "Now private: keep or cancel", to each staying family, once per leaving family's change batch,
      * listing every date the other skater left in time with its own answer-by time (G-38, owner 2026-11-13). Run by the
      * change notifier on the {@code CLIENT} batch, whose header is {@code EXECUTED} only once every date of it is written,
      * so a series stopped in one go is one email. Each date's guard is on its pending leave; all are claimed before sending
@@ -996,7 +1031,7 @@ public final class NotificationService {
 
     /**
      * {@code consumer-student-link}, a {@code PENDING} skater declined: "your sign-up wasn't accepted", to the family's email
-     * on the coach's record (SC-9's designed wording, ADR-002 d2b). Its guard is a claim on the family's link, which goes
+     * on the coach's record (SC-9's designed wording). Its guard is a claim on the family's link, which goes
      * only after this ({@link StudentLinkService#declined}). If SES doesn't accept it, {@code giveBack} returns the claim
      * and this throws, so the event's retry sends it. SES's own refusal is final.
      */

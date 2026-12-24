@@ -10,7 +10,8 @@
     "firstName", "lastName", "coachTimezone",
     "displayPhoneToClients", "displayEmailToClients", "businessEmail", "phone",
     "acceptsCash", "acceptsCashapp", "acceptsVenmo", "acceptsPaypal",
-    "cashappHandle", "venmoHandle", "paypalHandle"
+    "cashappHandle", "venmoHandle", "paypalHandle", "paymentInstructions",
+    "latePaymentFeeMinor", "latePaymentFeeDays", "bookingBlockDays"
   ],
   "coachCode": ["PK", "SK", "coachId", "coachFirstName", "coachLastName", "profilePhotoKey"],
   "skaterCode": ["PK", "SK", "studentId", "studentName"]

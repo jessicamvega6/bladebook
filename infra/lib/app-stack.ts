@@ -1,5 +1,5 @@
-// The application stack: built after the account stack, destroyed when dev's work is done
-// (ADR-027, ADR-028). Batch 17a holds the websites, the data buckets and access log, SES and
+// The application stack: built after the account stack, destroyed when dev's work is done.
+// Batch 17a holds the websites, the data buckets and access log, SES and
 // the firewall. Batch 17b adds the table (built from the seed import), the API, the functions,
 // the event backbone and the scheduled jobs.
 
@@ -31,7 +31,7 @@ export interface AppStackProps extends StackProps {
   readonly userPool: cognito.IUserPool;
   readonly coachAppClient: cognito.IUserPoolClient;
   readonly familyAppClient: cognito.IUserPoolClient;
-  /** Dev: the account stack's seed bucket, which the table is imported from (ADR-028). */
+  /** Dev: the account stack's seed bucket, which the table is imported from. */
   readonly seedBucket?: s3.IBucket;
   /** I26: the owner's phone for pages, and an address while US texts can't be sent. Deploy-time settings. */
   readonly pagePhone?: string;
@@ -72,7 +72,7 @@ export class AppStack extends Stack {
     const zoneFor = (name: string, zoneId?: string): route53.IHostedZone => {
       let zone = zones.get(name);
       if (!zone) {
-        // The zones are made by hand and outlive every build (ADR-027 d8), so they're looked up.
+        // The zones are made by hand and outlive every build, so they're looked up.
         zone = zoneId
           ? route53.HostedZone.fromHostedZoneAttributes(this, `Zone-${name}`, { hostedZoneId: zoneId, zoneName: name })
           : route53.HostedZone.fromLookup(this, `Zone-${name}`, { domainName: name });
@@ -119,7 +119,7 @@ export class AppStack extends Stack {
       ...(props.supportMailbox ? { supportMailbox: props.supportMailbox } : {}),
       removalPolicy,
     });
-    // api-coach sends two emails itself: the business-email confirmation (ADR-016; ADR-MASTER §2, I9) and a coach's
+    // api-coach sends two emails itself: the business-email confirmation (ADR-MASTER §2, I9) and a coach's
     // support ticket (Batch 28b). api-client sends only a family's support ticket.
     this.email?.sendOnly(this.tenants.apiCoachRole, ['business-email-confirmation', 'support-ticket']);
     this.email?.sendOnly(this.tenants.apiClientRole, ['support-ticket']);
@@ -258,7 +258,7 @@ export class AppStack extends Stack {
 
 /**
  * CDK's own upload function (one per stack, behind both websites' `BucketDeployment`s), whose role CDK writes. Its
- * findings, with the reasons (ADR-032: every finding has a written reason).
+ * findings, with the reasons (every finding has a written reason).
  */
 function acknowledgeSiteUpload(stack: Stack, buckets: s3.IBucket[]): void {
   const upload = stack.node.children.find((child) => child.node.id.startsWith('Custom::CDKBucketDeployment'));
