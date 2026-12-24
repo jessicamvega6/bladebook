@@ -21,7 +21,7 @@ against production after every approved deploy, as the post-deploy check.
 - **Where they run:** all six run against dev, built from seed data. Only flow 6 runs against production, and it uses the post-deploy check's standing test accounts (section 7), never accounts made by sign-up.
 - **Email:** every address is on the test receiving domain, `e2e.dev.bladebook.org` in dev. SES (Simple Email
   Service) receives the mail and stores it in an S3 bucket, and the test reads it from there. Each address carries the run's id, so every run signs up fresh accounts.
-- **One chain in dev (proposed, owner to confirm; see Open questions):** flows run in order and each builds on the
+- **One chain in dev (owner, 2026-12-24; Open question 2):** flows run in order and each builds on the
   last. Flow 1's coach builds the schedule that flows 3–6 use, so the bookings are known exactly and the seed's
   coaches are left alone.
 - **Now** is Monday 2026-12-21, 10:00 Central Time (CT). The first lesson date is **Wednesday 2026-12-23**, more than
@@ -99,7 +99,7 @@ away")*
 
 **1.6 Lena builds her weekly schedule**
 - **Given** 1.5
-- **When** Lena opens Schedule, adds a block "Morning freestyle" on Wednesdays 06:00–07:00 with 30-minute lessons at
+- **When** Lena chooses "Start" on "You're all set", which opens the weekly schedule editor, adds a block "Morning freestyle" on Wednesdays 06:00–07:00 with 30-minute lessons at
   $40.00 for one skater, and saves
 - **Then** the review page shows "No booked lessons are affected", with the button "Accept & save"
 - **And** after she accepts, the save status reads "Saved" and "No families needed telling."
@@ -317,18 +317,22 @@ away")*
    password is needed anywhere. Rejected: reading the owner's mailbox over IMAP (Internet Message Access Protocol),
    because its password would open the whole inbox; admin shortcuts, which can't show that the schedule-change email
    went out; a paid test-inbox service, which would send test mail to an outside company.
-2. **Dev runs as one chain (flows 1–6 building on each other), or flows 5–6 on the seed's accounts?** The chain keeps
-   the counts exact (two lessons, two families). The seed's coaches already hold bookings, so a change to their
-   schedules would cancel an unknown number of lessons. (New; proposed in this spec)
+2. ~~**Dev runs as one chain (flows 1–6 building on each other), or flows 5–6 on the seed's accounts?**~~ **Settled
+   2026-12-24 by the owner:** one chain. It keeps the counts exact (two lessons, two families). The seed's coaches
+   already hold bookings, so a change to their schedules would cancel an unknown number of lessons.
 3. ~~**What does the post-deploy check cancel?**~~ **Settled 2026-12-20 by the owner:** a
    production seed script makes the test data and resets it on every deploy, and the post-deploy check books a lesson as a test
    family and then cancels it. Later the same day: three test coaches and three families (one adult skater; two guardians of
    minors, one with five skaters); the reset runs after the new code goes out, cancels test lessons left booked and
    unpaid, and never deletes (7.4). None left open.
-4. **Cleaning up after a dev run.** Each run creates four Cognito accounts, and the account stack is kept between dev
-   builds. Should they be deleted at the end of the run, or left for the next teardown?
-5. **The late-payment fee and the booking block at sign-up.** Step 3 asks about both (Late-Payment Fee.md d2;
-   Prevent Booking.md d5 and d47), so 1.3–1.5 and 2.2 must choose the fee, and either tick the booking pause's box or
-   switch the pause off.
-6. **"You're all set"'s "Start" button** is still disabled and labelled "Next batch". Until it opens the weekly
-   editor, 1.6 goes to Schedule from the dashboard. (`web/src/coach/pages/SignupDone.tsx`)
+4. ~~**Cleaning up after a dev run.**~~ **Settled 2026-12-24 by the owner:** each run deletes the four Cognito
+   accounts it created when it ends, and at its start deletes any that an earlier run left behind (a run that failed
+   before its cleanup). The account stack is still kept between dev builds.
+5. ~~**The late-payment fee and the booking block at sign-up.**~~ **Settled 2026-12-24 by the owner:** both off.
+   Step 3 asks about both (Late-Payment Fee.md d2; Prevent Booking.md d5 and d47), so in 1.3–1.5 and 2.2 the coach
+   chooses no late-payment fee and switches the booking pause off. These flows therefore don't exercise the fee or the
+   block; Batches 38 and 39 cover them with their own tests and dev checks. *Still to do:* write the two choices into
+   the 1.3–1.5 and 2.2 examples, with the page's own wording.
+6. ~~**"You're all set"'s "Start" button** was disabled and labelled "Next batch".~~ **Settled 2026-12-24 by the
+   owner:** "Start" opens the weekly schedule editor (`#/schedule/weekly`) and the "Next batch" badge is gone, so 1.6
+   starts from it. (`web/src/coach/pages/SignupDone.tsx`)
