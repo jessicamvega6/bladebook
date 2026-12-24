@@ -24,6 +24,7 @@ import { Email } from './email.ts';
 import { SUPPORT_ACCOUNT_EMAILS, SupportAdmin } from './support-admin.ts';
 import { BladebookTable, SupportTable } from './table.ts';
 import { TenantRoles } from './tenant-roles.ts';
+import { acknowledgeSdkCallFunction, TestMail } from './test-mail.ts';
 import { siteFiles, Website } from './website.ts';
 
 export interface AppStackProps extends StackProps {
@@ -57,6 +58,7 @@ export class AppStack extends Stack {
   readonly jobs: Jobs;
   readonly alarms?: Alarms;
   readonly morning: MorningDashboard;
+  readonly testMail?: TestMail;
 
   constructor(scope: Construct, id: string, props: AppStackProps) {
     super(scope, id, props);
@@ -211,6 +213,24 @@ export class AppStack extends Stack {
       new ses.EmailIdentity(this, 'EmailIdentity', {
         identity: ses.Identity.publicHostedZone(zoneFor(cfg.emailDomain.name, cfg.emailDomain.zoneId)),
       });
+    }
+
+    if (cfg.testMail) {
+      const mailZone = cfg.emailDomain;
+      if (!mailZone || !(cfg.testMail.domain === mailZone.name || cfg.testMail.domain.endsWith(`.${mailZone.name}`))) {
+        throw new Error(`${cfg.envName}: testMail.domain must be emailDomain's name or under it, so SES has verified it`);
+      }
+      this.testMail = new TestMail(this, 'TestMail', {
+        prefix,
+        domain: cfg.testMail.domain,
+        zone: zoneFor(mailZone.name, mailZone.zoneId),
+        tableSource: cfg.seedImport ? 'seed' : 'live',
+        github: { subjectRepo: cfg.github.subjectRepo, environment: cfg.testMail.githubEnvironment },
+        removalPolicy,
+      });
+      acknowledgeSdkCallFunction(this);
+      new CfnOutput(this, 'TestMailBucketName', { value: this.testMail.bucket.bucketName });
+      new CfnOutput(this, 'TestMailReaderRoleArn', { value: this.testMail.reader.roleArn });
     }
 
     if (cfg.waf.enabled) {

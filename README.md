@@ -49,6 +49,9 @@ cd backend && ./mvnw verify   # JUnit, ArchUnit and DynamoDB Local in Docker (Te
 cd web && npm test            # Vitest and Testing Library
 ```
 
+The end-to-end flows drive the real websites in a browser against dev, and are started by hand only. See
+[`e2e/README.md`](e2e/README.md).
+
 The logic that exists in both Java and TypeScript is tested from hand-written cases at the repo root:
 `schedule-cases.json` for the schedule, and `registration-number-cases.json`
 for the skater's registration number. Add a case there and both suites run it.
@@ -114,6 +117,8 @@ they're recorded; the websites don't show it. Writing a gap down doesn't count a
 |---|---|
 | `backend/` | Maven multi-module, Java 17: `core` (framework-free domain and DynamoDB access), `api-coach`, `api-client`, `consumers` |
 | `web/` | React + TypeScript + Vite: the coach website, its rinkside page and the family website |
+| `infra/` | The CDK (TypeScript) app that builds each environment on AWS |
+| `e2e/` | The end-to-end flows: Playwright against dev, reading their emails from the test mail bucket |
 | `design/harbor/` | The Harbor screen designs, the source of truth for what each page looks like |
 | `docs/` | Architecture, ADRs (Architecture Decision Records), glossary, runbooks |
 | `docker-compose.yml` | DynamoDB Local for development |

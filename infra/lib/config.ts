@@ -75,6 +75,12 @@ export interface EnvConfig {
    * central log bucket in the data-loading stack exists).
    */
   readonly supportTrail?: 'own';
+  /**
+   * The test email receiver for the end-to-end flows (docs/specs/mvp/end-to-end-flows.md): SES stores mail for
+   * `domain` in a bucket that deletes it after 2 days, and the flows read that bucket through a role that trusts the
+   * GitHub environment `githubEnvironment` alone. `domain` is `emailDomain`'s own name or under it. Undefined: none.
+   */
+  readonly testMail?: { readonly domain: string; readonly githubEnvironment: string };
 }
 
 const productName = 'BladeBook';
@@ -110,6 +116,8 @@ export const dev: EnvConfig = {
   seedImport: true,
   gateTest: true,
   supportTrail: 'own',
+  // Its own GitHub environment, which holds no secrets: a flows run never sees the deploy's settings.
+  testMail: { domain: 'e2e.dev.bladebook.org', githubEnvironment: 'dev-e2e' },
 };
 
 export const prod: EnvConfig = {
@@ -131,7 +139,7 @@ export const prod: EnvConfig = {
   alarms: true,
   waf: { enabled: true, mode: 'count' },
   github: { repo: githubRepo, subjectRepo: githubSubjectRepo, environment: 'production' },
-  // Production's post-deploy check accounts are settled when production is built.
+  // Production's post-deploy check accounts, and its test mail subdomain, are settled when production is built.
   seedImport: false,
   gateTest: false,
 };

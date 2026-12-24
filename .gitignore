@@ -24,3 +24,7 @@ web/dist-sites/
 
 # Database gate-test output (docs/runbooks/database-gate-tests.sh): the pass count goes in the runbook instead
 docs/runbooks/gate-results-*.txt
+
+# End-to-end flows (e2e/): a run's screenshots and report
+e2e/results/
+e2e/report/
