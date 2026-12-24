@@ -897,6 +897,12 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 .bb .lp-waive { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; }
 .bb .lp-head { margin: 10px 0 2px; font-size: 18px; font-weight: 800; letter-spacing: -0.01em; }
 
+/* Batch 39: booking paused for an unpaid balance (screens-payments-paused.js). */
+.bb .bp-banners { display: flex; flex-direction: column; gap: 10px; }
+.bb .bp-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* Every coach pop-up on a phone: the family website's rule (screens-booking.css). Without it a pop-up runs edge to edge. */
+@media (max-width: 760px) { .bb .dialog { width: calc(100% - 24px); max-width: 440px; top: 80px; padding: 20px; } }
+
 /* Two-step sign-in (Batch 28): setup steps, the QR code and the setup key. */
 .bb .mfa-steps { display: flex; gap: 6px 14px; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--text-3); }
 .bb .mfa-steps li { display: flex; align-items: center; gap: 6px; }

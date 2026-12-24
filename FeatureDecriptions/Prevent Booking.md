@@ -118,8 +118,7 @@ Decisions:
         "The Rossi family has a balance more than 1 day overdue, so they can't book new lessons with you until
         it's paid.
         They still have these lessons booked:
-        - Thu, Dec 17, 5:00 PM — Mia R. (weekly)
-        - Thu, Dec 24, 5:00 PM — Mia R. (weekly)
+        - Thu, Dec 17, 5:00 PM — Mia R. (weekly until Dec 24)
         Do you want to keep these lessons or cancel them? If you don't choose, they stay booked."
         Only when a lesson is shared, before the question:
         "1 of these lessons is shared with another skater. Cancelling changes that lesson for the other family,
@@ -175,6 +174,15 @@ Decisions:
         pays that skater's share of it."
       Until it's ticked: "Tick the box to turn on booking pauses, or turn them off."
       The server refuses to turn blocking on without it and records when it was given (ADR-MASTER §4).
+  48. A blocked family with no upcoming lessons with the coach: the coach is shown and sent nothing, no banner and no
+      email, since there is nothing to keep or cancel.
+  49. Once a blocked family has reported their overdue lessons paid (Family Pay Buttons.md), their message reads
+      "Waiting for Dana to confirm your payment." in place of decision 21's, still with Go to Payments. The block
+      itself stays until the coach confirms (decision 6). While any overdue lesson isn't reported, decision 21's
+      message stays.
+  50. The coach's booking-paused email has one line per weekly series, not one per date: its next date, and the date
+      it runs until. Lessons that don't repeat have a line each. The family's cancellation email still lists every
+      cancelled lesson (decision 29).
 
 Who or what is stopped from booking:
   Every skater in the family, with the coach they owe (decision 4).
@@ -187,7 +195,8 @@ What it stops, and what it leaves alone (new bookings, existing bookings, recurr
   (decision 2).
 
 What the family sees:
-  "Booking with Dana is paused until your balance is paid." with a Go to Payments button (decisions 10, 21). A
+  "Booking with Dana is paused until your balance is paid." with a Go to Payments button (decisions 10, 21), or
+  "Waiting for Dana to confirm your payment." once they've reported it paid (decision 49). A
   shared booking inviting a blocked skater gets a general message (decision 34).
 
 What the coach sees, and how it's lifted:
