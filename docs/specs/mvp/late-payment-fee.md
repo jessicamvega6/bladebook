@@ -1,7 +1,7 @@
 # Spec: Late-payment fee (MVP)
 
 **Status:** Draft — 2026-12-14
-**Sources:** `FeatureDecriptions/Late-Payment Fee.md` (decisions 1–43, all owner, 2026-12-14),
+**Sources:** `FeatureDecriptions/Late-Payment Fee.md` (decisions 1–46, all owner, 2026-12-14 and 2026-12-23),
 `FeatureDecriptions/Prevent Booking.md` (decisions 22–24), `FeatureDecriptions/Coach Payment Section on
 Dashboard.md` (Waive, R7), `FeatureDecriptions/Family Pay Buttons.md` (what's owed; reported as paid),
 `FeatureDecriptions/Email templates Needed:` ("Payment reminder"), ADR-MASTER §3 Events, `docs/architecture.md`
@@ -189,6 +189,22 @@ payment-reminder email. BladeBook still never moves money.
 - **Then** Mia's lesson is still owed as $50.00
 *(source: Late-Payment Fee.md d2)*
 
+**2.16 Lessons that ended before the fee was switched on never get it**
+- **Given** Mia's lesson of Monday 2026-12-14 is checked in and unpaid, and Dana first switches her late-payment
+  fee on, at $10.00 and 7 days, on Wednesday 2026-12-16 at 09:00
+- **When** the 02:00 CT run on Tuesday 2026-12-22 happens
+- **Then** Mia's Monday lesson is still owed as $50.00
+- **And** her lesson of Wednesday 2026-12-16, 16:00–16:30, if still unpaid, is owed as $60.00 after the run on
+  Thursday 2026-12-24
+*(source: Late-Payment Fee.md d44)*
+
+**2.17 A lesson priced at $0 gets the fee too**
+- **Given** Mia was checked in to a lesson priced at $0.00 that ended when her lesson did, and Dana has neither
+  marked it paid nor waived it
+- **When** the 02:00 CT run on Tuesday 2026-12-22 happens
+- **Then** the lesson is owed as $10.00, and Dana can waive the fee
+*(source: Late-Payment Fee.md d45)*
+
 ## 3. Paying and waiving
 
 **3.1 Payments shows the lesson and its fee as one amount, split out**
@@ -301,6 +317,12 @@ payment-reminder email. BladeBook still never moves money.
 - **Then** the Rossi family's payment-reminder email reads: *"If this is still unpaid on Mon, Dec 21, a $10
   late-payment fee will be added."*
 *(source: Late-Payment Fee.md d24)*
+
+**5.6 A reminder for attendance recorded late shows the fee, not a warning**
+- **Given** Dana marks Mia checked in on Wednesday 2026-12-23 at 09:00, so the fee is added at once (2.6)
+- **When** the Rossi family's payment-reminder email is sent
+- **Then** it shows *"$60.00 ($50.00 + $10.00 late-payment fee)"* and no dated warning
+*(source: Late-Payment Fee.md d46)*
 
 **5.5 With both off, no warning is shown**
 - **Given** Dana's late-payment fee and booking block are both off
