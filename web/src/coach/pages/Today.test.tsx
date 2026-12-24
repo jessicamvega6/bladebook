@@ -129,7 +129,7 @@ test('new families waiting for approval are listed with a way to review them', a
   expect(screen.getByRole('link', { name: 'Review sign-ups' })).toHaveAttribute('href', '#/students/pending');
 });
 
-test('go to: a link to every page, and Email templates shown as Phase 2', async () => {
+test('go to: a link to every page, and no Email templates card', async () => {
   show(DAY);
   const card = (await screen.findByRole('heading', { name: 'Go to' })).closest('section')!;
   const links = within(card).getAllByRole('link').map((link) => `${link.textContent} ${link.getAttribute('href')}`);
@@ -137,8 +137,7 @@ test('go to: a link to every page, and Email templates shown as Phase 2', async 
     'Edit weekly schedule #/schedule/weekly', 'Time off or special schedule #/schedule', 'Month #/calendar/month/2026-10-14',
     'Week #/calendar', 'Students #/students', 'Payments #/payments', 'Financial summary #/finances', 'Profile #/profile',
   ]);
-  expect(within(card).getByText('Email templates').closest('.quick__item')).toHaveAttribute('aria-disabled', 'true');
-  expect(within(card).getByText('Phase 2')).toBeInTheDocument();
+  expect(within(card).queryByText('Email templates')).not.toBeInTheDocument();
 });
 
 test('lessons that fail to load say so, and the rest of the page still works', async () => {

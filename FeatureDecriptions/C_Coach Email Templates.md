@@ -4,7 +4,7 @@ Coach Email Templates (Phase 2)
 Phase 2. Not in the first release. This page is the list and the preview.
 The on/off switches are already in the first release, and they live elsewhere: the coach's own emails under
 Profile, "Emails you get" (C_Coach Profile.md), and a family's emails on the family's Profile (ClientProfileView).
-Reached from the Today dashboard ("Email templates", tagged Phase 2). Sits under Profile in the navigation.
+Sits under Profile in the navigation. Today has no "Email templates" card until this page is built.
 The list of emails BladeBook needs is in "Email templates Needed:".
 
 The coach sees what each automatic email says, and whether it is switched on.

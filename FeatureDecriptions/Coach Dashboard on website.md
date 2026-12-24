@@ -29,7 +29,7 @@ When families are waiting, a "New families to approve" card lists them with a "R
     confirmed.
   - **Times read "1:00 PM"** here and on every coach and family page, not *6:00* with no AM or PM.
 
-Has a button that routes to: Edit weekly schedule, Time off or special schedule, Month view of lessons, week view of lessons, Student List, Payments, coach profile, Email template list (phase 2). Pending students are reached from "Review sign-ups" and the Students page.
+Has a button that routes to: Edit weekly schedule, Time off or special schedule, Month view of lessons, week view of lessons, Student List, Payments, coach profile. The Email template list (Phase 2) has no button on Today until it is built. Pending students are reached from "Review sign-ups" and the Students page.
 *Design:* the main navigation is Today · Calendar · Schedule · Students · Lessons · Payments · Profile. Students shows a count when families are waiting.
 
 
