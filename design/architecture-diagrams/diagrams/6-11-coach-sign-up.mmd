@@ -19,7 +19,7 @@ sequenceDiagram
         API-->>C: coach website
     else missing - a new signup, or one that failed after step 1
         C->>API: profile - name, phone, coachTimezone and currency (required, d6),<br/>payment details and switches, and the business-email choice
-        Note over C,API: blocking on needs bookingBlockAcknowledged: true, or 400 (not built yet)
+        Note over C,API: blocking on needs bookingBlockAcknowledged: true, or 400
         API->>DB: PutItem COACH#35;<coachId> / PROFILE - coachCode, requiredNoticeHours 24,<br/>businessEmail defaults to loginEmail, bookingBlockAcknowledgedAt = server time if blocking is on
         Note over API,DB: idempotent by construction - a retry<br/>cannot create a second coach
         alt "Use my login email"

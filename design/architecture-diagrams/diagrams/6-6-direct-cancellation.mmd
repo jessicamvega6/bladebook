@@ -35,11 +35,15 @@ sequenceDiagram
             N->>DB: stamp notificationStatus on that client's lines
         end
     else cancelledBy = CLIENT, inside requiredNoticeHours
-        N->>SES: email the coach
-        opt coach ticked smsCancellationAlerts (MVP)
-            N->>SNS: one text to the coach pointing to the email (not built yet)
+        alt the coach has the late-cancellation email switched on
+            N->>SES: email the coach
+            N->>DB: stamp notificationStatus SENT
+        else lateCancellationEmailOff
+            N->>DB: stamp notificationStatus SWITCHED_OFF - nothing is sent,<br/>now or after the switch goes back on
         end
-        N->>DB: stamp notificationStatus
+        opt coach ticked smsCancellationAlerts (MVP)
+            N->>SNS: one text to the coach pointing to the email,<br/>or to Payments when the email is off (not built yet)
+        end
     else cancelledBy = CLIENT, with enough notice
         Note over N: the coach is not told. A shared lesson's staying family gets<br/>"now private - keep or cancel", once for the batch (§6.9)
     end

@@ -3,7 +3,7 @@
 > A scheduling, student-management, and payment-reminder platform for hockey / figure-skating coaches.
 
 **Status:** Design and implementation under way (the `backend/` and `web/` code exist and deploy)
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-24
 
 > This document describes the design as it currently stands. Architecture decisions live in
 > [ADR-MASTER.md](adr/ADR-MASTER.md), business-logic decisions in the feature files in
@@ -312,6 +312,9 @@ erDiagram
         bool   acceptsCash "default false; adds Cash to how-paid"
         string themeId "Phase 2; Harbor for MVP"
         date   morningEmailSentOn "morning email idempotency guard"
+        bool   morningEmailOff "the coach switched the morning email off; absent means on"
+        bool   unpaidEmailOff "the coach switched the weekly unpaid email off; absent means on"
+        bool   lateCancellationEmailOff "the coach switched the late-cancellation email off; absent means on"
     }
     SCHEDULE_DEFAULT {
         string scheduleName "optional label"
@@ -363,6 +366,8 @@ erDiagram
         string clientPhone
         enum   clientRelationship "SELF|GUARDIAN"
         bool   smsOptIn "Phase 2"
+        bool   dayOfEmailOff "the family switched the day-of reminder off, for every coach; absent means on"
+        bool   bookingConfirmationEmailOff "the family switched booking confirmations off; absent means on"
     }
     SKATER {
         string studentId "one ID across every coach"
@@ -915,7 +920,12 @@ sequenceDiagram
         API->>DB: put the BOOKED#35; marker listing the request's seats, after the dates and header
         DB->>Bus: (stream) LessonBooked — one per booking request (the marker)
         Bus->>Cf: route
-        Cf->>SES: confirmation email
+        Cf->>DB: GetItem the family's profile - bookingConfirmationEmailOff
+        alt the family has confirmations switched on
+            Cf->>SES: confirmation email
+        else switched off
+            Cf->>DB: mark the seats' confirmationSent guard done - nothing is sent,<br/>now or after the switch goes back on
+        end
     end
 ```
 
@@ -1000,12 +1010,14 @@ sequenceDiagram
     Sch->>R: cron trigger, carrying its target date
     R->>DB: Query GSI2PK = DATE#35;<target date> — BOOKED, CHECKED_IN and NO_SHOW seats
     loop each family, per coach
+        R->>DB: GetItem the family's profile
+        R->>R: skip if dayOfEmailOff - no guard is claimed
         R->>DB: claim remindedOn = target date on every seat in it<br/>(seats already claimed are left out)
         R->>N: one email listing that family's lessons with that coach,<br/>Reply-To the coach (SMS is Phase 2)
     end
     loop each coach with seats that day
         R->>DB: GetItem the coach's profile
-        R->>R: skip if morningEmailSentOn == target date
+        R->>R: skip if morningEmailOff, or if morningEmailSentOn == target date
         R->>N: morning email to the coach's login email -<br/>the rinkside link first, then the day's lessons
         R->>DB: set morningEmailSentOn = target date on the coach's profile
     end
@@ -1464,11 +1476,15 @@ sequenceDiagram
             N->>DB: stamp notificationStatus on that client's lines
         end
     else cancelledBy = CLIENT, inside requiredNoticeHours
-        N->>SES: email the coach
-        opt coach ticked smsCancellationAlerts (MVP)
-            N->>SNS: one text to the coach pointing to the email (not built yet)
+        alt the coach has the late-cancellation email switched on
+            N->>SES: email the coach
+            N->>DB: stamp notificationStatus SENT
+        else lateCancellationEmailOff
+            N->>DB: stamp notificationStatus SWITCHED_OFF - nothing is sent,<br/>now or after the switch goes back on
         end
-        N->>DB: stamp notificationStatus
+        opt coach ticked smsCancellationAlerts (MVP)
+            N->>SNS: one text to the coach pointing to the email,<br/>or to Payments when the email is off (not built yet)
+        end
     else cancelledBy = CLIENT, with enough notice
         Note over N: the coach is not told. A shared lesson's staying family gets<br/>"now private - keep or cancel", once for the batch (§6.9)
     end
@@ -2063,12 +2079,13 @@ sequenceDiagram
     Sch->>U: weekly trigger, carrying that Monday's date
     U->>DB: Scan GSI3 - seats still UNPAID, lesson date more than 7 days ago,<br/>any attendance (no-shows and not recorded included)
     U->>U: skip seats whose settleReminderSentOn is already this Monday
-    U->>DB: read each listed seat's lesson time - priceMinor, shareCount, joinOrder<br/>(the share it owes) and each coach's loginEmail
-    loop each coach with listed seats
+    U->>DB: read each listed seat's lesson time - priceMinor, shareCount, joinOrder<br/>(the share it owes) and each coach's loginEmail and unpaidEmailOff
+    loop each coach with listed seats, unless unpaidEmailOff
         U->>SES: one email to the coach's login email - date, time, skater,<br/>amount (any late-payment fee shown separately), no-show or attendance-not-recorded labels
         U->>DB: UpdateItem each listed seat - settleReminderSentOn = this Monday
     end
     Note over U,DB: a seat leaves GSI3 when it is marked paid or waived -<br/>until then it is listed again every Monday
+    Note over U,DB: a coach with unpaidEmailOff gets no email and their seats aren't stamped -<br/>they are listed the first Monday after it is switched back on
     Note over U,SES: one aggregate access-log line per run -<br/>repeated failure goes to its dead-letter queue
 ```
 

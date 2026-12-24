@@ -13,6 +13,8 @@ erDiagram
         string clientPhone
         enum   clientRelationship "SELF|GUARDIAN"
         bool   smsOptIn "Phase 2"
+        bool   dayOfEmailOff "the family switched the day-of reminder off, for every coach; absent means on"
+        bool   bookingConfirmationEmailOff "the family switched booking confirmations off; absent means on"
     }
     SKATER {
         string studentId "one ID across every coach"
@@ -42,6 +44,7 @@ erDiagram
         enum   skatingOrg "copied from SKATER"
         string registrationNumber "copied from SKATER"
         datetime bookingBlockedAt "family blocked for an overdue balance"
+        int    bookingBlockedDays "days the block started with; used once blocking is switched off"
         enum   bookingBlockAnswer "KEEP|CANCEL, the coach's answer; kept when lifted"
         datetime bookingBlockEmailedAt "coach emailed about this block"
         string bookingBlockLiftedBy "sort key of the line whose marking lifted it"
