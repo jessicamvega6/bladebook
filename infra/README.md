@@ -328,7 +328,8 @@ Change any of these in `lib/` and its test together.
   visitor's address from `x-bladebook-viewer-ip`; Cognito's by the connecting address; the IP reputation
   list sees Cognito only. `origin-header` refuses any API request without CloudFront's secret, first. The
   `/health` limit is 100 per 5 minutes per address. Dev's is off: `-c waf=block` switches it on for one
-  deploy, to rehearse (ADR-MASTER §17); production's can't be switched off.
+  deploy, to rehearse (ADR-MASTER §17); production's can't be switched off. Cognito's side has no country rule; the
+  websites and the API refuse visitors outside the US at CloudFront (I1).
 - **The alarms (`lib/alarms.ts`):** one paging topic, `<prefix>-pages`. Its phone (`-c pagePhone=…`) and,
   until US texts work, its email (`-c pageEmail=…`) are deploy-time settings (I26). On in production; in dev
   `-c alarms=on` switches them on for one deploy, to prove they fire. They page on:
@@ -406,13 +407,9 @@ Change any of these in `lib/` and its test together.
 
 ## Still open
 
-- **The `/health` rate limit** (ADR-MASTER §21). The WAF has the other six rules.
-- **The API behind CloudFront** (I1, 2026-11-17): 17b adds the CloudFront Function that
-  passes the visitor's address in a BladeBook header, the API's rate rules counting by it, the
-  secret origin header that locks the API to CloudFront, and the US-only rule on both
-  distributions: a CloudFront Function answering visitors outside the US with a plain-language
-  page (JSON on `/api/*`), not the built-in geographic restriction, whose 403 page would replace
-  the API's own 403s. No country rule on Cognito's firewall for now.
+- **A run with dev's firewall on.** The firewall is built, but dev has only ever run with it off. Before launch:
+  deploy with `-c waf=block`, go through the websites and run the ZAP firewall pass ("The ZAP scan" above), then deploy
+  again with `-c waf=off` (`docs/Open-Pending.md` §9).
 - **CloudTrail data events.** Dev's trail writes to production's data-loading stack,
   so it is built with production.
 - **The archive's expiry** (legal review; at least 210 days) and **the reports bucket's lifecycle**.
