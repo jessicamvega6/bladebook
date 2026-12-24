@@ -132,10 +132,11 @@ public class CoreConfig {
         return new FinancialService(payments, coaches, new FinancialRepository(clients, table), clock);
     }
 
-    /** {@code sched-late-payment}: the nightly run that adds the late-payment fee and starts booking blocks. */
+    /** {@code sched-late-payment}: the nightly run that adds the late-payment fee, starts booking blocks and emails the coach about them. */
     @Bean
-    LatePaymentJob latePaymentJob(com.bladebook.core.data.NotifyRepository repo, BookingBlockRepository blocks) {
-        return new LatePaymentJob(repo, blocks);
+    LatePaymentJob latePaymentJob(com.bladebook.core.data.NotifyRepository repo, BookingBlockRepository blocks,
+                                  com.bladebook.core.service.NotificationService notifications, com.bladebook.core.service.Mailer mailer) {
+        return new LatePaymentJob(repo, blocks, notifications, mailer);
     }
 
     @Bean

@@ -1,0 +1,26 @@
+{
+  "coachFirst": "Dana",
+  "rinksideUrl": "https://app.bladebook.org/rinkside/",
+  "calendarUrl": "https://app.bladebook.org/#/calendar",
+  "lessonsUrl": "https://app.bladebook.org/#/lessons",
+  "paymentsUrl": "https://app.bladebook.org/#/payments",
+  "skaterNames": "Mia C. and Noah C.",
+  "severalSkaters": true,
+  "days": "7 days",
+  "sharedCount": "",
+  "sharedPlural": false,
+  "lessons": [
+    {
+      "date": "Fri, Oct 16",
+      "time": "7:00 AM",
+      "skater": "Noah C.",
+      "frequency": "weekly until Oct 23"
+    },
+    {
+      "date": "Mon, Oct 19",
+      "time": "6:00 AM",
+      "skater": "Mia C.",
+      "frequency": "weekly until Oct 26"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "coachName": "Dana Whitfield",
+  "coachFirst": "Dana",
+  "coachInitials": "DW",
+  "coachBusinessEmail": "dana@whitfieldskating.com",
+  "myBookingsUrl": "https://family.bladebook.org/#/bookings",
+  "bookUrl": "https://family.bladebook.org/#/book",
+  "homeUrl": "https://family.bladebook.org/#/home",
+  "familyFirst": "Grace",
+  "noticeHours": "24",
+  "paymentsUrl": "https://family.bladebook.org/#/payments",
+  "lessons": [
+    {
+      "date": "Fri, Oct 16",
+      "time": "7:00 AM",
+      "skater": "Noah C."
+    },
+    {
+      "date": "Mon, Oct 19",
+      "time": "6:00 AM",
+      "skater": "Mia C."
+    },
+    {
+      "date": "Fri, Oct 23",
+      "time": "7:00 AM",
+      "skater": "Noah C."
+    },
+    {
+      "date": "Mon, Oct 26",
+      "time": "6:00 AM",
+      "skater": "Mia C."
+    }
+  ]
+}

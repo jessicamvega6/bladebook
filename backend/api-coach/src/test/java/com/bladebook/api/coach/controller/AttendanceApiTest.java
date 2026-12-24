@@ -178,8 +178,11 @@ class AttendanceApiTest {
         blocks.start(blocks.family(family.clientId()).orElseThrow(), Instant.now(), 1, null);
 
         JsonNode asked = call("GET", "/api/coach/booking-blocks", token, null).body().get("families").get(0);
-        assertThat(asked.get("familyName").asString()).isEqualTo("Sarah Park");
-        assertThat(asked.get("upcomingLessons").asInt()).isEqualTo(1);
+        assertThat(asked.get("skaters")).anySatisfy(skater -> {
+            assertThat(skater.get("name").asString()).isEqualTo("Ava P.");
+            assertThat(skater.get("lessons").asInt()).isEqualTo(1);
+        });
+        assertThat(asked.toString()).doesNotContain("Sarah Park");
         assertThat(asked.toString()).doesNotContain(family.clientId());
         Res cancelled = call("POST", "/api/coach/booking-blocks/cancel", token, "{\"studentId\":\"" + ava + "\"}");
         assertThat(cancelled.status()).isEqualTo(200);

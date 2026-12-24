@@ -88,3 +88,14 @@
 .bb .dialog .summary__note + .summary__note { margin-top: 6px; }
 
 .bb .bk-share__retry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 8px; }
+/* Booking paused for an unpaid balance, in place of the calendar. */
+.bb .bk-paused { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 16px; padding: 56px 16px; }
+.bb .bk-paused .h2 { max-width: 26ch; text-wrap: balance; }
+.bb .bk-topay { margin-top: 12px; }
+/* The coach's rules card. */
+.bb .bk-months__note { margin: 12px 0 0; }
+.bb .bk-rule { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.bb .bk-rule:first-child { border-top: 0; padding-top: 0; }
+.bb .bk-rule:last-child { padding-bottom: 0; }
+.bb .bk-rule__icon { flex: none; color: var(--primary); margin-top: 1px; }
+.bb .bk-rule p { margin: 2px 0 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }

@@ -30,8 +30,20 @@
   family sees one message, whether or not they've reported paying (decision 21); the coach's side names the skaters with
   their number of lessons, not the family (decision 42); the coach's email has one line per weekly series (decision 51).
   The message is built; the rest is the second part ([plan](../implementation-plan.md), row 39).
-- **Left for the second part:** the booking page's pause, the Payments banner and *Cancel*'s confirm,
-  the lift and *Undo* messages, and the two emails (root `README.md`, G-52). **Don't let coaches use *Cancel* before the
-  family's email is built**: until then the family isn't told.
+- **Built (the second part), 2026-12-24,** on `feature/batch-39-screens-and-emails`:
+  - **Emails:** `coach-booking-paused`, from the 2am run, once per block; `lessons-cancelled-unpaid`, from the change
+    notifier, once per *Cancel*. Both templates are live, and the run's role may send its one template.
+  - **Names:** `api-coach` returns each skater's display name with their number of upcoming lessons, never the parent's.
+  - **Screens:** the booking page's pause, the refusal on the results page and on an invitation, the share step's general
+    message, and the coach's Payments banners, *Cancel*'s confirm, and the notes after lifting and *Undo*.
+  - **The coach's rules card** (`FeatureDecriptions/Bookings:`; added by the owner): cancelling and paying share one card on
+    both booking pages. The time zone is under the months; the booking-window and more-than-one-coach tips are gone.
+- **Decided while building the second part:**
+  - Only skaters the coach has approved are named: a waiting one can't book either way.
+  - How often a series repeats, in the coach's email, comes from the dates left, as a family can make it less frequent.
+  - If SES refuses the coach's email, it isn't tried again; the Payments banner still asks. Any other failure is retried.
+  - A *Cancel* that stops part-way still emails the family about the lessons it cancelled.
+- **Checked by:** the full core, API, consumer, website and infra test suites. The screens haven't been looked at in a
+  browser, and nothing has run on dev.
 - **To try on dev:** gate rows 13e–13f and 18a–18e; a 2am run that starts a block and one that clears it; a blocked
-  skater's booking sent straight to the API.
+  skater's booking sent straight to the API; both emails, received and read.

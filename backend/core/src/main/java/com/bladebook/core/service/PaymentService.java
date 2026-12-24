@@ -80,7 +80,7 @@ public final class PaymentService {
      * otherwise it was lifted. {@code lessonsCancelled}: the coach had cancelled their lessons, which neither brings back
      * (Prevent Booking.md, decisions 41 and 42).
      */
-    public record BlockChange(boolean paused, String familyName, boolean lessonsCancelled) {
+    public record BlockChange(boolean paused, List<String> skaters, boolean lessonsCancelled) {
     }
 
     /**
@@ -408,7 +408,7 @@ public final class PaymentService {
     }
 
     private static BlockChange change(boolean paused, BookingBlockRepository.Family family) {
-        return new BlockChange(paused, family.familyName(), family.answer() == BookingBlockAnswer.CANCEL);
+        return new BlockChange(paused, family.skaterNames(), family.answer() == BookingBlockAnswer.CANCEL);
     }
 
     private OwedLine owedAsSeen(AccessContext ctx, String key, Seen seen) {

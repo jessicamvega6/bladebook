@@ -201,7 +201,7 @@ flowchart LR
         L_Drift["λ Nightly drift check<br/>reads table · hands a stuck batch to Schedule change<br/>(metrics as log lines, alarms page)"]
         L_Roller["λ Lesson-time roller (nightly)<br/>and its year close (January 1–7)<br/>table read/write · completion metric"]
         L_Sweep["λ Deadline sweep (hourly)<br/>table read/write · DeadlineSweepCompleted<br/>(its expired email goes through consumer-invite)"]
-        L_Late["λ Late-payment run (daily 2am)<br/>table read/write · adds the fee, starts and lifts blocks<br/>(not built yet: the booking-paused email to coaches)"]
+        L_Late["λ Late-payment run (daily 2am)<br/>table read/write · adds the fee, starts and lifts blocks<br/>booking-paused email to coaches"]
     end
 
     subgraph OnStream["Run on an expired item"]
@@ -2072,7 +2072,7 @@ sequenceDiagram
 
 Every night at 2am Central Time one job adds the coach's late-payment fee to
 each line past its days, blocks booking for each family with a line past the block days, emails the coach the
-keep-or-cancel question once per block, and lifts any block whose overdue balance has reached $0. The email is not built yet. Each step is
+keep-or-cancel question once per block, and lifts any block whose overdue balance has reached $0. Each step is
 safe to run twice, so a failed line waits for the next night and the job has no dead-letter queue.
 
 ```mermaid
@@ -2083,7 +2083,6 @@ sequenceDiagram
     participant SES as SES
     participant Bus as EventBridge
     participant Lk as Student link sync λ
-    Note over Sch,Lk: Built, except the booking-paused email
     Sch->>L: daily trigger
     L->>DB: Scan GSI3 - every coach's UNPAID lines (seats, and owed CANCELLED#35; lines)
     L->>DB: Scan keys only - every coach, as one with nothing owed may have a block to clear
@@ -2095,12 +2094,13 @@ sequenceDiagram
     loop each family with a line past bookingBlockDays (block on), not yet blocked
         L->>DB: UpdateItem every skater's STUDENT#35; with that coach - set bookingBlockedAt<br/>and bookingBlockedDays, remove bookingBlockAnswer, bookingBlockEmailedAt, bookingBlockLiftedBy (a new block asks again)
     end
-    loop each blocked family without bookingBlockEmailedAt (new, or set by late attendance, §6.3)
-        L->>SES: the booking-paused email to the coach - businessEmail, else loginEmail
-        L->>DB: set bookingBlockEmailedAt
-    end
     loop backstop - each blocked family whose overdue balance is now $0
         L->>DB: remove bookingBlockedAt - keep bookingBlockAnswer,<br/>no bookingBlockLiftedBy, so no Undo brings it back, and no note (d44)
+    end
+    loop each blocked family with upcoming lessons, no answer and no bookingBlockEmailedAt (new, or set by late attendance, §6.3)
+        L->>DB: claim bookingBlockEmailedAt - if still blocked and unanswered
+        L->>SES: the booking-paused email to the coach - businessEmail, else loginEmail
+        L->>DB: bookingBlockEmailedAt = when it was sent
     end
     DB->>Bus: (stream) StudentChanged - bookingBlockedAt set or removed
     Bus->>Lk: route
@@ -2122,7 +2122,6 @@ sequenceDiagram
     participant Bus as EventBridge
     participant N as Change notifier λ
     participant SES as SES
-    Note over C,SES: The API is built - the banner, the messages on the page and the email are not built yet
     Note over C,API: a blocked family with no bookingBlockAnswer shows the banner -<br/>Keep lessons or Cancel lessons (Prevent Booking.md d42)
     alt Keep lessons
         C->>API: keep

@@ -40,3 +40,7 @@ export function reminderWarning(coach: string, terms: LateTerms, lessonDate: str
   }
   return `${start} booking with ${coach} will pause until it’s paid.`;
 }
+
+/** What a family whose booking is paused is told, the same as the server's refusal (Prevent Booking.md, decision 21). */
+export const pausedMessage = (coachFirstName: string) =>
+  `Booking with ${coachFirstName} is paused until your balance is paid. Already paid? You can book again once ${coachFirstName} confirms it.`;

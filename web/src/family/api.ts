@@ -107,6 +107,8 @@ export interface BookingPage {
   skaterLessons?: FamilyLesson[];
   /** What the coach charges and pauses for a lesson paid late (Batch 38). */
   late?: LateTerms;
+  /** The family can't book with this coach until its balance is paid. */
+  bookingPaused?: boolean;
 }
 
 export type Outcome = 'BOOKED' | 'ALREADY_BOOKED' | 'UNAVAILABLE';
@@ -190,9 +192,12 @@ export function familyApi(token: TokenSource) {
       apiFetch<CancelResult>('/api/client/bookings/cancel', {
         method: 'POST', body: { coachId: l.coachId, studentId: l.studentId, date: l.date, startTime: l.startTime }, token, idempotent: true,
       }),
-    /** A share code's display name, and whether the coach has accepted that skater. 404: no such code. */
+    /**
+     * A share code's display name, and whether the coach has accepted that skater. {@code bookable} false: the coach has to
+     * sort something out with that skater's family, and no more is said. 404: no such code.
+     */
     shareCheck: (shareCode: string, coachId: string) =>
-      apiFetch<{ displayName: string; onCoachRoster: boolean }>('/api/client/share-check', { method: 'POST', body: { shareCode, coachId }, token }),
+      apiFetch<{ displayName: string; onCoachRoster: boolean; bookable?: boolean }>('/api/client/share-check', { method: 'POST', body: { shareCode, coachId }, token }),
     payments: (older: boolean) => apiFetch<PayCoach[]>(`/api/client/payments${older ? '?older=true' : ''}`, { token }),
     /** All or none; refused if the total isn't what the page showed. The answer's {@code totalMinor}: what the payment app opens with. */
     reportPaid: (coachId: string, lessons: PayLesson[], via: PaidVia, totalMinor: number) =>

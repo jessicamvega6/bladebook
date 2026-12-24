@@ -2,6 +2,7 @@ package com.bladebook.core.data;
 
 import com.bladebook.core.domain.BookingBlockAnswer;
 import com.bladebook.core.domain.CancellationLine;
+import com.bladebook.core.domain.DisplayName;
 import com.bladebook.core.domain.LatePaymentSettings;
 import com.bladebook.core.domain.Seat;
 import com.bladebook.core.domain.StudentStatus;
@@ -17,8 +18,10 @@ import software.amazon.awssdk.services.dynamodb.model.TransactionCanceledExcepti
 import software.amazon.awssdk.services.dynamodb.model.Update;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -41,12 +44,13 @@ public final class BookingBlockRepository {
     /** The key of the line whose marking lifted the block, so only its Undo brings the block back. */
     static final String LIFTED_BY = "bookingBlockLiftedBy";
 
-    /** One skater's record, as far as the block goes. */
-    public record Member(String studentId, Instant blockedAt, Integer days, BookingBlockAnswer answer, String liftedBy) {
+    /** One skater's record, as far as the block goes. {@code emailed}: the coach's email's guard, sent or still claimed. */
+    public record Member(String studentId, String displayName, boolean active, Instant blockedAt, Integer days, BookingBlockAnswer answer,
+                         String emailed, String liftedBy) {
     }
 
     /** A family's skaters with one coach. */
-    public record Family(String clientId, String familyName, List<Member> members) {
+    public record Family(String clientId, List<Member> members) {
 
         public Family {
             members = List.copyOf(members);
@@ -71,6 +75,34 @@ public final class BookingBlockRepository {
 
         public String liftedBy() {
             return first(Member::liftedBy);
+        }
+
+        /** The skaters the coach has approved, by name: who the coach is told about. */
+        public List<Member> skaters() {
+            return members.stream().filter(Member::active)
+                    .sorted(Comparator.comparing(Member::displayName).thenComparing(Member::studentId)).toList();
+        }
+
+        public List<String> skaterNames() {
+            return skaters().stream().map(Member::displayName).toList();
+        }
+
+        /** Whether the coach's keep-or-cancel email about this block has gone. */
+        public boolean emailed() {
+            return members.stream().anyMatch(member -> member.emailed() != null && !member.emailed().startsWith(NotifyRepository.PENDING));
+        }
+
+        /**
+         * The guard for that email, on one skater's record: the one already claimed, if a run stopped mid-send, so a skater
+         * approved since doesn't move it. It can be claimed only while this block is in force and unanswered.
+         */
+        public NotifyRepository.Guard emailGuard(String coachId, Instant now) {
+            Member on = members.stream().filter(member -> member.blockedAt() != null)
+                    .min(Comparator.comparing((Member member) -> member.emailed() == null).thenComparing(Member::studentId)).orElseThrow();
+            return new NotifyRepository.Guard("COACH#" + coachId, FamilyItems.STUDENT + on.studentId(), List.of(EMAILED_AT), "",
+                    FamilyItems.dynamoString(now.toString()), NotifyRepository.PENDING + "@" + NotifyRepository.sortable(now),
+                    BLOCKED_AT + " = :blockedAt AND attribute_not_exists(" + ANSWER + ")",
+                    Map.of(":blockedAt", FamilyItems.dynamoString(on.blockedAt().toString())));
         }
 
         /** The days a line must be past to keep this block: the coach's now, or with blocking switched off, the block's own. */
@@ -125,19 +157,25 @@ public final class BookingBlockRepository {
 
         /** Every family with a skater on this coach's list, by {@code clientId}. */
         public Map<String, Family> families() {
-            Map<String, String> names = new HashMap<>();
             Map<String, List<Member>> members = new LinkedHashMap<>();
             for (Map<String, AttributeValue> item : query(QueryRequest.builder().consistentRead(true)
                     .keyConditionExpression("PK = :pk AND begins_with(SK, :sk)")
                     .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString("COACH#" + coachId),
                             ":sk", FamilyItems.dynamoString(FamilyItems.STUDENT))))) {
                 String clientId = FamilyItems.readString(item, "clientId");
-                names.putIfAbsent(clientId, FamilyItems.readString(item, "clientName"));
                 members.computeIfAbsent(clientId, ignored -> new ArrayList<>()).add(member(item));
             }
             Map<String, Family> out = new LinkedHashMap<>();
-            members.forEach((clientId, own) -> out.put(clientId, new Family(clientId, names.get(clientId), own)));
+            members.forEach((clientId, own) -> out.put(clientId, new Family(clientId, own)));
             return out;
+        }
+
+        /** Every seat from {@code from} to {@code to}, soonest first. */
+        public List<Seat> seats(LocalDate from, LocalDate to) {
+            return query(QueryRequest.builder().keyConditionExpression("PK = :pk AND SK BETWEEN :from AND :to")
+                    .expressionAttributeValues(Map.of(":pk", FamilyItems.dynamoString("COACH#" + coachId),
+                            ":from", FamilyItems.dynamoString(SeatItems.SEAT + from), ":to", FamilyItems.dynamoString(SeatItems.SEAT + to + "#~"))))
+                    .stream().map(SeatItems::seat).toList();
         }
 
         public Optional<Family> family(String clientId) {
@@ -306,9 +344,11 @@ public final class BookingBlockRepository {
     private static Member member(Map<String, AttributeValue> item) {
         String blockedAt = FamilyItems.readString(item, BLOCKED_AT);
         String answer = FamilyItems.readString(item, ANSWER);
-        return new Member(FamilyItems.readString(item, "studentId"), blockedAt == null ? null : Instant.parse(blockedAt),
+        return new Member(FamilyItems.readString(item, "studentId"), DisplayName.of(FamilyItems.readString(item, "studentName")),
+                StudentStatus.ACTIVE.name().equals(FamilyItems.readString(item, "studentStatus")), blockedAt == null ? null : Instant.parse(blockedAt),
                 item.containsKey(DAYS) ? Integer.valueOf(item.get(DAYS).n()) : null,
-                answer == null ? null : BookingBlockAnswer.valueOf(answer), FamilyItems.readString(item, LIFTED_BY));
+                answer == null ? null : BookingBlockAnswer.valueOf(answer), FamilyItems.readString(item, EMAILED_AT),
+                FamilyItems.readString(item, LIFTED_BY));
     }
 
     /** An attended lesson, a no-show or a late cancellation, unpaid (decision 7). */

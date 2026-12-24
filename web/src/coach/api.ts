@@ -317,7 +317,16 @@ export interface PaymentRowDto {
   report?: PaymentReport | null;
   /** The late-payment fee once added (Batch 38): in {@code amountMinor} unless it was waived alone. */
   lateFee?: { minor: number; waived: boolean } | null;
+  /** Only on a write's answer, when it lifted the family's booking pause, or Undo brought it back ({@code paused}). */
+  bookingPause?: { paused: boolean; skaters: string[]; lessonsCancelled: boolean } | null;
 }
+
+/**
+ * A family whose booking is paused, while the coach hasn't chosen to keep or cancel its upcoming lessons. {@code studentId}:
+ * sent back with the answer. {@code skaters}: all of them, with 0 for one who has no upcoming lessons. {@code sharedLessons}:
+ * how many of the lessons another family is booked in too.
+ */
+export interface PausedFamilyDto { studentId: string; skaters: Array<{ name: string; lessons: number }>; sharedLessons: number }
 
 /** The part of a lesson's amount that is its late-payment fee. */
 export const lateFeeIn = (row: PaymentRowDto) => (row.lateFee && !row.lateFee.waived ? row.lateFee.minor : 0);
@@ -350,6 +359,12 @@ export function paymentsApi(token: TokenSource) {
     /** Waives the late-payment fee alone: the lesson stays owed at its own price. Final. */
     waiveFee: (r: PaymentRowDto) => post('waive-fee', seat(r)),
     undo: (r: PaymentRowDto) => post('undo', seat(r)),
+    pausedFamilies: () => apiFetch<{ families: PausedFamilyDto[] }>('/api/coach/booking-blocks', { token }).then((answer) => answer.families),
+    keepLessons: (family: PausedFamilyDto) =>
+      apiFetch<void>('/api/coach/booking-blocks/keep', { method: 'POST', body: { studentId: family.studentId }, token }),
+    /** Final. Not retried by itself: the page asks again with what's left. */
+    cancelLessons: (family: PausedFamilyDto) =>
+      apiFetch<{ lessonsCancelled: number }>('/api/coach/booking-blocks/cancel', { method: 'POST', body: { studentId: family.studentId }, token }),
   };
 }
 

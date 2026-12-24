@@ -152,9 +152,9 @@ export const TEMPLATES = [
   },
   /* Batch 39 (FeatureDecriptions/Prevent Booking.md d29, d40, d42): the coach chose Cancel for a family whose booking is
      paused. Its own email: it names the reason, and its button goes to Payments. The reason stays out of the subject and
-     the preheader, so an inbox preview doesn't show it. Design only until Batch 39 sends it. */
+     the preheader, so an inbox preview doesn't show it. */
   {
-    name: 'lessons-cancelled-unpaid', group: 'families', title: 'Lessons cancelled for an unpaid balance (Batch 39)', designOnly: true,
+    name: 'lessons-cancelled-unpaid', group: 'families', title: 'Lessons cancelled for an unpaid balance',
     when: 'When the coach chooses Cancel lessons for a family whose booking is paused. One email per family, listing every cancelled lesson. Nothing is sent when booking is first paused (d19).', sender: 'λ Change notifier', always: true,
     ...FROM_FAMILY, to: 'grace.chen@example.com',
     subject: 'Your lessons with {{coachFirst}} have been cancelled',
@@ -511,26 +511,26 @@ export const TEMPLATES = [
     },
   },
   /* Batch 39 (Prevent Booking.md d9, d38, d42): sent once per new block by the 2 AM run. The choice is made on Payments,
-     never from the email. No amount. Design only until Batch 39 sends it. */
+     never from the email. No amount. */
   {
-    name: 'coach-booking-paused', group: 'coach', title: 'Booking paused: keep or cancel (Batch 39)', designOnly: true,
-    when: 'When a family’s booking is paused for an unpaid balance: at the 2 AM Central run, once per new pause. One line per weekly series (d50). Not sent when the family has no upcoming lessons (d48). If the coach never answers, the lessons stay booked.', sender: 'λ Late-payment run', always: true,
+    name: 'coach-booking-paused', group: 'coach', title: 'Booking paused: keep or cancel',
+    when: 'When a family’s booking is paused for an unpaid balance: at the 2 AM Central run, once per new pause. One line per weekly series (d51). Not sent when the family has no upcoming lessons (d48). If the coach never answers, the lessons stay booked.', sender: 'λ Late-payment run', always: true,
     ...FROM_COACH, to: 'dana@whitfieldskating.com (business email, else login email)',
-    subject: '{{familyName}} family: booking paused for an unpaid balance',
+    subject: '{{skaterNames}}: booking paused for an unpaid balance',
     preheader: 'Keep or cancel their upcoming lessons.',
     eyebrow: 'Booking paused',
-    headline: 'Keep or cancel the {{familyName}} family’s lessons?',
+    headline: 'Keep or cancel their upcoming lessons?',
     blocks: [
-      'The {{familyName}} family has a balance more than {{days}} overdue, so they can’t book new lessons with you until it’s paid.',
+      '{{skaterNames}} {{#if severalSkaters}}have{{else}}has{{/if}} a balance more than {{days}} overdue, so they can’t book new lessons with you until it’s paid.',
       'They still have these lessons booked:',
       { lessons: { each: 'lessons', primary: '{{date}}, {{time}} — {{skater}}{{#if frequency}} ({{frequency}}){{/if}}' } },
       { if: 'sharedCount', then: ['{{sharedCount}} of these lessons {{#if sharedPlural}}are{{else}}is{{/if}} shared with another skater. Cancelling changes {{#if sharedPlural}}those lessons{{else}}that lesson{{/if}} for the other family, and we’ll tell them about any change in its price.'] },
       'Do you want to keep these lessons or cancel them? If you don’t choose, they stay booked.',
       { button: { label: 'Choose on Payments', href: '{{paymentsUrl}}' } },
     ],
-    sample: { ...COACH_SELF, familyName: 'Chen', days: '7 days', sharedCount: '', sharedPlural: false, lessons: PAUSED_SERIES },
+    sample: { ...COACH_SELF, skaterNames: 'Mia C. and Noah C.', severalSkaters: true, days: '7 days', sharedCount: '', sharedPlural: false, lessons: PAUSED_SERIES },
     variants: [{ label: 'one lesson shared', slug: 'shared', when: 'As above, when one of the lessons is shared with another family’s skater (d42, d45).',
-      sample: { ...COACH_SELF, familyName: 'Chen', days: '7 days', sharedCount: '1', sharedPlural: false, lessons: PAUSED_SERIES } }],
+      sample: { ...COACH_SELF, skaterNames: 'Mia C. and Noah C.', severalSkaters: true, days: '7 days', sharedCount: '1', sharedPlural: false, lessons: PAUSED_SERIES } }],
   },
   /* No total since Batch 36 (owner, 2026-12-21): unpaid late cancellations count in the Unpaid figure on Payments and
      Today, and a total here leaving them out would disagree with it. Late cancellations aren't listed. feeSplit is set only on a lesson

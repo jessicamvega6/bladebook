@@ -20,6 +20,7 @@ import java.util.Locale;
 public final class EmailFormat {
 
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US);
+    private static final DateTimeFormatter SHORT_DATE = DateTimeFormatter.ofPattern("MMM d", Locale.US);
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.US);
 
     private EmailFormat() {
@@ -28,6 +29,11 @@ public final class EmailFormat {
     /** {@code Wed, Oct 21}. */
     public static String date(LocalDate date) {
         return DATE.format(date);
+    }
+
+    /** {@code Oct 21}. */
+    public static String shortDate(LocalDate date) {
+        return SHORT_DATE.format(date);
     }
 
     /** {@code 6:30 AM}. */
