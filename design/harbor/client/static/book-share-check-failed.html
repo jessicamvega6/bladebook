@@ -786,17 +786,17 @@ html, body { margin: 0; background: var(--bg); color: var(--text); }
 .bb .bk-calnote { font-size: 11px; color: var(--text-3); }
 .bb .bk-split { grid-template-columns: minmax(0, 1fr) minmax(0, 280px); }
 .bb .bk-scroll { overflow-x: auto; position: relative; }
-.bb .bk-calgrid { display: grid; grid-template-columns: 112px minmax(560px, 1fr); gap: 10px; align-items: start; }
-.bb .bk-weeks { display: flex; flex-direction: column; gap: 8px; }
-.bb .bk-weeks__h { font-size: 12px; font-weight: var(--w-bold); color: var(--text-3); text-transform: uppercase; letter-spacing: .06em; padding: 4px 0 8px 2px; }
-.bb .bk-week { height: 78px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 8px 10px; border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface-2); font: inherit; color: var(--text); text-align: left; cursor: pointer; }
-.bb .bk-week b { font-size: 13px; }
-.bb .bk-week span { font-size: 11.5px; color: var(--text-3); }
-.bb button.bk-week:hover { border-color: var(--primary); }
-.bb .bk-week--off { cursor: default; background: transparent; border-style: dashed; color: var(--text-3); }
+.bb .bk-scroll > * { min-width: 560px; }
+.bb .cal__cell .cal__meta { white-space: nowrap; }
 .bb .bk-months { display: flex; flex-direction: column; gap: 8px; }
 .bb .bk-month { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: var(--r-md); background: var(--surface); font: inherit; color: var(--text); cursor: pointer; text-align: left; }
 .bb .bk-month span { font-size: 12.5px; color: var(--text-3); }
+.bb .bk-months__note { margin: 12px 0 0; }
+.bb .bk-rule { display: flex; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); }
+.bb .bk-rule:first-child { border-top: 0; padding-top: 0; }
+.bb .bk-rule:last-child { padding-bottom: 0; }
+.bb .bk-rule__icon { flex: none; color: var(--primary); margin-top: 1px; }
+.bb .bk-rule p { margin: 2px 0 0; color: var(--text-2); font-size: 14px; line-height: 1.5; }
 .bb .bk-month.is-on { border-color: var(--primary); background: var(--primary-tint); box-shadow: 0 0 0 1px var(--primary); }
 .bb .bk-strip { overflow-x: auto; padding-top: 8px; }
 .bb .bk-strip .dchip { font: inherit; color: inherit; cursor: pointer; min-width: 64px; }
@@ -978,7 +978,7 @@ html, body { margin: 0; background: var(--sp-bg); }
     <div class="total"><span>1 lesson · 30 min</span><span class="total__v">$50</span></div>
     <button type="button" class="btn btn--primary btn--block btn--lg" data-act="bkContinue"><span>Continue</span><svg class="ic " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></button>
     <p class="fine">You can make these repeat on the next step.</p></div></section>
-        <aside class="help"><div class="help__title"><svg class="ic " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Cancelling with Coach Dana</div><div class="help__body">Coach Dana asks for 24 hours’ notice. Cancelling later than that may be charged.</div></aside><aside class="help"><div class="help__title"><svg class="ic " width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>Paying Coach Dana</div><div class="help__body">Lessons unpaid 7 days after they end have a $10 late-payment fee, and booking with Dana pauses until they’re paid.</div></aside>
+        <section class="card"><header class="card__head"><div><h2 class="h2">Coach Dana’s rules</h2></div></header><div class="card__body"><div class="bk-rule"><span class="bk-rule__icon"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg></span><div><b>Cancelling</b><p>Coach Dana asks for 24 hours’ notice. Cancelling later than that may be charged.</p></div></div><div class="bk-rule"><span class="bk-rule__icon"><svg class="ic " width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg></span><div><b>Paying</b><p>Lessons unpaid 7 days after they end have a $10 late-payment fee, and booking with Dana pauses until they’re paid.</p></div></div></div></section>
       </div>
     </div></div></main></div><div class="scrim" data-act="closeModal"></div><div class="dialog" role="dialog" aria-modal="true"><div class="dialog__icon"><svg class="ic " width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg></div>
     <h2 class="h2">Book for Mia</h2>

@@ -18,7 +18,7 @@ const bkClamp = iso => iso < TODAY ? TODAY : iso > BK_LAST ? BK_LAST : iso;
 /** One message for every date that couldn't be booked, whatever the cause, so no family learns about another's
     booking (ADR-MASTER "Booking a time"; B1, owner 2026-11-08; wording 2026-11-09). */
 const BK_UNAVAILABLE = 'That time was taken or no longer exists.';
-const bkUi = () => (state.ui.book ??= { sid: null, coach: null, month: BK_MONTHS[0], day: null, week: false, sel: [], repeat: false, every: 1, until: '', result: null, lastReq: null, noSchedule: false, share: '' });
+const bkUi = () => (state.ui.book ??= { sid: null, coach: null, month: BK_MONTHS[0], day: null, sel: [], repeat: false, every: 1, until: '', result: null, lastReq: null, noSchedule: false, share: '' });
 const bkState = () => (state.ui.bk ??= { arr: {}, rec: null, who: 'all', coach: 'all', all: false, seq: 0 });
 /** Skaters who can be booked: approved with at least one coach. */
 const bkKids = () => myKids().filter(k => myCoachIds().some(cid => linkOf(k, cid) === 'ACTIVE'));
@@ -33,8 +33,12 @@ const bkMinutesUntil = (iso, t) => Math.round((parseIso(iso) - parseIso(TODAY)) 
 const bkNotice = l => coachById(lcoach(l)).notice || NOTICE_H;
 /** After a family cancels: the coach is told only when a lesson was inside the notice period (ADR-009 d9, owner 2026-10-12). */
 const bkToldLate = (lessons, coach) => lessons.some(l => bkInsideNotice(l)) ? ` Coach ${coachById(coach).first} has been told, because it’s a late cancellation.` : '';
-/** The selected coach's cancellation notice period, shown on both booking pages (owner, 2026-10-13). */
-const bkNoticeHelp = c => help(`Cancelling with Coach ${esc(c.first)}`, `Coach ${esc(c.first)} asks for ${c.notice || NOTICE_H} hours’ notice. Cancelling later than that may be charged.`) + bkLatePayHelp(c);
+/** The selected coach's rules, on both booking pages: one card, so they read apart from tips about the page (owner,
+    2026-12-24). Cancelling: the notice period. Paying: the late-payment warning, only when the coach has one on. */
+const bkRule = (icon, title, text) => `<div class="bk-rule"><span class="bk-rule__icon">${ic(icon, 18)}</span><div><b>${title}</b><p>${text}</p></div></div>`;
+const bkRules = c => { const pay = latePayWarning(c.first, c.lpf);
+  return card(bkRule('clock', 'Cancelling', `Coach ${esc(c.first)} asks for ${c.notice || NOTICE_H} hours’ notice. Cancelling later than that may be charged.`)
+    + (pay ? bkRule('card', 'Paying', esc(pay)) : ''), { title: `Coach ${esc(c.first)}’s rules` }); };
 const bkInsideNotice = l => { const m = bkMinutesUntil(l.iso, l.t); return m > 0 && m < bkNotice(l) * 60; };
 const bkSortT = list => list.slice().sort((a, b) => (a.iso + String(a.t).padStart(4, '0')).localeCompare(b.iso + String(b.t).padStart(4, '0')));
 /** Picks grouped by coach, in the family's coach order. */
@@ -92,13 +96,6 @@ SCREENS.book = () => {
     if (!n) return `<div class="cal__cell cal__cell--off${iso === TODAY ? ' bk-today' : ''}"><span class="cal__num">${d}</span>${mine ? `<span class="bk-calmine">${ic('check', 11)}${esc(firstName(k.name))}</span>` : tag}</div>`;
     return `<button type="button" class="cal__cell cal__cell--open${iso === TODAY ? ' bk-today' : ''}"${actAttr('bkDay', [iso])} aria-label="${dLong(iso)}, ${n} open times"><span class="cal__num">${d}</span><span class="bk-cellfoot">${mine ? `<span class="bk-calmine">${ic('check', 11)}${esc(firstName(k.name))}</span>` : ''}<span class="cal__meta">${n} open</span></span></button>`;
   };
-  // Week links on the left, one per calendar row (FeatureDecriptions/Bookings:).
-  const firstDow = parseIso(first).getDay(), rows = Math.ceil((firstDow + days) / 7);
-  const weeks = Array.from({ length: rows }, (_, r) => {
-    const sun = addDays(first, r * 7 - firstDow), sat = addDays(sun, 6);
-    let open = 0; for (let i = 0; i < 7; i++) open += bkOpen(addDays(sun, i)).length;
-    return open ? `<button type="button" class="bk-week"${actAttr('bkWeek', [sun])}><b>Week ${r + 1}</b><span>${dShort(sun)} – ${dShort(sat)}</span></button>` : `<div class="bk-week bk-week--off"><b>Week ${r + 1}</b><span>Nothing open</span></div>`;
-  }).join('');
   const calbar = `<div class="calbar"><button type="button" class="iconbtn" aria-label="Previous month"${mi > 0 ? actAttr('bkMonth', [BK_MONTHS[mi - 1]]) : ' disabled'}>${ic('chevL', 18)}</button><div class="calbar__title">${bkMonthLabel(u.month)}</div><button type="button" class="iconbtn" aria-label="Next month"${mi < BK_MONTHS.length - 1 ? actAttr('bkMonth', [BK_MONTHS[mi + 1]]) : ' disabled'}>${ic('chevR', 18)}</button></div>`;
   if (!anySchedule) return shell(`
     ${pageHead('Book a lesson', `Coach ${esc(cName(c))}`, bkPicker())}
@@ -109,13 +106,11 @@ SCREENS.book = () => {
     ${bkOtherPicks(cid)}
     <div class="split split--cal bk-split">
       ${card(`${calbar}
-        <div class="bk-scroll"><div class="bk-calgrid"><div class="bk-weeks"><div class="bk-weeks__h">Jump to</div>${weeks}</div>${monthGrid(y, m - 1, cell)}</div></div>
+        <div class="bk-scroll">${monthGrid(y, m - 1, cell)}</div>
         <div class="legend"><span class="legend__item"><i class="sw sw--open"></i>Open times</span><span class="legend__item"><i class="sw sw--off"></i>Nothing open</span><span class="legend__item">${ic('check', 12)}${esc(firstName(k.name))} has a lesson</span><span class="legend__note">${plural(totalOpen, 'open time')} in ${MON_LONG[m - 1]}</span></div>`)}
       <div class="stack">
-        ${card(`<div class="bk-months">${BK_MONTHS.map(ym => { let n = 0; const [yy, mm] = ym.split('-').map(Number); for (let d = 1; d <= new Date(yy, mm, 0).getDate(); d++) n += bkOpen(`${ym}-${String(d).padStart(2, '0')}`).length; return `<button type="button" class="bk-month${ym === u.month ? ' is-on' : ''}"${actAttr('bkMonth', [ym])}><b>${MON_LONG[mm - 1]}</b><span>${plural(n, 'open time')}</span></button>`; }).join('')}</div>`, { title: 'Months' })}
-        ${bkNoticeHelp(c)}
-        ${help('Booking window', 'You can see three months ahead. A repeating booking can run past that: you set the end date when you book.')}
-        ${myCoachIds().filter(id => linkOf(k, id) === 'ACTIVE').length > 1 ? help('More than one coach', `Pick a coach above to see their times. Times you’ve picked with one coach stay picked when you switch.`) : ''}
+        ${card(`<div class="bk-months">${BK_MONTHS.map(ym => { let n = 0; const [yy, mm] = ym.split('-').map(Number); for (let d = 1; d <= new Date(yy, mm, 0).getDate(); d++) n += bkOpen(`${ym}-${String(d).padStart(2, '0')}`).length; return `<button type="button" class="bk-month${ym === u.month ? ' is-on' : ''}"${actAttr('bkMonth', [ym])}><b>${MON_LONG[mm - 1]}</b><span>${plural(n, 'open time')}</span></button>`; }).join('')}</div><p class="fine bk-months__note">Times are in Coach ${esc(c.first)}’s time zone, ${esc(c.tz || state.profile.tz)}.</p>`, { title: 'Months' })}
+        ${bkRules(c)}
       </div>
     </div>`, { width: 'wide' });
 };
@@ -185,14 +180,14 @@ SCREENS['book-times'] = () => {
       <div class="legend"><span class="legend__item"><i class="sw sw--open"></i>Open</span><span class="legend__item"><i class="sw sw--sel"></i>Your pick</span><span class="legend__item"><i class="sw sw--taken"></i>Taken</span><span class="legend__item"><i class="sw bk-sw-yours"></i>Your family’s lesson</span>${multiCoach() ? `<span class="legend__item">${ic('alert', 12)}Overlaps another coach’s lesson</span>` : ''}<span class="legend__note">Taller = longer lesson</span></div>`;
   const n = bkOpen(iso).length, all = slotsFor(cid, iso).length;
   return shell(`
-    ${pageHead(u.week ? `Week of ${dShort(sun)}` : dLong(iso), u.week ? `${dLong(iso)} · ${plural(n, 'open time')} · pick times on any day this week` : bkHasSchedule(iso) ? `${n} of ${all} times still open · picks are kept as you move between days` : 'No lesson times on this day', bkPicker(), crumb('book', MON_LONG[parseIso(iso).getMonth()]))}
+    ${pageHead(dLong(iso), bkHasSchedule(iso) ? `${n} of ${all} times still open · picks are kept as you move between days` : 'No lesson times on this day', bkPicker(), crumb('book', MON_LONG[parseIso(iso).getMonth()]))}
     ${strip}
     ${bkOtherPicks(cid)}
     <div class="split split--tl">
       ${card(body, { title: `Coach ${esc(c.first)}’s open times`, sub: 'Tap an open time to add it. Tap it again to remove it.' })}
       <div class="stack sticky">
         ${card(bkPicksPanel(u, k), { title: 'Your picks', sub: `For ${esc(k.name)}` })}
-        ${bkNoticeHelp(c)}
+        ${bkRules(c)}
       </div>
     </div>`, { width: 'wide' });
 };
@@ -540,9 +535,8 @@ Object.assign(ACTIONS, {
   /** Switch coach: the times picked with other coaches stay picked (the dropdown binds ui.book.coach; this is for presets). */
   bkCoach(cid) { bkUi().coach = cid; },
   bkMonth(ym) { bkUi().month = ym; },
-  bkDay(iso) { const u = bkUi(); iso = bkClamp(iso); u.day = iso; u.week = false; if (BK_MONTHS.includes(iso.slice(0, 7))) u.month = iso.slice(0, 7); go('book-times'); },
+  bkDay(iso) { const u = bkUi(); iso = bkClamp(iso); u.day = iso; if (BK_MONTHS.includes(iso.slice(0, 7))) u.month = iso.slice(0, 7); go('book-times'); },
   bkPickDay(iso, cid) { if (cid) bkUi().coach = cid; ACTIONS.bkDay(iso); },
-  bkWeek(sun) { const u = bkUi(); let d = sun; for (let i = 0; i < 7; i++) if (bkOpen(addDays(sun, i)).length) { d = addDays(sun, i); break; } u.day = d; u.week = true; go('book-times'); },
   bkToggle(iso, t, cid = bkCid()) {
     const u = bkUi(), k = bkKid(), i = u.sel.findIndex(x => x.coach === cid && x.iso === iso && x.t === t);
     if (i >= 0) { u.sel.splice(i, 1); return; }
@@ -682,7 +676,7 @@ Object.assign(ACTIONS, {
 
 /* ================= presets ================= */
 /** Pick times for a skater; an entry [iso, t, coachId] picks with that coach (Coach Dana when left out). */
-const bkSel = (st, sid, list) => { const u = bkUi(); Object.assign(u, { sid, coach: DANA, month: list[0][0].slice(0, 7), day: list[0][0], week: false, sel: [], repeat: false, every: 1, until: '' }); for (const [iso, t, cid] of list) ACTIONS.bkToggle(iso, t, cid || DANA); };
+const bkSel = (st, sid, list) => { const u = bkUi(); Object.assign(u, { sid, coach: DANA, month: list[0][0].slice(0, 7), day: list[0][0], sel: [], repeat: false, every: 1, until: '' }); for (const [iso, t, cid] of list) ACTIONS.bkToggle(iso, t, cid || DANA); };
 /** Stage a request directly, the way a resubmitted request arrives: times already held by this skater included. */
 const bkStage = (sid, list) => { const u = bkUi(); u.sid = sid; u.sel = list.map(([iso, t]) => { const s = slotsOn(iso).find(x => x.t === t); return { coach: DANA, iso, t, len: s.len, price: priceAt(DANA, sid, s) }; }); };
 /** Mia's Monday, Oct 19 at 6:00 shared with another family's skater (Ella by default), price split. */
@@ -693,7 +687,7 @@ const bkShareDemo = (st, sid = 's3') => { const l = st.lessons.find(x => x.sid =
 /* Mia's picks across two coaches: Mon 19 9:30 and Wed 21 8:00 with Coach Dana, Tue 20 5:00 PM with Coach Ben. */
 const bkTwoCoaches = st => { bkSel(st, 's1', [['2026-10-19', 570], ['2026-10-21', 480], ['2026-10-20', 1020, 'ben']]); Object.assign(st.ui.book, { coach: 'ben', day: '2026-10-21' }); };
 PRESETS.push(
-  { id: 'ClientBookCalendar', file: 'book-calendar', group: 'Book a lesson', title: '1 · Pick a day', note: 'Redesigned from Forest Main: October with open-time counts per day, week links on the left, the three bookable months, a skater switch, and (ADR-025) a Coach dropdown listing the coaches the skater is with.', setup: st => { st.screen = 'book'; } },
+  { id: 'ClientBookCalendar', file: 'book-calendar', group: 'Book a lesson', title: '1 · Pick a day', note: 'Redesigned from Forest Main: October with open-time counts per day, the three bookable months, a skater switch, and (ADR-025) a Coach dropdown listing the coaches the skater is with.', setup: st => { st.screen = 'book'; } },
   { id: 'ClientBookCoachSwitch', file: 'book-times-coach-switch', group: 'Book a lesson', title: '2 · Pick your times — switched coach', note: 'New (ADR-025 d3, d5). Grace picked two times with Coach Dana, then chose Coach Ben in the Coach dropdown. Ben’s Wednesday shows; the Dana picks are kept, and Your picks groups them by coach with a total per coach, never one total. Ben’s 7:30 overlaps Mia’s 8:00 pick with Dana, so it’s marked, not blocked. Changing skater still clears the picks.', setup: st => { st.screen = 'book-times'; bkTwoCoaches(st); } },
   { id: 'ClientBookCoachConfirm', file: 'book-confirm-two-coaches', group: 'Book a lesson', title: '3 · Confirm — two coaches and a clash', note: 'New (ADR-025 d5). Picks with Coach Dana and Coach Ben in one pop-up, listed per coach, with a lesson count and total per coach. Repeat and Until apply to every pick, whichever coach (owner, 2026-10-13). Ben’s Wed 7:30–8:30 overlaps Dana’s 8:00, so the clash is listed and the button says Book anyway. Every coach’s notice period is 24 hours in MVP; the “coaches can have different notice periods” note is Phase 2 (B6, 2026-11-08).', setup: st => { st.screen = 'book-times'; bkTwoCoaches(st); ACTIONS.bkToggle('2026-10-21', 450, 'ben'); Object.assign(st.ui.book, { repeat: true, every: 1, until: '2026-11-16' }); st.modal = { kind: 'bkConfirm' }; } },
   { id: 'ClientBookManyClashes', file: 'book-confirm-many-clashes', group: 'Book a lesson', title: '3 · Confirm — a long series with many clashes', note: 'New 2026-11-11 (owner, B7). The same two-coach picks repeating until Dec 23: Ben’s Wednesday 7:30 overlaps Dana’s 8:00 on every Wednesday, and every clashing date is listed, not just the first six (ADR-MASTER “Booking with more than one coach”).', setup: st => { st.screen = 'book-times'; bkTwoCoaches(st); ACTIONS.bkToggle('2026-10-21', 450, 'ben'); Object.assign(st.ui.book, { repeat: true, every: 1, until: '2026-12-23' }); st.modal = { kind: 'bkConfirm' }; } },
