@@ -113,7 +113,7 @@
   <h2>Families</h2>
   <div class="cards" id="families"></div>
 
-  <footer>Made by <code>infra/seed/accounts-page.mjs</code> from the local seed copy. Run <code>node seed/accounts-page.mjs</code> from <code>infra/</code> after a reseed. This file is in <code>seed/out/</code>, which git ignores, because it holds the test mailbox's addresses and the shared password. Don't share or publish it.</footer>
+  <footer>Made by <code>infra/seed/accounts-page.mjs</code> from the local seed copy. Every reseed rebuilds it and uploads it to dev; <code>npm run accounts-page</code> from <code>infra/</code> does the same by hand. The local copy is in <code>seed/out/</code>, which git ignores, because it holds the test mailbox's addresses and the shared password. In dev it has its own password. Don't share it or publish it anywhere else.</footer>
 </main>
 <script>
 const DATA = /*__DATA__*/null;

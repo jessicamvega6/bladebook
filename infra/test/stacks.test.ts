@@ -9,8 +9,9 @@ import { CONFIRMATION_FAILED_LINE, EMAIL_REFUSED_LINE, SESSION_CHECK_UNAVAILABLE
 import { templateFiles } from '../lib/email.ts';
 import { JOBS } from '../lib/jobs.ts';
 import { testAccounts } from '../lib/test-accounts.ts';
+import { TEST_ACCOUNTS_CSP } from '../lib/test-accounts-page.ts';
 import { MAIL_PREFIX, TABLE_SOURCE_TAG, testMailBucketName, testMailReaderRoleName } from '../lib/test-mail.ts';
-import { apiRequestCode, ASSET_CACHE, contentSecurityPolicy, PAGE_CACHE, REFUSAL_MESSAGE, siteConfig, siteRequestCode, spaRoutingCode, VIEWER_IP_HEADER } from '../lib/website.ts';
+import { apiRequestCode, ASSET_CACHE, contentSecurityPolicy, PAGE_CACHE, REFUSAL_MESSAGE, siteConfig, siteRequestCode, spaRoutingCode, testAccountsRequestCode, VIEWER_IP_HEADER } from '../lib/website.ts';
 import { build, synthWithSecurityChecks, TEST_MAILBOX, testDev, testProd } from './helpers.ts';
 import { DEV as FLOWS_TARGET, TABLE_SOURCE_TAG as FLOWS_TABLE_SOURCE_TAG } from '../../e2e/lib/target.ts';
 import { AUTH_BUDGET, AUTH_WINDOW_MS, COUNTED_OPERATIONS } from '../../e2e/lib/pace.ts';
@@ -104,7 +105,8 @@ describe('websites', () => {
     }
   });
   test('buckets are private and read only through origin access control', () => {
-    dev.app.resourceCountIs('AWS::CloudFront::OriginAccessControl', 2);
+    dev.app.resourceCountIs('AWS::CloudFront::OriginAccessControl', 3); // both websites and the test accounts page
+    prod.app.resourceCountIs('AWS::CloudFront::OriginAccessControl', 2);
     for (const res of Object.values(dev.app.findResources('AWS::S3::Bucket'))) {
       assert.deepEqual(res.Properties.PublicAccessBlockConfiguration, {
         BlockPublicAcls: true,
@@ -119,12 +121,14 @@ describe('websites', () => {
       r.Properties.ResponseHeadersPolicyConfig.CustomHeadersConfig.Items.filter((h: { Header: string }) => h.Header === 'X-Robots-Tag'),
     );
   test('dev asks search engines not to index; production does not', () => {
-    assert.equal(robotsHeaders(dev.app).length, 2);
+    assert.equal(robotsHeaders(dev.app).length, 3); // both websites and the test accounts page
     assert.equal(robotsHeaders(prod.app).length, 0);
   });
   test('a strict Content Security Policy, enforced in dev and production; report-only stays available (I17, G-49)', () => {
-    const policies = (t: typeof dev.app) => Object.values(t.findResources('AWS::CloudFront::ResponseHeadersPolicy'))
-      .map((r) => r.Properties.ResponseHeadersPolicyConfig);
+    // The test accounts page has its own policy, tested with it.
+    const policies = (t: typeof dev.app) => Object.entries(t.findResources('AWS::CloudFront::ResponseHeadersPolicy'))
+      .filter(([id]) => !id.includes('TestAccounts'))
+      .map(([, r]) => r.Properties.ResponseHeadersPolicyConfig);
     for (const p of [...policies(prod.app), ...policies(dev.app)]) {
       assert.equal(p.SecurityHeadersConfig.ContentSecurityPolicy.ContentSecurityPolicy, contentSecurityPolicy('us-east-1'));
       assert.equal(p.SecurityHeadersConfig.ContentSecurityPolicy.Override, true);
@@ -360,11 +364,14 @@ describe('the data denies (ADR-032, I13)', () => {
       const named = buckets.filter((id) => `bladebook-dev-app-${id.toLowerCase()}`.startsWith(dataBucketPattern(testDev, b)));
       assert.equal(named.length, 1, `${b}: ${named.join(', ')}`);
     }
-    const seed = Object.keys(dev.identity.findResources('AWS::S3::Bucket'));
-    assert.equal(seed.length, 1);
+    // The seed bucket and the test accounts page's.
+    const identityBuckets = Object.keys(dev.identity.findResources('AWS::S3::Bucket'));
+    assert.equal(identityBuckets.length, 2);
     for (const p of objects!.Resource) {
       assert.doesNotMatch(p, /identity|seed|site/i);
-      assert.ok(!`bladebook-dev-identity-${seed[0]!.toLowerCase()}`.startsWith(p.slice('arn:aws:s3:::'.length, -3)));
+      for (const id of identityBuckets) {
+        assert.ok(!`bladebook-dev-identity-${id.toLowerCase()}`.startsWith(p.slice('arn:aws:s3:::'.length, -3)));
+      }
     }
   });
 });
@@ -457,7 +464,7 @@ describe('dev test accounts and seed bucket (ADR-027 d3, ADR-028, I15, I18)', ()
   });
   test('without the mailbox setting, no accounts are made', () => {
     dev.identity.resourceCountIs('AWS::CloudFormation::CustomResource', 0);
-    dev.identity.resourceCountIs('AWS::SecretsManager::Secret', 0);
+    dev.identity.resourceCountIs('AWS::SecretsManager::Secret', 1); // the test accounts page's own
   });
   test('with it: three coaches and ten families, one password in Secrets Manager, the mailbox domain verified', () => {
     const withMailbox = build(testDev, { testMailbox: TEST_MAILBOX });
@@ -467,15 +474,89 @@ describe('dev test accounts and seed bucket (ADR-027 d3, ADR-028, I15, I18)', ()
     assert.equal(accounts.filter((a) => a.group === 'Coach').length, 3);
     assert.equal(accounts.filter((a) => a.group === 'Client').length, 10);
     assert.ok(accounts.every((a) => a.email.endsWith('@mailbox.test')));
-    withMailbox.identity.resourceCountIs('AWS::SecretsManager::Secret', 1);
+    withMailbox.identity.resourceCountIs('AWS::SecretsManager::Secret', 2); // theirs, and the test accounts page's own
     withMailbox.identity.hasResourceProperties('AWS::SES::EmailIdentity', { EmailIdentity: 'mailbox.test' });
   });
   test('the seed bucket is in the account stack, private, and dev only', () => {
-    dev.identity.resourceCountIs('AWS::S3::Bucket', 1);
+    dev.identity.resourceCountIs('AWS::S3::Bucket', 2); // and the test accounts page's
     prod.identity.resourceCountIs('AWS::S3::Bucket', 0);
   });
 });
 
+
+describe('the test accounts page (dev only)', () => {
+  type Answer = { statusCode?: number; uri?: string; headers: Record<string, { value: string }> };
+  const ask = (code: string, authorization?: string, country = 'US', uri = '/test-accounts/'): Answer => {
+    const handler = new Function(`${code}; return handler;`)();
+    const headers = { 'cloudfront-viewer-country': { value: country }, ...(authorization ? { authorization: { value: authorization } } : {}) };
+    return handler({ request: { uri, headers } });
+  };
+  const basic = (user: string, password: string): string => `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
+  const code = testAccountsRequestCode('secret123');
+
+  test('production has none of it, and refuses it switched on', () => {
+    for (const template of [prod.app, prod.identity]) assert.doesNotMatch(JSON.stringify(template.toJSON()), /test-?accounts-?page|test-accounts/i);
+    assert.throws(() => build({ ...testProd, testAccountsPage: true }), /dev only/);
+  });
+  test('asks for its password, and refuses a wrong one, a wrong user and none', () => {
+    for (const given of [undefined, basic('bladebook', 'wrong'), basic('someone', 'secret123'), 'Basic ', 'Bearer secret123']) {
+      for (const uri of ['/test-accounts', '/test-accounts/', '/test-accounts/index.html', '/test-accounts-other']) {
+        const answer = ask(code, given, 'US', uri);
+        assert.equal(answer.statusCode, 401);
+        assert.match(answer.headers['www-authenticate']!.value, /^Basic /);
+      }
+    }
+  });
+  test('the right password gets the page, and goes no further than CloudFront', () => {
+    const answer = ask(code, basic('bladebook', 'secret123'));
+    assert.equal(answer.statusCode, undefined);
+    assert.equal(answer.uri, '/index.html');
+    assert.equal(answer.headers.authorization, undefined);
+  });
+  test('US only, even with the password', () => {
+    assert.equal(ask(code, basic('bladebook', 'secret123'), 'FR').statusCode, 403);
+  });
+  test('an empty or unresolved password lets no one in', () => {
+    for (const bad of ['', '{{resolve:secretsmanager:x}}']) {
+      assert.equal(ask(testAccountsRequestCode(bad), basic('bladebook', bad)).statusCode, 401);
+    }
+  });
+  test('only the coach website serves it, uncached, always through the password check, from its own bucket', () => {
+    const functions = dev.app.findResources('AWS::CloudFront::Function');
+    const distributions = Object.values(dev.app.findResources('AWS::CloudFront::Distribution')).map((d) => d.Properties.DistributionConfig);
+    const behaviors = distributions.flatMap((d) => d.CacheBehaviors.filter((b: { PathPattern: string }) => b.PathPattern.startsWith('/test-accounts'))
+      .map((b: Record<string, any>) => ({ d, b })));
+    assert.equal(behaviors.length, 1);
+    const [{ d, b }] = behaviors;
+    assert.deepEqual(d.Aliases, ['app.dev.bladebook.org']);
+    assert.equal(b.PathPattern, '/test-accounts*');
+    assert.equal(b.ViewerProtocolPolicy, 'https-only');
+    assert.equal(b.CachePolicyId, '4135ea2d-6df8-44a3-9df3-4b5a84be39ad'); // AWS's CachingDisabled
+    const check = functions[b.FunctionAssociations[0].FunctionARN['Fn::GetAtt'][0]]!;
+    assert.match(JSON.stringify(check.Properties.FunctionCode), /resolve:secretsmanager/, 'the password is a reference, not in the template');
+    const origin = d.Origins.find((o: { Id: string }) => o.Id === b.TargetOriginId);
+    assert.match(JSON.stringify(origin.DomainName), /TestAccountsPageBucket/);
+    assert.notEqual(b.TargetOriginId, d.DefaultCacheBehavior.TargetOriginId);
+  });
+  test('its headers: never stored or indexed, and the page can load and send nothing', () => {
+    const [, policy] = Object.entries(dev.app.findResources('AWS::CloudFront::ResponseHeadersPolicy')).find(([id]) => id.includes('TestAccounts'))!;
+    const config = policy.Properties.ResponseHeadersPolicyConfig;
+    assert.equal(config.SecurityHeadersConfig.ContentSecurityPolicy.ContentSecurityPolicy, TEST_ACCOUNTS_CSP);
+    assert.match(TEST_ACCOUNTS_CSP, /default-src 'none'.*connect-src 'none'/);
+    assert.ok(config.CustomHeadersConfig.Items.some((h: { Header: string; Value: string }) => h.Header === 'Cache-Control' && h.Value === 'no-store'));
+  });
+  test('its bucket is private: only CloudFront in this account reads the page', () => {
+    for (const bucket of Object.values(dev.identity.findResources('AWS::S3::Bucket'))) {
+      assert.equal(bucket.Properties.PublicAccessBlockConfiguration.BlockPublicPolicy, true);
+    }
+    dev.identity.hasResourceProperties('AWS::S3::BucketPolicy', {
+      PolicyDocument: Match.objectLike({ Statement: Match.arrayWith([Match.objectLike({
+        Action: 's3:GetObject', Effect: 'Allow', Principal: { Service: 'cloudfront.amazonaws.com' },
+        Condition: { ArnLike: { 'AWS:SourceArn': 'arn:aws:cloudfront::793581837527:distribution/*' } },
+      })]) }),
+    });
+  });
+});
 
 describe('the test email receiver (docs/specs/mvp/end-to-end-flows.md)', () => {
   const bucketName = testMailBucketName('bladebook-dev', testDev.account);

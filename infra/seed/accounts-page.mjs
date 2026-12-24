@@ -5,7 +5,10 @@
 // the AWS CLI (the identity stack's TestAccountsPasswordSecret output), or from BLADEBOOK_TEST_PASSWORD if set; if
 // neither works, the page shows the command to fetch it instead.
 //
-//   node seed/accounts-page.mjs [--profile bladebook-dev] [--stack bladebook-dev-identity]   (from infra/)
+// With --upload, it also goes to the account stack's own private bucket for it, which dev's coach website serves at
+// /test-accounts/ behind the page's own password (lib/test-accounts-page.ts). Never upload it anywhere else.
+//
+//   node seed/accounts-page.mjs [--profile bladebook-dev] [--stack bladebook-dev-identity] [--upload]   (from infra/)
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, statSync } from 'node:fs';
@@ -101,3 +104,14 @@ const data = {
 const template = readFileSync(join(here, 'accounts-page.template.html'), 'utf8');
 writeFileSync(outFile, template.replace('/*__DATA__*/null', JSON.stringify(data).replace(/</g, '\\u003c')));
 console.log(`wrote ${outFile} (${data.coaches.length} coaches, ${data.families.length} families, password ${password ? 'included' : 'not included'})`);
+
+if (process.argv.includes('--upload')) {
+  const profile = arg('--profile', 'bladebook-dev');
+  const stack = arg('--stack', 'bladebook-dev-identity');
+  const aws = (...a) => execFileSync('aws', [...a, '--profile', profile], { encoding: 'utf8' }).trim();
+  const bucket = aws('cloudformation', 'describe-stacks', '--stack-name', stack, '--output', 'text',
+    '--query', "Stacks[0].Outputs[?OutputKey=='TestAccountsPageBucket'].OutputValue");
+  if (!bucket || bucket === 'None') throw new Error(`${stack} has no TestAccountsPageBucket output: deploy it first`);
+  aws('s3', 'cp', outFile, `s3://${bucket}/index.html`, '--content-type', 'text/html; charset=utf-8', '--only-show-errors');
+  console.log('uploaded: dev\'s coach website serves it at /test-accounts/');
+}

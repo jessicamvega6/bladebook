@@ -21,6 +21,8 @@ import { Construct } from 'constructs';
 import type { SiteConfig } from './config.ts';
 import type { Api } from './api.ts';
 import { ORIGIN_HEADER, STAGE } from './api.ts';
+import { TEST_ACCOUNTS_CSP, TEST_ACCOUNTS_PATH, testAccountsHandlerCode } from './test-accounts-page.ts';
+import type { TestAccountsPage } from './test-accounts-page.ts';
 
 export interface WebsiteProps {
   readonly site: SiteConfig;
@@ -37,6 +39,8 @@ export interface WebsiteProps {
    * copy of the websites for every environment, so the user pool can't be built in. Public, as any browser app's are.
    */
   readonly signIn: { readonly userPoolId: string; readonly appClientId: string };
+  /** Dev's coach website only: the test accounts page, behind its own password. */
+  readonly testAccountsPage?: TestAccountsPage;
 }
 
 /** The website's `config.json`, read by `web/src/shared/auth/config.ts` before anything signs in. */
@@ -180,6 +184,11 @@ function handler(event) {
 }`;
 }
 
+/** The test accounts page's viewer-request function: the country check, then its own user name and password. */
+export function testAccountsRequestCode(password: string): string {
+  return countryCheck(false) + testAccountsHandlerCode(password);
+}
+
 export class Website extends Construct {
   readonly bucket: s3.Bucket;
   readonly distribution: cloudfront.Distribution;
@@ -289,6 +298,8 @@ export class Website extends Construct {
       });
     }
 
+    if (props.testAccountsPage) this.serveTestAccountsPage(site.host, props.testAccountsPage, country);
+
     // The upload (Batch 17c), done by the stack itself, so GitHub's role still assumes only CDK's roles (I13). The
     // hashed files first, then the pages that name them, then CloudFront's copies are cleared. Nothing is pruned: a
     // page already open in a browser can still fetch the files it was built with.
@@ -327,5 +338,43 @@ export class Website extends Construct {
       { id: 'AwsSolutions-CFR2', reason: 'ADR-019 (I1): the one WAF is on the API stage and the user pool; a second on CloudFront costs too much for now.' },
       { id: 'AwsSolutions-CFR3', reason: 'Static files only; requests that matter are logged at the API and the WAF (ADR-012, ADR-019).' },
     );
+  }
+
+  private serveTestAccountsPage(host: string, page: TestAccountsPage, country: cloudfront.OriginRequestPolicy): void {
+    // Named, not passed: the bucket's policy already lets CloudFront read it, and adding to it from here would make
+    // the two stacks need each other.
+    const bucket = s3.Bucket.fromBucketAttributes(this, 'TestAccountsBucket', {
+      bucketName: page.bucket.bucketName, region: Stack.of(this).region,
+    });
+    const request = new cloudfront.Function(this, 'TestAccountsRequest', {
+      runtime: cloudfront.FunctionRuntime.JS_2_0,
+      // A CloudFormation dynamic reference: the password isn't in the template.
+      code: cloudfront.FunctionCode.fromInline(testAccountsRequestCode(page.password.secretValue.unsafeUnwrap())),
+      comment: `${host}${TEST_ACCOUNTS_PATH}: US only; asks for the page's own password`,
+    });
+    const headers = new cloudfront.ResponseHeadersPolicy(this, 'TestAccountsHeaders', {
+      comment: `${host}${TEST_ACCOUNTS_PATH} security headers`,
+      securityHeadersBehavior: {
+        strictTransportSecurity: { accessControlMaxAge: Duration.days(730), includeSubdomains: true, override: true },
+        contentTypeOptions: { override: true },
+        frameOptions: { frameOption: cloudfront.HeadersFrameOption.DENY, override: true },
+        referrerPolicy: { referrerPolicy: cloudfront.HeadersReferrerPolicy.NO_REFERRER, override: true },
+        contentSecurityPolicy: { contentSecurityPolicy: TEST_ACCOUNTS_CSP, override: true },
+      },
+      customHeadersBehavior: {
+        customHeaders: [
+          { header: 'Cache-Control', value: 'no-store', override: true },
+          { header: 'X-Robots-Tag', value: 'noindex, nofollow', override: true },
+        ],
+      },
+    });
+    this.distribution.addBehavior(`${TEST_ACCOUNTS_PATH}*`, origins.S3BucketOrigin.withOriginAccessControl(bucket), {
+      viewerProtocolPolicy: cloudfront.ViewerProtocolPolicy.HTTPS_ONLY,
+      allowedMethods: cloudfront.AllowedMethods.ALLOW_GET_HEAD,
+      cachePolicy: cloudfront.CachePolicy.CACHING_DISABLED,
+      originRequestPolicy: country,
+      responseHeadersPolicy: headers,
+      functionAssociations: [{ function: request, eventType: cloudfront.FunctionEventType.VIEWER_REQUEST }],
+    });
   }
 }

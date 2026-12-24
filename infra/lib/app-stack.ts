@@ -24,6 +24,7 @@ import { Email } from './email.ts';
 import { SUPPORT_ACCOUNT_EMAILS, SupportAdmin } from './support-admin.ts';
 import { BladebookTable, SupportTable } from './table.ts';
 import { TenantRoles } from './tenant-roles.ts';
+import type { TestAccountsPage } from './test-accounts-page.ts';
 import { acknowledgeSdkCallFunction, TestMail } from './test-mail.ts';
 import { siteFiles, Website } from './website.ts';
 
@@ -34,6 +35,8 @@ export interface AppStackProps extends StackProps {
   readonly familyAppClient: cognito.IUserPoolClient;
   /** Dev: the account stack's seed bucket, which the table is imported from. */
   readonly seedBucket?: s3.IBucket;
+  /** Dev: the account stack's test accounts page, served on the coach website. */
+  readonly testAccountsPage?: TestAccountsPage;
   /** I26: the owner's phone for pages, and an address while US texts can't be sent. Deploy-time settings. */
   readonly pagePhone?: string;
   readonly pageEmail?: string;
@@ -194,6 +197,7 @@ export class AppStack extends Stack {
       api: this.api,
       files: siteFiles(this, 'coach'),
       signIn: { userPoolId: props.userPool.userPoolId, appClientId: props.coachAppClient.userPoolClientId },
+      ...(props.testAccountsPage ? { testAccountsPage: props.testAccountsPage } : {}),
     });
     this.familySite = new Website(this, 'FamilySite', {
       site: cfg.sites.family,

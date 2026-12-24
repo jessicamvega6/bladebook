@@ -153,6 +153,23 @@ addresses.
 complete, with no errors, and must have read and imported exactly the manifest's item count. It
 exits 1 otherwise, and the app stack must be destroyed.
 
+### The test accounts page
+
+`https://app.dev.bladebook.org/test-accounts/` lists dev's test accounts, their shared password, the coach codes and
+what the seed gave each account. **Dev only**: `testAccountsPage` in `lib/config.ts` switches it on, and a build with it
+on for production is refused.
+
+The page has its own user name, `bladebook`, and its own password, in Secrets Manager. Copy it with:
+
+```sh
+aws secretsmanager get-secret-value --profile bladebook-dev --region us-east-1 --query SecretString --output text --secret-id "$(aws cloudformation describe-stacks --profile bladebook-dev --region us-east-1 --stack-name bladebook-dev-identity --query "Stacks[0].Outputs[?OutputKey=='TestAccountsPagePasswordSecret'].OutputValue" --output text)" | tr -d '\n' | pbcopy
+```
+
+Every seed rebuilds the page and uploads it; `npm run accounts-page` does it by hand, from the local seed copy in
+`seed/out/`. The page and its password are in the account stack, so they outlive a rebuild of the app stack. A
+CloudFront Function checks the password (`lib/test-accounts-page.ts`), and the page is in a private bucket of its own, not
+the website's.
+
 ### The test email receiver (the end-to-end flows)
 
 The end-to-end flows ([`e2e/README.md`](../e2e/README.md)) sign up accounts on `e2e.dev.bladebook.org` and read their
