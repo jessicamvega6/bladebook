@@ -27,7 +27,8 @@ import java.util.logging.Logger;
  *   <li>{@code ENDED#…}: {@code consumer-invite}'s "declined" or "withdrawn" email, one per family's action;</li>
  *   <li>{@code JOINED#…}: {@code consumer-invite}'s "joined" emails, one to each family per accepted invitation;</li>
  *   <li>{@code SEAT#…}: the payment reminder ({@code CheckInRecorded}) and {@code consumer-invite}'s emails for that lesson;</li>
- *   <li>{@code SEATEND#…}: {@code consumer-invite}'s emails for that lesson.</li>
+ *   <li>{@code SEATEND#…}: {@code consumer-invite}'s emails for that lesson;</li>
+ *   <li>{@code STUDENT#…}: the booking pause copied to the family's link ({@code consumer-student-link}).</li>
  * </ul>
  * The "keep or cancel" email goes with the leaving family's {@code CHANGEBATCH#} header (G-38, 2026-11-13), so a series
  * stopped in one go is one email.
@@ -40,9 +41,16 @@ public final class LocalStreamRouter {
     private static final int MAX_ROUNDS = 5;
 
     private final NotificationService notifications;
+    private final StudentLinkService links;
 
+    /** Without the link sync: for the family's API, which never writes a coach's skater record. */
     public LocalStreamRouter(NotificationService notifications) {
+        this(notifications, null);
+    }
+
+    public LocalStreamRouter(NotificationService notifications, StudentLinkService links) {
         this.notifications = notifications;
+        this.links = links;
     }
 
     /** Hands every key written so far on this thread to the consumers, until nothing new is written. Never throws. */
@@ -81,6 +89,11 @@ public final class LocalStreamRouter {
             } else if (k.sk().startsWith("SEAT#") && p.length >= 4) {
                 seats.computeIfAbsent(coachId, x -> new ArrayList<>()).add(k.sk());
                 lessons.add(List.of(coachId, p[1], p[2]));
+            } else if (links != null && k.sk().startsWith("STUDENT#") && p.length == 2) {
+                safely("student link", () -> {
+                    links.blockChanged(coachId, p[1]);
+                    return null;
+                });
             } else if (k.sk().startsWith("SEATEND#") && p.length >= 3) {
                 lessons.add(List.of(coachId, p[1], p[2]));
             }

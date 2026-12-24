@@ -6,6 +6,7 @@ import com.bladebook.core.accesslog.CloudWatchAccessLog;
 import com.bladebook.core.accesslog.RequestIds;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.FinancialRepository;
+import com.bladebook.core.data.BookingBlockRepository;
 import com.bladebook.core.data.NotifyRepository;
 import com.bladebook.core.data.PaymentRepository;
 import com.bladebook.core.data.RequestIdStamp;
@@ -107,7 +108,7 @@ public final class ScheduledRuns {
             Job.LESSON_ROLLER, List.of(),
             Job.YEAR_CLOSE, List.of(),
             Job.DEADLINE_SWEEP, List.of("invitedByName", "leftStudentName", "partnerName", "studentName"),
-            // It adds an amount to each late line and outputs counts only.
+            // It adds an amount to each late line, blocks or unblocks families, and outputs counts only.
             Job.LATE_PAYMENT, List.of(),
             // It reads seats to find coaches, and outputs counts only.
             Job.DRIFT_CHECK, List.of());
@@ -165,7 +166,7 @@ public final class ScheduledRuns {
         PaymentService payments = new PaymentService(new PaymentRepository(clients, table), schedules,
                 new StudentRepository(clients, table), coaches, clock);
         this.yearClose = new ClosedYearJob(notify, new FinancialService(payments, coaches, new FinancialRepository(clients, table), clock));
-        this.latePayment = new LatePaymentJob(notify);
+        this.latePayment = new LatePaymentJob(notify, new BookingBlockRepository(clients, table));
         // No in-process seat events on AWS: consumer-invite follows the sweep's writes through the stream.
         this.sweep = new DeadlineSweepService(new ShareRepository(clients, table), SeatEvents.NONE);
     }
@@ -314,6 +315,8 @@ public final class ScheduledRuns {
                 LatePaymentJob.Result r = latePayment.run(scheduledTime);
                 counts.put("owed", r.owed());
                 counts.put("feesAdded", r.feesAdded());
+                counts.put("blocksStarted", r.blocksStarted());
+                counts.put("blocksLifted", r.blocksLifted());
             }
             case DEADLINE_SWEEP -> {
                 DeadlineSweepService.Swept r = sweep.sweep(scheduledTime.truncatedTo(ChronoUnit.SECONDS));

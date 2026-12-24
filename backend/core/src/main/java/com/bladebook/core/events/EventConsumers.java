@@ -7,6 +7,7 @@ import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.BookingRepository;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.FamilyPaymentRepository;
+import com.bladebook.core.data.BookingBlockRepository;
 import com.bladebook.core.data.NotifyRepository;
 import com.bladebook.core.data.PaymentRepository;
 import com.bladebook.core.data.RequestIdStamp;
@@ -313,7 +314,8 @@ public final class EventConsumers {
 
     /**
      * Mirrors the coach's two actions on a {@code PENDING} skater: approving it ({@code ACTIVE}) updates the family's link;
-     * declining it (the record removed) removes the link and emails the family. Anything else is no change of standing.
+     * declining it (the record removed) removes the link and emails the family. A booking
+     * block set or lifted is copied to the link too. Anything else is no change of standing.
      */
     private Outcome studentChanged(TableRecord r) {
         Optional<StudentRecord> before = r.oldStudent();
@@ -322,6 +324,10 @@ public final class EventConsumers {
                 && before.map(b -> b.status() == StudentStatus.PENDING).orElse(true)) {
             studentLink.approved(after.get());
             return new Outcome(Event.StudentChanged, "links approved", 1);
+        }
+        if (after.isPresent() && before.isPresent() && r.changedAttributes().contains(BookingBlockRepository.BLOCKED_AT)) {
+            studentLink.blockChanged(after.get().coachId(), after.get().studentId());
+            return new Outcome(Event.StudentChanged, "links' booking pause updated", 1);
         }
         if (after.isEmpty() && before.isPresent() && before.get().status() == StudentStatus.PENDING) {
             // The email is claimed on the family's link and sent before the link goes (StudentLinkService#declined).

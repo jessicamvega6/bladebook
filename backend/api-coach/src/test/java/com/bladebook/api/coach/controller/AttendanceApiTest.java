@@ -4,6 +4,7 @@ import com.bladebook.api.coach.LocalDynamo;
 import com.bladebook.api.coach.security.TestTokenStub;
 import com.bladebook.core.auth.SessionCheck;
 import com.bladebook.core.data.AccessContext;
+import com.bladebook.core.data.BookingBlockRepository;
 import com.bladebook.core.data.BookingRepository;
 import com.bladebook.core.data.ClientContext;
 import com.bladebook.core.data.ClientLinks;
@@ -160,6 +161,34 @@ class AttendanceApiTest {
     private String outcome(String outcome, Instant at) {
         return "{\"date\":\"" + today + "\",\"startTime\":\"" + started + "\",\"studentId\":\"" + ava + "\",\"outcome\":\"" + outcome
                 + "\",\"outcomeAt\":\"" + at + "\"}";
+    }
+
+    /** Batch 39: the keep-or-cancel question over HTTP; the block reaches the family's link through the local stream. */
+    @Test
+    void theCoachAnswersAboutABlockedFamilysLessons() throws Exception {
+        LocalDate tomorrow = today.plusDays(1);
+        LessonTime next = new LessonTime(tomorrow, LocalTime.of(10, 0), tomorrow.atTime(10, 0).atZone(CHICAGO).toInstant(),
+                "America/Chicago", 30, 5000, "USD", 0, 24, 1, 0, 1, IceType.PUBLIC, 1, LessonTime.Status.OPEN);
+        new ScheduleRepository(clients, table).apply(dana, new ScheduleChange(List.of(next), List.of(), List.of()));
+        BookingRepository bookings = new BookingRepository(clients, table);
+        bookings.book(family, linked, bookings.times(family, linked.coach(), tomorrow, tomorrow).get(0), UUID.randomUUID().toString(),
+                Instant.now());
+        assertThat(call("GET", "/api/coach/booking-blocks", token, null).body().get("families")).isEmpty();
+        BookingBlockRepository.Coach blocks = new BookingBlockRepository(clients, table).of(dana);
+        blocks.start(blocks.family(family.clientId()).orElseThrow(), Instant.now(), 1, null);
+
+        JsonNode asked = call("GET", "/api/coach/booking-blocks", token, null).body().get("families").get(0);
+        assertThat(asked.get("familyName").asString()).isEqualTo("Sarah Park");
+        assertThat(asked.get("upcomingLessons").asInt()).isEqualTo(1);
+        assertThat(asked.toString()).doesNotContain(family.clientId());
+        Res cancelled = call("POST", "/api/coach/booking-blocks/cancel", token, "{\"studentId\":\"" + ava + "\"}");
+        assertThat(cancelled.status()).isEqualTo(200);
+        assertThat(cancelled.body().get("lessonsCancelled").asInt()).isEqualTo(1);
+        assertThat(call("GET", "/api/coach/booking-blocks", token, null).body().get("families")).isEmpty();
+        assertThat(call("POST", "/api/coach/booking-blocks/keep", token, "{\"studentId\":\"" + ava + "\"}").status()).isEqualTo(409);
+        assertThat(new FamilyRepository(clients, table).account(family).orElseThrow().links())
+                .allSatisfy(link -> assertThat(link.bookingPaused()).isTrue());
+        assertThat(call("GET", "/api/coach/booking-blocks", null, null).status()).isEqualTo(401);
     }
 
     /** The coach website's Today page (Batch 22): the same lesson, with its price, counted this week and as unpaid. */

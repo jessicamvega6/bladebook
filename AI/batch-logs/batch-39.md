@@ -1,0 +1,33 @@
+# Batch 39: the booking block
+
+**Started:** 2026-12-24 · branch `feature/batch-39-booking-block` (off `feature/batch-38-late-payment-fee`) · back to the [implementation plan](../implementation-plan.md)
+
+## Log
+
+- **Ruled by the owner before building, 2026-12-24** (`FeatureDecriptions/Prevent Booking.md`, decisions 48–50):
+  1. **A blocked family with no upcoming lessons** is blocked, but the coach is sent nothing and asked nothing.
+  2. **A blocked family can't accept an invitation** made before the block; they can still decline.
+  3. **A skater approved while the family is blocked** gets the block and the coach's earlier answer.
+  4. **The server side is built first.** The screens and the two emails wait for a Harbor design the owner has approved.
+- **Built (server side), 2026-12-24:**
+  - **Starting:** the 2am run blocks every skater of a family with a line past the coach's days; attendance recorded late
+    does it in the same transaction. A block and the lines behind it are re-read just before the write.
+  - **Refusing:** every booking's transaction checks the skater isn't blocked, for each date of a series, and checks a
+    sibling or invited skater too. The family's own refusal is a 409, `BOOKING_PAUSED`. The share-check answers
+    `bookable: false` and says nothing about why.
+  - **Keep or cancel:** `GET /api/coach/booking-blocks`, and `POST` to `/keep` and `/cancel`. *Cancel* is one change
+    batch, never charged, and can be sent again if it stops part-way.
+  - **Lifting:** marking paid or waiving the last overdue line lifts the block in the coach's API; *Undo* on that line
+    brings it back in one transaction. The run clears any block left with nothing overdue.
+- **Decided while building:**
+  - `bookingBlockedDays` is stored with the block, so what is overdue can still be worked out once the coach switches
+    blocking off.
+  - The run lists every coach, not only those with unpaid lines; otherwise a block left after a family's last payment
+    would never be cleared.
+  - `client-tenant` has a Deny on writing `bookingBlockedAt`. The design promised this, but nothing enforced it.
+- **Checked by:** the full core, API, consumer, website and infra test suites. Nothing has run on dev.
+- **Left for the second part, after the design:** the booking page's pause, the Payments banner and *Cancel*'s confirm,
+  the lift and *Undo* messages, and the two emails (root `README.md`, G-52). **Don't let coaches use *Cancel* before the
+  family's email is built**: until then the family isn't told.
+- **To try on dev:** gate rows 13e–13f and 18a–18e; a 2am run that starts a block and one that clears it; a blocked
+  skater's booking sent straight to the API.

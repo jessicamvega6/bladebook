@@ -158,6 +158,15 @@ export class TenantRoles extends Construct {
             StringEqualsIfExists: { 'dynamodb:ReturnValues': 'NONE' },
           },
         }),
+        // Batch 39: only the coach's side starts or lifts a booking block. A booking's check that there is none is
+        // ConditionCheckItem, which this leaves alone.
+        new iam.PolicyStatement({
+          sid: 'NeverWriteBookingBlock',
+          effect: iam.Effect.DENY,
+          actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem'],
+          resources: [table],
+          conditions: { 'ForAnyValue:StringEquals': { 'dynamodb:Attributes': ['bookingBlockedAt'] } },
+        }),
         codeRead('CoachCodeRead', 'CODE#', CODE_ATTRIBUTES),
         codeRead('SkaterCodeRead', 'SKATERCODE#', SKATER_CODE_ATTRIBUTES),
       ]);

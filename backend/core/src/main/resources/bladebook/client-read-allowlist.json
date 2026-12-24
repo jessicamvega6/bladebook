@@ -6,7 +6,7 @@
     "lessonDate", "startTime", "startsAtUtc", "coachTz", "durationMinutes",
     "priceMinor", "currency", "lessonStatus", "shareCount", "joinOrder", "blockSeq",
     "requiredNoticeHours", "maxSkaters", "seatsTaken",
-    "idempotencyKey", "studentStatus",
+    "idempotencyKey", "studentStatus", "bookingBlockedAt",
     "firstName", "lastName", "coachTimezone",
     "displayPhoneToClients", "displayEmailToClients", "businessEmail", "phone",
     "acceptsCash", "acceptsCashapp", "acceptsVenmo", "acceptsPaypal",

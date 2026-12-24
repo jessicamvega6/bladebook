@@ -175,8 +175,8 @@ class ShareServiceTest {
 
     @Test
     void theShareCheckGivesTheDisplayNameAndWhetherTheCoachAcceptedThem() {
-        assertThat(shares.check(park, dana.coachId(), miaCode)).isEqualTo(new ShareService.ShareCheck("Mia C.", true));
-        assertThat(shares.check(chen, dana.coachId(), lilyCode.toLowerCase().replace("-", ""))).isEqualTo(new ShareService.ShareCheck("Lily P.", false));
+        assertThat(shares.check(park, dana.coachId(), miaCode)).isEqualTo(new ShareService.ShareCheck("Mia C.", true, true));
+        assertThat(shares.check(chen, dana.coachId(), lilyCode.toLowerCase().replace("-", ""))).isEqualTo(new ShareService.ShareCheck("Lily P.", false, false));
     }
 
     @Test

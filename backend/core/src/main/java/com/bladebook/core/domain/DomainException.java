@@ -12,7 +12,9 @@ public final class DomainException extends RuntimeException {
     public enum Reason {
         INVALID, NOT_FOUND, CONFLICT,
         /** An item that was never the caller's: a plain "not found" that doesn't confirm it exists (ADR-MASTER section 16). */
-        NO_SUCH_ITEM
+        NO_SUCH_ITEM,
+        /** The family is blocked from booking with this coach (Prevent Booking.md): the website adds Go to Payments. */
+        BOOKING_PAUSED
     }
 
     private final Reason reason;
@@ -35,6 +37,11 @@ public final class DomainException extends RuntimeException {
 
     public static DomainException conflict(String message) {
         return new DomainException(Reason.CONFLICT, null, message);
+    }
+
+    /** Prevent Booking.md, decision 21's wording: no amount. */
+    public static DomainException bookingPaused(String coachFirstName) {
+        return new DomainException(Reason.BOOKING_PAUSED, null, BookingOutcome.pausedMessage(coachFirstName));
     }
 
     /** Not the caller's account missing ({@link #notFound}), but an item asked for that was never theirs. */

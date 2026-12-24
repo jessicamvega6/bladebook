@@ -11,7 +11,13 @@ public enum BookingOutcome {
     /** This skater already holds the time, from another request. Never booked twice. */
     ALREADY_BOOKED,
     /** Taken by someone else, or no longer exists: one answer on purpose (B1). */
-    UNAVAILABLE;
+    UNAVAILABLE,
+    /** The family is blocked from booking with this coach: refused by the booking's own transaction (Prevent Booking.md, decision 36). */
+    PAUSED;
+
+    public static String pausedMessage(String coachFirstName) {
+        return "Booking with " + coachFirstName + " is paused until your balance is paid.";
+    }
 
     /** The one message for every date that couldn't be booked (B1, owner 2026-11-08; wording 2026-11-09). */
     public static final String UNAVAILABLE_MESSAGE = "That time was taken or no longer exists.";

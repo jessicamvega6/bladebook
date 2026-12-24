@@ -4,5 +4,6 @@
   "consumerInvite": ["PK", "SK", "partnerName", "partnerStatus", "invitedClientId", "GSI1PK", "GSI1SK",
     "choiceAnswerBy", "freedPlace", "inviteEmailSent", "joinedEmailSent", "joinedHostEmailSent", "emailSent",
     "requestId"],
-  "latePayment": ["PK", "SK", "paymentStatus", "latePaymentFeeMinor", "latePaymentFeeAddedAt", "requestId"]
+  "latePayment": ["PK", "SK", "paymentStatus", "latePaymentFeeMinor", "latePaymentFeeAddedAt",
+    "bookingBlockedAt", "bookingBlockedDays", "bookingBlockAnswer", "bookingBlockEmailedAt", "bookingBlockLiftedBy", "requestId"]
 }

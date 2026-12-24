@@ -46,8 +46,12 @@ import java.util.UUID;
  */
 public final class ShareService {
 
-    /** The share-check's answer: the display name, and whether the coach has accepted the skater. */
-    public record ShareCheck(String displayName, boolean onCoachRoster) {
+    /**
+     * The share-check's answer: the display name, whether the coach has accepted the skater, and whether they can be booked.
+     * {@code bookable} is false for a skater the coach hasn't accepted, or whose family is blocked; it never says which family
+     * owes what.
+     */
+    public record ShareCheck(String displayName, boolean onCoachRoster, boolean bookable) {
     }
 
     /** One date of an invitation. {@code open}: still waiting and not started; otherwise it has expired (B8). */
@@ -117,11 +121,11 @@ public final class ShareService {
                 .filter(linkedCoach -> linkedCoach.coachId().equals(coachId) && linkedCoach.active()).findFirst()
                 .orElseThrow(() -> DomainException.noSuchItem("That coach couldn’t be found. Reload the page."));
         ShareRepository.CodeMatch match = shares.shareCode(ctx, code).orElseThrow(() -> DomainException.noSuchItem(NO_SUCH_CODE));
-        boolean on = shares.rosterStatus(ctx, coach, match.studentId()).filter(status -> status == StudentStatus.ACTIVE).isPresent();
+        Optional<ShareRepository.Roster> roster = shares.roster(ctx, coach, match.studentId()).filter(ShareRepository.Roster::active);
         // The other family's skater's display name (ADR-MASTER section 18).
         AccessLog.familyRead(ctx, null, "share-check", new AccessLog.Ids().add("coachId", coachId).add("sharedStudentId", match.studentId()),
                 List.of("displayName"));
-        return new ShareCheck(match.displayName(), on);
+        return new ShareCheck(match.displayName(), roster.isPresent(), roster.isPresent() && !roster.get().blocked());
     }
 
     // ------------------------------------------------------------- the invited family
@@ -236,6 +240,9 @@ public final class ShareService {
             }
             throw error;
         }
+        if (accept) {
+            requireNotPaused(ctx, skater);
+        }
         List<LocalDate> done = new ArrayList<>();
         List<LocalDate> skipped = new ArrayList<>();
         List<String> joined = new ArrayList<>();
@@ -263,9 +270,19 @@ public final class ShareService {
         // Nothing changed: never reported as done. A decline whose dates had all started is skipped, as it always was;
         // one whose write was refused (answered in another window meanwhile) is no longer available, as for accepting.
         if (done.isEmpty() && (accept || refused)) {
+            if (accept) {
+                requireNotPaused(ctx, skater); // blocked between the check above and the write
+            }
             throw DomainException.conflict(gone(ctx, inviteId, now));
         }
         return new Answered(skater.studentName(), skater.coachFirstName(), done, skipped);
+    }
+
+    /** Accepting takes on a new lesson, so a blocked family can't (Prevent Booking.md, decision 49); it can still decline. */
+    private void requireNotPaused(ClientContext ctx, LinkedSkater skater) {
+        if (shares.roster(ctx, skater.coach(), skater.studentId()).filter(ShareRepository.Roster::blocked).isPresent()) {
+            throw DomainException.bookingPaused(skater.coachFirstName());
+        }
     }
 
     /**

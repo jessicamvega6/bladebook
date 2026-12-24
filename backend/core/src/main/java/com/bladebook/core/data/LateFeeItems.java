@@ -15,7 +15,8 @@ final class LateFeeItems {
     static final String WAIVED_BY = "latePaymentFeeWaivedBy";
 
     /** What makes adding the fee safe to repeat: the line is still owed and has never had one. Needs {@code :unpaid}. */
-    static final String CAN_ADD = "(attribute_not_exists(paymentStatus) OR paymentStatus = :unpaid) AND attribute_not_exists(" + MINOR + ")";
+    static final String UNPAID = "(attribute_not_exists(paymentStatus) OR paymentStatus = :unpaid)";
+    static final String CAN_ADD = UNPAID + " AND attribute_not_exists(" + MINOR + ")";
     static final String ADD = MINOR + " = :fee, " + ADDED_AT + " = :feeAt";
 
     private LateFeeItems() {

@@ -299,6 +299,20 @@ class EventConsumersTest {
     }
 
     @Test
+    void aBookingBlockStartedOrLiftedReachesTheLinkSync() {
+        String coachId = coach();
+        String active = student(coachId, "ACTIVE");
+        String blocked = active.substring(0, active.lastIndexOf('}')) + ",\"bookingBlockedAt\":{\"S\":\"2026-11-18T08:00:00Z\"}}";
+        assertThat(consumers.run(EventConsumers.Event.StudentChanged, record("MODIFY", "COACH#" + coachId, "STUDENT#s1",
+                blocked, active), "req-b1").count()).isEqualTo(1);
+        assertThat(consumers.run(EventConsumers.Event.StudentChanged, record("MODIFY", "COACH#" + coachId, "STUDENT#s1",
+                active, blocked), "req-b2").count()).isEqualTo(1);
+        assertThat(consumers.run(EventConsumers.Event.StudentChanged, record("MODIFY", "COACH#" + coachId, "STUDENT#s1",
+                blocked, blocked), "req-b3").count()).as("the coach's answer changes nothing the family sees").isEqualTo(-1);
+        assertThat(outbox.list()).isEmpty();
+    }
+
+    @Test
     void anApprovalUpdatesTheFamilysLinkAndSendsNoEmail() {
         String coachId = coach();
         EventConsumers.Outcome outcome = consumers.run(EventConsumers.Event.StudentChanged, record("MODIFY", "COACH#" + coachId, "STUDENT#s1",

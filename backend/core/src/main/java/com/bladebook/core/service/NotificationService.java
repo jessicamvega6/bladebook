@@ -386,6 +386,11 @@ public final class NotificationService {
                     sent += keepOrCancel(coachId, coach, inTime, unsent);
                 }
                 break;
+            case UNPAID_BALANCE:
+                // The other family in a shared lesson is asked as for any leave (Prevent Booking.md, decision 45). The blocked
+                // family's own email waits for its design (Batch 39; README.md, G-52).
+                sent += keepOrCancel(coachId, coach, done, unsent);
+                break;
             default:
                 break;
         }

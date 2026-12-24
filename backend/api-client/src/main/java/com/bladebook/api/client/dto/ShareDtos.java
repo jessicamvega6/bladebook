@@ -18,9 +18,10 @@ public final class ShareDtos {
     public record ShareCheckBody(String shareCode, String coachId) {
     }
 
-    public record ShareCheckResponse(String displayName, boolean onCoachRoster) {
+    /** {@code bookable} false on a skater the coach has accepted: the coach has to sort it out with that family, and no more is said. */
+    public record ShareCheckResponse(String displayName, boolean onCoachRoster, boolean bookable) {
         public static ShareCheckResponse of(ShareService.ShareCheck check) {
-            return new ShareCheckResponse(check.displayName(), check.onCoachRoster());
+            return new ShareCheckResponse(check.displayName(), check.onCoachRoster(), check.bookable());
         }
     }
 

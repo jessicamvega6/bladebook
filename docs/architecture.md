@@ -190,7 +190,7 @@ flowchart LR
         L_Pay["λ Payment reminder<br/>table read/write · email"]
         L_Cancel["λ Schedule change (add, remove, cancel, re-price lesson times)<br/>table read/write"]
         L_Notify["λ Change notifier<br/>table read/write · email · coach SMS (not built yet)"]
-        L_Link["λ Student link sync<br/>table read/write · decline email<br/>mirrors bookingBlockedAt (not built yet)"]
+        L_Link["λ Student link sync<br/>table read/write · decline email<br/>mirrors bookingBlockedAt"]
         L_Family["λ Family sync<br/>table read/write · seat names"]
         L_Invite["λ Invite (shared lessons)<br/>on seat and pending-leave changes,<br/>and booking, joined and ended markers · copies only, no Put or Delete · email"]
     end
@@ -201,7 +201,7 @@ flowchart LR
         L_Drift["λ Nightly drift check<br/>reads table · hands a stuck batch to Schedule change<br/>(metrics as log lines, alarms page)"]
         L_Roller["λ Lesson-time roller (nightly)<br/>and its year close (January 1–7)<br/>table read/write · completion metric"]
         L_Sweep["λ Deadline sweep (hourly)<br/>table read/write · DeadlineSweepCompleted<br/>(its expired email goes through consumer-invite)"]
-        L_Late["λ Late-payment run (daily 2am)<br/>table read/write · adds the fee<br/>(not built yet: starts and lifts blocks,<br/>the booking-paused email to coaches)"]
+        L_Late["λ Late-payment run (daily 2am)<br/>table read/write · adds the fee, starts and lifts blocks<br/>(not built yet: the booking-paused email to coaches)"]
     end
 
     subgraph OnStream["Run on an expired item"]
@@ -392,6 +392,7 @@ erDiagram
         enum   skatingOrg "copied from SKATER"
         string registrationNumber "copied from SKATER"
         datetime bookingBlockedAt "family blocked for an overdue balance"
+        int    bookingBlockedDays "days the block started with; used once blocking is switched off"
         enum   bookingBlockAnswer "KEEP|CANCEL, the coach's answer; kept when lifted"
         datetime bookingBlockEmailedAt "coach emailed about this block"
         string bookingBlockLiftedBy "sort key of the line whose marking lifted it"
@@ -1935,7 +1936,7 @@ sequenceDiagram
         API-->>C: coach website
     else missing - a new signup, or one that failed after step 1
         C->>API: profile - name, phone, coachTimezone and currency (required, d6),<br/>payment details and switches, and the business-email choice
-        Note over C,API: blocking on needs bookingBlockAcknowledged: true, or 400 (not built yet)
+        Note over C,API: blocking on needs bookingBlockAcknowledged: true, or 400
         API->>DB: PutItem COACH#35;<coachId> / PROFILE - coachCode, requiredNoticeHours 24,<br/>businessEmail defaults to loginEmail, bookingBlockAcknowledgedAt = server time if blocking is on
         Note over API,DB: idempotent by construction - a retry<br/>cannot create a second coach
         alt "Use my login email"
@@ -2071,8 +2072,7 @@ sequenceDiagram
 
 Every night at 2am Central Time one job adds the coach's late-payment fee to
 each line past its days, blocks booking for each family with a line past the block days, emails the coach the
-keep-or-cancel question once per block, and lifts any block whose overdue balance has reached $0. Only the fee is built;
-everything about blocks is not built yet. Each step is
+keep-or-cancel question once per block, and lifts any block whose overdue balance has reached $0. The email is not built yet. Each step is
 safe to run twice, so a failed line waits for the next night and the job has no dead-letter queue.
 
 ```mermaid
@@ -2083,16 +2083,17 @@ sequenceDiagram
     participant SES as SES
     participant Bus as EventBridge
     participant Lk as Student link sync λ
-    Note over Sch,Lk: The fee is built - everything about blocks is not built yet
+    Note over Sch,Lk: Built, except the booking-paused email
     Sch->>L: daily trigger
     L->>DB: Scan GSI3 - every coach's UNPAID lines (seats, and owed CANCELLED#35; lines)
+    L->>DB: Scan keys only - every coach, as one with nothing owed may have a block to clear
     L->>DB: GetItem each coach's PROFILE once - latePaymentFeeOn, Minor, Days,<br/>Since, bookingBlockOn, Days
     loop each line past its lesson end + latePaymentFeeDays (fee on, lesson ended after latePaymentFeeSince)
         L->>DB: UpdateItem - latePaymentFeeMinor, latePaymentFeeAddedAt<br/>if paymentStatus = UNPAID and attribute_not_exists(latePaymentFeeMinor)
         Note over L,DB: condition fails - already added, or marked paid meanwhile -<br/>skipped, so the fee is added once only
     end
     loop each family with a line past bookingBlockDays (block on), not yet blocked
-        L->>DB: UpdateItem every skater's STUDENT#35; with that coach - set bookingBlockedAt,<br/>remove bookingBlockAnswer, bookingBlockEmailedAt, bookingBlockLiftedBy (a new block asks again)
+        L->>DB: UpdateItem every skater's STUDENT#35; with that coach - set bookingBlockedAt<br/>and bookingBlockedDays, remove bookingBlockAnswer, bookingBlockEmailedAt, bookingBlockLiftedBy (a new block asks again)
     end
     loop each blocked family without bookingBlockEmailedAt (new, or set by late attendance, §6.3)
         L->>SES: the booking-paused email to the coach - businessEmail, else loginEmail
@@ -2121,7 +2122,7 @@ sequenceDiagram
     participant Bus as EventBridge
     participant N as Change notifier λ
     participant SES as SES
-    Note over C,SES: Not built yet
+    Note over C,SES: The API is built - the banner, the messages on the page and the email are not built yet
     Note over C,API: a blocked family with no bookingBlockAnswer shows the banner -<br/>Keep lessons or Cancel lessons (Prevent Booking.md d42)
     alt Keep lessons
         C->>API: keep
@@ -2469,7 +2470,7 @@ sequenceDiagram
         alt linked and ACTIVE
             CD-->>API: LinkedSkater (private constructor)
             API->>CD: repository write - takes a LinkedSkater, no String overload
-            CD->>DB: write into the coach's partition - the client-tenant role<br/>confines it to that coach. A booking with an invited skater or a sibling<br/>also holds a ConditionCheckItem on their STUDENT#35;, studentStatus = ACTIVE.<br/>Every booking checks attribute_not_exists(bookingBlockedAt) on each skater (not built yet)
+            CD->>DB: write into the coach's partition - the client-tenant role<br/>confines it to that coach. A booking with an invited skater or a sibling<br/>also holds a ConditionCheckItem on their STUDENT#35;, studentStatus = ACTIVE.<br/>Every booking checks attribute_not_exists(bookingBlockedAt) on each skater
         else linked, but declined or still pending (removed: Phase 2)
             CD-->>API: not ACTIVE - an ordinary application event
             API-->>F: 409 "Mia's lessons are no longer available to book.<br/>Contact Coach Dana."

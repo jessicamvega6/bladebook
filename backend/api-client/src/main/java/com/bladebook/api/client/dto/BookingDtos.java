@@ -90,11 +90,14 @@ public final class BookingDtos {
     public record LateTermsDto(Integer feeMinor, String currency, Integer feeDays, Integer blockDays) {
     }
 
-    /** {@code skaterLessons}: the skater's lessons with every coach, for the clash warning (Batch 19). */
+    /**
+     * {@code skaterLessons}: the skater's lessons with every coach, for the clash warning (Batch 19). {@code bookingPaused}: the
+     * family can't book with this coach until its balance is paid (Batch 39).
+     */
     public record PageResponse(String coachFirstName, String coachLastName, String coachTimezone, int requiredNoticeHours,
                                LateTermsDto late, String today, String now, String windowFirst, String windowLast, boolean hasSchedule,
                                List<TimeDto> times, List<LessonDto> familyLessons, List<SpecialDto> specials,
-                               List<LessonDto> skaterLessons) {
+                               List<LessonDto> skaterLessons, boolean bookingPaused) {
         public static PageResponse of(BookingService.BookingPage page) {
             return new PageResponse(page.coachFirstName(), page.coachLastName(), page.coachTimezone(), page.requiredNoticeHours(),
                     new LateTermsDto(page.late().feeMinor(), page.late().currency(), page.late().feeDays(), page.late().blockDays()),
@@ -106,7 +109,7 @@ public final class BookingDtos {
                     page.familyLessons().stream().map(LessonDto::of).toList(),
                     page.specials().stream().map(special -> new SpecialDto(special.kind(), special.name(),
                             special.startDate().toString(), special.endDate().toString())).toList(),
-                    page.skaterLessons().stream().map(LessonDto::of).toList());
+                    page.skaterLessons().stream().map(LessonDto::of).toList(), page.paused());
         }
     }
 
@@ -175,8 +178,11 @@ public final class BookingDtos {
         public static BookResponse of(BookingService.BookingResult result) {
             return new BookResponse(result.coachFirstName(), result.studentName(),
                     result.picks().stream().map(pick -> new PickResultDto(
-                    pick.date().toString(), pick.startTime().toString(), pick.outcome().name(),
-                    pick.outcome() == BookingOutcome.UNAVAILABLE ? BookingOutcome.UNAVAILABLE_MESSAGE : null,
+                    pick.date().toString(), pick.startTime().toString(),
+                    // Paused part-way through a request: not booked, with the reason in the message.
+                    (pick.outcome() == BookingOutcome.PAUSED ? BookingOutcome.UNAVAILABLE : pick.outcome()).name(),
+                    pick.outcome() == BookingOutcome.UNAVAILABLE ? BookingOutcome.UNAVAILABLE_MESSAGE
+                            : pick.outcome() == BookingOutcome.PAUSED ? BookingOutcome.pausedMessage(result.coachFirstName()) : null,
                     pick.durationMinutes(), pick.priceMinor(), pick.currency(), pick.recurrenceId())).toList(),
                     result.series().stream().map(SeriesDto::of).toList(),
                     result.shared() == null ? null

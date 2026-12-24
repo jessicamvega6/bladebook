@@ -148,7 +148,8 @@ final class FamilyItems {
 
     static SkaterLink link(Map<String, AttributeValue> item) {
         return new SkaterLink(readString(item, "coachId"), readString(item, "studentId"), readString(item, "studentName"),
-                StudentStatus.parse(readString(item, "studentStatus")), readString(item, "coachFirstName"), readString(item, "coachLastName"));
+                StudentStatus.parse(readString(item, "studentStatus")), readString(item, "coachFirstName"), readString(item, "coachLastName"),
+                item.containsKey(BookingBlockRepository.BLOCKED_AT));
     }
 
     static StudentRecord student(Map<String, AttributeValue> item) {

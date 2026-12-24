@@ -5,6 +5,7 @@ import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.FinancialRepository;
+import com.bladebook.core.data.BookingBlockRepository;
 import com.bladebook.core.data.PaymentRepository;
 import com.bladebook.core.data.PaymentRepository.OwedLine;
 import com.bladebook.core.data.PaymentRepository.PaidSeat;
@@ -13,6 +14,7 @@ import com.bladebook.core.data.StudentRepository;
 import com.bladebook.core.domain.Attendance;
 import com.bladebook.core.domain.CancellationLine;
 import com.bladebook.core.domain.ClientRelationship;
+import com.bladebook.core.domain.BookingBlockAnswer;
 import com.bladebook.core.domain.CoachProfile;
 import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.FinancialSummary;
@@ -51,12 +53,34 @@ public final class PaymentService {
      * the coach's time zone, so it can't be marked paid, have how they paid changed or be undone; an unpaid one can still
      * be waived (G-39, Batch 27). {@code lateCancel}: set only on a family's late cancellation (Batch 36), whose
      * {@code attendance} is then null, since the lesson never took place. {@code report}: on an unpaid lesson the family says
-     * it has paid for (Batch 34), when and with what; otherwise null.
+     * it has paid for (Batch 34), when and with what; otherwise null. {@code block}: only on a write's answer, when it lifted
+     * the family's booking block or brought it back; otherwise null.
      */
     public record Row(LocalDate date, LocalTime startTime, int durationMinutes, String studentId, String fullName, String familyName,
                       ClientRelationship relationship, Attendance.Shown attendance, int amountMinor, String currency,
                       Payment.Status status, Payment.Via paidVia, String paidViaOther, List<String> sharedWith, Instant paidAt, Integer closedYear,
-                      boolean viewOnly, LateCancel lateCancel, PaymentReport report, LateFee fee) {
+                      boolean viewOnly, LateCancel lateCancel, PaymentReport report, LateFee fee, BlockChange block) {
+
+        Row(LocalDate date, LocalTime startTime, int durationMinutes, String studentId, String fullName, String familyName,
+            ClientRelationship relationship, Attendance.Shown attendance, int amountMinor, String currency,
+            Payment.Status status, Payment.Via paidVia, String paidViaOther, List<String> sharedWith, Instant paidAt, Integer closedYear,
+            boolean viewOnly, LateCancel lateCancel, PaymentReport report, LateFee fee) {
+            this(date, startTime, durationMinutes, studentId, fullName, familyName, relationship, attendance, amountMinor, currency, status,
+                    paidVia, paidViaOther, sharedWith, paidAt, closedYear, viewOnly, lateCancel, report, fee, null);
+        }
+
+        Row withBlock(BlockChange change) {
+            return new Row(date, startTime, durationMinutes, studentId, fullName, familyName, relationship, attendance, amountMinor, currency,
+                    status, paidVia, paidViaOther, sharedWith, paidAt, closedYear, viewOnly, lateCancel, report, fee, change);
+        }
+    }
+
+    /**
+     * What a write did to the family's booking block, for the note the page shows. {@code paused}: the block is back (Undo);
+     * otherwise it was lifted. {@code lessonsCancelled}: the coach had cancelled their lessons, which neither brings back
+     * (Prevent Booking.md, decisions 41 and 42).
+     */
+    public record BlockChange(boolean paused, String familyName, boolean lessonsCancelled) {
     }
 
     /**
@@ -204,7 +228,7 @@ public final class PaymentService {
         if (!payments.markPaid(ctx, s.seat().key(), s.status(), s.paidAt(), s.paidVia(), via, other, clock.instant(), s.fee())) {
             throw DomainException.conflict(CHANGED);
         }
-        return reread(ctx, date, start, studentId);
+        return reread(ctx, date, start, studentId).withBlock(settled(ctx, coach, s.status(), s.seat().key(), s.seat().clientId()));
     }
 
     /**
@@ -228,7 +252,7 @@ public final class PaymentService {
         if (!payments.waive(ctx, s.seat().key(), clock.instant(), s.fee())) {
             throw DomainException.conflict(CHANGED);
         }
-        return reread(ctx, date, start, studentId);
+        return reread(ctx, date, start, studentId).withBlock(settled(ctx, coach(ctx), s.status(), s.seat().key(), s.seat().clientId()));
     }
 
     /**
@@ -254,6 +278,7 @@ public final class PaymentService {
         ZoneId zone = ZoneId.of(coach(ctx).coachTimezone());
         Payment.checkChangeable(date, LocalDate.ofInstant(now, zone));
         OptionalInt counted = FinancialSummary.countedIn(date, s.paidAt(), zone);
+        BookingBlockRepository.Family again = liftedBy(ctx, s.seat().key(), s.seat().clientId());
         boolean done;
         if (closedYear(s, zone, LocalDate.ofInstant(now, zone).getYear()) != null) {
             if (closedYears == null) {
@@ -262,14 +287,14 @@ public final class PaymentService {
             closedYears.saveBeforeUndo(ctx, counted.getAsInt());
             Row was = reread(ctx, date, start, studentId);
             done = payments.undo(ctx, s.seat().key(), s.paidAt(), s.paidVia(), new FinancialRepository.Undone(now, s.seat().key(), date, start, studentId,
-                    was.amountMinor(), was.currency(), counted.getAsInt()));
+                    was.amountMinor(), was.currency(), counted.getAsInt()), again, now);
         } else {
-            done = payments.undo(ctx, s.seat().key(), s.paidAt(), s.paidVia());
+            done = payments.undo(ctx, s.seat().key(), s.paidAt(), s.paidVia(), null, again, now);
         }
         if (!done) {
             throw DomainException.conflict(CHANGED);
         }
-        return reread(ctx, date, start, studentId);
+        return reread(ctx, date, start, studentId).withBlock(again == null ? null : change(true, again));
     }
 
     /**
@@ -316,7 +341,7 @@ public final class PaymentService {
         if (!payments.markPaid(ctx, key, owed.status(), owed.paidAt(), owed.paidVia(), via, other, clock.instant(), owed.fee())) {
             throw DomainException.conflict(CHANGED);
         }
-        return logged(ctx, "payments-markpaid", rereadLine(ctx, key));
+        return logged(ctx, "payments-markpaid", rereadLine(ctx, key).withBlock(settled(ctx, coach, owed.status(), key, owed.line().clientId())));
     }
 
     /** Waives a family's late cancellation: final, as a lesson's waive is (R7). */
@@ -326,7 +351,7 @@ public final class PaymentService {
         if (!payments.waive(ctx, key, clock.instant(), owed.fee())) {
             throw DomainException.conflict(CHANGED);
         }
-        return logged(ctx, "payments-waive", rereadLine(ctx, key));
+        return logged(ctx, "payments-waive", rereadLine(ctx, key).withBlock(settled(ctx, coach(ctx), owed.status(), key, owed.line().clientId())));
     }
 
     /** A paid late cancellation back to unpaid, with a closed year's correction as {@link #undo} writes for a lesson. */
@@ -338,6 +363,7 @@ public final class PaymentService {
         CancellationLine line = owed.line();
         Payment.checkChangeable(line.lessonDate(), LocalDate.ofInstant(now, zone));
         OptionalInt counted = FinancialSummary.countedIn(line.lessonDate(), owed.paidAt(), zone);
+        BookingBlockRepository.Family again = liftedBy(ctx, key, line.clientId());
         boolean done;
         if (counted.isPresent() && counted.getAsInt() < LocalDate.ofInstant(now, zone).getYear()) {
             if (closedYears == null) {
@@ -345,14 +371,44 @@ public final class PaymentService {
             }
             closedYears.saveBeforeUndo(ctx, counted.getAsInt());
             done = payments.undo(ctx, key, owed.paidAt(), owed.paidVia(), new FinancialRepository.Undone(now, key, line.lessonDate(),
-                    line.startTime(), line.studentId(), LateFee.owed(line.priceMinor(), owed.fee()), line.currency(), counted.getAsInt()));
+                    line.startTime(), line.studentId(), LateFee.owed(line.priceMinor(), owed.fee()), line.currency(), counted.getAsInt()), again, now);
         } else {
-            done = payments.undo(ctx, key, owed.paidAt(), owed.paidVia());
+            done = payments.undo(ctx, key, owed.paidAt(), owed.paidVia(), null, again, now);
         }
         if (!done) {
             throw DomainException.conflict(CHANGED);
         }
-        return logged(ctx, "payments-undo", rereadLine(ctx, key));
+        return logged(ctx, "payments-undo", rereadLine(ctx, key).withBlock(again == null ? null : change(true, again)));
+    }
+
+    // ---------------------------------------------------------------------- the booking block (Batch 39)
+
+    /**
+     * After a line is marked paid or waived: lifts the family's booking block if nothing overdue is left, and says so. If this
+     * stops part-way the payment stands and the nightly run lifts the block.
+     *
+     * @param was the line's status before: only settling an unpaid line can lift a block, not changing how it was paid
+     */
+    private BlockChange settled(AccessContext ctx, CoachProfile coach, Payment.Status was, String key, String clientId) {
+        if (was != Payment.Status.UNPAID) {
+            return null;
+        }
+        BookingBlockRepository.Coach blocks = payments.blocks().of(ctx);
+        BookingBlockRepository.Family family = blocks.family(clientId).filter(BookingBlockRepository.Family::blocked).orElse(null);
+        if (family == null || blocks.hasOverdue(clientId, family.overdueDays(coach.latePayments()), ZoneId.of(coach.coachTimezone()), clock.instant())
+                || !blocks.lift(family, key)) {
+            return null;
+        }
+        return change(false, family);
+    }
+
+    /** The family whose block marking this line lifted, for its Undo to bring back; null if it lifted none, or another line did. */
+    private BookingBlockRepository.Family liftedBy(AccessContext ctx, String key, String clientId) {
+        return payments.blocks().of(ctx).family(clientId).filter(family -> !family.blocked() && key.equals(family.liftedBy())).orElse(null);
+    }
+
+    private static BlockChange change(boolean paused, BookingBlockRepository.Family family) {
+        return new BlockChange(paused, family.familyName(), family.answer() == BookingBlockAnswer.CANCEL);
     }
 
     private OwedLine owedAsSeen(AccessContext ctx, String key, Seen seen) {

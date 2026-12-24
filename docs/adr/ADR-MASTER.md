@@ -127,7 +127,7 @@ parent, or a family who starts coaching, adds no function (§15).
 | `consumer-payment-reminder` | `CheckInRecorded` | Payment-reminder email. |
 | `consumer-schedule-change` | `ScheduleChanged` (and direct invocation by `reconcile-schedule` and `sched-drift-check`) | Adds, removes, cancels and re-prices lesson times (§9); finishes a stuck change batch, including a coach's multi-lesson cancel (§10, §19). |
 | `consumer-change-notifier` | `LessonsChanged` | One message per family (or to the coach) per change batch; the coach's late-cancellation SMS (not built yet). |
-| `consumer-student-link` | `StudentChanged` | Keeps the family's link item in step with the coach's `STUDENT#` item, `bookingBlockedAt` included (not built yet); sends the decline email. |
+| `consumer-student-link` | `StudentChanged` | Keeps the family's link item in step with the coach's `STUDENT#` item, `bookingBlockedAt` included; sends the decline email. |
 | `consumer-family-sync` | `FamilyChanged` | Copies family and skater details to every coach's `STUDENT#` record and upcoming seats; issues share codes. |
 | `consumer-invite` | Seat changes, lesson-time `pendingLeave` changes, and booking, joined and ended markers | Writes read-only copies on seats; sends shared-lesson emails (§8). A booking's invitation, an answer's "joined" emails, and "declined" and "withdrawn" are sent from their markers, once every date is written. |
 | `consumer-ttl-archiver` | DynamoDB Stream, Time to Live (TTL) removals only | Copies expired items to the archive bucket. |
@@ -136,7 +136,7 @@ parent, or a family who starts coaching, adds no function (§15).
 | `sched-drift-check` | Scheduler, nightly | Checks for unfinished or missing schedule changes; hands a stuck batch to `consumer-schedule-change` to finish. Writes nothing to the table itself. |
 | `sched-lesson-roller` | Scheduler, nightly; and January 1–7 | Keeps lesson times stored ~15 months ahead. Its second rule, `sched-year-close`, saves last year's figures for every coach (§12, §14). |
 | `sched-deadline-sweep` | Scheduler, hourly | Acts on shared-lesson deadlines (GSI4). |
-| `sched-late-payment` | Scheduler, daily 02:00 `America/Chicago` | Adds the late-payment fee to overdue owed lines; and, not built yet, starts booking blocks and sends the coach the booking-paused email, and clears blocks whose overdue balance is $0 (§14). |
+| `sched-late-payment` | Scheduler, daily 02:00 `America/Chicago` | Adds the late-payment fee to overdue owed lines; starts booking blocks; clears blocks whose overdue balance is $0; and, not built yet, sends the coach the booking-paused email (§14). |
 | `auth-post-confirmation` | Cognito post-confirmation, when a new account's email is verified; and Cognito post-authentication, on every sign-in | Adds `Coach` or `Client`, chosen by the app client the person signed up through. On sign-in it does nothing unless the sign-in carries the "add the other side" note; then it adds this app client's group: `Client` through the family app client, `Coach` through the coach app client (a coach who is also a parent, and a family who starts coaching, `FeatureDecriptions/Coach Who Is Also a Parent.md`). It reads no groups; adding a group the account already has changes nothing. A failure there fails the sign-in. |
 
 **Outside the count**, not in the request path: the
@@ -154,13 +154,13 @@ what its single-item actions allow.
 
 | Function | DynamoDB | Indexes | Other services |
 |---|---|---|---|
-| `api-coach` | **None on its own role.** Assumes `coach-tenant` per request, and `support-ticket-writer` for the Support form (§16). Through `coach-tenant` its writes to seats and `STUDENT#` items include the late-payment fee attributes; and, not built yet, `bookingBlockedAt`/`bookingBlockAnswer`, with a read of GSI3 filtered on `clientId` to lift a block (§7, §12). | GSI3 only, via `coach-tenant` | `ses:SendEmail` for **two templates only**, the business-email confirmation (`business-email-confirmation`) and a coach's Support ticket (`support-ticket`), from the environment's sending address (`ses:FromAddress`). Written into the templates' resource ARNs where SES allows; an infrastructure test checks that any other template is refused. `secretsmanager:GetSecretValue` on the origin secret only, to check CloudFront's header. |
+| `api-coach` | **None on its own role.** Assumes `coach-tenant` per request, and `support-ticket-writer` for the Support form (§16). Through `coach-tenant` its writes to seats and `STUDENT#` items include the late-payment fee attributes and the booking block's (`bookingBlockedAt`, `bookingBlockAnswer`), with a read of GSI3 filtered on `clientId` to lift a block (§7, §12). | GSI3 only, via `coach-tenant` | `ses:SendEmail` for **two templates only**, the business-email confirmation (`business-email-confirmation`) and a coach's Support ticket (`support-ticket`), from the environment's sending address (`ses:FromAddress`). Written into the templates' resource ARNs where SES allows; an infrastructure test checks that any other template is refused. `secretsmanager:GetSecretValue` on the origin secret only, to check CloudFront's header. |
 | `api-client` | **None on its own role.** Assumes `client-tenant` per request, `code-lookup` before sign-in, and `support-ticket-writer` for the Support form (§16). | GSI1 only, via `client-tenant` | `ses:SendEmail` for **one template only**, a family's Support ticket (`support-ticket`). `secretsmanager:GetSecretValue` on the origin secret only, to check CloudFront's header |
 | `consumer-booking-confirmation` | `GetItem`, `Query` on the coach's and family's partitions; `UpdateItem` on the coach's (its guard) | none | `ses:SendEmail` |
 | `consumer-payment-reminder` | `GetItem`, `Query` on the coach's and family's partitions; `UpdateItem` on the coach's | none | `ses:SendEmail` (SNS from Phase 2) |
 | `consumer-change-notifier` | `GetItem`, `Query` on the coach's and family's partitions; `UpdateItem` on the coach's (its guards). No transaction writes | none | `ses:SendEmail`; `sns:Publish`, `sns:CheckIfPhoneNumberIsOptedOut` (not built yet) |
 | `consumer-schedule-change` | `GetItem`, `Query`, `PutItem`, `UpdateItem`, `DeleteItem`, `ConditionCheckItem` (a re-price checks the seats it was planned for in its transaction) | none | none |
-| `consumer-student-link` | `UpdateItem`, `DeleteItem` and `GetItem` on the family's link; `GetItem` on the coach profile and the family's profile (the decline email's address). Its link writes also mirror `bookingBlockedAt` (not built yet). | none | `ses:SendEmail` |
+| `consumer-student-link` | `UpdateItem`, `DeleteItem` and `GetItem` on the family's link; `GetItem` on the coach profile and the family's profile (the decline email's address). Its link writes also mirror `bookingBlockedAt`. | none | `ses:SendEmail` |
 | `consumer-family-sync` | `Query` on the family's partition; `UpdateItem` on it and the coaches' partitions; `PutItem` and `DeleteItem` on `SKATERCODE#` items only (issuing share codes) | none | none |
 | `consumer-invite` | Reads; `UpdateItem` limited by `dynamodb:Attributes` to the key fields, `partnerName`, `partnerStatus`, `invitedClientId`, `GSI1PK`, `GSI1SK`, `choiceAnswerBy`, `freedPlace`, `requestId`, and its own email guards `inviteEmailSent`, `joinedEmailSent`, `joinedHostEmailSent` and (on ended invitations) `emailSent`. **No `PutItem` or `DeleteItem.`** | **GSI1** (`Query`, the family's seats) | `ses:SendEmail` (SNS from Phase 2) |
 | `consumer-ttl-archiver` | **None** — reads the stream only | none | `s3:PutObject`, `s3:PutObjectTagging` on the archive bucket |
@@ -168,7 +168,7 @@ what its single-item actions allow.
 | `sched-unpaid-reminder` | `Scan` on GSI3; `GetItem`, `Query` and `UpdateItem` in the coach's partition (the `Query` lists a lesson's seats, for a shared lesson's split). Its threshold comes in an environment variable set from the deploy's config; no Parameter Store | **GSI3** (scanned) | `ses:SendEmail` |
 | `sched-drift-check` | `Query` on GSI2 and the table, `GetItem` — **read-only** | **GSI2** | `lambda:InvokeFunction` on `consumer-schedule-change` only (to finish a stuck batch). CloudWatch metrics, written as log lines (no permission needed): it pages through the alarms on them, like every other job |
 | `sched-lesson-roller` (with `sched-year-close`, its second rule) | `Scan` of the table limited by `dynamodb:Attributes` to `PK` and `SK` (with `Select = SPECIFIC_ATTRIBUTES`), to list the coaches; `GetItem`, `Query`, `PutItem` and `ConditionCheckItem` on the table (a lesson time is added only while the schedule it was planned from is unchanged, checked in the same transaction). **No `UpdateItem` or `DeleteItem`**: it only adds lesson times and saves `CLOSEDYEAR#` items, each under an `attribute_not_exists` condition. | none | CloudWatch metrics (its completion metric) |
-| `sched-late-payment` | `Scan` on GSI3; `GetItem` in the coach's partition; `UpdateItem` there limited by `dynamodb:Attributes` to `latePaymentFeeMinor`, `latePaymentFeeAddedAt`, the `paymentStatus` its condition checks, the keys and `requestId` (`write-attribute-lists.json`, `latePayment`). **With the booking block, not built yet:** `Query` on `STUDENT#` items by coach, and `UpdateItem` on them limited to `bookingBlockedAt`, `bookingBlockEmailedAt`, and `bookingBlockAnswer` and `bookingBlockLiftedBy` (removed on a new block). | **GSI3** (scanned) | None; with the booking block, `ses:SendEmail` to coaches (the booking-paused email) |
+| `sched-late-payment` | `Scan` on GSI3; a keys-only `Scan` for the list of coaches (`sched-lesson-roller`'s), as a coach whose families owe nothing now has no GSI3 line but may have a block to clear; `GetItem`, `Query` and `ConditionCheckItem` in the coach's partition; `UpdateItem` there limited by `dynamodb:Attributes` to `latePaymentFeeMinor`, `latePaymentFeeAddedAt`, the `paymentStatus` its conditions check, `bookingBlockedAt`, `bookingBlockedDays`, `bookingBlockEmailedAt`, `bookingBlockAnswer`, `bookingBlockLiftedBy`, the keys and `requestId` (`write-attribute-lists.json`, `latePayment`). | **GSI3** (scanned) | None; with the booking-paused email, not built yet, `ses:SendEmail` to coaches (the booking-paused email) |
 | `sched-deadline-sweep` | `Query` on GSI4 only; `GetItem`, `PutItem`, `UpdateItem` and `DeleteItem` on the table. **No `Query` or `Scan` of the table itself.** It deletes an expired invited seat and writes its `SEATEND#` (`EXPIRED`), and clears the deadline; it writes no `CHANGEBATCH#` or `CANCELLED#` items. One of two functions whose execution role can delete in any coach's partition (with `consumer-schedule-change`; `consumer-student-link` deletes only in `CLIENT#` partitions). | **GSI4** (only this function) | none: it sends no email; its expired email comes from `consumer-invite` |
 | `auth-post-confirmation` | **None** | none | `cognito-idp:AdminAddUserToGroup` on this user pool only. Cognito calls it synchronously, so it has no dead-letter queue. Cognito confirms the account first, so a failure leaves it confirmed with no group, and the person can't retry. Its errors page the owner, who adds the group by hand (`docs/runbooks/stuck-account.md`). |
 
@@ -223,7 +223,7 @@ ADR-016, ADR-017, ADR-020, ADR-022, ADR-025, ADR-026, ADR-029, ADR-031, ADR-033,
 | Temporary schedule header | `COACH#<coachId>` | `SCHEDULE#TEMP#<tempId>` | `scheduleName`, `startDate`, `endDate` |
 | Date override | `COACH#<coachId>` | `SCHEDULE#DATE#<yyyy-mm-dd>` | `blocks`, `tempId` |
 | Schedule-change lease | `COACH#<coachId>` | `SCHEDULE#APPLYING` | `holder`, `leasedAt`, `rerun`: one run of the schedule change at a time (§9, "Execution"). Present only while a run holds it |
-| Coach's skater record | `COACH#<coachId>` | `STUDENT#<studentId>` | `clientId`, `studentStatus`, `studentName`, contact copies (`clientName`, `clientEmail`, `clientPhone`), `skatingOrg`, `registrationNumber`, and (not built yet) `bookingBlockedAt` (the family is blocked from booking with this coach; set on every skater in the family) and `bookingBlockAnswer` (the coach's *Keep* or *Cancel* answer), `bookingBlockEmailedAt` (the coach has been sent the booking-paused email for this block) and `bookingBlockLiftedBy` (the line whose marking lifted it, for *Undo*) |
+| Coach's skater record | `COACH#<coachId>` | `STUDENT#<studentId>` | `clientId`, `studentStatus`, `studentName`, contact copies (`clientName`, `clientEmail`, `clientPhone`), `skatingOrg`, `registrationNumber`, `bookingBlockedAt` (the family is blocked from booking with this coach; set on every skater in the family), `bookingBlockedDays` (the days the block started with, which still decide what is overdue once the coach switches blocking off), `bookingBlockAnswer` (the coach's *Keep* or *Cancel* answer), `bookingBlockEmailedAt` (the coach has been sent the booking-paused email for this block; nothing sets it until that email is built) and `bookingBlockLiftedBy` (the line whose marking lifted it, for *Undo*) |
 | Lesson time | `COACH#<coachId>` | `LESSON#<date>#<startTime>` | `lessonStatus`, `lessonDate`, `startTime`, `startsAtUtc`, `coachTz`, `durationMinutes`, `priceMinor`, `currency`, `missedLessonFeeMinor`, `requiredNoticeHours`, `maxSkaters`, `seatsTaken`, `shareCount`, `joinOrder`, `blockSeq`, `iceType`, `scheduleVersion`, `pendingLeave`, `dueAt`/`dueKind` (older records only; never written) |
 | Seat | `COACH#<coachId>` | `SEAT#<date>#<startTime>#<studentId>` | See §7 |
 | Ended invitation | `COACH#<coachId>` | `SEATEND#<date>#<startTime>#<studentId>#<isoTs>` | `seatOutcome`, `endedAt`, `endedBy` (the family or `SWEEP`; the coach from Phase 2), `studentId`, `studentName`, `clientId`, `inviteId` |
@@ -234,7 +234,7 @@ ADR-016, ADR-017, ADR-020, ADR-022, ADR-025, ADR-026, ADR-029, ADR-031, ADR-033,
 | Payment correction | `COACH#<coachId>` | `PAYCORRECTION#<isoTs>#<seatKey>` | `undoneAt`, `lessonDate`, `startTime`, `studentId`, `amountMinor`, `currency`, `forYear`, `undoneBy`, `expiresAt` (lesson-record window, §20) (§12) |
 | Family profile | `CLIENT#<sub>` | `PROFILE` | `clientName`, `clientEmail`, `clientPhone`, `smsOptIn` (Phase 2) |
 | Skater | `CLIENT#<sub>` | `SKATER#<studentId>` | `studentName`, `isMinor`, `clientRelationship`, `shareCode`, `skatingOrg`, `registrationNumber` |
-| Link (skater ↔ coach) | `CLIENT#<sub>` | `STUDENT#<coachId>#<studentId>` | `studentName`, status, the coach's name, `signedUpAt` (the coach's record's, so a decline deletes only the link it belonged to), `declineEmailAt` (the decline email's claim: the link goes only after the email, so a send SES doesn't accept is retried), `bookingBlockedAt` (mirrored from the coach's record by `consumer-student-link`, so the booking page can show the block; not built yet) |
+| Link (skater ↔ coach) | `CLIENT#<sub>` | `STUDENT#<coachId>#<studentId>` | `studentName`, status, the coach's name, `signedUpAt` (the coach's record's, so a decline deletes only the link it belonged to), `declineEmailAt` (the decline email's claim: the link goes only after the email, so a send SES doesn't accept is retried), `bookingBlockedAt` (mirrored from the coach's record by `consumer-student-link`, so the booking page can show the block) |
 | Recurrence header | `CLIENT#<sub>` | `RECURRENCE#<coachId>#<recurrenceId>` | `studentId`, `clientId`, `weekday`, `startTime`, `intervalWeeks`, `endDate`, `startedOn`, `recurrenceStatus`, `changingId` and `changingSince` (a change in progress: claimed before any lesson is cancelled, so a second window's change is refused; counts as abandoned after 5 minutes) |
 | Share code | `SKATERCODE#<code>` | `CODE` | the skater's ID and display name |
 | Booking request | `CLIENT#<sub>` | `BOOKREQUEST#<idempotencyKey>` | `requestHash` (SHA-256 of what the request asks for, share code included; never the request itself), `requestedAt`, `expiresAt` (30 days). Written by `api-client` before a request's first date, so a key used again for a different request is refused even if the first try died part-way (§7) |
@@ -251,7 +251,7 @@ the skater is. The coach's `STUDENT#` record holds copies.
 |---|---|---|---|
 | **GSI1** | `GSI1PK = CLIENT#<clientId>`, `GSI1SK = SEAT#<date>#<startTime>`, or `CANCELLED#<date>#<startTime>` for a chargeable cancellation line | A family's seats and late cancellations, across every coach | `api-client` |
 | **GSI2** | `GSI2PK = DATE#<date>`, `GSI2SK = COACH#<coachId>#<startTime>` | Every `BOOKED`, `CHECKED_IN` or `NO_SHOW` seat by local date | `sched-day-reminder`, `sched-drift-check` (and `sched-daily-report` from Phase 2) |
-| **GSI3** (sparse) | `GSI3PK = COACH#<coachId>`, `GSI3SK = UNPAID#<date>#<studentId>` | Seats and chargeable cancellation lines while `UNPAID` | `api-coach` (including, not built yet, its read of a family's overdue balance to lift a booking block), `sched-unpaid-reminder`, `sched-late-payment` (nightly scan) |
+| **GSI3** (sparse) | `GSI3PK = COACH#<coachId>`, `GSI3SK = UNPAID#<date>#<studentId>` | Seats and chargeable cancellation lines while `UNPAID` | `api-coach` (including its read of a family's overdue balance to lift a booking block), `sched-unpaid-reminder`, `sched-late-payment` (nightly scan) |
 | **GSI4** (sparse) | `GSI4PK = DUE`, `GSI4SK = <dueAtUtc>#<coachId>#<itemKey>` | Records with a pending deadline | `sched-deadline-sweep` only |
 
 **Every index projects all attributes** (`ALL`), as the local table does. The family reads its own
@@ -271,15 +271,15 @@ GSI1 keys only from `consumer-invite` (§8).
 | `seatOutcome` | `DECLINED` \| `WITHDRAWN` \| `EXPIRED` |
 | `paymentStatus` | `UNPAID` \| `PAID` \| `WAIVED` |
 | `paidVia` | `CASH` \| `CASHAPP` \| `VENMO` \| `PAYPAL` \| `OTHER` |
-| `cancelledBy` | `CLIENT` \| `COACH` \| `SCHEDULE_CHANGE` \| `UNPAID_BALANCE` (never chargeable; not built yet) \| `NO_ANSWER` (on older records only; never written) |
-| `batchSource` | `DEFAULT` \| `DATE_OVERRIDE` \| `LESSON` \| `DAY` \| `WEEK` \| `RECURRENCE` \| `RECONCILE` \| `UNPAID_BALANCE` (the coach's *Cancel* for a blocked family; not built yet) |
+| `cancelledBy` | `CLIENT` \| `COACH` \| `SCHEDULE_CHANGE` \| `UNPAID_BALANCE` (never chargeable) \| `NO_ANSWER` (on older records only; never written) |
+| `batchSource` | `DEFAULT` \| `DATE_OVERRIDE` \| `LESSON` \| `DAY` \| `WEEK` \| `RECURRENCE` \| `RECONCILE` \| `UNPAID_BALANCE` (the coach's *Cancel* for a blocked family) |
 | `planStatus` | `WRITING` \| `COMPLETE` |
 | `executionStatus` | `PLANNED` \| `EXECUTED` \| `SKIPPED` |
 | `skippedReason` | `BOOKING_GONE` \| `NO_LONGER_NEEDED` \| `LESSON_PASSED` \| `CHECKED_IN` |
 | `notificationStatus` | `PENDING` \| `SENT` \| `FAILED` \| `SUPPRESSED` |
 | `dueKind` | `EXPIRE` \| `ANSWER` (on older records only; never written; the sweep clears it) |
 | `recurrenceStatus` | `ACTIVE` \| `ENDED` |
-| `bookingBlockAnswer` | `KEEP` \| `CANCEL` (not built yet) |
+| `bookingBlockAnswer` | `KEEP` \| `CANCEL` |
 | `skatingOrg` | `USFS` \| `USA_HOCKEY` \| `LEARN_TO_SKATE_USA` |
 
 `SENT` means SES or SNS accepted the message, not that it was delivered. `SUPPRESSED` means the
@@ -294,7 +294,7 @@ number had opted out, so no SMS was attempted.
 | `LessonsChanged` | A `CHANGEBATCH#` header reaching `executionStatus = EXECUTED` (new image `EXECUTED`, old image absent or not `EXECUTED`) | `consumer-change-notifier` |
 | `CheckInRecorded` | Attendance write, `CHECKED_IN` | `consumer-payment-reminder` |
 | `NoShowRecorded` | Attendance write, `NO_SHOW` | Payment reminder — Phase 2 |
-| `StudentChanged` | `STUDENT#` modified (`studentStatus`, `studentName`, and `bookingBlockedAt`, not built yet, mirrored to the link item) or removed | `consumer-student-link` |
+| `StudentChanged` | `STUDENT#` modified (`studentStatus`, `studentName`, and `bookingBlockedAt`, mirrored to the link item) or removed | `consumer-student-link` |
 | `FamilyChanged` | `CLIENT#` `PROFILE` or `SKATER#` created or modified (a new skater needs its share code, §5) | `consumer-family-sync` |
 | `SharedLessonChanged` | A shared-lesson seat change, a lesson time's `pendingLeave` written or cleared, or a booking, joined or ended marker written (the booking's invitation, the answer's "joined" emails, "declined" or "withdrawn") | `consumer-invite` |
 
@@ -361,7 +361,7 @@ archiver reads them.
 | `displayPhoneToClients`, `displayEmailToClients` | Off by default |
 | `smsCancellationAlerts` | Set on the profile only; false until the coach turns it on. When the opt-in confirmation goes, and its wording: `FeatureDecriptions/SMS Messages.md` and `FeatureDecriptions/C_Coach Profile.md`, "Visibility & texts" (SMS not built yet). |
 | `latePaymentFeeOn`, `latePaymentFeeMinor`, `latePaymentFeeDays`, `latePaymentFeeSince` | The late-payment fee's switch, amount (minor units, in the coach's `currency`), days after the lesson ends, and the server's time it was last switched on: only lessons that end after it can get the fee (product: `FeatureDecriptions/Late-Payment Fee.md`, d44) |
-| `bookingBlockOn`, `bookingBlockDays`, `bookingBlockAcknowledgedAt` | The booking block's switch and days, and when the coach acknowledged what cancelling a shared lesson costs them (product: `FeatureDecriptions/Prevent Booking.md` d47; saved, but nothing acts on them yet). **Save rule** (`api-coach`) enforces the settings rules in `Prevent Booking.md` (decisions 22–26) and `Coach Sign Up`; a switched-off setting stores no amount or days. **Turning the block on** (sign-up with it on, or a save that switches it from off to on) must carry `bookingBlockAcknowledged: true`, or the save is refused (400); `api-coach` then stamps `bookingBlockAcknowledgedAt` with the server's time, never a time the request sends. Switching the block off removes `bookingBlockAcknowledgedAt`. A save that leaves the block on keeps the stamp and needs no flag |
+| `bookingBlockOn`, `bookingBlockDays`, `bookingBlockAcknowledgedAt` | The booking block's switch and days, and when the coach acknowledged what cancelling a shared lesson costs them (product: `FeatureDecriptions/Prevent Booking.md` d47). **Save rule** (`api-coach`) enforces the settings rules in `Prevent Booking.md` (decisions 22–26) and `Coach Sign Up`; a switched-off setting stores no amount or days. **Turning the block on** (sign-up with it on, or a save that switches it from off to on) must carry `bookingBlockAcknowledged: true`, or the save is refused (400); `api-coach` then stamps `bookingBlockAcknowledgedAt` with the server's time, never a time the request sends. Switching the block off removes `bookingBlockAcknowledgedAt`. A save that leaves the block on keeps the stamp and needs no flag |
 | `morningEmailSentOn` | Guard for the morning email (§13) |
 | `themeId` | Harbor only in MVP |
 
@@ -635,9 +635,8 @@ refused by it. What the window is, its message, and which days the family's day 
 - put the seat, `BOOKED`, if it doesn't exist;
 - with a share code, also put the invited seat (§8);
 - with a share code or a sibling, a `ConditionCheckItem` on `COACH#<coachId>/STUDENT#<studentId>`,
-  `studentStatus = ACTIVE`, in the same transaction, and `attribute_not_exists(bookingBlockedAt)` too (that
-  condition not built yet);
-- **always** (not built yet), a `ConditionCheckItem` on the booking skater's own
+  `studentStatus = ACTIVE`, in the same transaction, and `attribute_not_exists(bookingBlockedAt)` too;
+- **always**, a `ConditionCheckItem` on the booking skater's own
   `COACH#<coachId>/STUDENT#<studentId>` item: `attribute_not_exists(bookingBlockedAt)`. The block is enforced
   here; the booking page only shows it (from the mirrored link item, §3), so a page left open or a direct call
   can't book, and a block that starts mid-booking still applies.
@@ -646,7 +645,7 @@ Checked before anything is written: the skater is linked and `ACTIVE` with that 
 (`requireActive`, §16), the invited skater or sibling is `ACTIVE` with the coach (the share-check's answer; the transaction's `ConditionCheckItem` stays the authority), each pick is
 inside the window, a series' end date is inside its limit (`FeatureDecriptions/Bookings:`).
 
-**A failed block condition** (not built yet) is told apart by the transaction's cancellation reasons: the
+**A failed block condition** is told apart by the transaction's cancellation reasons: the
 booking skater's own item, or an invited skater's. The response says nothing about the invited skater's item. A
 repeating booking stays one transaction per date; once blocked, every remaining date fails the same way. The
 share-check answers `bookable` (§8). The messages the family sees: `FeatureDecriptions/Prevent Booking.md`.
@@ -732,7 +731,7 @@ product: see `FeatureDecriptions/Schedule lesson split`, `FeatureDecriptions/can
   `ACTIVE`; `PENDING` and never-a-student both answer false. Covered by the firewall's code-lookup
   rule (§17); writes an access-log line (§18). It is advice for the screen: the booking
   transaction's `ConditionCheckItem` (§7) stays the authority.
-  With the booking block (not built yet) it also reads `bookingBlockedAt` with `studentStatus`, by key only,
+  It also reads `bookingBlockedAt` with `studentStatus`, by key only,
   and answers `{ displayName, onCoachRoster, bookable }`; `bookable: false` means the invited skater's family is
   blocked with this coach, and says nothing more. What the inviting family is shown:
   `FeatureDecriptions/Prevent Booking.md`.
@@ -1042,13 +1041,13 @@ and confirmations, and their wording are product: `FeatureDecriptions/Coach App`
   `CANCELLED#` lines and the lesson time reopens (`OPEN`) or becomes `HELD`, so it can't stop part-way. **A hold
   is permanent**: there is no release action, and families see a held time as taken.
 - The website and the rinkside page write the same records. Cancelling needs signal (§11).
-- **Cancel for a blocked family** (not built yet). When the coach answers the booking-paused email's question
+- **Cancel for a blocked family.** When the coach answers the booking-paused email's question
   with *Cancel* (what's asked and confirmed: `FeatureDecriptions/Prevent Booking.md`), `api-coach` cancels every
   lesson the family has with the coach that hasn't started yet through one change batch: a `CHANGEBATCH#` header
   and one `CANCELLED#` line per seat, **`cancelledBy = UNPAID_BALANCE`**, **`batchSource = UNPAID_BALANCE`**. Such
   lines are **never chargeable**. It writes nothing to the family's `RECURRENCE#` headers, since only the family's
   side touches them; every date of a series is booked when it's made, so cancelling every future seat ends it.
-  The family gets one "Lessons cancelled for an unpaid balance" email (§13). In a
+  The family gets one "Lessons cancelled for an unpaid balance" email (§13; not built yet). In a
   shared lesson the blocked family's seat goes as an ordinary leave (§8), except that inside the notice period no
   chargeable line is written (who pays what: `Prevent Booking.md` decision 45).
 
@@ -1147,11 +1146,12 @@ happens (§18).
   the fee alone** is its own conditional `UpdateItem` (`paymentStatus = UNPAID`, fee present and not waived). *Mark paid* and *Waive* are
   conditioned on the fee the coach's page showed, and a family's report on the total its page showed, so one from
   before the fee was added is refused.
-- **Lifting a booking block** (not built yet): when the coach marks a line paid or waived, `api-coach` works out
+- **Lifting a booking block:** when the coach marks a line paid or waived, `api-coach` works out
   the family's remaining **overdue** balance with the coach from GSI3 (filtered on `clientId`, leaving out the
   line just written). At $0 it clears `bookingBlockedAt` from the family's `STUDENT#` items, records the line in
   `bookingBlockLiftedBy` and keeps `bookingBlockAnswer`. Only *Undo* on that line sets `bookingBlockedAt` again,
-  in the same transaction; any other *Undo* leaves it to the next run, as a new block. The nightly run's backstop
+  in the same transaction; any other *Undo* leaves it to the next run, as a new block. What is overdue is counted by the coach's days now, or by the block's own `bookingBlockedDays` once blocking is
+  switched off. The nightly run's backstop
   corrects any lag by the next morning, silently, and can't be undone into a block.
 - **`paymentStatus`:** `UNPAID` → `PAID` (**mark as paid**, records `paidAt`, `markedPaidBy`) or
   `WAIVED` (**mark as waived**, records `waivedAt`, `waivedBy`). Only the coach sets it. Waiving
@@ -1338,7 +1338,7 @@ minutes for the consumers, 6 for the reminder jobs, which time out after 5) is t
 | `sched-lesson-roller` | Nightly | Creates missing lesson times up to the end of the booking window plus 12 months. |
 | `sched-deadline-sweep` | **Hourly** | Queries GSI4 for what's due, **re-checks each record**, acts and removes the deadline. It only expires invitations; it cancels nothing. |
 | `sched-year-close` | **January 1–7**, 8:00am in the launch time zone (after midnight everywhere a coach can be) | §12. For every coach whose year has closed, saves last year's figures (`CLOSEDYEAR#<year>`) unless already saved. Safe to run twice. Runs in `sched-lesson-roller`'s function, as a second Scheduler rule. |
-| `sched-late-payment` | **Daily, 02:00 `America/Chicago`**, for every coach whatever their time zone | Scans GSI3 grouped by coach, reading each coach's `PROFILE` once. **Fee:** adds the late-payment fee once to each owed line past the lesson end plus `latePaymentFeeDays`, with one conditional `UpdateItem` (`paymentStatus = UNPAID AND attribute_not_exists(latePaymentFeeMinor)`), so a repeat run or the coach marking it paid can't double it. **Not built yet:** **Block:** for each family with a line past `bookingBlockDays`, sets `bookingBlockedAt` on every skater's `STUDENT#` item with that coach if not already set, removes any earlier `bookingBlockAnswer`, and sends the coach the booking-paused email (§13). **Backstop:** clears `bookingBlockedAt` from any family whose overdue balance with the coach is now $0. A failed line is logged, the rest go on, and the run then ends as failed, so the Scheduler retries it. |
+| `sched-late-payment` | **Daily, 02:00 `America/Chicago`**, for every coach whatever their time zone | Scans GSI3 grouped by coach, reading each coach's `PROFILE` once. **Fee:** adds the late-payment fee once to each owed line past the lesson end plus `latePaymentFeeDays`, with one conditional `UpdateItem` (`paymentStatus = UNPAID AND attribute_not_exists(latePaymentFeeMinor)`), so a repeat run or the coach marking it paid can't double it. **Block:** for each family with a line past `bookingBlockDays`, sets `bookingBlockedAt` on every skater's `STUDENT#` item with that coach if not already set, removes any earlier `bookingBlockAnswer`, and (not built yet) sends the coach the booking-paused email (§13). **Backstop:** for every coach, not only those with a GSI3 line, clears `bookingBlockedAt` from any family whose overdue balance with the coach is now $0. A failed line is logged, the rest go on, and the run then ends as failed, so the Scheduler retries it. |
 
 - **The end-of-day report is Phase 2** (`docs/specs/phase-2/end-of-day-report.md`). In MVP a lesson with no
   recorded outcome shows as *Not recorded* on Payments and the lesson list, and as "attendance
@@ -1466,7 +1466,7 @@ minutes for the consumers, 6 for the reminder jobs, which time out after 5) is t
   `localhost`**.
 - `api-coach` writes only `STUDENT#` items for approval; `consumer-student-link` writes the
   family's link item. `api-coach` also writes `bookingBlockedAt` and `bookingBlockAnswer` on `STUDENT#` items
-  (§7, §12), and `consumer-student-link` mirrors `bookingBlockedAt` (not built yet).
+  (§7, §12), and `consumer-student-link` mirrors `bookingBlockedAt`.
 
 ### Families — `client-tenant` and `code-lookup`
 
@@ -1487,9 +1487,9 @@ minutes for the consumers, 6 for the reminder jobs, which time out after 5) is t
     profile's public fields (with `paymentInstructions`, `latePaymentFeeMinor`, `latePaymentFeeDays` and `bookingBlockDays`; the payment-type switches are `acceptsCash`, `acceptsCashapp`, `acceptsVenmo` and
     `acceptsPaypal`), the lesson-time fields availability needs (`priceMinor`, `shareCount`, `joinOrder`,
     never `pendingLeave`), **a seat's `idempotencyKey` only** (the retry check), and `studentStatus`
-    alone on `STUDENT#` items, by key, for the share-check (§8); with the booking block (not built yet),
-    `bookingBlockedAt` joins it, by key only, and the family's own link item carries it too; `client-tenant`
-    gains no write for it. **A family can list
+    alone on `STUDENT#` items, by key, for the share-check (§8), with
+    `bookingBlockedAt`, by key only; the family's own link item carries it too. A Deny stops `client-tenant`
+    putting, updating or deleting an item by that attribute (`NeverWriteBookingBlock`); checking it in a booking is allowed. **A family can list
     every key in the partition** (IAM can't hide `PK`/`SK`), so no listed attribute identifies a
     person on any item type, and **the family's own seat and late-cancellation details are read from GSI1**.
     The booking, joined and ended markers' keys hold a family's `clientId` (their Cognito
@@ -1981,9 +1981,9 @@ database-gate tests; reproducing an incident (masked build).
   made, execution roles hold no DynamoDB actions, pending families read nothing of the coach,
   the read allowlist holds, `ALL_OLD` is refused, the lookups return only their allowed
   attributes, a booking transaction whose invited seat names a skater not `ACTIVE` with the coach
-  is refused whole, and a `GetItem` of a `STUDENT#` item projecting only `studentStatus` is allowed
+  is refused whole, and a `GetItem` of a `STUDENT#` item projecting only `studentStatus` and `bookingBlockedAt` is allowed
   for an `ACTIVE` session but refused with any other attribute or for a `PENDING` session.
-  With the booking block and late-payment fee (not built yet) they also prove: a booking for a blocked
+  With the booking block and late-payment fee they also prove (rows 13 and 18 cover the database's part; none has run on dev yet): a booking for a blocked
   family's skater is refused at the database with the request sent straight to the API; a shared booking
   inviting a blocked skater is refused and returns nothing about the item; the share-check answers `bookable:
   false`; `client-tenant` can't write `bookingBlockedAt`; `sched-late-payment` adds a fee once when run twice;
@@ -2065,10 +2065,10 @@ database-gate tests; reproducing an incident (masked build).
 
 **Blocks building**
 
-- **The gate-test rows still unproven** (`docs/runbooks/database-gate-tests.md` has none yet): `SEATEND#`; and,
-  with the booking block and late-payment fee (not built yet), a blocked family's booking refused at the database
+- **The gate-test rows still unproven** (`docs/runbooks/database-gate-tests.md`): `SEATEND#` (not written); rows 13e–13f and 18a–18e, the booking
+  block's (written, not run on dev); and, to try on dev by hand, a blocked family's booking refused at the database
   through a direct API call; a shared booking inviting a blocked skater refused, returning nothing about the
-  item; the share-check answering `bookable: false`; `client-tenant` unable to write `bookingBlockedAt`; the
+  item; the share-check answering `bookable: false`; the
   late-payment run adding a fee once when run twice; its role unable to write any other seat attribute.
 - **Which function sends the coach's SMS opt-in confirmation.**
 

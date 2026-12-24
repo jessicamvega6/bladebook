@@ -62,13 +62,15 @@ export const EVENT_PATTERNS: Record<string, Pattern> = {
     eventName: ['INSERT', 'MODIFY'],
     dynamodb: { Keys: { ...key('PK', 'COACH#'), ...key('SK', 'CHANGEBATCH#') }, ...becomes('executionStatus', 'EXECUTED') },
   },
-  // The coach's answer to a PENDING skater: approved (ACTIVE) or declined (the record removed). A name change does
-  // nothing in the consumer, so it isn't matched.
+  // The coach's answer to a PENDING skater: approved (ACTIVE) or declined (the record removed). Also a booking block
+  // started or lifted (Batch 39). A name change does nothing in the consumer, so it isn't matched.
   StudentChanged: {
-    dynamodb: { Keys: { ...key('PK', 'COACH#'), ...key('SK', 'STUDENT#') }, OldImage: { studentStatus: { S: ['PENDING'] } } },
+    dynamodb: { Keys: { ...key('PK', 'COACH#'), ...key('SK', 'STUDENT#') } },
     $or: [
-      { eventName: ['REMOVE'] },
-      { eventName: ['MODIFY'], dynamodb: { NewImage: { studentStatus: { S: ['ACTIVE'] } } } },
+      { eventName: ['REMOVE'], dynamodb: { OldImage: { studentStatus: { S: ['PENDING'] } } } },
+      { eventName: ['MODIFY'], dynamodb: { OldImage: { studentStatus: { S: ['PENDING'] } }, NewImage: { studentStatus: { S: ['ACTIVE'] } } } },
+      { eventName: ['MODIFY'], dynamodb: { OldImage: { bookingBlockedAt: { S: [{ exists: false }] } }, NewImage: { bookingBlockedAt: { S: [{ exists: true }] } } } },
+      { eventName: ['MODIFY'], dynamodb: { OldImage: { bookingBlockedAt: { S: [{ exists: true }] } }, NewImage: { bookingBlockedAt: { S: [{ exists: false }] } } } },
     ],
   },
   // A family's profile or skater created or modified (a new skater needs its share code).

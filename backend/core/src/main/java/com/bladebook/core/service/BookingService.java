@@ -65,12 +65,12 @@ public final class BookingService {
     /**
      * Everything the booking pages need for one coach and skater: the whole window at once. {@code skaterLessons} is the
      * skater's lessons with every coach, from today to the end of stored seats, for the clash warning:
-     * a seat they're only invited to isn't one.
+     * a seat they're only invited to isn't one. {@code paused}: the family is blocked from booking with this coach.
      */
     public record BookingPage(String coachFirstName, String coachLastName, String coachTimezone, int requiredNoticeHours, BookingRepository.LateTerms late,
                               LocalDate today, LocalTime now, LocalDate windowFirst, LocalDate windowLast,
                               boolean hasSchedule, List<Time> times, List<FamilyLesson> familyLessons,
-                              List<BookingRepository.Special> specials, List<FamilyLesson> skaterLessons) {
+                              List<BookingRepository.Special> specials, List<FamilyLesson> skaterLessons, boolean paused) {
 
         public BookingPage {
             specials = List.copyOf(specials);
@@ -213,7 +213,8 @@ public final class BookingService {
 
         return new BookingPage(coach.firstName(), coach.lastName(), coach.coachTimezone(), coach.requiredNoticeHours(), coach.late(),
                 local.toLocalDate(), local.toLocalTime().truncatedTo(ChronoUnit.MINUTES), window.first(), window.last(),
-                hasSchedule, times, mine, bookings.specials(ctx, skater.coach(), window.first(), window.last()), skaters);
+                hasSchedule, times, mine, bookings.specials(ctx, skater.coach(), window.first(), window.last()), skaters,
+                account.links().stream().anyMatch(link -> link.coachId().equals(coachId) && link.bookingPaused()));
     }
 
     /**
@@ -280,6 +281,11 @@ public final class BookingService {
                 BookingRepository.Partner partner = share != null && lessonTime.shareable() ? share.partner() : null;
                 outcome = bookings.book(ctx, skater, lessonTime, request.idempotencyKey(), now, occurrence.recurrenceId(),
                         occurrence.intervalWeeks(), partner);
+                // Blocked: refused once for the whole request, not once per date (Prevent Booking.md, spec 3.6). A block that
+                // starts part-way through leaves the dates already booked, and every later one says why.
+                if (outcome == BookingOutcome.PAUSED && bookedSeats.isEmpty()) {
+                    throw DomainException.bookingPaused(coach.firstName());
+                }
                 if (outcome == BookingOutcome.BOOKED) {
                     bookedSeats.add(Seat.key(occurrence.date(), occurrence.startTime(), skater.studentId()));
                     if (partner != null && partner.sibling() != null) {

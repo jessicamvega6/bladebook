@@ -69,8 +69,8 @@ public class NotificationConfig {
 
     @Bean
     @Profile("local")
-    LocalStreamRouter localStreamRouter(NotificationService notifications) {
-        return new LocalStreamRouter(notifications);
+    LocalStreamRouter localStreamRouter(NotificationService notifications, com.bladebook.core.service.StudentLinkService links) {
+        return new LocalStreamRouter(notifications, links);
     }
 
     /**

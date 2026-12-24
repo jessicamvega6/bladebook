@@ -33,6 +33,16 @@ const keys = (actions: string[], resource: string, prefixes: string[]): iam.Poli
   conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': prefixes } },
 });
 
+/** Listing the coaches: the keys only (ADR-MASTER §2). */
+const LIST_COACHES = (table: string): iam.PolicyStatement => new iam.PolicyStatement({
+  actions: ['dynamodb:Scan'],
+  resources: [table],
+  conditions: {
+    'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['PK', 'SK'] },
+    StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
+  },
+});
+
 export interface JobSpec {
   readonly name: string;
   readonly handler: string;
@@ -69,11 +79,13 @@ export const JOBS: readonly JobSpec[] = [
   },
   {
     name: 'sched-late-payment', handler: 'LatePayment', templates: [],
-    description: '2:00 AM: the late-payment fee, on lessons left unpaid too long',
-    // It sends nothing. Its one write names only the fee's attributes, so it can never mark a lesson paid.
+    description: '2:00 AM: the late-payment fee and the booking block, on lessons left unpaid too long',
+    // It sends nothing. Its one write names only the fee's and the block's attributes, so it can never mark a lesson paid.
     dynamo: (table) => [
       new iam.PolicyStatement({ actions: ['dynamodb:Scan'], resources: [`${table}/index/GSI3`] }),
-      keys(['GetItem'], table, [COACH]),
+      LIST_COACHES(table), // to lift a block left on a family that owes nothing now
+      // ConditionCheckItem writes nothing: a block starts only while the line it's for is still unpaid.
+      keys(['GetItem', 'Query', 'ConditionCheckItem'], table, [COACH]),
       new iam.PolicyStatement({
         actions: ['dynamodb:UpdateItem'],
         resources: [table],
@@ -87,15 +99,7 @@ export const JOBS: readonly JobSpec[] = [
     name: 'sched-lesson-roller', handler: 'LessonRoller', templates: [],
     description: 'nightly: lesson times stored ~15 months ahead; and sched-year-close, January 1 to 7',
     dynamo: (table) => [
-      // Listing the coaches: the keys only (ADR-MASTER §2).
-      new iam.PolicyStatement({
-        actions: ['dynamodb:Scan'],
-        resources: [table],
-        conditions: {
-          'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['PK', 'SK'] },
-          StringEquals: { 'dynamodb:Select': 'SPECIFIC_ATTRIBUTES' },
-        },
-      }),
+      LIST_COACHES(table),
       // Only adds: lesson times and CLOSEDYEAR# items, each under attribute_not_exists (held by the code). A lesson time
       // is added only while the schedule it was planned from is unchanged, checked in the same transaction (2026-11-21).
       keys(['GetItem', 'Query', 'PutItem', 'ConditionCheckItem'], table, [COACH]),

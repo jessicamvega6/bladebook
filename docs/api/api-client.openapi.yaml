@@ -870,6 +870,8 @@ components:
     PageResponse:
       type: object
       properties:
+        bookingPaused:
+          type: boolean
         coachFirstName:
           type: string
         coachLastName:
@@ -1134,6 +1136,8 @@ components:
     ShareCheckResponse:
       type: object
       properties:
+        bookable:
+          type: boolean
         displayName:
           type: string
         onCoachRoster:
