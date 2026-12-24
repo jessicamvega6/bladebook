@@ -8,6 +8,7 @@
 // workflow does that itself.
 
 import { execFileSync } from 'node:child_process';
+import { importProblems, type ImportRecord } from './import-problems.ts';
 import { MANIFEST_KEY } from './manifest.ts';
 
 const args = process.argv.slice(2);
@@ -31,16 +32,11 @@ const tableName = outputs(option('--app', 'bladebook-dev-app')).TableName;
 if (!bucket || !tableName) throw new Error('the stacks have no SeedBucketName or TableName output');
 
 const manifest = JSON.parse(aws('s3', 'cp', `s3://${bucket}/${MANIFEST_KEY}`, '-')) as { itemCount: number; sha256: string };
-const tableArn = JSON.parse(aws('dynamodb', 'describe-table', '--table-name', tableName)).Table.TableArn as string;
-const imports = JSON.parse(aws('dynamodb', 'list-imports', '--table-arn', tableArn)).ImportSummaryList as { ImportArn: string }[];
-if (imports.length !== 1) throw new Error(`expected one import for ${tableName}, found ${imports.length}`);
-const d = JSON.parse(aws('dynamodb', 'describe-import', '--import-arn', imports[0].ImportArn)).ImportTableDescription;
-
-const problems: string[] = [];
-if (d.ImportStatus !== 'COMPLETED') problems.push(`the import is ${d.ImportStatus}`);
-if ((d.ErrorCount ?? 0) !== 0) problems.push(`${d.ErrorCount} items failed (see the import's CloudWatch log group)`);
-if (d.ProcessedItemCount !== manifest.itemCount) problems.push(`${d.ProcessedItemCount} items read, the file has ${manifest.itemCount}`);
-if (d.ImportedItemCount !== manifest.itemCount) problems.push(`${d.ImportedItemCount} items imported, the file has ${manifest.itemCount}`);
+const table = JSON.parse(aws('dynamodb', 'describe-table', '--table-name', tableName)).Table as { TableArn: string; TableId: string };
+const listed = JSON.parse(aws('dynamodb', 'list-imports', '--table-arn', table.TableArn)).ImportSummaryList as { ImportArn: string }[];
+const imports = listed.map((summary) =>
+  JSON.parse(aws('dynamodb', 'describe-import', '--import-arn', summary.ImportArn)).ImportTableDescription as ImportRecord);
+const problems = importProblems(table.TableId, imports, manifest.itemCount);
 
 if (problems.length) {
   console.error(`import check failed for ${tableName}:\n  ${problems.join('\n  ')}`);
