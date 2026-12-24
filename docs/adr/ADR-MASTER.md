@@ -1876,6 +1876,9 @@ new images.
   when the table is created, so it must exist first), then the **application stack**, whose table is
   **created by one import from one file**. The account stack **stays up between builds**; only
   the application stack is destroyed. Nothing is loaded into a dev table afterwards.
+- **A test accounts page, in dev only,** at `/test-accounts/` on the coach website: the test accounts, their shared
+  password and what the seed gave each. It has its own password, in Secrets Manager, checked by a CloudFront Function,
+  and its own private bucket; both are in the account stack. A production build with it switched on is refused.
 - **Two data sources, never mixed:**
   - `build-dev` — **seed data**; always before launch, the default after.
   - `build-dev --masked --coaches <id>,… [--clients <id>,…] [--as-of <timestamp>] --reason "…"` —

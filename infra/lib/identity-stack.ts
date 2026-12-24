@@ -15,6 +15,7 @@ import type { Construct } from 'constructs';
 import { backendCode } from './api.ts';
 import { dataRemovalPolicy, resourcePrefix } from './config.ts';
 import type { EnvConfig } from './config.ts';
+import { TestAccountsPage } from './test-accounts-page.ts';
 import { mailboxDomain, TestAccounts, testAccounts } from './test-accounts.ts';
 
 export interface IdentityStackProps extends StackProps {
@@ -32,6 +33,7 @@ export class IdentityStack extends Stack {
   readonly familyClient: cognito.UserPoolClient;
   readonly seedBucket?: s3.Bucket;
   readonly testAccounts?: TestAccounts;
+  readonly testAccountsPage?: TestAccountsPage;
 
   constructor(scope: Construct, id: string, props: IdentityStackProps) {
     super(scope, id, props);
@@ -210,6 +212,12 @@ export class IdentityStack extends Stack {
           'No test accounts: set the CDK context value testMailbox (the owner\'s test mailbox) to create them.',
         );
       }
+    }
+
+    if (cfg.testAccountsPage) {
+      this.testAccountsPage = new TestAccountsPage(this, 'TestAccountsPage');
+      new CfnOutput(this, 'TestAccountsPageBucket', { value: this.testAccountsPage.bucket.bucketName });
+      new CfnOutput(this, 'TestAccountsPagePasswordSecret', { value: this.testAccountsPage.password.secretName });
     }
 
     // What the APIs and websites need: bladebook.auth.issuer and the two client IDs.

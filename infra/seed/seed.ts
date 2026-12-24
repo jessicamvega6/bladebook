@@ -284,6 +284,10 @@ async function main(): Promise<void> {
   aws('s3', 'cp', join(out, manifest.file), `s3://${bucket}/${manifest.file}`);
   aws('s3', 'cp', join(out, MANIFEST_KEY), `s3://${bucket}/${MANIFEST_KEY}`);
   console.log(`seed: uploaded to s3://${bucket}/${SEED_PREFIX}`);
+  // The test accounts page lists what this seed holds, so it changes with it.
+  if (outputs.TestAccountsPageBucket) {
+    execFileSync('node', [join(here, 'accounts-page.mjs'), '--profile', profile, '--stack', stack, '--upload'], { stdio: 'inherit' });
+  }
 }
 
 main().catch((e) => {

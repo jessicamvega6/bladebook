@@ -9,6 +9,7 @@
     "synth": "cdk synth",
     "cdk": "cdk",
     "dev-pool": "node scripts/dev-pool.ts",
+    "accounts-page": "node seed/accounts-page.mjs --upload",
     "zap-sign-in": "node scripts/zap-sign-in.ts",
     "zap-scan": "node scripts/zap-scan.ts",
     "e2e-clean": "node scripts/e2e-clean.ts"
