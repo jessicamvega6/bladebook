@@ -309,17 +309,23 @@ is about email (SES), not SMS, so it stays open.
 - **To-do: Build the masked-build workflow** — the Step Functions workflow, the transform Lambda
   (with its item count and duplicate-key check), the export bucket and the masked bucket (each
   deletes its contents after 24 hours). The transform also replaces each `registrationNumber`
-  with a fake that passes the registration-number shape check, on `SKATER#` and every `STUDENT#` copy.
+  with a fake that passes the registration-number shape check, on `SKATER#` and every `STUDENT#` copy. A masked build
+  must also set the test mail bucket's `bladebook:table-source` tag to something other than `seed`, since the
+  end-to-end flows start only on `seed` (`infra/lib/app-stack.ts` sets it from `seedImport` today).
 - **Open question: Does an import produce stream records?** Check on the first masked build.
 - **Open question: Does dev's account stack stay up between builds?**
 - **Open question: Is dev's access log detailed enough to answer "did anyone read it"?**
 - **Open question: How long may dev hold loaded production data?** Should a dev stack with
   loaded data page, or remind the owner, after some number of days?
-- **To-do: Build the test email receiver.** The MX record for `e2e.dev.bladebook.org`, an SES
-  receipt rule into an S3 bucket that deletes mail after 2 days, and access for the tests to that
-  bucket only; then production's, with the post-deploy check. Check whether the sandbox needs the subdomain
-  verified on its own. Planned as Batch 40 (`AI/implementation-plan.md`), with the end-to-end
-  flows that use it. (`docs/specs/mvp/end-to-end-flows.md`)
+- **To-do: Run the end-to-end flows on dev for the first time.** Dev's test email receiver and flows 1–6 are built
+  (`e2e/README.md`, `infra/lib/test-mail.ts`). Before the deploy, check dev's account has no other active receipt rule
+  set. The first run settles whether the sandbox delivers to `e2e.dev.bladebook.org` without the subdomain being
+  verified on its own; if it doesn't, the stack verifies the subdomain. Then check Cognito's own sender, about 50
+  emails a day, holds for the runs a day needs (a run uses four).
+- **To-do: Build production's test email receiver and the post-deploy check.** The same receiver on a production test
+  subdomain, chosen with production's sending domain (Batch 29), the production seed script, and flow 6 at the end of
+  every approved production deploy. Batch 40 part 3 (`AI/implementation-plan.md`; `docs/specs/mvp/end-to-end-flows.md`,
+  section 7).
 - **Phase 2: A scheduled post-deploy check** — whether to run the post-deploy check on a schedule as well, and where: a GitHub
   Actions schedule with the test passwords as GitHub secrets, or CloudWatch Synthetics.
 - **To-do: Mark the post-deploy check's test accounts and keep them out of anything summed across

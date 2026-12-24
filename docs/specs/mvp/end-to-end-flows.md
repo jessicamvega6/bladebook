@@ -25,7 +25,8 @@ against production after every approved deploy, as the post-deploy check.
   last. Flow 1's coach builds the schedule that flows 3–6 use, so the bookings are known exactly and the seed's
   coaches are left alone.
 - **Now** is Monday 2026-12-21, 10:00 Central Time (CT). The first lesson date is **Wednesday 2026-12-23**, more than
-  the 24-hour notice period away. In a real run, the dates are worked out from the day it runs.
+  the 24-hour notice period away. In a real run, the dates are worked out from the day it runs: the lesson is three
+  days out where the coach is, and the weekdays below move with it.
 - Password for every new account: one that meets all five of the user pool's rules: at least 8 characters, an
   uppercase letter, a lowercase letter, a number and a symbol (`infra/lib/identity-stack.ts`).
 
@@ -100,7 +101,7 @@ away")*
 **1.6 Lena builds her weekly schedule**
 - **Given** 1.5
 - **When** Lena opens Schedule, adds a block "Morning freestyle" on Wednesdays 06:00–07:00 with 30-minute lessons at
-  $40.00 for one skater, and saves
+  $40.00 for one skater, on public ice, and saves
 - **Then** the review page shows "No booked lessons are affected", with the button "Accept & save"
 - **And** after she accepts, the save status reads "Saved" and "No families needed telling."
 *(source: Schedule Creater.md, "What the review page shows"; C_Coach Schedule Save Status.md)*
@@ -222,7 +223,7 @@ away")*
 
 **5.4 Pat books Nora's lesson: pick, confirm, result**
 - **Given** 5.3
-- **When** Pat picks 06:00, chooses "Continue" and then "Book 1"
+- **When** Pat picks 06:00, chooses "Continue" and then "Book 1 lesson"
 - **Then** the result shows Nora's lesson on Wednesday 2026-12-23 06:00–06:30 with Coach Lena, $40.00, as booked
 - **And** it is listed under Pat's My Bookings
 - **And** Pat's mailbox receives the booking confirmation email
@@ -238,7 +239,8 @@ away")*
 
 **6.1 The review page shows what will be cancelled**
 - **Given** 5.5
-- **When** Lena removes Wednesday from "Morning freestyle" and saves
+- **When** Lena moves "Morning freestyle" from Wednesday to Thursday (a block must keep at least one day, so
+  Wednesday can't simply be switched off) and saves
 - **Then** the review page shows "Cancelled: 2 lessons" and the card "2 lessons will be cancelled", listing Nora Rowe
   06:00 and Sky Brennan 06:30 on Wednesday 2026-12-23
 - **And** the button reads "Accept & email 2 families"
@@ -304,11 +306,13 @@ away")*
 - The dev flows run on GitHub Actions, and only when the owner starts them. *(owner, 2026-12-24)*
 - The tests delete nothing. A separate script, run by the owner, removes the accounts the runs signed up. *(owner, 2026-12-24)*
 - Only flow 6 and section 7 run against production. Everything else refuses to start unless the target is dev and
-  dev was built from seed data (as the ZAP scan does). **
+  dev was built from seed data (as the ZAP scan does). The flows read this from the tags on dev's test mail bucket,
+  which the stack sets (`environment`, `bladebook:table-source`), so their AWS access stays that bucket alone. **
 - No real person's data, phone number or address is used. Phone numbers are in 555-01xx. **
 - Test email is read only from the receiving bucket, never from the owner's own mailbox, and the test's access
   reaches that bucket alone. The bucket deletes mail after 2 days. **
-- The test passwords are never committed. They come from GitHub secrets or Secrets Manager. **
+- The test passwords are never committed. They come from GitHub secrets or Secrets Manager. The dev flows need
+  neither: each run makes up one password for the accounts it signs up, and keeps it in memory. **
 - The flows also run before launch with dev's Web Application Firewall (WAF) in block mode. *(Open-Pending, "Turn on dev's WAF in block mode and re-test")*
 
 ## Open questions

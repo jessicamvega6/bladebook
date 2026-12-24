@@ -22,7 +22,7 @@ account doesn't exist yet, so only dev's are built.
 | Stack | Holds | Lifetime |
 |---|---|---|
 | `bladebook-dev-identity` | The account stack: the Cognito user pool, the `Coach` and `Client` groups, the `coach-web` and `family-web` app clients, and in dev the test accounts (3 coaches, 10 families) and the seed file's bucket | Built first; kept between dev builds (I16) |
-| `bladebook-dev-app` | The table (in dev, created from the seed bucket's `seed/current/`), both websites (S3 + CloudFront + certificate + DNS records), the data buckets (archive, reports, access-log archive), the access log and its Firehose stream, SES for `dev.bladebook.org`, the tenant roles (`coach-tenant`, `client-tenant`, `code-lookup`) and the API functions' execution roles, the event bus, its Pipe and the seven consumers with their dead-letter queues, the scheduled jobs and their schedules, and the Web Application Firewall (WAF) when switched on | Destroyed when dev's work is done |
+| `bladebook-dev-app` | The table (in dev, created from the seed bucket's `seed/current/`), both websites (S3 + CloudFront + certificate + DNS records), the data buckets (archive, reports, access-log archive), the access log and its Firehose stream, SES for `dev.bladebook.org`, the tenant roles (`coach-tenant`, `client-tenant`, `code-lookup`) and the API functions' execution roles, the event bus, its Pipe and the seven consumers with their dead-letter queues, the scheduled jobs and their schedules, the Web Application Firewall (WAF) when switched on, and in dev the test email receiver for the end-to-end flows | Destroyed when dev's work is done |
 | `bladebook-dev-deploy-access` | GitHub's OpenID Connect (OIDC) provider and the deploy role | Kept between dev builds |
 
 | Website | Dev | Production |
@@ -95,7 +95,7 @@ npx cdk destroy bladebook-dev-app --profile bladebook-dev
     app stack's `SupportMailbox` output, the Reply-To of the support emails `support-ticket.sh` sends) and `SUPPORT_ADMIN_PERMISSION_SET`
     (Batch 28c: the owner's IAM Identity Center permission set, which may take on `support-admin`; without it no
     role is made); `production` will have `PAGE_PHONE` and `PAGE_EMAIL`;
-  - `main`'s ruleset `protect-main`: pull requests only, the `backend`, `web` and `infra` checks, no force
+  - `main`'s ruleset `protect-main`: pull requests only, the `backend`, `web`, `infra` and `e2e` checks, no force
     pushes, and no bypass, the owner included;
   - workflow tokens read-only by default; every action pinned to a full commit hash.
 
@@ -152,6 +152,28 @@ addresses.
 `seed/check-import.ts` then compares the table's import with the manifest: the import must be
 complete, with no errors, and must have read and imported exactly the manifest's item count. It
 exits 1 otherwise, and the app stack must be destroyed.
+
+### The test email receiver (the end-to-end flows)
+
+The end-to-end flows ([`e2e/README.md`](../e2e/README.md)) sign up accounts on `e2e.dev.bladebook.org` and read their
+codes and links from a bucket. `lib/test-mail.ts` builds it, in dev's app stack:
+
+- the Mail Exchange (MX) record for `e2e.dev.bladebook.org` in the dev zone, pointing at SES's receiving endpoint in
+  `us-east-1`;
+- an SES receipt rule set, `bladebook-dev-test-mail`, with one rule: mail to that domain, over TLS, scanned, stored
+  under `mail/` in the bucket `bladebook-dev-test-mail-<account>`. The bucket deletes every message after 2 days;
+- a deploy-time call that makes the rule set the account's **active** one. An account has one active rule set at a
+  time, so another active set in dev's account would be switched off by a deploy. Deleting the stack switches this one
+  off first;
+- the role `bladebook-dev-e2e-mail-reader`, which GitHub Actions takes on from the GitHub environment `dev-e2e` only.
+  It can list the bucket, read its tags and read its mail. `dev-e2e` holds no secrets, runs from `main` only, and
+  isn't the deploy's environment, so a flows run can't take on the deploy role.
+
+The bucket carries the tag `bladebook:table-source`: `seed` when the stack creates the table from the seed file. The
+flows refuse to start on any other value.
+
+`npm run e2e-clean` deletes the user pool accounts the flows signed up: every account on the test domain, and no other
+(`-- --list` counts them and deletes nothing). It refuses unless the account stack is in dev's AWS account.
 
 ### The ZAP scan (Batch 30c; and 2026-12-03)
 
