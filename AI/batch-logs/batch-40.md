@@ -47,7 +47,7 @@
   past. An infra test ties the flows' budget and counted calls to the firewall's. The other rate rules leave a run
   plenty of room: about 4 of the 20 public lookups, and well under the 1,000 requests.
 - **Checked by:** infra's 181 tests (the receiver, the reader role's trust and policy, cdk-nag, and that the flows'
-  target matches the stack) and the flows' own 34 tests (reading an email, the dev-only check, the run's dates and
+  target matches the stack) and the flows' own 33 tests (reading an email, the dev-only check, the run's dates and
   addresses, the pacing). Two signed-out pages on dev were opened in the flows' browser to check labels and messages: the coach's
   sign-up form, and the family's coach-code box with a code nobody holds. **The flows themselves have not run:** the
   receiver isn't on dev yet, so no step past the first form has been tried.
