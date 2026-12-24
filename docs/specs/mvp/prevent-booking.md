@@ -1,7 +1,8 @@
 # Spec: Prevent booking — pausing booking for an overdue balance (MVP)
 
 **Status:** Draft — 2026-12-14
-**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–46, all owner, 2026-12-14),
+**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–50, all owner, 2026-12-14 to
+2026-12-24),
 `FeatureDecriptions/Late-Payment Fee.md` (decisions 19, 21, 22, 24, 25), `FeatureDecriptions/Family Pay
 Buttons.md` (reported as paid; the Payments page)
 **Depends on:** Minimum Viable Product (MVP) coach sign-up and profile; booking and recurring series; attendance
@@ -149,6 +150,14 @@ confirming payment lifts the block.
 - **Then** the booking is made as normal
 *(source: Prevent Booking.md d4)*
 
+**2.11 A skater approved while the family is blocked is blocked too**
+- **Given** the Rossi family is blocked with Dana, she chose *Keep*, and a third skater, Leah R., is waiting for her
+  approval
+- **When** Dana approves Leah
+- **Then** Leah is blocked from booking with Dana straight away
+- **And** Dana isn't asked keep-or-cancel again
+*(source: Prevent Booking.md d4, d50)*
+
 ## 3. What the blocked family sees
 
 **3.1 Trying to book is refused, with a message and no amount**
@@ -268,6 +277,13 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **Then** Mia's lesson goes ahead as booked
 - **And** the banner is still shown on Payments
 *(source: Prevent Booking.md d11)*
+
+**4.8 No upcoming lessons: the coach isn't asked**
+- **Given** the Rossi family has no upcoming lessons with Dana
+- **When** they become blocked at the 02:00 CT run on Wednesday 2026-12-16
+- **Then** they can't book with Dana
+- **And** Dana is sent no booking-paused email, and Payments shows no banner for them
+*(source: Prevent Booking.md d48)*
 
 ## 5. Lifting the block
 
@@ -391,6 +407,14 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
   choose a time
 - **And** nothing tells the Tran family about the Rossi family's balance or block
 *(source: Prevent Booking.md d34)*
+
+**6.3 A blocked family can't accept an earlier invitation**
+- **Given** the Tran family invited Mia R. to a shared lesson with Dana, and the Rossi family was then blocked
+- **When** the Rossi family accepts the invitation
+- **Then** Mia's place isn't booked, and the invitation stays unanswered
+- **And** they see: *"Booking with Dana is paused until your balance is paid."* with a *Go to Payments* button
+- **And** they can still decline it
+*(source: Prevent Booking.md d49)*
 
 ## 7. Rules that must always hold
 - **A block is per family and per coach.** It covers every skater in the family, with the coach owed, and no

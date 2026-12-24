@@ -175,6 +175,13 @@ Decisions:
         pays that skater's share of it."
       Until it's ticked: "Tick the box to turn on booking pauses, or turn them off."
       The server refuses to turn blocking on without it and records when it was given (ADR-MASTER §4).
+  48. A blocked family with no upcoming lessons with the coach: there's nothing to keep or cancel, so the coach is sent
+      no booking-paused email and Payments shows no banner. The family is still blocked.
+  49. A blocked family can't accept an invitation to a shared lesson with that coach, even one sent before the block:
+      accepting takes on a new lesson. They see decision 21's message with its Go to Payments button, and can still
+      decline.
+  50. A skater the coach approves while their family is blocked with that coach is blocked from the approval, with the
+      coach's earlier keep-or-cancel answer, so there's no gap until the next run and the coach isn't asked again.
 
 Who or what is stopped from booking:
   Every skater in the family, with the coach they owe (decision 4).
