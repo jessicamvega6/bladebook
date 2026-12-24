@@ -1,8 +1,7 @@
 # Spec: Prevent booking — pausing booking for an overdue balance (MVP)
 
 **Status:** Draft — 2026-12-14
-**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–50, all owner, 2026-12-14 to
-2026-12-24),
+**Sources:** `FeatureDecriptions/Prevent Booking.md` (decisions 1–50, all owner),
 `FeatureDecriptions/Late-Payment Fee.md` (decisions 19, 21, 22, 24, 25), `FeatureDecriptions/Family Pay
 Buttons.md` (reported as paid; the Payments page)
 **Depends on:** Minimum Viable Product (MVP) coach sign-up and profile; booking and recurring series; attendance
@@ -168,6 +167,15 @@ confirming payment lifts the block.
 - **And** no amount is shown in the message
 *(source: Prevent Booking.md d4, d10, d18, d21)*
 
+**3.1a Once they've reported it paid, the message says it's waiting for the coach**
+- **Given** the Rossi family is blocked only by Mia's unpaid lesson, and has reported it paid with Venmo
+- **When** they open Dana's booking page, or try to book with Dana
+- **Then** they see: *"Waiting for Dana to confirm your payment."* with a *Go to Payments* button, in place of the
+  message in 3.1
+- **And** no booking is made: they're still blocked until Dana confirms
+- **And** if another overdue lesson hasn't been reported, they see the message in 3.1 instead
+*(source: Prevent Booking.md d6, d49)*
+
 **3.2 The button opens what they owe**
 - **Given** the Rossi family sees the paused-booking message
 - **When** they choose *Go to Payments*
@@ -212,10 +220,16 @@ With the late-payment fee also on, the wording is `late-payment-fee.md` scenario
 - **Then** Dana is emailed at her business email (or her login email, if she has set none), naming the Rossi
   family and their upcoming lessons with her, and asking whether to keep or cancel them
 - **And** its subject is *"Rossi family: booking paused for an unpaid balance"*, it lists *"Thu, Dec 17, 5:00 PM —
-  Mia R. (weekly)"*, ends *"Do you want to keep these lessons or cancel them? If you don't choose, they stay
+  Mia R. (weekly until Dec 24)"* as one line for the series, whose last lesson is Thursday 2026-12-24, ends *"Do you want to keep these lessons or cancel them? If you don't choose, they stay
   booked."*, and its button *"Choose on Payments"* opens Payments
 - **And** it doesn't show the amount owed
-*(source: Prevent Booking.md d2, d9, d38, d42)*
+*(source: Prevent Booking.md d2, d9, d38, d42, d50)*
+
+**4.1a A family with no upcoming lessons: nothing to ask**
+- **Given** the Rossi family has no upcoming lessons with Dana
+- **When** they become blocked
+- **Then** they can't book with Dana, and Dana is sent no email and shown no banner
+*(source: Prevent Booking.md d48)*
 
 **4.2 The coach sees a banner on Payments**
 - **Given** the Rossi family is blocked and Dana hasn't answered the keep-or-cancel question

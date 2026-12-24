@@ -30,7 +30,9 @@ The Booking Page will show a calendar view with the months available on the righ
   Each month on the right shows how many open times it has. Previous and next arrows move between the three months.
   A day where the skater already has a lesson is marked with a tick and their first name.
   A time-off day says "No lessons".
-  A "Booking window" note: you can see three months ahead; a repeating booking can run past that.
+  Under the months, a note gives the coach's time zone. Nothing on the page explains the three-month window.
+  One card holds the coach's rules, on both booking pages: Cancelling (the notice period) and Paying (the late-payment
+    or booking-pause warning, only when the coach has one on).
   Coach hasn't posted any times: the calendar is greyed out with "No lesson times yet". There is no email when times appear.
   *A coach with no schedule at all:* the family sees the ordinary monthly
     calendar with every day in Harbor's no-lessons day style, and clicking through to a day gives the ordinary day view with

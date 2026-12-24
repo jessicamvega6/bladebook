@@ -25,7 +25,9 @@ Edit `templates.mjs`, then rebuild. Don't edit `ses/` or `static/` by hand.
 
 An email marked `designOnly: true` is drawn in the gallery (labelled *Design only, not deployed*) but never
 written to `ses/`, so `infra/lib/email.ts` doesn't deploy it. Use it for the next version of an email whose data the
-backend doesn't send yet. None is waiting now. Since Batch 36, `coach-unpaid-weekly` has no total (owner,
+backend doesn't send yet. Two are waiting, both for Batch 39: `coach-booking-paused`, asking the coach to keep or
+cancel a paused family's lessons, and `lessons-cancelled-unpaid`, telling the family when the coach cancels them. The
+second keeps the unpaid balance out of its subject and preheader, so an inbox preview doesn't show it. Since Batch 36, `coach-unpaid-weekly` has no total (owner,
 2026-12-21): late cancellations count in the *Unpaid* figure on Payments and Today but aren't listed here.
 
 ## The emails
