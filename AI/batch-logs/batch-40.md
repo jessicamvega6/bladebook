@@ -19,8 +19,8 @@
   - **The flows** (`e2e/`, Playwright): the spec's examples 1.1 to 6.3 as 23 steps, in a real browser, each person in
     their own browser profile. Emails are read from the bucket: the four sign-up codes, the business-email link, the two
     booking confirmations and the two cancellations.
-  - **The workflow** (`.github/workflows/e2e.yml`): started by hand only. CI gains an `e2e` job for the flows' own types
-    and tests, which doesn't open a browser.
+  - **The workflow** (`.github/workflows/e2e.yml`): started by hand only, from `main`. It checks the flows' own types
+    and tests first. Nothing of the flows runs on a pull request (owner, 2026-12-24).
   - **The cleanup** (`npm run e2e-clean` in `infra/`): deletes every user pool account on the test domain and no other.
 - **Decided while building:**
   - **The receiver is in the app stack, not the account stack,** so it is deleted with dev's build. Its bucket has a fixed

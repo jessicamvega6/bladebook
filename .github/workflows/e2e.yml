@@ -51,6 +51,13 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The flows' own code is checked here, not on pull requests (owner, 2026-12-24): its types, and the tests of how
+      # it reads email and refuses anything but dev.
+      - name: Type-check and test the flows' own code
+        run: |
+          npm run typecheck
+          npm test
+
       - name: Install the browser
         run: npx playwright install --with-deps chromium
 

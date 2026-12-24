@@ -141,38 +141,10 @@ jobs:
       - name: Run tests
         run: npm test
 
-  # The end-to-end flows' own code: its types, and the tests of how it reads email and refuses anything but dev. The
-  # flows themselves run against dev, by hand only (e2e.yml).
-  e2e:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    defaults:
-      run:
-        working-directory: e2e
-    steps:
-      - name: Check out the code
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - name: Install Node
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version-file: e2e/package.json   # reads "engines.node"
-          cache: npm
-          cache-dependency-path: e2e/package-lock.json
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Type-check
-        run: npm run typecheck
-
-      - name: Run tests
-        run: npm test
-
   release:
     name: Tag this version
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [backend, web, infra, e2e]
+    needs: [backend, web, infra]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
