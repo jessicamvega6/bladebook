@@ -84,7 +84,7 @@ SCREENS.payments = () => {
   const head = pageHead('Payments', 'Track who has paid. BladeBook doesn’t take payments; you mark them here.',
     `${B('Financial summary', 'secondary', '', { icon: 'trend', href: href('finances') })}<span class="mp-phase">${B('Send reminders', 'secondary', '', { icon: 'mail', disabled: true })}${badge('Phase 2', 'neutral')}</span>`);
   const bar = mpRangeBar('ui.pay.from', 'ui.pay.to', 'pay', ready ? SEG(['Unpaid', 'All'], ui.filter, 'mpPayFilter') : '');
-  if (!ready) return shell(`${head}${bar}${card(mpEmpty('card', 'Pick a date range', 'Choose a start and end date to see payments for the lessons in it.'))}`, { width: 'wide' });
+  if (!ready) return shell(`${head}${bpBanners()}${bar}${card(mpEmpty('card', 'Pick a date range', 'Choose a start and end date to see payments for the lessons in it.'))}`, { width: 'wide' });
 
   const all = mpHappened(ui.from, ui.to).concat(mpLateCancels(ui.from, ui.to)).sort((a, b) => a.iso.localeCompare(b.iso) || a.t - b.t);   // Batch 36
   const unpaid = all.filter(l => l.pay === 'UNPAID');
@@ -115,7 +115,7 @@ SCREENS.payments = () => {
     ? `<div class="mp-tablewrap"><table class="table"><thead><tr><th>Skater</th><th>Lesson</th><th>Attendance</th><th class="r">Amount</th><th>Payment</th><th class="r"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rowsHtml}</tbody></table></div>`
     : mpEmpty('check', 'Nothing unpaid in this range', 'Every lesson here is paid or waived. Switch to All to see them.');
   return shell(`
-    ${head}${bar}
+    ${head}${bpBanners()}${bar}
     <div class="stats">
       ${stat('Unpaid', lpMoney(unpaid.reduce((s, l) => s + lpOwed(l), 0)), plural(unpaid.length, 'lesson'), 'card')}
       ${stat('No-shows', String(noShow.length), `${lpMoney(noShow.filter(l => l.pay === 'UNPAID').reduce((s, l) => s + lpOwed(l), 0))} unpaid`, 'x')}

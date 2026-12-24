@@ -29,7 +29,10 @@ backend doesn't send yet: `payment-reminder-batch34` is the payment reminder wit
 `payUrl`. Batch 38 adds three: `payment-reminder-batch38` and `payment-reminder-batch38-no-block`, that reminder
 with the late-payment fee warned in advance (`lateWarning`, `feeOn`, `blockOn`, `lateFee`, `lateDate`), and
 `coach-unpaid-weekly-batch38`, the weekly list with each fee split out (`feeSplit`). Since Batch 36, `coach-unpaid-weekly` itself has no total (owner,
-2026-12-21): late cancellations count in the *Unpaid* figure on Payments and Today but aren't listed here.
+2026-12-21): late cancellations count in the *Unpaid* figure on Payments and Today but aren't listed here. Batch 39 adds two
+new emails: `coach-booking-paused`, asking the coach to keep or cancel a paused family's lessons, and
+`lessons-cancelled-unpaid`, telling the family when the coach cancels them. The second keeps the unpaid balance out of its
+subject and preheader, so an inbox preview doesn't show it.
 
 ## The emails
 

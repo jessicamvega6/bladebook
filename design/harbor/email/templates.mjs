@@ -25,6 +25,19 @@ const COACH_SELF = {
   paymentsUrl: 'https://app.bladebook.org/#/payments',
 };
 
+/* The Chen family's upcoming lessons in the Batch 39 samples, the same four as on the coach's Payments page. */
+const PAUSED_LESSONS = [
+  { date: 'Fri, Oct 16', time: '7:00 AM', skater: 'Noah C.' },
+  { date: 'Mon, Oct 19', time: '6:00 AM', skater: 'Mia C.' },
+  { date: 'Fri, Oct 23', time: '7:00 AM', skater: 'Noah C.' },
+  { date: 'Mon, Oct 26', time: '6:00 AM', skater: 'Mia C.' },
+];
+/* The same lessons in the coach's email: one line per weekly series (Prevent Booking.md d49). */
+const PAUSED_SERIES = [
+  { date: 'Fri, Oct 16', time: '7:00 AM', skater: 'Noah C.', frequency: 'weekly until Oct 23' },
+  { date: 'Mon, Oct 19', time: '6:00 AM', skater: 'Mia C.', frequency: 'weekly until Oct 26' },
+];
+
 /* Who each email comes from. Family emails: From "<coach> via BladeBook", Reply-To the coach's
    business email (ADR-016 d8). Coach emails: From "BladeBook", Reply-To no-reply. */
 const FROM_FAMILY = { from: '{{coachName}} via BladeBook <lessons@{domain}>', replyTo: '{{coachBusinessEmail}}' };
@@ -188,6 +201,30 @@ export const TEMPLATES = [
     sample: {
       ...FAMILY, oneLesson: true, skaterNames: 'Mia', firstDate: 'Wed, Oct 21', lessonCount: '1',
       lessons: [{ date: 'Wed, Oct 21', time: '6:30 AM', skater: 'Mia', rink: 'Pelham Civic Center' }],
+    },
+  },
+  /* Batch 39 (FeatureDecriptions/Prevent Booking.md d29, d40, d42): the coach chose Cancel for a family whose booking is
+     paused. Its own email: it names the reason, and its button goes to Payments. The reason stays out of the subject and
+     the preheader, so an inbox preview doesn't show it. Design only until Batch 39 sends it. */
+  {
+    name: 'lessons-cancelled-unpaid', group: 'families', title: 'Lessons cancelled for an unpaid balance (Batch 39)', designOnly: true,
+    when: 'When the coach chooses Cancel lessons for a family whose booking is paused. One email per family, listing every cancelled lesson. Nothing is sent when booking is first paused (d19).', sender: 'λ Change notifier', always: true,
+    ...FROM_FAMILY, to: 'grace.chen@example.com',
+    subject: 'Your lessons with {{coachFirst}} have been cancelled',
+    preheader: 'Open this email to see which lessons.',
+    eyebrow: 'Lessons cancelled',
+    headline: 'Your lessons with {{coachFirst}} have been cancelled',
+    blocks: [
+      'Hi {{familyFirst}},',
+      '{{coachFirst}} has cancelled your upcoming lessons because of an unpaid balance:',
+      { lessons: { each: 'lessons', primary: '{{date}}, {{time}} — {{skater}}', strike: true } },
+      'Any recurring lessons have ended and will need to be booked again. You won’t be charged for these cancellations.',
+      'Once your balance is paid, you can book with {{coachFirst}} again.',
+      { button: { label: 'Go to Payments', href: '{{paymentsUrl}}' } },
+    ],
+    sample: {
+      ...FAMILY, paymentsUrl: 'https://family.bladebook.org/#/payments',
+      lessons: PAUSED_LESSONS,
     },
   },
   {
@@ -525,6 +562,25 @@ export const TEMPLATES = [
       cancelledAt: 'Thu, Oct 15 at 7:42 PM', noticeHours: '24', sharedWith: '',
       lessons: [{ date: 'Fri, Oct 16', time: '8:30 AM', skater: 'Mia C.', sharedWith: '' }],
     },
+  },
+  /* Batch 39 (Prevent Booking.md d9, d38, d42): sent once per new block by the 2 AM run. The choice is made on Payments,
+     never from the email. No amount. Design only until Batch 39 sends it. */
+  {
+    name: 'coach-booking-paused', group: 'coach', title: 'Booking paused: keep or cancel (Batch 39)', designOnly: true,
+    when: 'When a family’s booking is paused for an unpaid balance: at the 2 AM Central run, once per new pause. One line per weekly series (d49). Not sent when the family has no upcoming lessons (d47). If the coach never answers, the lessons stay booked.', sender: 'λ Late-payment run', always: true,
+    ...FROM_COACH, to: 'dana@whitfieldskating.com (business email, else login email)',
+    subject: '{{familyName}} family: booking paused for an unpaid balance',
+    preheader: 'Keep or cancel their upcoming lessons.',
+    eyebrow: 'Booking paused',
+    headline: 'Keep or cancel the {{familyName}} family’s lessons?',
+    blocks: [
+      'The {{familyName}} family has a balance more than {{days}} overdue, so they can’t book new lessons with you until it’s paid.',
+      'They still have these lessons booked:',
+      { lessons: { each: 'lessons', primary: '{{date}}, {{time}} — {{skater}}{{#if frequency}} ({{frequency}}){{/if}}' } },
+      'Do you want to keep these lessons or cancel them? If you don’t choose, they stay booked.',
+      { button: { label: 'Choose on Payments', href: '{{paymentsUrl}}' } },
+    ],
+    sample: { ...COACH_SELF, familyName: 'Chen', days: '7 days', lessons: PAUSED_SERIES },
   },
   /* No total since Batch 36 (owner, 2026-12-21): unpaid late cancellations count in the Unpaid figure on Payments and
      Today, and a total here leaving them out would disagree with it. Late cancellations aren't listed. */

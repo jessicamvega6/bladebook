@@ -80,6 +80,7 @@ function bkCoachPick(k) {
 SCREENS.book = () => {
   if (isPendingFamily()) return bkPendingGate();
   const u = bkUi(), k = bkKid(), cid = bkCid(), c = bkC(), [y, m] = u.month.split('-').map(Number);
+  if (bkPaused(cid)) return bkPausedPage(u, k, cid, c);   // Batch 39
   const first = `${u.month}-01`, days = new Date(y, m, 0).getDate();
   const totalOpen = Array.from({ length: days }, (_, i) => bkOpen(`${u.month}-${String(i + 1).padStart(2, '0')}`).length).reduce((a, b) => a + b, 0);
   const anySchedule = BK_MONTHS.some(ym => { const [yy, mm] = ym.split('-').map(Number); for (let d = 1; d <= new Date(yy, mm, 0).getDate(); d++) if (bkHasSchedule(`${ym}-${String(d).padStart(2, '0')}`)) return true; return false; });
@@ -163,6 +164,7 @@ function bkPicksPanel(u, k) {
 SCREENS['book-times'] = () => {
   if (isPendingFamily()) return bkPendingGate();
   const u = bkUi(), k = bkKid(), cid = bkCid(), c = bkC(), iso = u.day || TODAY, sun = weekStart(iso);
+  if (bkPaused(cid)) return bkPausedPage(u, k, cid, c);   // Batch 39
   // The strip and its arrows stay inside the booking window (B5): a day before today or past BK_LAST can't be opened.
   const prevOk = sun > TODAY, nextOk = addDays(sun, 7) <= BK_LAST;
   const strip = `<div class="daystrip bk-strip"><button type="button" class="iconbtn" aria-label="Previous week"${prevOk ? actAttr('bkDay', [bkClamp(addDays(iso, -7))]) : ' disabled'}>${ic('chevL', 18)}</button>${Array.from({ length: 7 }, (_, i) => {
@@ -252,6 +254,7 @@ function bkShareState(u, k) {
   const s = state.students.find(x => x.shareCode && x.shareCode.replace(/[^A-Z0-9]/g, '') === raw);
   if (!s) return { st: 'wrong' };   // share-check 404
   const sibling = s.client === state.me.name, onCoachRoster = linkOf(s, bkShareCoach(u)) === 'ACTIVE';
+  if (onCoachRoster && (state.pausedSkaters || []).includes(s.id)) return { st: 'problem', s, name: shortName(s.name), sibling };   // bookable: false (ADR-035 d5)
   return { st: onCoachRoster ? 'found' : sibling ? 'siblingWaiting' : 'notStudent', s, name: shortName(s.name), sibling };
 }
 function bkShareBox(u, k, picks) {
@@ -261,6 +264,7 @@ function bkShareBox(u, k, picks) {
   const err = sh.st === 'wrong' ? 'That code doesn’t match a skater. Check it with the other family.' : sh.st === 'self' ? `That’s ${esc(firstName(k.name))}’s own code. Enter the other skater’s code.`
     : sh.st === 'notStudent' ? `${esc(sh.name)} isn’t one of Coach ${coach}’s students yet. ${fn}’s family can sign up with Coach ${coach}’s code, and once Coach ${coach} accepts ${fn} you can share a lesson.`
     : sh.st === 'siblingWaiting' ? `${fn} is not available to add until Coach ${coach} accepts them.`
+    : sh.st === 'problem' ? bkShareProblem(sh.name, coach)
     : sh.st === 'failed' ? 'Couldn’t check that code. Try again.' : '';
   const which = can.length < picks.length ? ` Only ${can.map(x => `${DOW[dowOf(x.iso)]} ${fmtT(x.t)}`).join(' and ')} can be shared.` : '';
   const found = sh.st !== 'found' ? '' : `<div class="found">${avatar(initials(s.name), 'sm')}<div><div class="found__name">${esc(sh.name)}</div><div class="found__sub">${!sh.sibling ? 'Their family gets an email to accept.' : `In your family, so ${fn} is added directly. No invitation.`}</div></div>${badge('Code found', 'success', 'check')}</div>`;
@@ -314,7 +318,7 @@ SCREENS['book-result'] = () => {
   const r = bkUi().result;
   if (!r) return shell(card(`<div class="pempty"><b>Nothing booked yet</b>${B('Book a lesson', 'primary', '', { href: href('book') })}</div>`));
   const k = student(r.sid), kf = esc(firstName(k.name)), booked = r.items.filter(x => x.res === 'booked'), mine = r.items.filter(x => x.res === 'mine'), skipped = r.items.filter(x => x.res === 'skipped');
-  const failed = r.failed || [], cids = [...new Set(r.series.map(x => x.coach))], perCoach = cids.length > 1;
+  const paused = r.paused || [], failed = [...(r.failed || []), ...paused], cids = [...new Set(r.series.map(x => x.coach))], perCoach = cids.length > 1;
   const resubmit = mine.length > 0;
   const seriesCard = sr => {
     const its = r.items.filter(x => x.series === sr.key), b = its.filter(x => x.res === 'booked').length, mn = its.filter(x => x.res === 'mine').length, sk = its.filter(x => x.res === 'skipped').length;
@@ -328,25 +332,27 @@ SCREENS['book-result'] = () => {
      skater is recognised, never booked twice (ADR-006 d4b). */
   const section = cid => {
     const c = coachById(cid), its = r.items.filter(x => x.coach === cid), nb = its.filter(x => x.res === 'booked').length, sk = its.filter(x => x.res === 'skipped');
-    const head = `<div class="bk-rescoach">${avatar(initials(cName(c)), 'sm')}<div><b>Coach ${esc(cName(c))}</b><span>${failed.includes(cid) ? 'Not booked' : `${nb ? `${plural(nb, 'lesson')} booked · confirmation email sent` : 'Nothing new booked'}${sk.length ? ` · ${plural(sk.length, 'date')} unavailable` : ''}`}</span></div>${failed.includes(cid) ? badge('Didn’t go through', 'danger', 'alert') : nb || its.some(x => x.res === 'mine') ? badge('Booked', 'success', 'check') : ''}</div>`;
+    const head = `<div class="bk-rescoach">${avatar(initials(cName(c)), 'sm')}<div><b>Coach ${esc(cName(c))}</b><span>${failed.includes(cid) ? 'Not booked' : `${nb ? `${plural(nb, 'lesson')} booked · confirmation email sent` : 'Nothing new booked'}${sk.length ? ` · ${plural(sk.length, 'date')} unavailable` : ''}`}</span></div>${paused.includes(cid) ? badge('Paused', 'warning', 'lock') : failed.includes(cid) ? badge('Didn’t go through', 'danger', 'alert') : nb || its.some(x => x.res === 'mine') ? badge('Booked', 'success', 'check') : ''}</div>`;
+    if (paused.includes(cid)) return `${head}${bkPausedCard(c)}`;
     if (failed.includes(cid)) return `${head}${card(`<div class="decide"><div>${rowTitle(`Nothing was booked with Coach ${esc(c.first)}`, `Something went wrong sending ${kf}’s ${plural(its.length, 'lesson')} with Coach ${esc(c.first)}. ${cids.filter(id => !failed.includes(id)).length ? `Lessons with ${cids.filter(id => !failed.includes(id)).map(id => `Coach ${esc(coachById(id).first)}`).join(' and ')} are booked and aren’t affected.` : ''} Trying again books only these, and nothing is booked twice.`)}</div><div class="decide__btns">${B('Try again', 'primary', 'bkRetry', { args: [cid], icon: 'refresh' })}</div></div>`, { cls: 'card--attn' })}`;
     return `${head}<div class="grid2 bk-series">${r.series.filter(x => x.coach === cid).map(seriesCard).join('')}</div>${skippedCard(sk)}`;
   };
   const okCount = booked.length;
   const heroTitle = failed.length ? (okCount ? `${plural(okCount, 'lesson')} booked for ${kf}, but not with Coach ${failed.map(id => esc(coachById(id).first)).join(' or ')}` : `Nothing was booked for ${kf}`)
     : resubmit ? `${kf}’s lessons, as they stand now` : okCount ? `${plural(okCount, 'lesson')} booked for ${kf}` : `Nothing new was booked for ${kf}`;
-  const heroSub = failed.length ? `Each coach’s booking goes through on its own. Try again below for the ${failed.length === 1 ? 'one' : 'ones'} that didn’t.`
+  const heroSub = failed.length && failed.length === paused.length ? (okCount ? `A confirmation email is on its way for the ${okCount === 1 ? 'lesson that was' : 'lessons that were'} booked.` : '')
+    : failed.length ? `Each coach’s booking goes through on its own. Try again below for the ${failed.length === 1 ? 'one' : 'ones'} that didn’t.`
     : resubmit ? 'Some of these times were already booked for ' + kf + ', so nothing was booked twice.' + (okCount ? ' A confirmation email is on its way for the new ones.' : '')
     : `${okCount ? `A confirmation email is on its way${perCoach ? ' from each coach' : ''}. ` : ''}${skipped.length ? `${plural(skipped.length, 'date')} couldn’t be booked${okCount ? '. Everything else is confirmed.' : '.'}` : ''}`;
   const ok = (okCount || resubmit) && !failed.length;
   return shell(`
-    <div class="hero ${ok ? 'hero--success' : 'bk-hero--warn'}"><span class="hero__icon">${ic(ok ? 'check' : 'alert', 26)}</span><div><h1 class="h1">${heroTitle}</h1><p class="lede">${heroSub}</p></div></div>
+    <div class="hero ${ok ? 'hero--success' : 'bk-hero--warn'}"><span class="hero__icon">${ic(ok ? 'check' : 'alert', 26)}</span><div><h1 class="h1">${heroTitle}</h1>${heroSub ? `<p class="lede">${heroSub}</p>` : ''}</div></div>
     ${r.share ? bkShareResult(r, k) : ''}
     ${perCoach || failed.length ? cids.map(section).join('') : `<div class="grid2 bk-series">${r.series.map(seriesCard).join('')}</div>${skippedCard(skipped)}`}
     ${mine.length ? card(mine.slice(0, 6).map(x => row(`<span class="roundicon roundicon--ok">${ic('check', 16)}</span>${rowTitle(`${dDow(x.iso)} · ${fmtT(x.t)}${perCoach ? ` · Coach ${esc(coachById(x.coach).first)}` : ''}`, `Already booked for ${kf}`)}`, `<span class="muted">${x.len} min</span>`)).join('') + (mine.length > 6 ? `<div class="card__note">and ${plural(mine.length - 6, 'more date')} already booked for ${kf}</div>` : ''),
       { title: `Already booked for ${kf}`, sub: 'From an earlier booking. They weren’t booked again.', pad: false }) : ''}
     ${r.dropped && r.dropped.length ? r.dropped.map(dp => card(`<div class="decide"><div>${rowTitle(`You also have ${DOW_LONG[dp.dow]}s at ${fmtT(dp.t)} booked`, `From your earlier attempt (${plural(dp.count, 'lesson')}). Do you still want them?`)}</div><div class="decide__btns">${B('Cancel them', 'secondary', 'bkDroppedCancel', { args: [dp.key] })}${B('Keep them', 'primary', 'bkDroppedKeep', { args: [dp.key] })}</div></div>`, { cls: 'card--attn' })).join('') : ''}
-    <div class="actions"><div>${B('Book more', 'secondary', '', { href: href('book') })}</div><div class="actions__r">${B('View my bookings', 'primary', '', { href: href('bookings') })}</div></div>`);
+    <div class="actions"><div>${B('Book more', 'secondary', '', { href: href('book') })}</div><div class="actions__r">${B('View my bookings', paused.length ? 'secondary' : 'primary', '', { href: href('bookings') })}</div></div>`);
 };
 
 /* ================= Leaving a shared lesson (owner, 2026-10-13; ADR-026 P2, P4) ================= */
@@ -566,7 +572,8 @@ Object.assign(ACTIONS, {
       const it = { coach: o.coach, iso: o.iso, t: o.t, len: o.len, series: o.series };
       const own = myLessonAt(o.coach, o.iso, o.t);
       const slot = slotsFor(o.coach, o.iso).find(s => s.t === o.t && s.len === o.len);
-      if (o.coach === u.failCoach) it.res = 'failed';
+      if (bkPaused(o.coach)) it.res = 'paused';   // refused by the booking transaction (ADR-035 d5)
+      else if (o.coach === u.failCoach) it.res = 'failed';
       else if (own && own.sid === k.id) it.res = 'mine';
       else if (!slot || lessonsFor(o.coach, o.iso).some(l => l.t === o.t)) { it.res = 'skipped'; it.why = BK_UNAVAILABLE; }
       else {
@@ -603,7 +610,7 @@ Object.assign(ACTIONS, {
       share = { sid: b.id, name: sh.name, sibling: sh.sibling, n: shared.length, coach: lcoach(shared[0]) };
     }
     const failed = [...new Set(items.filter(i => i.res === 'failed').map(i => i.coach))];
-    u.result = { sid: k.id, series, items, dropped, share, failed, retry: { sel: u.sel.filter(x => failed.includes(x.coach)), repeat: u.repeat, every: u.every, until: u.until } };
+    u.result = { sid: k.id, series, items, dropped, share, failed, paused: [...new Set(items.filter(i => i.res === 'paused').map(i => i.coach))], retry: { sel: u.sel.filter(x => failed.includes(x.coach)), repeat: u.repeat, every: u.every, until: u.until } };
     u.failCoach = null;
     u.lastReq = { sid: k.id, series: series.filter(s => s.repeat).map(s => ({ coach: s.coach, dow: s.dow, t: s.t, rid: s.rid })) };
     // Keep the earlier attempt's recurrence ids for series the resubmission recognised, so a later drop still finds them.
