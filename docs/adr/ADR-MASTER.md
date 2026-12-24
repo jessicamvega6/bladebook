@@ -1404,8 +1404,9 @@ minutes for the consumers, 6 for the reminder jobs, which time out after 5) is t
   fails the sign-in. Adding a group the account already has changes nothing, and either group is open to anyone
   who signs up. A family who adds `Coach` goes on to the coach sign-up's profile step (§4). When coach sign-up
   gains its licence gate, this path must pass it too.
-- **A login email can't be changed after sign-up** (not built yet: the user pool still allows it). Both app
-  clients' write attributes leave out `email`, so no account can change it through Cognito with its own token.
+- **A login email can't be changed after sign-up.** The user pool's `email` attribute is immutable
+  (`infra/lib/identity-stack.ts`), so no account can change it through Cognito with its own token. Cognito can't
+  change this on an existing pool: it takes effect when the pool is created.
   Product rule: `FeatureDecriptions/ClientProfileView` and `C_Coach Profile.md`.
 - **One code email for everything Cognito sends**: sign-up and forgot
   password get Cognito's built-in verification message. There is **no

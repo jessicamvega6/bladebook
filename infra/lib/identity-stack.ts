@@ -46,9 +46,8 @@ export class IdentityStack extends Stack {
       signInAliases: { email: true },
       signInCaseSensitive: false,
       autoVerify: { email: true },
-      // A changed email isn't used until its owner confirms the code sent to it.
-      keepOriginal: { email: true },
-      standardAttributes: { email: { required: true, mutable: true } },
+      // The login email can't be changed after sign-up, so a stolen token can't move an account to another address.
+      standardAttributes: { email: { required: true, mutable: false } },
       // The browser shows these rules; the pool enforces them.
       passwordPolicy: {
         minLength: 8,
