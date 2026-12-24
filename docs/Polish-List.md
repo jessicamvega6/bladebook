@@ -38,6 +38,10 @@ prefer if you know.
 - [ ] Log in: remove the line "Sign-in is handled by Amazon Cognito. After five wrong passwords,
   wait a few minutes before trying again." under the form (`web/src/coach/pages/SignIn.tsx:163`)
   (owner, 2026-12-23).
+- [ ] **Lessons** and **Payments**: add a **Today** button by the date range that picks today's
+  date for the coach, filling both **From** and **To**
+  (`web/src/coach/pages/Lessons.tsx:164`, `web/src/coach/pages/Payments.tsx:96`)
+  (owner, 2026-12-23).
 
 ## Family app
 
