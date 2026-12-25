@@ -43,6 +43,15 @@ export interface Profile {
   /** Profile → Visibility & texts: shown to approved families only. Both start off. */
   showPhone: boolean;
   showEmail: boolean;
+  /** Profile → Emails you get: the coach's own emails, each on or off. All start on. */
+  emailSwitches: EmailSwitches;
+}
+
+/** The coach's own emails that have a switch. */
+export interface EmailSwitches {
+  morning: boolean;
+  unpaid: boolean;
+  lateCancellation: boolean;
 }
 
 /** One address on Profile → Business email's list. */
@@ -92,6 +101,7 @@ export function coachApi(token: TokenSource) {
     saveDetails: (body: DetailsBody) => call<Profile>('/profile/details', 'PUT', body),
     savePayments: (body: PaymentsBody) => call<Profile>('/profile/payments', 'PUT', body),
     saveVisibility: (body: { showPhone: boolean; showEmail: boolean }) => call<Profile>('/profile/visibility', 'PUT', body),
+    saveEmailSwitches: (body: EmailSwitches) => call<Profile>('/profile/emails-you-get', 'PUT', body),
     rotateCode: () => call<Profile>('/profile/code/rotate', 'POST'),
     useLoginEmail: () => call<Profile>('/profile/business-email/use-login', 'POST'),
     /** "Use a new address"; with `replaces`, sign-up step 4's "Change address". Emails the confirmation link. */

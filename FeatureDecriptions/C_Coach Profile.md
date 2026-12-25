@@ -1,8 +1,9 @@
 Coach Profile
 (From the Harbor design: design/harbor/coach/static/profile-details.html,
- profile-email.html, profile-visibility.html, profile-payments.html and profile-account.html)
+ profile-email.html, profile-visibility.html, profile-payments.html and profile-account.html. The "Emails you
+ get" tab isn't drawn in the design.)
 
-How families see and reach the coach, and how the coach signs in. Five tabs, each with its own Save
+How families see and reach the coach, and how the coach signs in. Six tabs, each with its own Save
 button (Account has Log out instead). Coach Dashboard on website.md has the original short description.
 
 Details:
@@ -34,6 +35,26 @@ Business email:
   The sign-up rule in Coach Sign Up doesn't change this: the current confirmed address stays in use until the new one
     is confirmed.
 
+Emails you get:
+  Its own tab, after Business email. Three switches, each on or off, all on by default. One Save button.
+    Morning email: around 7 AM on days with lessons; the rinkside link first, then the day's lessons.
+    Unpaid lessons: weekly, on Monday morning.
+    A family cancelled late: when a family cancels inside the notice period.
+  Only on or off: the send times and the 7-day unpaid threshold aren't changed here.
+  A switch takes effect at the next send. An email already sent isn't affected.
+  Under the morning email switch: "The rinkside link is also on your Today page." Turning the email off doesn't
+    remove that link.
+  Switching "Unpaid lessons" off stops only the email. Late-payment fees and the booking block carry on.
+  Switching "A family cancelled late" off stops only the email. The late cancellation still shows on Payments, and
+    "Text me when a family cancels late" (Visibility & texts) is a separate switch: with the email off and the text
+    on, the text is still sent and ends "See Payments." in place of "See email." (SMS Messages.md).
+  Each of the three emails ends with "Don't want this email? Turn it off in your profile.", linking to this tab.
+    The coach signs in as usual; the link changes nothing on its own.
+  The coach's other emails are always sent and have no switch: Booking paused: keep or cancel, Lessons that passed
+    before they could be cancelled, the business-email confirmation link, and the sign-in and Support emails.
+  The coach has no switch over the emails families get. A family switches its own day-of reminder and booking
+    confirmation on its profile (ClientProfileView, "Emails you get").
+
 Visibility & texts:
   What families can see, each with a switch: phone number, email address. Payment types are switched on
     one by one under Payments.
@@ -45,7 +66,8 @@ Visibility & texts:
   The Payment types line lists each type switched on with its handle exactly as saved
     (prefix shown once, e.g. "PayPal paypal.me/dana"), then a full stop, then "Each has its own switch under Payments."
   "Text me when a family cancels late": an SMS to the coach's phone, with an example message. The coach gets an
-    email when a family cancels inside the notice period; the text is extra.
+    email when a family cancels inside the notice period, unless that email is switched off under Emails you get;
+    the text is extra.
 
 Payments:
   How families pay you: free text, always included in payment reminders. BladeBook doesn't take payments.
@@ -69,7 +91,8 @@ Payments:
     force stay.
 
 Account:
-  Login email: read-only, marked verified. The coach signs in with it and gets the morning email and the weekly unpaid reminder there.
+  Login email: read-only, marked verified. The coach signs in with it and gets the morning email and the weekly unpaid reminder there
+    (each can be switched off under Emails you get).
   Password: "Change password" opens a form for the current and new password (handled by Cognito; the form is
     BladeBook's own and sends both straight to Cognito). The
     rinkside app stays signed in until its session runs out.

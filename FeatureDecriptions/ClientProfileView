@@ -11,6 +11,19 @@ Your details:
   "Text me reminders" switch, with the SMS terms (same as sign-up). *Phase 2: all client SMS is deferred.*
   Profile picture: shown, with the Phase 2 tag; choosing one is disabled.
 
+Emails you get (not drawn in the Harbor design):
+  A section under Your details. Two switches, each on or off, both on by default. Its own button, "Save email
+    choices", sits with the switches (as the details' Save sits with its fields) and is disabled until one changes.
+    Morning lesson email: the day-of reminder, the morning of each lesson day.
+    Booking confirmation: when you book. Covers every booking: one lesson, a weekly series, or joining a shared lesson.
+  One switch each for the whole family, whatever the number of coaches: off stops that email from every coach.
+  A switch takes effect at the next send. An email already sent isn't affected.
+  Each of the two emails ends with "Don't want this email? Turn it off in your profile.", linking to the family
+    Profile page. The family signs in as usual; the link changes nothing on its own.
+  Every other email to a family is always sent and has no switch: payment reminders, cancellations, schedule
+    changes, sign-up declined, and all shared-lesson emails.
+  Only the family has these switches. The coach can't turn a family's emails off.
+
 Skaters (everyone who takes lessons with the coach):
   Each skater with their name, under 18 or adult, organization and number, and "Approved" or "Waiting for approval".
   Add a skater: full name, under 18 yes or no, skating organization (U.S. Figure Skating, USA Hockey, or Learn to Skate USA) and number.

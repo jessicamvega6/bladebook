@@ -3,6 +3,7 @@ package com.bladebook.core.data;
 import com.bladebook.core.domain.ClientRelationship;
 import com.bladebook.core.domain.CoachName;
 import com.bladebook.core.domain.FamilyAccount;
+import com.bladebook.core.domain.FamilyEmails;
 import com.bladebook.core.domain.FamilyProfile;
 import com.bladebook.core.domain.Skater;
 import com.bladebook.core.domain.SkaterLink;
@@ -71,7 +72,17 @@ final class FamilyItems {
         item.put("clientPhone", dynamoString(profile.phone()));
         item.put("clientRelationship", dynamoString(profile.relationship().name()));
         item.put("createdAt", dynamoString(profile.createdAt().toString()));
+        item.putAll(emailSwitches(profile.emails()));
         return item;
+    }
+
+    /**
+     * Each switch is stored as what is off, so a profile saved before the switches existed, which has neither, has both
+     * emails on.
+     */
+    static Map<String, AttributeValue> emailSwitches(FamilyEmails emails) {
+        return Map.of("dayOfEmailOff", AttributeValue.fromBool(!emails.dayOf()),
+                "bookingConfirmationEmailOff", AttributeValue.fromBool(!emails.bookingConfirmation()));
     }
 
     static Map<String, AttributeValue> skaterItem(String clientId, ClientRelationship rel, Skater skater) {
@@ -138,7 +149,8 @@ final class FamilyItems {
     static FamilyProfile profile(Map<String, AttributeValue> item) {
         return new FamilyProfile(item.get("PK").s().substring("CLIENT#".length()), readString(item, "firstName"), readString(item, "lastName"),
                 readString(item, "clientEmail"), readString(item, "clientPhone"), ClientRelationship.parse(readString(item, "clientRelationship")),
-                Instant.parse(readString(item, "createdAt")));
+                Instant.parse(readString(item, "createdAt")),
+                new FamilyEmails(!readBoolean(item, "dayOfEmailOff"), !readBoolean(item, "bookingConfirmationEmailOff")));
     }
 
     static Skater skater(Map<String, AttributeValue> item) {

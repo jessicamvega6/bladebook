@@ -6,17 +6,18 @@
  * coaches; Add a skater, with "None of my coaches yet", and Add a coach (A9; and item k; Batch 15).
  * The login email is shown read-only: families don’t change it (owner, 2026-11-20, I32). Not built here: share codes (gap G-17).
  * Signing in, at the foot: two-step sign-in turned on and off (Batch 35; components/TwoStep.tsx).
+ * Emails you get, under Your details, has no design page: two switches with their own Save.
  *
  * "Which coaches?" lists only coaches who've approved one of the family's skaters: a waiting family is never given a
  * coach's ID (ADR-MASTER section 16). A coach still waiting is reached through Add a coach, with their code.
  */
 import { Fragment, useEffect, useState } from 'react';
 import { ApiError } from '../../shared/api/client';
-import { Avatar, Badge, Banner, Button, Card, Check, Field, Icon, PhoneField, Row } from '../../shared/components/harbor';
+import { Avatar, Badge, Banner, Button, Card, Check, Field, Icon, PhoneField, Row, Toggle } from '../../shared/components/harbor';
 import { looksLikeShareCode, normalizeCode, SHARE_IN_COACH_BOX, type FoundCoach } from '../../shared/logic/coachCodes';
 import { firstName, joinNames } from '../../shared/logic/names';
 import { numberOk, orgName, SKATING_ORGS } from '../../shared/logic/registrationNumber';
-import { lookupCoach, type Family, type FamilyApi } from '../api';
+import { lookupCoach, type EmailSwitches, type Family, type FamilyApi } from '../api';
 import { FamilyTwoStepRow } from '../components/TwoStep';
 import { CoachFound, OrgFields } from './Signup';
 
@@ -27,6 +28,40 @@ type Skater = Family['skaters'][number];
 
 function statusBadge(ok: boolean, label?: string) {
   return ok ? <Badge tone="success" icon="check">{label ?? 'Approved'}</Badge> : <Badge tone="warning" icon="clock">{label ? `Waiting for ${label}` : 'Waiting for approval'}</Badge>;
+}
+
+/**
+ * Emails you get (ClientProfileView): the family's two emails that can be switched off, one choice for every coach.
+ * Its Save sits with its switches, as the details' Save does with its fields.
+ */
+function EmailsYouGet({ family, api, onSaved, onError }: {
+  family: Family; api: FamilyApi; onSaved: (updated: Family) => void; onError: (error: unknown) => void;
+}) {
+  const [switches, setSwitches] = useState<EmailSwitches>(family.emailSwitches);
+  const [busy, setBusy] = useState(false);
+  const flip = (name: keyof EmailSwitches) => setSwitches({ ...switches, [name]: !switches[name] });
+  const changed = switches.dayOf !== family.emailSwitches.dayOf || switches.bookingConfirmation !== family.emailSwitches.bookingConfirmation;
+  const save = async () => {
+    setBusy(true);
+    try {
+      onSaved(await api.saveEmailSwitches(switches));
+    } catch (error) {
+      onError(error);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card title="Emails you get" flush
+      sub={family.coaches.length > 1 ? 'Choose which of these you get. Each switch covers all your coaches.' : 'Choose which of these you get.'}>
+      <Toggle label="Morning lesson email" on={switches.dayOf} onToggle={() => flip('dayOf')}
+        sub="The morning of each lesson day: that day’s lessons and times." />
+      <Toggle label="Booking confirmation" on={switches.bookingConfirmation} onToggle={() => flip('bookingConfirmation')}
+        sub={<>When you book. Your lessons are always on <a className="link" href="#/bookings">My bookings</a>.</>} />
+      <div className="card__note"><Icon name="info" size={14} /> Payment reminders, cancellations, schedule changes and shared-lesson emails are always sent.</div>
+      <div className="card__foot"><Button block disabled={busy || !changed} onClick={save}>Save email choices</Button></div>
+    </Card>
+  );
 }
 
 export function Profile({ family, api, onChange, onSignOut, onError }: {
@@ -114,6 +149,8 @@ export function Profile({ family, api, onChange, onSignOut, onError }: {
           <div className="photo-pick"><Avatar name={`${contact.firstName} ${contact.lastName}`} size="lg" /><Button variant="secondary" sm disabled>Choose a picture</Button><span className="hint">Picking a picture comes in Phase 2.</span></div>
         </div>
       </Card>
+      <EmailsYouGet family={family} api={api} onError={onError}
+        onSaved={(updated) => { onChange(updated); setSaved(false); setFlash('Saved. Your email choices are updated.'); }} />
       <Card title="Skaters" flush sub={multi || family.skaters.some((skater) => !skater.coaches.length) ? 'Everyone in your family who skates, and the coaches they’re with.' : `Everyone who takes lessons with Coach ${coach?.firstName ?? ''}.`}>
         {family.skaters.map(skaterRow)}
         {family.skaters.some((skater) => skater.shareCode) && <div className="card__note"><Icon name="users" size={14} /> To share a lesson, give a skater’s share code to the other family. They enter it when they book.</div>}

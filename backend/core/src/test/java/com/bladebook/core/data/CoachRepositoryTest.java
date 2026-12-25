@@ -1,6 +1,7 @@
 package com.bladebook.core.data;
 
 import com.bladebook.core.domain.CoachCode;
+import com.bladebook.core.domain.CoachEmails;
 import com.bladebook.core.domain.CoachProfile;
 import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.LatePaymentSettings;
@@ -166,6 +167,19 @@ class CoachRepositoryTest {
         assertThatThrownBy(() -> repo.updateVisibility(ctx, true, false)).isInstanceOf(DomainException.class)
                 .hasMessage("Add your phone number under Details first.");
         assertThat(repo.find(ctx).orElseThrow().displayPhoneToClients()).isFalse();
+    }
+
+    @Test
+    void emailSwitchesStartOnAndASwitchedOffEmailStaysOffThroughOtherSaves() {
+        CoachProfile coachProfile = profile("7K2Q-M9XT").businessEmail("dana@gmail.com").phone("205-555-0142").build();
+        repo.create(ctx, coachProfile);
+        assertThat(repo.find(ctx).orElseThrow().emails()).isEqualTo(CoachEmails.ALL_ON);
+
+        repo.updateEmails(ctx, new CoachEmails(false, true, false));
+        repo.updateDetails(ctx, coachProfile.toBuilder().firstName("Dee").build());
+        repo.updateVisibility(ctx, true, false);
+
+        assertThat(repo.find(ctx).orElseThrow().emails()).isEqualTo(new CoachEmails(false, true, false));
     }
 
     @Test

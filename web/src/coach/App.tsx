@@ -21,7 +21,7 @@ import { OtherSide } from '../shared/components/OtherSide';
 import { Calendar, type CalendarRoute } from './pages/Calendar';
 import { CoachSupport, Forgot, Login, LOST_PHONE, SignupAccount, signupEmail, SignupVerify } from './pages/SignIn';
 import { isSupportRoute, SUPPORT_SENT } from '../shared/components/Support';
-import { ProfileAccount, ProfileBusinessEmail, ProfileDetails, ProfilePayments, ProfileVisibility } from './pages/Profile';
+import { ProfileAccount, ProfileBusinessEmail, ProfileDetails, ProfileEmailsYouGet, ProfilePayments, ProfileVisibility } from './pages/Profile';
 import { ConfirmEmail } from './pages/ConfirmEmail';
 import { ChooseDates, DeleteDates, ScheduleEditor, ScheduleHub, TimeOffForm, type Saved } from './pages/Schedule';
 import { SaveStatus } from './pages/ScheduleReview';
@@ -343,6 +343,8 @@ export function App() {
       page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileDetails key={profile.coachCode} api={api} profile={profile} onChange={setProfile} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
     } else if (route === '#/profile/email') {
       page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileBusinessEmail api={api} profile={profile} onChange={setProfile} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
+    } else if (route === '#/profile/emails-you-get') {
+      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileEmailsYouGet api={api} profile={profile} onChange={setProfile} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
     } else if (route === '#/profile/visibility') {
       page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileVisibility api={api} profile={profile} onChange={setProfile} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
     } else if (route === '#/profile/account') {

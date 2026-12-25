@@ -5,7 +5,6 @@ sequenceDiagram
     participant Bus as EventBridge
     participant N as Change notifier λ
     participant SES as SES
-    Note over C,SES: Not built yet
     Note over C,API: a blocked family with no bookingBlockAnswer shows the banner -<br/>Keep lessons or Cancel lessons (Prevent Booking.md d42)
     alt Keep lessons
         C->>API: keep
@@ -23,7 +22,7 @@ sequenceDiagram
     opt the overdue balance is now $0
         API->>DB: remove bookingBlockedAt from the family's STUDENT#35; items,<br/>bookingBlockLiftedBy = this line's key, keep bookingBlockAnswer
         opt bookingBlockAnswer = CANCEL
-            API-->>C: "The Rossi family can book again. The lessons you cancelled can't be brought back.<br/>Any recurring lessons will need to be booked again."
+            API-->>C: "Mia R. and Ava R. can book again. The lessons you cancelled can't be brought back.<br/>Any recurring lessons will need to be booked again."
         end
     end
     C->>API: Undo on a paid or waived line
@@ -31,7 +30,7 @@ sequenceDiagram
     alt the line is the one in bookingBlockLiftedBy
         API->>DB: in the same transaction, bookingBlockedAt set again -<br/>bookingBlockAnswer kept, so the coach isn't asked again (d41, d43)
         opt bookingBlockAnswer = CANCEL
-            API-->>C: "The Rossi family's booking is paused again. Undo doesn't bring back<br/>the lessons you cancelled. Any recurring lessons will need to be booked again."
+            API-->>C: "Booking for Mia R. and Ava R. is paused again. Undo doesn't bring back<br/>the lessons you cancelled. Any recurring lessons will need to be booked again."
         end
     else any other line
         Note over API,DB: nothing now - the next 2am run sees it as a new block and asks again (d33)

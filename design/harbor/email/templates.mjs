@@ -15,6 +15,7 @@ const URLS = {
   myBookingsUrl: 'https://family.bladebook.org/#/bookings',
   bookUrl: 'https://family.bladebook.org/#/book',
   homeUrl: 'https://family.bladebook.org/#/home',
+  emailSettingsUrl: 'https://family.bladebook.org/#/profile',
 };
 const FAMILY = { ...COACH, ...URLS, familyFirst: 'Grace', noticeHours: '24' };
 const COACH_SELF = {
@@ -23,6 +24,7 @@ const COACH_SELF = {
   calendarUrl: 'https://app.bladebook.org/#/calendar',
   lessonsUrl: 'https://app.bladebook.org/#/lessons',
   paymentsUrl: 'https://app.bladebook.org/#/payments',
+  emailSettingsUrl: 'https://app.bladebook.org/#/profile/emails-you-get',
 };
 
 /* The Chen family's upcoming lessons in the Batch 39 samples, the same four as on the coach's Payments page. */
@@ -50,7 +52,7 @@ export const TEMPLATES = [
   /* =========================== To families =========================== */
   {
     name: 'booking-confirmation', group: 'families', title: 'Booking confirmation',
-    when: 'When a family books one or more lessons.', sender: 'λ Booking confirmation', switchable: true,
+    when: 'When a family books one or more lessons.', sender: 'λ Booking confirmation', hasSwitch: true,
     ...FROM_FAMILY, to: 'grace.chen@example.com',
     subject: '{{#if oneLesson}}Booked: {{skaterNames}}’s lesson on {{firstDate}}{{else}}Booked: {{lessonCount}} lessons with Coach {{coachFirst}}{{/if}}',
     preheader: '{{#if oneLesson}}{{firstDate}} at {{firstTime}} at {{rink}}.{{else}}Starting {{firstDate}} at {{firstTime}}.{{/if}}',
@@ -75,7 +77,7 @@ export const TEMPLATES = [
   },
   {
     name: 'day-of-reminder', group: 'families', title: 'Day-of reminder',
-    when: 'The morning of a lesson day: one email per family per coach per day, listing each of that day’s lessons with the coach (G-37, owner 2026-11-13; per coach because each family email carries its coach’s Reply-To).', sender: 'λ Day-of reminder', switchable: true,
+    when: 'The morning of a lesson day: one email per family per coach per day, listing each of that day’s lessons with the coach (G-37, owner 2026-11-13; per coach because each family email carries its coach’s Reply-To).', sender: 'λ Day-of reminder', hasSwitch: true,
     ...FROM_FAMILY, to: 'grace.chen@example.com',
     subject: 'Today: {{skaterNames}}’s lesson{{#if plural}}s{{/if}} at {{firstTime}}',
     preheader: 'With Coach {{coachFirst}} at {{rink}}.',
@@ -458,7 +460,7 @@ export const TEMPLATES = [
   /* =========================== To the coach =========================== */
   {
     name: 'coach-morning', group: 'coach', title: 'Morning email',
-    when: 'Around 7 AM on days with lessons, to the coach’s login email (ADR-023). Switch is Phase 2.', sender: 'λ Day-of reminder', switchable: true,
+    when: 'Around 7 AM on days with lessons, to the coach’s login email (ADR-023).', sender: 'λ Day-of reminder', hasSwitch: true,
     ...FROM_COACH, to: 'dana.whitfield@gmail.com (login email)',
     subject: 'Today: {{lessonCount}} lessons, starting at {{firstTime}}',
     preheader: 'Open the rinkside app to check skaters in.',
@@ -484,7 +486,7 @@ export const TEMPLATES = [
   },
   {
     name: 'coach-late-cancellation', group: 'coach', title: 'A family cancelled late',
-    when: 'When a family cancels inside the coach’s notice period (ADR-009). One email per cancellation, listing every late lesson in it (G-38). Earlier cancellations send nothing.', sender: 'λ Change notifier', always: true,
+    when: 'When a family cancels inside the coach’s notice period (ADR-009). One email per cancellation, listing every late lesson in it (G-38). Earlier cancellations send nothing.', sender: 'λ Change notifier', hasSwitch: true,
     ...FROM_COACH, to: 'dana.whitfield@gmail.com (login email)',
     subject: '{{#if oneLesson}}Late cancellation: {{skater}}, {{date}} at {{time}}{{else}}Late cancellations: {{lessonCount}} lessons from {{familyName}}{{/if}}',
     preheader: '{{familyName}} cancelled inside your {{noticeHours}}-hour notice period.',
@@ -537,7 +539,7 @@ export const TEMPLATES = [
      with an unwaived late-payment fee (Batch 38; Late-Payment Fee.md d38). */
   {
     name: 'coach-unpaid-weekly', group: 'coach', title: 'Unpaid lessons',
-    when: 'Weekly, Monday morning: every past lesson unpaid for more than 7 days, listed every week until it is marked paid or waived (ADR-018, amended 2026-11-12). No total, and late cancellations aren’t listed; they’re on Payments (Batch 36; owner, 2026-12-21).', sender: 'λ Unpaid-lesson reminder', switchable: true,
+    when: 'Weekly, Monday morning: every past lesson unpaid for more than 7 days, listed every week until it is marked paid or waived (ADR-018, amended 2026-11-12). No total, and late cancellations aren’t listed; they’re on Payments (Batch 36; owner, 2026-12-21).', sender: 'λ Unpaid-lesson reminder', hasSwitch: true,
     ...FROM_COACH, to: 'dana.whitfield@gmail.com (login email)',
     subject: '{{lessonCount}} lessons are still unpaid',
     preheader: 'Mark each one paid or waived on Payments.',

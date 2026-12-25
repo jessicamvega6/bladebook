@@ -13,6 +13,8 @@ export type PaymentType = 'CASH' | 'CASHAPP' | 'VENMO' | 'PAYPAL';
 
 export interface Family {
   contact: { firstName: string; lastName: string; email: string; phone: string; relationship: 'SELF' | 'GUARDIAN' };
+  /** Profile → Emails you get: each on or off, for every coach at once. Both start on. */
+  emailSwitches: EmailSwitches;
   /** No coach has approved any skater yet: the family sees only Home and Profile. */
   waiting: boolean;
   skaters: Array<{
@@ -27,6 +29,12 @@ export interface Family {
     /** Only once the coach has approved one of the family's skaters. */
     details: { phone: string | null; email: string | null; payments: Array<{ type: PaymentType; handle: string | null }> } | null;
   }>;
+}
+
+/** The family's emails that have a switch. */
+export interface EmailSwitches {
+  dayOf: boolean;
+  bookingConfirmation: boolean;
 }
 
 export interface RegistrationBody {
@@ -178,6 +186,8 @@ export function familyApi(token: TokenSource) {
     addCoach: (body: { coachCode: string; studentIds: string[] }) => apiFetch<Family>('/api/client/me/coaches', { method: 'POST', body, token }),
     updateContact: (body: { firstName: string; lastName: string; phone: string }) =>
       apiFetch<Family>('/api/client/me/contact', { method: 'PUT', body, token }),
+    /** Profile → Emails you get. */
+    saveEmailSwitches: (body: EmailSwitches) => apiFetch<Family>('/api/client/me/emails-you-get', { method: 'PUT', body, token }),
     bookingPage: (coachId: string, studentId: string) =>
       apiFetch<BookingPage>(`/api/client/booking?coachId=${encodeURIComponent(coachId)}&studentId=${encodeURIComponent(studentId)}`, { token }),
     /** One request per coach. A server error is retried once with the same key, so nothing is booked twice. */

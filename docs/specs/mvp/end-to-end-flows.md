@@ -241,8 +241,8 @@ away")*
 - **Given** 5.5
 - **When** Lena moves "Morning freestyle" from Wednesday to Thursday (a block must keep at least one day, so
   Wednesday can't simply be switched off) and saves
-- **Then** the review page shows "Cancelled: 2 lessons" and the card "2 lessons will be cancelled", listing Nora Rowe
-  06:00 and Sky Brennan 06:30 on Wednesday 2026-12-23
+- **Then** the review page shows "Cancelled: 2 lessons" and the card "2 lessons will be cancelled", listing Nora R.
+  06:00 and Sky B. 06:30 on Wednesday 2026-12-23 (a booked lesson carries the skater's first name and last initial)
 - **And** the button reads "Accept & email 2 families"
 *(source: flow 2; Schedule Creater.md, "What the review page shows")*
 

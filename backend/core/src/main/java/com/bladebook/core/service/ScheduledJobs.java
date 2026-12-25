@@ -67,7 +67,9 @@ public final class ScheduledJobs {
      * {@code date} (owner, 2026-11-13, G-37: one per family per day, replacing one per lesson per skater; per coach because
      * each family email carries its own coach's Reply-To), and the coach's morning email listing that day's lessons with
      * the rinkside link (guard {@code morningEmailSentOn} on the profile). Only {@code BOOKED}, {@code CHECKED_IN} and
-     * {@code NO_SHOW} seats, which are the ones on GSI2.
+     * {@code NO_SHOW} seats, which are the ones on GSI2. A family that switched its day-of reminder off gets none, and a
+     * coach who switched the morning email off gets none; neither claims a guard, so switching one back on before a
+     * re-run that day sends it.
      *
      * <p>The guard stays {@code remindedOn} on each seat: every seat in the email is claimed before it's sent and all are
      * given back if it isn't accepted, so a re-run sends nothing twice and a failed email is sent whole next time. A
@@ -108,7 +110,7 @@ public final class ScheduledJobs {
 
     private boolean reminder(CoachProfile coach, List<SeatRow> mine, List<SeatRow> sameDay, LocalDate date) {
         FamilyProfile family = repo.family(mine.get(0).seat().clientId()).orElse(null);
-        if (family == null) {
+        if (family == null || !family.emails().dayOf()) {
             return false;
         }
         String pk = "COACH#" + coach.coachId();
@@ -152,6 +154,9 @@ public final class ScheduledJobs {
     }
 
     private boolean morning(CoachProfile coach, List<SeatRow> seats, LocalDate date) {
+        if (!coach.emails().morning()) {
+            return false;
+        }
         String pk = "COACH#" + coach.coachId();
         Claims claims = claims();
         if (!claims.dated(pk, "PROFILE", NotifyRepository.MORNING_EMAIL_SENT_ON, date.toString())) {
@@ -185,7 +190,8 @@ public final class ScheduledJobs {
      * each at its share, a no-show labelled, and "attendance not recorded" where nothing was
      * recorded. A lesson is listed every Monday until it is paid or waived; each listed seat is stamped
      * {@code settleReminderSentOn} with this Monday, so a re-run for the same Monday doesn't list it twice. No threshold set
-     * means nothing is sent. A coach's email not accepted fails the run after the others, as {@link #dayOf}.
+     * means nothing is sent, and so does a coach who switched this email off: their lessons aren't stamped, and are listed
+     * the first Monday after it's switched back on. A coach's email not accepted fails the run after the others, as {@link #dayOf}.
      */
     public Unpaid unpaid(LocalDate monday) {
         if (unpaidThresholdDays == null) {
@@ -203,7 +209,7 @@ public final class ScheduledJobs {
         Sending.Unsent unsent = new Sending.Unsent();
         for (Map.Entry<String, List<SeatRow>> entry : byCoach.entrySet()) {
             CoachProfile coach = repo.coach(entry.getKey()).orElse(null);
-            if (coach == null) {
+            if (coach == null || !coach.emails().unpaid()) {
                 continue;
             }
             String pk = "COACH#" + coach.coachId();

@@ -7,6 +7,7 @@ import com.bladebook.api.coach.dto.ProfileDtos.PaymentsRequest;
 import com.bladebook.api.coach.dto.ProfileDtos.ProfileResponse;
 import com.bladebook.api.coach.dto.ProfileDtos.SignupRequest;
 import com.bladebook.api.coach.dto.ProfileDtos.TokenRequest;
+import com.bladebook.api.coach.dto.ProfileDtos.EmailSwitches;
 import com.bladebook.api.coach.dto.ProfileDtos.VisibilityRequest;
 import com.bladebook.api.coach.security.CurrentCoach;
 import com.bladebook.core.service.CoachProfileService;
@@ -62,6 +63,12 @@ public class ProfileController {
     @PutMapping("/profile/visibility")
     public ProfileResponse visibility(@AuthenticationPrincipal Jwt jwt, @RequestBody VisibilityRequest body) {
         return ProfileResponse.of(profiles.updateVisibility(CurrentCoach.of(jwt), body.showPhone(), body.showEmail()));
+    }
+
+    /** Which of the coach's own emails go out: the morning email, unpaid lessons, a family cancelled late. */
+    @PutMapping("/profile/emails-you-get")
+    public ProfileResponse emailSwitches(@AuthenticationPrincipal Jwt jwt, @RequestBody EmailSwitches body) {
+        return ProfileResponse.of(profiles.updateEmails(CurrentCoach.of(jwt), body.toEmails()));
     }
 
     @PostMapping("/profile/code/rotate")

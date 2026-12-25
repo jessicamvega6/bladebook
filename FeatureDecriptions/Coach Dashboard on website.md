@@ -29,7 +29,7 @@ When families are waiting, a "New families to approve" card lists them with a "R
     confirmed.
   - **Times read "1:00 PM"** here and on every coach and family page, not *6:00* with no AM or PM.
 
-Has a button that routes to: Edit weekly schedule, Time off or special schedule, Month view of lessons, week view of lessons, Student List, Payments, coach profile, Email template list (phase 2). Pending students are reached from "Review sign-ups" and the Students page.
+Has a button that routes to: Edit weekly schedule, Time off or special schedule, Month view of lessons, week view of lessons, Student List, Payments, coach profile. The Email template list (Phase 2) has no button on Today until it is built. Pending students are reached from "Review sign-ups" and the Students page.
 *Design:* the main navigation is Today · Calendar · Schedule · Students · Lessons · Payments · Profile. Students shows a count when families are waiting.
 
 
@@ -96,5 +96,5 @@ On decline an email goes out to the client, saying something like the coach does
 
 
 
-Email template list page is a page where the coach can see a preview of what the emails look like and elect to send or not send each one. Phase 2
+Email template list page is a page where the coach can see a preview of what the emails look like and whether each is switched on. Phase 2. The switches themselves are on the coach's Profile, "Emails you get" (C_Coach Profile.md).
 *Design:* cancellation, schedule-change and sign-up-declined emails can't be switched off. See C_Coach Email Templates.md.

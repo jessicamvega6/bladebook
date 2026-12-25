@@ -44,6 +44,7 @@ public final class CoachProfile {
     private final boolean displayPhoneToClients;
     private final boolean displayEmailToClients;
     private final boolean smsCancellationAlerts;
+    private final CoachEmails emails;
 
     private CoachProfile(Builder builder) {
         this.coachId = Objects.requireNonNull(builder.coachId, "coachId");
@@ -68,6 +69,7 @@ public final class CoachProfile {
         this.displayPhoneToClients = builder.displayPhoneToClients;
         this.displayEmailToClients = builder.displayEmailToClients;
         this.smsCancellationAlerts = builder.smsCancellationAlerts;
+        this.emails = Objects.requireNonNull(builder.emails, "emails");
     }
 
     public static Builder builder() {
@@ -95,6 +97,7 @@ public final class CoachProfile {
         builder.displayPhoneToClients = displayPhoneToClients;
         builder.displayEmailToClients = displayEmailToClients;
         builder.smsCancellationAlerts = smsCancellationAlerts;
+        builder.emails = emails;
         return builder;
     }
 
@@ -138,6 +141,8 @@ public final class CoachProfile {
     public boolean displayPhoneToClients() { return displayPhoneToClients; }
     public boolean displayEmailToClients() { return displayEmailToClients; }
     public boolean smsCancellationAlerts() { return smsCancellationAlerts; }
+    /** Which of the coach's own emails are switched on (Profile → Emails you get). */
+    public CoachEmails emails() { return emails; }
 
     @Override
     public boolean equals(Object other) {
@@ -149,6 +154,7 @@ public final class CoachProfile {
                 && displayPhoneToClients == that.displayPhoneToClients
                 && displayEmailToClients == that.displayEmailToClients
                 && smsCancellationAlerts == that.smsCancellationAlerts
+                && emails.equals(that.emails)
                 && coachId.equals(that.coachId) && firstName.equals(that.firstName) && lastName.equals(that.lastName)
                 && loginEmail.equals(that.loginEmail)
                 && Objects.equals(businessEmail, that.businessEmail)
@@ -193,6 +199,7 @@ public final class CoachProfile {
         private boolean displayPhoneToClients;
         private boolean displayEmailToClients;
         private boolean smsCancellationAlerts;
+        private CoachEmails emails = CoachEmails.ALL_ON;
 
         private Builder() {
         }
@@ -227,6 +234,7 @@ public final class CoachProfile {
         public Builder displayPhoneToClients(boolean value) { displayPhoneToClients = value; return this; }
         public Builder displayEmailToClients(boolean value) { displayEmailToClients = value; return this; }
         public Builder smsCancellationAlerts(boolean value) { smsCancellationAlerts = value; return this; }
+        public Builder emails(CoachEmails value) { emails = value; return this; }
 
         public CoachProfile build() {
             return new CoachProfile(this);
