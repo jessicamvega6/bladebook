@@ -275,7 +275,7 @@ States.
 
 If we change this Policy, we will post the new version here with a new effective date. If the
 change affects how we use or share your information in a way that matters, we will also email you
-and show you the change when you next sign in, before it applies to you.
+at least 30 days before it applies to you.
 
 ## 14. Contact
 
@@ -318,7 +318,7 @@ not yet keep, or that need checking against what is built:
 4. **Breach notice to the coach within 10 days (section 2).** Needs a written incident plan.
 5. **Acceptance and opt-in records (sections 1.3 and 5).** The record of who accepted which
    version of the Terms, and the stored proof of a text opt-in, are not built.
-6. **Email before a change that matters (section 13)** and the show-at-sign-in screen.
+6. **Email at least 30 days before a change that matters (section 13).** Not built.
 7. **The retention table (section 7)** was taken from the design record on 2026-12-24. If any of
    those settings change, this table must change with them.
 8. **Section 1.4** assumes the sign-in session and the rinkside page's offline copy are the only
