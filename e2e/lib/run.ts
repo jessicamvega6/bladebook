@@ -33,9 +33,9 @@ export interface People {
   readonly lena: { readonly firstName: 'Lena'; readonly lastName: 'Holt'; readonly email: string; readonly phone: string };
   readonly theo: { readonly firstName: 'Theo'; readonly lastName: 'Grant'; readonly email: string; readonly businessEmail: string; readonly phone: string };
   readonly pat: { readonly firstName: 'Pat'; readonly lastName: 'Rowe'; readonly email: string; readonly phone: string;
-    readonly skater: { readonly name: 'Nora Rowe'; readonly org: 'U.S. Figure Skating'; readonly number: string } };
+    readonly skater: { readonly name: 'Nora Rowe'; readonly short: 'Nora R.'; readonly org: 'U.S. Figure Skating'; readonly number: string } };
   readonly sky: { readonly firstName: 'Sky'; readonly lastName: 'Brennan'; readonly email: string; readonly phone: string;
-    readonly skater: { readonly name: 'Sky Brennan'; readonly org: 'Learn to Skate USA'; readonly number: string } };
+    readonly skater: { readonly name: 'Sky Brennan'; readonly short: 'Sky B.'; readonly org: 'Learn to Skate USA'; readonly number: string } };
 }
 
 /** Phone numbers are in 555-01xx, which is never a real number. */
@@ -45,9 +45,9 @@ export function people(runId: string, mailDomain: string): People {
     lena: { firstName: 'Lena', lastName: 'Holt', email: address('coach-login'), phone: '2055550191' },
     theo: { firstName: 'Theo', lastName: 'Grant', email: address('coach-biz'), businessEmail: address('coach-biz-reply'), phone: '2055550194' },
     pat: { firstName: 'Pat', lastName: 'Rowe', email: address('guardian'), phone: '2055550192',
-      skater: { name: 'Nora Rowe', org: 'U.S. Figure Skating', number: '9100001' } },
+      skater: { name: 'Nora Rowe', short: 'Nora R.', org: 'U.S. Figure Skating', number: '9100001' } },
     sky: { firstName: 'Sky', lastName: 'Brennan', email: address('adult'), phone: '2055550193',
-      skater: { name: 'Sky Brennan', org: 'Learn to Skate USA', number: 'LTS9100002' } },
+      skater: { name: 'Sky Brennan', short: 'Sky B.', org: 'Learn to Skate USA', number: 'LTS9100002' } },
   };
 }
 

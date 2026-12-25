@@ -366,8 +366,9 @@ test.describe('6. A schedule change that cancels bookings', () => {
     await expect(lena.locator('.stat').filter({ hasText: 'Families emailed' })).toContainText('2');
     const cancelled = lena.locator('section.card').filter({ has: lena.getByRole('heading', { name: '2 lessons will be cancelled' }) });
     await expect(cancelled.locator('.row')).toHaveCount(2);
-    await expect(cancelled.locator('.row').filter({ hasText: cast.pat.skater.name })).toContainText(`${lesson.medium} · 6:00 AM`);
-    await expect(cancelled.locator('.row').filter({ hasText: cast.sky.skater.name })).toContainText(`${lesson.medium} · 6:30 AM`);
+    // A booked lesson carries the skater's first name and last initial.
+    await expect(cancelled.locator('.row').filter({ hasText: cast.pat.skater.short })).toContainText(`${lesson.medium} · 6:00 AM`);
+    await expect(cancelled.locator('.row').filter({ hasText: cast.sky.skater.short })).toContainText(`${lesson.medium} · 6:30 AM`);
     await expect(lena.getByRole('button', { name: 'Accept & email 2 families', exact: true })).toBeEnabled();
   });
 
