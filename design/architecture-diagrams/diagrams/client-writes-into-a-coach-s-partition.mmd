@@ -13,7 +13,7 @@ sequenceDiagram
         alt linked and ACTIVE
             CD-->>API: LinkedSkater (private constructor)
             API->>CD: repository write - takes a LinkedSkater, no String overload
-            CD->>DB: write into the coach's partition - the client-tenant role<br/>confines it to that coach. A booking with an invited skater or a sibling<br/>also holds a ConditionCheckItem on their STUDENT#35;, studentStatus = ACTIVE.<br/>Every booking checks attribute_not_exists(bookingBlockedAt) on each skater (not built yet)
+            CD->>DB: write into the coach's partition - the client-tenant role<br/>confines it to that coach. A booking with an invited skater or a sibling<br/>also holds a ConditionCheckItem on their STUDENT#35;, studentStatus = ACTIVE.<br/>Every booking checks attribute_not_exists(bookingBlockedAt) on each skater
         else linked, but declined or still pending (removed: Phase 2)
             CD-->>API: not ACTIVE - an ordinary application event
             API-->>F: 409 "Mia's lessons are no longer available to book.<br/>Contact Coach Dana."

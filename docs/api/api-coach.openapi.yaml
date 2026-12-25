@@ -480,6 +480,24 @@ paths:
           description: OK
       tags:
       - profile-controller
+  /api/coach/profile/emails-you-get:
+    put:
+      operationId: profile_emailSwitches
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailSwitches"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProfileResponse"
+          description: OK
+      tags:
+      - profile-controller
   /api/coach/profile/payments:
     put:
       operationId: profile_payments
@@ -1094,6 +1112,15 @@ components:
           type: boolean
         waiting:
           type: boolean
+    EmailSwitches:
+      type: object
+      properties:
+        lateCancellation:
+          type: boolean
+        morning:
+          type: boolean
+        unpaid:
+          type: boolean
     FiguresDto:
       type: object
       properties:
@@ -1328,6 +1355,8 @@ components:
           type: boolean
         currency:
           type: string
+        emailSwitches:
+          $ref: "#/components/schemas/EmailSwitches"
         emails:
           type: array
           items:

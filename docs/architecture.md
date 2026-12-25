@@ -3,7 +3,7 @@
 > A scheduling, student-management, and payment-reminder platform for hockey / figure-skating coaches.
 
 **Status:** Design and implementation under way (the `backend/` and `web/` code exist and deploy)
-**Last updated:** 2026-12-23
+**Last updated:** 2026-12-24
 
 > This document describes the design as it currently stands. Architecture decisions live in
 > [ADR-MASTER.md](adr/ADR-MASTER.md), business-logic decisions in the feature files in
@@ -312,6 +312,9 @@ erDiagram
         bool   acceptsCash "default false; adds Cash to how-paid"
         string themeId "Phase 2; Harbor for MVP"
         date   morningEmailSentOn "morning email idempotency guard"
+        bool   morningEmailOff "the coach switched the morning email off; absent means on"
+        bool   unpaidEmailOff "the coach switched the weekly unpaid email off; absent means on"
+        bool   lateCancellationEmailOff "the coach switched the late-cancellation email off; absent means on"
     }
     SCHEDULE_DEFAULT {
         string scheduleName "optional label"
@@ -363,6 +366,8 @@ erDiagram
         string clientPhone
         enum   clientRelationship "SELF|GUARDIAN"
         bool   smsOptIn "Phase 2"
+        bool   dayOfEmailOff "the family switched the day-of reminder off, for every coach; absent means on"
+        bool   bookingConfirmationEmailOff "the family switched booking confirmations off; absent means on"
     }
     SKATER {
         string studentId "one ID across every coach"
@@ -775,7 +780,7 @@ reserved, which is why each carries a prefix.
 
 | Entity | PK | SK | Notable attributes |
 |---|---|---|---|
-| Coach profile | `COACH#<coachId>` | `PROFILE` | firstName, lastName, loginEmail, **businessEmail** (Reply-To; defaults to loginEmail), pendingBusinessEmails, confirmedBusinessEmails, businessEmailsVersion, phone, displayPhoneToClients, **displayEmailToClients**, **coachTimezone** (an Internet Assigned Numbers Authority (IANA) time zone name, required), currency (USD\|CAD, default USD), **requiredNoticeHours** (default 24 and never below it, raisable from Phase 2), **smsCancellationAlerts** (default false), **latePaymentFeeOn / latePaymentFeeMinor / latePaymentFeeDays**, **bookingBlockOn / bookingBlockDays / bookingBlockAcknowledgedAt** (a switched-off setting stores no amount or days; both on means equal days; the block can't be switched on without the coach's acknowledgement, stamped by `api-coach`), coachCode, profilePhotoKey, paymentInstructions, cashapp/venmo/paypal handles, **acceptsCash / acceptsCashapp / acceptsVenmo / acceptsPaypal** (one switch per payment type), **morningEmailSentOn** (the date the coach's morning email went out; retry guard), themeId *(Phase 2)* |
+| Coach profile | `COACH#<coachId>` | `PROFILE` | firstName, lastName, loginEmail, **businessEmail** (Reply-To; defaults to loginEmail), pendingBusinessEmails, confirmedBusinessEmails, businessEmailsVersion, phone, displayPhoneToClients, **displayEmailToClients**, **coachTimezone** (an Internet Assigned Numbers Authority (IANA) time zone name, required), currency (USD\|CAD, default USD), **requiredNoticeHours** (default 24 and never below it, raisable from Phase 2), **smsCancellationAlerts** (default false), **morningEmailOff / unpaidEmailOff / lateCancellationEmailOff** (the coach's email switches; absent means on), **latePaymentFeeOn / latePaymentFeeMinor / latePaymentFeeDays**, **bookingBlockOn / bookingBlockDays / bookingBlockAcknowledgedAt** (a switched-off setting stores no amount or days; both on means equal days; the block can't be switched on without the coach's acknowledgement, stamped by `api-coach`), coachCode, profilePhotoKey, paymentInstructions, cashapp/venmo/paypal handles, **acceptsCash / acceptsCashapp / acceptsVenmo / acceptsPaypal** (one switch per payment type), **morningEmailSentOn** (the date the coach's morning email went out; retry guard), themeId *(Phase 2)* |
 | Default schedule | `COACH#<coachId>` | `SCHEDULE#DEFAULT` | `scheduleName` (optional), `days` — weekday → ordered blocks, **scheduleVersion** (goes up on every save, default or temporary; each lesson time records the version that made it) |
 | Temp schedule header | `COACH#<coachId>` | `SCHEDULE#TEMP#<tempId>` | `scheduleName` (optional), `startDate`, `endDate` |
 | Date override | `COACH#<coachId>` | `SCHEDULE#DATE#<yyyy-mm-dd>` | `tempId`, `blocks` — empty list means no lessons that day |
@@ -915,7 +920,12 @@ sequenceDiagram
         API->>DB: put the BOOKED#35; marker listing the request's seats, after the dates and header
         DB->>Bus: (stream) LessonBooked — one per booking request (the marker)
         Bus->>Cf: route
-        Cf->>SES: confirmation email
+        Cf->>DB: GetItem the family's profile - bookingConfirmationEmailOff
+        alt the family has confirmations switched on
+            Cf->>SES: confirmation email
+        else switched off
+            Cf->>DB: mark the seats' confirmationSent guard done - nothing is sent,<br/>now or after the switch goes back on
+        end
     end
 ```
 
@@ -1000,12 +1010,14 @@ sequenceDiagram
     Sch->>R: cron trigger, carrying its target date
     R->>DB: Query GSI2PK = DATE#35;<target date> — BOOKED, CHECKED_IN and NO_SHOW seats
     loop each family, per coach
+        R->>DB: GetItem the family's profile
+        R->>R: skip if dayOfEmailOff - no guard is claimed
         R->>DB: claim remindedOn = target date on every seat in it<br/>(seats already claimed are left out)
         R->>N: one email listing that family's lessons with that coach,<br/>Reply-To the coach (SMS is Phase 2)
     end
     loop each coach with seats that day
         R->>DB: GetItem the coach's profile
-        R->>R: skip if morningEmailSentOn == target date
+        R->>R: skip if morningEmailOff, or if morningEmailSentOn == target date
         R->>N: morning email to the coach's login email -<br/>the rinkside link first, then the day's lessons
         R->>DB: set morningEmailSentOn = target date on the coach's profile
     end
@@ -1015,6 +1027,10 @@ The same run also sends each coach with lessons that day **one
 morning email** listing them, with the rinkside link first. It goes to the coach's **login email**, not the business email. It is marked as sent on the coach's
 profile (`morningEmailSentOn`), the way `remindedOn` marks a seat, so a retry never sends it
 twice.
+
+A family that has switched its day-of reminder off (`dayOfEmailOff` on its profile) gets none, from any
+coach, and a coach who has switched the morning email off (`morningEmailOff`) gets none. Each switch
+stops only its own email: the coach's list still includes a family whose reminder is off.
 
 Only `BOOKED`, `CHECKED_IN` and `NO_SHOW` seats are on GSI2: a seat gets its GSI2 keys only
 when it becomes `BOOKED`. A pending leave may still be on the lesson time on the
@@ -1460,11 +1476,15 @@ sequenceDiagram
             N->>DB: stamp notificationStatus on that client's lines
         end
     else cancelledBy = CLIENT, inside requiredNoticeHours
-        N->>SES: email the coach
-        opt coach ticked smsCancellationAlerts (MVP)
-            N->>SNS: one text to the coach pointing to the email (not built yet)
+        alt the coach has the late-cancellation email switched on
+            N->>SES: email the coach
+            N->>DB: stamp notificationStatus SENT
+        else lateCancellationEmailOff
+            N->>DB: stamp notificationStatus SWITCHED_OFF - nothing is sent,<br/>now or after the switch goes back on
         end
-        N->>DB: stamp notificationStatus
+        opt coach ticked smsCancellationAlerts (MVP)
+            N->>SNS: one text to the coach pointing to the email,<br/>or to Payments when the email is off (not built yet)
+        end
     else cancelledBy = CLIENT, with enough notice
         Note over N: the coach is not told. A shared lesson's staying family gets<br/>"now private - keep or cancel", once for the batch (§6.9)
     end
@@ -2059,12 +2079,13 @@ sequenceDiagram
     Sch->>U: weekly trigger, carrying that Monday's date
     U->>DB: Scan GSI3 - seats still UNPAID, lesson date more than 7 days ago,<br/>any attendance (no-shows and not recorded included)
     U->>U: skip seats whose settleReminderSentOn is already this Monday
-    U->>DB: read each listed seat's lesson time - priceMinor, shareCount, joinOrder<br/>(the share it owes) and each coach's loginEmail
-    loop each coach with listed seats
+    U->>DB: read each listed seat's lesson time - priceMinor, shareCount, joinOrder<br/>(the share it owes) and each coach's loginEmail and unpaidEmailOff
+    loop each coach with listed seats, unless unpaidEmailOff
         U->>SES: one email to the coach's login email - date, time, skater,<br/>amount (any late-payment fee shown separately), no-show or attendance-not-recorded labels
         U->>DB: UpdateItem each listed seat - settleReminderSentOn = this Monday
     end
     Note over U,DB: a seat leaves GSI3 when it is marked paid or waived -<br/>until then it is listed again every Monday
+    Note over U,DB: a coach with unpaidEmailOff gets no email and their seats aren't stamped -<br/>they are listed the first Monday after it is switched back on
     Note over U,SES: one aggregate access-log line per run -<br/>repeated failure goes to its dead-letter queue
 ```
 
@@ -2841,7 +2862,7 @@ Because a coach's roster can mix both, the safe default is to treat a student as
 
 | Job | Trigger | What it does |
 |---|---|---|
-| Day-of reminders | EventBridge Scheduler, ~7:00am (coach timezone) | Query `DATE#today` on GSI2, email each family once per coach, listing their lessons that day (SMS is Phase 2). Also emails each coach with lessons that day one list of them, at their login email, with the rinkside link first; no lessons, no email. |
+| Day-of reminders | EventBridge Scheduler, ~7:00am (coach timezone) | Query `DATE#today` on GSI2, email each family once per coach, listing their lessons that day (SMS is Phase 2). Also emails each coach with lessons that day one list of them, at their login email, with the rinkside link first; no lessons, no email. A family or coach who switched their email off gets none. |
 | End-of-day report — *Phase 2* | EventBridge Scheduler, ~9:00pm | Query `DATE#today` on GSI2, split the seats into checked-in, no-show and pending (§6.4), archive to S3 (writes nothing to the table), email the coach. |
 | Unpaid-lesson reminder | EventBridge Scheduler, weekly (Monday morning) | Scan GSI3 for seats unpaid for more than 7 days, email each coach one list asking them to mark each paid or waived, and stamp `settleReminderSentOn` with that Monday so a re-run doesn't list it twice. A lesson is listed every Monday until it is settled. |
 | Drift check | EventBridge Scheduler, nightly | For every coach with lessons in the next 30 days (found through GSI2), check for unfinished change batches and for lesson times that don't match the current schedule. Writes nothing itself: a batch stuck over an hour goes to `consumer-schedule-change` to finish, paging only if that fails; pages for a lesson that should have been cancelled; dashboard for outstanding re-prices. |
@@ -2890,6 +2911,11 @@ means the day-of and payment reminders read the coach profile as well as the stu
 **Email to the coach goes to the login email.** The morning email and the weekly unpaid-lesson reminder (and, from Phase 2, the end-of-day report) go to `loginEmail`, the address Cognito verified, never to `businessEmail`. *Exception: the
 booking-paused email, sent when a family is blocked for an overdue balance, goes to `businessEmail` if set,
 else `loginEmail`.*
+
+**Five emails have an on/off switch**, set by the person who gets them: the coach's morning email, weekly
+unpaid reminder and late-cancellation email (coach Profile, "Emails you get"), and the family's day-of
+reminder and booking confirmation (family Profile, "Emails you get"). All are on by default; every other
+email is always sent.
 
 **Day-of reminders are one per family per coach per day**, listing each of that family's
 lessons with that coach.

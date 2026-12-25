@@ -139,6 +139,10 @@ const FOOTERS = {
   support: ['This is an automatic email from the BladeBook Support form. Replies to it aren’t read.'],
   'support-account': ['Reply to this email and it goes to BladeBook Support.', 'You get it because someone sent the BladeBook Support form with this email address.'],
 };
+/* The emails their reader can switch off end with where the switch is (FeatureDecriptions/C_Coach Profile.md and
+   ClientProfileView, "Emails you get"). The link opens the profile; it changes nothing on its own. */
+const SWITCH_FOOTER = 'Don’t want this email? <a href="{{emailSettingsUrl}}" style="color:inherit;text-decoration:underline">Turn it off in your profile</a>.';
+const footersOf = t => [...FOOTERS[audienceOf(t)], ...(t.hasSwitch ? [SWITCH_FOOTER] : [])];
 const audienceOf = t => ['coach', 'cognito', 'support', 'support-account'].includes(t.group) ? t.group : 'family';
 
 function layoutHtml(t) {
@@ -192,7 +196,7 @@ ${T('width="100%" style="max-width:600px"')}
     </td></tr></table>
   </td></tr>
   <tr><td style="padding:20px 12px 0">
-    ${FOOTERS[a].map(f => `<p style="margin:0 0 8px;font-family:${FONT};font-size:14px;line-height:1.5;color:${C.text3}">${f}</p>`).join('')}
+    ${footersOf(t).map(f => `<p style="margin:0 0 8px;font-family:${FONT};font-size:14px;line-height:1.5;color:${C.text3}">${f}</p>`).join('')}
   </td></tr>
 </table>
 <!--[if mso]></td></tr></table><![endif]-->
@@ -204,7 +208,7 @@ ${T('width="100%" style="max-width:600px"')}
 function layoutText(t) {
   const a = audienceOf(t), h = HEADERS[a];
   const body = t.blocks.map(blockText).join('');
-  return `${plain(h.name)} ${plain(h.sub)}\n\n${plain(t.headline)}\n\n${body.replace(/\n{3,}/g, '\n\n').trimEnd()}\n\n--\n${FOOTERS[a].map(plain).join('\n')}\n`;
+  return `${plain(h.name)} ${plain(h.sub)}\n\n${plain(t.headline)}\n\n${body.replace(/\n{3,}/g, '\n\n').trimEnd()}\n\n--\n${footersOf(t).map(plain).join('\n')}\n`;
 }
 
 /* ---------------- a Handlebars subset, the same one SES uses, for the previews ---------------- */
@@ -286,7 +290,7 @@ writeFileSync(out('cognito/messages.json'), JSON.stringify(cognitoOut, null, 2) 
 
 function meta(t) {
   return { name: t.name, group: t.group, title: t.title, when: t.when, sender: t.sender, from: t.from, replyTo: t.replyTo, to: t.to,
-    status: t.designOnly ? 'Design only (not deployed)' : t.group === 'cognito' ? 'Cognito' : t.always ? 'Always sent' : t.switchable ? 'Switch in Phase 2' : 'Always sent' };
+    status: t.designOnly ? 'Design only (not deployed)' : t.group === 'cognito' ? 'Cognito' : t.hasSwitch ? 'On/off switch' : t.always ? 'Always sent' : t.switchable ? 'Switch in Phase 2' : 'Always sent' };
 }
 
 /* The gallery page: a shell (gallery.html) with the emails as JSON. */

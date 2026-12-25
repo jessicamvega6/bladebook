@@ -62,6 +62,9 @@ erDiagram
         string paidViaOther "with OTHER only, max 40"
         datetime waivedAt
         string waivedBy
+        bool   reportedAsPaid "the family says it paid"
+        enum   reportedVia
+        datetime reportedPaidAt
         int    latePaymentFeeMinor "added once by sched-late-payment"
         datetime latePaymentFeeAddedAt
         datetime latePaymentFeeWaivedAt

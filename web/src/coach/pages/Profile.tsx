@@ -2,7 +2,7 @@
  * Profile → Details, Business email, Visibility & texts, and Payments (design: profile-details,
  * profile-details-code-pending, profile-email, profile-visibility, profile-payments, profile-payments-verify), and
  * Account (design: profile-account; Batch 18, G-4): the login email, Change password through Cognito, and Log out. The
- * texts switch waits on G-3.
+ * texts switch waits on G-3. Emails you get has no design page: it follows Visibility & texts.
  */
 import { useEffect, useState, type FormEvent } from 'react';
 import { AuthFailure, coachAuth } from '../../shared/auth';
@@ -10,7 +10,7 @@ import { passwordOk, PasswordRules } from '../../shared/components/auth';
 import { Badge, Banner, Button, Card, Dialog, Field, Help, Icon, PhoneField, Select, TextArea, Toggle } from '../../shared/components/harbor';
 import { todayIn } from '../../shared/logic/schedule';
 import { TIMEZONES } from '../../shared/logic/timezones';
-import type { CoachApi, EmailRow, PaymentType, PaymentTypeName, Profile } from '../api';
+import type { CoachApi, EmailRow, EmailSwitches, PaymentType, PaymentTypeName, Profile } from '../api';
 import { CodeCard, CodePendingBanner } from '../components/CodeCard';
 import { LATE_NIGHTLY, LatePaymentFields, lateBody, lateErrors, lateForm, type LateForm } from '../components/LatePaymentFields';
 import { TwoStepRow } from '../components/TwoStep';
@@ -19,7 +19,7 @@ import { allTypes, PaymentTypeRows, PAY_TYPES } from '../components/PaymentTypeR
 import { fieldErrors, payErrors } from './SignupBusiness';
 
 const TABS: Array<[label: string, route: string | null]> = [
-  ['Details', '#/profile'], ['Business email', '#/profile/email'], ['Visibility & texts', '#/profile/visibility'], ['Payments', '#/profile/payments'], ['Account', '#/profile/account'],
+  ['Details', '#/profile'], ['Business email', '#/profile/email'], ['Emails you get', '#/profile/emails-you-get'], ['Visibility & texts', '#/profile/visibility'], ['Payments', '#/profile/payments'], ['Account', '#/profile/account'],
 ];
 
 function ProfileHead({ tab, onLogOut }: { tab: string; onLogOut?: () => void }) {
@@ -354,6 +354,52 @@ export function ProfilePayments({ api, profile, onChange, onLogOut }: PageProps)
 }
 
 /**
+ * Profile → Emails you get (C_Coach Profile.md): the coach's own emails that can be switched off. Every other email
+ * to the coach is always sent. A switch stops only its email.
+ */
+export function ProfileEmailsYouGet({ api, profile, onChange, onLogOut }: PageProps) {
+  const [switches, setSwitches] = useState<EmailSwitches>(profile.emailSwitches);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const flip = (name: keyof EmailSwitches) => { setSwitches({ ...switches, [name]: !switches[name] }); setSaved(false); };
+
+  const save = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    setSaved(false);
+    try {
+      onChange(await api.saveEmailSwitches(switches));
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Something went wrong. Try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <ProfileHead tab="Emails you get" onLogOut={onLogOut} />
+      {error && <Banner tone="danger">{error}</Banner>}
+      <form onSubmit={save} noValidate>
+        <Card title="Emails you get" sub="Choose which of these BladeBook sends you. Switching one off stops only the email." flush>
+          <Toggle label="Morning email" on={switches.morning} onToggle={() => flip('morning')}
+            sub={<>Around 7 AM on days you have lessons, to {profile.loginEmail}: the rinkside link, then the day’s lessons. The rinkside link is also on your <a className="link" href="#/today">Today page</a>.</>} />
+          <Toggle label="Unpaid lessons" on={switches.unpaid} onToggle={() => flip('unpaid')}
+            sub={<>Every Monday morning, to {profile.loginEmail}: lessons still unpaid after 7 days. They stay on <a className="link" href="#/payments">Payments</a> either way, and late-payment fees and paused booking carry on.</>} />
+          <Toggle label="A family cancelled late" on={switches.lateCancellation} onToggle={() => flip('lateCancellation')}
+            sub={<>When a family cancels inside your {profile.requiredNoticeHours}-hour notice period. The cancellation stays on <a className="link" href="#/payments">Payments</a> either way.</>} />
+          <div className="card__note"><Icon name="info" size={14} /> Your other emails are always sent: booking paused for an unpaid balance, lessons that passed before they could be cancelled, and anything about signing in.</div>
+        </Card>
+        <SaveBar busy={busy} saved={saved} />
+      </form>
+    </>
+  );
+}
+
+/**
  * Profile → Visibility & texts (design: profile-visibility; ADR-MASTER section 4, "What families see"; A3). Families see
  * the phone or email only once the coach has approved one of their skaters; the server enforces that, not this page.
  */
@@ -403,14 +449,16 @@ export function ProfileVisibility({ api, profile, onChange, onLogOut }: PageProp
           <div className="card__note"><Icon name="info" size={14} /> Your payment instructions always appear in payment-reminder emails. Replies always reach your business email, whichever of these are on.</div>
         </Card>
         <Card title="Texts to you" flush
-          sub={`You get an email when a family cancels inside your ${profile.requiredNoticeHours}-hour notice period. Other cancellations just free the time. Texts are extra.`}>
+          sub={profile.emailSwitches.lateCancellation
+            ? `You get an email when a family cancels inside your ${profile.requiredNoticeHours}-hour notice period. Other cancellations just free the time. Texts are extra.`
+            : `A text when a family cancels inside your ${profile.requiredNoticeHours}-hour notice period. You’ve switched that email off under Emails you get.`}>
           {/* Not in the design: the switch is off until texts are set up (gap G-3). */}
           <div className="toggle-row">
             <div className="toggle-row__text"><div className="toggle-row__label">Text me when a family cancels late <Badge>Not yet</Badge></div>
-              <div className="toggle-row__sub">Texts aren’t set up yet. Until they are, you get the email.</div></div>
+              <div className="toggle-row__sub">{profile.emailSwitches.lateCancellation ? 'Texts aren’t set up yet. Until they are, you get the email.' : 'Texts aren’t set up yet.'}</div></div>
             <button type="button" className="switch" role="switch" aria-checked={false} aria-label="Text me when a family cancels late" disabled><span className="switch__knob" /></button>
           </div>
-          <div className="smsprev"><div className="smsprev__label">Example</div><div className="smsprev__bubble">BladeBook: Mia C. cancelled Fri 16 Oct 8:30am, inside your notice period. See email.</div></div>
+          <div className="smsprev"><div className="smsprev__label">Example</div><div className="smsprev__bubble">BladeBook: Mia C. cancelled Fri 16 Oct 8:30am, inside your notice period. {profile.emailSwitches.lateCancellation ? 'See email.' : 'See Payments.'}</div></div>
         </Card>
         <SaveBar busy={busy} saved={saved} />
       </form>
@@ -433,7 +481,7 @@ export function ProfileAccount({ profile, onLogOut, onError }: { profile: Profil
       <Card title="Signing in">
         <div className="fieldset"><div className="label">Login email</div>
           <div className="input input--readonly"><span className="input__val">{profile.loginEmail}</span><Badge tone="success" icon="check">Verified</Badge></div>
-          <div className="hint">You sign in with this and your morning email comes here. It can’t be changed from this page; families never see it unless it’s also your business email.</div>
+          <div className="hint">You sign in with this, and your morning email and weekly unpaid email come here (switch them off under <a className="link" href="#/profile/emails-you-get">Emails you get</a>). It can’t be changed from this page; families never see it unless it’s also your business email.</div>
         </div>
         <div className="row row--boxed">
           <div className="row__main"><span className="roundicon"><Icon name="lock" size={16} /></span>

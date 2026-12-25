@@ -19,6 +19,10 @@ export function addEnvironment(app: App, given: EnvConfig): EnvStacks {
   if (given.retainData && !given.emailDomain) {
     throw new Error(`${given.envName}: production sends email, so it needs emailDomain in lib/config.ts (Batch 29)`);
   }
+  // The page shows working passwords: never where the data is real.
+  if (given.retainData && given.testAccountsPage) {
+    throw new Error(`${given.envName}: the test accounts page is for dev only (lib/config.ts, testAccountsPage)`);
+  }
   const cfg = withAlarmsOverride(app, withWafOverride(app, given));
   const env = { account: cfg.account, region: cfg.region };
   const prefix = resourcePrefix(cfg);
@@ -43,6 +47,7 @@ export function addEnvironment(app: App, given: EnvConfig): EnvStacks {
     coachAppClient: identity.coachClient,
     familyAppClient: identity.familyClient,
     ...(identity.seedBucket ? { seedBucket: identity.seedBucket } : {}),
+    ...(identity.testAccountsPage ? { testAccountsPage: identity.testAccountsPage } : {}),
   });
   const deployAccess = new DeployAccessStack(app, `${prefix}-deploy-access`, { env, cfg });
   for (const stack of [identity, appStack, deployAccess]) {

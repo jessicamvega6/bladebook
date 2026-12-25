@@ -199,6 +199,21 @@ class FamilyApiTest {
     }
 
     @Test
+    void emailSwitchesStartOnAndAreSaved() throws Exception {
+        Res start = call("POST", "/api/client/registration", token, guardianSignUp("2027KQ4815MX3T"));
+        assertThat(start.body().get("emailSwitches").get("dayOf").asBoolean()).isTrue();
+        assertThat(start.body().get("emailSwitches").get("bookingConfirmation").asBoolean()).isTrue();
+
+        Res response = call("PUT", "/api/client/me/emails-you-get", token, "{\"dayOf\":false,\"bookingConfirmation\":true}");
+
+        assertThat(response.status()).isEqualTo(200);
+        var saved = call("GET", "/api/client/me", token, null).body().get("emailSwitches");
+        assertThat(saved.get("dayOf").asBoolean()).isFalse();
+        assertThat(saved.get("bookingConfirmation").asBoolean()).isTrue();
+        assertThat(call("PUT", "/api/client/me/emails-you-get", token, "{\"dayOf\":true}").status()).isEqualTo(400);
+    }
+
+    @Test
     void aCoachsTokenOrNoTokenCantReachTheFamilyRoutes() throws Exception {
         String coach = stub.token("dana@gmail.com", List.of("Coach"), "local-coach-app", Instant.now());
         assertThat(call("GET", "/api/client/me", coach, null).status()).isEqualTo(403);

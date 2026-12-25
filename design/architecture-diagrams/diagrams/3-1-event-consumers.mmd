@@ -8,7 +8,7 @@ flowchart LR
         L_Pay["λ Payment reminder<br/>table read/write · email"]
         L_Cancel["λ Schedule change (add, remove, cancel, re-price lesson times)<br/>table read/write"]
         L_Notify["λ Change notifier<br/>table read/write · email · coach SMS (not built yet)"]
-        L_Link["λ Student link sync<br/>table read/write · decline email<br/>mirrors bookingBlockedAt (not built yet)"]
+        L_Link["λ Student link sync<br/>table read/write · decline email<br/>mirrors bookingBlockedAt"]
         L_Family["λ Family sync<br/>table read/write · seat names"]
         L_Invite["λ Invite (shared lessons)<br/>on seat and pending-leave changes,<br/>and booking, joined and ended markers · copies only, no Put or Delete · email"]
     end
@@ -19,7 +19,7 @@ flowchart LR
         L_Drift["λ Nightly drift check<br/>reads table · hands a stuck batch to Schedule change<br/>(metrics as log lines, alarms page)"]
         L_Roller["λ Lesson-time roller (nightly)<br/>and its year close (January 1–7)<br/>table read/write · completion metric"]
         L_Sweep["λ Deadline sweep (hourly)<br/>table read/write · DeadlineSweepCompleted<br/>(its expired email goes through consumer-invite)"]
-        L_Late["λ Late-payment run (daily 2am) - not built yet<br/>table read/write · adds the fee, starts and lifts blocks<br/>· the booking-paused email to coaches"]
+        L_Late["λ Late-payment run (daily 2am)<br/>table read/write · adds the fee, starts and lifts blocks<br/>booking-paused email to coaches"]
     end
 
     subgraph OnStream["Run on an expired item"]

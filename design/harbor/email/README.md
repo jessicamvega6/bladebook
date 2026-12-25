@@ -51,6 +51,13 @@ footer says a reply goes to BladeBook Support.
 
 **Sent by Cognito (1):** one code email for sign-up, forgot password and a changed email.
 
+## Emails with a switch
+
+Five emails can be switched off by the person who gets them, and are marked `hasSwitch: true` in `templates.mjs`:
+booking confirmation and day-of reminder (the family's Profile), and morning email, unpaid lessons and a family
+cancelled late (the coach's Profile, *Emails you get*). Each ends with a footer line, "Don't want this email? Turn it
+off in your profile.", linking to `{{emailSettingsUrl}}`. Every other email is always sent.
+
 ## The layout
 
 - 600px wide and table-based, with every style inline, so it holds up in Gmail, Outlook and Apple Mail. Outlook

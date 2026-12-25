@@ -11,7 +11,7 @@ const WAITING: Profile = {
   emails: [{ address: 'dana@gmail.com', current: false, login: true, waiting: false, linkExpiresAt: null },
     { address: 'lessons@dana.com', current: false, login: false, waiting: true, linkExpiresAt: '2026-11-19T20:15:00Z' }],
   currency: 'USD', requiredNoticeHours: 24, coachCode: '7K2Q-M9XT', codeWorks: false, paymentInstructions: null,
-  paymentTypes: [], showPhone: false, showEmail: false,
+  paymentTypes: [], showPhone: false, showEmail: false, emailSwitches: { morning: true, unpaid: true, lateCancellation: true },
   latePayments: { feeOn: false, feeMinor: null, feeDays: null, blockOn: false, blockDays: null, blockAcknowledged: null },
 };
 const CONFIRMED: Profile = { ...WAITING, businessEmail: 'lessons@dana.com', pendingBusinessEmail: null, codeWorks: true };

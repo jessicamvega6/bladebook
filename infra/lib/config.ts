@@ -62,6 +62,8 @@ export interface EnvConfig {
    * owner's test mailbox (a deploy-time setting, never in the repo). Undefined: none.
    */
   readonly testAccounts?: { readonly coaches: number; readonly clients: number };
+  /** Serves the test accounts' page, with their shared password, on the coach website (test-accounts-page.ts). Dev only. */
+  readonly testAccountsPage: boolean;
   /** The table is created by one import from the seed bucket. Dev only. */
   readonly seedImport: boolean;
   /**
@@ -113,6 +115,7 @@ export const dev: EnvConfig = {
   github: { repo: githubRepo, subjectRepo: githubSubjectRepo, environment: 'dev' },
   // Three to five coaches, about ten families.
   testAccounts: { coaches: 3, clients: 10 },
+  testAccountsPage: true,
   seedImport: true,
   gateTest: true,
   supportTrail: 'own',
@@ -140,6 +143,7 @@ export const prod: EnvConfig = {
   waf: { enabled: true, mode: 'count' },
   github: { repo: githubRepo, subjectRepo: githubSubjectRepo, environment: 'production' },
   // Production's post-deploy check accounts, and its test mail subdomain, are settled when production is built.
+  testAccountsPage: false,
   seedImport: false,
   gateTest: false,
 };

@@ -4,6 +4,7 @@
   "calendarUrl": "https://app.bladebook.org/#/calendar",
   "lessonsUrl": "https://app.bladebook.org/#/lessons",
   "paymentsUrl": "https://app.bladebook.org/#/payments",
+  "emailSettingsUrl": "https://app.bladebook.org/#/profile/emails-you-get",
   "lessonCount": "2",
   "lessons": [
     {

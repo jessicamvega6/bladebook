@@ -3,6 +3,7 @@ import type { BookingPage, Family, MyLesson, TimeDto } from './api';
 
 export const WAITING: Family = {
   contact: { firstName: 'Sarah', lastName: 'Park', email: 'sarah@example.com', phone: '(205) 555-0196', relationship: 'GUARDIAN' },
+  emailSwitches: { dayOf: true, bookingConfirmation: true },
   waiting: true,
   skaters: [
     { studentId: 'ava', name: 'Ava Park', isMinor: true, skatingOrg: 'USFS', registrationNumber: '1234567', coaches: [{ coachId: null, firstName: 'Dana', lastName: 'Whitfield', status: 'PENDING' }] },

@@ -2,6 +2,8 @@ package com.bladebook.api.client.dto;
 
 import com.bladebook.core.domain.CoachName;
 import com.bladebook.core.domain.CoachPublicProfile;
+import com.bladebook.core.domain.DomainException;
+import com.bladebook.core.domain.FamilyEmails;
 import com.bladebook.core.domain.PaymentTypes;
 import com.bladebook.core.domain.RegistrationRequest;
 import com.bladebook.core.domain.StudentStatus;
@@ -50,6 +52,24 @@ public final class FamilyDtos {
     public record ContactBody(String firstName, String lastName, String phone) {
     }
 
+    /**
+     * Profile → Emails you get: the family's emails, each on or off. On a request both must be there, so a missing one is
+     * refused rather than read as off.
+     */
+    public record EmailSwitches(Boolean dayOf, Boolean bookingConfirmation) {
+
+        static EmailSwitches of(FamilyEmails emails) {
+            return new EmailSwitches(emails.dayOf(), emails.bookingConfirmation());
+        }
+
+        public FamilyEmails toEmails() {
+            if (dayOf == null || bookingConfirmation == null) {
+                throw DomainException.invalid("emailSwitches", "Choose on or off for each email.");
+            }
+            return new FamilyEmails(dayOf, bookingConfirmation);
+        }
+    }
+
     /** Profile → Add a skater. {@code coachIds}: approved coaches only, the IDs this API gave the family. */
     public record AddSkaterBody(String name, String skatingOrg, String registrationNumber, List<String> coachIds, boolean noCoach) {
         public RegistrationService.AddSkater toRequest() {
@@ -94,7 +114,8 @@ public final class FamilyDtos {
     public record ContactDto(String firstName, String lastName, String email, String phone, String relationship) {
     }
 
-    public record FamilyResponse(ContactDto contact, boolean waiting, List<SkaterDto> skaters, List<CoachDto> coaches) {
+    public record FamilyResponse(ContactDto contact, EmailSwitches emailSwitches, boolean waiting, List<SkaterDto> skaters,
+                                 List<CoachDto> coaches) {
         public static FamilyResponse of(FamilyService.FamilyView view) {
             FamilyService.Contact contact = view.contact();
             List<SkaterDto> skaters = view.skaters().stream().map(skater -> new SkaterDto(skater.studentId(), skater.name(),
@@ -106,7 +127,7 @@ public final class FamilyDtos {
                     activeOnly(coach.coachId(), coach.status()), coach.firstName(), coach.lastName(), coach.status().name(),
                     coach.skaterNames(), coach.waitingNames(), CoachDetailsDto.of(coach.details()))).toList();
             return new FamilyResponse(new ContactDto(contact.firstName(), contact.lastName(), contact.email(), contact.phone(),
-                    contact.relationship().name()), view.waiting(), skaters, coaches);
+                    contact.relationship().name()), EmailSwitches.of(view.emails()), view.waiting(), skaters, coaches);
         }
     }
 

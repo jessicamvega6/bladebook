@@ -43,6 +43,9 @@ erDiagram
         enum   paidVia
         datetime waivedAt
         string waivedBy
+        bool   reportedAsPaid "the family says it paid"
+        enum   reportedVia
+        datetime reportedPaidAt
         int    latePaymentFeeMinor "owed lines only"
         datetime latePaymentFeeAddedAt
         datetime latePaymentFeeWaivedAt

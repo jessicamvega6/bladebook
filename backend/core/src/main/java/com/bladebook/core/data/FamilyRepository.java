@@ -6,6 +6,7 @@ import com.bladebook.core.domain.CoachPayProfile;
 import com.bladebook.core.domain.CoachPublicProfile;
 import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.FamilyAccount;
+import com.bladebook.core.domain.FamilyEmails;
 import com.bladebook.core.domain.FamilyProfile;
 import com.bladebook.core.domain.FamilyStanding;
 import com.bladebook.core.domain.PaymentTypes;
@@ -28,6 +29,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -168,6 +170,22 @@ public final class FamilyRepository {
                             .expressionAttributeValues(Map.of(":f", FamilyItems.dynamoString(firstName), ":l", FamilyItems.dynamoString(lastName),
                                     ":n", FamilyItems.dynamoString(firstName + " " + lastName), ":p", FamilyItems.dynamoString(phone)))
                             .build()).build()).build());
+        } catch (TransactionCanceledException error) {
+            throw DomainException.notFound("Finish signing up first.");
+        }
+    }
+
+    /** The family's email switches (family Profile → Emails you get). */
+    public void updateEmails(ClientContext ctx, FamilyEmails emails) {
+        Map<String, AttributeValue> values = new HashMap<>();
+        FamilyItems.emailSwitches(emails).forEach((name, value) -> values.put(":" + name, value));
+        try {
+            clients.clientFor(ctx).transactWriteItems(TransactWriteItemsRequest.builder().transactItems(
+                    TransactWriteItem.builder().update(Update.builder().tableName(table)
+                            .key(FamilyItems.key(ctx.partitionKey(), FamilyItems.PROFILE))
+                            .conditionExpression("attribute_exists(PK)")
+                            .updateExpression("SET dayOfEmailOff = :dayOfEmailOff, bookingConfirmationEmailOff = :bookingConfirmationEmailOff")
+                            .expressionAttributeValues(values).build()).build()).build());
         } catch (TransactionCanceledException error) {
             throw DomainException.notFound("Finish signing up first.");
         }

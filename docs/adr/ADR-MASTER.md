@@ -232,7 +232,7 @@ ADR-016, ADR-017, ADR-020, ADR-022, ADR-025, ADR-026, ADR-029, ADR-031, ADR-033,
 | Re-price line | `COACH#<coachId>` | `REPRICED#<isoTs>#<batchId>#<seatKey>` | seat, skater, family, date and time, old and new price and fee, `direction`, `executionStatus`, `notificationStatus` |
 | Closed year's figures | `COACH#<coachId>` | `CLOSEDYEAR#<year>` | `year`, `months` (each `month`, `hasLessons`, `paidLessons`, `gross`, `earlierLessons`, `earlierGross`, `undoneLessons`, `undoneGross`; amounts per currency), `savedAt`, `savedBy` (`JOB` \| `READ` \| `UNDO`). Written once (§12) |
 | Payment correction | `COACH#<coachId>` | `PAYCORRECTION#<isoTs>#<seatKey>` | `undoneAt`, `lessonDate`, `startTime`, `studentId`, `amountMinor`, `currency`, `forYear`, `undoneBy`, `expiresAt` (lesson-record window, §20) (§12) |
-| Family profile | `CLIENT#<sub>` | `PROFILE` | `clientName`, `clientEmail`, `clientPhone`, `smsOptIn` (Phase 2) |
+| Family profile | `CLIENT#<sub>` | `PROFILE` | `clientName`, `clientEmail`, `clientPhone`, `smsOptIn` (Phase 2), `dayOfEmailOff`, `bookingConfirmationEmailOff` (§13, "Email switches") |
 | Skater | `CLIENT#<sub>` | `SKATER#<studentId>` | `studentName`, `isMinor`, `clientRelationship`, `shareCode`, `skatingOrg`, `registrationNumber` |
 | Link (skater ↔ coach) | `CLIENT#<sub>` | `STUDENT#<coachId>#<studentId>` | `studentName`, status, the coach's name, `signedUpAt` (the coach's record's, so a decline deletes only the link it belonged to), `declineEmailAt` (the decline email's claim: the link goes only after the email, so a send SES doesn't accept is retried), `bookingBlockedAt` (mirrored from the coach's record by `consumer-student-link`, so the booking page can show the block) |
 | Recurrence header | `CLIENT#<sub>` | `RECURRENCE#<coachId>#<recurrenceId>` | `studentId`, `clientId`, `weekday`, `startTime`, `intervalWeeks`, `endDate`, `startedOn`, `recurrenceStatus`, `changingId` and `changingSince` (a change in progress: claimed before any lesson is cancelled, so a second window's change is refused; counts as abandoned after 5 minutes) |
@@ -363,6 +363,7 @@ archiver reads them.
 | `latePaymentFeeOn`, `latePaymentFeeMinor`, `latePaymentFeeDays`, `latePaymentFeeSince` | The late-payment fee's switch, amount (minor units, in the coach's `currency`), days after the lesson ends, and the server's time it was last switched on: only lessons that end after it can get the fee (product: `FeatureDecriptions/Late-Payment Fee.md`, d44) |
 | `bookingBlockOn`, `bookingBlockDays`, `bookingBlockAcknowledgedAt` | The booking block's switch and days, and when the coach acknowledged what cancelling a shared lesson costs them (product: `FeatureDecriptions/Prevent Booking.md` d47). **Save rule** (`api-coach`) enforces the settings rules in `Prevent Booking.md` (decisions 22–26) and `Coach Sign Up`; a switched-off setting stores no amount or days. **Turning the block on** (sign-up with it on, or a save that switches it from off to on) must carry `bookingBlockAcknowledged: true`, or the save is refused (400); `api-coach` then stamps `bookingBlockAcknowledgedAt` with the server's time, never a time the request sends. Switching the block off removes `bookingBlockAcknowledgedAt`. A save that leaves the block on keeps the stamp and needs no flag |
 | `morningEmailSentOn` | Guard for the morning email (§13) |
+| `morningEmailOff`, `unpaidEmailOff`, `lateCancellationEmailOff` | The coach's email switches (§13, "Email switches"). Stored as what is off, so a profile with none of them has every email on. Product: `FeatureDecriptions/C_Coach Profile.md`, "Emails you get" |
 | `themeId` | Harbor only in MVP |
 
 ### What families see
@@ -1286,10 +1287,22 @@ batches go to the coach (late ones only), and their "now private: keep or cancel
 `UNPAID_BALANCE` batches go to the family as one "Lessons cancelled for an unpaid balance" email;
 nothing goes to the coach.
 
+**Email switches.** Five emails can be switched off by the person who gets them: the coach's morning
+email, weekly unpaid reminder and "Family cancelled" email (on the coach profile), and the family's
+day-of reminder and booking confirmation (on the family profile, one choice for every coach). Each is
+stored as an `…Off` flag, so an account with no flag gets the email. Each sender reads the flag when
+it is about to send. The scheduled emails (day-of, morning, weekly unpaid) are skipped without
+claiming their guard, so a re-run after the switch is back on sends them. A switched-off booking
+confirmation marks its seats' `confirmationSent` guard done, and a switched-off "Family cancelled"
+email stamps its lines `SWITCHED_OFF`, so neither is sent late once the switch is back on. Which
+emails have a switch, and where: `FeatureDecriptions/C_Coach Profile.md` and
+`FeatureDecriptions/ClientProfileView`, "Emails you get". Every data set for these emails carries
+`emailSettingsUrl`, the page with the switch.
+
 **Notification state** on each line: `notificationStatus`, `notifiedAt`, `channels`,
 `failureReason`. The notifier reads the batch's `EXECUTED` lines, groups by family, sends, stamps
 that family's lines; families already `SENT` are skipped on a retry; `SKIPPED` lines aren't
-notified. Before sending (`docs/tla/ChangeNotifier.tla`), the
+notified; `SWITCHED_OFF` lines are a coach's late cancellations whose email the coach has switched off. Before sending (`docs/tla/ChangeNotifier.tla`), the
 notifier claims the family's first line (`PENDING`, only if it has no status), so two deliveries
 of the same event can't both send; a family whose first line has any status is skipped. `FAILED`
 means SES refused the message (`MessageRejected`), which is final; any other failure gives the
@@ -1876,6 +1889,9 @@ new images.
   when the table is created, so it must exist first), then the **application stack**, whose table is
   **created by one import from one file**. The account stack **stays up between builds**; only
   the application stack is destroyed. Nothing is loaded into a dev table afterwards.
+- **A test accounts page, in dev only,** at `/test-accounts/` on the coach website: the test accounts, their shared
+  password and what the seed gave each. It has its own password, in Secrets Manager, checked by a CloudFront Function,
+  and its own private bucket; both are in the account stack. A production build with it switched on is refused.
 - **Two data sources, never mixed:**
   - `build-dev` — **seed data**; always before launch, the default after.
   - `build-dev --masked --coaches <id>,… [--clients <id>,…] [--as-of <timestamp>] --reason "…"` —

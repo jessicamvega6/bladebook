@@ -15,7 +15,9 @@ import com.bladebook.core.domain.BlockTemplate;
 import com.bladebook.core.domain.BookingRequest;
 import com.bladebook.core.domain.ChangeBatch;
 import com.bladebook.core.domain.CoachCancelRequest;
+import com.bladebook.core.domain.CoachEmails;
 import com.bladebook.core.domain.Email;
+import com.bladebook.core.domain.FamilyEmails;
 import com.bladebook.core.domain.IceType;
 import com.bladebook.core.domain.RegistrationRequest;
 import com.bladebook.core.domain.StudentRecord;
@@ -568,6 +570,83 @@ class NotificationServiceTest {
         assertThat(jobs.unpaid(LocalDate.of(2026, 12, 14))).isEqualTo(new ScheduledJobs.Unpaid(0, 0));
         payments.undo(dana, MON, SIX, ava);
         assertThat(jobs.unpaid(LocalDate.of(2026, 12, 14))).isEqualTo(new ScheduledJobs.Unpaid(1, 1)); // unpaid again: back on the list
+    }
+
+    // ------------------------------------------------------------- emails switched off
+
+    @Test
+    void aFamilyThatSwitchedItsReminderOffGetsNoneAndTheOthersStillDo() {
+        book(park, ava, null, SIX, MON);
+        book(chen, mia, null, HALF_SIX, MON);
+        drain();
+        t.familyService.updateEmails(park, new FamilyEmails(false, true));
+        assertThat(jobs.dayOf(MON)).isEqualTo(new ScheduledJobs.DayOf(1, 1));
+        List<Email> sent = drain();
+        assertThat(only(sent, "day-of-reminder").to()).isEqualTo("grace@example.com");
+        assertThat(only(sent, "coach-morning").data()).containsEntry("lessonCount", "2"); // the coach's list is whole
+        // Switched back on before a re-run that day: the reminder goes out then.
+        t.familyService.updateEmails(park, FamilyEmails.ALL_ON);
+        assertThat(jobs.dayOf(MON)).isEqualTo(new ScheduledJobs.DayOf(1, 0));
+        assertThat(only(drain(), "day-of-reminder").to()).isEqualTo("sarah@example.com");
+    }
+
+    @Test
+    void aCoachWhoSwitchedTheMorningEmailOffGetsNoneAndFamiliesAreStillReminded() {
+        book(park, ava, null, SIX, MON);
+        drain();
+        t.coaches.updateEmails(dana, new CoachEmails(false, true, true));
+        assertThat(jobs.dayOf(MON)).isEqualTo(new ScheduledJobs.DayOf(1, 0));
+        assertThat(drain()).extracting(Email::template).containsExactly("day-of-reminder");
+    }
+
+    @Test
+    void aCoachWhoSwitchedTheUnpaidEmailOffGetsNoneUntilItIsBackOn() {
+        book(park, ava, null, SIX, MON);
+        drain();
+        t.coaches.updateEmails(dana, new CoachEmails(true, false, true));
+        assertThat(jobs.unpaid(LocalDate.of(2026, 11, 30))).isEqualTo(new ScheduledJobs.Unpaid(0, 0));
+        assertThat(drain()).isEmpty();
+        t.coaches.updateEmails(dana, CoachEmails.ALL_ON);
+        assertThat(jobs.unpaid(LocalDate.of(2026, 12, 7))).isEqualTo(new ScheduledJobs.Unpaid(1, 1));
+    }
+
+    @Test
+    void aFamilyThatSwitchedConfirmationsOffGetsNoneEvenOnceBackOn() {
+        t.familyService.updateEmails(park, new FamilyEmails(true, false));
+        book(park, ava, null, SIX, MON);
+        book(chen, mia, null, HALF_SIX, MON);
+        assertThat(only(drain(), "booking-confirmation").to()).isEqualTo("grace@example.com");
+        // The booking is marked done, so switching the email back on doesn't confirm it late.
+        t.familyService.updateEmails(park, FamilyEmails.ALL_ON);
+        String seatKey = notify.seatsOn(MON).stream().filter(row -> row.seat().studentId().equals(ava)).findFirst().orElseThrow().seat().key();
+        assertThat(notifications.confirmBookings(dana.coachId(), List.of(seatKey))).isZero();
+        book(park, ava, null, SIX, MON.plusWeeks(1));
+        assertThat(only(drain(), "booking-confirmation").to()).isEqualTo("sarah@example.com");
+    }
+
+    @Test
+    void aCoachWhoSwitchedTheLateCancelEmailOffGetsNoneEvenOnceBackOn() {
+        book(park, ava, null, SIX, MON);
+        drain();
+        t.coaches.updateEmails(dana, new CoachEmails(true, true, false));
+        now.set(Instant.parse("2026-11-16T02:00:00Z")); // Sunday 8:00 PM: 10 hours before
+        cancels.cancel(park, dana.coachId(), ava, MON, SIX);
+        assertThat(drain()).isEmpty();
+        ChangeBatch batch = cancelRepo.batches(dana).stream().filter(x -> x.cancelledBy() == ChangeBatch.By.CLIENT).findFirst().orElseThrow();
+        assertThat(notify.batch(dana.coachId(), batch.key()).orElseThrow().lines()).extracting(NotifyRepository.LineRow::notificationStatus)
+                .containsOnly("SWITCHED_OFF");
+        t.coaches.updateEmails(dana, CoachEmails.ALL_ON);
+        assertThat(notifications.changeBatch(dana.coachId(), batch.key())).isZero(); // a replay
+        assertThat(outbox.list()).isEmpty();
+    }
+
+    @Test
+    void theSwitchableEmailsCarryTheLinkToTheirSwitch() {
+        book(park, ava, null, SIX, MON);
+        assertThat(only(drain(), "booking-confirmation").data()).containsEntry("emailSettingsUrl", "https://family.bladebook.test/#/profile");
+        jobs.dayOf(MON);
+        assertThat(only(drain(), "coach-morning").data())
+                .containsEntry("emailSettingsUrl", "https://app.bladebook.test/#/profile/emails-you-get");
     }
 
     @Test
