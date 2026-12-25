@@ -5,6 +5,7 @@ import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.CoachRepository.CodeTakenException;
 import com.bladebook.core.domain.BusinessEmails;
 import com.bladebook.core.domain.CoachCode;
+import com.bladebook.core.domain.CoachEmails;
 import com.bladebook.core.domain.CoachProfile;
 import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.Email;
@@ -227,6 +228,12 @@ public final class CoachProfileService {
     }
 
     /** A new code. A working code's old {@code CODE#} item is deleted at once. */
+    public CoachProfile updateEmails(AccessContext ctx, CoachEmails emails) {
+        CoachProfile current = profile(ctx);
+        repo.updateEmails(ctx, emails);
+        return current.toBuilder().emails(emails).build();
+    }
+
     public CoachProfile rotateCode(AccessContext ctx) {
         CoachProfile current = profile(ctx);
         return withFreshCode(code -> {

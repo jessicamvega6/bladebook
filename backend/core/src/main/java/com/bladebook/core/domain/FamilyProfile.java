@@ -8,9 +8,16 @@ import java.time.Instant;
  *
  * @param clientId the Cognito {@code sub}
  * @param email    the login email, from the token
+ * @param emails   which of the family's emails are switched on
  */
 public record FamilyProfile(String clientId, String firstName, String lastName, String email, String phone,
-                            ClientRelationship relationship, Instant createdAt) {
+                            ClientRelationship relationship, Instant createdAt, FamilyEmails emails) {
+
+    /** A new family's profile: every email switched on. */
+    public FamilyProfile(String clientId, String firstName, String lastName, String email, String phone,
+                         ClientRelationship relationship, Instant createdAt) {
+        this(clientId, firstName, lastName, email, phone, relationship, createdAt, FamilyEmails.ALL_ON);
+    }
 
     /** {@code clientName}: what coaches see. */
     public String fullName() {

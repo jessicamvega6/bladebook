@@ -3,13 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { ApiError } from '../../shared/api/client';
 import type { CoachApi, Profile } from '../api';
-import { ProfileBusinessEmail, ProfilePayments, ProfileVisibility, SAVED_SHOWN_MS } from './Profile';
+import { ProfileBusinessEmail, ProfileEmailsYouGet, ProfilePayments, ProfileVisibility, SAVED_SHOWN_MS } from './Profile';
 
 const DANA: Profile = {
   firstName: 'Dana', lastName: 'Whitfield', initials: 'DW', loginEmail: 'dana@gmail.com',
   businessEmail: 'dana@gmail.com', pendingBusinessEmail: null, emails: [], phone: null, coachTimezone: 'America/Chicago',
   currency: 'USD', requiredNoticeHours: 24, coachCode: '7K2Q-M9XT', codeWorks: true, paymentInstructions: null,
-  paymentTypes: [], showPhone: false, showEmail: false,
+  paymentTypes: [], showPhone: false, showEmail: false, emailSwitches: { morning: true, unpaid: true, lateCancellation: true },
   latePayments: { feeOn: false, feeMinor: null, feeDays: null, blockOn: false, blockDays: null, blockAcknowledged: null },
 };
 const WITH: Profile = { ...DANA, phone: '(205) 555-0142', businessEmail: 'lessons@dana.com',
@@ -34,6 +34,41 @@ test('Visibility & texts shows what families can see, both switches off to start
   expect(saveVisibility).toHaveBeenCalledWith({ showPhone: true, showEmail: false });
   expect(await screen.findByText('Saved.')).toBeInTheDocument();
   expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ showPhone: true }));
+});
+
+test('Emails you get shows the three switches on to start and saves a change', async () => {
+  const saveEmailSwitches = vi.fn((b: Profile['emailSwitches']) => Promise.resolve({ ...WITH, emailSwitches: b }));
+  const onChange = vi.fn();
+  render(<ProfileEmailsYouGet api={{ saveEmailSwitches } as unknown as CoachApi} profile={WITH} onChange={onChange} />);
+  expect(screen.getByRole('link', { name: 'Emails you get' })).toHaveAttribute('aria-current', 'page');
+  const morning = screen.getByRole('switch', { name: 'Morning email' });
+  expect(morning).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByRole('switch', { name: 'Unpaid lessons' })).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByRole('switch', { name: 'A family cancelled late' })).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByRole('link', { name: 'Today page' })).toHaveAttribute('href', '#/today');
+
+  await userEvent.click(morning);
+  expect(morning).toHaveAttribute('aria-checked', 'false');
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(saveEmailSwitches).toHaveBeenCalledWith({ morning: false, unpaid: true, lateCancellation: true });
+  expect(await screen.findByText('Saved.')).toBeInTheDocument();
+  expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ emailSwitches: { morning: false, unpaid: true, lateCancellation: true } }));
+});
+
+test('Emails you get shows why a save failed and keeps the choice', async () => {
+  const saveEmailSwitches = vi.fn(() => Promise.reject(new Error('Something went wrong. Try again.')));
+  render(<ProfileEmailsYouGet api={{ saveEmailSwitches } as unknown as CoachApi} profile={WITH} onChange={vi.fn()} />);
+  await userEvent.click(screen.getByRole('switch', { name: 'Unpaid lessons' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument();
+  expect(screen.getByRole('switch', { name: 'Unpaid lessons' })).toHaveAttribute('aria-checked', 'false');
+});
+
+test('with the late-cancellation email off, the example text points at Payments', () => {
+  const off: Profile = { ...WITH, emailSwitches: { morning: true, unpaid: true, lateCancellation: false } };
+  render(<ProfileVisibility api={{} as unknown as CoachApi} profile={off} onChange={vi.fn()} />);
+  expect(screen.getByText(/See Payments\.$/)).toBeInTheDocument();
+  expect(screen.queryByText(/See email\.$/)).not.toBeInTheDocument();
 });
 
 test('switching on a phone that isn’t there shows the server’s reason by the switch', async () => {

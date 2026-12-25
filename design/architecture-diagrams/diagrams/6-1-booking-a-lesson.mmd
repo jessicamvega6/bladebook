@@ -20,7 +20,7 @@ sequenceDiagram
                 DB-->>API: booked
             else transaction cancelled
                 API->>DB: GetItem the family's own SEAT#35; key for this skater - strongly consistent
-                Note over API: this request's idempotencyKey → booked (a retry found its own write)<br/>another request's seat → already booked for this student<br/>no seat → unavailable. A failed ACTIVE check lands here too,<br/>and says nothing about the skater.<br/>A failed block check, named by the cancellation reasons: on the booking skater,<br/>"Booking with Dana is paused until your balance is paid." - on an invited skater,<br/>"Problem with booking for Mia R. ..." and nothing more
+                Note over API: this request's idempotencyKey → booked (a retry found its own write)<br/>another request's seat → already booked for this student<br/>no seat → unavailable. A failed ACTIVE check lands here too,<br/>and says nothing about the skater.<br/>A failed block check, named by the cancellation reasons: on the booking skater,<br/>"Booking with Dana is paused until your balance is paid.<br/>Already paid? You can book again once Dana confirms it." - on an invited skater,<br/>"Problem with booking for Mia R. ..." and nothing more
             end
         end
         opt recurring, and at least one date booked
@@ -30,5 +30,10 @@ sequenceDiagram
         API->>DB: put the BOOKED#35; marker listing the request's seats, after the dates and header
         DB->>Bus: (stream) LessonBooked — one per booking request (the marker)
         Bus->>Cf: route
-        Cf->>SES: confirmation email
+        Cf->>DB: GetItem the family's profile - bookingConfirmationEmailOff
+        alt the family has confirmations switched on
+            Cf->>SES: confirmation email
+        else switched off
+            Cf->>DB: mark the seats' confirmationSent guard done - nothing is sent,<br/>now or after the switch goes back on
+        end
     end

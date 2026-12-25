@@ -136,7 +136,7 @@ pre.code { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px
     const e = current();
     list.querySelectorAll('.item').forEach(b => b.setAttribute('aria-current', String(b.dataset.name === e.name)));
     const badge = e.status === 'Design only (not deployed)' ? '<span class="badge">Design only, not deployed</span>' : e.status === 'Cognito' ? '<span class="badge badge--cognito">Sent by Cognito</span>'
-      : e.status === 'Always sent' ? '<span class="badge">Always sent</span>' : '<span class="badge badge--switch">On/off switch in Phase 2</span>';
+      : e.status === 'Always sent' ? '<span class="badge">Always sent</span>' : e.status === 'On/off switch' ? '<span class="badge badge--switch">On/off switch</span>' : '<span class="badge badge--switch">On/off switch in Phase 2</span>';
     const domain = s => esc(s).replace(/\{domain\}/g, '&lt;domain&gt;');
     view.innerHTML = `
       <section class="card">

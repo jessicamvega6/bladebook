@@ -6,12 +6,14 @@ sequenceDiagram
     Sch->>R: cron trigger, carrying its target date
     R->>DB: Query GSI2PK = DATE#35;<target date> — BOOKED, CHECKED_IN and NO_SHOW seats
     loop each family, per coach
+        R->>DB: GetItem the family's profile
+        R->>R: skip if dayOfEmailOff - no guard is claimed
         R->>DB: claim remindedOn = target date on every seat in it<br/>(seats already claimed are left out)
         R->>N: one email listing that family's lessons with that coach,<br/>Reply-To the coach (SMS is Phase 2)
     end
     loop each coach with seats that day
         R->>DB: GetItem the coach's profile
-        R->>R: skip if morningEmailSentOn == target date
+        R->>R: skip if morningEmailOff, or if morningEmailSentOn == target date
         R->>N: morning email to the coach's login email -<br/>the rinkside link first, then the day's lessons
         R->>DB: set morningEmailSentOn = target date on the coach's profile
     end

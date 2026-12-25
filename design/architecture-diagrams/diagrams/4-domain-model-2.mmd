@@ -25,9 +25,10 @@ erDiagram
         bool   latePaymentFeeOn
         int    latePaymentFeeMinor "not stored while off"
         int    latePaymentFeeDays "days after the lesson end; not stored while off"
+        datetime latePaymentFeeSince "server time it was switched on; only later lessons get the fee; not stored while off"
         bool   bookingBlockOn
         int    bookingBlockDays "equals latePaymentFeeDays when both are on"
-        datetime bookingBlockAcknowledgedAt "server time the coach ticked the shared-lesson cost; removed when blocking is off; not built yet"
+        datetime bookingBlockAcknowledgedAt "server time the coach ticked the shared-lesson cost; removed when blocking is off"
         string coachCode "system-generated"
         string profilePhotoKey "optional, S3, Phase 2"
         string paymentInstructions "always in the reminder email"
@@ -40,6 +41,9 @@ erDiagram
         bool   acceptsCash "default false; adds Cash to how-paid"
         string themeId "Phase 2; Harbor for MVP"
         date   morningEmailSentOn "morning email idempotency guard"
+        bool   morningEmailOff "the coach switched the morning email off; absent means on"
+        bool   unpaidEmailOff "the coach switched the weekly unpaid email off; absent means on"
+        bool   lateCancellationEmailOff "the coach switched the late-cancellation email off; absent means on"
     }
     SCHEDULE_DEFAULT {
         string scheduleName "optional label"

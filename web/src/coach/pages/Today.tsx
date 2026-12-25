@@ -162,7 +162,6 @@ export function Today({ profile, api, onUseLogin, onResend, onError, note, busy,
                 <a key={title} className="quick__item" href={href}>
                   <span className="quick__icon"><Icon name={icon} size={18} /></span><span>{title}</span></a>
               ))}
-              <span className="quick__item is-disabled" aria-disabled="true"><span className="quick__icon"><Icon name="mail" size={18} /></span><span>Email templates</span><small>Phase 2</small></span>
             </div>
           </Card>
         </div>

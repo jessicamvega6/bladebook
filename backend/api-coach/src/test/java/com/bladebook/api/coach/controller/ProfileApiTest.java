@@ -377,6 +377,36 @@ class ProfileApiTest {
     }
 
     @Test
+    void emailSwitchesStartOnAndAreSaved() throws Exception {
+        String token = stub.coachToken(newEmail());
+        Res start = call("POST", "/api/coach/signup", token, signup(true, null));
+        assertThat(start.body().get("emailSwitches").get("morning").asBoolean()).isTrue();
+        assertThat(start.body().get("emailSwitches").get("unpaid").asBoolean()).isTrue();
+        assertThat(start.body().get("emailSwitches").get("lateCancellation").asBoolean()).isTrue();
+
+        Res response = call("PUT", "/api/coach/profile/emails-you-get", token,
+                "{\"morning\":false,\"unpaid\":true,\"lateCancellation\":false}");
+
+        assertThat(response.status()).isEqualTo(200);
+        assertThat(response.body().get("emailSwitches").get("morning").asBoolean()).isFalse();
+        var saved = call("GET", "/api/coach/profile", token, null).body().get("emailSwitches");
+        assertThat(saved.get("morning").asBoolean()).isFalse();
+        assertThat(saved.get("unpaid").asBoolean()).isTrue();
+        assertThat(saved.get("lateCancellation").asBoolean()).isFalse();
+    }
+
+    @Test
+    void anEmailSwitchLeftOutIsRefusedNotReadAsOff() throws Exception {
+        String token = stub.coachToken(newEmail());
+        call("POST", "/api/coach/signup", token, signup(true, null));
+
+        Res response = call("PUT", "/api/coach/profile/emails-you-get", token, "{\"morning\":false}");
+
+        assertThat(response.status()).isEqualTo(400);
+        assertThat(call("GET", "/api/coach/profile", token, null).body().get("emailSwitches").get("morning").asBoolean()).isTrue();
+    }
+
+    @Test
     void rotatingGivesANewCode() throws Exception {
         String token = stub.coachToken(newEmail());
         String before = call("POST", "/api/coach/signup", token, signup(true, null)).s("coachCode");

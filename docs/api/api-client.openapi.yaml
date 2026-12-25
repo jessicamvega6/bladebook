@@ -303,6 +303,24 @@ paths:
           description: OK
       tags:
       - family-controller
+  /api/client/me/emails-you-get:
+    put:
+      operationId: family_emailSwitches
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailSwitches"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyResponse"
+          description: OK
+      tags:
+      - family-controller
   /api/client/me/skaters:
     post:
       operationId: family_addSkater
@@ -638,6 +656,13 @@ components:
           type: string
         relationship:
           type: string
+    EmailSwitches:
+      type: object
+      properties:
+        bookingConfirmation:
+          type: boolean
+        dayOf:
+          type: boolean
     FamilyResponse:
       type: object
       properties:
@@ -647,6 +672,8 @@ components:
             $ref: "#/components/schemas/CoachDto"
         contact:
           $ref: "#/components/schemas/ContactDto"
+        emailSwitches:
+          $ref: "#/components/schemas/EmailSwitches"
         skaters:
           type: array
           items:
