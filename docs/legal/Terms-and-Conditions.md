@@ -283,8 +283,10 @@ these Terms while your account is open. Nothing else is given to you.
 
 ## 14. Privacy
 
-Our Privacy Policy at `[PRIVACY POLICY URL]` explains what information we collect and what we do
-with it. It is part of these Terms.
+BladeBook has two privacy policies: the Privacy Policy for Coaches and the Privacy Policy for
+Families, both at `[PRIVACY POLICY URL]`. They explain what information we collect and what we do
+with it. The one for your kind of account is part of these Terms, and "Privacy Policy" in these
+Terms means that one.
 
 ## 15. Changes to the Service and availability
 
@@ -419,7 +421,7 @@ This part is a working note and is not part of the Terms. Remove it from the pub
 | `[LEGAL NAME]`, `[POSTAL ADDRESS]` | Top, section 24 | The registered business name and a postal address. The text message registration checks the name against tax records, so it must match exactly. |
 | `[EFFECTIVE DATE]`, `[VERSION NUMBER]` | Top | Set when published; the sign-up record stores which version each person accepted. |
 | `[SUPPORT EMAIL]`, `[SUPPORT PAGE URL]` | Sections 3, 10, 16, 20, 24 | The public support address. |
-| `[PRIVACY POLICY URL]` | Sections 10, 14 | Where `docs/legal/Privacy-Policy.md` will be published. These Terms depend on it. |
+| `[PRIVACY POLICY URL]` | Sections 10, 14 | Where `docs/legal/Privacy-Policy-Coach.md` and `docs/legal/Privacy-Policy-Family.md` will be published. These Terms depend on them. |
 | `[PRICE]`, billing period, free trial, refunds, failed-payment days, `[PROCESSOR NAME]` | Section 8.1 | Pricing and billing are not decided. |
 | `[Profile > Subscription]` | Section 8.1 | Where a coach cancels online. This screen is not built. |
 | How to close an account | Section 16 | No self-service account closing exists yet. |
