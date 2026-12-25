@@ -370,11 +370,13 @@ limits, so some of them may not apply to you.
 
 ## 21. Changes to these Terms
 
-1. We may change these Terms. When we do, we will show you the new Terms the next time you sign in
-   and ask you to accept them, and we will email you about any change that matters.
-2. The new Terms apply to you from when you accept them. If you do not accept them, you may not be
-   able to keep using the Service, and a coach may cancel under section 8.1.
-3. We keep earlier versions of these Terms and can give you a copy of any version you accepted.
+1. We may change these Terms. When we do, we will email you a notice at least 30 days before the new
+   Terms take effect. It will link to the new Terms, say what is changing, and give the date they
+   take effect.
+2. **If you keep using the Service after that date, you agree to the new Terms.** If you do not agree,
+   stop using the Service and ask us to close your account before that date (section 16). A coach may
+   also cancel under section 8.1.
+3. We keep earlier versions of these Terms and can give you a copy of any version that applied to you.
 
 ## 22. Copyright complaints
 
@@ -435,8 +437,8 @@ Every sentence above is a promise. These are the ones the product does not yet k
 1. **Acceptance.** Sign-up on the coach website and the family website needs an unticked box,
    "I agree to the Terms and Conditions and the Privacy Policy", with both as links, and a stored
    record of who accepted which version and when (the top of these Terms, section 21).
-2. **Re-acceptance.** A screen at sign-in that shows changed Terms and asks for acceptance
-   (section 21).
+2. **Notice of changes.** An email to every account at least 30 days before new Terms take effect,
+   and a record that each account was sent it (section 21).
 3. **Subscription.** Online cancellation in one step, a renewal reminder 30 days before a yearly
    renewal, a receipt with cancel instructions for each monthly charge, and 30 days' notice of a
    price change (section 8.1).
@@ -456,10 +458,14 @@ Every sentence above is a promise. These are the ones the product does not yet k
 1. Whether sending payment reminders for a coach raises debt-collection law, and whether section 6
    item 5 is worded safely.
 2. The age wording in section 2, given Alabama's age of majority of 19, and that a parent's
-   acceptance may not bind the child.
+   acceptance may not bind the child. Also whether the sign-up box must itself say that the person
+   is an adult where they live. Today only an adult skater signing up for themselves confirms being
+   18 or older; coaches and guardians are not asked.
 3. Section 20: court venue against arbitration, and whether to add a class-action or jury waiver.
 4. The liability limit in section 18 and the cover-our-costs terms in section 19, including how
    they hold up against consumers in other states.
 5. Section 8.3, item 3: whether it is enough as the written terms for handling coaches' records.
-6. Whether section 22 is worth backing with a registered copyright agent now or when profile
+6. Section 21: whether an emailed notice, with continued use counting as agreement, is enough for
+   every change, or whether some (the liability limit, disputes, new fees) need a fresh acceptance.
+7. Whether section 22 is worth backing with a registered copyright agent now or when profile
    photos ship.
