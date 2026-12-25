@@ -208,3 +208,8 @@ as `java25`), ADR-MASTER §1, `architecture.md` §2 and the glossary. SnapStart 
 withdrawn (ADR-001 A1), so nothing needs re-measuring. **Batch 1 (2026-11-08):**
 `aws-serverless-java-container` 3.0.4 builds and starts on Java 17. Its Lambda handler isn't
 exercised until something is deployed.
+
+**Batches 41 and 42, when the terms or a privacy policy change:** *ruled 2026-12-25 by the owner: an emailed notice, with
+continued use counting as agreement. Accounts aren't asked to tick the box again. The legal research
+(`legal/us-requirements-research`) had recommended asking again at the next log-in, as the stronger proof.*
+*The email is its own batch, 42 (owner, 2026-12-25).*
