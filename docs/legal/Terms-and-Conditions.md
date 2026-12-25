@@ -458,7 +458,9 @@ Every sentence above is a promise. These are the ones the product does not yet k
 1. Whether sending payment reminders for a coach raises debt-collection law, and whether section 6
    item 5 is worded safely.
 2. The age wording in section 2, given Alabama's age of majority of 19, and that a parent's
-   acceptance may not bind the child.
+   acceptance may not bind the child. Also whether the sign-up box must itself say that the person
+   is an adult where they live. Today only an adult skater signing up for themselves confirms being
+   18 or older; coaches and guardians are not asked.
 3. Section 20: court venue against arbitration, and whether to add a class-action or jury waiver.
 4. The liability limit in section 18 and the cover-our-costs terms in section 19, including how
    they hold up against consumers in other states.
