@@ -56,6 +56,8 @@ export class SupportAdmin extends Construct {
   readonly logBucket: s3.Bucket;
   readonly trail: cloudtrail.Trail;
   readonly role?: iam.Role;
+  /** The owner's Identity Center sign-in, for the other roles only the owner takes on. */
+  readonly ownerSignIn?: iam.IPrincipal;
 
   constructor(scope: Construct, id: string, props: SupportAdminProps) {
     super(scope, id);
@@ -112,7 +114,7 @@ export class SupportAdmin extends Construct {
       },
       // The support emails to an account (Batch 37): an SES send is a data event, logged against its template.
       ...(props.templateArns?.length ? [{
-        Name: 'Support emails sent',
+        Name: 'Support emails and legal notices sent',
         FieldSelectors: [
           field('eventCategory', { Equals: ['Data'] }),
           field('resources.type', { Equals: ['AWS::SES::Template'] }),
@@ -135,16 +137,17 @@ export class SupportAdmin extends Construct {
     if (!/^[\w+=,.@-]{1,32}$/.test(props.permissionSet)) {
       throw new Error(`supportAdminPermissionSet must be a permission set's name; got ${props.permissionSet}`);
     }
+    this.ownerSignIn = new iam.AccountRootPrincipal().withConditions({
+      ArnLike: {
+        'aws:PrincipalArn':
+          `arn:aws:iam::${account}:role/aws-reserved/sso.amazonaws.com/*AWSReservedSSO_${props.permissionSet}_*`,
+      },
+    });
     const role = new iam.Role(this, 'Role', {
       roleName: `${props.prefix}-support-admin`,
       description: 'support-admin: the support runbooks only. Every change it makes is in the support-changes trail (Batch 28c).',
       maxSessionDuration: Duration.hours(1),
-      assumedBy: new iam.AccountRootPrincipal().withConditions({
-        ArnLike: {
-          'aws:PrincipalArn':
-            `arn:aws:iam::${account}:role/aws-reserved/sso.amazonaws.com/*AWSReservedSSO_${props.permissionSet}_*`,
-        },
-      }),
+      assumedBy: this.ownerSignIn,
     });
     this.role = role;
     role.node.addDependency(this.trail); // never without its change log (owner, 2026-12-07)

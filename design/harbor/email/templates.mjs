@@ -655,6 +655,31 @@ export const TEMPLATES = [
     ],
     sample: { ticketId: '3f9c2a71-5d4e-4b8a-9c1f-2e7d6a5b4c30', coach: true, logInUrl: 'https://app.bladebook.org/' },
   },
+
+  /* =========================== To every account =========================== */
+  {
+    name: 'legal-change', group: 'account', title: 'The terms or a privacy policy is changing',
+    when: 'At least 30 days before new terms, or a privacy policy that changes how information is used or shared, take effect: the owner runs legal-notice (docs/runbooks/legal-notice.md).', sender: 'legal-notice, run by the owner', always: true,
+    from: 'BladeBook <support@{domain}>', replyTo: 'the support mailbox', to: 'every account’s login email, from Cognito',
+    subject: 'BladeBook’s {{documentName}} {{#if terms}}are{{else}}is{{/if}} changing on {{effectiveDate}}',
+    preheader: 'What’s changing, and what to do if you don’t agree.',
+    eyebrow: '{{documentName}}',
+    headline: 'Our {{documentName}} {{#if terms}}are{{else}}is{{/if}} changing',
+    blocks: [
+      'Hi,',
+      '{{#if coach}}You coach on BladeBook, so we’re telling you that{{else}}You book lessons on BladeBook, so we’re telling you that{{/if}} {{#if terms}}new Terms and Conditions take{{else}}a new Privacy Policy takes{{/if}} effect on <b>{{effectiveDate}}</b>.',
+      { h: 'What’s changing' },
+      { lines: 'changes' },
+      { button: { label: 'Read the new version', href: '{{newVersionUrl}}' } },
+      'If you agree, there’s nothing to do. Using BladeBook on or after {{effectiveDate}} means you agree to the new version.',
+      { notice: { tone: 'info', title: 'If you don’t agree', text: 'Reply to this email before {{effectiveDate}} and ask us to close your {{#if coach}}coach{{else}}family{{/if}} account.' } },
+    ],
+    sample: {
+      coach: true, terms: true, documentName: 'Terms and Conditions', effectiveDate: 'March 1, 2027',
+      changes: [{ line: 'How we tell you about a price change.' }, { line: 'How you close your account.' }],
+      newVersionUrl: 'https://app.bladebook.org/#/terms/1.1',
+    },
+  },
 ];
 
 /* =========================== Sent by Cognito =========================== */

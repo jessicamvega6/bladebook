@@ -183,6 +183,14 @@ Shared lesson no longer available after the coach's Accept — to Family B, when
   lesson was cancelled or has started.
 An "other family cancelled first" email would return only with this join.
 
+Terms or privacy policy changing (`legal-change`) — to every account for new terms, or to one website's accounts for its
+  privacy policy, at least 30 days before. Worded for a coach or a family: what's changing, the date, a link to the new
+  version, and that someone who doesn't agree can reply to ask for their account to be closed. A coach who is also a parent
+  gets one email about new terms. It can't be switched off. Sent by the owner's command (docs/runbooks/legal-notice.md).
+  Someone who signs up after the last emails go out accepts the version in force that day and isn't emailed about the
+  coming one, so they may get less than 30 days' notice. The Terms or Privacy page shows it, and that is enough; sign-up
+  doesn't mention it.
+
 Mentioned but not decided:
 Kept at full price — a confirmation to the family who stays when they keep one date, or choose "Keep all remaining
   dates". Only "Cancel all remaining dates" has an email, so whether keeping sends one is undecided.

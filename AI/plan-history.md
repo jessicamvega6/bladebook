@@ -213,3 +213,6 @@ exercised until something is deployed.
 continued use counting as agreement. Accounts aren't asked to tick the box again. The legal research
 (`legal/us-requirements-research`) had recommended asking again at the next log-in, as the stronger proof.*
 *The email is its own batch, 42 (owner, 2026-12-25).*
+
+**Batch 42, someone who signs up during a notice period:** *ruled 2026-12-25 by the owner: the page showing the coming
+version is enough, even if they get less than 30 days' warning. Sign-up doesn't mention it.*
