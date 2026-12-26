@@ -1,5 +1,6 @@
 package com.bladebook.core.data;
 
+import com.bladebook.core.domain.AcceptanceFixtures;
 import com.bladebook.core.domain.ClientRelationship;
 import com.bladebook.core.domain.CoachCode;
 import com.bladebook.core.domain.CoachName;
@@ -33,7 +34,7 @@ final class FamilyTestData {
     /** A coach whose code works, written through CoachRepository. */
     static AccessContext coach(DynamoDbLocal.Fixture fixture, String first, String code) {
         AccessContext ctx = new AccessContext(UUID.randomUUID().toString());
-        new CoachRepository(fixture.clients, fixture.table).create(ctx, CoachProfile.builder().coachId(ctx.coachId())
+        new CoachRepository(fixture.clients, fixture.table).create(ctx, AcceptanceFixtures.AGREED, CoachProfile.builder().coachId(ctx.coachId())
                 .firstName(first).lastName("Whitfield").loginEmail(first.toLowerCase() + "@gmail.com")
                 .businessEmail(first.toLowerCase() + "@gmail.com").phone("(205) 555-0142")
                 .coachTimezone("America/Chicago").currency(CoachProfile.Currency.USD)
@@ -84,7 +85,7 @@ final class FamilyTestData {
                 students.add(pending(coach.coachId(), skater, profile));
             }
         }
-        new FamilyRepository(fixture.clients, fixture.table).register(ctx, profile, skaters, students, names);
+        new FamilyRepository(fixture.clients, fixture.table).register(ctx, AcceptanceFixtures.AGREED, profile, skaters, students, names);
         return ctx;
     }
 

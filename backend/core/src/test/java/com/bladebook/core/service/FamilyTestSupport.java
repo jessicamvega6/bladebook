@@ -1,5 +1,6 @@
 package com.bladebook.core.service;
 
+import com.bladebook.core.domain.AcceptanceFixtures;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.ClientContext;
 import com.bladebook.core.data.CoachRepository;
@@ -36,7 +37,7 @@ final class FamilyTestSupport {
     final SyncRepository sync = new SyncRepository(f.clients, f.table);
     final FamilyService familyService = new FamilyService(families);
     final RegistrationService registration = new RegistrationService(new CodeRepository(f.clients, f.table), families,
-            new RegistrationRules(RegistrationNumbers.withoutSeasonCheck()), familyService,
+            new RegistrationRules(RegistrationNumbers.withoutSeasonCheck()), AcceptanceFixtures.VERSIONS, familyService,
             () -> UUID.randomUUID().toString(), Clock.fixed(NOW, ZoneOffset.UTC));
     final StudentService students = new StudentService(studentRepo);
     final StudentLinkService links = new StudentLinkService(sync);
@@ -45,13 +46,23 @@ final class FamilyTestSupport {
     /** A coach whose code works, with their phone shown to approved families. */
     AccessContext coach(String first, String code) {
         AccessContext ctx = new AccessContext(UUID.randomUUID().toString());
-        coaches.create(ctx, CoachProfile.builder().coachId(ctx.coachId()).firstName(first).lastName("Whitfield")
+        coaches.create(ctx, AcceptanceFixtures.AGREED, CoachProfile.builder().coachId(ctx.coachId()).firstName(first).lastName("Whitfield")
                 .loginEmail(first.toLowerCase() + "@gmail.com").businessEmail(first.toLowerCase() + "@gmail.com")
                 .phone("(205) 555-0142").coachTimezone("America/Chicago").currency(CoachProfile.Currency.USD)
                 .coachCode(CoachCode.parse(code)).displayPhoneToClients(true)
                 .payments(PaymentTypes.of(Set.of(PaymentTypes.Type.VENMO), Map.of(PaymentTypes.Type.VENMO, "@dana-skates")))
                 .build());
         return ctx;
+    }
+
+    /** The {@code ACCEPTANCE} item in a partition, each value as text. */
+    Map<String, String> acceptance(String partitionKey) {
+        Map<String, String> values = new java.util.HashMap<>();
+        f.clients.forSetup().getItem(request -> request.tableName(f.table).key(Map.of(
+                "PK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS(partitionKey),
+                "SK", software.amazon.awssdk.services.dynamodb.model.AttributeValue.fromS("ACCEPTANCE"))))
+                .item().forEach((name, value) -> values.put(name, value.s()));
+        return values;
     }
 
     static ClientContext newFamily() {
@@ -63,6 +74,6 @@ final class FamilyTestSupport {
     }
 
     static RegistrationRequest guardian(List<String> codes, SkaterRequest... skaters) {
-        return new RegistrationRequest("Sarah", "Park", "(205) 555-0196", "GUARDIAN", codes, List.of(skaters));
+        return new RegistrationRequest("Sarah", "Park", "(205) 555-0196", "GUARDIAN", codes, List.of(skaters), AcceptanceFixtures.TICKED);
     }
 }

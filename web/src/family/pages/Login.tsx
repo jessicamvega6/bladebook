@@ -9,6 +9,7 @@ import { useState, type FormEvent } from 'react';
 import { AuthFailure, familyAuth } from '../../shared/auth';
 import { CodeInput, passwordOk, PasswordRules } from '../../shared/components/auth';
 import { Banner, Button, Card, Field, Help } from '../../shared/components/harbor';
+import { LegalLinks } from '../../shared/legal/Legal';
 import { SUPPORT, SUPPORT_FORM, SUPPORT_FORM_HELP, SUPPORT_SENT, SupportFaq, SupportForm, SupportLink, SupportSent } from '../../shared/components/Support';
 import { AuthShell } from '../components/Shells';
 
@@ -114,6 +115,7 @@ export function Login({ onSignedIn, onVerify, notice, noticeTone = 'info' }: {
           <div className="fine"><a className="link" href="#/forgot">Forgot/change password</a></div>
           <Button type="submit" block lg disabled={busy}>Log in</Button>
           <SupportLink />
+          <LegalLinks />
         </form>
       </Card>
     </AuthShell>

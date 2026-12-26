@@ -1,5 +1,6 @@
 package com.bladebook.core.service;
 
+import com.bladebook.core.domain.AcceptanceFixtures;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.AttendanceRepository;
 import com.bladebook.core.data.BookingRepository;
@@ -150,7 +151,7 @@ class NotificationServiceTest {
                 FamilyTestSupport.skater("Ava Park", DANA), FamilyTestSupport.skater("Jack Park", DANA)));
         chen = FamilyTestSupport.newFamily();
         t.registration.register(chen, "grace@example.com", new RegistrationRequest("Grace", "Chen", "(205) 555-0111", "GUARDIAN",
-                List.of(DANA), List.of(FamilyTestSupport.skater("Mia Chen", DANA))));
+                List.of(DANA), List.of(FamilyTestSupport.skater("Mia Chen", DANA)), AcceptanceFixtures.TICKED));
         ava = id(park, "Ava Park");
         jack = id(park, "Jack Park");
         mia = id(chen, "Mia Chen");
@@ -920,7 +921,7 @@ class NotificationServiceTest {
     void aDeclinedSignUpIsTold() {
         ClientContext lee = FamilyTestSupport.newFamily();
         t.registration.register(lee, "lee@example.com", new RegistrationRequest("Kim", "Lee", "(205) 555-0122", "GUARDIAN", List.of(DANA),
-                List.of(FamilyTestSupport.skater("Sam Lee", DANA))));
+                List.of(FamilyTestSupport.skater("Sam Lee", DANA)), AcceptanceFixtures.TICKED));
         StudentRecord before = t.studentRepo.list(dana).stream().filter(r -> r.studentName().equals("Sam Lee")).findFirst().orElseThrow();
         assertThat(notifications.declined(before, () -> { })).isTrue();
         Email e = outbox.list().get(0).email();

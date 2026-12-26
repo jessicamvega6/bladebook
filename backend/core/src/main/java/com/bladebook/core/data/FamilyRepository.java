@@ -1,5 +1,6 @@
 package com.bladebook.core.data;
 
+import com.bladebook.core.domain.Acceptance;
 import com.bladebook.core.domain.ClientRelationship;
 import com.bladebook.core.domain.CoachName;
 import com.bladebook.core.domain.CoachPayProfile;
@@ -59,21 +60,22 @@ public final class FamilyRepository {
     // ------------------------------------------------------------------ writes
 
     /**
-     * Registration: the profile, the {@code SKATER#} items, and per skater per coach a link and a {@code PENDING}
+     * Registration: the profile, what the family agreed to, the {@code SKATER#} items, and per skater per coach a link and a {@code PENDING}
      * {@code STUDENT#} record (ADR-MASTER section 5, step 6). One transaction per coach, each through that coach's own
-     * session, the profile and skaters with the first (owner, 2026-11-20, I30).
+     * session, the family's own items with the first (owner, 2026-11-20, I30).
      *
      * @param coaches each coach the records name, resolved from its code: its session's tag and its name for the links
      * @throws DomainException CONFLICT if the family already has a profile, or if a later coach's write failed: the
      *                         family is then registered with the earlier coaches and told to add the missed ones
      */
-    public void register(ClientContext ctx, FamilyProfile profile, List<Skater> skaters, List<StudentRecord> students,
+    public void register(ClientContext ctx, Acceptance acceptance, FamilyProfile profile, List<Skater> skaters, List<StudentRecord> students,
                          List<CodeRepository.Found> coaches) {
         if (!profile.clientId().equals(ctx.clientId())) {
             throw new IllegalArgumentException("profile does not belong to the caller");
         }
         List<TransactWriteItem> own = new ArrayList<>();
         own.add(put(FamilyItems.profileItem(profile)));
+        own.add(TransactWriteItem.builder().put(AcceptanceItems.put(table, ctx.partitionKey(), acceptance)).build());
         for (Skater skater : skaters) {
             own.add(put(FamilyItems.skaterItem(ctx.clientId(), profile.relationship(), skater)));
         }

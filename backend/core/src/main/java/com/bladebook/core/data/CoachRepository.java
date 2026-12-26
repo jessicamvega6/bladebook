@@ -1,5 +1,6 @@
 package com.bladebook.core.data;
 
+import com.bladebook.core.domain.Acceptance;
 import com.bladebook.core.domain.BusinessEmails;
 import com.bladebook.core.domain.CoachCode;
 import com.bladebook.core.domain.CoachEmails;
@@ -74,29 +75,23 @@ public final class CoachRepository {
     // ----------------------------------------------------------------- writes
 
     /**
-     * Writes a new profile. If its business email is confirmed, the {@code CODE#} item is written in
-     * the same transaction; otherwise the code waits.
+     * Writes a new profile and what the coach agreed to. If its business email is confirmed, the {@code CODE#} item is
+     * written in the same transaction; otherwise the code waits.
      *
      * @throws DomainException CONFLICT if the coach already has a profile
      * @throws CodeTakenException if another coach has the code
      */
-    public void create(AccessContext ctx, CoachProfile coachProfile) {
+    public void create(AccessContext ctx, Acceptance acceptance, CoachProfile coachProfile) {
         mustBeCaller(ctx, coachProfile);
         Put profile = Put.builder().tableName(table).item(toItem(coachProfile))
                 .conditionExpression("attribute_not_exists(PK)").build();
-        if (!coachProfile.codeWorks()) {
-            try {
-                clients.clientFor(ctx).putItem(PutItemRequest.builder().tableName(table).item(profile.item())
-                        .conditionExpression(profile.conditionExpression()).build());
-            } catch (ConditionalCheckFailedException error) {
-                throw DomainException.conflict("Your account is already set up.");
-            }
-            return;
+        List<TransactWriteItem> writes = new ArrayList<>();
+        writes.add(TransactWriteItem.builder().put(profile).build());
+        writes.add(TransactWriteItem.builder().put(AcceptanceItems.put(table, ctx.partitionKey(), acceptance)).build());
+        if (coachProfile.codeWorks()) {
+            writes.add(TransactWriteItem.builder().put(putCode(coachProfile.coachCode(), coachProfile)).build());
         }
-        transact(ctx, List.of(
-                TransactWriteItem.builder().put(profile).build(),
-                TransactWriteItem.builder().put(putCode(coachProfile.coachCode(), coachProfile)).build()),
-                DomainException.conflict("Your account is already set up."), 1);
+        transact(ctx, writes, DomainException.conflict("Your account is already set up."), 2);
     }
 
     /**

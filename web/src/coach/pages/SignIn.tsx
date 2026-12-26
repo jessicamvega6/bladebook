@@ -11,6 +11,8 @@ import { AuthFailure, coachAuth } from '../../shared/auth';
 import { CodeInput, passwordOk, PasswordRules } from '../../shared/components/auth';
 import { Banner, Button, Card, Field, Help, Icon } from '../../shared/components/harbor';
 import { SUPPORT, SUPPORT_FORM, SUPPORT_FORM_HELP, SUPPORT_SENT, SupportFaq, SupportForm, SupportLink, SupportSent } from '../../shared/components/Support';
+import { AgreeBox, LegalLinks, NOT_AGREED } from '../../shared/legal/Legal';
+import { currentAcceptance, sameAcceptance, type Acceptance } from '../../shared/legal/versions';
 import { WizardShell } from '../components/Shells';
 import { forgetMfa } from '../components/PasswordAgain';
 
@@ -18,6 +20,7 @@ export interface SignupNames { firstName: string; lastName: string }
 
 const NAMES_KEY = 'bb.coach.signupNames';
 const EMAIL_KEY = 'bb.coach.signupEmail';
+const ACCEPTED_KEY = 'bb.coach.signupAccepted';
 
 function kept(key: string): string | null {
   try {
@@ -45,6 +48,19 @@ export function savedNames(): SignupNames {
     /* nothing kept */
   }
   return { firstName: '', lastName: '' };
+}
+
+/**
+ * What the box on step 1 agreed to, for step 3 to send. Null, so step 3 asks, when this tab has none for that login
+ * email (the account was made elsewhere, or is a family adding the coach side) or a newer version is in force.
+ */
+export function savedAcceptance(loginEmail: string): Acceptance | null {
+  try {
+    const { email, ...accepted } = JSON.parse(kept(ACCEPTED_KEY) ?? '{}') as Acceptance & { email?: string };
+    return email?.toLowerCase() === loginEmail.toLowerCase() && sameAcceptance(accepted, currentAcceptance('coach')) ? accepted : null;
+  } catch {
+    return null;
+  }
 }
 
 const message = (error: unknown) =>
@@ -162,6 +178,7 @@ export function Login({ notice, noticeTone = 'info', onSignedIn, onVerify }: {
           <Button type="submit" block lg disabled={busy}>Log in</Button>
           <p className="fine center">Sign-in is handled by Amazon Cognito. After five wrong passwords, wait a few minutes before trying again.</p>
           <SupportLink />
+          <LegalLinks />
         </form>
       </Card>
     </WizardShell>
@@ -259,6 +276,7 @@ export function SignupAccount({ onCreated }: { onCreated: (email: string) => voi
   const [lastName, setLast] = useState(start.lastName);
   const [email, setEmail] = useState(kept(EMAIL_KEY) ?? '');
   const [pw, setPw] = useState('');
+  const [accepted, setAccepted] = useState<Acceptance | null>(null);
   const [tried, setTried] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -267,6 +285,7 @@ export function SignupAccount({ onCreated }: { onCreated: (email: string) => voi
     last: lastName.trim() ? '' : 'Enter your last name.',
     email: emailOk(email) ? '' : 'Enter the email you’ll log in with.',
     pw: passwordOk(pw) ? '' : 'Use a password that meets every rule below.',
+    agree: accepted ? '' : NOT_AGREED,
   };
   const show = (problem: string) => (tried ? problem : '');
   const submit = async (event: FormEvent) => {
@@ -279,6 +298,7 @@ export function SignupAccount({ onCreated }: { onCreated: (email: string) => voi
       keep(NAMES_KEY, JSON.stringify({ firstName: firstName.trim(), lastName: lastName.trim() }));
       await coachAuth().signUp(email, pw);
       keep(EMAIL_KEY, email.trim());
+      keep(ACCEPTED_KEY, JSON.stringify({ email: email.trim(), ...accepted }));
       onCreated(email.trim());
     } catch (err) {
       setError(message(err));
@@ -301,6 +321,7 @@ export function SignupAccount({ onCreated }: { onCreated: (email: string) => voi
             hint="You’ll log in with this. Your morning email comes here." error={show(problems.email)} />
           <Field label="Password" type="password" reveal value={pw} onChange={setPw} autoComplete="new-password" placeholder="At least 8 characters" error={show(problems.pw)} />
           <PasswordRules password={pw} />
+          <AgreeBox side="coach" accepted={accepted} onChange={setAccepted} error={show(problems.agree)} />
           <Button type="submit" block lg disabled={busy}>Create account</Button>
         </form>
       </Card>

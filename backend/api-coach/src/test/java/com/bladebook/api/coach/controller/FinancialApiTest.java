@@ -72,7 +72,7 @@ class FinancialApiTest {
 
     private String coach() throws Exception {
         String token = stub.coachToken("coach-" + UUID.randomUUID() + "@example.com");
-        String signup = "{\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"useLoginEmail\":true,\"businessEmail\":null"
+        String signup = "{\"acceptance\":" + SignupAcceptance.json() + ",\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"useLoginEmail\":true,\"businessEmail\":null"
                 + ",\"phone\":\"(205) 555-0142\",\"coachTimezone\":\"America/Chicago\",\"currency\":\"USD\",\"latePayments\":{\"feeOn\":false,\"blockOn\":false}"
                 + ",\"paymentInstructions\":\"Venmo or cash.\",\"paymentTypes\":[{\"type\":\"CASH\",\"on\":true}]}";
         assertThat(call("POST", "/api/coach/signup", token, signup).status()).isEqualTo(201);

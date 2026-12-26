@@ -2,6 +2,7 @@
  * The family website's calls to api-client. The only IDs it gets are the family's own: its skaters', and each
  * approving coach's. It sends them back to book, and api-client checks each against the family's links.
  */
+import type { Acceptance } from '../shared/legal/versions';
 import { apiFetch, type TokenSource } from '../shared/api/client';
 import type { FoundCoach } from '../shared/logic/coachCodes';
 import type { LateTerms } from '../shared/logic/latePayments';
@@ -44,6 +45,7 @@ export interface RegistrationBody {
   relationship: 'SELF' | 'GUARDIAN';
   coachCodes: string[];
   skaters: Array<{ name: string; skatingOrg: SkatingOrg; registrationNumber: string; coachCodes: string[] }>;
+  acceptance: Acceptance;
 }
 
 /**

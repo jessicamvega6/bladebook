@@ -800,6 +800,7 @@ reserved, which is why each carries a prefix.
 | Joined marker | `COACH#<coachId>` | `JOINED#<clientId>#<inviteId>` | clientId, **seatKeys** (the dates joined), bookedAt, expiresAt (30 days) — `SharedLessonChanged` matches it |
 | Ended marker | `COACH#<coachId>` | `ENDED#<clientId>#<inviteId>#<DECLINED\|WITHDRAWN>` | clientId, bookedAt, expiresAt (30 days) — `SharedLessonChanged` matches it |
 | Client profile | `CLIENT#<cognitoSub>` | `PROFILE` | clientName, clientEmail, clientPhone, clientRelationship, smsOptIn — copied to every coach's `STUDENT#` records by `consumer-family-sync` |
+| Accepted terms | `COACH#<coachId>` or `CLIENT#<cognitoSub>` | `ACCEPTANCE` | **termsVersion, privacyVersion, acceptedAt** (server time) — written once with the profile at sign-up, one per side, and never changed |
 | Skater | `CLIENT#<cognitoSub>` | `SKATER#<studentId>` | studentName, isMinor, clientRelationship, **skatingOrg** (`USFS\|USA_HOCKEY\|LEARN_TO_SKATE_USA`; Phase 2 adds `SKATE_CANADA\|HOCKEY_CANADA`) **+ registrationNumber** (copied to each coach's `STUDENT#` by `consumer-family-sync`), **shareCode** (never changes) — the source of truth for who the skater is; one `studentId` across all their coaches |
 | Client→student link | `CLIENT#<cognitoSub>` | `STUDENT#<coachId>#<studentId>` | studentName, studentStatus, **bookingBlockedAt**, priceMinorOverride (Phase 2) — all mirrored from the `STUDENT#` item by `consumer-student-link`; coachFirstName, coachLastName — copied from the `CODE#` item at registration; **signedUpAt** (the coach record's, so a decline deletes only its own link); **declineEmailAt** (the decline email's claim) |
 | Coach code lookup | `CODE#<coachCode>` | `CODE` | coachId, **coachFirstName, coachLastName, profilePhotoKey** (shown on the sign-up code screen before the family has an account, and on the pending screens) — written with `attribute_not_exists(PK)` |
@@ -1513,9 +1514,9 @@ sequenceDiagram
     Cog->>PC: post-confirmation trigger - signed up through the family app client
     PC->>Cog: add to the Client group
     F->>Cog: refresh tokens - they now carry Client
-    F->>API: register — SELF or GUARDIAN, skaters, which skater goes with which coach
+    F->>API: register — SELF or GUARDIAN, skaters, which skater goes with which coach,<br/>the terms and privacy versions agreed to (400 unless both are in force)
     API->>DB: resolve every code again in the clientId-only session
-    API->>DB: write own partition — PROFILE, SKATER#35;<studentId> per skater,<br/>a link per skater per coach, PENDING, with the coach's name
+    API->>DB: write own partition — PROFILE, ACCEPTANCE, SKATER#35;<studentId> per skater,<br/>a link per skater per coach, PENDING, with the coach's name
     loop each coach, in a session tagged with that coach
         API->>DB: put STUDENT#35;<studentId> PENDING under COACH#35;<coachId>
     end
@@ -1955,9 +1956,9 @@ sequenceDiagram
     alt profile exists
         API-->>C: coach website
     else missing - a new signup, or one that failed after step 1
-        C->>API: profile - name, phone, coachTimezone and currency (required, d6),<br/>payment details and switches, and the business-email choice
+        C->>API: profile - name, phone, coachTimezone and currency (required, d6),<br/>payment details and switches, the business-email choice,<br/>and the terms and privacy versions agreed to (400 unless both are in force)
         Note over C,API: blocking on needs bookingBlockAcknowledged: true, or 400
-        API->>DB: PutItem COACH#35;<coachId> / PROFILE - coachCode, requiredNoticeHours 24,<br/>businessEmail defaults to loginEmail, bookingBlockAcknowledgedAt = server time if blocking is on
+        API->>DB: PutItem COACH#35;<coachId> / PROFILE - coachCode, requiredNoticeHours 24,<br/>businessEmail defaults to loginEmail, bookingBlockAcknowledgedAt = server time if blocking is on,<br/>and ACCEPTANCE in the same transaction
         Note over API,DB: idempotent by construction - a retry<br/>cannot create a second coach
         alt "Use my login email"
             loop until the code is free
@@ -2429,7 +2430,8 @@ sequenceDiagram
   refused; and a `PENDING` session is refused. The booking block adds: a booking for a blocked family's
   skater is refused at the database when sent straight to the API; a shared booking inviting a
   blocked skater is refused and returns nothing about the item; the share-check answers
-  `bookable: false`; `client-tenant` can't write `bookingBlockedAt`; the late-payment run adds a fee
+  `bookable: false`; `client-tenant` can't write `bookingBlockedAt`, or what a
+  coach agreed to at sign-up; the late-payment run adds a fee
   once when run twice; and the run's role can't write any other seat attribute.
 - A coach's phone, email and payment types (one switch per type) are shown to
   families only if the coach switches each on, and **only to families the coach has confirmed** — never to a `PENDING` family,

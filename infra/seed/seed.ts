@@ -14,7 +14,7 @@
 
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
@@ -35,6 +35,15 @@ const option = (name: string, fallback: string): string => {
 };
 const profile = option('--profile', 'bladebook-dev');
 const stack = option('--stack', 'bladebook-dev-identity');
+
+// What each account agrees to: the versions in force today, which sign-up refuses to go without.
+const legal = JSON.parse(readFileSync(join(backend, 'core/src/main/resources/bladebook/legal-versions.json'), 'utf8')) as
+  Record<'terms' | 'privacy-coach' | 'privacy-family', { version: string; effectiveDate: string }[]>;
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago' }).format(new Date());
+const inForce = (document: keyof typeof legal): string =>
+  legal[document].filter((version) => version.effectiveDate <= today)
+    .sort((one, other) => one.effectiveDate.localeCompare(other.effectiveDate)).at(-1)!.version;
+const acceptance = (privacy: 'privacy-coach' | 'privacy-family') => ({ termsVersion: inForce('terms'), privacyVersion: inForce(privacy) });
 
 const TABLE = 'bladebook-seed';
 const DYNAMO = 'http://localhost:8000';
@@ -140,7 +149,7 @@ async function token(base: string, path: string, email: string): Promise<Tokens>
 
 async function seedCoach(c: Coach, email: string): Promise<{ token: Tokens; code: string }> {
   const t = await token(COACH_API, '/api/coach/local/token', email);
-  const profile = await call(COACH_API, t, 'POST', '/api/coach/signup', c.signup);
+  const profile = await call(COACH_API, t, 'POST', '/api/coach/signup', { ...c.signup, acceptance: acceptance('privacy-coach') });
   const current = await call(COACH_API, t, 'GET', '/api/coach/schedule');
   await call(COACH_API, t, 'PUT', '/api/coach/schedule', { scheduleVersion: current.scheduleVersion, templates: c.templates });
   return { token: t, code: profile.coachCode };
@@ -151,6 +160,7 @@ async function seedFamily(f: Family, email: string, codes: Map<string, string>):
   const code = (name: string) => codes.get(name) ?? (() => { throw new Error(`no coach ${name}`); })();
   const me = await call(FAMILY_API, t, 'POST', '/api/client/registration', {
     ...f.registration,
+    acceptance: acceptance('privacy-family'),
     coachCodes: [...new Set(f.registration.skaters.flatMap((s) => s.coaches))].map(code),
     skaters: f.registration.skaters.map(({ coaches, ...s }) => ({ ...s, coachCodes: coaches.map(code) })),
   });

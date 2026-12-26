@@ -55,6 +55,12 @@ confirm password field: confirm password can =not allow pasting. The hint says p
   shows the rules as they're met; Cognito enforces the rules and stores the password. "Create account" calls
   Cognito's sign-up from the browser, which emails the step 3 code.
 
+The terms box, above the button: "I agree to the Terms and Conditions and the Privacy Policy", never ticked to begin with,
+  both names opening in a new tab. The button is refused until it's ticked. Someone already signed in (they left partway, or
+  a coach adding the family side) gets the same box on this step. The versions agreed to are saved with the registration.
+  The family website has its own Terms and Conditions and Privacy Policy pages, open without signing in; the privacy page
+  is the policy for families and links to the one for coaches. Log in links to both.
+
 "Create account" button.
 
 Step 3, Verify email:

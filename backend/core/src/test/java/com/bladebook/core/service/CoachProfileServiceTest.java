@@ -1,5 +1,6 @@
 package com.bladebook.core.service;
 
+import com.bladebook.core.domain.AcceptanceFixtures;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.DynamoDbLocal;
@@ -69,7 +70,8 @@ class CoachProfileServiceTest {
         tokens = 0;
         Supplier<CoachCode> random = CoachProfileService.randomCodes();
         service = new CoachProfileService(repo, () -> queued.isEmpty() ? random.get() : queued.poll(),
-                new CoachProfileService.ConfirmationMail(outbox, "https://app.bladebook.test/", clock, () -> "token-" + (++tokens)));
+                new CoachProfileService.ConfirmationMail(outbox, "https://app.bladebook.test/", clock, () -> "token-" + (++tokens)),
+                AcceptanceFixtures.VERSIONS);
         ctx = new AccessContext(UUID.randomUUID().toString());
     }
 
@@ -84,12 +86,12 @@ class CoachProfileServiceTest {
     private static BusinessDetails sameEmail() {
         return new BusinessDetails("Dana", "Whitfield", true, null, "(205) 555-0142", "America/Chicago", "USD",
                 new Payments("Venmo or cash at the rink.", EnumSet.of(Type.CASH, Type.VENMO),
-                Map.of(Type.VENMO, "@dana-skates"), NO_LATE_FEE));
+                Map.of(Type.VENMO, "@dana-skates"), NO_LATE_FEE), AcceptanceFixtures.TICKED);
     }
 
     private static BusinessDetails differentEmail(String address) {
         return new BusinessDetails("Dana", "Whitfield", false, address, "416-555-0188", "America/Chicago", "CAD",
-                new Payments(null, EnumSet.noneOf(Type.class), Map.of(), NO_LATE_FEE));
+                new Payments(null, EnumSet.noneOf(Type.class), Map.of(), NO_LATE_FEE), AcceptanceFixtures.TICKED);
     }
 
     // ---- business details: login email ----
@@ -137,6 +139,15 @@ class CoachProfileServiceTest {
     // ---- business details: checks ----
 
     @Test
+    void withoutTheBoxNothingIsWritten() {
+        BusinessDetails unticked = new BusinessDetails("Dana", "Whitfield", true, null, "(205) 555-0142", "America/Chicago", "USD",
+                new Payments(null, EnumSet.noneOf(Type.class), Map.of(), NO_LATE_FEE), null);
+        assertThatThrownBy(() -> service.completeSignup(ctx, LOGIN, unticked))
+                .isInstanceOf(DomainException.class).extracting("field").isEqualTo("acceptance");
+        assertThat(repo.find(ctx)).isEmpty();
+    }
+
+    @Test
     void signingUpTwiceIsRefused() {
         service.completeSignup(ctx, LOGIN, sameEmail());
         assertThatThrownBy(() -> service.completeSignup(ctx, LOGIN, sameEmail()))
@@ -147,19 +158,19 @@ class CoachProfileServiceTest {
     @Test
     void everyFieldIsCheckedBeforeAnythingIsWritten() {
         BusinessDetails noTimezone = new BusinessDetails("Dana", "Whitfield", true, null, "(205) 555-0142", "Mars/Base", "USD",
-                new Payments(null, EnumSet.noneOf(Type.class), Map.of(), NO_LATE_FEE));
+                new Payments(null, EnumSet.noneOf(Type.class), Map.of(), NO_LATE_FEE), AcceptanceFixtures.TICKED);
         assertThatThrownBy(() -> service.completeSignup(ctx, LOGIN, noTimezone))
                 .isInstanceOf(DomainException.class)
                 .extracting("field").isEqualTo("coachTimezone");
 
         BusinessDetails noPhone = new BusinessDetails("Dana", "Whitfield", true, null, " ", "America/Chicago", "USD",
-                new Payments(null, EnumSet.noneOf(Type.class), Map.of(), NO_LATE_FEE));
+                new Payments(null, EnumSet.noneOf(Type.class), Map.of(), NO_LATE_FEE), AcceptanceFixtures.TICKED);
         assertThatThrownBy(() -> service.completeSignup(ctx, LOGIN, noPhone))
                 .isInstanceOf(DomainException.class)
                 .extracting("field").isEqualTo("phone");                       // required (owner, 2026-12-03)
 
         BusinessDetails venmoNoHandle = new BusinessDetails("Dana", "Whitfield", true, null, "(205) 555-0142", "America/Chicago",
-                "USD", new Payments(null, EnumSet.of(Type.VENMO), Map.of(), NO_LATE_FEE));
+                "USD", new Payments(null, EnumSet.of(Type.VENMO), Map.of(), NO_LATE_FEE), AcceptanceFixtures.TICKED);
         assertThatThrownBy(() -> service.completeSignup(ctx, LOGIN, venmoNoHandle))
                 .isInstanceOf(DomainException.class)
                 .extracting("field").isEqualTo("venmoHandle");
@@ -265,7 +276,7 @@ class CoachProfileServiceTest {
     }
 
     private static BusinessDetails signupWith(LatePaymentSettings.Request request) {
-        return new BusinessDetails("Dana", "Whitfield", true, null, "(205) 555-0142", "America/Chicago", "USD", late(request));
+        return new BusinessDetails("Dana", "Whitfield", true, null, "(205) 555-0142", "America/Chicago", "USD", late(request), AcceptanceFixtures.TICKED);
     }
 
     @Test
@@ -501,7 +512,7 @@ class CoachProfileServiceTest {
     void anEmailThatCantBeSentIsSaidSoAndResendStillWorks() {
         CoachProfileService failing = new CoachProfileService(repo, CoachProfileService.randomCodes(),
                 new CoachProfileService.ConfirmationMail(email -> { throw new IllegalStateException("SES down"); },
-                        "https://app.bladebook.test", clock, () -> "token-x"));
+                        "https://app.bladebook.test", clock, () -> "token-x"), AcceptanceFixtures.VERSIONS);
         failing.completeSignup(ctx, LOGIN, sameEmail());
 
         assertThatThrownBy(() -> failing.addBusinessEmail(ctx, "club@dana.com", null))

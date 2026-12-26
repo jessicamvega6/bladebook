@@ -8,7 +8,8 @@ import type { CoachApi, PaymentType, PaymentTypeName, Profile } from '../api';
 import { LATE_NIGHTLY, LatePaymentFields, NEW_COACH, lateBody, lateErrors, type LateForm } from '../components/LatePaymentFields';
 import { allTypes, PaymentTypeRows } from '../components/PaymentTypeRows';
 import { WizardShell } from '../components/Shells';
-import { savedNames } from './SignIn';
+import { AgreeBox, NOT_AGREED } from '../../shared/legal/Legal';
+import { savedAcceptance, savedNames } from './SignIn';
 
 export function fieldErrors(err: unknown): Record<string, string> {
   return err instanceof ApiError && err.field ? { [err.field]: err.message } : {};
@@ -40,6 +41,9 @@ export function SignupBusiness({ api, loginEmail, addedSide, onDone }: {
   const [instructions, setInstructions] = useState('');
   const [types, setTypes] = useState<PaymentType[]>(allTypes());
   const [late, setLate] = useState<LateForm>(NEW_COACH);
+  // Agreed on step 1 in this tab; otherwise the same box is asked here.
+  const [accepted, setAccepted] = useState(() => savedAcceptance(loginEmail));
+  const [askToAgree, setAskToAgree] = useState(!accepted);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -47,14 +51,15 @@ export function SignupBusiness({ api, loginEmail, addedSide, onDone }: {
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const lateProblems = lateErrors(late);
-    if (Object.keys(lateProblems).length) { setErrors(lateProblems); return; }
+    const problems = accepted ? lateProblems : { ...lateProblems, acceptance: NOT_AGREED };
+    if (Object.keys(problems).length || !accepted) { setErrors(problems); return; }
     setBusy(true);
     setErrors({});
     setError('');
     try {
       onDone(await api.signup({
         firstName, lastName, useLoginEmail: useLogin, businessEmail: useLogin ? null : businessEmail,
-        phone, coachTimezone: timezone, currency, paymentInstructions: instructions, paymentTypes: types, latePayments: lateBody(late),
+        phone, coachTimezone: timezone, currency, paymentInstructions: instructions, paymentTypes: types, latePayments: lateBody(late), acceptance: accepted,
       }));
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -66,9 +71,10 @@ export function SignupBusiness({ api, loginEmail, addedSide, onDone }: {
           return;
         } catch { /* say the 409's own words below */ }
       }
-      const problems = fieldErrors(err);
-      setErrors(problems);
-      if (!Object.keys(problems).length) setError(err instanceof Error ? err.message : 'Something went wrong. Try again.');
+      const refused = fieldErrors(err);
+      setErrors(refused);
+      if (refused.acceptance) { setAccepted(null); setAskToAgree(true); }
+      if (!Object.keys(refused).length) setError(err instanceof Error ? err.message : 'Something went wrong. Try again.');
     } finally {
       setBusy(false);
     }
@@ -145,6 +151,7 @@ export function SignupBusiness({ api, loginEmail, addedSide, onDone }: {
             <LatePaymentFields signup value={late} onChange={setLate} errors={errors} coach={firstName} currency={currency} today={todayIn(timezone)} />
             <div className="hint">{LATE_NIGHTLY}</div></div>
           {Object.keys(lateErrors(late)).some((field) => errors[field]) && <Banner tone="danger">Check the late-payment settings.</Banner>}
+          {askToAgree && <AgreeBox side="coach" accepted={accepted} onChange={setAccepted} error={accepted ? undefined : errors.acceptance} />}
           <Button type="submit" block lg disabled={busy || !requiredFilled}>{useLogin ? 'Finish setup' : 'Save and continue'}</Button>
         </form>
       </Card>

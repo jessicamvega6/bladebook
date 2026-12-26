@@ -1,5 +1,6 @@
 package com.bladebook.api.coach.controller;
 
+import com.bladebook.core.data.PublishedLegalVersions;
 import com.bladebook.api.coach.LocalDynamo;
 import com.bladebook.api.coach.security.TestTokenStub;
 import com.bladebook.core.accesslog.AccessLog;
@@ -90,7 +91,7 @@ class StudentApiTest {
     @BeforeEach
     void setUp() throws Exception {
         token = stub.coachToken("coach-" + UUID.randomUUID() + "@example.com");
-        Res signup = call("POST", "/api/coach/signup", token, "{\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"useLoginEmail\":true,"
+        Res signup = call("POST", "/api/coach/signup", token, "{\"acceptance\":" + SignupAcceptance.json() + ",\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"useLoginEmail\":true,"
                 + "\"phone\":\"(205) 555-0142\",\"coachTimezone\":\"America/Chicago\",\"currency\":\"USD\",\"latePayments\":{\"feeOn\":false,\"blockOn\":false},\"paymentTypes\":[]}");
         assertThat(signup.status()).isEqualTo(201);
         code = signup.body().get("coachCode").asString();
@@ -101,10 +102,11 @@ class StudentApiTest {
         ClientContext ctx = new ClientContext(UUID.randomUUID().toString());
         FamilyRepository families = new FamilyRepository(clients, table);
         RegistrationService reg = new RegistrationService(new CodeRepository(clients, table), families,
-                new RegistrationRules(RegistrationNumbers.withoutSeasonCheck()), new FamilyService(families),
+                new RegistrationRules(RegistrationNumbers.withoutSeasonCheck()), PublishedLegalVersions.load(), new FamilyService(families),
                 () -> UUID.randomUUID().toString(), Clock.systemUTC());
         List<SkaterRequest> ks = java.util.Arrays.stream(skaters).map(k -> new SkaterRequest(k, "USFS", "1234567", List.of(code))).toList();
-        reg.register(ctx, "sarah@example.com", new RegistrationRequest("Sarah", "Park", "(205) 555-0196", "GUARDIAN", List.of(code), ks));
+        reg.register(ctx, "sarah@example.com", new RegistrationRequest("Sarah", "Park", "(205) 555-0196", "GUARDIAN", List.of(code), ks,
+                SignupAcceptance.family()));
         return ctx;
     }
 

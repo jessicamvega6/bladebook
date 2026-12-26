@@ -71,7 +71,7 @@ class StudentServiceTest {
         // A second family, Aaron Zed, whose name comes first, and a skater named before Sarah Park's two.
         t.registration.register(FamilyTestSupport.newFamily(), "aaron@example.com", new com.bladebook.core.domain.RegistrationRequest(
                 "Aaron", "Zed", "(205) 555-0111", "GUARDIAN", List.of("7K2Q-M9XT"),
-                List.of(FamilyTestSupport.skater("Zoe Zed", "7K2Q-M9XT"), FamilyTestSupport.skater("Abby Zed", "7K2Q-M9XT"))));
+                List.of(FamilyTestSupport.skater("Zoe Zed", "7K2Q-M9XT"), FamilyTestSupport.skater("Abby Zed", "7K2Q-M9XT")), com.bladebook.core.domain.AcceptanceFixtures.TICKED));
         t.students.approve(dana, ids());
 
         assertThat(t.students.list(dana).active()).extracting(StudentRecord::clientName, StudentRecord::studentName)

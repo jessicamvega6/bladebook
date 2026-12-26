@@ -1,5 +1,6 @@
 package com.bladebook.core.events;
 
+import com.bladebook.core.domain.AcceptanceFixtures;
 import com.bladebook.core.accesslog.AccessLog;
 import com.bladebook.core.accesslog.AccessLogCapture;
 import com.bladebook.core.accesslog.RequestIds;
@@ -50,7 +51,7 @@ class EventConsumersTest {
 
     private String coach() {
         AccessContext ctx = new AccessContext(UUID.randomUUID().toString());
-        new CoachRepository(fixture.clients, fixture.table).create(ctx, CoachProfile.builder().coachId(ctx.coachId()).firstName("Dana")
+        new CoachRepository(fixture.clients, fixture.table).create(ctx, AcceptanceFixtures.AGREED, CoachProfile.builder().coachId(ctx.coachId()).firstName("Dana")
                 .lastName("Whitfield").loginEmail("dana@gmail.com").businessEmail("dana@gmail.com").phone("(205) 555-0142")
                 .coachTimezone("America/Chicago").currency(CoachProfile.Currency.USD).coachCode(CoachCode.parse("7K2Q-M9XT")).build());
         return ctx.coachId();

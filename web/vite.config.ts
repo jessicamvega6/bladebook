@@ -41,6 +41,8 @@ function devSignInConfig(): Plugin {
 export default defineConfig({
   plugins: [react(), devSignInConfig()],
   server: {
+    // Outside web/: the published terms and policies, and the list of their versions the server also reads (shared/legal).
+    fs: { allow: ['.', '../docs/legal/published', '../backend/core/src/main/resources/bladebook'] },
     proxy: {
       '/api/coach': 'http://localhost:8080',
       '/api/client': 'http://localhost:8081',

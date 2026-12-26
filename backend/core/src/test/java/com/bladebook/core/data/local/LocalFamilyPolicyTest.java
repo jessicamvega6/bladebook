@@ -128,6 +128,19 @@ class LocalFamilyPolicyTest {
     }
 
     @Test
+    void aFamilyWritesItsOwnAcceptanceAndNeverACoachs() {
+        Map<String, AttributeValue> own = new java.util.HashMap<>(key("CLIENT#" + FAMILY, "ACCEPTANCE"));
+        own.put("termsVersion", AttributeValue.fromS("1.0"));
+        active.putItem(PutItemRequest.builder().tableName("t").item(own).build());
+
+        Map<String, AttributeValue> coachs = new java.util.HashMap<>(own);
+        coachs.put("PK", AttributeValue.fromS("COACH#" + COACH));
+        refused(() -> active.putItem(PutItemRequest.builder().tableName("t").item(coachs).build()));
+        refused(() -> active.updateItem(software.amazon.awssdk.services.dynamodb.model.UpdateItemRequest.builder().tableName("t")
+                .key(key("COACH#" + COACH, "ACCEPTANCE")).updateExpression("SET privacyVersion = :v").build()));
+    }
+
+    @Test
     void codesAreReadOneItemAtATimeAndOnlyTheirNamedFields() {
         assertThatCode(() -> lookup.getItem(get("CODE#7K2QM9XT", "coachFirstName, coachLastName"))).doesNotThrowAnyException();
         assertThatCode(() -> first.getItem(get("CODE#7K2QM9XT", "coachId, coachFirstName"))).doesNotThrowAnyException();

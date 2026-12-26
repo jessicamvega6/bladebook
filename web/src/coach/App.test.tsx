@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { groupsFromToken } from '../shared/auth';
 import { fakes, MFA_CODE } from '../test/fakeAuth';
+import { currentAcceptance } from '../shared/legal/versions';
 import { App } from './App';
 import type { Profile } from './api';
 
@@ -76,12 +77,17 @@ test('sign-up steps 1–2: the account at Cognito, the email code, then step 3 w
   await userEvent.clear(screen.getByLabelText('Password'));
   await userEvent.type(screen.getByLabelText('Password'), 'Skate!2026');
   await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Tick the box to agree');
+  expect(fakes.coach.calls).toEqual([]);
+  await userEvent.click(screen.getByRole('checkbox', { name: /I agree to the Terms/ }));
+  await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
   expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeInTheDocument();
   expect(screen.getByText('dana@gmail.com')).toBeInTheDocument();
   await userEvent.type(screen.getByLabelText('Code'), '123456');
   await userEvent.click(screen.getByRole('button', { name: 'Verify email' }));
 
   expect(await screen.findByRole('heading', { name: 'How families reach you' })).toBeInTheDocument();
+  expect(screen.queryByRole('checkbox', { name: /I agree/ })).not.toBeInTheDocument(); // agreed on step 1
   expect(fakes.coach.calls).toEqual(['signUp dana@gmail.com', 'confirmSignUp dana@gmail.com 123456']);
 });
 
@@ -216,6 +222,7 @@ test('Yes with two-step sign-in on: the code carries the note too', async () => 
   await userEvent.type(await screen.findByLabelText('Code'), MFA_CODE);
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
   expect(await screen.findByRole('heading', { name: 'How families reach you' })).toBeInTheDocument();
+  expect(screen.getByRole('checkbox', { name: /I agree/ })).not.toBeChecked(); // a family adding the coach side agrees here
   expect(fakes.coach.calls).toContain(`confirmSignInCode ${MFA_CODE} +addOtherSide`);
 });
 
@@ -248,6 +255,7 @@ test('a signed-in coach with no profile gets step 3, and a different email leads
   await userEvent.type(screen.getByLabelText('Phone'), '(205) 555-0142');
   await userEvent.click(screen.getByRole('button', { name: 'No late-payment fee' }));
   await userEvent.click(screen.getByRole('checkbox', { name: /cancel a blocked family/ }));
+  await userEvent.click(screen.getByRole('checkbox', { name: /I agree to the Terms/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
 
   expect(await screen.findByRole('heading', { name: 'Confirm your business email' })).toBeInTheDocument();
@@ -281,6 +289,7 @@ test('step 3 saved but its email wasn’t sent: on into Today, which says so and
   await userEvent.type(screen.getByLabelText('Phone'), '(205) 555-0142');
   await userEvent.click(screen.getByRole('button', { name: 'No late-payment fee' }));
   await userEvent.click(screen.getByRole('checkbox', { name: /cancel a blocked family/ }));
+  await userEvent.click(screen.getByRole('checkbox', { name: /I agree to the Terms/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
 
   expect(await screen.findByRole('heading', { name: /, Dana$/ })).toBeInTheDocument();
@@ -307,6 +316,7 @@ test('step 3 sent again after its answer was lost (“already set up”) carries
   await userEvent.type(screen.getByLabelText('Phone'), '(205) 555-0142');
   await userEvent.click(screen.getByRole('button', { name: 'No late-payment fee' }));
   await userEvent.click(screen.getByRole('checkbox', { name: /cancel a blocked family/ }));
+  await userEvent.click(screen.getByRole('checkbox', { name: /I agree to the Terms/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
   expect(await screen.findByRole('heading', { name: 'Confirm your business email' })).toBeInTheDocument();
   expect(screen.queryByText('Your account is already set up.')).not.toBeInTheDocument();
@@ -326,6 +336,7 @@ test('a field error from the API is shown on that field', async () => {
   await userEvent.type(screen.getByLabelText('Phone'), '(205) 555-0142');
   await userEvent.click(screen.getByRole('button', { name: 'No late-payment fee' }));
   await userEvent.click(screen.getByRole('checkbox', { name: /cancel a blocked family/ }));
+  await userEvent.click(screen.getByRole('checkbox', { name: /I agree to the Terms/ }));
   await userEvent.click(screen.getByRole('button', { name: 'Save and continue' }));
 
   expect(await screen.findByText('Enter an email address like name@example.com.')).toBeInTheDocument();
@@ -713,4 +724,18 @@ test('Log in links to BladeBook Support, whose form is sent signed out and ends 
   expect(await screen.findByRole('heading', { name: 'Thanks. We’ve got your request.' })).toBeInTheDocument();
   expect(window.location.hash).toBe('#/support/sent');
   expect((fetch.mock.calls[0] as unknown as [string])[0]).toBe('/api/coach/support-tickets');
+});
+
+test('the Terms and Privacy pages open signed out, each saying its version and date', async () => {
+  window.location.hash = '#/terms';
+  const { unmount } = render(<App />);
+  expect(await screen.findByRole('heading', { name: 'BladeBook Terms and Conditions' })).toBeInTheDocument();
+  expect(screen.getByText('Version:').parentElement).toHaveTextContent(`Version: ${currentAcceptance('coach').termsVersion}`);
+  expect(screen.getByText('Effective date:')).toBeInTheDocument();
+  unmount();
+
+  window.location.hash = '#/privacy';
+  render(<App />);
+  expect(await screen.findByRole('heading', { name: 'BladeBook Privacy Policy for Coaches' })).toBeInTheDocument();
+  expect(screen.getByRole('link', { name: 'Privacy Policy for families' })).toHaveAttribute('href', '/family/#/privacy');
 });

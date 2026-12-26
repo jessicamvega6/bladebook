@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { fakes } from '../../test/fakeAuth';
 import type { RegistrationBody } from '../api';
 import { json, WAITING } from '../testData';
+import { currentAcceptance } from '../../shared/legal/versions';
 import { Signup } from './Signup';
 
 const DANA = { firstName: 'Dana', lastName: 'Whitfield', initials: 'DW' };
@@ -46,6 +47,8 @@ async function verify(props: { onToken: ReturnType<typeof vi.fn> }, rerender: (t
   rerender(fakes.family.token!);
 }
 
+const agree = () => userEvent.click(screen.getByRole('checkbox', { name: /I agree to the Terms/ }));
+
 async function details(user = userEvent) {
   await user.type(screen.getByLabelText('Your first name'), 'Sarah');
   await user.type(screen.getByLabelText('Your last name'), 'Park');
@@ -53,6 +56,7 @@ async function details(user = userEvent) {
   await user.type(screen.getByLabelText('Email'), 'sarah@example.com');
   await user.type(screen.getByLabelText('Password'), 'Skate!2026');
   await user.type(screen.getByLabelText('Confirm password'), 'Skate!2026');
+  await agree();
 }
 
 test('the code is looked up once it has 8 letters and numbers, and names the coach', async () => {
@@ -123,6 +127,7 @@ test('a guardian signs up two children and lands on the waiting page', async () 
       { name: 'Ava Park', skatingOrg: 'USFS', registrationNumber: '1234567', coachCodes: ['7K2QM9XT'] },
       { name: 'Jack Park', skatingOrg: 'USA_HOCKEY', registrationNumber: '2027 kq48 15mx 3t', coachCodes: ['7K2QM9XT'] },
     ],
+    acceptance: currentAcceptance('family'),
   });
   expect(screen.getAllByText('Waiting for approval')).toHaveLength(2);
   expect(screen.queryByText(/email you/i)).not.toBeInTheDocument(); // A10: no approval email is promised
@@ -174,6 +179,7 @@ test('an adult skating themselves sends one skater under their own name', async 
   await userEvent.type(screen.getByLabelText('Email'), 'priya@example.com');
   await userEvent.type(screen.getByLabelText('Password'), 'Skate!2026');
   await userEvent.type(screen.getByLabelText('Confirm password'), 'Skate!2026');
+  await agree();
   await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
   await verify(props, rerender);
 
@@ -225,6 +231,7 @@ test('a USA Hockey number is flagged as it is typed and blocks adding the skater
   await userEvent.type(screen.getByLabelText('Your first name'), 'Sarah');
   await userEvent.type(screen.getByLabelText('Your last name'), 'Park');
   await userEvent.type(screen.getByLabelText('Mobile phone'), '(205) 555-0196');
+  await agree();
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
   await userEvent.type(screen.getByLabelText('Skater’s full name'), 'Jack Park');
@@ -244,6 +251,7 @@ test('with two coaches each skater picks which coaches, at least one', async () 
   await userEvent.type(screen.getByLabelText('Your first name'), 'Sarah');
   await userEvent.type(screen.getByLabelText('Your last name'), 'Park');
   await userEvent.type(screen.getByLabelText('Mobile phone'), '(205) 555-0196');
+  await agree();
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
   await userEvent.type(screen.getByLabelText('Skater’s full name'), 'Ava Park');
@@ -269,6 +277,7 @@ test('“Change who the lessons are for” goes back to step 2 with the guardian
   await userEvent.type(screen.getByLabelText('First name'), 'Priya');
   await userEvent.type(screen.getByLabelText('Last name'), 'Shah');
   await userEvent.type(screen.getByLabelText('Mobile phone'), '205-555-0144');
+  await agree();
   await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
 
   await userEvent.click(await screen.findByRole('button', { name: 'Change who the lessons are for' }));
@@ -312,4 +321,50 @@ test('the email code: a wrong one says so, Resend sends another, and Use a diffe
 
   await userEvent.click(screen.getByRole('button', { name: 'Use a different email' }));
   expect(screen.getByRole('heading', { name: 'About you' })).toBeInTheDocument();
+});
+
+test('the box: never ticked to begin with, its links open a new tab, and no account is made until it is ticked', async () => {
+  start();
+  await enterCode('7K2QM9XT');
+  await userEvent.click(await screen.findByRole('button', { name: 'Continue with Dana' }));
+  const box = screen.getByRole('checkbox', { name: 'I agree to the Terms and Conditions and the Privacy Policy' });
+  expect(box).not.toBeChecked();
+  for (const [name, href] of [['Terms and Conditions', '#/terms'], ['Privacy Policy', '#/privacy']]) {
+    const link = screen.getByRole('link', { name });
+    expect(link).toHaveAttribute('href', href);
+    expect(link).toHaveAttribute('target', '_blank');
+  }
+
+  await details();
+  await agree(); // details() ticked it; this clears it
+  await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Tick the box to agree to the Terms and Conditions and the Privacy Policy.');
+  expect(fakes.family.calls).toEqual([]);
+});
+
+test('signed in already, the same box is asked, its versions are sent, and a refusal comes back to it', async () => {
+  start('tok');
+  await enterCode('7K2QM9XT');
+  await userEvent.click(await screen.findByRole('button', { name: 'Continue with Dana' }));
+  await userEvent.click(screen.getByRole('button', { name: 'Me (18 or older)' }));
+  await userEvent.type(screen.getByLabelText('First name'), 'Priya');
+  await userEvent.type(screen.getByLabelText('Last name'), 'Shah');
+  await userEvent.type(screen.getByLabelText('Mobile phone'), '205-555-0144');
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Tick the box');
+
+  await agree();
+  await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+  await userEvent.click(screen.getByRole('checkbox', { name: /18 or older/ }));
+  await userEvent.type(screen.getByLabelText(/number/i), '1234567');
+  vi.stubGlobal('fetch', vi.fn((_url: string, init?: RequestInit) => {
+    sent = JSON.parse(init!.body as string);
+    return json(400, { error: 'INVALID', message: 'The Terms changed. Reload the page.', field: 'acceptance' });
+  }));
+  await userEvent.click(screen.getByRole('button', { name: /Send to Coach Dana/ }));
+
+  expect(await screen.findByRole('heading', { name: 'About you' })).toBeInTheDocument();
+  expect(sent?.acceptance).toEqual(currentAcceptance('family'));
+  expect(screen.getByText('The Terms changed. Reload the page.')).toBeInTheDocument();
+  expect(screen.getByRole('checkbox', { name: /I agree/ })).not.toBeChecked();
 });

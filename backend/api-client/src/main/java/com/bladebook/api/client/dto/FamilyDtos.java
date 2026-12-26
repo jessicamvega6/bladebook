@@ -1,5 +1,6 @@
 package com.bladebook.api.client.dto;
 
+import com.bladebook.core.domain.Acceptance;
 import com.bladebook.core.domain.CoachName;
 import com.bladebook.core.domain.CoachPublicProfile;
 import com.bladebook.core.domain.DomainException;
@@ -36,7 +37,7 @@ public final class FamilyDtos {
 
     /** The whole sign-up. The login email comes from the token, not from here. */
     public record RegistrationBody(String firstName, String lastName, String phone, String relationship,
-                                   List<String> coachCodes, List<SkaterBody> skaters) {
+                                   List<String> coachCodes, List<SkaterBody> skaters, AcceptanceBody acceptance) {
         public RegistrationRequest toRequest() {
             List<RegistrationRequest.SkaterRequest> ks = new ArrayList<>();
             for (SkaterBody skater : skaters == null ? List.<SkaterBody>of() : skaters) {
@@ -45,8 +46,14 @@ public final class FamilyDtos {
                             skater.registrationNumber(), skater.coachCodes()));
                 }
             }
-            return new RegistrationRequest(firstName, lastName, phone, relationship, coachCodes, ks);
+            return new RegistrationRequest(firstName, lastName, phone, relationship, coachCodes, ks,
+                    // Null when the box wasn't ticked; Acceptance.check refuses it.
+                    acceptance == null ? null : new Acceptance.Request(acceptance.termsVersion(), acceptance.privacyVersion()));
         }
+    }
+
+    /** The versions the website showed beside its ticked box; the server stamps the time. */
+    public record AcceptanceBody(String termsVersion, String privacyVersion) {
     }
 
     public record ContactBody(String firstName, String lastName, String phone) {

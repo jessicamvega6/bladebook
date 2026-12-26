@@ -17,6 +17,7 @@ import { Book } from './pages/Book';
 import { Bookings, SeriesChange } from './pages/Bookings';
 import { Home } from './pages/Home';
 import { FAMILY_CODE_HELP, FamilySupport, Forgot, Login } from './pages/Login';
+import { LegalPage, legalRoute } from '../shared/legal/Legal';
 import { isSupportRoute, SUPPORT_SENT } from '../shared/components/Support';
 import { Payments } from './pages/Payments';
 import { Profile } from './pages/Profile';
@@ -144,8 +145,12 @@ export function App() {
     return () => { live = false; };
   }, [api, approved, onHome, handleError, homeReload]);
 
+  const legal = legalRoute(route, 'family');
   let page;
-  if (token === undefined) {
+  if (legal) {
+    // The Terms and Privacy pages: open to anyone, whoever is signed in.
+    page = <AuthShell right={null}><LegalPage side="family" {...legal} /></AuthShell>;
+  } else if (token === undefined) {
     page = <div className="app"><main className="main"><Loading page /></main></div>;
   } else if (isSupportRoute(route) && !signingUp) {
     // BladeBook Support (Batch 28b): signed out, since the person asking can't log in; the same pages if they can.

@@ -22,7 +22,7 @@ class RegistrationRulesTest {
     }
 
     private static RegistrationRequest guardian(List<String> codes, List<SkaterRequest> skaters) {
-        return new RegistrationRequest("Sarah", "Park", "(205) 555-0196", "GUARDIAN", codes, skaters);
+        return new RegistrationRequest("Sarah", "Park", "(205) 555-0196", "GUARDIAN", codes, skaters, AcceptanceFixtures.TICKED);
     }
 
     @Test
@@ -41,7 +41,7 @@ class RegistrationRulesTest {
     @Test
     void anAdultSkatesThemselvesUnderTheirOwnName() {
         RegistrationRequest req = new RegistrationRequest(" Priya ", "Shah", "205-555-0144", "SELF", List.of(DANA),
-                List.of(new SkaterRequest("ignored", "USA_HOCKEY", "2027 kq48 15mx 3t", List.of(DANA))));
+                List.of(new SkaterRequest("ignored", "USA_HOCKEY", "2027 kq48 15mx 3t", List.of(DANA))), AcceptanceFixtures.TICKED);
 
         Registration registration = RULES.check(req);
 
@@ -56,7 +56,7 @@ class RegistrationRulesTest {
     @Test
     void anAdultSkatingThemselvesIsExactlyOneSkater() {
         RegistrationRequest req = new RegistrationRequest("Priya", "Shah", "205-555-0144", "SELF", List.of(DANA),
-                List.of(skater("Priya Shah", DANA), skater("Raj Shah", DANA)));
+                List.of(skater("Priya Shah", DANA), skater("Raj Shah", DANA)), AcceptanceFixtures.TICKED);
         assertThatThrownBy(() -> RULES.check(req)).isInstanceOf(DomainException.class);
     }
 
@@ -139,7 +139,7 @@ class RegistrationRulesTest {
 
     @Test
     void aMobileNumberIsRequired() {
-        RegistrationRequest req = new RegistrationRequest("Sarah", "Park", " ", "GUARDIAN", List.of(DANA), List.of(skater("Ava Park", DANA)));
+        RegistrationRequest req = new RegistrationRequest("Sarah", "Park", " ", "GUARDIAN", List.of(DANA), List.of(skater("Ava Park", DANA)), AcceptanceFixtures.TICKED);
         assertThatThrownBy(() -> RULES.check(req))
                 .isInstanceOfSatisfying(DomainException.class, error -> {
                     assertThat(error.field()).isEqualTo("phone");
@@ -149,7 +149,7 @@ class RegistrationRulesTest {
 
     @Test
     void whoTheLessonsAreForMustBeChosen() {
-        RegistrationRequest req = new RegistrationRequest("Sarah", "Park", "(205) 555-0196", null, List.of(DANA), List.of(skater("Ava Park", DANA)));
+        RegistrationRequest req = new RegistrationRequest("Sarah", "Park", "(205) 555-0196", null, List.of(DANA), List.of(skater("Ava Park", DANA)), AcceptanceFixtures.TICKED);
         assertThatThrownBy(() -> RULES.check(req))
                 .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.field()).isEqualTo("relationship"));
     }

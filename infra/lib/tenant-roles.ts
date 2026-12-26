@@ -167,6 +167,18 @@ export class TenantRoles extends Construct {
           resources: [table],
           conditions: { 'ForAnyValue:StringEquals': { 'dynamodb:Attributes': ['bookingBlockedAt'] } },
         }),
+        // What a coach agreed to at sign-up (`COACH#<sub> / ACCEPTANCE`) is written by the coach's side only. A family
+        // still writes its own, in its own partition.
+        new iam.PolicyStatement({
+          sid: 'NeverWriteCoachAcceptance',
+          effect: iam.Effect.DENY,
+          actions: ['dynamodb:PutItem', 'dynamodb:UpdateItem'],
+          resources: [table],
+          conditions: {
+            'ForAnyValue:StringLike': { 'dynamodb:LeadingKeys': ['COACH#*'] },
+            'ForAnyValue:StringEquals': { 'dynamodb:Attributes': ['termsVersion', 'privacyVersion'] },
+          },
+        }),
         codeRead('CoachCodeRead', 'CODE#', CODE_ATTRIBUTES),
         codeRead('SkaterCodeRead', 'SKATERCODE#', SKATER_CODE_ATTRIBUTES),
       ]);

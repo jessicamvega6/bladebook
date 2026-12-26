@@ -4,12 +4,15 @@ import com.bladebook.core.data.ClientContext;
 import com.bladebook.core.data.CodeRepository;
 import com.bladebook.core.data.FamilyRepository;
 import com.bladebook.core.data.LinkedCoach;
+import com.bladebook.core.domain.Acceptance;
 import com.bladebook.core.domain.ClientRelationship;
 import com.bladebook.core.domain.CoachCode;
 import com.bladebook.core.domain.CoachName;
 import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.FamilyAccount;
 import com.bladebook.core.domain.FamilyProfile;
+import com.bladebook.core.domain.LegalDocument;
+import com.bladebook.core.domain.LegalVersions;
 import com.bladebook.core.domain.NewSkater;
 import com.bladebook.core.domain.Registration;
 import com.bladebook.core.domain.RegistrationRequest;
@@ -40,15 +43,17 @@ public final class RegistrationService {
     private final CodeRepository codes;
     private final FamilyRepository families;
     private final RegistrationRules rules;
+    private final LegalVersions legalVersions;
     private final FamilyService view;
     private final Supplier<String> newStudentId;
     private final Clock clock;
 
     public RegistrationService(CodeRepository codes, FamilyRepository families, RegistrationRules rules,
-                               FamilyService view, Supplier<String> newStudentId, Clock clock) {
+                               LegalVersions legalVersions, FamilyService view, Supplier<String> newStudentId, Clock clock) {
         this.codes = codes;
         this.families = families;
         this.rules = rules;
+        this.legalVersions = legalVersions;
         this.view = view;
         this.newStudentId = newStudentId;
         this.clock = clock;
@@ -56,10 +61,12 @@ public final class RegistrationService {
 
     /**
      * @param loginEmail the account's email, from the token
-     * @throws DomainException INVALID for a bad field or an unknown code, CONFLICT if already signed up
+     * @throws DomainException INVALID for a bad field, an unknown code or terms not accepted, CONFLICT if already signed up
      */
     public FamilyView register(ClientContext ctx, String loginEmail, RegistrationRequest request) {
+        Instant now = clock.instant();
         Registration registration = rules.check(request);
+        Acceptance acceptance = Acceptance.check(request.acceptance(), LegalDocument.PRIVACY_FAMILY, legalVersions, now);
 
         Map<CoachCode, CodeRepository.Found> coaches = new HashMap<>();
         for (CoachCode code : registration.coachCodes()) {
@@ -68,7 +75,6 @@ public final class RegistrationService {
                             "That code doesn’t match a coach. Check it with your coach. Codes are 8 letters and numbers.")));
         }
 
-        Instant now = clock.instant();
         FamilyProfile profile = new FamilyProfile(ctx.clientId(), registration.firstName(), registration.lastName(), loginEmail,
                 registration.phone(), registration.relationship(), now);
         List<Skater> skaters = new ArrayList<>();
@@ -86,7 +92,7 @@ public final class RegistrationService {
                         registration.phone(), skater.skatingOrg(), skater.registrationNumber(), now));
             }
         }
-        families.register(ctx, profile, skaters, students, List.copyOf(named.values()));
+        families.register(ctx, acceptance, profile, skaters, students, List.copyOf(named.values()));
         return view.view(ctx);
     }
 

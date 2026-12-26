@@ -1,5 +1,6 @@
 package com.bladebook.core.data;
 
+import com.bladebook.core.domain.AcceptanceFixtures;
 import com.bladebook.core.domain.CoachName;
 import com.bladebook.core.domain.CoachPublicProfile;
 import com.bladebook.core.domain.DomainException;
@@ -71,7 +72,7 @@ class FamilyRepositoryTest {
         FamilyProfile profile = FamilyTestData.profile(family);
         Skater lily = FamilyTestData.skater("Lily Park");
 
-        assertThatThrownBy(() -> families.register(family, profile, List.of(lily),
+        assertThatThrownBy(() -> families.register(family, AcceptanceFixtures.AGREED, profile, List.of(lily),
                 List.of(FamilyTestData.pending(dana.coachId(), lily, profile)), List.of(FamilyTestData.found(dana.coachId()))))
                 .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.reason()).isEqualTo(DomainException.Reason.CONFLICT));
 
@@ -159,7 +160,7 @@ class FamilyRepositoryTest {
         f.clients.forSetup().putItem(software.amazon.awssdk.services.dynamodb.model.PutItemRequest.builder().tableName(f.table)
                 .item(FamilyItems.studentItem(FamilyTestData.pending(ben.coachId(), ava, profile))).build());
 
-        assertThatThrownBy(() -> families.register(family, profile, List.of(ava),
+        assertThatThrownBy(() -> families.register(family, AcceptanceFixtures.AGREED, profile, List.of(ava),
                 List.of(FamilyTestData.pending(dana.coachId(), ava, profile), FamilyTestData.pending(ben.coachId(), ava, profile)),
                 List.of(FamilyTestData.found(dana.coachId()), FamilyTestData.found(ben.coachId()))))
                 .isInstanceOfSatisfying(DomainException.class, error -> {
@@ -179,7 +180,7 @@ class FamilyRepositoryTest {
         ClientContext family = new ClientContext(UUID.randomUUID().toString());
         FamilyProfile profile = FamilyTestData.profile(family);
 
-        assertThatThrownBy(() -> families.register(family, profile, List.of(ava),
+        assertThatThrownBy(() -> families.register(family, AcceptanceFixtures.AGREED, profile, List.of(ava),
                 List.of(FamilyTestData.pending(ben.coachId(), ava, profile)), List.of(FamilyTestData.found(dana.coachId()))))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(families.account(family)).isEmpty();

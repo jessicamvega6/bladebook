@@ -209,6 +209,8 @@ is about email (SES), not SMS, so it stays open.
   without erasure on request (Phase 2; architecture §7) is acceptable. Each window, once set, is a
   configuration value applied through Time to Live (TTL), plus a one-off backfill.
   (architecture §7)
+- **To-do, before launch: Publish the attorney-reviewed terms and both privacy policies** in place of `0.1-draft`
+  (`docs/legal/published/README.md`). The draft has blanks in it and must not reach production.
 - **Open question: The retention windows still to set** (ADR-MASTER §20). Each needs the legal
   review, which can lengthen a window but never shorten it below the 16-month lesson-record
   window (ADR-MASTER §20, with its reasoning).

@@ -897,6 +897,13 @@ paths:
       - today-controller
 components:
   schemas:
+    AcceptanceDto:
+      type: object
+      properties:
+        privacyVersion:
+          type: string
+        termsVersion:
+          type: string
     AddressRequest:
       type: object
       properties:
@@ -1499,6 +1506,8 @@ components:
     SignupRequest:
       type: object
       properties:
+        acceptance:
+          $ref: "#/components/schemas/AcceptanceDto"
         businessEmail:
           type: string
         coachTimezone:

@@ -5,7 +5,7 @@
  *   1 Coach code: checked as it's typed, several coaches allowed (item h).
  *   2 Your details: who the lessons are for, names, mobile, and the account. Cognito creates the account from the
  *     browser and refuses an email that already has one. Already signed in (an account with no family
- *     yet), the email is shown, not asked for.
+ *     yet), the email is shown, not asked for. The box agreeing to the terms and the family policy is here for both.
  *   3 Verify email: the 6-digit code Cognito emails (design: signup-3-verify). Confirming it gives the account the
  *     Client group, and the website signs in.
  *   4 Skaters: the adult themselves, or a guardian's children (minors only, A7), each with an organization and
@@ -24,6 +24,8 @@ import { joinNames } from '../../shared/logic/names';
 import {
   liveNumberError, numberOk, orgName, SKATING_ORGS, type SkatingOrg,
 } from '../../shared/logic/registrationNumber';
+import { AgreeBox, NOT_AGREED } from '../../shared/legal/Legal';
+import type { Acceptance } from '../../shared/legal/versions';
 import { familyApi, lookupCoach, type Family } from '../api';
 import { AuthShell } from '../components/Shells';
 
@@ -100,6 +102,7 @@ export function Signup({ token, verifyEmail, addedSide, onToken, onDone, onSignI
   const [email, setEmail] = useState(verifyEmail ?? '');
   const [pw, setPw] = useState('');
   const [pw2, setPw2] = useState('');
+  const [accepted, setAccepted] = useState<Acceptance | null>(null);
   const [tried, setTried] = useState(false);
   const [selfOrg, setSelfOrg] = useState(0);
   const [selfNum, setSelfNum] = useState('');
@@ -211,6 +214,7 @@ export function Signup({ token, verifyEmail, addedSide, onToken, onDone, onSignI
       email: token || /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/.test(email.trim()) ? '' : 'Enter an email address like name@example.com.',
       pw: token || passwordOk(pw) ? '' : 'Use a password that meets every rule below.',
       pw2: token || pw2 === pw ? '' : 'The passwords don’t match.',
+      agree: accepted ? '' : NOT_AGREED,
     };
     const ok = Object.values(problems).every((problem) => !problem);
     const next = async () => {
@@ -271,6 +275,7 @@ export function Signup({ token, verifyEmail, addedSide, onToken, onDone, onSignI
             </>
           )}
           <div className="fieldset"><div className="label">Text reminders <Badge>Phase 2</Badge></div><div className="hint">Texts come in Phase 2. Until then every reminder and cancellation comes by email.</div></div>
+          <AgreeBox side="family" accepted={accepted} onChange={setAccepted} error={show(problems.agree)} />
           <div className="actions">
             <div><Button variant="ghost" icon="arrowL" onClick={() => setStep(0)}>Back</Button></div>
             <div className="actions__r"><Button lg disabled={busy} onClick={next}>{token ? 'Continue' : 'Create account'}</Button></div>
@@ -336,13 +341,15 @@ export function Signup({ token, verifyEmail, addedSide, onToken, onDone, onSignI
 
   // -------------------------------------------------------------- step 4
   if (step === 3) {
-    const send = async (body: Parameters<ReturnType<typeof familyApi>['register']>[0]) => {
+    const send = async (body: Omit<Parameters<ReturnType<typeof familyApi>['register']>[0], 'acceptance'>) => {
       if (!token) { onSignInAgain(); return; }
+      // After a verified email this step can be reached without step 2 in this page load.
+      if (!accepted) { setTried(true); setStep(1); return; }
       setBusy(true);
       setError('');
       const api = familyApi(() => familyAuth().tokens());
       try {
-        setDone(await api.register(body));
+        setDone(await api.register({ ...body, acceptance: accepted }));
         setStep(4);
       } catch (failure) {
         if (failure instanceof ApiError && failure.status === 401) onSignInAgain();
@@ -356,7 +363,11 @@ export function Signup({ token, verifyEmail, addedSide, onToken, onDone, onSignI
           } catch {
             setError(failure.message);
           }
-        } else setError(failure instanceof Error ? failure.message : 'Something went wrong. Try again.');
+        } else {
+          // A newer version came into force since the box was ticked: back to the box, with the server's reason.
+          if (failure instanceof ApiError && failure.field === 'acceptance') { setAccepted(null); setStep(1); }
+          setError(failure instanceof Error ? failure.message : 'Something went wrong. Try again.');
+        }
       } finally {
         setBusy(false);
       }

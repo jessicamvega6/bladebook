@@ -469,6 +469,13 @@ paths:
       - support-controller
 components:
   schemas:
+    AcceptanceBody:
+      type: object
+      properties:
+        privacyVersion:
+          type: string
+        termsVersion:
+          type: string
     AddCoachBody:
       type: object
       properties:
@@ -1071,6 +1078,8 @@ components:
     RegistrationBody:
       type: object
       properties:
+        acceptance:
+          $ref: "#/components/schemas/AcceptanceBody"
         coachCodes:
           type: array
           items:
