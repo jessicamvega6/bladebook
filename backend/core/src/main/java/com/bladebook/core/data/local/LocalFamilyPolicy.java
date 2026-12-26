@@ -78,7 +78,10 @@ public final class LocalFamilyPolicy implements DynamoDbClient {
         }
     }
 
-    /** The {@code ACCEPTANCE} item's versions, which {@code NeverWriteCoachAcceptance} keeps out of a coach's partition. */
+    /**
+     * The fields that mark a record of agreeing to the terms. A family may not write them in a coach's partition; in AWS,
+     * the {@code NeverWriteCoachAcceptance} rule refuses it (infra/lib/tenant-roles.ts).
+     */
     private static final Set<String> ACCEPTANCE_VERSIONS = Set.of("termsVersion", "privacyVersion");
 
     private static final Pattern EQUALS = Pattern.compile("(#?[A-Za-z0-9_]+)\\s*=\\s*(:[A-Za-z0-9_]+)");
