@@ -105,9 +105,11 @@ export async function acceptReview(page: Page, button: string, password: string,
 
 /** From the family's Book a lesson month to one day, moving on a month when the day is in the next one. */
 export async function openBookingDay(page: Page, day: LessonDay): Promise<void> {
-  // A reload: the page loaded before the coach approved still has the family as waiting.
-  await page.reload();
-  await mainNav(page).getByRole('link', { name: 'Book a lesson' }).click();
+  // A reload: the page loaded before the coach approved still has the family as waiting. More than one, because the
+  // approval reaches the family's own records through an event, a few seconds later or longer after a deploy.
+  const bookALesson = mainNav(page).getByRole('link', { name: 'Book a lesson' });
+  await reloadUntil(page, () => expect(bookALesson).toBeVisible({ timeout: SETTLE_MS }));
+  await bookALesson.click();
   await expect(page.getByRole('heading', { name: 'Book a lesson' })).toBeVisible();
   const cell = page.getByRole('button', { name: new RegExp(`^${day.long}, \\d+ open times?`) });
   const nextMonth = page.getByRole('button', { name: 'Next month' });
@@ -131,12 +133,30 @@ export async function bookOneLesson(page: Page, time: string, skaterFirstName: s
   await expect(page.getByRole('heading', { name: `1 lesson booked for ${skaterFirstName}` })).toBeVisible({ timeout: 60_000 });
 }
 
-/** My bookings' Upcoming card. */
-export async function upcomingLessons(page: Page): Promise<Locator> {
-  await page.reload();
-  await mainNav(page).getByRole('link', { name: 'My bookings' }).click();
-  await expect(page.getByRole('heading', { name: 'My bookings' })).toBeVisible();
+/**
+ * My bookings' Upcoming row for one lesson, once it is there (`booked`) or gone. Reloaded until it is: the page reads the
+ * family's lessons from an index that trails the booking or the cancellation by a moment.
+ */
+export async function upcomingLesson(page: Page, when: string, booked: boolean): Promise<Locator> {
   const upcoming = page.locator('section.card').filter({ has: page.getByRole('heading', { name: 'Upcoming', exact: true }) });
-  await expect(upcoming).toBeVisible();
-  return upcoming;
+  const row = upcoming.locator('.row').filter({ hasText: when });
+  await reloadUntil(page, async () => {
+    await mainNav(page).getByRole('link', { name: 'My bookings' }).click({ timeout: SETTLE_MS });
+    await expect(upcoming).toBeVisible({ timeout: SETTLE_MS });
+    await expect(row).toHaveCount(booked ? 1 : 0, { timeout: SETTLE_MS });
+  });
+  return row;
+}
+
+/** How long one load of a page gets to show what's looked for, before the next reload. */
+const SETTLE_MS = 5_000;
+/** How long a change made on one website gets to show on the other. */
+const ARRIVES_MS = 90_000;
+
+/** Reloads the page, then looks; again, a little later each time, until `shows` passes. */
+async function reloadUntil(page: Page, shows: () => Promise<void>): Promise<void> {
+  await expect(async () => {
+    await page.reload();
+    await shows();
+  }).toPass({ timeout: ARRIVES_MS, intervals: [1_000, 2_000, 5_000] });
 }
