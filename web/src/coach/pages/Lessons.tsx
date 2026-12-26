@@ -7,8 +7,10 @@
  */
 import { useEffect, useState } from 'react';
 import { Avatar, Badge, Banner, Button, Card, Help, Icon, Seg } from '../../shared/components/harbor';
+import { Loading } from '../../shared/components/Loading';
 import { plural } from '../../shared/logic/booking';
 import { DAYS, MONTHS, dayOfWeek, formatTime, shortDate } from '../../shared/logic/schedule';
+import { RangePresets, sameRange, thisMonthRange, thisWeekRange, todayRange } from '../components/RangePresets';
 import type { CancelledDto, CancelledPageDto, LessonsApi, PastLessonDto } from '../api';
 
 const dDow = (date: string) => `${DAYS[dayOfWeek(date)]}, ${shortDate(date)}`;
@@ -80,9 +82,14 @@ function Empty({ icon, title, body }: { icon: string; title: string; body: strin
   return <div className="mp-empty"><span className="mp-empty__icon"><Icon name={icon} size={22} /></span><b>{title}</b><span className="muted">{body}</span></div>;
 }
 
-export function Lessons({ api, onError }: { api: LessonsApi; onError: (error: unknown) => void }) {
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+export function Lessons({ api, today, onError }: {
+  api: LessonsApi;
+  /** Today's date in the coach's time zone. */
+  today: string; onError: (error: unknown) => void;
+}) {
+  // The page opens on this week, so there is something to check before any date is picked.
+  const [from, setFrom] = useState(() => thisWeekRange(today).from);
+  const [to, setTo] = useState(() => thisWeekRange(today).to);
   const [list, setList] = useState<PastLessonDto[] | null>(null);
   const [tab, setTab] = useState(0);
   const [page, setPage] = useState(0);
@@ -122,7 +129,9 @@ export function Lessons({ api, onError }: { api: LessonsApi; onError: (error: un
   };
 
   let body;
-  if (!ready || !list) {
+  if (ready && !list) {
+    body = <Loading />;
+  } else if (!ready || !list) {
     body = <Card><Empty icon="calendar" title="Pick a date range" body="Choose a start and end date to see the lessons in it." /></Card>;
   } else if (tab === 1) {
     body = cancelled ? <CancelledTab page={cancelled} from={from} to={to} onPage={setPage} /> : null;
@@ -161,6 +170,11 @@ export function Lessons({ api, onError }: { api: LessonsApi; onError: (error: un
       <div className="phead"><div className="phead__text"><h1 className="h1">Lessons</h1>
         <p className="lede">Check who came. Fix anything recorded wrong at the rink here; the rinkside page can’t change a recorded lesson.</p></div></div>
       <div className="filters mp-filters">
+        <RangePresets presets={[
+          { label: 'Today', range: todayRange(today), on: sameRange(todayRange(today), from, to) },
+          { label: 'This week', range: thisWeekRange(today), on: sameRange(thisWeekRange(today), from, to) },
+          { label: 'This month', range: thisMonthRange(today), on: sameRange(thisMonthRange(today), from, to) },
+        ]} onPick={(preset) => { setFrom(preset.range.from); setTo(preset.range.to); }} />
         <div className="field"><label className="label" htmlFor="les-from">From</label>
           <input id="les-from" type="date" className="ctl" value={from} onChange={(event) => setFrom(event.target.value)} /></div>
         <div className={`field${rangeError ? ' field--error' : ''}`}><label className="label" htmlFor="les-to">To</label>

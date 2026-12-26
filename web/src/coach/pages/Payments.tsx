@@ -15,11 +15,13 @@
 import { useEffect, useId, useState } from 'react';
 import { ApiError } from '../../shared/api/client';
 import { Avatar, Badge, Banner, Button, Card, Dialog, Field, Icon, Seg } from '../../shared/components/harbor';
+import { Loading } from '../../shared/components/Loading';
 import { plural } from '../../shared/logic/booking';
 import { exactMoney, feeSplit } from '../../shared/logic/latePayments';
 import { VIA, reportText } from '../../shared/logic/payments';
 import { DAYS, MONTHS, dayOfWeek, formatMoney, formatTime, shortDate } from '../../shared/logic/schedule';
 import { CancelLessonsDialog, PausedFamilies, cancelledMessage, keptMessage, pauseNote } from '../components/PausedFamilies';
+import { RangePresets, allUnpaidRange, sameRange, thisMonthRange, thisWeekRange, todayRange } from '../components/RangePresets';
 import { lateFeeIn, type PaidVia, type PausedFamilyDto, type PaymentRowDto, type PaymentsApi, type PaymentsDto } from '../api';
 import { cancelledAtText, noticeText } from './Lessons';
 
@@ -68,13 +70,16 @@ function Stat({ label, value, sub, icon }: { label: string; value: string; sub: 
 type Modal = { kind: 'paid'; r: PaymentRowDto; edit: boolean; via: PaidVia | null; other: string } | { kind: 'waive'; r: PaymentRowDto }
   | { kind: 'undo'; r: PaymentRowDto } | { kind: 'waiveFee'; r: PaymentRowDto };
 
-export function Payments({ api, feeDays, onError }: {
+export function Payments({ api, today, feeDays, onError }: {
   api: PaymentsApi;
+  /** Today's date in the coach's time zone. */
+  today: string;
   /** The coach's days before a late-payment fee; null while it's off. */
   feeDays?: number | null; onError: (error: unknown) => void;
 }) {
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  // The page opens on every lesson still unpaid, so there is something to act on before any date is picked.
+  const [from, setFrom] = useState(() => allUnpaidRange(today).from);
+  const [to, setTo] = useState(() => allUnpaidRange(today).to);
   const [all, setAll] = useState(false);
   const [data, setData] = useState<PaymentsDto | null>(null);
   const [flash, setFlash] = useState('');
@@ -95,7 +100,7 @@ export function Payments({ api, feeDays, onError }: {
     return () => { live = false; };
   }, [api, from, to, ready, reload, onError]);
 
-  // Without a range too: the email's button opens the page with none picked.
+  // Whatever the range: the email's button opens the page to answer these.
   useEffect(() => {
     let live = true;
     api.pausedFamilies().then((families) => live && setPaused(families)).catch((error: unknown) => live && onError(error));
@@ -148,8 +153,20 @@ export function Payments({ api, feeDays, onError }: {
       </div>
     </div>
   );
+  // All unpaid is its range with Show on Unpaid; the other three leave Show as it is.
+  const presets = [
+    { label: 'Today', range: todayRange(today), on: sameRange(todayRange(today), from, to) },
+    { label: 'This week', range: thisWeekRange(today), on: sameRange(thisWeekRange(today), from, to) },
+    { label: 'This month', range: thisMonthRange(today), on: sameRange(thisMonthRange(today), from, to) },
+    { label: 'All unpaid', range: allUnpaidRange(today), on: sameRange(allUnpaidRange(today), from, to) && !all },
+  ];
   const bar = (
     <div className="filters mp-filters">
+      <RangePresets presets={presets} onPick={(preset) => {
+        setFrom(preset.range.from);
+        setTo(preset.range.to);
+        if (preset.label === 'All unpaid') setAll(false);
+      }} />
       <div className="field"><label className="label" htmlFor="pay-from">From</label>
         <input id="pay-from" type="date" className="ctl" value={from} onChange={(event) => setFrom(event.target.value)} /></div>
       <div className={`field${rangeError ? ' field--error' : ''}`}><label className="label" htmlFor="pay-to">To</label>
@@ -172,6 +189,7 @@ export function Payments({ api, feeDays, onError }: {
           (done.lessonsCancelled ? cancelledMessage(cancelling) : 'There were no upcoming lessons left to cancel.')))} />}
     </>
   );
+  if (ready && !data) return <>{top}<Loading /></>;
   if (!ready || !data) {
     return <>{top}<Card><Empty icon="card" title="Pick a date range" body="Choose a start and end date to see payments for the lessons in it." /></Card></>;
   }
