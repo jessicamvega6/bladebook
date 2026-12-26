@@ -31,8 +31,9 @@ function byFamily(pending: StudentDto[]): StudentDto[][] {
   return [...by.values()];
 }
 
-function Stat({ label, value, sub, icon }: { label: string; value: string; sub: string; icon: string }) {
-  return <div className="stat"><span className="stat__icon"><Icon name={icon} size={18} /></span><div className="stat__label">{label}</div><div className="stat__value">{value}</div><div className="stat__sub">{sub}</div></div>;
+/** One figure of the coach's day. The whole tile is a link to the page that figure comes from. */
+function Stat({ label, value, sub, icon, href }: { label: string; value: string; sub: string; icon: string; href: string }) {
+  return <a className="stat stat--link" href={href}><span className="stat__icon"><Icon name={icon} size={18} /></span><div className="stat__label">{label}</div><div className="stat__value">{value}</div><div className="stat__sub">{sub}</div></a>;
 }
 
 function AttendBadge({ s }: { s: TodaySkaterDto }) {
@@ -120,10 +121,10 @@ export function Today({ profile, api, onUseLogin, onResend, onError, note, busy,
       </Card>
       {failed && <Banner tone="danger" title="Couldn’t load today’s lessons">{failed}</Banner>}
       <div className="stats">
-        <Stat label="This week" value={data ? plural(data.week.count, 'lesson') : '…'} sub={data ? `${money(data.week.amounts)} booked` : ''} icon="calendar" />
-        <Stat label="Unpaid" value={data ? money(data.unpaid.amounts) : '…'} sub={data ? plural(data.unpaid.count, 'past lesson') : ''} icon="card" />
+        <Stat label="This week" value={data ? plural(data.week.count, 'lesson') : '…'} sub={data ? `${money(data.week.amounts)} booked` : ''} icon="calendar" href="#/calendar" />
+        <Stat label="Unpaid" value={data ? money(data.unpaid.amounts) : '…'} sub={data ? plural(data.unpaid.count, 'past lesson') : ''} icon="card" href="#/payments" />
         <Stat label="Waiting for approval" value={pending ? plural(pending.length, 'skater') : '…'}
-          sub={pending ? (families.length ? families.map((skaters) => skaters[0]!.clientName).join(', ') : 'Nobody waiting') : ''} icon="users" />
+          sub={pending ? (families.length ? families.map((skaters) => skaters[0]!.clientName).join(', ') : 'Nobody waiting') : ''} icon="users" href="#/students/pending" />
       </div>
       <CodeCard profile={profile} />
       <div className="split split--today">
