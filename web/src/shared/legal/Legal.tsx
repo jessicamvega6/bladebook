@@ -9,7 +9,7 @@ import { Banner, Card, Check, Icon } from '../components/harbor';
 import { Loading } from '../components/Loading';
 import { otherSite } from '../sites';
 import { Markdown } from './markdown';
-import { currentAcceptance, inForce, LEGAL_VERSIONS, legalToday, privacyFor, type Acceptance, type LegalDocument, type LegalSide } from './versions';
+import { currentAcceptance, inForce, LEGAL_VERSIONS, legalToday, longDate, privacyFor, upcoming, type Acceptance, type LegalDocument, type LegalSide, type LegalVersions } from './versions';
 import './legal.css';
 
 export const TERMS = '#/terms';
@@ -26,8 +26,11 @@ const TEXTS = import.meta.glob<string>('../../../../docs/legal/published/*/*.md'
 const textOf = (document: LegalDocument, version: string) =>
   TEXTS[`../../../../docs/legal/published/${document}/${version}.md`]?.() ?? Promise.reject(new Error('No such version'));
 
-export function LegalPage({ side, document, version }: { side: LegalSide; document: LegalDocument; version?: string }) {
-  const versions = LEGAL_VERSIONS[document];
+export function LegalPage({ side, document, version, published = LEGAL_VERSIONS }: {
+  side: LegalSide; document: LegalDocument; version?: string; published?: LegalVersions;
+}) {
+  const versions = published[document];
+  const next = upcoming(versions, legalToday());
   const current = inForce(versions, legalToday());
   const shown = version ? versions.find((candidate) => candidate.version === version) : current;
   const [text, setText] = useState<string | null>(null);
@@ -49,6 +52,15 @@ export function LegalPage({ side, document, version }: { side: LegalSide; docume
       {!shown && <Banner tone="warning" title="There’s no such version"><a className="link" href={home}>Read the current version</a>.</Banner>}
       {shown && shown !== current && shown.effectiveDate < current.effectiveDate && (
         <Banner tone="info" title="This is an earlier version"><a className="link" href={home}>Read the current version</a>.</Banner>
+      )}
+      {shown && shown.effectiveDate > current.effectiveDate && (
+        <Banner tone="info" title={`This version takes effect on ${longDate(shown.effectiveDate)}`}>Until then, <a className="link" href={home}>the current version</a> applies.</Banner>
+      )}
+      {next && shown === current && (
+        <Banner tone="info" title={`A new version takes effect on ${longDate(next.effectiveDate)}`}>
+          {next.notice && <ul className="legal-changes">{next.notice.changes.map((change) => <li key={change}>{change}</li>)}</ul>}
+          <a className="link" href={`${home}/${next.version}`}>Read the new version</a>
+        </Banner>
       )}
       {failed && <Banner tone="danger" title="Couldn’t load this page">Check your connection and reload the page.</Banner>}
       {shown && !failed && (text === null ? <Loading /> : <Markdown text={text} />)}

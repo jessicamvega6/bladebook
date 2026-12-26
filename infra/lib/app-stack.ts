@@ -21,6 +21,7 @@ import { Api } from './api.ts';
 import { Consumers } from './consumers.ts';
 import { Jobs } from './jobs.ts';
 import { Email } from './email.ts';
+import { LEGAL_NOTICE_EMAILS, LegalNotice } from './legal-notice.ts';
 import { SUPPORT_ACCOUNT_EMAILS, SupportAdmin } from './support-admin.ts';
 import { BladebookTable, SupportTable } from './table.ts';
 import { TenantRoles } from './tenant-roles.ts';
@@ -259,7 +260,7 @@ export class AppStack extends Stack {
         supportTable: this.supportTable.table,
         userPool: props.userPool,
         archive: this.data.archive,
-        ...(this.email ? { templateArns: this.email.templateArns(SUPPORT_ACCOUNT_EMAILS) } : {}),
+        ...(this.email ? { templateArns: this.email.templateArns([...SUPPORT_ACCOUNT_EMAILS, ...LEGAL_NOTICE_EMAILS]) } : {}),
         ...(props.supportAdminPermissionSet ? { permissionSet: props.supportAdminPermissionSet } : {}),
       });
       if (this.supportAdmin.role) new CfnOutput(this, 'SupportAdminRoleArn', { value: this.supportAdmin.role.roleArn });
@@ -267,6 +268,16 @@ export class AppStack extends Stack {
       if (this.supportAdmin.role && this.email) {
         this.email.sendOnly(this.supportAdmin.role, SUPPORT_ACCOUNT_EMAILS, this.email.supportFrom);
         new CfnOutput(this, 'SupportEmailFrom', { value: this.email.supportFrom });
+      }
+      // The notice of a change to the terms or a privacy policy. From support@, so a reply asking to close the account
+      // reaches the support mailbox. After the change log, like support-admin.
+      if (this.supportAdmin.ownerSignIn && this.email) {
+        const legalNotice = new LegalNotice(this, 'LegalNotice', {
+          prefix, table: this.table.table, userPool: props.userPool, trustedBy: this.supportAdmin.ownerSignIn,
+        });
+        legalNotice.role.node.addDependency(this.supportAdmin.trail);
+        this.email.sendOnly(legalNotice.role, LEGAL_NOTICE_EMAILS, this.email.supportFrom);
+        new CfnOutput(this, 'LegalNoticeRoleArn', { value: legalNotice.role.roleArn });
       }
       if (props.supportMailbox) new CfnOutput(this, 'SupportMailbox', { value: props.supportMailbox });
       new CfnOutput(this, 'ArchiveBucketName', { value: this.data.archive.bucketName });

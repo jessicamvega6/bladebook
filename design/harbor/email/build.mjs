@@ -131,6 +131,7 @@ const HEADERS = {
   cognito: { mark: 'BB', name: 'BladeBook', sub: 'Your account' },
   support: { mark: 'BB', name: 'BladeBook', sub: 'Support' },
   'support-account': { mark: 'BB', name: 'BladeBook', sub: 'Support' },
+  account: { mark: 'BB', name: 'BladeBook', sub: 'Your account' },
 };
 const FOOTERS = {
   family: ['Questions? Reply to this email and it goes straight to Coach {{coachFirst}}.', 'BladeBook sends lesson emails for Coach {{coachName}}. You get them because you have a BladeBook account with Coach {{coachFirst}}.'],
@@ -138,12 +139,13 @@ const FOOTERS = {
   cognito: ['This is an automatic email from BladeBook. Replies to it aren’t read.'],
   support: ['This is an automatic email from the BladeBook Support form. Replies to it aren’t read.'],
   'support-account': ['Reply to this email and it goes to BladeBook Support.', 'You get it because someone sent the BladeBook Support form with this email address.'],
+  account: ['Reply to this email and it goes to BladeBook Support.', 'You get it because you have a BladeBook account. It’s about your agreement with BladeBook, so it can’t be switched off.'],
 };
 /* The emails their reader can switch off end with where the switch is (FeatureDecriptions/C_Coach Profile.md and
    ClientProfileView, "Emails you get"). The link opens the profile; it changes nothing on its own. */
 const SWITCH_FOOTER = 'Don’t want this email? <a href="{{emailSettingsUrl}}" style="color:inherit;text-decoration:underline">Turn it off in your profile</a>.';
 const footersOf = t => [...FOOTERS[audienceOf(t)], ...(t.hasSwitch ? [SWITCH_FOOTER] : [])];
-const audienceOf = t => ['coach', 'cognito', 'support', 'support-account'].includes(t.group) ? t.group : 'family';
+const audienceOf = t => ['coach', 'cognito', 'support', 'support-account', 'account'].includes(t.group) ? t.group : 'family';
 
 function layoutHtml(t) {
   const a = audienceOf(t), h = HEADERS[a];

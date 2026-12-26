@@ -51,6 +51,14 @@ test('the figures: this week’s lessons and amount booked, unpaid past lessons,
   expect(screen.getByText('Waiting for approval').closest('.stat')).toHaveTextContent('Waiting for approval3 skatersSarah Park, Olivia Grant');
 });
 
+test('each figure is a link to the page it comes from', async () => {
+  show(DAY, [waitingSkater('a', 'Ava Park')]);
+
+  expect((await screen.findByText('This week')).closest('a')).toHaveAttribute('href', '#/calendar');
+  expect(screen.getByText('Unpaid').closest('a')).toHaveAttribute('href', '#/payments');
+  expect(screen.getByText('Waiting for approval').closest('a')).toHaveAttribute('href', '#/students/pending');
+});
+
 test('today’s lessons: who, length and share, attendance per skater, the next one marked, the held time not bookable', async () => {
   show(DAY);
 

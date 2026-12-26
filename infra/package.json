@@ -12,7 +12,8 @@
     "accounts-page": "node seed/accounts-page.mjs --upload",
     "zap-sign-in": "node scripts/zap-sign-in.ts",
     "zap-scan": "node scripts/zap-scan.ts",
-    "e2e-clean": "node scripts/e2e-clean.ts"
+    "e2e-clean": "node scripts/e2e-clean.ts",
+    "legal-notice": "node scripts/legal-notice.ts"
   },
   "engines": {
     "node": "^24.15.0"
