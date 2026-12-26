@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, test, vi } from 'vitest';
 import { ApiError } from '../../shared/api/client';
 import type { CoachApi } from '../api';
+import { currentAcceptance } from '../../shared/legal/versions';
 import { SignupBusiness } from './SignupBusiness';
 
 const PHONE_MESSAGE = 'Enter a phone number with its area code, like (205) 555-0142.';
@@ -12,6 +13,8 @@ function renderStep(signup = vi.fn(() => new Promise(() => {})), onDone = vi.fn(
   render(<SignupBusiness api={{ signup } as unknown as CoachApi} loginEmail="dana@gmail.com" onDone={onDone} />);
   return { signup, onDone };
 }
+
+const agree = () => userEvent.click(screen.getByRole('checkbox', { name: /I agree to the Terms/ }));
 
 async function fillRequired(phone = '(205) 555-0142') {
   await userEvent.type(screen.getByLabelText('First name'), 'Dana');
@@ -30,6 +33,7 @@ test('the phone is required at sign-up: not marked optional, and the server’s 
   await fillRequired('123');
   await userEvent.click(screen.getByRole('button', { name: 'No late-payment fee' }));
   await userEvent.click(screen.getByRole('switch', { name: 'Pause booking until balance is paid' }));
+  await agree();
   await userEvent.click(screen.getByRole('button', SAVE));
 
   expect(await screen.findByText(PHONE_MESSAGE)).toBeInTheDocument();
@@ -99,7 +103,37 @@ test('late payments: nothing is picked for the fee, the pause starts on at 1 day
   expect(screen.getByLabelText('Days after a lesson ends')).toHaveValue('1'); // one field for both, at the pause's days
   await userEvent.type(screen.getByLabelText('Fee amount (USD)'), '10');
   expect(screen.getByText('“Lessons unpaid 1 day after they end have a $10 late-payment fee, and booking with Dana pauses until they’re paid.”')).toBeInTheDocument();
+  await agree();
   await userEvent.click(screen.getByRole('button', SAVE));
   expect(signup).toHaveBeenCalledWith(expect.objectContaining({
     latePayments: { feeOn: true, feeMinor: 1000, feeDays: 1, blockOn: true, blockDays: 1, blockAcknowledged: true } }));
+});
+
+test('the box shows here only when step 1 wasn’t agreed to in this tab for this login email', async () => {
+  const ready = async () => {
+    await fillRequired();
+    await userEvent.click(screen.getByRole('button', { name: 'No late-payment fee' }));
+    await userEvent.click(screen.getByRole('switch', { name: 'Pause booking until balance is paid' }));
+    await userEvent.click(screen.getByRole('button', SAVE));
+  };
+  const agreed = currentAcceptance('coach');
+  sessionStorage.setItem('bb.coach.signupAccepted', JSON.stringify({ email: 'Dana@gmail.com', ...agreed }));
+  const first = render(<SignupBusiness api={{ signup: vi.fn(() => new Promise(() => {})) } as unknown as CoachApi} loginEmail="dana@gmail.com" onDone={vi.fn()} />);
+  expect(screen.queryByRole('checkbox', { name: /I agree/ })).not.toBeInTheDocument();
+  first.unmount();
+
+  // Someone else's, and a version no longer in force: asked again, and refused until ticked.
+  for (const saved of [{ email: 'sam@gmail.com', ...agreed }, { email: 'dana@gmail.com', ...agreed, termsVersion: '0.0' }]) {
+    sessionStorage.setItem('bb.coach.signupAccepted', JSON.stringify(saved));
+    const signup = vi.fn(() => new Promise(() => {}));
+    const { unmount } = render(<SignupBusiness api={{ signup } as unknown as CoachApi} loginEmail="dana@gmail.com" onDone={vi.fn()} />);
+    await ready();
+    expect(signup).not.toHaveBeenCalled();
+    expect(screen.getByText('Tick the box to agree to the Terms and Conditions and the Privacy Policy.')).toBeInTheDocument();
+    await agree();
+    await userEvent.click(screen.getByRole('button', SAVE));
+    expect(signup).toHaveBeenCalledWith(expect.objectContaining({ acceptance: agreed }));
+    unmount();
+  }
+  sessionStorage.clear();
 });

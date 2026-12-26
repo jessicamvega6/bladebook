@@ -1,5 +1,6 @@
 package com.bladebook.core.service;
 
+import com.bladebook.core.domain.AcceptanceFixtures;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.ClientContext;
 import com.bladebook.core.domain.ClientRelationship;
@@ -50,7 +51,7 @@ class RegistrationServiceTest {
     @Test
     void anAdultSkatesThemselves() {
         RegistrationRequest me = new RegistrationRequest("Priya", "Shah", "205-555-0144", "SELF", List.of("7K2Q-M9XT"),
-                List.of(new SkaterRequest(null, "USA_HOCKEY", "2027KQ4815MX3T", List.of("7K2Q-M9XT"))));
+                List.of(new SkaterRequest(null, "USA_HOCKEY", "2027KQ4815MX3T", List.of("7K2Q-M9XT"))), AcceptanceFixtures.TICKED);
 
         FamilyView view = t.registration.register(FamilyTestSupport.newFamily(), "priya@example.com", me);
 
@@ -92,6 +93,29 @@ class RegistrationServiceTest {
         t.registration.register(FamilyTestSupport.newFamily(), "sarah@example.com",
                 FamilyTestSupport.guardian(List.of("7K2Q-M9XT"), FamilyTestSupport.skater("Ava Park", "7K2Q-M9XT")));
         assertThat(t.studentRepo.list(dana).get(0).signedUpAt()).isEqualTo(FamilyTestSupport.NOW);
+    }
+
+    @Test
+    void whatTheFamilyAgreedToIsSavedWithTheServersTime() {
+        ClientContext family = FamilyTestSupport.newFamily();
+        t.registration.register(family, "sarah@example.com",
+                FamilyTestSupport.guardian(List.of("7K2Q-M9XT"), FamilyTestSupport.skater("Ava Park", "7K2Q-M9XT")));
+
+        assertThat(t.acceptance(family.partitionKey())).containsEntry("termsVersion", "1.0").containsEntry("privacyVersion", "1.0")
+                .containsEntry("acceptedAt", FamilyTestSupport.NOW.toString());
+    }
+
+    @Test
+    void withoutTheBoxNothingIsWritten() {
+        ClientContext family = FamilyTestSupport.newFamily();
+        RegistrationRequest ticked = FamilyTestSupport.guardian(List.of("7K2Q-M9XT"), FamilyTestSupport.skater("Ava Park", "7K2Q-M9XT"));
+        RegistrationRequest unticked = new RegistrationRequest(ticked.firstName(), ticked.lastName(), ticked.phone(),
+                ticked.relationship(), ticked.coachCodes(), ticked.skaters(), null);
+
+        assertThatThrownBy(() -> t.registration.register(family, "sarah@example.com", unticked))
+                .isInstanceOfSatisfying(DomainException.class, error -> assertThat(error.field()).isEqualTo("acceptance"));
+        assertThat(t.families.account(family)).isEmpty();
+        assertThat(t.studentRepo.list(dana)).isEmpty();
     }
 
     // ------------------------------------------------ Profile: Add a skater and Add a coach (A9; item k)
@@ -158,7 +182,7 @@ class RegistrationServiceTest {
     void anAdultWhoSkatesThemselvesCantAddASkater() {
         ClientContext priya = FamilyTestSupport.newFamily();
         t.registration.register(priya, "priya@example.com", new RegistrationRequest("Priya", "Shah", "205-555-0144", "SELF",
-                List.of("7K2Q-M9XT"), List.of(new SkaterRequest(null, "USA_HOCKEY", "2027KQ4815MX3T", List.of("7K2Q-M9XT")))));
+                List.of("7K2Q-M9XT"), List.of(new SkaterRequest(null, "USA_HOCKEY", "2027KQ4815MX3T", List.of("7K2Q-M9XT"))), AcceptanceFixtures.TICKED));
         assertThatThrownBy(() -> t.registration.addSkater(priya, new RegistrationService.AddSkater("Lily Shah", "USFS", "3407715", List.of(), true)))
                 .hasMessage("You skate yourself. To book for a child, they need their own family account.");
     }

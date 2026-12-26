@@ -1,5 +1,7 @@
 package com.bladebook.api.client.controller;
 
+import java.time.Instant;
+import com.bladebook.core.domain.Acceptance;
 import com.bladebook.api.client.LocalDynamo;
 import com.bladebook.api.client.security.TestTokenStub;
 import com.bladebook.core.auth.SessionCheck;
@@ -99,7 +101,7 @@ class ShareApiTest {
         dana = new AccessContext(UUID.randomUUID().toString());
         CoachCode coachCode = CoachCode.generate(new SecureRandom());
         code = coachCode.display();
-        new CoachRepository(clients, table).create(dana, CoachProfile.builder().coachId(dana.coachId()).firstName("Dana")
+        new CoachRepository(clients, table).create(dana, new Acceptance("1.0", "1.0", Instant.now()), CoachProfile.builder().coachId(dana.coachId()).firstName("Dana")
                 .lastName("Whitfield").loginEmail("dana@gmail.com").businessEmail("dana@gmail.com").phone("(205) 555-0142")
                 .coachTimezone("America/Chicago").currency(CoachProfile.Currency.USD).coachCode(coachCode).build());
         day = LocalDate.now(CHICAGO).plusDays(5);
@@ -115,7 +117,7 @@ class ShareApiTest {
     }
 
     private String signUp(String first, String last, String skater) {
-        return "{\"firstName\":\"" + first + "\",\"lastName\":\"" + last + "\",\"phone\":\"(205) 555-0196\",\"relationship\":\"GUARDIAN\","
+        return "{\"acceptance\":" + SignupAcceptance.json() + ",\"firstName\":\"" + first + "\",\"lastName\":\"" + last + "\",\"phone\":\"(205) 555-0196\",\"relationship\":\"GUARDIAN\","
                 + "\"coachCodes\":[\"" + code + "\"],\"skaters\":[{\"name\":\"" + skater + "\",\"skatingOrg\":\"USFS\","
                 + "\"registrationNumber\":\"1234567\",\"coachCodes\":[\"" + code + "\"]}]}";
     }

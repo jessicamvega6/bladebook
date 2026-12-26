@@ -1,5 +1,6 @@
 package com.bladebook.api.client.config;
 
+import com.bladebook.core.data.PublishedLegalVersions;
 import com.bladebook.core.service.SesMailer;
 import com.bladebook.core.service.Mailer;
 import com.bladebook.core.service.SupportService;
@@ -100,7 +101,7 @@ public class CoreConfig {
     @Bean
     RegistrationService registrationService(CodeRepository codes, FamilyRepository families, RegistrationNumbers numbers,
                                             FamilyService familyService, Clock clock) {
-        return new RegistrationService(codes, families, new RegistrationRules(numbers), familyService,
+        return new RegistrationService(codes, families, new RegistrationRules(numbers), PublishedLegalVersions.load(), familyService,
                 () -> UUID.randomUUID().toString(), clock);
     }
 

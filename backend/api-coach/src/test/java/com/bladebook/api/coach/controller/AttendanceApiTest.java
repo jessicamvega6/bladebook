@@ -1,5 +1,6 @@
 package com.bladebook.api.coach.controller;
 
+import com.bladebook.core.domain.Acceptance;
 import com.bladebook.api.coach.LocalDynamo;
 import com.bladebook.api.coach.security.TestTokenStub;
 import com.bladebook.core.auth.SessionCheck;
@@ -121,7 +122,7 @@ class AttendanceApiTest {
     void setUp() throws Exception {
         email = "coach-" + UUID.randomUUID() + "@example.com";
         token = stub.coachToken(email);
-        String code = call("POST", "/api/coach/signup", token, "{\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"useLoginEmail\":true,"
+        String code = call("POST", "/api/coach/signup", token, "{\"acceptance\":" + SignupAcceptance.json() + ",\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"useLoginEmail\":true,"
                 + "\"phone\":\"(205) 555-0142\",\"coachTimezone\":\"America/Chicago\",\"currency\":\"USD\",\"latePayments\":{\"feeOn\":false,\"blockOn\":false},\"paymentTypes\":[]}").body().get("coachCode").asString();
         // The coach's ID is the token's subject, as Cognito's would be.
         String coachId = JSON.readTree(java.util.Base64.getUrlDecoder().decode(token.split("\\.")[1])).get("sub").asString();
@@ -149,7 +150,7 @@ class AttendanceApiTest {
                 Instant.now());
         // Registration resolves the code in the family's session, as RegistrationService does (I30).
         CodeRepository.Found coach = new CodeRepository(clients, table).resolve(family, RegistrationRules.code(code)).orElseThrow();
-        new FamilyRepository(clients, table).register(family, familyProfile, List.of(skater), List.of(student), List.of(coach));
+        new FamilyRepository(clients, table).register(family, new Acceptance("1.0", "1.0", Instant.now()), familyProfile, List.of(skater), List.of(student), List.of(coach));
         new StudentRepository(clients, table).approve(dana, ava);
         new SyncRepository(clients, table).setLinkStatus(family.clientId(), coachId, ava, StudentStatus.ACTIVE);
         linked = new ClientLinks(clients, table).requireActive(family, coachId, ava);

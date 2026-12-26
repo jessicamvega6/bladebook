@@ -233,6 +233,7 @@ ADR-016, ADR-017, ADR-020, ADR-022, ADR-025, ADR-026, ADR-029, ADR-031, ADR-033,
 | Closed year's figures | `COACH#<coachId>` | `CLOSEDYEAR#<year>` | `year`, `months` (each `month`, `hasLessons`, `paidLessons`, `gross`, `earlierLessons`, `earlierGross`, `undoneLessons`, `undoneGross`; amounts per currency), `savedAt`, `savedBy` (`JOB` \| `READ` \| `UNDO`). Written once (§12) |
 | Payment correction | `COACH#<coachId>` | `PAYCORRECTION#<isoTs>#<seatKey>` | `undoneAt`, `lessonDate`, `startTime`, `studentId`, `amountMinor`, `currency`, `forYear`, `undoneBy`, `expiresAt` (lesson-record window, §20) (§12) |
 | Family profile | `CLIENT#<sub>` | `PROFILE` | `clientName`, `clientEmail`, `clientPhone`, `smsOptIn` (Phase 2), `dayOfEmailOff`, `bookingConfirmationEmailOff` (§13, "Email switches") |
+| Accepted terms | `COACH#<sub>` or `CLIENT#<sub>` | `ACCEPTANCE` | `termsVersion`, `privacyVersion`, `acceptedAt` (the server's time). Written once, in sign-up's first transaction, and never changed; its own item, so saving a profile can't touch it (§4) |
 | Skater | `CLIENT#<sub>` | `SKATER#<studentId>` | `studentName`, `isMinor`, `clientRelationship`, `shareCode`, `skatingOrg`, `registrationNumber` |
 | Link (skater ↔ coach) | `CLIENT#<sub>` | `STUDENT#<coachId>#<studentId>` | `studentName`, status, the coach's name, `signedUpAt` (the coach's record's, so a decline deletes only the link it belonged to), `declineEmailAt` (the decline email's claim: the link goes only after the email, so a send SES doesn't accept is retried), `bookingBlockedAt` (mirrored from the coach's record by `consumer-student-link`, so the booking page can show the block) |
 | Recurrence header | `CLIENT#<sub>` | `RECURRENCE#<coachId>#<recurrenceId>` | `studentId`, `clientId`, `weekday`, `startTime`, `intervalWeeks`, `endDate`, `startedOn`, `recurrenceStatus`, `changingId` and `changingSince` (a change in progress: claimed before any lesson is cancelled, so a second window's change is refused; counts as abandoned after 5 minutes) |
@@ -339,6 +340,14 @@ archiver reads them.
   Cognito's `ForgotPassword`. No recovery of BladeBook's own making. The forms where passwords and
   codes are typed are BladeBook's own pages, sending straight to Cognito (§15).
 - **The login email must be verified** before the account can hold students.
+- **Accepted terms.** Both sign-up requests (`POST /api/coach/signup`, `POST /api/client/registration`) carry the versions
+  of the terms and of that website's privacy policy the page showed. The API answers 400 (`field: acceptance`) unless both
+  are the ones in force, stamps the time itself, and saves the `ACCEPTANCE` item (§3) in the same transaction as the
+  profile, so there is no account without one. A login with both sides has one record per side.
+- **Published versions** are one list, `backend/core/src/main/resources/bladebook/legal-versions.json`, read by both APIs
+  and built into both websites, with each version's text in `docs/legal/published/<document>/<version>.md`. The version
+  in force is the latest whose date has come, in Central time. A version is never edited or removed; a test fails if the
+  list and the texts differ.
 - **Order:** create and verify the Cognito user, then write `COACH#<sub>/PROFILE` and the
   `CODE#` item. The `CODE#` item waits for a confirmed business email. **First sign-in completes sign-up** if the profile is missing.
 
@@ -1503,7 +1512,8 @@ minutes for the consumers, 6 for the reminder jobs, which time out after 5) is t
     never `pendingLeave`), **a seat's `idempotencyKey` only** (the retry check), and `studentStatus`
     alone on `STUDENT#` items, by key, for the share-check (§8), with
     `bookingBlockedAt`, by key only; the family's own link item carries it too. A Deny stops `client-tenant`
-    putting, updating or deleting an item by that attribute (`NeverWriteBookingBlock`); checking it in a booking is allowed. **A family can list
+    putting, updating or deleting an item by that attribute (`NeverWriteBookingBlock`); checking it in a booking is allowed. Another stops it
+    putting or updating `termsVersion` or `privacyVersion` there (`NeverWriteCoachAcceptance`). **A family can list
     every key in the partition** (IAM can't hide `PK`/`SK`), so no listed attribute identifies a
     person on any item type, and **the family's own seat and late-cancellation details are read from GSI1**.
     The booking, joined and ended markers' keys hold a family's `clientId` (their Cognito

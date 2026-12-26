@@ -826,6 +826,12 @@ describe('the database gate (ADR-MASTER §16, ADR-022)', () => {
     assert.equal(block.Effect, 'Deny');
     assert.deepEqual(actions(block), ['dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem']);
     assert.deepEqual([block.Condition!['ForAnyValue:StringEquals']!['dynamodb:Attributes']].flat(), ['bookingBlockedAt']);
+    // A family never writes what a coach agreed to at sign-up; its own partition isn't named, so its own is allowed.
+    const acceptance = statements.find((s) => s.Sid === 'NeverWriteCoachAcceptance')!;
+    assert.equal(acceptance.Effect, 'Deny');
+    assert.deepEqual(actions(acceptance), ['dynamodb:PutItem', 'dynamodb:UpdateItem']);
+    assert.deepEqual([acceptance.Condition!['ForAnyValue:StringLike']!['dynamodb:LeadingKeys']].flat(), ['COACH#*']);
+    assert.deepEqual([acceptance.Condition!['ForAnyValue:StringEquals']!['dynamodb:Attributes']].flat(), ['termsVersion', 'privacyVersion']);
     assert.ok(!statements.some((s) => actions(s).includes('dynamodb:Scan')));
     const indexes = statements.flatMap((s) => [JSON.stringify(s.Resource)]).join(' ');
     assert.ok(indexes.includes('/index/GSI1') && !indexes.match(/GSI[234]/));

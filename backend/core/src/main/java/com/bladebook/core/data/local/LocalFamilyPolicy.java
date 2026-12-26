@@ -45,7 +45,7 @@ import java.util.regex.Pattern;
  *   <li>the family's own partition ({@code CLIENT#<clientId>}) and its own GSI1 entries: anything;</li>
  *   <li>its coach's partition, in the second session ({@code coachId} tagged) and only while the link is {@code ACTIVE}:
  *       reads that name only the allowlisted attributes ({@code Select = SPECIFIC_ATTRIBUTES}); writes, returning
- *       nothing;</li>
+ *       nothing, and never of what the coach agreed to at sign-up;</li>
  *   <li>{@code CODE#} and {@code SKATERCODE#} items: a {@code GetItem} of their allowlisted attributes;</li>
  *   <li>nothing else: no other partition, no other index, no {@code Scan}.</li>
  * </ul>
@@ -77,6 +77,9 @@ public final class LocalFamilyPolicy implements DynamoDbClient {
             return Set.copyOf(out);
         }
     }
+
+    /** The {@code ACCEPTANCE} item's versions, which {@code NeverWriteCoachAcceptance} keeps out of a coach's partition. */
+    private static final Set<String> ACCEPTANCE_VERSIONS = Set.of("termsVersion", "privacyVersion");
 
     private static final Pattern EQUALS = Pattern.compile("(#?[A-Za-z0-9_]+)\\s*=\\s*(:[A-Za-z0-9_]+)");
 
@@ -177,19 +180,20 @@ public final class LocalFamilyPolicy implements DynamoDbClient {
 
     @Override
     public PutItemResponse putItem(PutItemRequest r) {
-        write("PutItem", pk(r.item()), r.returnValues());
+        write("PutItem", pk(r.item()), r.item().keySet(), r.returnValues());
         return db.putItem(r);
     }
 
     @Override
     public UpdateItemResponse updateItem(UpdateItemRequest r) {
-        write("UpdateItem", pk(r.key()), r.returnValues());
+        write("UpdateItem", pk(r.key()),
+                LocalRolePolicy.updated(r.key(), r.updateExpression(), r.expressionAttributeNames()), r.returnValues());
         return db.updateItem(r);
     }
 
     @Override
     public DeleteItemResponse deleteItem(DeleteItemRequest r) {
-        write("DeleteItem", pk(r.key()), r.returnValues());
+        write("DeleteItem", pk(r.key()), r.key().keySet(), r.returnValues());
         return db.deleteItem(r);
     }
 
@@ -197,21 +201,25 @@ public final class LocalFamilyPolicy implements DynamoDbClient {
     public TransactWriteItemsResponse transactWriteItems(TransactWriteItemsRequest r) {
         for (TransactWriteItem t : r.transactItems()) {
             if (t.put() != null) {
-                write("PutItem", pk(t.put().item()), null);
+                write("PutItem", pk(t.put().item()), t.put().item().keySet(), null);
             } else if (t.update() != null) {
-                write("UpdateItem", pk(t.update().key()), null);
+                write("UpdateItem", pk(t.update().key()), LocalRolePolicy.updated(t.update().key(),
+                        t.update().updateExpression(), t.update().expressionAttributeNames()), null);
             } else if (t.delete() != null) {
-                write("DeleteItem", pk(t.delete().key()), null);
+                write("DeleteItem", pk(t.delete().key()), t.delete().key().keySet(), null);
             } else if (t.conditionCheck() != null) {
-                write("ConditionCheckItem", pk(t.conditionCheck().key()), null);
+                write("ConditionCheckItem", pk(t.conditionCheck().key()), t.conditionCheck().key().keySet(), null);
             }
         }
         return db.transactWriteItems(r);
     }
 
-    private void write(String action, String pk, ReturnValue returns) {
+    private void write(String action, String pk, Set<String> names, ReturnValue returns) {
         if (!codeLookup && pk.equals("CLIENT#" + clientId)) {
             return;
+        }
+        if (names.stream().anyMatch(ACCEPTANCE_VERSIONS::contains)) {
+            throw denied(action + " of " + names + " in " + pk + ": what a coach agreed to is the coach's side's to write");
         }
         boolean nothingBack = returns == null || returns == ReturnValue.NONE;
         if (!codeLookup && coachId != null && pk.equals("COACH#" + coachId) && nothingBack) {

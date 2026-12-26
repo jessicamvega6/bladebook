@@ -20,6 +20,7 @@ import { CoachShell, WizardShell } from './components/Shells';
 import { OtherSide } from '../shared/components/OtherSide';
 import { Calendar, type CalendarRoute } from './pages/Calendar';
 import { CoachSupport, Forgot, Login, LOST_PHONE, SignupAccount, signupEmail, SignupVerify } from './pages/SignIn';
+import { LegalPage, legalRoute } from '../shared/legal/Legal';
 import { isSupportRoute, SUPPORT_SENT } from '../shared/components/Support';
 import { ProfileAccount, ProfileBusinessEmail, ProfileDetails, ProfileEmailsYouGet, ProfilePayments, ProfileVisibility } from './pages/Profile';
 import { ConfirmEmail } from './pages/ConfirmEmail';
@@ -208,8 +209,12 @@ export function App() {
 
   const setProfile = (profile: Profile) => setLoad({ state: 'ready', profile });
 
+  const legal = legalRoute(route, 'coach');
   let page;
-  if (token === undefined) {
+  if (legal) {
+    // The Terms and Privacy pages: open to anyone, whoever is signed in.
+    page = <WizardShell ctx="For coaches"><LegalPage side="coach" {...legal} /></WizardShell>;
+  } else if (token === undefined) {
     page = <div className="app"><main className="main"><Loading page /></main></div>;
   } else if (isSupportRoute(route)) {
     // BladeBook Support (Batch 28b): signed out, since the person asking can't log in; the same pages if they can.

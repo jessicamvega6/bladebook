@@ -314,6 +314,13 @@ run_tests() {
   check 022-18c ALLOW "Booking for a skater who isn't blocked"  transact "$ACTIVE" "$(block_tx "TEST#022-18x-$RUN" "TEST#022-18c-$RUN")"
   check 022-18d DENY  "Family puts an item with bookingBlockedAt" ddb "$ACTIVE" put-item --item "$(key "$COACH_A" "TEST#022-18d-$RUN" | jq -c '. + {bookingBlockedAt:{S:"x"}}')"
   check 022-18e DENY  "Family lifts a block"                    ddb "$ACTIVE" update-item --key "$(key "$COACH_A" "TEST#022-18-$RUN")" --update-expression "REMOVE bookingBlockedAt"
+  # What an account agreed to at sign-up, on TEST# items holding an ACCEPTANCE item's attributes.
+  local agreed='. + {termsVersion:{S:"gate"}, privacyVersion:{S:"gate"}, acceptedAt:{S:"gate"}}'
+  wrote "$FAMILY_A" "TEST#022-19a-$RUN"; wrote "$COACH_A" "TEST#022-19b-$RUN"; wrote "$COACH_A" "TEST#022-19c-$RUN"
+  check 022-19a ALLOW "Family saves its own acceptance"         ddb "$ACTIVE" put-item --item "$(key "$FAMILY_A" "TEST#022-19a-$RUN" | jq -c "$agreed")"
+  check 022-19b DENY  "Family writes a coach's acceptance"      ddb "$ACTIVE" put-item --item "$(key "$COACH_A" "TEST#022-19b-$RUN" | jq -c "$agreed")"
+  check 022-19c ALLOW "Coach saves their own acceptance"        ddb "$COACH" put-item --item "$(key "$COACH_A" "TEST#022-19c-$RUN" | jq -c "$agreed")"
+  check 022-19d DENY  "Family changes a coach's acceptance"     ddb "$ACTIVE" update-item --key "$(key "$COACH_A" "TEST#022-19c-$RUN")" --update-expression "SET termsVersion = :v" --expression-attribute-values '{":v":{"S":"x"}}'
   check 022-14a ALLOW "BatchGetItem lesson times, allowlisted" bget "$ACTIVE" "$LESSON_FIELDS" "$COACH_A|$LESSON_1" "$COACH_A|$LESSON_2"
   check 022-14b DENY  "BatchGetItem with pendingLeave"         bget "$ACTIVE" "$LESSON_FIELDS,pendingLeave" "$COACH_A|$LESSON_1"
   check 022-14c DENY  "BatchGetItem, no projection"            bget "$ACTIVE" "" "$COACH_A|$LESSON_1"

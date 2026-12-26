@@ -13,6 +13,10 @@ Who can sign up:
         Steps 1 and 2 are BladeBook's own pages, not Cognito's hosted
         sign-up page, so sign-up stays one flow. The browser sends the email, password and code straight to Cognito,
         which creates the account, sends the code and enforces the password rules; BladeBook's servers never see them.
+    the terms box (step 1, above *Create account*): "I agree to the Terms and Conditions and the Privacy Policy", never
+        ticked to begin with, both names opening in a new tab. *Create account* is refused until it's ticked. Someone who
+        reaches step 3 without having ticked it in that tab (they left partway, or a family adding the coach side) gets
+        the same box above step 3's button. The versions agreed to are saved with the profile.
     login email (step 1): private; the coach logs in with it and gets the morning email and the weekly unpaid
                     reminder there (the daily report is Phase 2).
                     Step 2 verifies it with a 6-digit emailed code, with Resend code and Change email links.
@@ -49,6 +53,11 @@ Who can sign up:
 
     Step 5, all set: where families will reach the coach, the coach code with a Copy button, and "Build your teaching
     week" (opens the weekly schedule editor) or "go to your dashboard".
+
+Terms and Privacy pages:
+  The coach website has a Terms and Conditions page and a Privacy Policy page, open to anyone without signing in, each
+    showing its version and effective date. The privacy page is the policy for coaches and links to the one for families.
+    Log in links to both.
 
 Business email:
   A business email that differs from the login email must be confirmed by a link before it is used.

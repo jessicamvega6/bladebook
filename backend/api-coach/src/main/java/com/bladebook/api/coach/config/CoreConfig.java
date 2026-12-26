@@ -1,6 +1,7 @@
 package com.bladebook.api.coach.config;
 
 import java.util.UUID;
+import com.bladebook.core.data.PublishedLegalVersions;
 import com.bladebook.core.service.SupportService;
 import com.bladebook.core.data.SupportRepository;
 import com.bladebook.core.data.AttendanceRepository;
@@ -84,7 +85,8 @@ public class CoreConfig {
                                             @Value("${bladebook.coach-site-url:http://localhost:5173/coach}") String site) {
         // The business-email confirmation link is sent straight from api-coach.
         return new CoachProfileService(repo, CoachProfileService.randomCodes(),
-                new CoachProfileService.ConfirmationMail(mailer, site, clock, CoachProfileService.randomTokens()));
+                new CoachProfileService.ConfirmationMail(mailer, site, clock, CoachProfileService.randomTokens()),
+                PublishedLegalVersions.load());
     }
 
     @Bean

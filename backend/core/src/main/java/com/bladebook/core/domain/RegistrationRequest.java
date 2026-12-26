@@ -9,9 +9,11 @@ import java.util.List;
  *
  * @param relationship {@code SELF} or {@code GUARDIAN}
  * @param coachCodes   every code entered on step 1
+ * @param acceptance   the versions of the terms and the family policy shown beside the ticked box
  */
 public record RegistrationRequest(String firstName, String lastName, String phone, String relationship,
-                                  List<String> coachCodes, List<SkaterRequest> skaters) {
+                                  List<String> coachCodes, List<SkaterRequest> skaters,
+                                  Acceptance.Request acceptance) {
 
     /**
      * One skater. For {@code SELF} the name is ignored: the skater is the account holder.

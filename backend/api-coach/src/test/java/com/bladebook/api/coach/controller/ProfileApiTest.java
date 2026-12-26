@@ -76,7 +76,7 @@ class ProfileApiTest {
     }
 
     private static String signup(boolean useLogin, String businessEmail) {
-        return "{\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"useLoginEmail\":" + useLogin
+        return "{\"acceptance\":" + SignupAcceptance.json() + ",\"firstName\":\"Dana\",\"lastName\":\"Whitfield\",\"useLoginEmail\":" + useLogin
                 + ",\"businessEmail\":" + (businessEmail == null ? "null" : "\"" + businessEmail + "\"")
                 + ",\"phone\":\"(205) 555-0142\",\"coachTimezone\":\"America/Chicago\",\"currency\":\"USD\",\"latePayments\":{\"feeOn\":false,\"blockOn\":false}"
                 + ",\"paymentInstructions\":\"Venmo or cash.\""
@@ -147,6 +147,20 @@ class ProfileApiTest {
         Res response = call("GET", "/api/coach/profile", stub.coachToken(newEmail()), null);
         assertThat(response.status()).isEqualTo(404);
         assertThat(response.s("error")).isEqualTo("NO_PROFILE");
+    }
+
+    @Test
+    void aSignUpWithoutTheBoxOrWithAnOldVersionIsRefused() throws Exception {
+        String token = stub.coachToken(newEmail());
+        Res unticked = call("POST", "/api/coach/signup", token, signup(true, null).replace(SignupAcceptance.json(), "null"));
+        assertThat(unticked.status()).isEqualTo(400);
+        assertThat(unticked.s("field")).isEqualTo("acceptance");
+
+        Res old = call("POST", "/api/coach/signup", token, signup(true, null)
+                .replace(SignupAcceptance.json(), "{\"termsVersion\":\"0.0\",\"privacyVersion\":\"0.0\"}"));
+        assertThat(old.status()).isEqualTo(400);
+        assertThat(old.s("field")).isEqualTo("acceptance");
+        assertThat(call("GET", "/api/coach/profile", token, null).status()).isEqualTo(404);
     }
 
     @Test

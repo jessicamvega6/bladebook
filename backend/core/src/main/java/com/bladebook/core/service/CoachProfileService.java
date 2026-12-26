@@ -3,6 +3,7 @@ package com.bladebook.core.service;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.data.CoachRepository.CodeTakenException;
+import com.bladebook.core.domain.Acceptance;
 import com.bladebook.core.domain.BusinessEmails;
 import com.bladebook.core.domain.CoachCode;
 import com.bladebook.core.domain.CoachEmails;
@@ -11,6 +12,8 @@ import com.bladebook.core.domain.DomainException;
 import com.bladebook.core.domain.Email;
 import com.bladebook.core.domain.EmailFormat;
 import com.bladebook.core.domain.LatePaymentSettings;
+import com.bladebook.core.domain.LegalDocument;
+import com.bladebook.core.domain.LegalVersions;
 import com.bladebook.core.domain.LinkToken;
 import com.bladebook.core.domain.PaymentTypes;
 import com.bladebook.core.domain.PaymentTypes.Type;
@@ -47,9 +50,12 @@ public final class CoachProfileService {
         final String coachTimezone;
         final String currency;
         final Payments payments;
+        /** The versions of the terms and the coach policy shown beside the ticked box. */
+        final Acceptance.Request acceptance;
 
         public BusinessDetails(String firstName, String lastName, boolean useLoginEmail, String businessEmail,
-                               String phone, String coachTimezone, String currency, Payments payments) {
+                               String phone, String coachTimezone, String currency, Payments payments,
+                               Acceptance.Request acceptance) {
             this.firstName = firstName;
             this.lastName = lastName;
             this.useLoginEmail = useLoginEmail;
@@ -58,6 +64,7 @@ public final class CoachProfileService {
             this.coachTimezone = coachTimezone;
             this.currency = currency;
             this.payments = Objects.requireNonNull(payments, "payments");
+            this.acceptance = acceptance;
         }
     }
 
@@ -121,12 +128,15 @@ public final class CoachProfileService {
     private final CoachRepository repo;
     private final Supplier<CoachCode> codes;
     private final ConfirmationMail mail;
+    private final LegalVersions legalVersions;
 
     /** @param codes where new codes come from; {@link #randomCodes()} outside tests */
-    public CoachProfileService(CoachRepository repo, Supplier<CoachCode> codes, ConfirmationMail mail) {
+    public CoachProfileService(CoachRepository repo, Supplier<CoachCode> codes, ConfirmationMail mail,
+                               LegalVersions legalVersions) {
         this.repo = repo;
         this.codes = codes;
         this.mail = mail;
+        this.legalVersions = legalVersions;
     }
 
     public static Supplier<CoachCode> randomCodes() {
@@ -151,7 +161,7 @@ public final class CoachProfileService {
     /**
      * Writes the profile. With the login email (chosen, or typed as the "different" one) the code
      * works at once. With a different address the code waits for that address's link; the login
-     * email is not a fallback.
+     * email is not a fallback. What the coach agreed to is saved with it.
      *
      * @param loginEmail from the verified token, never the request body
      */
@@ -176,9 +186,11 @@ public final class CoachProfileService {
                 .payments(PaymentTypes.of(details.payments.switchedOn, details.payments.handles))
                 .latePayments(LatePaymentSettings.of(details.payments.late, LatePaymentSettings.OFF, mail.clock().instant()));
 
+        Acceptance acceptance = Acceptance.check(details.acceptance, LegalDocument.PRIVACY_COACH, legalVersions, mail.clock().instant());
+
         CoachProfile created = withFreshCode(code -> {
             CoachProfile profile = builder.coachCode(code).build();
-            repo.create(ctx, profile);
+            repo.create(ctx, acceptance, profile);
             return profile;
         }, null);
         if (pending != null) {

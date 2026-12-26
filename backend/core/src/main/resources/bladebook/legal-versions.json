@@ -1,0 +1,12 @@
+{
+  "_about": "Every published version of the Terms and Conditions and of the two privacy policies, oldest first. The one copy: core reads it to check what a sign-up accepted (LegalVersions), and the websites read it to show the right text (web/src/shared/legal). Each version's text is docs/legal/published/<document>/<version>.md. A published version is never edited or removed: a change is a new version. effectiveDate is a day in Central time.",
+  "terms": [
+    { "version": "0.1-draft", "effectiveDate": "2026-12-25" }
+  ],
+  "privacy-coach": [
+    { "version": "0.1-draft", "effectiveDate": "2026-12-25" }
+  ],
+  "privacy-family": [
+    { "version": "0.1-draft", "effectiveDate": "2026-12-25" }
+  ]
+}

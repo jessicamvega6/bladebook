@@ -1,5 +1,6 @@
 package com.bladebook.core.service;
 
+import com.bladebook.core.domain.AcceptanceFixtures;
 import com.bladebook.core.data.AccessContext;
 import com.bladebook.core.data.CoachRepository;
 import com.bladebook.core.domain.BlockTemplate;
@@ -22,7 +23,7 @@ final class ScheduleTestSupport {
     }
 
     static void signUp(CoachRepository coaches, AccessContext ctx) {
-        coaches.create(ctx, CoachProfile.builder().coachId(ctx.coachId()).firstName("Dana").lastName("Whitfield")
+        coaches.create(ctx, AcceptanceFixtures.AGREED, CoachProfile.builder().coachId(ctx.coachId()).firstName("Dana").lastName("Whitfield")
                 .loginEmail("dana@gmail.com").coachTimezone("America/Chicago").currency(CoachProfile.Currency.USD)
                 .requiredNoticeHours(24).coachCode(CoachCode.generate(new SecureRandom())).payments(PaymentTypes.none())
                 .build());

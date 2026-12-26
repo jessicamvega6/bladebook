@@ -1,5 +1,6 @@
 package com.bladebook.api.coach.dto;
 
+import com.bladebook.core.domain.Acceptance;
 import com.bladebook.core.domain.BusinessEmails;
 import com.bladebook.core.domain.CoachEmails;
 import com.bladebook.core.domain.CoachProfile;
@@ -127,11 +128,21 @@ public final class ProfileDtos {
     public record SignupRequest(
             String firstName, String lastName, boolean useLoginEmail, String businessEmail,
             String phone, String coachTimezone, String currency,
-            String paymentInstructions, List<PaymentTypeDto> paymentTypes, LatePaymentsDto latePayments) {
+            String paymentInstructions, List<PaymentTypeDto> paymentTypes, LatePaymentsDto latePayments,
+            AcceptanceDto acceptance) {
 
         public CoachProfileService.BusinessDetails toDetails() {
             return new CoachProfileService.BusinessDetails(firstName, lastName, useLoginEmail, businessEmail,
-                    phone, coachTimezone, currency, payments(paymentInstructions, paymentTypes, latePayments));
+                    phone, coachTimezone, currency, payments(paymentInstructions, paymentTypes, latePayments),
+                    acceptance == null ? null : acceptance.toRequest());
+        }
+    }
+
+    /** The versions the website showed beside its ticked box; the server stamps the time. */
+    public record AcceptanceDto(String termsVersion, String privacyVersion) {
+
+        Acceptance.Request toRequest() {
+            return new Acceptance.Request(termsVersion, privacyVersion);
         }
     }
 

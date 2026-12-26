@@ -119,7 +119,7 @@ class ShareServiceTest {
                 FamilyTestSupport.skater("Ava Park", DANA), FamilyTestSupport.skater("Jack Park", DANA), FamilyTestSupport.skater("Lily Park", DANA)));
         chen = FamilyTestSupport.newFamily();
         t.registration.register(chen, "grace@example.com", new com.bladebook.core.domain.RegistrationRequest("Grace", "Chen",
-                "(205) 555-0111", "GUARDIAN", List.of(DANA), List.of(FamilyTestSupport.skater("Mia Chen", DANA))));
+                "(205) 555-0111", "GUARDIAN", List.of(DANA), List.of(FamilyTestSupport.skater("Mia Chen", DANA)), com.bladebook.core.domain.AcceptanceFixtures.TICKED));
         ava = id(park, "Ava Park");
         jack = id(park, "Jack Park");
         lily = id(park, "Lily Park");

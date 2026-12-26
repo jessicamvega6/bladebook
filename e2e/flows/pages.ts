@@ -30,6 +30,7 @@ export async function coachAccount(page: Page, mailbox: Mailbox, site: string, c
   await page.getByLabel('Last name').fill(coach.lastName);
   await page.getByLabel('Login email').fill(coach.email);
   await page.getByLabel('Password', { exact: true }).fill(password);
+  await page.getByRole('checkbox', { name: 'I agree to the Terms and Conditions' }).check();
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   await expect(page.getByText('Enter the 6-digit code we sent to')).toBeVisible();
@@ -78,6 +79,7 @@ export async function familyAccount(page: Page, mailbox: Mailbox, site: string, 
   await page.getByLabel('Email', { exact: true }).fill(options.email);
   await page.getByLabel('Password', { exact: true }).fill(options.password);
   await page.getByLabel('Confirm password', { exact: true }).fill(options.password);
+  await page.getByRole('checkbox', { name: 'I agree to the Terms and Conditions' }).check();
   await page.getByRole('button', { name: 'Create account' }).click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();
   await expect(page.getByText(options.email, { exact: true })).toBeVisible();

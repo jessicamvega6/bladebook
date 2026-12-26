@@ -4,7 +4,7 @@
 > Items in `[SQUARE BRACKETS]` are not decided yet and must be filled in before this is published.
 > The list of them is at the end, under "Before publishing".
 
-**Effective date:** `[EFFECTIVE DATE]`
+**Effective date:** `[EFFECTIVE DATE]`\
 **Version:** `[VERSION NUMBER]`
 
 This Privacy Policy is for **families**: adults who book lessons for themselves, and parents/
@@ -261,9 +261,9 @@ at least 30 days before it applies to you.
 
 ## 14. Contact
 
-`[LEGAL NAME]`
-`[POSTAL ADDRESS]`
-Privacy questions and requests: `[PRIVACY EMAIL]`
+`[LEGAL NAME]`\
+`[POSTAL ADDRESS]`\
+Privacy questions and requests: `[PRIVACY EMAIL]`\
 Support page: `[SUPPORT PAGE URL]`
 
 ---

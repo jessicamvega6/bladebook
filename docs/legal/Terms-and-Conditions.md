@@ -4,7 +4,7 @@
 > Items in `[SQUARE BRACKETS]` are not decided yet and must be filled in before this is published.
 > The list of them is at the end, under "Before publishing".
 
-**Effective date:** `[EFFECTIVE DATE]`
+**Effective date:** `[EFFECTIVE DATE]`\
 **Version:** `[VERSION NUMBER]`
 
 These Terms and Conditions (the "Terms") are a contract between you and `[LEGAL NAME]`
@@ -405,9 +405,9 @@ material where the law requires and may close the accounts of people who repeate
 
 ## 24. Contact
 
-`[LEGAL NAME]`
-`[POSTAL ADDRESS]`
-Email: `[SUPPORT EMAIL]`
+`[LEGAL NAME]`\
+`[POSTAL ADDRESS]`\
+Email: `[SUPPORT EMAIL]`\
 Support page: `[SUPPORT PAGE URL]`
 
 ---
@@ -434,9 +434,8 @@ This part is a working note and is not part of the Terms. Remove it from the pub
 
 Every sentence above is a promise. These are the ones the product does not yet keep:
 
-1. **Acceptance.** Sign-up on the coach website and the family website needs an unticked box,
-   "I agree to the Terms and Conditions and the Privacy Policy", with both as links, and a stored
-   record of who accepted which version and when (the top of these Terms, section 21).
+1. **Acceptance.** Built: the box at sign-up on both websites, and the record of who accepted which version and
+   when (the top of these Terms, section 21).
 2. **Notice of changes.** An email to every account at least 30 days before new Terms take effect,
    and a record that each account was sent it (section 21).
 3. **Subscription.** Online cancellation in one step, a renewal reminder 30 days before a yearly

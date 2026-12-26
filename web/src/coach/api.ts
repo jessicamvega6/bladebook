@@ -1,4 +1,5 @@
 /** Typed calls to api-coach for the profile and sign-up (Batch 1). */
+import type { Acceptance } from '../shared/legal/versions';
 import type { PaidVia, PaymentReport } from '../shared/logic/payments';
 import { apiFetch, type TokenSource } from '../shared/api/client';
 
@@ -77,6 +78,7 @@ export interface SignupBody {
   paymentInstructions: string;
   paymentTypes: PaymentType[];
   latePayments: LatePayments;
+  acceptance: Acceptance;
 }
 
 export interface DetailsBody {
