@@ -134,6 +134,7 @@ public final class ProfileDtos {
         public CoachProfileService.BusinessDetails toDetails() {
             return new CoachProfileService.BusinessDetails(firstName, lastName, useLoginEmail, businessEmail,
                     phone, coachTimezone, currency, payments(paymentInstructions, paymentTypes, latePayments),
+                    // Null when the box wasn't ticked; Acceptance.check refuses it.
                     acceptance == null ? null : acceptance.toRequest());
         }
     }

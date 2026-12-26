@@ -47,6 +47,7 @@ public final class FamilyDtos {
                 }
             }
             return new RegistrationRequest(firstName, lastName, phone, relationship, coachCodes, ks,
+                    // Null when the box wasn't ticked; Acceptance.check refuses it.
                     acceptance == null ? null : new Acceptance.Request(acceptance.termsVersion(), acceptance.privacyVersion()));
         }
     }
