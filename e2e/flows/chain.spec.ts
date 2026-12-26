@@ -17,7 +17,7 @@ import { checkRunId, lessonDays, newPassword, newRunId, people } from '../lib/ru
 import { DEV } from '../lib/target.ts';
 import {
   acceptReview, bookOneLesson, businessDetails, coachAccount, coachCode, curly, familyAccount, mainNav,
-  openBookingDay, timeSlot, upcomingLessons,
+  openBookingDay, timeSlot, upcomingLesson,
 } from './pages.ts';
 
 const started = new Date();
@@ -320,9 +320,7 @@ test.describe('5. Coach approval, then booking a lesson', () => {
     await expect(booked).toContainText('30 min · $40');
     await expect(booked).toContainText('1 booked');
 
-    const upcoming = await upcomingLessons(pat);
-    const row = upcoming.locator('.row').filter({ hasText: `${lesson.short} · 6:00 AM` });
-    await expect(row).toHaveCount(1);
+    const row = await upcomingLesson(pat, `${lesson.short} · 6:00 AM`, true);
     await expect(row).toContainText('Nora');
     await expect(row).toContainText('30 min');
 
@@ -343,8 +341,7 @@ test.describe('5. Coach approval, then booking a lesson', () => {
     await expect(sky.locator('main')).not.toContainText(cast.pat.lastName);
 
     await bookOneLesson(sky, '6:30 AM', 'Sky');
-    const upcoming = await upcomingLessons(sky);
-    await expect(upcoming.locator('.row').filter({ hasText: `${lesson.short} · 6:30 AM` })).toHaveCount(1);
+    await upcomingLesson(sky, `${lesson.short} · 6:30 AM`, true);
     await mailbox.waitFor(cast.sky.email, { matching: (message) => message.subject.startsWith('Booked:') });
     expect(mailbox.sentTo(cast.sky.email)).toHaveLength(2);
   });
@@ -393,8 +390,7 @@ test.describe('6. A schedule change that cancels bookings', () => {
     expect(mailbox.sentTo(cast.sky.email, isCancellation)).toHaveLength(1);
 
     for (const [family, time] of [[pat, '6:00 AM'], [sky, '6:30 AM']] as const) {
-      const upcoming = await upcomingLessons(family);
-      await expect(upcoming.locator('.row').filter({ hasText: `${lesson.short} · ${time}` })).toHaveCount(0);
+      await upcomingLesson(family, `${lesson.short} · ${time}`, false);
     }
   });
 });
