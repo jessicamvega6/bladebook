@@ -436,8 +436,8 @@ Every sentence above is a promise. These are the ones the product does not yet k
 
 1. **Acceptance.** Built: the box at sign-up on both websites, and the record of who accepted which version and
    when (the top of these Terms, section 21).
-2. **Notice of changes.** An email to every account at least 30 days before new Terms take effect,
-   and a record that each account was sent it (section 21).
+2. **Notice of changes.** Built: the email at least 30 days before new Terms take effect, and a record that each
+   account was sent it (section 21). The owner sends it (`docs/runbooks/legal-notice.md`).
 3. **Subscription.** Online cancellation in one step, a renewal reminder 30 days before a yearly
    renewal, a receipt with cancel instructions for each monthly charge, and 30 days' notice of a
    price change (section 8.1).

@@ -1,0 +1,15 @@
+{
+  "coach": true,
+  "terms": true,
+  "documentName": "Terms and Conditions",
+  "effectiveDate": "March 1, 2027",
+  "changes": [
+    {
+      "line": "How we tell you about a price change."
+    },
+    {
+      "line": "How you close your account."
+    }
+  ],
+  "newVersionUrl": "https://app.bladebook.org/#/terms/1.1"
+}

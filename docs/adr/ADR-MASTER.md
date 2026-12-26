@@ -234,6 +234,7 @@ ADR-016, ADR-017, ADR-020, ADR-022, ADR-025, ADR-026, ADR-029, ADR-031, ADR-033,
 | Payment correction | `COACH#<coachId>` | `PAYCORRECTION#<isoTs>#<seatKey>` | `undoneAt`, `lessonDate`, `startTime`, `studentId`, `amountMinor`, `currency`, `forYear`, `undoneBy`, `expiresAt` (lesson-record window, §20) (§12) |
 | Family profile | `CLIENT#<sub>` | `PROFILE` | `clientName`, `clientEmail`, `clientPhone`, `smsOptIn` (Phase 2), `dayOfEmailOff`, `bookingConfirmationEmailOff` (§13, "Email switches") |
 | Accepted terms | `COACH#<sub>` or `CLIENT#<sub>` | `ACCEPTANCE` | `termsVersion`, `privacyVersion`, `acceptedAt` (the server's time). Written once, in sign-up's first transaction, and never changed; its own item, so saving a profile can't touch it (§4) |
+| Notice of new terms | `LEGALNOTICE#<document>#<version>` | `ACCOUNT#<sub>` | `sentAt`, `sesMessageId`, `effectiveDate`. One per login told about that version, written when SES accepts the email. In a partition of its own, so the role that writes it reaches no account's items (§16) |
 | Skater | `CLIENT#<sub>` | `SKATER#<studentId>` | `studentName`, `isMinor`, `clientRelationship`, `shareCode`, `skatingOrg`, `registrationNumber` |
 | Link (skater ↔ coach) | `CLIENT#<sub>` | `STUDENT#<coachId>#<studentId>` | `studentName`, status, the coach's name, `signedUpAt` (the coach's record's, so a decline deletes only the link it belonged to), `declineEmailAt` (the decline email's claim: the link goes only after the email, so a send SES doesn't accept is retried), `bookingBlockedAt` (mirrored from the coach's record by `consumer-student-link`, so the booking page can show the block) |
 | Recurrence header | `CLIENT#<sub>` | `RECURRENCE#<coachId>#<recurrenceId>` | `studentId`, `clientId`, `weekday`, `startTime`, `intervalWeeks`, `endDate`, `startedOn`, `recurrenceStatus`, `changingId` and `changingSince` (a change in progress: claimed before any lesson is cancelled, so a second window's change is refused; counts as abandoned after 5 minutes) |
@@ -1543,6 +1544,9 @@ minutes for the consumers, 6 for the reminder jobs, which time out after 5) is t
   out and sends the two support emails. Taken on only through the owner's IAM Identity Center sign-in, which asks
   for multi-factor authentication (MFA). A CloudTrail trail records every change it can make; closed tickets go
   to the archive bucket under `support-tickets/`.
+- **`legal-notice`** (the owner's `legal-notice` command, `infra/lib/legal-notice.ts`): lists the logins, sends the one
+  `legal-change` template from `support@`, and reads and writes only `LEGALNOTICE#*` items. Taken on the same way as
+  `support-admin`; its sends are in the same trail.
 - **`ReturnValuesOnConditionCheckFailure` is never used on the client path** (an ArchUnit rule on
   `api-client`; the policy also refuses it).
 - A `PENDING` family can't book: a code rule, since its writes into the coach's partition are

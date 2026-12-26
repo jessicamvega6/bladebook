@@ -84,12 +84,13 @@ describe('support-admin and its change log (Batch 28c)', () => {
     assert.ok(!JSON.stringify(policyOf(withRole)).includes('LogBucket'));
   });
 
-  test('the trail records the two support emails\' sends, and no other template\'s (Batch 37)', () => {
+  test('the trail records the two support emails\' sends and the legal notice\'s, and no other template\'s', () => {
     const sel = trails(withRole)[0]!.Properties.AdvancedEventSelectors as { Name: string; FieldSelectors: { Field: string; Equals?: unknown[] }[] }[];
-    const sends = sel.find((x) => x.Name === 'Support emails sent')!;
+    const sends = sel.find((x) => x.Name === 'Support emails and legal notices sent')!;
     assert.deepEqual(sends.FieldSelectors.find((f) => f.Field === 'resources.type')!.Equals, ['AWS::SES::Template']);
     const arns = JSON.stringify(sends.FieldSelectors.find((f) => f.Field === 'resources.ARN')!.Equals);
-    assert.deepEqual(arns.match(/:template\/[\w-]+/g), [':template/support-mfa-confirm', ':template/support-mfa-turned-off']);
+    assert.deepEqual(arns.match(/:template\/[\w-]+/g),
+      [':template/support-mfa-confirm', ':template/support-mfa-turned-off', ':template/legal-change']);
   });
 
   test('it may send the two support emails and no other, from support@ only (Batch 37)', () => {
