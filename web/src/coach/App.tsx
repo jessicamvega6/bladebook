@@ -339,11 +339,11 @@ export function App() {
         </CoachShell>
       );
     } else if (route === '#/payments') {
-      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Payments" wide><Payments api={payments} feeDays={profile.latePayments.feeDays} onError={handleError} /></CoachShell>;
+      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Payments" wide><Payments api={payments} today={todayIn(profile.coachTimezone)} feeDays={profile.latePayments.feeDays} onError={handleError} /></CoachShell>;
     } else if (route === '#/finances') {
       page = <CoachShell profile={profile} waiting={students?.pending.length} section="Payments" wide><Finances api={finances} year={Number(todayIn(profile.coachTimezone).slice(0, 4))} onError={handleError} /></CoachShell>;
     } else if (route === '#/lessons') {
-      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Lessons" wide><Lessons api={lessons} onError={handleError} /></CoachShell>;
+      page = <CoachShell profile={profile} waiting={students?.pending.length} section="Lessons" wide><Lessons api={lessons} today={todayIn(profile.coachTimezone)} onError={handleError} /></CoachShell>;
     } else if (route === '#/profile') {
       page = <CoachShell profile={profile} waiting={students?.pending.length} section="Profile"><ProfileDetails key={profile.coachCode} api={api} profile={profile} onChange={setProfile} onLogOut={() => { void signOut().then(() => go('#/login')); }} /></CoachShell>;
     } else if (route === '#/profile/email') {

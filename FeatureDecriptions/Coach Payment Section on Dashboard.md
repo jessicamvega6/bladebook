@@ -1,7 +1,7 @@
 Coach Payment Section on Dashboard
 *Matches the Harbor design. The design is the source of truth.*
 
-shows a list of students who had lessons by date range. Makes the coach select a date range before the list appears. 
+shows a list of students who had lessons by date range. Opens on every unpaid lesson (the last year, up to today). Buttons above the dates fill the range in one tap: Today, This week (Sunday to Saturday), This month and All unpaid; the coach can still type any dates. 
 The coach will need the following abilities:
  To mark the lesson as paid. 
  To send a payment reminder. phase 2

@@ -24,8 +24,7 @@ test('a date range lists every lesson that happened, flags unrecorded ones, and 
     if (isCancelled(_url)) return Promise.resolve(new Response(JSON.stringify(NONE_CANCELLED), { status: 200 }));
     return Promise.resolve(new Response(JSON.stringify([past('06:00', 'Ava Park', 'CHECKED_IN'), past('06:30', 'Jack Park', 'NOT_RECORDED')]), { status: 200 }));
   }));
-  render(<Lessons api={lessonsApi('t')} onError={vi.fn()} />);
-  expect(screen.getByText('Pick a date range')).toBeInTheDocument();
+  render(<Lessons today="2026-11-20" api={lessonsApi('t')} onError={vi.fn()} />);
   fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-16' } });
   fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-16' } });
 
@@ -40,13 +39,38 @@ test('a date range lists every lesson that happened, flags unrecorded ones, and 
   await waitFor(() => expect(within(jack).getByRole('button', { name: 'No-show' })).toHaveAttribute('aria-pressed', 'true'));
 });
 
-test('an end before the start is refused and nothing is fetched', () => {
-  const fetchMock = vi.fn(); vi.stubGlobal('fetch', fetchMock);
-  render(<Lessons api={lessonsApi('t')} onError={vi.fn()} />);
-  fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-11-16' } });
-  fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-15' } });
+test('an end before the start is refused and nothing is fetched for it', async () => {
+  const fetchMock = vi.fn((url: string) => Promise.resolve(new Response(JSON.stringify(isCancelled(url) ? NONE_CANCELLED : []), { status: 200 })));
+  vi.stubGlobal('fetch', fetchMock);
+  render(<Lessons today="2026-11-20" api={lessonsApi('t')} onError={vi.fn()} />);
+  await screen.findByText('No lessons in this range');
+  fetchMock.mockClear();
+  fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-10' } });
   expect(screen.getByText('The end date is before the start date.')).toBeInTheDocument();
+  expect(screen.getByText('Pick a date range')).toBeInTheDocument();
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+test('the page opens on this week, Sunday to Saturday; Today and This month fill the dates', async () => {
+  const urls: string[] = [];
+  vi.stubGlobal('fetch', vi.fn((url: string) => {
+    if (!isCancelled(url)) urls.push(url);
+    return Promise.resolve(new Response(JSON.stringify(isCancelled(url) ? NONE_CANCELLED : []), { status: 200 }));
+  }));
+  render(<Lessons today="2026-11-20" api={lessonsApi('t')} onError={vi.fn()} />);
+  await screen.findByText('No lessons in this range');
+  expect(screen.getByRole('button', { name: 'This week' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByLabelText('From')).toHaveValue('2026-11-15');
+  expect(screen.getByLabelText('To')).toHaveValue('2026-11-21');
+  expect(screen.queryByRole('button', { name: 'All unpaid' })).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole('button', { name: 'Today' }));
+  expect(screen.getByLabelText('From')).toHaveValue('2026-11-20');
+  expect(screen.getByLabelText('To')).toHaveValue('2026-11-20');
+  await userEvent.click(screen.getByRole('button', { name: 'This month' }));
+  expect(screen.getByLabelText('From')).toHaveValue('2026-11-01');
+  expect(screen.getByLabelText('To')).toHaveValue('2026-11-30');
+  await waitFor(() => expect(urls.some((url) => url.includes('from=2026-11-01') && url.includes('to=2026-11-30'))).toBe(true));
 });
 
 // ------------------------------------------------------------------ the Cancelled tab (Batch 36)
@@ -67,7 +91,7 @@ function stub(pages: (page: number) => CancelledPageDto) {
 }
 
 async function openCancelled() {
-  render(<Lessons api={lessonsApi('t')} onError={vi.fn()} />);
+  render(<Lessons today="2026-11-20" api={lessonsApi('t')} onError={vi.fn()} />);
   fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-10-05' } });
   fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-10-14' } });
   await userEvent.click(await screen.findByRole('button', { name: /^Cancelled · / }));

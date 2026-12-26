@@ -1,7 +1,7 @@
 Coach lesson list on Dashboard (delayed checkIn / no show)
 *Matches the Harbor design. The design is the source of truth.*
 
-shows a list of students who had lessons by date range. Makes the coach select a date range before the list appears. 
+shows a list of students who had lessons by date range. Opens on this week (Sunday to Saturday). Buttons above the dates fill the range in one tap: Today, This week and This month; the coach can still type any dates. 
 
 The page will display the student information, if the lesson was attended (ie checked in) or no showed
 

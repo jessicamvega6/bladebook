@@ -45,8 +45,7 @@ const pick = () => {
 
 test('a date range shows the figures and the unpaid lessons; All shows paid and waived too', async () => {
   serve();
-  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
-  expect(screen.getByText('Pick a date range')).toBeInTheDocument();
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} onError={vi.fn()} />);
   pick();
   expect(await screen.findByRole('heading', { name: 'Unpaid lessons' })).toBeInTheDocument();
   expect(document.querySelectorAll('.stat')[0]).toHaveTextContent('Unpaid$1002 lessons');
@@ -63,9 +62,46 @@ test('a date range shows the figures and the unpaid lessons; All shows paid and 
   expect(within(leo).queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
 });
 
+/** The ranges the page asked the server for, in order: "from..to". */
+const rangesAsked = () => (fetch as unknown as { mock: { calls: Array<[string, RequestInit?]> } }).mock.calls
+  .filter(([url, init]) => url.includes('from=') && init?.method !== 'POST')
+  .map(([url]) => { const asked = new URL(url, 'http://x').searchParams; return `${asked.get('from')}..${asked.get('to')}`; });
+
+test('the page opens on every unpaid lesson, a year back to today, with All unpaid pressed', async () => {
+  serve();
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} onError={vi.fn()} />);
+  expect(await screen.findByRole('heading', { name: 'Unpaid lessons' })).toBeInTheDocument();
+  expect(rangesAsked()).toEqual(['2025-11-20..2026-11-20']);
+  expect(screen.getByRole('button', { name: 'All unpaid' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByLabelText('From')).toHaveValue('2025-11-20');
+  expect(screen.getByLabelText('To')).toHaveValue('2026-11-20');
+});
+
+test('Today, This week (Sunday to Saturday) and This month fill the dates; All unpaid goes back to Unpaid', async () => {
+  serve();
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} onError={vi.fn()} />);
+  await screen.findByRole('heading', { name: 'Unpaid lessons' });
+
+  await userEvent.click(screen.getByRole('button', { name: 'Today' }));
+  await userEvent.click(screen.getByRole('button', { name: 'This week' }));
+  expect(screen.getByRole('button', { name: 'This week' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'All unpaid' })).toHaveAttribute('aria-pressed', 'false');
+  await userEvent.click(screen.getByRole('button', { name: 'This month' }));
+  await waitFor(() => expect(rangesAsked().slice(1)).toEqual(['2026-11-20..2026-11-20', '2026-11-15..2026-11-21', '2026-11-01..2026-11-30']));
+
+  // A range picked by hand presses none of them.
+  pick();
+  expect(screen.queryByRole('button', { pressed: true, name: /Today|This week|This month|All unpaid/ })).not.toBeInTheDocument();
+
+  await userEvent.click(screen.getByRole('button', { name: 'All' }));
+  await userEvent.click(screen.getByRole('button', { name: 'All unpaid' }));
+  expect(screen.getByRole('button', { name: 'Unpaid' })).toHaveAttribute('aria-pressed', 'true');
+  expect(await screen.findByRole('heading', { name: 'Unpaid lessons' })).toBeInTheDocument();
+});
+
 test('Mark paid asks how they paid, from the coach’s types and Other, and says what was recorded', async () => {
   const posts = serve();
-  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} onError={vi.fn()} />);
   pick();
   const ava = (await screen.findByText('Ava Park')).closest('tr')!;
   await userEvent.click(within(ava).getByRole('button', { name: 'Mark paid' }));
@@ -81,7 +117,7 @@ test('Mark paid asks how they paid, from the coach’s types and Other, and says
 
 test('Other opens a box for what they used, sent and shown with it; no tick above the title', async () => {
   const posts = serve();
-  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} onError={vi.fn()} />);
   pick();
   const ava = (await screen.findByText('Ava Park')).closest('tr')!;
   await userEvent.click(within(ava).getByRole('button', { name: 'Mark paid' }));
@@ -99,7 +135,7 @@ test('Other opens a box for what they used, sent and shown with it; no tick abov
 
 test('What Other was is dropped when another type is picked instead', async () => {
   const posts = serve();
-  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} onError={vi.fn()} />);
   pick();
   const ava = (await screen.findByText('Ava Park')).closest('tr')!;
   await userEvent.click(within(ava).getByRole('button', { name: 'Mark paid' }));
@@ -116,7 +152,7 @@ test('What Other was is dropped when another type is picked instead', async () =
 test('Change on a lesson paid by Other opens with what it was, and the table shows it', async () => {
   const view = { ...VIEW, rows: [row('07:00', 'Mia Rossi', { status: 'PAID', paidVia: 'OTHER', paidViaOther: 'Zelle', paidAt: '2026-11-16T14:00:00Z' })] };
   vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(nonePaused(url) ?? new Response(JSON.stringify(view), { status: 200 }))));
-  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} onError={vi.fn()} />);
   pick();
   await screen.findByRole('heading', { name: 'Unpaid lessons' });
   await userEvent.click(screen.getByRole('button', { name: 'All' }));
@@ -128,7 +164,7 @@ test('Change on a lesson paid by Other opens with what it was, and the table sho
 
 test('a write carries the lesson as the page showed it, so a change made in another window is caught', async () => {
   const posts = serve();
-  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} onError={vi.fn()} />);
   pick();
   await screen.findByRole('heading', { name: 'Unpaid lessons' });
   await userEvent.click(screen.getByRole('button', { name: 'All' }));
@@ -146,7 +182,7 @@ test('Waive always asks first, and a lesson changed elsewhere says so', async ()
   const posts = serve((path) => (path.endsWith('/waive')
     ? new Response(JSON.stringify({ error: 'CONFLICT', message: 'This lesson changed in another window. Reload the page and try again.' }), { status: 409 })
     : new Response('{}', { status: 200 })));
-  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} onError={vi.fn()} />);
   pick();
   const ava = (await screen.findByText('Ava Park')).closest('tr')!;
   await userEvent.click(within(ava).getByRole('button', { name: 'Waive' }));
@@ -173,7 +209,7 @@ test('Undo on a payment that counted in a closed year asks first; other paid les
     }
     return Promise.resolve(nonePaused(url) ?? new Response(JSON.stringify(view), { status: 200 }));
   }));
-  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} onError={vi.fn()} />);
   pick();
   await screen.findByRole('heading', { name: 'Unpaid lessons' });
   await userEvent.click(screen.getByRole('button', { name: 'All' }));
@@ -203,7 +239,7 @@ test('a lesson from before last year is view only: a paid one says so, an unpaid
     row('07:00', 'Mia Rossi', { date: '2024-12-30', status: 'WAIVED', viewOnly: true }),
     row('07:30', 'Leo Martin', { date: '2025-01-06', status: 'PAID', paidVia: 'VENMO' })] };
   vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(nonePaused(url) ?? new Response(JSON.stringify(view), { status: 200 }))));
-  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} onError={vi.fn()} />);
   pick();
   await screen.findByRole('heading', { name: 'Unpaid lessons' });
   await userEvent.click(screen.getByRole('button', { name: 'All' }));
@@ -235,7 +271,7 @@ test('a family’s late cancellation is listed as Cancelled late, and Waive mark
     }
     return Promise.resolve(nonePaused(url) ?? new Response(JSON.stringify({ ...VIEW, rows: [late, row('06:00', 'Ava Park')] }), { status: 200 }));
   }));
-  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} onError={vi.fn()} />);
   pick();
 
   const rows = (await screen.findAllByText('Ava Park')).map((name) => name.closest('tr')!);
@@ -253,7 +289,7 @@ test('a family’s late cancellation is listed as Cancelled late, and Waive mark
 test('a lesson the family reported paid shows as "Rported Paid" and confirming it sets it as paid by that type ', async () => {
   const view = { ...VIEW, rows: [row('06:00', 'Ava Park', { report: { via: 'VENMO', at: '2026-11-16T18:00:00Z' } })] };
   vi.stubGlobal('fetch', vi.fn((url: string) => Promise.resolve(nonePaused(url) ?? new Response(JSON.stringify(view), { status: 200 }))));
-  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} onError={vi.fn()} />);
   pick();
   const ava = (await screen.findByText('Ava Park')).closest('tr')!;
   expect(within(ava).getByText('Reported paid')).toBeInTheDocument();
@@ -276,7 +312,7 @@ test('a late lesson is owed as one amount, split out; its fee can be waived alon
     }
     return Promise.resolve(nonePaused(url) ?? new Response(JSON.stringify({ ...VIEW, rows }), { status: 200 }));
   }));
-  render(<Payments api={paymentsApi('t')} feeDays={7} onError={vi.fn()} />);
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} feeDays={7} onError={vi.fn()} />);
   pick();
 
   const ava = (await screen.findByText('Ava Park')).closest('tr')!;
@@ -301,13 +337,12 @@ test('a late lesson is owed as one amount, split out; its fee can be waived alon
 
 const ROSSIS: PausedFamilyDto = { studentId: 'mia', skaters: [{ name: 'Ava R.', lessons: 0 }, { name: 'Leah R.', lessons: 1 }, { name: 'Mia R.', lessons: 2 }], sharedLessons: 0 };
 
-test('a paused family’s banner shows with no date range, naming its skaters; Keep clears it', async () => {
+test('a paused family’s banner names its skaters; Keep clears it', async () => {
   let families = [ROSSIS];
   const posts = serve(() => { families = []; return new Response(null, { status: 204 }); }, () => families);
-  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} onError={vi.fn()} />);
   const title = await screen.findByText('Ava R., Leah R. and Mia R.: booking paused for an unpaid balance.');
   expect(title.closest('.banner')).toHaveTextContent('Keep or cancel their upcoming lessons? Leah R. (1 lesson), Mia R. (2 lessons)');
-  expect(screen.getByText('Pick a date range')).toBeInTheDocument();
   await userEvent.click(screen.getByRole('button', { name: 'Keep lessons' }));
   expect(await screen.findByText('Lessons kept: Leah R. (1 lesson), Mia R. (2 lessons).')).toBeInTheDocument();
   expect(posts).toEqual([{ path: '/api/coach/booking-blocks/keep', body: { studentId: 'mia' } }]);
@@ -317,7 +352,7 @@ test('a paused family’s banner shows with no date range, naming its skaters; K
 test('Cancel lessons asks first, says when a lesson is shared, and sends nothing on Go back', async () => {
   let families = [{ ...ROSSIS, sharedLessons: 1 }];
   const posts = serve(() => { families = []; return new Response(JSON.stringify({ lessonsCancelled: 3 }), { status: 200 }); }, () => families);
-  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} onError={vi.fn()} />);
   await userEvent.click(await screen.findByRole('button', { name: 'Cancel lessons' }));
   const dialog = screen.getByRole('dialog', { name: 'Cancel lessons for Leah R. (1 lesson) and Mia R. (2 lessons)?' });
   expect(dialog).toHaveTextContent('1 of these lessons is shared with another skater.');
@@ -333,7 +368,7 @@ test('Cancel lessons asks first, says when a lesson is shared, and sends nothing
 test('an answer that is no longer wanted says so and the banner goes', async () => {
   let families = [ROSSIS];
   serve(() => { families = []; return new Response(JSON.stringify({ error: 'CONFLICT', message: 'This has already been answered.' }), { status: 409 }); }, () => families);
-  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} onError={vi.fn()} />);
   await userEvent.click(await screen.findByRole('button', { name: 'Keep lessons' }));
   expect(await screen.findByText('This has already been answered.')).toBeInTheDocument();
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Keep lessons' })).not.toBeInTheDocument());
@@ -342,7 +377,7 @@ test('an answer that is no longer wanted says so and the banner goes', async () 
 test('after a Cancel answer, a payment that lifts the pause says the lessons don’t come back', async () => {
   serve((_path, body) => new Response(JSON.stringify(row(body.startTime as string, 'Ava Park', { status: 'WAIVED',
     bookingPause: { paused: false, skaters: ['Ava P.', 'Jack P.'], lessonsCancelled: true } })), { status: 200 }));
-  render(<Payments api={paymentsApi('t')} onError={vi.fn()} />);
+  render(<Payments today="2026-11-20" api={paymentsApi('t')} onError={vi.fn()} />);
   pick();
   const ava = (await screen.findByText('Ava Park')).closest('tr')!;
   await userEvent.click(within(ava).getByRole('button', { name: 'Waive' }));
