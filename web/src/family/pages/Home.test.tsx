@@ -91,6 +91,7 @@ test('an approved family can book from Home, and sees what’s coming up', () =>
   expect(next).not.toHaveTextContent('Coach Dana');
   const goTo = screen.getByRole('heading', { name: 'Go to' }).closest('section')!;
   expect(within(goTo).getByRole('link', { name: 'My bookings' })).toHaveAttribute('href', '#/bookings');
+  expect(within(goTo).getByRole('link', { name: 'Payments' })).toHaveAttribute('href', '#/payments');
 });
 
 test('a lesson today is under Today only, not Coming up; with two coaches each lesson names its coach', () => {

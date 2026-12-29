@@ -6,7 +6,7 @@
  * Approved by a coach (Batch 4 closes G-16): Book a lesson, banners for coaches still waiting, Today and Coming
  * up from the family's own lessons with every coach, the skaters, one card per coach with the contact details and
  * payment types that coach shows, and Go to. Batch 5: each lesson's price, My bookings in Go to and "All bookings"
- * on Coming up. Payments is Phase 2. Batch 11: shared-lesson invitations to answer, and the staying family's cards.
+ * on Coming up. Go to opens Payments too. Batch 11: shared-lesson invitations to answer, and the staying family's cards.
  */
 import { useState } from 'react';
 import { Avatar, Badge, Banner, Card, Icon, Row } from '../../shared/components/harbor';
@@ -166,7 +166,7 @@ function GoTo() {
         <a className="quick__item" href="#/book"><span className="quick__icon"><Icon name="calendar" size={18} /></span><span>Book a lesson</span></a>
         <a className="quick__item" href="#/bookings"><span className="quick__icon"><Icon name="repeat" size={18} /></span><span>My bookings</span></a>
         <a className="quick__item" href="#/profile"><span className="quick__icon"><Icon name="user" size={18} /></span><span>Profile</span></a>
-        <span className="quick__item is-disabled" aria-disabled="true"><span className="quick__icon"><Icon name="card" size={18} /></span><span>Payments</span><small>Phase 2</small></span>
+        <a className="quick__item" href="#/payments"><span className="quick__icon"><Icon name="card" size={18} /></span><span>Payments</span></a>
       </div>
     </Card>
   );
