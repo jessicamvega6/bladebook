@@ -18,6 +18,34 @@ which is paid: revisit these settings then.*
 
 The scanning of the running app, ZAP against dev (Batch 30c), is separate and is not a repository setting.
 
+## The two scans in the pull-request checks
+
+Two jobs in `.github/workflows/ci.yml` run on every pull request and every merge into `main`. Neither needs an
+account or sends the code anywhere: each is one program, downloaded at a pinned version and checked against the
+SHA-256 sum its release published.
+
+| Job | What it does |
+|---|---|
+| **`dependencies`** | OSV-Scanner checks every library against the Open Source Vulnerabilities (OSV) database and fails on any known vulnerability. The npm projects (`web/`, `infra/`, `e2e/`) are read from their `package-lock.json`. For the backend, Maven first writes a CycloneDX bill of materials: the full list of libraries the Lambda packages ship, including the ones the Spring Boot parent brings in, which Dependabot doesn't see. |
+| **`secrets`** | Gitleaks reads every commit the checkout reaches for passwords, keys and tokens, including private keys and unbranded secrets that GitHub's secret scanning has no format for. A found value is never printed. Its rules are `.gitleaks.toml`: Gitleaks' own, except that the catch-all `generic-api-key` rule skips test files, whose made-up keys and tokens it would flag. |
+
+**When `dependencies` fails:** move the library to the fixed version the job names. If there is no fix yet, or the
+flaw can't be reached, record it in an `osv-scanner.toml` beside the file that brings the library in, with the
+reason and an end date, so the job asks again:
+
+```toml
+[[IgnoredVulns]]
+id = "GHSA-xxxx-xxxx-xxxx"
+ignoreUntil = 2027-03-01
+reason = "Why it can't be reached here, or what fix is awaited."
+```
+
+**When `secrets` fails:** treat the value as exposed, since the repository is public. Revoke or rotate it first, then
+remove it. Only a value that was never a secret is recorded, by its fingerprint from the job's log, in a
+`.gitleaksignore` file at the repository's root.
+
+To run either on your machine, install `osv-scanner` or `gitleaks` and use the command its job runs.
+
 ## Turn them on, or check them
 
 The commands are in [`security-scanning.sh`](security-scanning.sh), beside this file. It needs `gh`, signed in as the
@@ -53,7 +81,7 @@ What each step calls, for checking by hand:
 
 ## Why not more
 
-Turned down: a separate dependency audit (`npm audit`, OWASP Dependency-Check: it repeats Dependabot), SpotBugs
+Turned down: `npm audit` and OWASP Dependency-Check (OSV-Scanner covers both the npm and the Maven libraries), SpotBugs
 with FindSecBugs (it repeats CodeQL's Java checks) and third-party scanners (another account, and the code sent
 elsewhere). The Python helper in `.github/scripts/` is not in CodeQL's languages; CodeQL is set to Java, TypeScript and
 the workflows.
