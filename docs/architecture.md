@@ -2588,7 +2588,9 @@ sequenceDiagram
 **Security scanning**. Secret scanning with push
 protection stops a credential reaching the public repository. Dependabot raises alerts and fix pull requests for
 vulnerable dependencies. CodeQL's static application security testing (SAST) runs on every pull request, and a high or
-critical finding blocks the merge. ZAP's dynamic application security testing (DAST) attacks **dev only, never
+critical finding blocks the merge. Two more checks run on every pull request and merge: OSV-Scanner reads every
+library, including the ones the backend's Lambda packages bring in indirectly, against the Open Source
+Vulnerabilities (OSV) database, and Gitleaks reads the commits for passwords, keys and tokens. ZAP's dynamic application security testing (DAST) attacks **dev only, never
 production**, on seed data, before launch and before security-relevant releases, run from the owner's machine so its
 findings never reach a public run log.
 

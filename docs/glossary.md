@@ -267,6 +267,7 @@ model's enumerations are defined here, in [Enumerated values](#enumerated-values
 | **XSS** | Cross-Site Scripting | Injecting script into a page another user views; covered by WAF managed rules. |
 | **SAST** | Static Application Security Testing | Scanning source for security flaws: GitHub **CodeQL** on every pull request and merge; high or critical findings block. |
 | **DAST** | Dynamic Application Security Testing | Attacking the running app from outside; run **against dev only**, with ZAP. |
+| **OSV** | Open Source Vulnerabilities | The public database of known vulnerabilities in open-source libraries. OSV-Scanner checks every library against it in the pull-request checks' `dependencies` job. |
 | **OWASP** | Open Worldwide Application Security Project | A non-profit publishing web-security guidance and tools, ZAP among them. |
 | **ZAP** | Zed Attack Proxy | OWASP's free DAST scanner, run against dev before launch and security-relevant releases. |
 

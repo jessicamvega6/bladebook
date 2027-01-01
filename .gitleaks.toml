@@ -1,0 +1,17 @@
+# What the secret scan in .github/workflows/ci.yml reads: Gitleaks' own rules, with one exception.
+#
+# The catch-all "generic-api-key" rule flags any long random-looking value beside a word like key or token. Tests are
+# full of those on purpose: made-up registration numbers, idempotency keys and tokens no service would accept. So that
+# one rule skips test files. Every other rule (AWS keys, private keys, GitHub tokens and the rest) still reads them.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Made-up values in tests"
+targetRules = ["generic-api-key"]
+paths = [
+  '''(^|/)src/test/''',
+  '''(^|/)infra/test/''',
+  '''\.test\.tsx?$''',
+]
